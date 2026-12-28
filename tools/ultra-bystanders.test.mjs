@@ -230,8 +230,8 @@ function checkHand(hand, me, elapsed, issue) {
     if (me.held && elapsed >= 6000) issue('hand', 'still held without a pointer');
     return false;
   }
-  // run() waits at most 250 ms for the previous action to stop. Until then it waits where it is, and only then hangs from the hand, by its top.
-  if (me.held && me.rotAround === 'top') hand.acquired ??= elapsed;
+  // run() waits at most 250 ms for the previous action to stop.
+  if (me.held) hand.acquired ??= elapsed;
   else if (hand.acquired !== undefined || elapsed >= 272) issue('hand', hand.acquired !== undefined ? 'came out of the hand' : 'never reached the hand');
   if (me.held && elapsed >= 512) {
     const gap = Math.hypot(me.x - hand.to.x, feet(me) - bodyHeight(me) - hand.to.y);

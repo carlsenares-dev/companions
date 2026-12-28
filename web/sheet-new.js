@@ -4,7 +4,6 @@
 import { h } from '../ui/dom.js';
 import { LOOK_CSS, PLATE } from '../ui/menu/css/look.js';
 import { ICONS } from '../ui/menu/icons.js';
-import { svgFrom } from '../ui/svg.js';
 import { readLook } from '../ui/theme.js';
 
 export { mountSettings } from '../ui/menu-new.js';
@@ -17,7 +16,11 @@ export function dress(dialog, runtime) {
 }
 
 const NAMES = { close: 'away' };             // (what it's called there)
-export const icon = which => h('span', { class: 'ic', 'aria-hidden': 'true' }, svgFrom(`<svg viewBox="0 0 16 16" focusable="false">${ICONS[NAMES[which] ?? which]}</svg>`));
+export function icon(which) {
+  const span = h('span', { class: 'ic', 'aria-hidden': 'true' });
+  span.innerHTML = `<svg viewBox="0 0 16 16" focusable="false">${ICONS[NAMES[which] ?? which]}</svg>`;
+  return span;
+}
 
 // Every color, size and space is a value of the menu's look (ui/menu/css/look.js), and what can be pressed is a plate as there.
 export const CSS = LOOK_CSS + `
@@ -29,7 +32,7 @@ export const CSS = LOOK_CSS + `
 }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet::backdrop { background: rgba(0, 0, 0, .4); pointer-events: auto; }
-.sheet-head { z-index: 40; flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); padding-inline-start: var(--space-4); }
+.sheet-head { position: relative; z-index: 40; flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); padding-inline-start: var(--space-4); }
 .sheet-head * { box-sizing: border-box; }
 .sheet-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--text-head); font-weight: var(--heavy); }
 .sheet-head .ic { display: inline-flex; flex: none; }
@@ -49,10 +52,7 @@ export const CSS = LOOK_CSS + `
 .icon-btn > span:not(.ic) { font-size: var(--text-small); font-weight: var(--bold); }
 .sheet-head .icon-btn:is(:hover, [aria-expanded="true"]) { --fill: var(--hover-on-ground); }
 .sheet-head :is(.icon-btn, .motion label, .lang):active { transform: translateY(2px); }
-/* (Its place is the sheet's, right under the head: so it's never higher than what there is of the sheet, and scrolls on a phone that lies on its side.) */
-.languages { --from: calc(var(--control-high) + 2 * var(--space-2) - var(--space-1));
-  position: absolute; inset-inline-end: calc(var(--space-2) + var(--control-high) + var(--space-1)); top: var(--from); width: min(340px, calc(100% - 2 * var(--space-2)));
-  box-sizing: border-box; max-height: calc(100% - var(--from) - var(--space-2)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--off) transparent;
+.languages { position: absolute; inset-inline-end: calc(var(--space-2) + var(--control-high) + var(--space-1)); top: calc(100% - var(--space-1)); width: min(340px, calc(100% - 2 * var(--space-2)));
   display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-2) var(--space-2); background: var(--pop); box-shadow: var(--pop-shadow); }
 .languages[hidden] { display: none; }
 .languages h3 { margin: 0; padding: 0 var(--space-2); font-size: var(--text-small); font-weight: var(--bold); color: var(--ink-3); }

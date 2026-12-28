@@ -46,7 +46,7 @@ export default {
     try {
       await animate(STUCK_AT, g, t => doIt(t * STUCK_AT));
       // Stuck, up in the air. The dance goes on without it.
-      ring = stick(g);
+      ring = stick(me);
       squish(me, 0);
       copy = onTime(me, now => {
         const q = stepAt(now - t0), base = q.dir ? me.shapes.side : me.shapes.normal;

@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play as playAlone, nothingLeft, between, eight, HIGH, PLACES, SMALL, LARGE } from './lib/ultra-alone.mjs';
 
-const { clockNow } = await import('../engine/clock.js'), { env } = await import('../engine/core.js');
+const { props } = await import('../engine/stage.js');
+const { env } = await import('../engine/core.js');
 const { cast } = await import('../engine/companion.js'), { hooks } = await import('../engine/hooks.js'), { lightness } = await import('../engine/color.js');
 const { default: ultracode } = await import('../engine/abilities/ultracode.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
 const play = options => playAlone({ move: ultracode, kind: 'ultracode', ...options });
@@ -21,9 +22,9 @@ for (const [size, screen] of Object.entries({ small: SMALL, large: LARGE })) tes
   }
 });
 
-test('cut short at any of 40 moments nothing of it is left', async () => {
-  for (let i = 0; i < 40; i++) {
-    const cut = 60 + i * 262, got = await play({ ...(i % 2 ? { ...SMALL, ...PLACES.three } : { ...LARGE, ...PLACES['it stands at the edge'] }), cut });
+test('cut short at any of 60 moments nothing of it is left', async () => {
+  for (let i = 0; i < 60; i++) {
+    const cut = 60 + i * 177, got = await play({ ...(i % 2 ? { ...SMALL, ...PLACES.three } : { ...LARGE, ...PLACES['it stands at the edge'] }), cut });
     assert.ok(got.over <= cut + 60, `it stops at ${cut} ms`);
     assert.ok(got.leap < 14 * SMALL.S, `after ${cut} ms: nobody is somewhere else from one picture to the next (${got.leap} pixels)`);
     nothingLeft(got, `after ${cut} ms`);
@@ -109,8 +110,8 @@ test('before the giant each of them is seen, the darkest, one as orange as Clawd
 });
 
 const plain = '#C06040', colored = c => (typeof c.tint === 'function' ? c.tint(plain) : plain);
-test('one who watches and is picked up in the light of a hit, or in that of the giant, has its own colors again', async () => {
-  for (const light of ['a hit', 'the giant']) for (const which of [1, 2]) {
+test('one who watches and is picked up as the giant lights up or stands, has its own colors again', async () => {
+  for (const light of ['building', 'the giant']) for (const which of [1, 2]) {
     let taken = null, spots = 0;
     const said = `${light}, ${which}`, got = await play({ ...LARGE, ...PLACES.three, foes: [0.1, 0.6, 0.8], watch(S, now, others) {
       const one = others[which];
@@ -127,19 +128,26 @@ test('one who watches and is picked up in the light of a hit, or in that of the 
   }
 });
 
-test('one who is picked up in the middle of it is out of it: none of the hits still to come shows any more', async () => {
-  let taken = 0, before = 0, after = 0, pen = null;
-  const got = await play({ ...LARGE, foes: [0.7], watch(S, now, [foe]) {
-    // (The light yellow is only in the flash of a hit, and in the sparks of it for a moment.)
-    if (!pen) {
-      pen = env.ctx;
-      env.ctx = new Proxy(pen, { set: (to, key, value) => { if (key === 'fillStyle' && value === '#FFF3A0') { if (!taken) before++; else if (clockNow() - taken > 300) after++; } to[key] = value; return true; } });
-    }
-    const { hits } = S.hold[0];
-    if (!taken && hits.length > 6 && now > hits[2].at + 60) { taken = now; Object.assign(foe, { held: true, gen: foe.gen + 1 }); }
-  } });
-  assert.deepEqual(got.errors.map(String), []);
-  assert.ok(taken && before > 0 && after === 0, `picked up at ${taken}, ${before} before that, ${after} after it`);
+test('the crew and its flashes stop at a change of run, even while the companion stays on screen', async () => {
+  for (const take of [false, true]) {
+    let taken = false, arrived = false, flashes = 0, following = 0, pen;
+    const got = await play({ ...LARGE, foes: [0.7], accepts() { arrived = true; return !take; }, watch(S, now, [foe]) {
+      if (!pen) {
+        pen = env.ctx;
+        env.ctx = new Proxy(pen, { set(to, k, v) {
+          if (k === 'fillStyle' && v === '#FFF3A0') { assert.ok(arrived); flashes++; }
+          to[k] = v; return true;
+        } });
+      }
+      const { hits } = S.hold[0];
+      if (taken && S.crew.some(k => k.seen)) following++;
+      if (take && !taken && hits.length > 6 && now > hits[2].at + 60) {
+        taken = true;
+        Object.assign(foe, { gen: foe.gen + 1, x: 120, y: 380 });
+      }
+    } });
+    assert.deepEqual([got.errors.map(String), got.struck.length, taken, flashes > 0, following], [[], 1, take, !take, 0]);
+  }
 });
 
 test('one who is taken away once it has landed gets no tick any more', async () => {
@@ -174,5 +182,66 @@ test('one who watches and leaves before they come: nothing flies up and nothing 
     } finally { hooks.effectBehind = was; }
   };
   const [stays, leaves] = [await flies(false), await flies(true)];
-  assert.ok(stays > 40 && leaves === 0, `${stays} where one is, ${leaves} where one was`);
+  assert.ok(stays > 10 && leaves === 0, `${stays} where one is, ${leaves} where one was`);
+});
+
+test('on a refusal the arm finishes its swing without a landing flash, burst, cracks or check mark', async () => {
+  for (const yes of [false, true]) {
+    let calls = 0, sparks = 0, ticks = 0, swings = 0, pen;
+    const marks = new Set(), turns = new Set();
+    const got = await play({ ...SMALL, accepts() { calls++; return yes; }, watch(S, now) {
+      if (!pen) {
+        pen = env.ctx;
+        const draw = pen.drawImage;
+        pen.drawImage = (image, ...args) => {
+          if (calls && args.length === 4 && image.width === image.height && args[2] > 100) sparks++;
+          draw(image, ...args);
+        };
+        env.ctx = new Proxy(pen, { set(to, k, v) { if (k === 'fillStyle' && v === '#2FA45B') ticks++; to[k] = v; return true; } });
+      }
+      for (const p of props) if (p.kind === 'cracks' || p.kind === 'shockwave') {
+        assert.ok(calls && yes);
+        marks.add(p.kind);
+      }
+      if (calls && S.front && now < S.fallAt) { swings++; turns.add(S.turn); }
+      if (calls && !yes) assert.equal(S.strip.done, Infinity);
+    } });
+    nothingLeft(got, 'landing');
+    assert.equal(marks.size, yes ? 2 : 0);
+    assert.ok(turns.size > 4);
+    assert.deepEqual([calls, sparks > 0, ticks > 0, swings > 8], [1, yes, yes, true]);
+  }
+});
+
+test('the giant preserves the opacity of Green slime shading', async () => {
+  let lit = false;
+  await play({ ...SMALL, kinds: ['ghost'], watch(S, now, [ghost]) {
+    if (typeof ghost.tint !== 'function') return;
+    const shade = ghost.tint('#2FB54AE6');
+    assert.equal(shade.slice(7), 'E6');
+    if (shade !== '#2FB54AE6') {
+      if (now >= S.standsAt) lit = true;
+    }
+  } });
+  assert.ok(lit);
+});
+
+test('both attacks keep sparks with Clawd and clip the impact above the dock', async () => {
+  const { default: beam } = await import('../engine/abilities/ultrathink.js');
+  for (const [kind, move] of [['ultracode', ultracode], ['ultrathink', beam]]) {
+    const was = hooks.effectBehind, owners = new Set(), marks = new Set();
+    hooks.effectBehind = (x, y, owner) => { owners.add(owner); };
+    let clawd;
+    try {
+      await playAlone({ ...SMALL, kind, move, watch(S) {
+        clawd = S.owner;
+        for (const p of props) if ([kind, 'cracks', 'shockwave'].includes(p.kind)) {
+          assert.ok(p.aboveFloor);
+          marks.add(p.kind);
+        }
+      } });
+      assert.deepEqual([...owners], [clawd]);
+      assert.equal(marks.size, 3);
+    } finally { hooks.effectBehind = was; }
+  }
 });

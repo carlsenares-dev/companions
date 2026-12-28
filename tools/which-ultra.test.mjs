@@ -93,3 +93,17 @@ test("Clawd has two, its own file on the website brings both, and each of them b
     } finally { await world.close(); }
   }
 });
+
+test('a requested move outside the list cannot replace the only playable one', async () => {
+  const world = await live([LISTED, 'bit'], { options: { gatherings: 'never' } });
+  try {
+    let choice;
+    world.runtime.commands.runPair(world.me(LISTED), world.me('bit'), (a, b) => {
+      const job = ultraOnce(a, b, { ultra: 'plaintwo' });
+      choice = duelOn().f.get(a.me).ultra;
+      return job;
+    });
+    await world.until(() => choice);
+    assert.equal(choice, 'plainone');
+  } finally { await world.close(); }
+});

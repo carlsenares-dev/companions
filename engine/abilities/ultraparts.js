@@ -4,17 +4,60 @@
 //
 // Every picture has one pixel for a square and is put on the screen enlarged, so it is small however large the screen is.
 
-import { env, clamp, hash, easeInOut } from '../core.js';
+import { env, clamp, rand, hash, easeInOut } from '../core.js';
 import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
 import { blit, colorOf } from '../pixels.js';
 import { blendHex } from '../color.js';
+import { emit } from '../particles.js';
+import { props } from '../stage.js';
+import { clockNow } from '../clock.js';
 import { TINY } from './crabparts.js';
 
 export const RAINBOW = ['#FF5D5D', '#FF8A3D', '#FFB52E', '#FFD93B', '#B8E04A', '#5FD16B', '#35CFA5', '#3FC3EE', '#4C8DFF', '#7B6CFF', '#B45CF5', '#F25CC0'];
 export const LIGHT = '#FFF1C2', GOLD = '#FFD25A', BACK = '#26211E', EDGE = '#5A4E47', INK = '#F0936F', DONE = '#7FE0A2';
 const HUES = RAINBOW.length;
 export const hueOf = i => ((Math.floor(i) % HUES) + HUES) % HUES;
+
+// A landing shakes the ground only. A second reaction could touch somebody whose blow was refused.
+export function impact(me, x, y, power) {
+  const s = me.s, start = clockNow(), wide = Math.ceil(8 * power);
+  const mark = (kind, ms, paint) => {
+    const prop = { kind, owner: me, aboveFloor: true, alpha: 1, draw(now) {
+      const t = (now - start) / ms;
+      if (t >= 1) { props.delete(prop); return; }
+      const { ctx } = env;
+      ctx.globalAlpha = 0.85 * (1 - t * t);
+      paint(ctx, t);
+    } };
+    props.add(prop);
+  };
+  // Two forks under the point of contact, and a ripple in the colors of the beam.
+  mark('cracks', 1500 * Math.sqrt(power), ctx => {
+    ctx.fillStyle = '#3E3229';
+    for (const d of [-1, 1]) for (let i = 0; i < wide; i++) {
+      const px = Math.round(x + d * i * s), py = Math.round(y - s + Math.floor(i / 3) * s);
+      ctx.fillRect(px, py, s, Math.ceil(s / 2));
+      if (i === 3) ctx.fillRect(px, py, Math.ceil(s / 2), 2 * s);
+    }
+  });
+  mark('shockwave', 500, (ctx, t) => {
+    const n = Math.ceil(36 * power), r = (2 + 22 * power * t * (2 - t)) * s;
+    for (let i = 0; i < n; i++) {
+      const a = i * Math.PI * 2 / n;
+      ctx.fillStyle = i % 3 ? LIGHT : RAINBOW[hueOf(i)];
+      ctx.fillRect(Math.round(x + r * Math.cos(a)), Math.round(y - s + 0.22 * r * Math.sin(a)), s, Math.ceil(0.6 * s));
+    }
+  });
+}
+
+// The sparks belong to Clawd even at the other end of the screen.
+export function scatter(owner, x, y, s, colors, n, speed, life) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(0.4, 1) * speed * s;
+    emit({ kind: 'square', owner, aboveFloor: true, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.7, 1.1) * life, size: rand(0.5, 0.9), color: colors[i % colors.length], shrink: true, fade: 1 });
+  }
+}
 
 function canvasOf(w, h) {
   const canvas = document.createElement('canvas');

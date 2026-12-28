@@ -25,7 +25,7 @@ export const HIGH = 'high';                                         // a window 
 // Whoever does it (`move`, the attack; `kind`: what its prop is called) at `x` (of the screen's width) and its targets, on a pretend clock.
 // cut: the ms after which it is told to do something else.
 // kinds: who they are, in turn. watch(prop, now, others): asked with every picture.
-export async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move, who = 'clawd', kind = null, skin = null, evil = false, cut = Infinity, kinds = ['terminal', 'duck', 'chrome', 'bit'], watch = null }) {
+export async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move, who = 'clawd', kind = null, skin = null, evil = false, cut = Infinity, kinds = ['terminal', 'duck', 'chrome', 'bit'], watch = null, accepts = () => true, slips }) {
   let now = 1000, frames = [], timers = [];
   const errors = [], failed = e => errors.push(e), random = Math.random;
   Math.random = randomFrom(seedOf(`${W}:${x}:${foes}`));
@@ -62,10 +62,10 @@ export async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move,
     await step();
     const before = state(), t0 = now, struck = [], strike = foe => {
       struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
-      return true;
+      return accepts(foe, now);
     };
     let over = null, wrong = null;
-    move.ultra(startRun(me), others, strike).then(() => { over = now - t0; }, e => { over = now - t0; if (!(e instanceof Cancelled)) wrong = e; });
+    move.ultra(startRun(me), others, strike, slips).then(() => { over = now - t0; }, e => { over = now - t0; if (!(e instanceof Cancelled)) wrong = e; });
     while (over === null && now - t0 < Math.min(cut, 30000)) {
       // (Until it is struck a target backs away, as in a fight.)
       others.forEach((o, i) => { if (o.anchor && !struck.some(q => q.foe === o) && now - t0 < 2000 && o.x > 20 * S && o.x < W - 20 * S) o.anchor = { ...o.anchor, dx: o.anchor.dx + (i % 2 ? -0.2 : 0.2) }; });

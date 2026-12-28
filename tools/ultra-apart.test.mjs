@@ -10,7 +10,6 @@ const { props } = await import('../engine/stage.js');
 
 const FEW = 6;                             // frames in which two of them may touch: a landing, a push apart (a tenth of a second)
 const FALL = 5;                            // the most a frame of a fall is here (its own pixels)
-const LEAP = 8;                            // and of the winner's leap over to the one it helps up, from one end of the screen to the other
 const RUN = 8;                             // and of a leap over somebody, for whoever runs from it by itself
 
 // Where they stand: [how it is said, { screen, x: her, the one it is for, the one further off, and the one on the other side }]. For Aphrodite's, whom
@@ -26,7 +25,7 @@ const usual = [90, 200, 400].flatMap(gap => [1, -1].map(side => {
   return [`${gap} px from the other one on the ${side > 0 ? 'right' : 'left'}`, { x: [x, x + side * gap, x + side * (gap + 170), x - side * 190] }];
 })).concat([['360 px from the other one at one end', {}]]);
 for (const { id, name } of ultras) for (const [where, { screen, x }] of [...usual, ...PLACES[id] ?? []]) {
-  test(`${id}'s ${name}, ${where}, has nobody over anybody else`, async t => {
+  test(`${id}/${name}, ${where}, has nobody over anybody else`, async t => {
     let look = null;
     await scene(id, async ({ world, D, A, B, C, E }) => {
       const cast = [A, B, C, E], over = new Map(), jumps = [], last = new Map(), far = { most: 0 };
@@ -47,7 +46,7 @@ for (const { id, name } of ultras) for (const [where, { screen, x }] of [...usua
         }));
       };
       D.at0 = world.now;
-      steps(world, cast, (me, far) => { if (ended && world.now - ended < 1500 && far > (me === D.result?.winner ? LEAP : FALL) * me.s) jumps.push(`${me.design.id} ${far.toFixed()} px, ${Math.round(world.now - ended)} ms after`); });
+      steps(world, cast, (me, far) => { if (ended && world.now - ended < 1500 && far > FALL * me.s) jumps.push(`${me.design.id} ${far.toFixed()} px, ${Math.round(world.now - ended)} ms after`); });
       await world.until(() => ended && world.now - ended > 1500, 20000);
       stop();
       const said = [...over].map(([who, l]) => `${who} ${l.length} frames, ${l[0]} to ${l.at(-1)} ms`);
@@ -58,7 +57,7 @@ for (const { id, name } of ultras) for (const [where, { screen, x }] of [...usua
       assert.deepEqual(jumps, []);
       assert.deepEqual(world.errors.map(String), []);
     }, {
-      name, screen,
+      screen, name,
       prepare() { props.add({ kind: 'look', drawFront: now => look?.(now) }); },
       during({ world, A, B, C, E }) { [A, B, E, C].forEach((me, i) => { if (x) world.place(me.design.id, 'floor', x[i]); }); },
     });

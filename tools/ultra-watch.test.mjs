@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feet, scene, steps, ultras } from './lib/ultra-bystanders.mjs';
 
-const { ability, ultrasOf } = await import('../engine/abilities.js');
+const { ability, readyUltras } = await import('../engine/abilities.js');
 const { travelTo } = await import('../engine/travel.js');
 const { animate, tick, wait } = await import('../engine/core.js');
 const { clockNow } = await import('../engine/clock.js');
@@ -14,13 +14,12 @@ const { watch } = await import('../engine/fights.js');
 const FALL = 5, CARRIED = 16;              // the most a frame of a fall is, and one of an attack that carries somebody or strikes it down (its own pixels)
 
 // Another hop of its own for one of them, once, and the big attack's beginning heard of.
-// (name: of which of its big attacks, its first one if not said.)
 function staged({ name = null, hop = null, begins = () => {} }) {
   const undo = [];
   return {
     undo: () => { for (const back of undo.reverse()) back(); },
     prepare(cast) {
-      const attack = ability(name ?? ultrasOf(cast.A.design)[0]), play = attack.ultra;
+      const attack = ability(name ?? readyUltras(cast.A.design)[0]), play = attack.ultra;
       attack.ultra = (g, targets, strike) => { begins(targets); return play(g, targets, strike); };
       undo.push(() => { attack.ultra = play; });
       if (!hop) return;
@@ -38,7 +37,7 @@ function staged({ name = null, hop = null, begins = () => {} }) {
 const TRIPS = ['hook', 'wormhole'];
 
 for (const { id, name } of ultras) for (const move of ['walk', 'hook', 'wormhole', 'duck', 'byte']) {
-  test(`${id}'s ${name} takes over a watcher during ${move}`, async () => {
+  test(`${id}/${name} takes over a watcher during ${move}`, async () => {
     let began, at, run, size, me, unready;
     const stage = staged({
       name,
@@ -88,7 +87,7 @@ for (const { id, name } of ultras) for (const move of ['walk', 'hook', 'wormhole
   });
 }
 
-for (const { id, name } of ultras) test(`${id}'s ${name} begins in the frame it lets loose in when nobody has anything to end`, async () => {
+for (const { id, name } of ultras) test(`${id}/${name} begins in the frame it lets loose in when nobody has anything to end`, async () => {
   let loose, began;
   const stage = staged({ name, begins() { began = clockNow(); } });
   try {

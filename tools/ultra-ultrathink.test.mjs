@@ -5,6 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play as playAlone, nothingLeft, between, eight, HIGH, PLACES, SMALL, LARGE } from './lib/ultra-alone.mjs';
 
+const { env } = await import('../engine/core.js');
+const { clockNow } = await import('../engine/clock.js');
+const { props } = await import('../engine/stage.js');
 const { cast } = await import('../engine/companion.js'), { hooks } = await import('../engine/hooks.js');
 const { default: ultrathink } = await import('../engine/abilities/ultrathink.js'), { default: wrath } = await import('../engine/abilities/wrath.js');
 const play = options => playAlone({ move: ultrathink, kind: 'ultrathink', ...options });
@@ -119,4 +122,104 @@ test('in any skin, evil, and up on a window as narrow as itself', async () => {
 test('it paints less in a frame than the storm of Ares', async t => {
   const worst = async (what, move, who) => { const { worst: n, most } = await playAlone({ ...LARGE, foes: what === 'one' ? [0.75] : eight, move, who }); t.diagnostic(`${who}, ${what}: ${n} squares in the fullest frame, ${most} with the drawings it makes`); return n; };
   for (const what of ['one', 'eight']) assert.ok(await worst(what, ultrathink, 'clawd') < await worst(what, wrath, 'ares'), what);
+});
+
+// Record the actual strips of the rainbow (120 by 45 source), in the coordinates the canvas receives.
+test('the drawn beam reaches the body on the very frame of each hit, including recoil at the far edge and a wide sweep', async () => {
+  for (const foes of [[0.985], [0.015], eight]) {
+    let hit, pen, transform, far = 0, contacts = 0;
+    const stack = [], pieces = [];
+    const got = await play({ ...SMALL, x: foes[0] < 0.1 ? 0.75 : 0.25, foes, accepts(foe, now) {
+      assert.ok(!hit);
+      hit = { foe, now };
+      return true;
+    }, watch(S, now) {
+      if (!pen) {
+        pen = env.ctx;
+        transform = { x: 0, y: 0, flip: 1, angle: 0 };
+        const draw = pen.drawImage;
+        Object.assign(pen, {
+          save() { stack.push({ ...transform }); }, restore() { transform = stack.pop(); },
+          translate(x, y) { transform.x = x; transform.y = y; },
+          scale(k) { transform.flip = k; }, rotate(a) { transform.angle = a; },
+          drawImage(canvas, ...args) {
+            draw(canvas, ...args);
+            if (canvas.width === 120 && canvas.height === 45) {
+              const [x, y, w, h] = args.slice(-4);
+              pieces.push({ ...transform, start: x, end: x + w, top: y, bottom: y + h });
+            }
+          },
+        });
+      }
+      if (hit) {
+        assert.equal(hit.now, now);
+        const { foe } = hit;
+        const x = foe.x, y = foe.y - (foe.shape.leg + foe.shape.bh / 2) * foe.s;
+        assert.ok(pieces.some(p => {
+          const dx = (x - p.x) * p.flip, dy = y - p.y, c = Math.cos(p.angle), s = Math.sin(p.angle);
+          const along = dx * c + dy * s, across = dy * c - dx * s;
+          far = Math.max(far, along);
+          return along >= p.start && along <= p.end && across >= p.top && across <= p.bottom;
+        }), `no contact at ${x},${y} in frame ${now}`);
+        contacts++; hit = null;
+      }
+      pieces.length = 0;
+    } });
+    assert.equal(contacts, foes.length);
+    if (foes.length === 1) assert.ok(far >= 594, `only ${far} px`);
+    nothingLeft(got, 'sweep');
+  }
+});
+
+test('a refused beam runs out with no burst or cracks and never aims at a new run', async () => {
+  for (const leaves of [false, true]) {
+    let declined = 0, gone, pen, painted = false, continued = false;
+    const got = await play({ ...SMALL, accepts(foe, now) { declined = now; return false; }, watch(S, now, [foe]) {
+      if (!pen) {
+        pen = env.ctx;
+        const draw = pen.drawImage;
+        pen.drawImage = (image, ...args) => {
+          if (image.width === 120 && image.height === 45) painted = true;
+          draw(image, ...args);
+        };
+      }
+      const [one] = S.hold;
+      if (leaves && !gone && one.on) {
+        gone = { ...one.at };
+        Object.assign(foe, { gen: foe.gen + 1, x: -3000, y: 200, along: null });
+      } else if (gone) assert.deepEqual(one.at, gone);
+      assert.equal(S.bursts.length, 0);
+      assert.ok(![...props].some(p => p.kind === 'cracks' || p.kind === 'shockwave'));
+      if (declined && now > declined + 150 && now < S.leavesAt && painted) continued = true;
+      painted = false;
+    } });
+    assert.equal(got.struck.length, 1);
+    assert.ok(continued && (!leaves || gone));
+  }
+});
+
+test('on a miss the beam ends at the old place and Clawd sinks empty', async () => {
+  for (const on of [HIGH, 'floor']) {
+    let old, blow, fired = false, calls = 0;
+    const got = await play({ ...SMALL, on, foes: [[0.55, HIGH]], slips(foe, ms) {
+      calls++;
+      assert.ok(foe.anchor && !foe.moving);
+      old = { x: foe.x, y: foe.y };
+      blow = clockNow() + ms;
+      Object.assign(foe, { anchor: null, x: 680, moving: true });
+      return old;
+    }, watch(S, now, [foe]) {
+      if (!old) return;
+      assert.equal(foe.x, 680);
+      assert.ok(!S.bursts.length && !S.late);
+      if (now >= blow && now < S.leavesAt) {
+        const { x, y } = S.heart();
+        assert.ok(Math.abs(x + S.far * Math.cos(S.angle) - old.x) < 20);
+        assert.ok(Math.abs(y + S.far * Math.sin(S.angle) - old.y) < 35);
+        fired = true;
+      }
+    } });
+    assert.deepEqual([calls, fired, got.struck.length, got.after, got.left], [1, true, 0, got.before, false]);
+    assert.ok(got.over + 1016 - blow <= 1200);
+  }
 });

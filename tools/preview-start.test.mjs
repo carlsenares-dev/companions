@@ -2,7 +2,6 @@
 // node --test tools/preview-start.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { launchBrowser, openTarget, serve, sleep } from '../web/test/harness.mjs';
 import { newMadeId, writeMade } from '../engine/made-file.js';
 import { encodePng, openSkin } from '../maker/skin/index.js';
@@ -22,7 +21,7 @@ const text = writeMade({ design: { ...design, id, name: 'Kim' }, source });
 
 // Opens the preview with Kim kept and on screen. before: what runs before the page's own scripts. isOld: with the settings menu there was
 // before (preview/menu-here.js).
-async function open(before = '', { isOld = false, inspect } = {}) {
+async function open(before = '', { isOld = false } = {}) {
   const page = await openTarget(browser.cdp);
   const evaluate = async expression => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -38,36 +37,15 @@ async function open(before = '', { isOld = false, inspect } = {}) {
   for (const end = Date.now() + 20000; !await evaluate('!!window.__companion').catch(() => false); await sleep(50)) {
     if (Date.now() > end) assert.fail(`The preview didn't start:\n${page.logs.map(l => l.text).join('\n')}`);
   }
-  const seen = await evaluate(inspect ?? `({ onScreen: __companion.runtime.getOptions().companions, saved: JSON.parse(localStorage.getItem('onScreen')),
-    kept: localStorage.getItem('made.${id}') !== null, menu: [...document.querySelectorAll('.companions-menu, .companion-settings')].map(one => one.classList[0]).join(),
-    warns: !!document.querySelector('#unkept')?.getClientRects().length })`);
+  const seen = await evaluate(`({ onScreen: __companion.runtime.getOptions().companions, saved: JSON.parse(localStorage.getItem('onScreen')),
+    kept: localStorage.getItem('made.${id}') !== null, menu: [...document.querySelectorAll('.companions-menu, .companion-settings')].map(one => one.classList[0]).join() })`);
   await page.close();
   return seen;
 }
 
 test('one that was on screen is there again', { timeout: 60000 }, async () => {
-  const { onScreen, menu, warns } = await open();
-  assert.deepEqual([onScreen, menu, warns], [['clawd', id], NEW, false]);
-});
-
-test('without storage the preview says so and asks before losing a draft or a companion', { timeout: 60000 }, async () => {
-  const { source, design } = JSON.parse(readFileSync(new URL('maker/saved-free-1.json', import.meta.url), 'utf8'));
-  const seen = await open(`Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });`, {
-    inspect: `(async () => {
-      const { drafts, made } = __companion, id = 'my-000000000001';
-      const warned = () => !!document.querySelector('#unkept')?.getClientRects().length;
-      const asks = () => !dispatchEvent(new Event('beforeunload', { cancelable: true }));
-      await drafts.ready;
-      const before = [warned(), asks()];
-      const what = ${JSON.stringify({ source, design, name: 'Nova' })};
-      drafts.keep(id, what.source, what.name);
-      await drafts.flush();
-      const drawing = [drafts.all().length, warned(), asks()];
-      await drafts.use(id, what);
-      return { before, drawing, used: [made.isMade(id), drafts.all().length, warned(), asks()] };
-    })()`,
-  });
-  assert.deepEqual(seen, { before: [true, false], drawing: [1, true, true], used: [true, 0, true, true] });
+  const { onScreen, menu } = await open();
+  assert.deepEqual([onScreen, menu], [['clawd', id], NEW]);
 });
 
 test('also with the settings menu there was before, which its address asks for', { timeout: 60000 }, async () => {

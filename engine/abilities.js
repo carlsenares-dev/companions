@@ -19,7 +19,6 @@
 //                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself
 //     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight", one name or a list to pick from: fights.js)
 //     clear: (me, foe) => [{ side, over, after }, ...],     // ... that can miss: the ways out of it (abilities/miss.js)
-//     barred: (D, f) => ...,                               // ... that needs room: true while there is none for it in this duel, so it isn't let loose then
 //     quick: true,                                          // a way to travel that has it off its place at once, out of a big attack's way (getaway.js)
 //     leaves: (me, x, y, lands) => { ... },                 // what flies up where it leaps out of one's way, or comes down (its own, beside its travel)
 //     together: { stand, thrown, play: async (g, gF, targets, strike) => { ... } }, // a friend's last blow together ("with" in "fight"; thrown: it has thrown whom it beats down itself, so that one only sits)

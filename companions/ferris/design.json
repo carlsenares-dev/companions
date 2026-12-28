@@ -101,7 +101,6 @@
   "moves": {
     "walk": "walk",
     "pace": 1.25,
-    "travel": ["alwayssideways"],
     "attack": "pinch",
     "sleep": "tuck",
     "idle": ["crabrave", "race"]

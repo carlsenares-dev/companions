@@ -18,7 +18,7 @@ import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { popIn } from './badge.js';
 import { shove } from './weapons.js';
-import { coat, spread } from './paintover.js';
+import { coat } from './paintover.js';
 import { sized, inkUnit } from './crabparts.js';
 import { footing } from './footing.js';
 
@@ -169,7 +169,7 @@ async function allColors(g, word) {
   word.big = true;
   word.say(saying('Thinking so hard...'));
   p.eyes = 'closed'; p.armL = p.armR = 'head';
-  await spread(700, g, me, paint);
+  await animate(700, g, t => { paint.progress = t; });
   await animate(2600, g, t => {
     me.jump = Math.round(easeInOut(clamp(Math.min(t / 0.6, (1 - t) / 0.1), 0, 1)) * 11) * s;
     me.rot = 0.05 * Math.sin(t * 60) * t;

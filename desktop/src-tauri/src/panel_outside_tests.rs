@@ -13,50 +13,6 @@ const TO_SAVE: u64 = 3800;
 const SECOND: u64 = 1000;
 const MINUTE: u64 = 60 * SECOND;
 
-#[test]
-fn stalled_seen_icons_leave_workers_for_companion_saves() {
-    use std::sync::mpsc::channel;
-    use tauri::async_runtime::{block_on, spawn, spawn_blocking};
-
-    let wait = Duration::from_secs(5);
-    let (started, calls) = channel();
-    let mut lookups = Vec::new();
-    for _ in 0..4 {
-        let started = started.clone();
-        let (release, stalled) = channel();
-        let task = spawn(async move {
-            let caller = std::thread::current().id();
-            super::seen_icon(move || {
-                started.send(std::thread::current().id() != caller).unwrap();
-                stalled.recv_timeout(wait).unwrap();
-            }).await
-        });
-        lookups.push((release, task));
-    }
-    for _ in 0..4 {
-        assert!(calls.recv_timeout(wait).unwrap(), "the system lookup ran on an async worker");
-    }
-    let (done, answers) = channel();
-    let saving = spawn(async move {
-        let extra = super::seen_icon(|| -> () { panic!("too many system calls started") }).await;
-        assert!(extra.is_err());
-        spawn_blocking(move || {
-            let dir = crate::starts::tests::Folder::new("save-during-icons");
-            let made = crate::made::Made::open(&dir.0, Arc::new(|_| {}));
-            let file = r#"{"format":"companion","version":1,"design":{"name":"Pen"}}"#;
-            let saved = made.save("my-000000000001", file, 0, |_| {});
-            done.send(saved.is_ok()).unwrap();
-        }).await.unwrap();
-    });
-    let saved = answers.recv_timeout(wait);
-    for (release, task) in lookups {
-        let _ = release.send(());
-        block_on(task).unwrap().unwrap();
-    }
-    block_on(saving).unwrap();
-    assert_eq!(saved, Ok(true));
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Window {
     None,

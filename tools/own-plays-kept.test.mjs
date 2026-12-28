@@ -119,7 +119,7 @@ test('whatever a stranger or another app has saved as plays, the companion is th
     assert.deepEqual([runtime.getCompanion('bit').plays, runtime.getCompanion('bit').does], [want, {}], JSON.stringify(plays));
     assert.deepEqual(playing(live), [...['walk', 'sleep', 'attack'].filter(as => want[as]).map(as => FILES[as].play.id), HOP, SWAY].sort());
     runtime.setCompanion('bit', { size: 1 });
-    assert.deepEqual([kept(live).plays, kept(live).does], [plays, does === undefined ? {} : does]);
+    assert.deepEqual([kept(live).plays, kept(live).does], [want, {}]);
     runtime.setCompanion('bit', { plays, does });
     assert.deepEqual(kept(live).plays, want);
   }, { saved: saying({ plays, does }) });

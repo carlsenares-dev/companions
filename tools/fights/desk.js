@@ -1,11 +1,8 @@
 // Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
 // film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3 (&ultra=wrath: only that ultra of the first one)
-// (skin-gardener and the like: one of the test skins, tools/skin/test-skins.mjs.)
 // big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
-import { loadAbilities } from '/engine/abilities.js';
-import { testDesign } from '/tools/skin/test-design.mjs';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { bigAttack, duelOn } from '/engine/duel.js';
@@ -18,9 +15,8 @@ Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
-const failed = [], big = q.get('big'), isSkin = id => id.startsWith('skin-'), skins = Object.fromEntries(ids.filter(isSkin).map(id => [id, testDesign(id.slice(5))]));
-await loadAbilities(skins);
-const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(ids.filter(id => !isSkin(id))), ...skins }, world: createPreviewWorld(document.getElementById('scene')),
+const failed = [], big = q.get('big');
+const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
