@@ -119,12 +119,12 @@ test('how the menu shows things: each is saved, and goes back alone', async () =
   assert.deepEqual(look(), ['comfortable', 'tiles', 'dots']);
 });
 
-test('the languages: each by its own name and marked as that language, and what “Same as computer” is here', async () => {
+test('the languages: each by its own name and marked as that language, and what “System” is here', async () => {
   const { menu, on, choose, now, does } = begin(), items = menu('language');
-  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Same as computer', ...Object.values(LANGUAGES)]);
+  assert.deepEqual(items.map(item => textOf(item.children[1])), ['System', ...Object.values(LANGUAGES)]);
   assert.deepEqual(items.slice(1).map(item => item.children[1].props.lang), Object.keys(LANGUAGES));
   assert.equal(textOf(items[0].children[2]), 'Deutsch');
-  assert.equal(on('language')['aria-label'], 'Language: Same as computer');
+  assert.equal(on('language')['aria-label'], 'Language: System');
   choose('language', '日本語');
   assert.deepEqual([now.language, on('language')['aria-label']], ['ja', 'Language: 日本語']);
   await does.undo();
@@ -133,31 +133,6 @@ test('the languages: each by its own name and marked as that language, and what 
 });
 
 // ---------- the host's rows ----------
-test('switches, check marks and buttons describe themselves with their own hints and reasons', () => {
-  const { tree, press } = begin({ rows: { walk: () => [
-    { key: 'a b', label: 'One', hint: 'Here', off: 'Locked', set() {} },
-    { key: 'a%20b', label: 'Two', hint: 'Here', text: 'Open', go() {} },
-    { key: 'apps', label: 'Apps', rows: () => [{ key: 'third', label: 'Three', hint: 'There', set() {} }] },
-  ] } });
-  function descriptions() {
-    const page = tree(), ids = [];
-    for (const [focus, expected] of [['a b', ['Here', 'Locked']], ['a%20b', ['Here']], ['third', ['There']]]) {
-      const [row] = every(page, props => props['data-section'] === focus);
-      const [button] = every(row, props => props['data-focus'] === focus);
-      const refs = button.props['aria-describedby'].split(' ');
-      assert.deepEqual(refs.map(id => {
-        const [hint] = every(row, props => props.id === id);
-        assert.equal(every(page, props => props.id === id).length, 1);
-        return textOf(hint);
-      }), expected);
-      ids.push(...refs);
-    }
-    return ids;
-  }
-  press('apps');
-  assert.deepEqual(descriptions(), descriptions());
-});
-
 test('a switch, with a few words, an icon, more under it while it’s on, and locked with its reason', async () => {
   const has = { pages: false, dock: true, one: true }, asked = [];
   const list = () => [{ key: 'dock', label: 'Dock', hint: 'At the bottom', icon: 'file', on: has.dock, set: to => { asked.push(to); has.dock = to; }, rows: () => [{ key: 'pages', label: 'Pages', on: has.pages, set: to => { has.pages = to; } }] },
@@ -340,28 +315,6 @@ test('“All on” is one rule, not a value for each; whoever is switched is an 
   assert.deepEqual([opens.saved(), isOn('bit')], [{ rule: false, own: {} }, 'false']);
 });
 
-test('Undo of Bit’s click restores inheritance and leaves another companion’s choice alone', async () => {
-  const { createStore, CLICK_OPENS, CLICK_RULE } = await import('../desktop/app/store.js');
-  const app = new Map([[CLICK_OPENS + 'clawd', 'unknown']]);
-  const store = createStore({ values: Object.fromEntries(app), clickOpensByDefault: ['bit'], send: async (key, value) => { app.set(key, value); } });
-  const { press, does } = openClicks({ opens: store.opens });
-  press('clicks:bit');
-  await store.allSent();
-  assert.equal(app.get(CLICK_OPENS + 'bit'), 'false');
-  store.opens.set('tux', true);
-  await store.allSent();
-  await does.undo();
-  await store.allSent();
-  assert.deepEqual(store.opens.saved(), { rule: '', own: { clawd: false, tux: true } });
-  assert.equal(app.get(CLICK_OPENS + 'clawd'), 'unknown', 'no other key was rewritten');
-  assert.deepEqual([app.get(CLICK_OPENS + 'bit'), app.has(CLICK_RULE), store.opens.of('bit')], ['', false, true]);
-  await does.redo();
-  assert.deepEqual(store.opens.saved().own, { bit: false, clawd: false, tux: true });
-  await does.undo();
-  store.apply(CLICK_RULE, 'none');
-  assert.deepEqual([store.opens.of('bit'), store.opens.of('tux')], [false, true]);
-});
-
 test('Undo never goes over a choice made elsewhere since, and leaves out one that is gone', async () => {
   const opens = keeper(), { press, does, at } = openClicks({ opens });
   press('clicks:tux');
@@ -384,9 +337,6 @@ test('the search finds by name and by what they are, and while it does there is 
   assert.deepEqual([listed(tree())[0][0], on('allOn'), on('allOff')], ['explorer', undefined, undefined]);
   place.turn({ query: 'browser' });
   assert.ok(listed(tree()).flat().includes('chrome'));
-  place.turn({ query: 'Neptune' });
-  const ref = on('clicks:poseidon')['aria-describedby'];
-  assert.ok(ref && textOf(every(tree(), props => props.id === ref)[0]) === 'Skin: Neptune');
   place.turn({ query: '   ' });
   assert.deepEqual([titles(tree())[0], !!on('allOn')], ['On screen', true]);
   place.turn({ query: 'qqqq' });

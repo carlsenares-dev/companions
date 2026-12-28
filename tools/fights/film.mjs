@@ -2,10 +2,12 @@
 //   node tools/fights/film.mjs strip ares,artemis 1 --out <folder>       its pages: ares-artemis-1-a.jpg, -b.jpg, ...
 //   node tools/fights/film.mjs film ares,artemis 1,2 --out <folder>      ares-artemis-1.h264, ares-artemis-2.h264
 //   node tools/fights/film.mjs moves bit,clawd 1 --list shove,kick --fate hit --out <folder>    single moves of the first one, a row of pictures each
+// --ultra ultrathink: no whole fight, only that ultra of the first one, as in its Show me.
 // A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
 // Without --out they are printed, as text, between "@@ name" and "@@": for a computer whose only way back is its log.
 // Which two, and from where they begin: PAIRS, or --on browser:0.2,writer:0.5 (a window, and how far along its top).
-// --every 300 (ms between two pictures), --from 0, --until 60000 (ms).
+// --every 300 (ms between two pictures), --from 0, --until 60000 (ms). --big hits, or --big misses: the end of a fight of two gods, on the whole desk
+// (the first one wins; the other's big attack goes past first, or doesn't).
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { serve, launchBrowser, openTarget, sleep } from '../../web/test/harness.mjs';
@@ -34,7 +36,7 @@ try {
       return r.result.value;
     };
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}` });
+    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}&big=${options.big ?? ''}&ultra=${options.ultra ?? ''}` });
     for (let i = 0; !(await call('return window.ready === true;')); i++) {
       if (i > 300) throw new Error(`The desk never got ready: ${page.logs.map(l => l.text).join(' ')}`);
       await sleep(100);

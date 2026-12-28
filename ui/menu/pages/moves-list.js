@@ -15,7 +15,7 @@ const BASKETBALL = 'recycle-bin';
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
-const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['attack', 'win', 'lose'] };
+const MOMENTS = { walk: ['walk', 'fly'], sleep: ['sleep'], free: ['idle'], dances: ['dance'], attacks: ['attack'] };
 export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
 
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.
@@ -61,13 +61,14 @@ export function movesOf(runtime, me, theirs = []) {
 }
 const hostRows = (theirs, group) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (THEIRS[group].includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
 
-// What a press on a switch changes among its `does` (does.set): only that one.
+// What a press on a switch changes among its `does` (does.set): that one, and with an attack those that came later, which are written down
+// with it as they are (turn).
 export function pressed(me, { id }, on) {
-  const { design } = me, does = {}, change = {};
-  turn(design, does, id, on);
-  change[id] = does[id] ?? null;
+  const { design } = me, { does } = asChosen(me), change = {}, now = { ...does }, attacks = attackMoves(design);
+  turn(design, now, id, on);
+  change[id] = now[id] ?? null;
+  for (const one of attacks) if (one.move.later && now[one.id] !== does[one.id]) change[one.id] = now[one.id];
   // (With every single attack saved as off all of them count, attacksOn. Then one that is switched off leaves the others on.)
-  const attacks = attackMoves(design);
-  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = null;
+  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = one.move.later || null;
   return change;
 }

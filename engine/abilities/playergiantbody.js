@@ -1,5 +1,5 @@
-// The giant of the player skins, as a thing on screen (playergiant.js tells its story): a copy of
-// whoever builds it, one block of its own (playerblocks.js) for each pixel of its drawing. The blocks
+// The giant of the player skins, as a thing on screen (playergiant.js and playergiantfight.js tell its
+// stories): a copy of whoever builds it, one block of its own (playerblocks.js) for each pixel of its drawing. The blocks
 // fly out of its builder and into place, row upon row, up from the feet; then the giant can wave, jump and
 // lose its balance; fallen over it's a heap, soft enough to sit in, that goes up in fluff in the end.
 //
@@ -9,7 +9,8 @@
 // by one only while they fly.
 //
 // It looks after itself: let go at any moment (its builder picked up), it comes apart and is gone in a
-// second or so.
+// second or so. One that fights is its builder's thing (`owner`) as long as it stands, and nobody's once
+// it comes apart, so that what clears a companion's things doesn't take the cushions out of the air.
 //
 // Lengths in here are in the giant's pixels, those of its blocks (`u` screen pixels each); x from
 // between its feet, y down from the ground it stands on. Not an ability itself.
@@ -36,7 +37,7 @@ const FALL = 230;                      // coming apart: gravity, in its builder'
 const REPAINT = 45;                    // ms between two paintings of the heap while it goes up in fluff
 
 // ---------- what it's made of ----------
-// Its builder's drawing, taken apart: { parts: [{ name, leg, x, y (its joint), cells }], half, tall }. The
+// Its builder's drawing, taken apart: { parts: [{ name, leg, x, y (its joint), cells, fist }], arm, half, tall }. The
 // body's cells are listed for each look (looks[eyes]). A cell is { x, y, color }: the middle of
 // its lower edge, from the joint.
 export function takeApart(me) {
@@ -60,8 +61,12 @@ export function takeApart(me) {
   }
   const parts = limbs.map(({ kind, px, ox, oy, pivot: [x, y] }) => ({ name: kind + (x < 0 ? 'L' : 'R'), leg: kind === 'leg', x: x * ACROSS, y: y * DOWN, cells: cellsOf(px, ox, oy) }));
   parts.push({ name: 'body', x: 0, y: 0, cells: looks.closed, looks });
+  // The fist of an arm (the middle of its lowest row, from the joint), and of the arms: the shoulder, from between the feet, and how long
+  // one is, down to there.
+  for (const p of parts) p.fist = { x: p.cells.reduce((sum, q) => sum + q.x, 0) / (p.cells.length || 1), y: Math.max(...p.cells.map(q => q.y)) - HIGH / 2 };
+  const one = parts.find(p => p.name === 'armR') ?? { x: 5 * ACROSS, y: -7 * DOWN, fist: { y: 3 * DOWN } };
   const all = parts.flatMap(p => p.cells.map(q => ({ x: p.x + q.x, y: p.y + q.y })));
-  return { parts, blocks: all.length, half: Math.max(...all.map(q => Math.abs(q.x))) + LONG / 2, tall: DOWN - Math.min(...all.map(q => q.y)) };
+  return { parts, arm: { x: Math.abs(one.x), up: -one.y, long: one.fist.y }, blocks: all.length, half: Math.max(...all.map(q => Math.abs(q.x))) + LONG / 2, tall: DOWN - Math.min(...all.map(q => q.y)) };
 }
 
 // A canvas `w` by `h` screen pixels big, as sharp as the screen, but never more than MOST pixels (a huge
@@ -75,12 +80,15 @@ function sheet(left, top, w, h) {
 }
 
 // ---------- the giant ----------
-// at(): the screen point between its feet, live. dir: the way it will fall (1 right, -1 left).
-export function giantOf(me, at, u, dir, made = takeApart(me)) {
-  const s = me.s, size = u / s, kind = kindOf(me), { parts, half, tall } = made, foot = dir * 2 * ACROSS;   // (the foot it stands on, its middle)
-  // Arms and legs: radians outward; crouch, lift and a foot raised (stepL, stepR): its pixels; rot: tipped over.
-  const pose = { armL: 0, armR: 0, legL: 0, legR: 0, stepL: 0, stepR: 0, crouch: 0, lift: 0, rot: 0, squash: 0, eyes: 'closed' };
-  const giant = { kind: 'giant', owner: null, pose, u, half, tall, phase: 'builds', heap: null, hand: null };
+// at(): the screen point between its feet, live. dir: the way it will fall (1 right, -1 left). fly, takes: how long a block
+// flies into place, and all of them after the first (ms). weight: how many times as hard as usual whatever comes off it falls.
+export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fly = FLY, takes = BUILD, weight = 1 } = {}) {
+  const s = me.s, size = u / s, kind = kindOf(me), { half, tall } = made, parts = made.parts.map(p => ({ ...p })), foot = dir * 2 * ACROSS;   // (the foot it stands on, its middle)
+  // Arms and legs: radians outward; crouch, lift and a foot raised (stepL, stepR): its pixels; rot: tipped over; on: over
+  // which foot (-1 its left one, 1 its right one; 0: the one it falls over).
+  const pose = { armL: 0, armR: 0, legL: 0, legR: 0, stepL: 0, stepR: 0, crouch: 0, lift: 0, rot: 0, on: 0, squash: 0, eyes: 'closed' };
+  // up: how high it is built. grip: the arm ('armL', 'armR') whose fist is in front of whoever it holds.
+  const giant = { kind: 'giant', owner, pose, u, half, tall, up: 0, phase: 'builds', heap: null, hand: null, grip: null };
   const sheets = [];
   const make = (...box) => { const q = sheet(...box); sheets.push(q); return q; };
 
@@ -110,52 +118,69 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
 
   // ---------- where its blocks are ----------
   // It tips over the edge of its foot, the outer one or the inner one.
-  const edge = () => foot + Math.sign(pose.rot) * 2 * ACROSS;
+  const edge = () => (pose.on ? pose.on * 2 * ACROSS : foot) + Math.sign(pose.rot) * 2 * ACROSS;
   const downBy = p => (p.leg ? -pose[p.name.replace('leg', 'step')] : pose.crouch);
   const angle = p => (p.name === 'body' ? 0 : p.name.endsWith('L') ? pose[p.name] : -pose[p.name]);
-  // The middle of block q of part p on screen now, and how it's turned.
-  const where = (p, q) => {
-    const a = angle(p), e = edge(), y0 = q.y - HIGH / 2, x = p.x + q.x * Math.cos(a) - y0 * Math.sin(a) - e, y = (p.y + downBy(p) + q.x * Math.sin(a) + y0 * Math.cos(a)) * (1 - pose.squash);
-    const o = at(), cos = Math.cos(pose.rot), sin = Math.sin(pose.rot);
+  // The point (qx, y0) of part p, from its joint, on screen now, and how it's turned; where: the middle of its block q.
+  const pointOn = (p, qx, y0, o = at()) => {
+    const a = angle(p), e = edge(), x = p.x + qx * Math.cos(a) - y0 * Math.sin(a) - e, y = (p.y + downBy(p) + qx * Math.sin(a) + y0 * Math.cos(a)) * (1 - pose.squash);
+    const cos = Math.cos(pose.rot), sin = Math.sin(pose.rot);
     return { x: o.x + (e + x * cos - y * sin) * u, y: o.y + (x * sin + y * cos - pose.lift) * u, rot: a + pose.rot };
   };
+  const where = (p, q, o) => pointOn(p, q.x, q.y - HIGH / 2, o);
   const everyBlock = () => parts.flatMap(p => p.cells.map(q => ({ p, q })));
 
   // ---------- built ----------
   // Up from the feet, faster and faster. Each block leaves its builder's hands in time.
   const line = everyBlock().sort((a, b) => (b.p.y + b.q.y) - (a.p.y + a.q.y) || a.p.x + a.q.x - b.p.x - b.q.x), t0 = clockNow();
-  line.forEach((b, i) => { b.lands = t0 + FLY + BUILD * (i / line.length) ** 0.62; b.side = rand(-1, 1); b.high = rand(14, 40); b.spin = rand(-5, 5); });
+  line.forEach((b, i) => { b.lands = t0 + fly + takes * (i / line.length) ** 0.62; b.side = rand(-1, 1); b.high = rand(14, 40); b.spin = rand(-5, 5); });
   giant.built = () => giant.phase !== 'builds';
   function build(now) {
     let left = 0;
+    const o = at();
     for (const b of line) {
       if (b.there) continue;
       left++;
-      if (now >= b.lands) { b.there = true; paint(b.p.sheet, b.q); continue; }
-      const t = 1 - (b.lands - now) / FLY;
+      if (now >= b.lands) {
+        b.there = true; paint(b.p.sheet, b.q);
+        if (Math.abs(b.p.x + b.q.x) < 3 * ACROSS) giant.up = Math.max(giant.up, HIGH - b.p.y - b.q.y);
+        continue;
+      }
+      const t = 1 - (b.lands - now) / fly;
       if (t < 0) continue;
       if (!b.start) b.start = { x: me.x, y: me.y - 10 * s };
-      const to = where(b.p, b.q), k = easeOut(t), mid = { x: lerp(b.start.x, to.x, 0.4) + b.side * 26 * u, y: Math.max(8 * u, Math.min(b.start.y, to.y) - b.high * u) };
+      const to = where(b.p, b.q, o), k = easeOut(t), mid = { x: lerp(b.start.x, to.x, 0.4) + b.side * 26 * u, y: Math.max(8 * u, Math.min(b.start.y, to.y) - b.high * u) };
       const x = (1 - k) * (1 - k) * b.start.x + 2 * k * (1 - k) * mid.x + k * k * to.x, y = (1 - k) * (1 - k) * b.start.y + 2 * k * (1 - k) * mid.y + k * k * to.y;
       block(b.q.color, x, y, to.rot + b.spin * (1 - k), Math.min(1, 0.3 + t * 1.9) + 0.18 * Math.sin(clamp(t * 5 - 4, 0, 1) * Math.PI));
     }
     if (!left) giant.phase = 'stands';
   }
 
+  // ---------- its hands and its head ----------
+  const named = name => parts.find(p => p.name === name);
+  const crown = -Math.min(0, ...parts.at(-1).cells.filter(q => Math.abs(q.x) < 2 * ACROSS).map(q => q.y - HIGH));
+  // On screen now: the middle of the fist of an arm (null: it has lost it), and the top of its head (as high as it is by now).
+  giant.fist = name => { const p = named(name); return p ? pointOn(p, p.fist.x, p.fist.y) : null; };
+  giant.crown = () => { const { x, y, rot } = pointOn(parts.at(-1), 0, -(giant.phase === 'builds' ? giant.up : crown)); return { x, y, rot }; };
+
   // ---------- standing ----------
-  function stand() {
+  // `only`: just the fist of that arm.
+  function stand(only = null) {
     const ctx = env.ctx, o = at(), e = edge();
     ctx.save();
+    if (giant.phase === 'melts') { ctx.beginPath(); ctx.rect(-1e5, melted, 2e5, 2e5); ctx.clip(); }
     ctx.imageSmoothingEnabled = true;
     ctx.translate(Math.round(o.x) + e * u, Math.round(o.y - pose.lift * u));
     if (pose.rot) ctx.rotate(pose.rot);
     if (pose.squash) ctx.scale(1 + pose.squash * 0.6, 1 - pose.squash);
     ctx.translate(-e * u, 0);
     for (const p of parts) {
+      if (only && p.name !== only) continue;
       ctx.save();
       ctx.translate(p.x * u, (p.y + downBy(p)) * u);
       const a = angle(p);
       if (a) ctx.rotate(a);
+      if (only) { ctx.beginPath(); ctx.rect(-1e3, (p.fist.y - HIGH / 2) * u, 2e3, 2 * HIGH * u); ctx.clip(); }
       (p === body && giant.phase !== 'builds' ? faceOf(pose.eyes) : p.sheet).draw(ctx);
       ctx.restore();
     }
@@ -164,15 +189,17 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
 
   // ---------- the heap ----------
   // It comes apart, and its blocks tumble into a heap `x` of its pixels from its feet, `wide` to either
-  // side, or past the surface's ends (ends(): [left, right] on screen) and down.
-  giant.crumble = (x, ends, wide = HEAP.wide) => {
-    const high = HEAP.high, blocks = everyBlock().map(b => ({ ...b, ...where(b.p, b.q) })), now = clockNow();
+  // side, or past the surface's ends (ends(): [left, right] on screen) and down. seat: a hollow in its middle, so far to
+  // either side, with only its lowest row behind whoever is in there: one sees all of them.
+  giant.crumble = (x, ends, wide = HEAP.wide, high = HEAP.high, seat = 0) => {
+    const blocks = everyBlock().map(b => ({ ...b, ...where(b.p, b.q) })), now = clockNow();
     // Places for them all, from the ground up, each a little askew and leaning along the slope.
     const spots = [], up = 4.4, rows = Array.from({ length: Math.ceil(high / up) }, (_, k) => k * up);
-    const apart = rows.reduce((sum, y) => sum + 2 * wide * outTo(y / high), 0) / blocks.length;
-    for (const y of rows) {
-      const w = wide * outTo(y / high), n = Math.max(1, Math.round(2 * w / apart));
-      for (let k = 0; k < n; k++) { const c = n > 1 ? lerp(-w, w, k / (n - 1)) : 0; spots.push({ x: c + rand(-3, 3), y: y + rand(0, 3), rot: rand(-0.4, 0.4) + 0.6 * (c / wide) ** 3 }); }
+    const spans = y => { const w = wide * outTo(y / high), l = seat && y ? seat + 0.4 * y : 0; return !l ? [[-w, w]] : w > l ? [[-w, -l], [l, w]] : []; };
+    const apart = rows.flatMap(spans).reduce((sum, [l, r]) => sum + r - l, 0) / blocks.length;
+    for (const y of rows) for (const [l, r] of spans(y)) {
+      const n = Math.max(1, Math.round((r - l) / apart));
+      for (let k = 0; k < n; k++) { const c = n > 1 ? lerp(l, r, k / (n - 1)) : (l + r) / 2; spots.push({ x: c + rand(-3, 3), y: y + rand(0, 3), rot: rand(-0.4, 0.4) + 0.6 * (c / wide) ** 3 }); }
     }
     // Left ones go left and low ones low, so they don't all cross.
     const [l, r] = ends(), o = at();
@@ -184,11 +211,12 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
     for (const { b, spot } of pairs.sort((a, c) => a.spot.y - c.spot.y)) {
       const to = o.x + (x + spot.x) * u, low = spot.y / high;
       if (to < l || to > r) { loosen(b, Math.sign(spot.x) * rand(20, 46), -rand(20, 70)); continue; }
-      heap.list.push({ color: b.q.color, x: spot.x, y: spot.y, rot: spot.rot, front: low < IN_FRONT * outline(spot.x / wide),
+      heap.list.push({ color: b.q.color, x: spot.x, y: spot.y, rot: spot.rot, front: low < IN_FRONT * outline(spot.x / wide) && Math.abs(spot.x) >= seat,
         from: { x: (b.x - o.x) / u - x, y: (b.y - o.y) / u, rot: b.rot }, born: now, ms: 300 + 330 * low + rand(0, 130), over: rand(4, 26), turns: rand(-2.4, 2.4) });
     }
-    for (let k = 0; k < 14; k++) { const b = blocks[Math.floor(Math.random() * blocks.length)]; loosen({ ...b, q: { color: b.q.color } }, rand(-60, 60), -rand(70, 130)); }   // a few hop out of it
-    giant.phase = 'heap';
+    // (A few hop out of it.)
+    for (let k = 0; k < 14; k++) { const b = blocks[Math.floor(Math.random() * blocks.length)], vx = rand(-60, 60); loosen({ ...b, q: { color: b.q.color } }, vx + (seat && 40 * Math.sign(vx)), -rand(70, 130)); }
+    giant.phase = 'heap'; giant.owner = null;
   };
   // How high the heap is at x on screen, and how high in front of whoever sits in it (screen pixels, to
   // the top of its blocks).
@@ -198,11 +226,11 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
     const high = h.high * u * h.left * outline(((x - at().x) / u - h.x) / h.wide), thick = high && 0.7 * HIGH * u;
     return { high: high + thick, front: high * IN_FRONT + thick };
   };
-  // Goes up in fluff from the top down, in so many ms.
-  giant.fluff = (ms = 1100) => {
+  // Goes up in fluff from the top down, in so many ms, `after` so many.
+  giant.fluff = (ms = 1100, after = 0) => {
     const h = giant.heap;
     if (!h || h.goes) return;
-    h.goes = { t0: clockNow(), ms };
+    h.goes = { t0: clockNow() + after, ms };
     for (const b of h.list) b.until = h.goes.t0 + ms * clamp(1 - b.y / h.high + rand(-0.08, 0.08), 0.02, 0.98);
   };
   const paintHeap = () => {
@@ -257,7 +285,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
     for (let i = loose.length - 1; i >= 0; i--) {
       const b = loose[i];
       if (b.vy >= 0 && b.ground === null) b.ground = surfaceBelow(b.x, b.y).g.y;
-      b.vy += FALL * s * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.spin * dt;
+      b.vy += FALL * weight * s * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.spin * dt;
       if (b.ground !== null && b.y > b.ground - HIGH / 2 * u) {
         b.y = b.ground - HIGH / 2 * u;
         if (b.hits++) { burst(me, { x: b.x, y: b.ground }, 3); loose.splice(i, 1); continue; }
@@ -266,10 +294,63 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
       block(b.color, b.x, b.y, b.rot);
     }
   }
-  // Blocks thrown at someone (o), one after the other, there in `ms`.
-  giant.fling = (o, ms, n = 6) => {
+  // An arm or a leg comes off (its name) and flies, whole, turning (vx, vy: its builder's pixels per second; spin: radians
+  // per second; behind: behind the giant). It's gone for good; where it comes down it bursts into its blocks.
+  const flying = [];
+  giant.loses = (name, vx, vy, spin, behind = false) => {
+    const p = named(name);
+    if (!p || giant.phase !== 'stands') return false;
+    const ys = p.cells.map(q => q.y), my = (Math.min(...ys) - HIGH + Math.max(...ys)) / 2, q = pointOn(p, p.fist.x, my);
+    parts.splice(parts.indexOf(p), 1);
+    for (let i = line.length - 1; i >= 0; i--) if (line[i].p === p) line.splice(i, 1);
+    flying.push({ p, my, x: q.x, y: q.y, rot: q.rot, vx: vx * s, vy: vy * s, spin, behind });
+    return true;
+  };
+  function drawFlying(now, behind) {
+    const ctx = env.ctx;
+    for (const f of flying.filter(f => f.behind === behind)) {
+      const dt = clamp((now - (f.last ?? now)) / 1000, 0, 0.05);
+      f.last = now;
+      f.vy += FALL * weight * s * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.spin * dt;
+      const cos = Math.cos(f.rot), sin = Math.sin(f.rot);
+      if (f.vy >= 0 && f.y > surfaceBelow(f.x, Math.min(f.y, at().y) - 4 * HIGH * u).g.y - 1.6 * HIGH * u) {
+        flying.splice(flying.indexOf(f), 1);
+        for (const q of f.p.cells) {
+          const dx = (q.x - f.p.fist.x) * u, dy = (q.y - HIGH / 2 - f.my) * u;
+          loosen({ q, x: f.x + dx * cos - dy * sin, y: f.y + dx * sin + dy * cos, rot: f.rot }, rand(-22, 22) + 0.4 * f.vx / s, -rand(20, 80));
+        }
+        continue;
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(f.x, f.y); ctx.rotate(f.rot); ctx.translate(-f.p.fist.x * u, -f.my * u);
+      f.p.sheet.draw(ctx);
+      ctx.restore();
+    }
+  }
+  // The lowest n blocks of an arm come off it for good (vx, vy as above).
+  giant.sheds = (name, n, vx, vy) => {
+    const p = named(name);
+    if (!p || giant.phase !== 'stands') return;
+    const off = [...p.cells].sort((a, b) => b.y - a.y || a.x - b.x).slice(0, n);
+    for (const q of off) loosen({ q, ...where(p, q) }, vx + rand(-8, 8), vy - rand(0, 20));
+    p.cells = p.cells.filter(q => !off.includes(q));
+    for (let i = line.length - 1; i >= 0; i--) if (off.includes(line[i].q)) line.splice(i, 1);
+    p.sheet.clear();
+    for (const q of p.cells) paint(p.sheet, q);
+  };
+  // n more of its blocks fly out at (x, y) on screen, in a fan, up to `v` of its builder's pixels per second fast, leaning `way`.
+  giant.spills = (x, y, n, v, way = 0) => {
+    for (let k = 0; k < n; k++) {
+      const a = lerp(-1.25, 1.25, (k + rand(0.1, 0.9)) / n) + 0.5 * way, w = v * rand(0.55, 1), { q } = line[Math.floor(Math.random() * line.length)];
+      loosen({ q, x, y, rot: rand(-1, 1) }, Math.sin(a) * w, -Math.cos(a) * w);
+    }
+  };
+
+  // Blocks thrown at someone (o), one after the other, there in `ms` (from: a point on screen; else from its middle).
+  giant.fling = (o, ms, n = 6, from = null) => {
     const a = at(), h = giant.heap, all = everyBlock();
-    for (let k = 0; k < n; k++) thrown.push({ o, color: all[Math.floor(Math.random() * all.length)].q.color, x: a.x + ((h?.x ?? 0) + rand(-12, 12)) * u, y: a.y - 12 * u, t0: clockNow() + k * 45, ms, over: rand(24, 44), spin: rand(-9, 9) });
+    for (let k = 0; k < n; k++) thrown.push({ o, color: all[Math.floor(Math.random() * all.length)].q.color, x: from ? from.x : a.x + ((h?.x ?? 0) + rand(-12, 12)) * u, y: from ? from.y : a.y - 12 * u, t0: clockNow() + k * 45, ms, over: rand(24, 44), spin: rand(-9, 9) });
   };
   const thrown = [];
   function drawThrown(now) {
@@ -281,10 +362,26 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
     }
   }
 
+  // It comes apart softly, a row after the other from the top down, in `ms`. (Nothing more to do: it's gone soon.)
+  let melted = 0, melting = null;
+  giant.melts = ms => {
+    if (giant.phase !== 'stands') return;
+    const list = line.map(b => ({ b, ...where(b.p, b.q) })).sort((a, b) => a.y - b.y);
+    melted = list[0].y - HIGH * u; melting = { t0: clockNow(), ms, list, from: melted, to: at().y };
+    Object.assign(giant, { phase: 'melts', owner: null, grip: null });
+  };
+  function melt(now) {
+    const t = clamp((now - melting.t0) / melting.ms, 0, 1), { list } = melting;
+    melted = lerp(melting.from, melting.to, t * t * (3 - 2 * t));
+    while (list.length && (t === 1 || list[0].y < melted)) { const q = list.shift(); loosen({ ...q, q: q.b.q }, rand(-16, 16), -rand(4, 34)); }
+    if (t === 1) giant.phase = 'loose';
+  }
+
   // Let go: whatever it is just now, it comes apart by itself. (Nothing more to do: it's gone soon.)
   giant.letGo = () => {
-    if (giant.phase === 'heap') { giant.hand = null; giant.fluff(500); return; }
-    if (giant.phase === 'loose' || giant.phase === 'gone') return;
+    if (giant.phase === 'heap') { giant.hand = null; if (giant.heap.goes?.t0 > clockNow()) giant.heap.goes = null; giant.fluff(500); return; }
+    if (['loose', 'melts', 'gone'].includes(giant.phase)) return;
+    if (giant.owner) { giant.owner = null; props.add(giant); }            // (also when it was just cleared away with its builder's things)
     for (const b of line) {
       if (giant.phase === 'builds' && !b.there && !b.start) continue;    // (still in its pocket)
       const q = where(b.p, b.q);
@@ -296,13 +393,17 @@ export function giantOf(me, at, u, dir, made = takeApart(me)) {
 
   giant.draw = now => {
     if (giant.phase === 'builds') build(now);
-    if (giant.phase === 'builds' || giant.phase === 'stands') stand();
+    if (giant.phase === 'melts') melt(now);
+    drawFlying(now, true);
+    if (['builds', 'stands', 'melts'].includes(giant.phase)) stand();
     if (giant.phase === 'heap') heapUp(now, false);
   };
   giant.drawFront = now => {
     if (giant.phase === 'heap') heapUp(now, true);
+    if (giant.phase === 'stands' && giant.grip) stand(giant.grip);
     drawLoose(now); drawThrown(now);
-    if (giant.phase === 'loose' && !loose.length) giant.end();
+    drawFlying(now, false);
+    if (giant.phase === 'loose' && !loose.length && !flying.length && !thrown.length) giant.end();
   };
   props.add(giant);
   return giant;

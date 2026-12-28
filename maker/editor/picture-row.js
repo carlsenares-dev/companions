@@ -3,10 +3,10 @@
 // scrolls by itself. With 24 pictures it stays quick: only those that look different are drawn again.
 //
 //   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i) } })     time: how long that one is to show
-//   row.show({ pictures, colors, open, back }, { says })     what row() in play-work.js gives. says: one sentence that has the line's place for a moment, or null
+//   row.show({ pictures, colors, open, back }, { room, says })     what row() in play-work.js gives. room: how many more there is
+//                       room for, null while that isn't known; says: one sentence that has the line's place for a moment, or null
 //   row.mark(i)         that one is on beside the grid now, or null: none of them is
 //   row.destroy()
-import { LIMITS } from '../../engine/design-check.js';
 import { oneStop, seg } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
 import { button, h, redraw } from './kit.js';
@@ -88,13 +88,13 @@ export function createRow(parent, { t, on }) {
 
   // ---------- the line over them ----------
   // (What a button does goes by what is open when it's pressed: one nothing is different about stays there. See redraw.)
-  function lineOver({ pictures, open }, { says: text }) {
-    const n = pictures.length, room = LIMITS.pictures - n, { pace } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
+  function lineOver({ pictures, open }, { room, says: text }) {
+    const n = pictures.length, { pace } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
     if (called.textContent !== t('play.of', { i: open + 1, n })) called.textContent = t('play.of', { i: open + 1, n });
     redraw(line, called, text ? h('p', { class: 'ed-words', role: 'status' }, text)
       : paces(t, STAYS, { label: t('play.stays'), focus: 'pace', value: pace, pick: ms => on.time(ms, now.open) }),
     h('span', { class: 'ed-grow' }),
-    button({ name: 'plus', label: t('play.add'), title: t('play.addHow'), cls: 'btn ed-add', text: room > 0 && room < FEW ? t('play.addRoom', { n: room }) : t('play.add'), focus: 'row:add', why: room <= 0 ? t('play.most', { n: LIMITS.pictures }) : null, press: (_, no) => { if (!no) on.add(); } }),
+    button({ name: 'plus', label: t('play.add'), title: t('play.addHow'), cls: 'btn ed-add', text: room !== null && room > 0 && room < FEW ? t('play.addRoom', { n: room }) : t('play.add'), focus: 'row:add', why: room === 0 ? t(n >= 24 ? 'play.most' : 'play.full', { n: 24 }) : null, press: (_, no) => { if (!no) on.add(); } }),
     small('left', t('play.earlier'), () => on.shift(now.open, now.open - 1), open ? null : t('play.isFirst')), small('right', t('play.later'), () => on.shift(now.open, now.open + 1), open < n - 1 ? null : t('play.isLast')),
     small('trash', t('play.remove'), () => on.remove(now.open)));
   }
