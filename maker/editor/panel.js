@@ -1,7 +1,7 @@
 // What a person says about the companion: what kind of body it has, what is known of its eyes, mouth, arms, legs and what
 // dangles (a row each, one of them open), and whether it squashes. While its side is looked at, where that comes from.
 // Before a side somebody colored is thrown away, it says so and asks. It stands in the tab "Body" (tabs.js).
-import { labeledSwitch, radioKeys, seg } from '../../ui/dom.js';
+import { labeledSwitch, seg } from '../../ui/dom.js';
 import { KINDS } from '../source.js';
 import { button, h, icon, redraw } from './kit.js';
 import { MOUTHS, READY } from './marks.js';
@@ -11,7 +11,7 @@ const KINDS_OF = { ...READY, mouth: MOUTHS };                    // what the row
 // on: { kind(kind), firm(on), faces(on), side(from, isNew), yes(), no(), and for the rows known(part), aim(what), ready(kind), tint(),
 //       none(), find(), mirror() }
 export function createPanel(el, { t, on }) {
-  let last = null, askedFrom = null;
+  let last = null;
   const question = () => h('div', { class: 'note', role: 'alert' }, h('p', {}, t('sideGoes')), h('div', { class: 'note-does' },
     h('button', { type: 'button', class: 'btn', 'data-focus': 'side:go', onclick: on.yes }, t('sideGo')),
     h('button', { type: 'button', class: 'btn', 'data-focus': 'side:keep', onclick: on.no }, t('sideKeep'))));
@@ -43,11 +43,10 @@ export function createPanel(el, { t, on }) {
     const { source, view, asks, gone } = last;
     if (view === 'side') {
       const from = source.side.from, choice = (value, text) => h('button', { type: 'button', role: 'radio', class: 'ed-choice' + (from === value ? ' on' : ''), 'aria-checked': String(from === value), 'data-focus': `side:${value}`,
-        tabindex: from === value ? '0' : '-1', onclick: () => { askedFrom = `side:${value}`; on.side(value); } }, h('i'), h('span', {}, text));
+        onclick: () => on.side(value) }, h('i'), h('span', {}, text));
       const own = choice('drawn', t('drawn')), empty = () => button({ label: t('sideNew'), text: t('sideNew'), focus: 'side:new', press: () => on.side('drawn', true) });
-      const choices = h('div', { class: 'ed-choices', role: 'radiogroup', 'aria-label': t('fromSide') }, choice('front', t('made')), choice('plain', t('plain')), from === 'drawn' ? own : h('div', { class: 'ed-does' }, own, empty()));
-      choices.addEventListener('keydown', radioKeys);
-      redraw(el, h('div', {}, h('h2', {}, t('fromSide')), h('p', { class: 'ed-hint' }, t('fromSideSub'))), choices,
+      redraw(el, h('div', {}, h('h2', {}, t('fromSide')), h('p', { class: 'ed-hint' }, t('fromSideSub'))),
+        h('div', { class: 'ed-choices', role: 'radiogroup', 'aria-label': t('fromSide') }, choice('front', t('made')), choice('plain', t('plain')), from === 'drawn' ? own : h('div', { class: 'ed-does' }, own, empty())),
         gone && h('p', { class: 'ed-words' }, t('plainGone')), asks && question(), rows());
       return;
     }
@@ -69,10 +68,6 @@ export function createPanel(el, { t, on }) {
       if (was && same(was, next)) return;
       draw();
       if (next.asks && !was?.asks) el.querySelector('[data-focus="side:keep"]')?.focus();
-      if (was?.asks && !next.asks && was.view === next.view) {
-        const key = was.view === 'side' ? askedFrom : 'about:faces';
-        el.querySelector(`[data-focus="${key}"]`)?.focus();
-      }
       const open = next.rows.find(one => one.open)?.part;
       if (open && open !== was?.rows.find(one => one.open)?.part) el.querySelector('.ed-known.open')?.scrollIntoView({ block: 'nearest' });
     },

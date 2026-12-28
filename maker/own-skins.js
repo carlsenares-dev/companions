@@ -151,8 +151,6 @@ export function createSkins({ runtime, made, drafts, host }) {
   const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
   const skins = {
     ready, canHave,
-    // A companion can be gone while its unfinished skins are still here.
-    draftsOf: id => [...kept.unfinishedOf(id)].map(([one, { name, locked, source }]) => ({ id: one, name: name ?? source?.skin.name, locked })),
     // The companions for which `list` has something: for a menu that shows all of them.
     whose: () => kept.whose(list, id => isOwnSkin(runtime.getCompanion(id).skin)),
     // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.

@@ -1,25 +1,42 @@
-// Two companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
+// Companions on a desk with two windows, with the real runtime on a clock that only moves when it's told to: what
 // film.mjs makes its films and strips of pictures from. ?ids=ares,artemis&on=browser:0.2,browser:0.7&seed=3
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
 import { duelOn } from '/engine/duel.js';
-import { attackOnce } from '/engine/fights.js';
+import { attackOnce, togetherOnce, ultraOnce } from '/engine/fights.js';
+import { togetherOf } from '/engine/fight-help.js';
 import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
-const q = new URLSearchParams(location.search), ids = q.get('ids').split(','), spots = q.get('on').split(',').map(s => s.split(':'));
-Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
+const q = new URLSearchParams(location.search), duelists = q.get('ids').split(','), friend = q.get('with');
+const ids = friend ? [...duelists, friend] : duelists, spots = q.get('on').split(',').map(s => s.split(':'));
+Math.random = randomFrom(seedOf(`${duelists}:${q.get('seed')}`));
+const designs = await loadDesigns(ids);
+if (friend) {
+  const [a, b] = duelists, move = togetherOf({ design: designs[a] }, { design: designs[friend] });
+  if (!move) throw new Error(`${a} and ${friend} have no paired attack`);
+  const [[surface, first], [foeSurface, second]] = spots;
+  if (surface !== foeSurface || (spots[2] && spots[2][0] !== surface)) throw new Error('Place all three on the same surface with --on');
+  if (!spots[2]) {
+    const onRight = (Number(second) > Number(first)) === (move.stand === 'across');
+    const outside = onRight ? Math.max(first, second) : Math.min(first, second);
+    spots.push([surface, (outside + Number(onRight)) / 2]);
+  }
+}
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
 const failed = [];
-const runtime = await createRuntime({ canvas, designs: await loadDesigns(ids), world: createPreviewWorld(document.getElementById('scene')),
+// (&front=1: no window hides anything of them.)
+const desktop = createPreviewWorld(document.getElementById('scene'));
+const world = q.get('front') ? { ...desktop, snapshot: (...all) => ({ ...desktop.snapshot(...all), layered: false }) } : desktop;
+const runtime = await createRuntime({ canvas, designs, world,
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
-    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
+    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: spots[i][0] === 'floor' ? 'floor' : `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
 runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.text}`); });
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
@@ -29,10 +46,27 @@ async function frame() {
   for (const fn of due.values()) fn(at);
   await settle();
 }
-const { all } = runtime.inspect, pair = ids.map(id => all[id]);
-const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && pair.every(me => me.idle);
-const begin = () => { began = at; runtime.commands.startDuel(...pair); };
-const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
+const { all } = runtime.inspect, pair = duelists.map(id => all[id]), cast = ids.map(id => all[id]);
+const now = () => at - (began ?? at), done = () => began !== null && now() > 1500 && cast.every(me => me.idle);
+// (&ultra=1: only the big attack of the first one, on the other.)
+let paired = null;
+const begin = () => {
+  began = at;
+  const commands = runtime.commands;
+  if (friend) commands.runGroup(cast, async ([g, foe, gF]) => {
+    paired = !!await togetherOnce(g, gF, foe);
+    if (!paired) failed.push('There is no room for the paired attack at these positions');
+  });
+  else if (q.get('ultra')) commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB));
+  else commands.startDuel(...pair);
+};
+const BEFORE = 36;                                                   // pictures of them standing there before it begins
+
+function bounds() {
+  const xs = cast.map(me => me.x), ys = cast.map(me => me.y - (friend ? me.jump : 0));
+  const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+  return { x: (l + r) / 2, y: (t + b) / 2, wide: r - l, high: b - t };
+}
 
 // (One frame, so that they are drawn.)
 await frame();
@@ -52,9 +86,9 @@ async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
   sheet.width = cols * (w + 4); sheet.height = rows * (h + 4);
   to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
   for (let k = 0; k < cols * rows && left > 0 && now() <= until; k++) {
-    const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair;
-    const cw = Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
-    const x = Math.min(W - cw, Math.max(0, (A.x + B.x) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
+    const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), group = bounds();
+    const cw = Math.min(W, Math.max(660, group.wide + 260, (group.high + 260) * w / h)), ch = cw * h / w;
+    const x = Math.min(W - cw, Math.max(0, group.x - cw / 2)), y = Math.min(H - ch, Math.max(0, group.y - ch * 0.62));
     shoot(x, y, cw, ch, X, Y, w, h);
     const D = duelOn(), says = D ? pair.map(me => { const f = D.f.get(me); return `${f.hp}${f.doing ? ' ' + f.doing : ''}`; }).join(' | ') : '';
     to.fillStyle = 'rgba(0,0,0,.65)'; to.fillRect(X, Y, w, 15);
@@ -96,9 +130,9 @@ async function moves({ list, fate = 'hit', gap = 20, every = 100, cols = 10, w =
 const FILM_W = 1900, FILM_H = 800;
 let view = null;
 function follow(least) {
-  const [A, B] = pair, shape = FILM_W / FILM_H, near = (a, b) => (view ? a + (b - a) * 0.035 : b);
-  const w = near(view?.w, Math.min(W, Math.max(least, Math.abs(A.x - B.x) + 560, (Math.abs(A.y - B.y) + 330) * shape)));
-  view = { w, x: near(view?.x, (A.x + B.x) / 2), y: near(view?.y, (A.y + B.y) / 2) };
+  const group = bounds(), shape = FILM_W / FILM_H, near = (a, b) => (view ? a + (b - a) * 0.035 : b);
+  const w = near(view?.w, Math.min(W, Math.max(least, group.wide + 560, (group.high + 330) * shape)));
+  view = { w, x: near(view?.x, group.x), y: near(view?.y, group.y) };
   const h = w / shape;
   return [Math.min(W - w, Math.max(0, view.x - w / 2)), Math.min(H - h, Math.max(0, view.y - h * 0.62)), w, h];
 }
@@ -127,5 +161,5 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
   const url = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(new Blob(parts)); });
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
-window.desk = { hide, desk, page, moves, film, failed, tell: () => ({ ms: Math.round(now()), over: done(), failed }) };
+window.desk = { hide, desk, page, moves, film, failed, tell: () => ({ ms: Math.round(now()), over: done(), failed, ...(friend && { paired }) }) };
 window.ready = true;

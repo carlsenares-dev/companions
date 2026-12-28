@@ -96,9 +96,8 @@ function withSkin(source = sourceOf(), options) {
   return draw.addSkin(source, colored(source, skinId, undefined, options));
 }
 
-// (With a design of its own it's somebody's file: it doesn't say what its build gave.)
-function companion(source, title = name, design = null) {
-  return writeMade({ source, design: { ...(design ?? built(source, title).design), id: madeId }, built: !design });
+function companion(source, title = name, design = built(source, title).design) {
+  return writeMade({ source, design: { ...design, id: madeId } });
 }
 
 const draft = (source, title = name, was = null) => writeDraft({ name: title, source, was });

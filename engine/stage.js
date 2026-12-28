@@ -27,6 +27,15 @@ export function clearProps(owner) { for (const p of props) if (p.owner === owner
 // everything else, even a chair that was there before them (skywindows.js).
 const byLayer = (a, b) => (a.layer ?? 0) - (b.layer ?? 0);
 
+function drawProp(prop, draw) {
+  cut(thingBehind(prop), () => {
+    if (!prop.aboveFloor) return draw();
+    const { ctx, W } = env;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, floorY()); ctx.clip();
+    try { draw(); } finally { ctx.restore(); }
+  });
+}
+
 // `between(now)`, if there is one, draws once: over the castle and the things with a negative layer, under all others.
 export function drawStage(now, between = null) {
   let waits = between !== null;
@@ -39,7 +48,7 @@ export function drawStage(now, between = null) {
       const g = p.ledge.geom();
       if (g) { p.x = g.x1 + p.dx; p.y = g.y; }
     }
-    cut(thingBehind(p), () => drawBack(p, now));
+    drawProp(p, () => drawBack(p, now));
   }
   drawing = null;
   if (waits) drawBetween();
@@ -75,7 +84,7 @@ function drawBack(p, now) {
 // Drawn after the companions: a bed's blanket (so it lies under it) and a grappling hook's gun (in
 // its owner's hand).
 export function drawStageFront(now) {
-  for (const p of props) { drawing = p; cut(thingBehind(p), () => drawInFront(p, now)); }
+  for (const p of props) { drawing = p; drawProp(p, () => drawInFront(p, now)); }
   drawing = null;
 }
 function drawInFront(p, now) {
