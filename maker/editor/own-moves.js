@@ -25,12 +25,12 @@ import { MOST, followsNow, pickedOf, pickPlay } from '../source.js';
 import { keyOf, placesOf } from './moves.js';
 
 export function ownMoves(source, made) {
-  const { plays = [], kind } = source, places = placesOf(kind).filter(as => PLAYED.includes(as)), picked = new Set(pickedOf(source));
+  const { plays = [], kind } = source, places = placesOf(kind, made?.design).filter(as => PLAYED.includes(as)), picked = new Set(pickedOf(source));
   const inDesign = made?.design ? new Set(made.design.plays?.map(({ id }) => id)) : null, notes = new Map(made?.plays?.map(({ id, why }) => [id, why]));
   const one = play => {
     const { id, as } = play;
     if (!places.includes(as)) return { id, play, on: false, plays: false, why: as };
-    const on = picked.has(play), why = (on && notes.get(id)) || null;
+    const on = picked.has(play), why = as === 'travel' && kind === 'floats' ? 'kind' : (on && notes.get(id)) || null;
     return { id, play, on, plays: on && !why && (inDesign?.has(id) ?? true), why };
   };
   const all = plays.map(one);
@@ -39,7 +39,7 @@ export function ownMoves(source, made) {
 
 export function ownPicked(source, id) {
   const play = source.plays?.find(one => one.id === id), same = { source, key: null, full: false };
-  if (!play || !placesOf(source.kind).includes(play.as)) return same;
+  if (!play || !placesOf(source.kind).includes(play.as) || (play.as === 'travel' && source.kind === 'floats' && !pickedOf(source).includes(play))) return same;
   const { as } = play, isOn = pickedOf(source).includes(play);
   if (isOn && isSwitched(as)) return { ...same, source: pickPlay(source, id, false) };
   const next = pickPlay(source, id);

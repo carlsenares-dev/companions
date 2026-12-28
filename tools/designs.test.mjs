@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { collect } from './strings.mjs';
 import { ability, abilityNames } from '../engine/abilities.js';
-import { attackStyle, sleepStyle, walkStyle } from '../engine/catalog.js';
+import { ACTIONS, attackStyle, hasSwitch, sleepStyle, walkStyle } from '../engine/catalog.js';
 
 const companions = new URL('../companions/', import.meta.url);
 // Lists of names, palette letters or colors. Every other list of strings is a drawing.
-const WORDS = new Set(['moves', 'outfits', 'cycle', 'paint', 'keep', 'dress', 'overHat', 'letters', 'colors', 'trail', 'gold', 'ultra']);
+const WORDS = new Set(['moves', 'outfits', 'cycle', 'paint', 'keep', 'dress', 'overHat', 'letters', 'colors', 'trail', 'gold']);
 
 function* drawings(value, path) {
   if (Array.isArray(value) && value.length && value.every(row => typeof row === 'string')) yield [path, value];
@@ -41,4 +41,10 @@ test('every move has a short name, and a companion no two of the same', async ()
     for (const key of keys) if (named.has(key)) { const name = named.get(key).toLowerCase(); if (its.has(name)) twice.push(`${id}: ${named.get(key)} (${its.get(name)}, ${key})`); its.set(name, key); }
   }
   assert.deepEqual([wrong, twice], [[], []], 'at most 17 characters, no full stop, and none twice');
+});
+
+test('nobody has to translate the name of an action without a switch: no menu shows it', async () => {
+  const { entries } = await collect(), named = [...entries.keys()].filter(key => key.startsWith('action.'));
+  assert.deepEqual(named, ACTIONS.filter(({ id }) => hasSwitch(id)).map(({ id }) => `action.${id}`));
+  assert.ok(ACTIONS.some(({ id }) => !hasSwitch(id)));
 });

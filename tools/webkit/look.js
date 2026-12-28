@@ -21,7 +21,7 @@ export function look(me, { size: [wide, high], name, row = '.ed-poses' }) {
     if (scrolls || el.closest(`${row}, .ed-play-card, .ed-play-start`)) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
     const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), tall = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;
     if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.top < box.top || b.bottom > box.bottom + 0.5) bad.push(`${name}: ${what} is outside`);
-    if (Math.round(tall) < least && el.getAttribute('role') !== 'slider') bad.push(`${name}: ${what} is ${tall} px high`);
+    if (Math.round(tall) < (el.getAttribute('role') === 'slider' ? 24 : least)) bad.push(`${name}: ${what} is ${tall} px high`);
     if (!(el.closest('label') ?? el).contains(there) && !there?.contains(el)) bad.push(`${name}: ${what} is under ${there?.className}`);
   }
   const strip = me.one(row); if (strip) strip.scrollLeft = 0;
