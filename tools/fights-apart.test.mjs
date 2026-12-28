@@ -130,6 +130,18 @@ test('one in the air over the other\'s head is lifted, not pushed aside, and a h
   assert.deepEqual([A.x, A.jump], [B.x, 0]);
 }));
 
+test('one that slid off the other\'s head stands beside it from then on, and goes on from there step by step', () => beside(({ A, B, keep }) => {
+  // (It comes down on it, a little to its left.)
+  const from = Math.sign(A.x - B.x) || 1, top = (B.shape.bh + B.shape.leg) * B.s;
+  Object.assign(A, { x: B.x + from * 4 * A.s, jump: top });
+  let x = A.x;
+  const went = [];
+  for (let n = 0; n < 40; n++) { const was = x; A.jump = Math.max(0, top - n * top / 24); [x] = keep(); went.push((x - was) * from / A.s); }
+  assert.ok(Math.abs(A.x - B.x) > 8 * A.s && A.jump === 0, 'it slid off and stands beside it');
+  assert.ok(Math.max(...went) < 4 && Math.min(...went) > -0.05, `out to the side, and never into it again: ${went.map(w => w.toFixed(1))}`);
+  for (let n = 0; n < 30; n++) { const was = x; A.x += from * 2; [x] = keep(); assert.ok(Math.abs(x - was) <= 2.01, `step ${n}: ${was} to ${x}`); }
+}));
+
 test('a way to somewhere else that never ends doesn\'t hold up the duel', async () => {
   const { ability } = await import('../engine/abilities.js'), { tick } = await import('../engine/core.js');
   const world = await desk(['bit', 'dino'], 'for ever'), ways = ['endlessrun', 'bigjump'].map(ability), was = ways.map(way => way.travel);

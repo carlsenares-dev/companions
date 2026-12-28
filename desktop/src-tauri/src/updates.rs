@@ -58,10 +58,20 @@ pub struct Offer {
 pub enum Feed<U> {
     /// This version, newer than the app.
     Offers(Offer, U),
-    /// Nothing newer for this app on this computer.
+    /// Nothing newer to offer.
     Nothing,
+    /// A newer version that this computer can't run.
+    Incompatible(Incompatible),
     /// No answer, or none that can be read.
     Unknown,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Incompatible {
+    /// It needs a newer system.
+    System,
+    /// There is no file for this kind of computer.
+    Computer,
 }
 
 /// Why an update is being installed.
@@ -155,10 +165,10 @@ struct Ready<U> {
     named: Moment,
 }
 
-/// What a look came to.
+/// What a background look came to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
-    /// There is nothing newer that could take this copy's place.
+    /// There is nothing newer that could take this copy's place, including when a newer version is incompatible.
     Newest,
     /// A newer version is downloaded and waits.
     Ready,
@@ -170,10 +180,14 @@ pub enum Look {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Found {
-    /// There is none for this app, or none that this computer can run.
+    /// No newer version is offered, or this copy already refused the offer for good.
     Newest,
     /// There is one, and it comes by itself.
     Newer,
+    /// There is one, and it needs a newer system.
+    System,
+    /// There is one, and the feed has no file for this kind of computer.
+    Computer,
     /// No answer, or none that can be read. Or there is one that never comes, since this copy isn't an installed one
     /// (`may_replace`): nobody is told to wait for that.
     Unknown,
@@ -237,7 +251,7 @@ impl<O: Outside> Updates<O> {
             reply => reply,
         };
         offers.current = match &reply {
-            Feed::Nothing => None,
+            Feed::Nothing | Feed::Incompatible(_) => None,
             Feed::Offers(offer, _) => Some(offer.clone()),
             Feed::Unknown => return (offers.answered, named, reply),
         };
@@ -297,7 +311,7 @@ impl<O: Outside> Updates<O> {
         let (_, named, reply) = self.ask(ask, false);
         let (offer, update) = match reply {
             Feed::Unknown => return Look::Failed,
-            Feed::Nothing => return Look::Newest,
+            Feed::Nothing | Feed::Incompatible(_) => return Look::Newest,
             Feed::Offers(offer, update) => (offer, update),
         };
         if self.waiting().is_some() {
@@ -337,6 +351,8 @@ impl<O: Outside> Updates<O> {
             Feed::Offers(offer, _) if self.outside.may_replace(&offer) => Found::Newer,
             Feed::Offers(..) | Feed::Unknown => Found::Unknown,
             Feed::Nothing => Found::Newest,
+            Feed::Incompatible(Incompatible::System) => Found::System,
+            Feed::Incompatible(Incompatible::Computer) => Found::Computer,
         };
         *told = Some((self.outside.now(), answer, found));
         found
@@ -522,6 +538,7 @@ mod tests {
             match &*self.feed.lock().unwrap() {
                 Feed::Offers(offer, _) => Feed::Offers(offer.clone(), offer.version.clone()),
                 Feed::Nothing => Feed::Nothing,
+                Feed::Incompatible(reason) => Feed::Incompatible(*reason),
                 Feed::Unknown => Feed::Unknown,
             }
         }
@@ -701,7 +718,14 @@ mod tests {
 
     #[test]
     fn a_settings_check_downloads_nothing_and_only_an_unknown_answer_leaves_a_different_offer_waiting() {
-        for (feed, found, word) in [(Feed::Nothing, Found::Newest, "newest"), (Feed::Unknown, Found::Unknown, "unknown"), (Feed::Offers(Offer { version: "0.3.0".into(), signature: "signed".into() }, "update"), Found::Newer, "newer")] {
+        let newer = Offer { version: "0.3.0".into(), signature: "signed".into() };
+        for (feed, found, word) in [
+            (Feed::Nothing, Found::Newest, "newest"),
+            (Feed::Unknown, Found::Unknown, "unknown"),
+            (Feed::Offers(newer, "update"), Found::Newer, "newer"),
+            (Feed::Incompatible(Incompatible::System), Found::System, "system"),
+            (Feed::Incompatible(Incompatible::Computer), Found::Computer, "computer"),
+        ] {
             let updates = waiting_for(DAY);
             updates.outside.says(feed);
             assert_eq!(updates.check(), found);
