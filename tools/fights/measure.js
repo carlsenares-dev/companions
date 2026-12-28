@@ -1,10 +1,8 @@
-// Time per frame of a big attack on a large screen (hidden WebKit). ?who=ares&w=2560&h=1440&size=5&scale=1&all=1&windows=1 (&foe=zeus: against that one; &clash=1: both big attacks against each other)
+// Time per frame of a big attack on a large screen.
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
-import * as fights from '/engine/fights.js';
-const { ultraOnce } = fights;
 import { ability } from '/engine/abilities.js';
 import * as fx from '/engine/particles.js';
 
@@ -52,16 +50,17 @@ window.measure = async () => {
   for (let k = 0; k < 120; k++) calm.push(await frame());
   let over = false, wrong = null;
   const began = at;
-  if (old) runtime.commands.startDuel(...pair);
-  else if (foes.length) {
-    const struck = target => { fx.burst(target.x, target.y - 30, target.s, '#ffd75e', 16, 14, 0, 420); return true; };
-    runtime.commands.run(pair[0], async g => { try { await ability(g.me.design.fight.ultra).ultra(g, foes.map(id => all[id]), struck); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
-  } else runtime.commands.runPair(...pair, async (gA, gB) => { try { await (q.get('clash') ? fights.clashOnce : ultraOnce)(gA, gB); } catch (e) { wrong = String(e); throw e; } finally { over = true; } });
+  const struck = target => { fx.burst(target.x, target.y - 30, target.s, ['#ffd75e'], 16, 14, 0, 420); return true; };
+  runtime.commands.run(pair[0], async g => {
+    try { await ability(g.me.design.fight.ultra).ultra(g, foes.map(id => all[id]), struck); }
+    catch (e) { wrong = String(e); throw e; }
+    finally { over = true; }
+  });
   const rows = [];
   while (rows.length < hz * 30 && (old ? at - began < 9000 : !over)) { const r = await frame(); rows.push([...r, Math.round(at - began)]); }
   const worst = [...rows].sort((a, b) => b[1] - a[1]).slice(0, 5).map(r => `${r[1].toFixed(0)} ms at ${r[2]}`);
   const slow = ms => +(100 * rows.filter(r => r[1] > ms).length / rows.length).toFixed(1);
-  return JSON.stringify({ who, foes: q.get('foe') ?? foes.length, clash: !!q.get('clash'), canvas: `${canvas.width}x${canvas.height}`, S: n('size', 5) * n('scale', 1), windows: !!q.get('windows'), duel: !!old, seconds: +((at - began) / 1000).toFixed(1), frames: rows.length,
+  return JSON.stringify({ who, foes: q.get('foe') ?? foes.length, canvas: `${canvas.width}x${canvas.height}`, S: n('size', 5) * n('scale', 1), windows: !!q.get('windows'), duel: !!old, seconds: +((at - began) / 1000).toFixed(1), frames: rows.length,
     calm: sum(calm, 1), script: sum(rows, 0), whole: sum(rows, 1), 'over16.7%': slow(16.7), 'over33%': slow(33.4), worst, wrong, failed });
 };
 window.ready = true;
