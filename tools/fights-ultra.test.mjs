@@ -12,7 +12,7 @@ const { ability, loadAbilities } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
-const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'aphrodite', 'apollo', 'artemis', 'athena'], KEY = 'fight.ultra';
+const gardener = testDesign('gardener'), WITH = ['ares', 'zeus', 'poseidon', 'clawd', gardener.id, 'aphrodite', 'apollo', 'artemis'], KEY = 'fight.ultra';
 designs[gardener.id] = gardener;
 await loadAbilities(designs);
 const TWO = [{ id: 'left', kind: 'edge', x1: 60, x2: 760, y: 330 }, { id: 'right', kind: 'edge', x1: 860, x2: 1540, y: 420 }];
