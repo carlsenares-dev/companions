@@ -4,8 +4,8 @@
 // to rest any companion's abilities can use (a bat roosting: roost.js, dangle.js).
 
 import { env, clamp, rand, animate, easeInOut, weighted } from '../core.js';
-import { bodyAt, cast, spotPoint, spotScale, fits, heightOf, reachOf } from '../companion.js';
-import { busyIn, discoverUndersides, visibleUnder } from '../world.js';
+import { cast, spotPoint, spotScale, fits, heightOf, reachOf } from '../companion.js';
+import { discoverUndersides, visibleUnder } from '../world.js';
 
 const hangs = me => me.anchor?.rest === 'hang';
 // From its feet to the top of its head (what hangs below the spot).
@@ -24,7 +24,7 @@ export function hangSpot(me, { near = null, within = Infinity } = {}) {
     const half = (reachOf(me) + 1) * s, lo = g.x1 + half, hi = g.x2 - half;
     if (hi < lo || g.y < 0 || g.y + heightOf(me, s) > env.H) continue;
     const x = near ? clamp(near.x, lo, hi) : rand(lo, hi), bottom = g.y + heightOf(me, s);
-    if (!visibleUnder(u, x, g.y, s) || busyIn(bodyAt(me, x, g.y, s, 'hang'), u)) continue;
+    if (!visibleUnder(u, x, g.y, s)) continue;
     if (others.some(b => b.r > x - half - 2 * s && b.l < x + half + 2 * s && b.b > g.y - 2 * s && b.t < bottom)) continue;
     const d = near ? Math.hypot(x - near.x, g.y - near.y) : 0;
     if (d <= within) cands.push({ spot: { ledge: u, dx: x - g.x1, rest: 'hang' }, w: 1 / (1 + d / (60 * s)) });

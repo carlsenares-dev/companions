@@ -677,7 +677,18 @@ Known limits:
 - If you call `destroy()` while plain `setOnScreen(id, true)` is loading a companion, the call can stay open until the file comes or fails.
 - If the page moves the overlay with `translate`, snow can take clicks from a control because it looks for the control in the wrong place.
 - Playing a Show me in Still can make snow fall again while the move plays.
+- A finger's tap on a companion that is gone from there before the browser sends the click (it hops or dives just then) can also be a
+  click on the page behind it. Seen once in some 250 taps on one that moves about; they keep off links and controls, so it is mostly text.
 - If you take a custom mount off the page, `snow()` can answer `true` before anyone can see a snowy picture.
+- **A file that couldn't be had** is asked for again the next time it's needed, at another address (`?again=1`): Safari, and Chrome
+  until late in 2026, keep one that failed as failed until the page is loaded again. So they do with the smaller files such a file
+  shares with others (`shared-<hash>.js`), whose addresses can't change, and a request that never ends is waited for by all who ask
+  after it. What needs one of those stays away until the page is loaded again; the companions go on without it.
+- **A place asked for right after a plain `setOnScreen(id, true)`** whose file is still loading can find the companion there
+  already, at a spot of its own: then the answer is `false`. Ask for the place alone, or wait for the first call's promise.
+  And a companion on its way to a place still comes when `setOptions({ companions })` leaves it out before its file is here.
+- A page that takes a companion off and brings it back in the very moment it hears that it came to a place (`change`) gets it at
+  that place, though the order for it answers `false`.
 
 ## As a module
 

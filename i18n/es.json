@@ -297,8 +297,8 @@
   "menu.placeWindows": "Ventanas",
   "menu.placeApps": "Dentro de las apps",
   "menu.windowAppsNone": "Abre una app para verla aquí.",
-  "menu.keepFree": "No tapar el texto",
-  "menu.keepFreeIs": "Nadie se queda encima de textos, botones o imágenes",
+  "menu.placeByHand": "Donde tú los pongas",
+  "menu.placeByHandIs": "También donde tapan algo",
   "menu.chooseApps": "Elegir apps",
   "menu.chooseAppsChanged": {
     "one": "{n} cambiada",

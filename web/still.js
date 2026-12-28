@@ -53,10 +53,12 @@ export function createStill({ on, ride = false }) {
     if (runtime) keepHidden(me);
   }
   const keepHidden = me => runtime.commands.run(me, async g => { me.anchor = null; me.alpha = 0; for (;;) await tick(g); }, { snap: false });
-  // At a spot at once, fading in (its run settles it there; the runtime decides what follows).
+  // At a spot at once, fading in (its run settles it there; the runtime decides what follows). Out of a jump the runtime
+  // would let it fall there first (inLeap in runtime/index.js).
   function put(me, spot, fade = true) {
     away.delete(me);
     arrive(me, spot);
+    me.inLeap = null;
     if (!runtime) return;
     if (fade) me.alpha = 0;
     runtime.commands.run(me, async g => {
@@ -116,7 +118,9 @@ export function createStill({ on, ride = false }) {
     enter() {
       for (const me of cast) me.babies.length = 0;
       const riding = me => ride && (me.riding || [me.anchor, me.dest].some(a => a && baseOf(a).geom()?.riding));
-      placeAll(cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me) && !fine(me)));
+      const stop = cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me)), stay = stop.filter(fine);
+      for (const me of stay) if (me.jump || me.inLeap) put(me, me.anchor, false);      // (in a jump on its spot: down on it at once)
+      placeAll(stop.filter(me => !stay.includes(me)));
       if (ride) for (const me of cast) if (away.has(me)) keepHidden(me);
     },
     // Still ends: whoever is waiting appears at a spot (on the floor if there is none; Moving lets it

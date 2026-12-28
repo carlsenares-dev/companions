@@ -1283,7 +1283,7 @@ impl Overlays {
         let rules = rules();
         let logged = json!({
             "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
-            "keep_free": rules.keep_free,
+            "by_hand": rules.by_hand,
         });
         if !self.shared.apps.set_rules(rules) {
             return;
@@ -2521,7 +2521,7 @@ mod tests {
                 weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, clearance: None, sit: None, inside: None,
                 at: None, pill: None, wall_side: None, by_hand: false, near: None, app: Some(app.into()), slide: None,
             }],
-            occluders: Vec::new(), icons: Vec::new(), over: Vec::new(), by_hand: false,
+            occluders: Vec::new(), over: Vec::new(), by_hand: false,
         };
         overlays.shared.log_world("overlay-0", &world);
         let lines: Vec<Value> = received.try_iter().filter_map(|line| match line {
