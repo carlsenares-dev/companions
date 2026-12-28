@@ -6,6 +6,7 @@
 //   node tools/fights/count.mjs --gods 6 --among 20 --part 2 --of 5   only a part of them, where all would take too long
 //   node tools/fights/count.mjs --skins 2                             how often a companion made from a player skin wins (the test skins, against the same 40), so many times each
 //   node tools/fights/count.mjs --skins 2 --weapon mace               ... with that one of its weapons only, or none (--weapon none)
+//   node tools/fights/count.mjs --beds 200                            two player skins with their beds: beds.mjs beside this
 //   node tools/fights/count.mjs --skins 2 --extra charm               ... with that beside its weapons every time: armor, quick, high, unseen, charm, or none
 //   node tools/fights/count.mjs --equals 20                           two gods who end it with a big attack, so many times each pair: who wins, and how often the other's goes past first
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
@@ -268,7 +269,8 @@ async function who({ live, ids }, _, { plains, rangeOf }) {
   console.log(JSON.stringify(many), `${sets.size} different sets, the one most have: ${Math.max(...sets.values())}`);
 }
 
-if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
+if (option('beds', 0)) await (await import('./beds.mjs')).default({ option, arg });
+else if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
 else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }

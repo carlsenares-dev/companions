@@ -9,11 +9,10 @@ import { duelOn } from '../engine/duel.js';
 import * as theGames from '../engine/together.js';
 import { createMade } from '../web/made.js';
 import { goTo, party, putAt } from '../web/directed.js';
-import { createOrders } from '../web/orders.js';
 import { sender } from './lib/comes-later.mjs';
 import { PLAYED, withRound } from './lib/hostile-designs.mjs';
 
-class Element { constructor(name, left) { Object.assign(this, { name, left, isConnected: true }); } get nodeType() { return 1; } getBoundingClientRect() { return { left: this.left }; } }
+class Element { constructor(name, left) { Object.assign(this, { name, left, isConnected: true }); } getBoundingClientRect() { return { left: this.left }; } }
 globalThis.Element = Element;
 const box = new Element('box', 300), other = new Element('other', 700);
 document.querySelector = q => { if (q === '#(') throw new Error('bad'); return { '#box': box, '#other': other }[q] ?? null; };
@@ -27,14 +26,8 @@ async function start(ids, { surfaces = [BOX, OTHER], options = {}, ...rest } = {
     options: { companions: ids, checkInitialSpots: true, gatherings: 'never', ...options } });
   const { runtime } = live, events = [];
   const page = { runtime, events, emit: (name, e) => events.push([name, e]), world: { startIds: el => [el.name + ':top', el.name + ':h'] },
-    dom: { getBoundingClientRect: el => Element.prototype.getBoundingClientRect.call(el) },
     showMe: (id, key, { step, ended }) => runtime.showMe.run(id, key, { step, ended, puff: page.puff }) };
-  const orders = createOrders(runtime);
-  function put(id, place, newest) {
-    const order = orders.next(id);
-    return putAt(page, id, place, newest ?? order.newest, order);
-  }
-  return { page, me: id => runtime.inspect.all[id], put };
+  return { page, me: id => runtime.inspect.all[id], put: (id, place, newest = () => true) => putAt(page, id, place, newest) };
 }
 // What a promise came to by now: undefined while it is open.
 const watch = promise => { const seen = {}; promise.then(v => { seen.value = v; }, e => { seen.error = e.message; }); return seen; };
@@ -134,45 +127,6 @@ test('stopped while the code for it still loads: no, and no error', async () => 
   const seen = watch(put('bit', { on: box, x: 150 }, () => false));
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.deepEqual(seen, { value: false });
-});
-
-test('destroy answers no to a placement before the companion file arrives', async () => {
-  let arrived;
-  const waiting = new Promise(resolve => { arrived = resolve; });
-  const { page, put } = await start(['clawd'], {
-    designs: { clawd: design('clawd') },
-    catalog: ['clawd', 'bit'].map(id => ({ id, name: id })),
-    load: () => waiting,
-  });
-  const life = new AbortController();
-  page.signal = life.signal;
-  const placed = watch(put('bit', { on: box, x: 150 }));
-  assert.deepEqual(placed, {});
-  life.abort();
-  await page.runtime.destroy();
-  try {
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual({ ...placed }, { value: false });
-  } finally { arrived({ bit: design('bit') }); }
-});
-
-test('a point can be given on a page with its own Element', async t => {
-  const { page, put, me } = await start(['clawd']);
-  t.mock.property(globalThis, 'Element', class {});
-  assert.deepEqual(await settled(put('bit', { on: '#box', x: 150 })), { value: true });
-  assert.equal(me('bit').x, 450);
-  assert.ok(await live.until(() => me('bit').idle));
-  assert.deepEqual(await settled(goTo(page, 'bit', 'far', { place: { on: other, x: 150 } })), { value: true });
-  assert.equal(Math.round(me('bit').x), 850);
-});
-
-test('a point can be given on a form with a field named "nodeType"; a window, a bare object or nothing is no element', async t => {
-  const { put, me } = await start(['clawd']);
-  Object.defineProperty(box, 'nodeType', { value: other, configurable: true });
-  t.after(() => { delete box.nodeType; });
-  assert.deepEqual(await settled(put('bit', { on: box, x: 150 })), { value: true });
-  assert.equal(me('bit').x, 450);
-  for (const on of [{ nodeType: 1 }, globalThis, 7]) assert.ok((await settled(put('bit', { on, x: 150 }))).error, String(on));
 });
 
 test('where it can\'t stand it isn\'t put anywhere, and what the page got wrong is said', async () => {

@@ -316,7 +316,7 @@ test('Chromie closes the tab on a pest, and takes it along when it is picked up'
       await world.play(500);
       const me = world.me('chrome');
       world.place('chrome', 'window', 700);
-      const { spawnPest } = await import('../engine/pestkinds.js');
+      const { spawnPest } = await import('../engine/pests.js');
       let mite = null;
       world.runtime.commands.run(me, async g => { mite = spawnPest(g, me.anchor, 'bug'); delete mite.rise; await ability('closetab').attack(g, mite); });
       if (cut) { await world.play(cut); const drop = world.pickUp('chrome'); await world.play(300); drop(); }
@@ -330,7 +330,7 @@ test('Chromie closes the tab on a pest, and takes it along when it is picked up'
   }
 });
 test('with the pest right beside it, Chromie hops back to the cross, but not past the end of the window', async () => {
-  const { spawnPest } = await import('../engine/pestkinds.js');
+  const { spawnPest } = await import('../engine/pests.js');
   for (const [x, dir] of [[WINDOW.x1 + 24, 1], [WINDOW.x2 - 24, -1]]) {
     const world = await live(['chrome'], { seed: `end ${dir}` });
     try {

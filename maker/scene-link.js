@@ -170,7 +170,6 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       if (said !== 'changing') state('changing');
       if (before) await pause(FADE);
       if (at !== link.number || gone) { next ??= wants; return; }
-      if (!open()) { there = null; next ??= wants; return; }  // (out of sight now, and the old scene has faded already)
       if (next && !isSameScene(next, wants)) return;           // (nobody waits for this one any more)
     }
     wants.cast.forEach(({ id }, i) => {

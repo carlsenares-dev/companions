@@ -10,7 +10,7 @@ import { travelTo, baseOf } from '../engine/travel.js';
 import { FLOOR, discoverLedges } from '../engine/world.js';
 import { hooks } from '../engine/acts.js';
 import { env } from '../engine/core.js';
-import { spawnPest } from '../engine/pestkinds.js';
+import { spawnPest } from '../engine/pests.js';
 import { attackOnce } from '../engine/fights.js';
 import { commandLine } from '../engine/abilities/commandline.js';
 import { calledOn, remote } from '../engine/abilities/remotecontrol.js';

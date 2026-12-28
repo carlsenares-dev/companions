@@ -115,14 +115,14 @@ Show me of a dance, a party or file basketball, for a host's `startParty`, and f
 of the module for a host's own dances (or of `null` when it can't be had). One companion alone never has it brought by itself,
 and its time until the next party doesn't count while it isn't here. What is due stays due until then: whoever is free at that
 moment begins, and nobody is taken from anything before. `runtime/later.js` is what this, the fights and the website's sky
-windows and bugs have in common.
+windows have in common.
 
 **Show me's a host brings later.** The same goes for what plays one (`runtime/showme-play.js`: the places, the trips, the moves,
 a visitor's leaving), with the option `showMe`, `runtime/showme-source.js` and `runtime/showme.js`, which keeps what can be asked
 at any time: `list`, `partners`, `partner`, and who is in one. The runtime asks for it with the first `play` or `run`, and that
 one begins once it's here; `runtime.showMe.bring()` asks for it ahead. All that one Show me needs and isn't here yet (this, a
-companion's file and its partner's, the fights, what they play together, the sky windows, the bugs) is asked for side by
-side, each as soon as it's known to be needed.
+companion's file and its partner's, the fights, what they play together, the sky windows) is asked for side by side, each as soon
+as it's known to be needed.
 
 A command that had to wait (`startParty`, `startDuel`, `turnEvil`) begins only if all it's for are still on screen and weren't
 picked up, didn't fall asleep and weren't asked for something else meanwhile.
@@ -398,10 +398,9 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files: `setOwn` throws
-there, and `setSkins` answers `false`, so a companion somebody made is replaced when its skins change and begins anew. A choice of
-a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody has. Until then `setSkins`
-answers `false` there as well.)
+`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
+`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
+begins anew. A choice of a skin or an animation that isn't here is kept there too.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -1177,7 +1176,8 @@ they still decide themselves.
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
   where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, Zeus,
   Poseidon, Clawd, whoever is made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
-  other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
+  other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. A player skin's duel for their beds is
+  `'fight.beds'`, after that one and without an action too, there only as long as the host has another player skin to do it with. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, the one a last resort strikes, one that catches what it throws, one that throws to it, a host for the party it joins.
   Keys carry no interface text (the menu has their labels). It needs the companion's design (and,

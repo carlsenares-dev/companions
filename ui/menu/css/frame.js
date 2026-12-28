@@ -84,8 +84,6 @@ export default `
 @supports (font: -apple-system-body) { & .scroll { overflow-y: scroll; } }
 /* (what goes on beyond the edge fades out there) */
 & :is(.scroll, .them, .list)[data-below] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-/* Keep the grid masked at the end too, so WebKit needn't lay out its layers again. */
-& .scroll.pictures[data-above]:not([data-below]) { mask-image: linear-gradient(#000, #000); }
 & :is(.them, .list)[data-above] { mask-image: linear-gradient(to bottom, transparent, #000 22px); }
 & :is(.them, .list)[data-above][data-below] { mask-image: linear-gradient(to bottom, transparent, #000 22px calc(100% - 28px), transparent); }
 

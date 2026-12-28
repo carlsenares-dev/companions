@@ -36,25 +36,25 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
+import { actionsFor, attackMoves, attackStyle, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
-import { bringPests } from '../engine/pestkinds.js';
 import { comesLater, waitForFile } from './later.js';
 
 // Who can be the partner in the games and fights that need one: the part that other one plays.
 const ROLES = {
   'fight.duel': 'fight.duel',             // a duel: another that fights
   'fight.ultra': 'fight.duel',            // its last resort: one it strikes
+  'fight.beds': 'fight.duel',             // a duel with their beds: another of its kind (abilities/playerbedfight.js)
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
 };
 // (An attack that takes another companion: one who fights, too.)
 const roleOf = (me, key) => ROLES[key] ?? (attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
-const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
+const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.beds', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
 // rt: what the runtime lends it (index.js): all, cast, order (every id the host can bring, in menu
@@ -78,6 +78,7 @@ export function createShowMe(rt, source) {
       if (a.id !== 'pests') {
         add(a.id, a.id, a.group === 'travel');
         if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        if (a.id === 'fight.duel' && withBeds(me.design) && candidates(me, 'fight.beds').length) add('fight.beds', null);   // (as that; only with another one it could do it with)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
@@ -97,12 +98,12 @@ export function createShowMe(rt, source) {
   // designs are here (a host that brings them later readies every design before its menu shows
   // them). For an own thing done with a particular friend (an ability's `partners`: the elf
   // helps Santa), those friends, the ones on screen first.
-  const onScreen = id => rt.cast.includes(rt.all[id]);
+  const onScreen = id => rt.cast.includes(rt.all[id]), withBeds = design => !!ability(attackStyle(design))?.beds;
   function candidates(me, key) {
     const role = roleOf(me, key);
     if (role) {
       const rank = o => (rt.cast.includes(o) ? (rt.joins(o) ? 0 : 1) : 2) * 2 + (can(o, role) ? 0 : 1);
-      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role))
+      return rt.order().map(id => rt.all[id]).filter(o => o && o !== me && possible(o.design, role) && (key !== 'fight.beds' || withBeds(o.design)))
         .map((o, i) => [o.design.id, rank(o), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([id]) => id);
     }
     if (ownIdle(me.design).includes(key)) {
@@ -125,12 +126,11 @@ export function createShowMe(rt, source) {
   const loading = new AbortController(), file = promise => waitForFile(promise, loading.signal);
   const ready = async id => { try { return await file(rt.ready([id]).then(() => true)); } catch { return false; } };
 
-  // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows, the pests. That a dance
-  // or an attack is the companion's own is known once its design is here (`me`).
-  const sky = { bring: bringSky }, pests = { bring: bringPests };
-  const onPest = (key, me) => /^pests:/.test(key) || (!!me && attackMoves(me.design).some(({ id }) => id === key));
+  // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
+  // the companion's own is known once its design is here (`me`).
+  const sky = { bring: bringSky };
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
-    : key === 'skywindows' ? sky : onPest(key, me) ? pests : null);
+    : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {
     const turn = rt.nextTurn();
@@ -163,7 +163,7 @@ export function createShowMe(rt, source) {
     const here = (await file(Promise.all(coming.values())))?.every(Boolean);
     if (here && !rt.destroyed()) wake?.();
     if (!rt.started()) return no('paused');
-    if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had
+    if (!here) return no('failed');                            // what plays it, a fight, a game or the sky windows, and they can't be had
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
     return player.play({ me, partner, key, what, turn, puff, step, ended });
   }
