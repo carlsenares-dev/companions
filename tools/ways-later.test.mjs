@@ -197,10 +197,9 @@ test('as long as they aren\'t here nobody misses them: ours go and fall their ow
 
 test('the script itself: every way has its name from the start, and "made" that can\'t be had leaves no companion that would need one', async t => {
   // (The page is not started here: that takes a browser.)
-  // Its own tag is asked for by the document's getters (web/dom.js).
-  const { document } = globalThis, its = Object.getPrototypeOf(document), tag = { src: pathToFileURL(script).href, dataset: { autostart: 'false' } };
-  Object.setPrototypeOf(document, Object.create(its, { currentScript: { get: () => tag }, scripts: { get: () => [tag] } }));
-  t.after(() => { delete globalThis.Companions; Object.setPrototypeOf(document, its); });
+  const { document } = globalThis, was = { ...document };
+  t.after(() => { delete globalThis.Companions; globalThis.document = Object.assign(document, was); });
+  Object.assign(document, { currentScript: { src: pathToFileURL(script).href, dataset: { autostart: 'false' } }, scripts: [] });
   vm.runInThisContext(readFileSync(script, 'utf8'), { filename: script, importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
   const { Companions } = globalThis, modules = () => globalThis[SHARED];
   renameSync(madeFile, madeFile + '.away');

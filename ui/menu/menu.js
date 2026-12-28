@@ -23,7 +23,7 @@ import { createHistory, isSame } from './history.js';
 import { inView } from './host-rows.js';
 import { ICONS } from './icons.js';
 import { createKnown } from './known.js';
-import { SCROLLS, along, edges as fade, reveal, scrolled } from './lists.js';
+import { SCROLLS, along, edges as fade, reveal } from './lists.js';
 import { failed, strip } from './page.js';
 import { icon } from './parts.js';
 import { createPicture } from './picture.js';
@@ -501,7 +501,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   const letGo = () => { if (!down) return; down = null; history.settle(); if (waits) setTimeout(queue); };
   for (const type of ['pointerup', 'pointercancel', 'dragend', 'contextmenu']) on(page, type, letGo, true);
   on(page.defaultView, 'blur', () => { letGo(); if (place.pop) { place.pop = null; queue(); } });
-  on(page, 'visibilitychange', () => { if (page.hidden) calm(container); });
   on(container, 'keyup', () => history.settle());
   on(container, 'focusout', () => { moves = true; setTimeout(() => { moves = false; if (waits) queue(); }); });
   on(container, 'click', event => {
@@ -513,7 +512,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   }, true);
   on(tree, 'scroll', event => {
     const { target } = event;
-    if (target.matches(SCROLLS)) scrolled(target);
+    edges();
     if (target.matches('.page')) attempt(putPicture);         // (it lies over its place, and goes along with that)
     // (A browser can tell of a scroll only after a small menu has opened: its button stands where it stood then, and the menu stays.)
     if (place.pop && target.matches('.scroll, .page') && hasLeft()) { place.pop = null; queue(); }
@@ -562,11 +561,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     whenLost(() => { lost++; queue(); }),
   ];
   const sizes = new ResizeObserver(() => {
-    if (container.hidden) return;
-    if (!container.clientWidth) {             // (what it stands in was closed: the pointer needn't have left anything)
-      calm(container);
-      if (stopTrying()) queue();
-    }
+    if (!container.clientWidth && stopTrying()) queue();     // (what it stands in was closed: the pointer needn't have left anything)
     if (isSame(widths(), [isNarrow, isWide])) { putPop(); edges(); } else render();
   });
   sizes.observe(container);
@@ -600,7 +595,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     show: () => { container.hidden = false; render(); },
     // (Shown again, it's the menu, and in the place of the page with the apps the one that leads there.)
     hide: () => {
-      calm(container);
       around.mine?.moved();
       place.end();
       around.maker?.leave();

@@ -111,14 +111,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   const mutations = new win.MutationObserver(pageChanged);
   let firstSize;
   const resizes = new win.ResizeObserver(() => { if (!firstSize) invalidate(); firstSize = false; });
-  // The safe areas can change while the page keeps its size: the probe has them as its padding.
-  const edges = new win.ResizeObserver(() => {
-    if (!events || !safe || !dom.isConnected(probe)) return;   // (not known yet, or not any more: the next picture reads them)
-    const was = safe; let is;
-    safe = null;
-    try { is = readSafe(); } catch { return; }
-    if (['left', 'right', 'bottom'].some(side => was[side] !== is[side])) onViewport();
-  });
   const nearby = new win.IntersectionObserver(entries => {
     // (One that was taken off the page says nothing: it may have been replaced by its equal, which is where it was.)
     for (const e of entries) if (dom.isConnected(e.target)) for (const item of byElement.get(e.target) || []) item.near = e.isIntersecting;
@@ -148,7 +140,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
     firstSize = true;                       // the first delivery describes what discovery just read
     resizes.observe(html());
     if (dom.body(doc)) resizes.observe(dom.body(doc));
-    if (probe) edges.observe(probe, { box: 'border-box' });
     on(doc, 'scroll', onScroll, { capture: true, passive: true });
     on(doc, 'load', e => { if (!ours(e.target)) invalidate(); }, { capture: true });   // images getting their size
     on(win, 'resize', onViewport);
@@ -166,7 +157,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   }
   function suspend() {
     win.clearTimeout(timer); timer = null;
-    unwatchRoots(); resizes.disconnect(); edges.disconnect(); nearby.disconnect(); stopCorners();
+    unwatchRoots(); resizes.disconnect(); nearby.disconnect(); stopCorners();
     events?.abort(); events = null;
     byElement.clear(); changedItems.clear(); changes = []; waiting = 0;
     scan = cache = safe = clear = null; covered.clear(); ink.clear();
@@ -311,7 +302,6 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         ['padding-right', 'env(safe-area-inset-right, 0px)'], ['padding-bottom', 'env(safe-area-inset-bottom, 0px)']]) probe.style.setProperty(k, v);
       excluded.add(probe);
       (overlay?.root ?? html()).append(probe);
-      if (events) edges.observe(probe, { box: 'border-box' });
     }
     const cs = win.getComputedStyle(probe), px = value => parseFloat(value) || 0;
     safe = { left: px(cs.paddingLeft), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), probe };
@@ -658,7 +648,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
   }
 
   const world = {
-    snapshot, asked, controlAt: under.controlAt, suspend,
+    snapshot, asked, suspend,
     quiet: () => !stale && !dirty && now() - lastScroll > 150,
     moved,
     layout(paused) {

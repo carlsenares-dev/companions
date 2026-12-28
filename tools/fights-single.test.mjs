@@ -93,9 +93,14 @@ test('with its strong ones off, how it decides a duel goes by those that are lef
 
 test('with only one left it is that one and the plain blows, from close by and from afar', async () => {
   for (const id of ['ares', 'artemis', 'hermes', 'raccoon']) for (const [k, only] of movesOf(id).entries()) {
-    const { did, result } = await duel(id, k % 2 ? 'clawd' : 'bit', 900 + k, { [id]: movesOf(id).filter(move => move !== only) });
-    assert.ok(result && did[id].length, `${id} with only ${only} does something`);
-    assert.deepEqual(did[id].filter(move => isOwn(id, move) && move !== only), [], `${id} with only ${only}`);
+    const did = [];                          // (in two duels: now and then it has lost one before it could begin anything)
+    for (const [i, foe] of ['bit', 'clawd'].entries()) {
+      const fought = await duel(id, foe, 900 + 30 * i + k, { [id]: movesOf(id).filter(move => move !== only) });
+      assert.ok(fought.result, `${id} with only ${only} and ${foe}: it is over`);
+      did.push(...fought.did[id]);
+    }
+    assert.ok(did.length, `${id} with only ${only} does something`);
+    assert.deepEqual(did.filter(move => isOwn(id, move) && move !== only), [], `${id} with only ${only}`);
   }
 });
 

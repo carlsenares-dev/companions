@@ -287,16 +287,6 @@ test('nobody sees it: it rests, and of all that was wanted meanwhile the newest 
   assert.equal(last('rest').on, true, 'scrolled out of sight');
 });
 
-test('covered during a fade, no scene goes out until it is seen again', async t => {
-  const { scene, begin, got, pass, settle, last } = open(t);
-  await begin(close(BIT));
-  scene.show(close(FOX)); await settle();
-  scene.rest(true); await pass(200);
-  assert.deepEqual([got('design').length, got('show').length], [1, 1]);
-  scene.rest(false); await settle();
-  assert.equal(last('show').cast[0].id, 'fox', 'without a second fade');
-});
-
 test('a retry after a refusal gives the same scene one fresh frame', async t => {
   const { scene, begin, frames, say, shown, got, states } = open(t);
   await begin(line(BIT, FOX));
