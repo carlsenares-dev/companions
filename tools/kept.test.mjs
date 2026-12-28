@@ -346,6 +346,45 @@ test('drafts are kept beside the companions, with numbers of their own, and two 
   assert.deepEqual(await one.kept.drafts.remove(id(1)), change(1, 6, null), 'without a number: whatever there is');
 });
 
+// A draft that was used is needed no more, as long as what it was used in is as the page has seen it.
+for (const where of ['a tab', 'a page without a storage']) test(`a draft that was used goes only while what it was used in has the same number still, also when this page hasn't heard yet (${where})`, async () => {
+  const { tab, values } = browser(), one = where === 'a tab' ? tab({ asleep: true }) : createHere(), other = where === 'a tab' ? tab() : one, { drafts } = one.kept;
+  await one.kept.save(id(1), 'a companion', 0);
+  await drafts.save(id(1), draft('Pebble'), 0);
+  await other.kept.save(id(1), 'the same companion, changed', 1);
+  const stays = { code: 'changed', now: change(1, 1, draft('Pebble')) };
+  for (const used of [{ into: id(1), rev: 1 }, { into: id(1), rev: 3 }, { into: id(1) }, { into: id(2), rev: 0 }]) await assert.rejects(drafts.remove(id(1), 1, used), stays);
+  await other.kept.remove(id(1), 2);
+  for (const rev of [2, 3]) await assert.rejects(drafts.remove(id(1), 1, { into: id(1), rev }), stays, 'it’s deleted');
+  await other.kept.restore(id(1), 3);
+  assert.deepEqual((await drafts.list()).files, [change(1, 1, draft('Pebble'))]);
+  assert.deepEqual(await drafts.remove(id(1), 1, { into: id(1), rev: 4 }), change(1, 2, null));
+  // No list has it. Whoever knows its number can have it back.
+  assert.deepEqual(await drafts.deleted(), { all: [], more: false });
+  if (where === 'a tab') assert.equal(values.get('draft.' + id(1)), `-2 0 ${draft('Pebble')}`);
+  assert.deepEqual(await drafts.restore(id(1), 2), change(1, 3, draft('Pebble')));
+  assert.deepEqual(await drafts.remove(id(1), 3, true), change(1, 4, null));
+  assert.deepEqual([(await drafts.deleted()).all, (await drafts.restore(id(1), 4)).text], [[], draft('Pebble')], 'the same for one in which nothing was left');
+});
+
+test('the texts of drafts that were used go first when there is no room, and take the place of none that is listed', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1 });
+  const { tab, values, room } = browser(), { kept } = tab(), { drafts } = kept, size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
+  await kept.save(id(1), 'a companion', 0);
+  await drafts.save(id(1), draft('Pebble'), 0);
+  await drafts.save(id(2), draft('Moss'), 0);
+  await drafts.save(id(3), draft('Fern'), 0);
+  await drafts.remove(id(1), 1);
+  await drafts.remove(id(2), 2, { into: id(1), rev: 1 });
+  // One more character isn't there: so that one goes without its text, and the deleted one stays.
+  room(size() + 1);
+  await drafts.remove(id(3), 3, { into: id(1), rev: 1 });
+  assert.deepEqual(['1', '2', '3'].map(n => values.get('draft.' + id(n)).split(' ').slice(0, 2).join(' ')), ['-4 1', '-5 0', '6']);
+  room(size());
+  await kept.save(id(4), 'one more', 0);
+  assert.deepEqual([values.get('draft.' + id(2)), (await drafts.deleted()).all.map(one => one.text)], ['5', [draft('Pebble')]]);
+});
+
 test('fifty drafts beside fifty companions, and none is too long', async () => {
   const { kept } = browser().tab();
   for (let n = 0; n < MOST_MADE; n++) { await kept.save(id(n), 'x', 0); await kept.drafts.save(id(n), draft('Pebble'), 0); }
