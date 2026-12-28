@@ -36,7 +36,6 @@ import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
-import { playsFor } from '../../engine/plays-here.js';
 import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
@@ -48,7 +47,7 @@ import wrath from '../../engine/abilities/wrath.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
-import handfrombelow from '../../engine/abilities/handfrombelow.js';
+import greatpaw from '../../engine/abilities/greatpaw.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
@@ -189,13 +188,12 @@ import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
-import { speakerPixels, standPixels } from '../../engine/party-props.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
+import { madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -1782,7 +1780,7 @@ async function play(strip, row, onFrame) {
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
   const total = strip.ms ?? await play(strip, row, () => false);
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const times = Array.from({ length: n }, (_, i) => (strip.each ? row.from + i * strip.each : strip.ms ? (i * total) / n : (i * total) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -1872,7 +1870,7 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd', hades: 'Hades' };
+const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd', bastet: 'Bastet' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2094,14 +2092,25 @@ const STRIPS = [
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Hades's last resort (abilities/handfrombelow.js): on his opponent, and on everyone.
-  { ...DUEL, id: 'handfrombelow', title: 'Hand from below', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['hades', 'terminal', 'clawd', 'duck'],
-    about: 'When Hades is losing a fight he taps the ground, once. A soul runs off along the floor, the ground opens, and a hand of shadow as high as the screen comes out, finger by finger. It closes around his opponent (when it is for everyone on screen, each of the others gets a finger) and pulls it under. He looks at his nails. Then the ground burps and spits it out, pale, a small soul on its head, and he whistles that one back.',
-    rows: ds => [{ design: ds.hades, label: 'Hades\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.hades, label: 'Hades\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
+  { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
+    about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one into the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
+    rows: ds => [{ design: ds.bastet, label: 'Bastet\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'Bastet\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }],
+    run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  { ...DUEL, id: 'look-draw', title: 'look-draw', S: 3, w: 240, h: 136, frames: 24, wrap: 4, whole: true, each: 100, ms: 8000, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'], about: '',
+    rows: ds => [{ design: ds.bastet, label: 'one', from: 2700, with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'three', from: 3000, with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }], run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  { ...DUEL, id: 'look-hit', title: 'look-hit', S: 3, w: 240, h: 136, frames: 16, wrap: 4, whole: true, each: 32, ms: 8000, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'], about: '',
+    rows: ds => [{ design: ds.bastet, label: 'one', from: 4400, with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'three', from: 4760, with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }], run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  { ...DUEL, id: 'look-back', title: 'look-back', S: 3, w: 240, h: 136, frames: 16, wrap: 4, whole: true, each: 80, ms: 8000, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'], about: '',
+    rows: ds => [{ design: ds.bastet, label: 'one', from: 5400, with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'three', from: 5700, with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }], run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  { ...DUEL, id: 'look-left', title: 'look-left', S: 4, w: 190, h: 120, frames: 28, wrap: 7, whole: true, start: ['floor', 150], cast: ['bastet', 'chrome'], about: '',
+    rows: ds => [{ design: ds.bastet, label: 'to the left', with: [{ design: ds.chrome, start: ['floor', 90] }] }], run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
   // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
-  ...Object.keys(GODS).flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).map(([a, b]) => (
+  ...['ares', 'zeus', 'poseidon', 'clawd'].flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).concat([['bastet', 'ares'], ['ares', 'bastet']]).map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
       about: 'When two gods fight, neither is the stronger one. The one with fewer hits left lets its big attack loose first. Right before it lands the other one\'s goes straight through it, and on to the one that began. That one goes down on one knee.',
       rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
@@ -3772,7 +3781,9 @@ async function duelIn(g, foe, fan, world) {
 // Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
 const knockedOut = tokens => target => {
   const g = tokens.find(t => t.me === target);
-  if (g) fights.goDown(g).catch(() => {});
+  if (!g) return false;
+  fights.goDown(g).catch(() => {});
+  return true;
 };
 // One row per attack (the first companion with it), the target close by or, for one that
 // attacks from afar, further off.
@@ -3832,37 +3843,6 @@ const danceMadeStrip = {
   }),
   run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
 };
-
-function momentStrip(as, title, about, run, options = {}) {
-  const { way, view = 'front', sample = 'bit', ...strip } = options;
-  return {
-    ...ACT, id: `${as}-made`, title, about, cast: [sample], w: 70, h: 42, start: ['floor', 17], run, ...strip,
-    rows: designs => {
-      const base = designs[sample], animation = way ? madeOf(base, way, as, { view }) : leaningOf(base, as, { view });
-      const { design, rests } = effective(base, { animations: [animation], plays: { [as]: animation.play.id } }, error => { throw error; });
-      if (rests.length) throw new Error(`${as}: the animation rests (${rests[0].why})`);
-      return [{ design, label: design.name }];
-    },
-  };
-}
-const momentStrips = [
-  momentStrip('hop', 'A hop somebody made', 'The picture follows the small jump between two spots.',
-    g => travelTo({ ledge: FLOOR, dx: 38 * g.me.s, rest: 'stand' }, g, 'hop', true), { frames: 8, ms: 750 }),
-  momentStrip('travel', 'A trip somebody made', 'The pictures repeat as it glides up to a ledge.',
-    (g, world) => travelTo(blockSpot(0, 52, world), g, ownTravel(g.me.design).at(-1)),
-    { way: 'breathe', view: 'side', h: 58, blocks: [[36, 68, 23]], frames: 12, ms: 2900 }),
-  momentStrip('pointer', 'Pointer play somebody made', 'It goes beside the pointer, faces it and plays its pictures.',
-    async (g, world) => {
-      resetPointer();
-      pretendPointer(g, world, [[0, 42, 24], [0.01, 42.01, 24], [60, 42.01, 24]]).catch(() => {});
-      await playWithPointer(g, { shown: true });
-    }, { way: 'hop', frames: 14, wrap: 7, ms: 6600 }),
-  momentStrip('win', 'A victory somebody made', 'It plays whole rounds of its victory animation.',
-    g => playsFor(g.me.design).winIn(playNow(g.me, 'win'), g, 1),
-    { sample: 'clawd', way: 'wave', frames: 10, ms: 2120 }),
-  momentStrip('lose', 'A defeat somebody made', 'Its pictures play once before it pops.',
-    g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
-];
 
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
@@ -4056,7 +4036,7 @@ async function kobanProof() {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -4127,6 +4107,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

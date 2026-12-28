@@ -15,12 +15,10 @@
 //   on…       hears that event (onclick, onfocusin, onpointerenter …), as an element's own listener does
 //   style     { '--at': .5, width: '20px' }, set from code, which a page with strict rules for its styles allows
 //   value, checked        what is in a field now. While somebody has a hand on it, it's theirs (setTo)
-//   svg       its content as markup, only ever the menu's own (an icon: ../svg.js)
+//   svg       its content as markup, only ever the menu's own (an icon)
 //   mark, paint(canvas)   a picture: painted anew when `mark`, a text that says what it shows, is another
-//   forget(canvas)        when the picture or what holds it goes
 //
 // Whatever can't be made or drawn takes nobody else with it (attempt): only that isn't there, and the next drawing tries again.
-import { svgFrom } from '../svg.js';
 
 // Gives what make() does. When it fails, the console says why, and it's what instead() gives.
 export function attempt(make, instead = () => null) {
@@ -48,7 +46,7 @@ function dressStyle(node, now, was) {
   for (const name of Object.keys(was)) if (!(name in now)) node.style.removeProperty(name);
   for (const [name, value] of Object.entries(now)) if (value !== was[name]) node.style.setProperty(name, value);
 }
-const NONE = {}, OWN = new Set(['key', 'mark', 'paint', 'forget', 'value', 'checked']);
+const NONE = {}, OWN = new Set(['key', 'mark', 'paint', 'value', 'checked']);
 function dress(node, tree, was, now) {
   const { props } = tree;
   for (const name of new Set([...Object.keys(was), ...Object.keys(props)])) {
@@ -56,9 +54,8 @@ function dress(node, tree, was, now) {
     if (OWN.has(name) || value === was[name]) continue;
     if (name.startsWith('on')) listen(node, name.slice(2), value ?? null);
     else if (name === 'style') dressStyle(node, value || NONE, was.style || NONE);
-    else if (name === 'svg') { node.replaceChildren(...value ? [svgFrom(value)] : []); Object.assign(drawn.get(node), { nodes: [], kinds: [] }); }
+    else if (name === 'svg') { node.innerHTML = value ?? ''; Object.assign(drawn.get(node), { nodes: [], kinds: [] }); }
     else if (value === null || value === undefined || value === false) node.removeAttribute(name);
-    else if (now.idPrefix && (name === 'id' || name === 'aria-describedby')) node.setAttribute(name, value.replace(/\S+/g, id => now.idPrefix + id));
     else node.setAttribute(name, value === true ? '' : String(value));
   }
   if (!('svg' in props)) fill(node, tree.children, now);
@@ -113,13 +110,8 @@ function fill(parent, trees, now) {
   mine.nodes = trees.map((tree, i) => { const node = spare.get(mine.kinds[i])?.shift(); return attempt(() => (node ? goOn(node, tree, now) : make(tree, now)), () => { mine.kinds[i] = null; return document.createTextNode(''); }); });
   const stays = new Set(mine.nodes);
   // (One that somebody else made can stand in another place by now.)
-  for (const node of old) if (!stays.has(node) && node.parentNode === parent) remove(node);
+  for (const node of old) if (!stays.has(node) && node.parentNode === parent) node.remove();
   place(parent, mine.nodes, now);
-}
-export function remove(node) {
-  node.remove();
-  if (node.nodeType !== 1) return;
-  for (const canvas of node.tagName === 'CANVAS' ? [node] : node.querySelectorAll('canvas')) drawn.get(canvas)?.tree?.props.forget?.(canvas);
 }
 // Puts them in their order. The one that has the keyboard's focus or the pointer isn't moved, the others go round it: an element that is
 // taken out and put in again has lost both.
@@ -138,7 +130,6 @@ function place(parent, nodes, now) {
 const NOBODY = { facts: [], isHeld: () => false, isTypedIn: () => false, isInUse: () => false };
 // Draws these trees as what is in `root`, which is nobody else's. Gives whether a part waits until somebody lets go of it: it has to be
 // drawn again then.
-//   idPrefix            what comes before each id and each reference to it, for two menus in one document
 //   facts               what every part is made from, besides its own (the language, whether pictures were lost)
 //   isHeld(node)        a finger or the mouse is down in there
 //   isTypedIn(node)     somebody is writing or picking in one of its fields

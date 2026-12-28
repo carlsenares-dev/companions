@@ -98,10 +98,6 @@ export async function openFresh(size = [1040, 782]) {
 export const keyOf = id => [`companion.draft.${id}`, `draft.${id}`].find(key => localStorage.getItem(key) !== null);
 export const sourceOf = id => { const file = localStorage.getItem(keyOf(id))?.match(/^\d+ ([\s\S]+)$/)?.[1]; return file ? readDraft(file).source : null; };
 export const menu = me => me.d.querySelector(MENU);
-export async function part(name, run, details) {
-  try { await run(); } catch (error) {
-    let saw = `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`;   // (WebKit's stack doesn't have the message)
-    if (details) try { saw += ` | ${JSON.stringify(details())}`; } catch { /* the window can be gone */ }
-    check(name, saw, false);
-  }
+export async function part(name, run) {
+  try { await run(); } catch (error) { check(name, `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`, false); }   // (WebKit's stack doesn't have the message)
 }

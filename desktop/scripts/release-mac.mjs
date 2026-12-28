@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
 
 import { SECRETS } from './release-check.mjs';
-import { appConfig, command, handOver, options, outputs, parcel, sha256 } from './release-files.mjs';
+import { appConfig, command, handOver, options, outputs, parcel } from './release-files.mjs';
 import { DESKTOP, currentVersion } from './version.mjs';
 
 const NAMES = SECRETS['release-apple'];
@@ -239,7 +239,7 @@ function makeDiskImage({ app, image, product, look, work }, { run, wait }) {
  * are the `credentials`, or null; `look` is bundle.macOS.dmg from tauri.macos.conf.json; `run` and
  * `wait` are `runTool` and a pause in milliseconds, or a test's.
  */
-export function packMac({ tar, out, product, identifier, version, executable, look, secrets }, { run = runTool, wait = pause } = {}) {
+export function packMac({ tar, out, product, identifier, version, look, secrets }, { run = runTool, wait = pause } = {}) {
   const [diskImage, macUpdate] = parcel('mac', version, product).map((name) => join(out, name));
   mkdirSync(out, { recursive: true });
   if (readdirSync(out).length) throw new Error(`${out} isn't empty`);
@@ -251,17 +251,9 @@ export function packMac({ tar, out, product, identifier, version, executable, lo
     mkdirSync(unpacked);
     run('tar', ['-xf', tar, '-C', unpacked]);
     const app = checkApp(unpacked, product);
-    const program = (path) => join(path, 'Contents/MacOS/companions');
-    const plist = (path) => join(path, 'Contents/Info.plist');
-    const info = (key) => run('plutil', ['-extract', key, 'raw', '-o', '-', plist(app)]).trim();
-    const id = info('CFBundleIdentifier');
-    if (id !== identifier) throw new Error(`the app is ${id}, not ${identifier}`);
-    if (info('CFBundleExecutable') !== 'companions') throw new Error('the bundle starts another executable');
-    for (const key of ['CFBundleShortVersionString', 'CFBundleVersion']) {
-      if (info(key) !== version) throw new Error(`the Mac bundle is not version ${version} (${key})`);
-    }
-    if (sha256(program(app)) !== executable) throw new Error('the Mac executable differs from the checked build');
-    const processors = run('lipo', ['-archs', program(app)]).trim().split(/\s+/).sort().join(' ');
+    const info = run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', join(app, 'Contents/Info.plist')]).trim();
+    if (info !== identifier) throw new Error(`the app is ${info}, not ${identifier}`);
+    const processors = run('lipo', ['-archs', join(app, 'Contents/MacOS/companions')]).trim().split(/\s+/).sort().join(' ');
     if (processors !== 'arm64 x86_64') throw new Error(`the app runs on ${processors}, not on both kinds of Mac`);
 
     let sign = (path, ...more) => run('codesign', ['--force', ...more, '--sign', '-', path]);
@@ -280,6 +272,11 @@ export function packMac({ tar, out, product, identifier, version, executable, lo
         checkTicket(path);
       };
     }
+    const checkSigned = (path) => {
+      run('codesign', ['--verify', '--strict', '--deep', path]);
+      checkTicket(path);
+    };
+
     sign(app, '--options', 'runtime');
     run('codesign', ['--verify', '--strict', '--deep', app]);
     if (secrets) {
@@ -289,15 +286,6 @@ export function packMac({ tar, out, product, identifier, version, executable, lo
     }
 
     // From here on the app doesn't change any more.
-    const signedProgram = sha256(program(app));
-    const signedInfo = sha256(plist(app));
-    const checkSigned = (path) => {
-      if (sha256(program(path)) !== signedProgram || sha256(plist(path)) !== signedInfo) {
-        throw new Error(`${path} differs from the signed app`);
-      }
-      run('codesign', ['--verify', '--strict', '--deep', path]);
-      checkTicket(path);
-    };
     run('tar', ['--no-mac-metadata', '--no-xattrs', '-czf', macUpdate, '-C', unpacked, basename(app)]);
     const copy = join(work, 'update');
     mkdirSync(copy);
@@ -305,7 +293,6 @@ export function packMac({ tar, out, product, identifier, version, executable, lo
     checkSigned(checkApp(copy, product));
 
     makeDiskImage({ app, image: diskImage, product, look, work }, { run, wait });
-    mounted(diskImage, '-readonly', (disk) => checkSigned(join(disk, basename(app))), { run, wait });
     sign(diskImage);
     ticket(diskImage);
     mounted(diskImage, '-readonly', (disk) => checkSigned(join(disk, basename(app))), { run, wait });
@@ -336,6 +323,6 @@ await command(import.meta.url, (argv) => {
   const { product, identifier } = appConfig(config);
   const version = currentVersion();
   const { bundle } = JSON.parse(readFileSync(join(DESKTOP, 'src-tauri/tauri.macos.conf.json'), 'utf8'));
-  const notarized = packMac({ tar, out, product, identifier, version, executable: process.env.MAC_EXECUTABLE, look: bundle.macOS.dmg, secrets });
+  const notarized = packMac({ tar, out, product, identifier, version, look: bundle.macOS.dmg, secrets });
   outputs({ ...handOver(out, parcel('mac', version, product)), notarized });
 });

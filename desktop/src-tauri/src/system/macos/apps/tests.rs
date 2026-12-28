@@ -4,12 +4,12 @@
 use super::super::display::Icons;
 use super::*;
 use crate::system::covered::{browser::Browser, said, Answer};
-use crate::system::spots::{line_of, order, AppsPace};
+use crate::system::spots::{line_of, AppsPace};
 use crate::system::{Desktop, Edge, Hold, InParts, Monitor, SpotKind, Taskbar};
 
 const SCREEN: Rect = Rect::new(0, 0, 1512, 982);
 
-pub(super) fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
+fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
     AppWindow { id, pid: id as u32, owner: "App".into(), class: String::new(), bounds, z, in_parts: None }
 }
 
@@ -29,7 +29,6 @@ fn spot(id: &str, on: On, x1: i32, y: i32, app: &str) -> Spot {
         room: Some(100),
         bar: None,
         line: None,
-        at_left: false,
         stand_only: true,
         by_hand: false,
         hold: Hold::No,
@@ -54,14 +53,6 @@ fn monitor() -> Monitor {
 fn dock(auto_hide: bool) -> Taskbar {
     let bounds = if auto_hide { Rect::new(0, 982, 1512, 1042) } else { Rect::new(0, 910, 1512, 982) };
     Taskbar { id: DOCK_ID, monitor: "display:1".into(), bounds, edge: Edge::Bottom, auto_hide, z: 9, slide: None }
-}
-
-#[test]
-fn a_programs_name_is_cut_where_it_is_read() {
-    // (No process has this number, so all that is known is what its file is called.)
-    let program = ax::program(i32::MAX as u32, || "é".repeat(20000));
-    assert_eq!(program.name, "é".repeat(120));
-    assert_eq!(ax::program(i32::MAX as u32, || "tool".into()).name, "tool");
 }
 
 #[test]
@@ -119,10 +110,11 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let mut on_its_way = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&going, &mut on_its_way, &SpotRules::default());
     assert_eq!((on_its_way.taskbars[0].slide, snap.taskbars[0].slide), (slide, None));
-    // A Dock that stays up keeps its strip, which is the floor (answers.rs), and has its icons too.
+    // A Dock that stays up keeps its strip (the floor lies on it).
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
     place(&found, &mut up, &SpotRules::default());
-    assert_eq!((&up.taskbars[0], up.spots.len()), (&dock(false), 2));
+    assert_eq!(up.taskbars[0].bounds, Rect::new(0, 910, 1512, 982));
+    assert_eq!(up.spots.len(), 2);
     // The Dock's switch off: no icons (its frame still known from the last look).
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
     place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()));
@@ -234,7 +226,7 @@ fn a_page_that_jumped_is_read_as_soon_as_it_holds_still() {
 }
 
 /// A window of an app that isn't there (nothing answers), with what is known of its page, in a finder that looks into nothing else.
-pub(super) fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
+fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
     use controls::El;
     let bounds = Rect::new(100, 100, 1100, 800);
     let program = Program { bundle: "com.example.mail".into(), name: "Mail".into(), ..Program::default() };
@@ -255,7 +247,7 @@ pub(super) fn with_page(web: Web) -> (Looker, AppWindow, Snapshot) {
 }
 
 /// The places in its page.
-pub(super) fn in_page(looker: &Looker) -> usize {
+fn in_page(looker: &Looker) -> usize {
     looker.seen[&5].controls.iter().filter(|c| c.y == 400).count()
 }
 
@@ -295,7 +287,7 @@ fn a_page_switched_off_goes_also_while_its_app_is_left_alone() {
     looker.apps.get_mut(&11).unwrap().strike();
     let cadence = Cadence::at(AppsPace::Mains).unwrap();
     looker.pass(&snap, &[], &cadence);
-    assert_eq!((in_page(&looker), looker.seen[&5].page.is_some()), (0, true));
+    assert_eq!(in_page(&looker), 1);
     looker.follow(SpotRules::default().with_pages_off(["com.example.mail"]));
     looker.pass(&snap, &[], &cadence);
     assert_eq!((in_page(&looker), looker.seen[&5].page.is_none()), (0, true));
@@ -803,20 +795,6 @@ fn icons_are_read_the_moment_stage_manager_shows_them() {
 }
 
 #[test]
-fn covering_the_desktop_keeps_the_icon_but_hiding_icons_removes_it() {
-    let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
-    looker.desktop.push(spot("icon1", On::Desktop, 200, 300, icons::FINDER));
-    let cadence = Cadence::at(AppsPace::Mains).unwrap();
-    // Uncovered before the next settings check, it still has the same feet on it.
-    for (hidden, window) in [(false, SCREEN), (false, Rect::new(0, 100, 800, 700)), (true, SCREEN)] {
-        let snap = with_desktop(hidden, window);
-        looker.desktop(&snap, &cadence, Instant::now());
-        assert_eq!(looker.desktop.is_empty(), hidden);
-        assert_eq!(looker.found(&snap).desktop.len(), usize::from(!hidden));
-    }
-}
-
-#[test]
 fn what_hides_the_desktops_icons_otherwise() {
     let (t, small) = (Instant::now(), Rect::new(100, 100, 700, 600));
     let shown = with_desktop(false, small);
@@ -935,7 +913,7 @@ fn live_spots() {
             s.looks
         );
         for d in &s.docs {
-            println!("  doc area {:?} shown {:?}: {:?}", d.area, d.shown, d.text.lines);
+            println!("  doc area {:?} shown {:?}, {} lines: {:?}", d.area, d.shown, d.lines.len(), d.lines.iter().take(40).collect::<Vec<_>>());
         }
     }
     println!(

@@ -333,7 +333,6 @@ test('the website has one copy of it, in a file no companion brings, and everyon
   const { parts, files, script, text, holding, takeModules } = await website(t);
   const its = files.find(name => /^together-[A-Z0-9]{8}\.js$/.test(name));
   assert.deepEqual(await holding('engine/together.js'), ['companions/' + its]);
-  assert.deepEqual(await holding('engine/party-props.js'), ['companions/' + its], 'the speaker and lights come with the party');
   assert.deepEqual(await holding('engine/party.js'), ['c.js'], 'and who has a party on is known to the script alone');
   assert.ok(script.includes('together,' + its.slice(-11, -3)), 'the script knows its name');
   assert.deepEqual(files.filter(name => name !== its && text.get(name).includes(its)), [], 'nobody else brings it');

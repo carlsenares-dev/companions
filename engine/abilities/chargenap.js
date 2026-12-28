@@ -50,12 +50,6 @@ function cordProp(me, back) {
 export default {
   label: 'Charging nap',
   sleep: {
-    cutShort(me) {
-      plugIn(me, null);
-      naps.delete(me);
-      me.nextSpark = 0;
-      showCharge(me);
-    },
     async fallAsleep(g) {
       const me = g.me;
       standHere(me);

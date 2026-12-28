@@ -11,10 +11,9 @@ import { ROOT, openTarget, serve, sleep } from '../../web/test/harness.mjs';
 
 // What the app serves, with the rules it has for its pages, from a folder of its own (other tests use desktop/dist).
 // `instead`: { a file's path there: its text }, for a test that needs another one in its place.
-// menu: which settings menu they have, where it isn't the one the app shows (app/which-menu.js).
-export async function servePages({ instead = {}, menu = null } = {}) {
+export async function servePages({ instead = {} } = {}) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'companions-pages-')));
-  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root, ...(menu ? ['--menu', menu] : [])], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['desktop/scripts/stage.mjs', '--out', root], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   for (const [file, text] of Object.entries(instead)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
@@ -51,10 +50,10 @@ function keepDrafts(files) {
   let rev = 0;
   const now = id => ({ id, rev: revs.get(id) ?? 0, text: files.get(id) ?? null });
   const there = id => { if (!files.has(id)) throw refused('not-found', now(id)); };
-  // on null: whatever its number is. used: it's in its companion, so it isn't one of the deleted.
-  function change(id, text, on, tell, used = false) {
+  // on null: whatever its number is.
+  function change(id, text, on, tell) {
     if (on != null && now(id).rev !== on) throw refused('changed', now(id));
-    if (text === null) { if (!used) deleted.set(id, files.get(id)); files.delete(id); } else files.set(id, text);
+    if (text === null) { deleted.set(id, files.get(id)); files.delete(id); } else files.set(id, text);
     revs.set(id, ++rev);
     tell('settings', text === null ? { type: 'draftRemoved', id, rev } : { type: 'draftSaved', id, rev, text });
     return { id, rev };
@@ -77,11 +76,10 @@ function keepDrafts(files) {
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
 // Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
-// saves: false for a run that couldn't read the settings, and so saves none. newerSettings: because a newer app wrote them.
-// settingsKeptAside: the name a damaged file was kept under. hint: what somebody on the first monitor says
+// saves: false for a run that couldn't read the settings, and so saves none. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
-// the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false }) {
+// the same later, for a page opened then.
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, hint = null, pixels = [1, 1] }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -95,10 +93,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     rev: 0, revs: new Map(),                 // the number of the last change, and each companion's (made.rs)
     failures: new Map(), cast: [], stays: 0,
     stayed: false, closing: null, quits: false, tickets: 0, shows: 0,
-    settingsWrite: { rev: 0, failed: false },
-    pages: 0, settingsPages: 0,              // each loading of a page has its number
-    hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below): the overlays are paused
-    stretch: 0,                              // how often they went on after that
+    pages: 0,                                // how many overlays were loaded: each has its number
+    hidden: false,                           // everyone is, from the settings window or the tray (`hide`, below)
     starts: false,                           // with the computer
     newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
   };
@@ -151,9 +147,6 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     });
     await page.send('Runtime.addBinding', { name: 'toApp' });
     await page.send('Emulation.setDeviceMetricsOverride', { ...SIZE, deviceScaleFactor: dots, mobile: false });
-    if (app.reducedMotion) {
-      await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    }
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: BRIDGE });
     await page.send('Page.navigate', { url: `${server.base}/app/${file}` });
     return win;
@@ -197,7 +190,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     ask_desktop_pictures: ({ open }) => { app.picturesAsked = [...app.picturesAsked ?? [], open]; return app.config?.desktopPictures ?? null; },
     // (Only the settings window hears of these.)
     draft_save: ({ id, text, on }, tell) => drafts.change(id, text, on, tell),
-    draft_delete: ({ id, on, used }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell, used), text: null }; },
+    draft_delete: ({ id, on }, tell) => { drafts.there(id); return { ...drafts.change(id, null, on, tell), text: null }; },
     draft_restore: ({ id, on }, tell) => drafts.restore(id, on, tell),
     draft_deleted: () => drafts.deleted(),
     made_deleted: () => deletedIn(deleted, kept.files, now),
@@ -247,7 +240,6 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     set_hidden({ on }, tell) {
       if (app.hidden === on) return;
       app.hidden = on;
-      for (const [to, event] of overlays(on ? { type: 'pause' } : { type: 'resume', stretch: ++app.stretch })) tell(to, event);
       tell('settings', { type: 'paused', on });
     },
     set_start_with_windows: ({ on }) => (app.starts = on),
@@ -257,7 +249,6 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       kept.store[key] = value;
       for (const to of Object.keys(app.windows)) if (to !== from) tell(to, { type: 'stored', key, value });
     },
-    settings_flush: () => app.settingsWrite,
     async settings_sent({ ticket, stay }) {
       if (app.closing === null && !stay && ticket === app.tickets) app.stayed = false;
       if (app.closing !== ticket) return null;
@@ -292,9 +283,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        return { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
-          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, newerSettings, settingsKeptAside,
-          settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
+        return { version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
+          failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, paused: app.hidden, startWithWindows: app.starts,
           clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
@@ -322,23 +312,9 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       if (command === 'attach') {
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
-        self.number = ++app.pages;
-        return { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
-          made: listing(shown), clickOpensByDefault: ['bit'],
-          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }),
-          debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden };
-      }
-      if (command === 'first_start') {
-        if (i !== 0 || !self.ready || args.page !== self.number) return false;
-        if (args.kind === 'hint' && hint && !kept.store['desktop.hinted']) {
-          if (args.shown) kept.store['desktop.hinted'] = '1';
-          return true;
-        }
-        if (args.kind === 'accessibility' && app.offer && !app.offerShown) {
-          if (args.shown) app.offerShown = true;
-          return true;
-        }
-        return false;
+        return { label, page: ++app.pages, stretch: 0, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
+          made: listing(shown), clickOpensByDefault: ['bit'], ...(i === 0 && hint && { hint }),
+          debug: { log: true, freeze: false }, store: kept.store, power: 'mains', paused: false };
       }
       if (command === 'shown') app.logged.push({ overlay: label, kind: 'shown', t: performance.now(), ticket: args.ticket, played: args.played, reason: args.reason ?? null });
       const m = member(args.id);

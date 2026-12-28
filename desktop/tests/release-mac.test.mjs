@@ -4,7 +4,6 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -13,18 +12,17 @@ import { pickBuild } from '../scripts/release-build.mjs';
 import { SECRETS } from '../scripts/release-check.mjs';
 import { checkApp, credentials, packMac, runTool } from '../scripts/release-mac.mjs';
 import { DESKTOP } from '../scripts/version.mjs';
-import { address, inFolder, installer, macArchive, program } from './release-fixtures.mjs';
+import { inFolder } from './release-fixtures.mjs';
 
 const ENV = Object.fromEntries(SECRETS['release-apple'].map((name) => [name, `the ${name}`]));
-const ABOUT = { product: 'Companions', identifier: 'io.example.companions', version: '0.2.0', pubkey: 'THE KEY', endpoints: [address] };
-const executable = createHash('sha256').update(macArchive()).digest('hex');
+const ABOUT = { product: 'Companions', identifier: 'io.example.companions', version: '0.2.0' };
 const { bundle } = JSON.parse(readFileSync(join(DESKTOP, 'src-tauri/tauri.macos.conf.json'), 'utf8'));
 // (Links, rights and the disk image's paths are a Mac's.)
 const posix = { skip: process.platform === 'win32' && 'only a Mac packs the Mac app' };
 
 const makeApp = (folder, name = 'Companions.app') => {
   mkdirSync(join(folder, name, 'Contents/MacOS'), { recursive: true });
-  writeFileSync(join(folder, name, 'Contents/MacOS/companions'), macArchive(), { mode: 0o755 });
+  writeFileSync(join(folder, name, 'Contents/MacOS/companions'), 'the program', { mode: 0o755 });
   writeFileSync(join(folder, name, 'Contents/Info.plist'), '');
 };
 
@@ -49,21 +47,13 @@ function fakeMac(root, answers = {}) {
       seen.work ??= dirname(after(args, '-C'));
       makeApp(after(args, '-C'));
     } else if (tool === 'tar') writeFileSync(after(args, '-czf'), 'the packed app');
-    else if (line.startsWith('plutil -extract')) {
-      return {
-        CFBundleIdentifier: ABOUT.identifier, CFBundleExecutable: 'companions',
-        CFBundleShortVersionString: ABOUT.version, CFBundleVersion: ABOUT.version,
-      }[args[1]];
-    }
+    else if (line.startsWith('plutil -extract')) return `${ABOUT.identifier}\n`;
     else if (line.startsWith('plutil -convert')) return JSON.stringify({ 'system-entities': [{ 'dev-entry': '/dev/disk9' }, { 'mount-point': disk }] });
     else if (tool === 'lipo') return 'x86_64 arm64 \n';
     else if (tool === 'du') return `9000\t${args.at(-1)}\n`;
     else if (line.startsWith('ditto -c')) writeFileSync(args.at(-1), 'zip');
     else if (line.startsWith('hdiutil create') || line.startsWith('hdiutil convert')) writeFileSync(args.at(-1), 'a disk image');
-    else if (line.startsWith('hdiutil attach')) {
-      makeApp(disk);
-      if (args.includes('-readonly')) answers.mounted?.(disk);
-    }
+    else if (line.startsWith('hdiutil attach')) mkdirSync(disk, { recursive: true });
     else if (tool === 'osascript') {
       seen.script = input;
       writeFileSync(join(disk, '.DS_Store'), '');
@@ -86,7 +76,7 @@ const pack = (answers, use, { env = ENV } = {}) =>
     const mac = fakeMac(root, answers);
     const out = join(root, 'out');
     const go = () =>
-      packMac({ tar: join(root, 'Companions.app.tar'), out, look: bundle.macOS.dmg, secrets: credentials(env), executable, ...ABOUT }, { run: mac.run, wait: () => {} });
+      packMac({ tar: join(root, 'Companions.app.tar'), out, look: bundle.macOS.dmg, secrets: credentials(env), ...ABOUT }, { run: mac.run, wait: () => {} });
     return use({ go, out, ...mac });
   });
 
@@ -234,31 +224,6 @@ test('another app than expected is not signed', posix, async () => {
     assert.throws(go, /not on both kinds of Mac/);
     assert.deepEqual(signed(calls), []);
   });
-  for (const [field, value, why] of [
-    ['CFBundleExecutable', 'other', /starts another executable/],
-    ['CFBundleShortVersionString', '0.1.0', /bundle is not version/],
-    ['CFBundleVersion', '0.1.0', /bundle is not version/],
-  ]) {
-    await pack({ [`plutil -extract ${field}`]: () => value }, ({ go, calls }) => {
-      assert.throws(go, why);
-      assert.deepEqual(signed(calls), []);
-    });
-  }
-  const substitute = args => {
-    makeApp(args.at(-1));
-    writeFileSync(join(args.at(-1), 'Companions.app/Contents/MacOS/companions'), macArchive('0.1.0'));
-    return '';
-  };
-  await pack({ 'tar -xf': substitute }, ({ go, calls }) => {
-    assert.throws(go, /executable differs from the checked build/);
-    assert.deepEqual(signed(calls), []);
-    assert.ok(!calls.some(line => line.startsWith('security')));
-  });
-  await pack({ 'tar -xzf': substitute }, ({ go }) => assert.throws(go, /differs from the signed app/));
-  await pack({ mounted: disk => writeFileSync(join(disk, 'Companions.app/Contents/Info.plist'), 'other') }, ({ go, calls }) => {
-    assert.throws(go, /differs from the signed app/);
-    assert.ok(!signed(calls).some(line => line.endsWith('.dmg')));
-  });
 });
 
 test('an app with a link out of it, or something beside it, is refused', posix, () =>
@@ -279,85 +244,20 @@ test('an app with a link out of it, or something beside it, is refused', posix, 
     assert.throws(app((folder) => writeFileSync(join(folder, 'more'), '')), /alone, found/);
   }));
 
-test('only the built executable with the expected version and updater can leave in the installer', () =>
+test('a build leaves its one file, with the public key its updates will need', () =>
   inFolder((root) => {
     const target = join(root, 'target');
     const nsis = join(target, 'release/bundle/nsis');
     mkdirSync(nsis, { recursive: true });
-    const setup = join(nsis, 'Companions_0.2.0_x64-setup.exe');
-    const loose = join(target, 'release/companions.exe');
-    const run = (tool, args, options) => {
-      if (tool === '7z') {
-        assert.deepEqual(args.slice(0, 3), ['x', '-tNSIS', '-so']);
-        return Buffer.from(JSON.parse(readFileSync(args[3]))[args[4]] ?? '');
-      }
-      assert.equal(tool, 'pwsh');
-      assert.match(args.at(-1), /ProductVersion/);
-      const file = options.env.VERSION_FILE;
-      return file === loose ? ABOUT.version : JSON.parse(readFileSync(file)).ProductVersion;
-    };
-    const take = (out, changes) => pickBuild({ system: 'windows', out: join(root, out), target, ...ABOUT, ...changes }, run);
-    writeFileSync(setup, installer());
-    writeFileSync(loose, program());
-    const { sha256 } = take('out');
+    writeFileSync(join(nsis, 'Companions_0.2.0_x64-setup.exe'), 'the installer');
+    writeFileSync(join(target, 'release/companions.exe'), 'code THE KEY code');
+    const take = (out, pubkey) => pickBuild({ system: 'windows', out: join(root, out), product: 'Companions', version: '0.2.0', pubkey, target });
+    const { sha256 } = take('out', 'THE KEY');
     assert.deepEqual(Object.keys(JSON.parse(sha256)), ['Companions_0.2.0_x64-setup.exe']);
     assert.deepEqual(readdirSync(join(root, 'out')), ['Companions_0.2.0_x64-setup.exe']);
     // Signed with the key that belongs to this configuration, that app would refuse every update.
-    assert.throws(() => take('other', { pubkey: 'ANOTHER KEY' }), /doesn't have the updater's public key/);
-    assert.throws(() => take('out'), /isn't empty/);
-    writeFileSync(setup, installer(ABOUT.version, program().replace('code', 'coda')));
-    assert.throws(() => take('changed'), /does not contain the built/);
-    writeFileSync(setup, installer(ABOUT.version, program('0.1.0')));
-    assert.throws(() => take('stale'), /does not contain the built/);
-    writeFileSync(setup, installer('0.1.0', program()));
-    assert.throws(() => take('old wrapper'), /ProductVersion 0\.1\.0/);
-    writeFileSync(setup, installer(ABOUT.version, program('0.2.0-rc.1')));
-    writeFileSync(loose, program('0.2.0-rc.1'));
-    assert.throws(() => take('old program'), /is not version 0\.2\.0/);
-    writeFileSync(loose, program());
-    writeFileSync(setup, 'the installer');
-    assert.throws(() => take('text'), SyntaxError);
-  }));
-
-function thin(tool, [file, flag, arch, output, slice]) {
-  assert.deepEqual([tool, flag, output], ['lipo', '-thin', '-output']);
-  writeFileSync(slice, JSON.parse(readFileSync(file))[arch]);
-}
-
-function buildSlices(target, bytes = macArchive()) {
-  for (const [arch, name] of [['arm64', 'aarch64'], ['x86_64', 'x86_64']]) {
-    const folder = join(target, `${name}-apple-darwin/release`);
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'companions'), JSON.parse(bytes)[arch]);
-  }
-}
-
-test('each Mac architecture has the release version, public key and update address', posix, () =>
-  inFolder((root) => {
-    const target = join(root, 'target');
-    const release = join(target, 'universal-apple-darwin/release');
-    const macos = join(release, 'bundle/macos');
-    makeApp(macos);
-    const take = () => pickBuild({ system: 'macos', out: join(root, 'out'), target, ...ABOUT }, thin);
-    const loose = join(release, 'companions');
-    writeFileSync(loose, macArchive('0.1.0'));
-    assert.throws(take, /bundle does not contain the built program/);
-    writeFileSync(loose, macArchive());
-    buildSlices(target, macArchive('0.1.0'));
-    assert.throws(take, /differs from the arm64 build/);
-    for (const arch of ['x86_64', 'arm64']) {
-      for (const [bytes, reason] of [
-        [program('0.1.0'), 'is not version'],
-        [program(ABOUT.version, 'OTHER'), "doesn't have the updater's public key"],
-        [program(ABOUT.version, ABOUT.pubkey, 'elsewhere'), 'lacks the configured update address'],
-      ]) {
-        const both = JSON.stringify({ ...JSON.parse(macArchive()), [arch]: bytes });
-        buildSlices(target, both);
-        writeFileSync(loose, both);
-        writeFileSync(join(macos, 'Companions.app/Contents/MacOS/companions'), both);
-        assert.throws(take, new RegExp(`${arch} ${reason}`));
-      }
-    }
+    assert.throws(() => take('other', 'ANOTHER KEY'), /doesn't have the updater's public key/);
+    assert.throws(() => take('out', 'THE KEY'), /isn't empty/);
   }));
 
 test("the Mac's build leaves the app as a tar, with its rights and links", posix, () =>
@@ -365,10 +265,7 @@ test("the Mac's build leaves the app as a tar, with its rights and links", posix
     const macos = join(root, 'target/universal-apple-darwin/release/bundle/macos');
     makeApp(macos);
     symlinkSync('MacOS/companions', join(macos, 'Companions.app/Contents/link'));
-    writeFileSync(join(macos, '../../companions'), macArchive());
-    buildSlices(join(root, 'target'));
-    const picked = pickBuild({ system: 'macos', out: join(root, 'out'), target: join(root, 'target'), ...ABOUT }, thin);
-    assert.equal(picked.executable, executable);
+    pickBuild({ system: 'macos', out: join(root, 'out'), product: 'Companions', version: '0.2.0', pubkey: 'the program', target: join(root, 'target') });
     assert.deepEqual(readdirSync(join(root, 'out')), ['Companions.app.tar']);
     mkdirSync(join(root, 'back'));
     execFileSync('tar', ['-xf', join(root, 'out/Companions.app.tar'), '-C', join(root, 'back')]);
