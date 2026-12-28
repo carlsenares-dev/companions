@@ -20,7 +20,7 @@ const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
 const { arrive, baseOf, fallDown, hopTo, travelTo, walkOn } = await import('../../engine/travel.js');
 const { discoverLedges, surfaceBelow, surfacesNow, visibleOn, FLOOR } = await import('../../engine/world.js');
-const { fits, highest, SIZES } = await import('../../engine/companion.js');
+const { fits, highest } = await import('../../engine/companion.js');
 const { wait } = await import('../../engine/core.js');
 const { ability } = await import('../../engine/abilities.js');
 const design = id => JSON.parse(readFileSync(new URL(`../../companions/${id}/design.json`, import.meta.url), 'utf8'));
@@ -954,7 +954,7 @@ test('where there is no room for the nightcap, they sleep without it', async t =
     d.input({ type: 'idle', ms: 0 });
     await d.run(3000);
     assert.equal(me.outfit.head, 'none');
-    assert.equal(me.wornForNow, null);
+    assert.ok(!('restoreHead' in me));
   }
 });
 
@@ -1009,12 +1009,4 @@ test('baby crabs come down too when their window goes full screen', async t => {
     return me.babies.every(b => b.c.y === BOTTOM && !b.trip);
   }, 15000);
   assert.ok(landed);
-});
-
-test('the app and its pages know the same sizes', async () => {
-  const { env } = await import('../../engine/core.js'), { DEFAULT_SIZE } = await import('../app/store.js');
-  const rust = readFileSync(new URL('../src-tauri/src/overlay/mod.rs', import.meta.url), 'utf8'), constant = name => rust.match(new RegExp(`^const ${name}: .+ = (.+);$`, 'm'))[1];
-  assert.equal(Number(constant('APP_SIZE')), DEFAULT_SIZE);
-  assert.deepEqual(constant('SIZES').split('..=').map(Number), [env.MIN_S, env.MAX_S]);
-  assert.deepEqual(JSON.parse(constant('OWN_SIZES').replaceAll('.0', '')), Object.keys(SIZES).map(Number).sort((a, b) => a - b));
 });

@@ -5,23 +5,23 @@
 import { t } from './strings.js';
 import { h, icon, nextIn } from './dom.js';
 import { whenLost } from './lost.js';
-import { afterTyping, isIn } from './search.js';
+import { isIn } from './search.js';
 
 const SHOWN = 36, LARGEST = 256;               // an icon's side: css pixels here; the most pixels there are to ask for
 const AT_ONCE = 4, AHEAD = 200;                // icons on their way at once; how near its tile has to be, in css pixels
 const LIST_WAITS = 15000, ICON_WAITS = 5000;   // ms: until the list is given up; until the next icon gets the turn of one that doesn't come
-const QUICK = 150;                            // ms: what is there sooner needs no word that it's coming
+const QUICK = 150, TYPING = 600;               // ms: what is there sooner needs no word that it's coming; without a key for this long nobody types
 
 // In the place of an icon that can't be had: the first letter of the app's name.
 export const letterOf = name => h('span', { class: 'app-letter', 'aria-hidden': 'true' }, [...name.trim()][0]?.toUpperCase() || '?');
-// An icon on a canvas of its own, { width, height, data } as the host gives it. How large it stands there is the styles' (menu/css/make.js).
+// An icon on a canvas of its own, { width, height, data } as the host gives it. How large it stands there is the styles' (css.js).
 export function drawn({ width, height, data }) {
   const canvas = h('canvas', { width, height, 'aria-hidden': 'true' });
   canvas.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
   return canvas;
 }
 
-// ctx: { apps: the host's (menu/menu.js), main: the element that scrolls the page, pick(app), back(), say(text) for screen readers,
+// ctx: { apps: the host's (panel.js), main: the element that scrolls the page, pick(app), back(), say(text) for screen readers,
 //   goTo(key) as in made.js, isSeen(): whether the list is what is seen now, usePicture(file) begins with a picture somebody has, or
 //   null: there is no way to }.
 export function createAppList(ctx) {
@@ -29,8 +29,7 @@ export function createAppList(ctx) {
   let state = 'looking', isSlow = false;       // looking, there, failed (also when the list is empty: a computer without any app is one that couldn't tell)
   let tiles = [];                              // { app, tile, button, place, words, hasIcon: null until it's known }
   let found = 0, asked = null, stop = null;    // how many the search leaves; the one a click had to say something about; the one the Tab key lands on
-  let tries = 0, over = false;
-  const typing = afterTyping(say);
+  let tries = 0, over = false, typing = 0;
 
   const back = h('span'), title = h('h1'), about = h('p', { class: 'hint' }), why = h('p', { class: 'app-why', hidden: true });
   const find = h('input', { type: 'search', 'data-focus': 'apps:find', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: search });
@@ -143,7 +142,8 @@ export function createAppList(ctx) {
     asked = null;
     main.scrollTop = 0;
     sift();
-    typing.show(find.value, () => state === 'there' && ctx.isSeen() && (found ? t('apps.count', { n: found }) : says.textContent));
+    clearTimeout(typing);
+    typing = setTimeout(() => { if (state === 'there') say(found ? t('apps.count', { n: found }) : says.textContent); }, TYPING);
   }
   const seen = () => tiles.filter(({ tile }) => !tile.hidden);
   function sift() {
@@ -184,6 +184,6 @@ export function createAppList(ctx) {
     hasNone(id) { const one = tiles.find(({ app }) => app.id === id); if (one) hasNone(one); },
     // Where the keyboard goes when somebody comes back from this app: its tile, or where the list can be used.
     keysOf(id) { const one = tiles.find(({ app }) => app.id === id); if (one) stopAt(one); return [`apps:app:${id}`, 'apps:find']; },
-    stop() { over = true; typing.end(); watcher.disconnect(); unheard(); },
+    stop() { over = true; clearTimeout(typing); watcher.disconnect(); unheard(); },
   };
 }

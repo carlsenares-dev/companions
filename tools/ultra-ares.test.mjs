@@ -88,7 +88,10 @@ process.on('unhandledRejection', e => lost.push(e));
 async function whole(size, x, others, options = {}) {
   const { me, foes } = scene(size, x, others, options), before = as(me), t0 = now, struck = new Map(), list = [...foes], saw = { most: 0, mean: 0, pictures: 0, tall: 0, whole: [] };
   let done = false, failed = null, n = 0;
-  (options.move ?? wrath).ultra(startRun(me), list, foe => struck.set(foe, [...(struck.get(foe) ?? []), now - t0])).then(() => { done = true; }, e => { failed = e; done = true; });
+  (options.move ?? wrath).ultra(startRun(me), list, foe => {
+    struck.set(foe, [...(struck.get(foe) ?? []), now - t0]);
+    return true;
+  }).then(() => { done = true; }, e => { failed = e; done = true; });
   while (!done) {
     await frame(options.every);
     n++;
@@ -152,7 +155,7 @@ test('in every outfit, and with frames that come late', async () => {
 test('one that walks off meanwhile is struck where it is', async () => {
   const { me, foes: [foe] } = scene(DESK, 500, [[900, 0]]), t0 = now;
   let at = null, done = false;
-  wrath.ultra(startRun(me), [foe], () => { at = [...props].find(p => p.kind === 'greatSpear').x; }).then(() => { done = true; });
+  wrath.ultra(startRun(me), [foe], () => { at = [...props].find(p => p.kind === 'greatSpear').x; return true; }).then(() => { done = true; });
   while (!done) { if (at === null && now - t0 > 3000) foe.x += 3; await frame(); }
   assert.ok(Math.abs(at - foe.x) < 12 * 4, `it came down at ${at}, the other was at ${foe.x}`);
 });
@@ -161,7 +164,7 @@ test('the point of the spear waits over the head of whoever it is for, however h
   for (const up of [0, 300, 600, 760, 900, 1000]) {
     const { me, foes: [foe] } = scene(DESK, 600, [[1300, up]]);
     let done = false, seen = 0;
-    wrath.ultra(startRun(me), [foe], () => {}).then(() => { done = true; });
+    wrath.ultra(startRun(me), [foe], () => true).then(() => { done = true; });
     while (!done) {
       await frame();
       const spear = [...props].find(p => p.kind === 'greatSpear');
@@ -175,7 +178,7 @@ test('cut short at any moment, nothing stays behind', async () => {
   for (const [size, x, others] of [[DESK, 900, PLACES.three[1]], [SMALL, 300, [[500, 0]]]]) for (let k = 0; k < 40; k++) {
     const { me, foes } = scene(size, x, others, { seed: `cut ${k}` }), before = as(me), t0 = now, cut = 40 + k * 235, said = `cut at ${cut} ms`;
     let failed = null;
-    const run = wrath.ultra(startRun(me), foes, () => {}).catch(e => { failed = e; });
+    const run = wrath.ultra(startRun(me), foes, () => true).catch(e => { failed = e; });
     while (now - t0 < cut && !failed) await frame(32);
     startRun(me);                                                       // something else to do: the run before ends
     await frame(); await run;

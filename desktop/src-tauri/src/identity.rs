@@ -20,7 +20,7 @@
 //! - A copy built with an identifier that ends in `.dev` (`tests/live/build.json`) is a development
 //!   copy everywhere, on both systems.
 //! - Windows: the copy the installer put in place (its exe sits next to `uninstall.exe`) is the
-//!   release copy. A copy of that folder keeps its identity but only the registered one updates itself.
+//!   release copy and updates itself; any other copy is a development copy.
 //! - macOS: a development copy is a bare executable (`target/debug/companions`), a bundle in the
 //!   build output (`bundle/macos/`, or anywhere under a `target` folder), or a bundle with another
 //!   identifier in its Info.plist. Any other bundle is a release copy, wherever it is: one started
@@ -82,8 +82,6 @@ impl Identity {
 /// once, before the app is built: the single-instance lock, the path resolver and the webviews
 /// read the identifier from there.
 pub fn decide(config: &mut tauri::Config) -> Identity {
-    #[cfg(windows)]
-    let which = |_: &str| current_windows_copy(config.product_name.as_deref().unwrap_or("Companions"));
     let copy = kind_of(&config.identifier, which);
     decide_as(copy, config)
 }
@@ -109,41 +107,41 @@ fn decide_as(copy: Kind, config: &mut tauri::Config) -> Identity {
     Identity { release: false, updates: false, identifier: config.identifier.clone(), name: format!("{product}{DEV_NAME}") }
 }
 
+/// Windows: the installed copy (Tauri's installer puts `uninstall.exe` next to the app) is the
+/// release copy, and it updates itself.
 #[cfg(windows)]
-fn current_windows_copy(product: &str) -> Kind {
-    let Ok(exe) = std::env::current_exe() else { return DEVELOPMENT };
-    windows_copy(&exe, registered_folder(product).as_deref())
-}
-
-#[cfg(any(windows, test))]
-fn windows_copy(exe: &std::path::Path, registered: Option<&std::path::Path>) -> Kind {
-    let Some(folder) = exe.parent().filter(|dir| dir.join("uninstall.exe").is_file()) else { return DEVELOPMENT };
-    let updates = exe.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.eq_ignore_ascii_case("companions.exe"))
-        && registered.is_some_and(|dir| dir.is_absolute() && is_same_folder(dir, folder));
-    Kind { release: true, updates }
+fn which(_identifier: &str) -> Kind {
+    let installed =
+        std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("uninstall.exe").is_file())).unwrap_or(false);
+    if installed {
+        Kind { release: true, updates: true }
+    } else {
+        DEVELOPMENT
+    }
 }
 
 /// Where the installer writes down the folder it put the app into, under the current user's
 /// `Software` (Tauri's template: publisher and product name), and reads where an update goes.
-#[cfg(any(windows, test))]
-fn registration(product: &str) -> String {
-    format!(r"Software\Ares Empire\{product}")
-}
+#[cfg_attr(not(windows), allow(dead_code))]
+const REGISTERED: &str = r"Software\Ares Empire\Companions";
 
 /// Whether an update would go where this copy is. On Windows the installer goes by the registry, so a
-/// copy of the installed folder elsewhere would replace the installed app and not itself.
+/// copy of the installed folder elsewhere would replace the installed app and not itself. Only asked for
+/// updates from the test address (`updater.rs`): an installed copy mustn't depend on it.
 #[cfg(windows)]
-pub fn is_registered(product: &str) -> bool {
-    current_windows_copy(product).updates
+pub fn is_registered() -> bool {
+    let exe = std::env::current_exe().ok();
+    let folder = exe.as_deref().and_then(std::path::Path::parent);
+    registered_folder().zip(folder).is_some_and(|(registered, folder)| is_same_folder(&registered, folder))
 }
 /// (macOS: the update takes the place of the bundle that runs.)
 #[cfg(not(windows))]
-pub fn is_registered(_product: &str) -> bool {
+pub fn is_registered() -> bool {
     true
 }
 
 #[cfg(windows)]
-fn registered_folder(product: &str) -> Option<std::path::PathBuf> {
+fn registered_folder() -> Option<std::path::PathBuf> {
     use std::os::windows::ffi::OsStringExt;
 
     use ::windows::core::{HSTRING, PCWSTR};
@@ -157,7 +155,7 @@ fn registered_folder(product: &str) -> Option<std::path::PathBuf> {
     let read = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
-            &HSTRING::from(registration(product)),
+            &HSTRING::from(REGISTERED),
             PCWSTR::null(),
             RRF_RT_REG_SZ,
             None,
@@ -259,23 +257,6 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_of_version_one_cannot_update_the_registered_version_three() {
-        let root = std::env::temp_dir().join(format!("companions-registration-{}", std::process::id()));
-        let old = root.join("v1");
-        let installed = root.join("v3");
-        for folder in [&old, &installed] {
-            std::fs::create_dir_all(folder).unwrap();
-            std::fs::write(folder.join("uninstall.exe"), []).unwrap();
-        }
-        let exe = old.join("companions.exe");
-        assert!(windows_copy(&exe, Some(&old)).updates);
-        assert!(!windows_copy(&exe, Some(&installed)).updates);
-        assert!(!windows_copy(&exe, None).updates);
-        assert!(!windows_copy(&old.join("backup.exe"), Some(&old)).updates);
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn a_folder_is_the_same_however_it_is_written_and_one_that_isnt_there_is_none() {
         let temp = std::env::temp_dir();
         assert!(is_same_folder(&temp, &temp.join(".")));
@@ -290,7 +271,6 @@ mod tests {
         assert_eq!(conf["identifier"], "io.github.ares-empire.companions", "installed copies keep their settings folder");
         assert_eq!(conf["productName"], "Companions", "and their Start with Windows value");
         let registered = format!(r"Software\{}\{}", conf["bundle"]["publisher"].as_str().unwrap(), conf["productName"].as_str().unwrap());
-        assert_eq!(registration("Companions"), registered, "where the installer writes its folder");
-        assert_ne!(registration("CompanionsTrial"), registered);
+        assert_eq!(REGISTERED, registered, "where the installer writes its folder");
     }
 }

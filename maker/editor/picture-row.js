@@ -3,10 +3,10 @@
 // scrolls by itself. With 24 pictures it stays quick: only those that look different are drawn again.
 //
 //   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i) } })     time: how long that one is to show
-//   row.show({ pictures, colors, open, back }, { says })     what row() in play-work.js gives. says: one sentence that has the line's place for a moment, or null
+//   row.show({ pictures, colors, open, back }, { room, says })     what row() in play-work.js gives. room: how many more there is
+//                       room for, null while that isn't known; says: one sentence that has the line's place for a moment, or null
 //   row.mark(i)         that one is on beside the grid now, or null: none of them is
 //   row.destroy()
-import { LIMITS } from '../../engine/design-check.js';
 import { oneStop, seg } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
 import { button, h, redraw } from './kit.js';
@@ -27,8 +27,8 @@ export function seenPart(arts) {
   return bottom < 0 ? [0, 0, arts[0][0].length, arts[0].length] : [left, top, right - left + 1, bottom - top + 1];
 }
 // Where one that is dragged comes to lie: its place in the row afterwards. middles: where the middles of all of them are, from
-// first to last, x: where the pointer is.
-export const placeAt = (middles, i, x, rtl = false) => middles.filter((middle, n) => n !== i && (rtl ? middle > x : middle < x)).length;
+// the left to the right, x: where the pointer is.
+export const placeAt = (middles, i, x) => middles.filter((middle, n) => n !== i && middle < x).length;
 
 // Which picture is on now, when all that's known is its look: two that are the same share one (../../engine/lay-plays.js).
 // order: the pictures of a round, one after the other; at: the place in it of the one before, -1 at first. Gives the next place
@@ -62,7 +62,6 @@ export function createRow(parent, { t, on }) {
   row.append(end, drop);
   parent.append(line, row);
   oneStop(row);
-  const rightToLeft = () => getComputedStyle(row).direction === 'rtl';
 
   // ---------- the pictures ----------
   const indexOf = el => now.pictures.findIndex(({ key }) => cards.get(key)?.el === el);
@@ -89,17 +88,14 @@ export function createRow(parent, { t, on }) {
 
   // ---------- the line over them ----------
   // (What a button does goes by what is open when it's pressed: one nothing is different about stays there. See redraw.)
-  function lineOver({ pictures, open }, { says: text }) {
-    const n = pictures.length, room = LIMITS.pictures - n, { pace } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
-    const right = rightToLeft() ? -1 : 1;
-    const move = (name, label, by) => small(name, t(label), () => on.shift(now.open, now.open + by),
-      open + by < 0 ? t('play.isFirst') : open + by >= n ? t('play.isLast') : null);
+  function lineOver({ pictures, open }, { room, says: text }) {
+    const n = pictures.length, { pace } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
     if (called.textContent !== t('play.of', { i: open + 1, n })) called.textContent = t('play.of', { i: open + 1, n });
     redraw(line, called, text ? h('p', { class: 'ed-words', role: 'status' }, text)
       : paces(t, STAYS, { label: t('play.stays'), focus: 'pace', value: pace, pick: ms => on.time(ms, now.open) }),
     h('span', { class: 'ed-grow' }),
-    button({ name: 'plus', label: t('play.add'), title: t('play.addHow'), cls: 'btn ed-add', text: room > 0 && room < FEW ? t('play.addRoom', { n: room }) : t('play.add'), focus: 'row:add', why: room <= 0 ? t('play.most', { n: LIMITS.pictures }) : null, press: (_, no) => { if (!no) on.add(); } }),
-    move('left', 'play.earlier', -right), move('right', 'play.later', right),
+    button({ name: 'plus', label: t('play.add'), title: t('play.addHow'), cls: 'btn ed-add', text: room !== null && room > 0 && room < FEW ? t('play.addRoom', { n: room }) : t('play.add'), focus: 'row:add', why: room === 0 ? t(n >= 24 ? 'play.most' : 'play.full', { n: 24 }) : null, press: (_, no) => { if (!no) on.add(); } }),
+    small('left', t('play.earlier'), () => on.shift(now.open, now.open - 1), open ? null : t('play.isFirst')), small('right', t('play.later'), () => on.shift(now.open, now.open + 1), open < n - 1 ? null : t('play.isLast')),
     small('trash', t('play.remove'), () => on.remove(now.open)));
   }
 
@@ -108,16 +104,12 @@ export function createRow(parent, { t, on }) {
   let press = null, dragged = false, frame = 0;                // press: { id, i, el, from, x, to }
   function place() {
     const all = now.pictures.map(({ key }) => cards.get(key).el.getBoundingClientRect()), box = row.getBoundingClientRect(), by = press.x - press.from;
-    const rtl = rightToLeft();
-    press.to = placeAt(all.map(one => (one.left + one.right) / 2), press.i, press.x, rtl);
+    press.to = placeAt(all.map(one => (one.left + one.right) / 2), press.i, press.x);
     press.el.style.transform = `translateX(${by + row.scrollLeft - press.scrolled}px)`;
     // (The line stands where it would go: beside the picture that comes after it, or after the last one.)
     const others = all.filter((_, n) => n !== press.i), next = others[press.to], last = others.at(-1);
     drop.hidden = press.to === press.i || !last;
-    if (!drop.hidden) {
-      const edge = next ? next[rtl ? 'right' : 'left'] : last[rtl ? 'left' : 'right'];
-      drop.style.left = `${edge - box.left + row.scrollLeft - 2}px`;
-    }
+    if (!drop.hidden) drop.style.left = `${(next ? next.left : last.right) - box.left + row.scrollLeft - 2}px`;
   }
   function along() {
     frame = 0;

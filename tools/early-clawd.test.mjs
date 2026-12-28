@@ -139,7 +139,7 @@ for (const [id, scene, long] of SCENES) {
         await world.play(300);
         asBefore(me, `${scene.name}, ${taken} taken after ${ms} ms`); asBefore(F, `the friend, ${taken} taken after ${ms} ms`);
         assert.equal(F.outfit.head, 'none', `the friend keeps the hat (${ms} ms)`);
-        assert.equal(F.wornForNow, null);
+        assert.equal('restoreHead' in F, false);
         assert.equal(me.look, lookFor(me.design), `${id} is still drawn as somebody else (${ms} ms)`);
         assert.deepEqual(world.errors, []);
       } finally { await world.close(); }
@@ -254,21 +254,21 @@ test('the picture that loads has room', async () => {
   } finally { await world.close(); }
 });
 
-// (The general ones are for whoever has none of its own: tools/catalog.test.mjs.)
-test('Clawd and Chromie travel their own way', async () => {
+// Their own way to travel is one of several.
+test('Clawd and Chromie keep the general ways to travel beside their own', async () => {
   for (const [id, own] of [['clawd', 'todosteps'], ['chrome', 'skipstone']]) {
     const world = await live([id], { surfaces: [WINDOW, { id: 'high', kind: 'edge', x1: 900, x2: 1400, y: 200 }], seed: `ways ${id}` });
     try {
       await world.play(500);
       const me = world.me(id);
       assert.deepEqual(ownTravel(me.design), [own]);
-      assert.ok(can(me, own), `${id} can't use ${own}`);
-      // Sent up there again and again, it goes that way every time.
+      for (const way of [own, 'jetpack', 'hook', 'wormhole', 'skywindows', 'parachute']) assert.ok(can(me, way), `${id} can't use ${way}`);
+      // Sent up there again and again, it goes its own way at times and at others one of theirs.
       const travel = ability(own).travel;
       let went = 0, trips = 0;
       ability(own).travel = (...a) => { went++; return travel(...a); };
       try {
-        for (; trips < 4; trips++) {
+        for (; trips < 14; trips++) {
           world.place(id, 'floor', 300);
           world.runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'high'), dx: 250, rest: 'stand' }, g));
           await world.play(100);
@@ -276,7 +276,7 @@ test('Clawd and Chromie travel their own way', async () => {
           assert.equal(me.anchor.ledge.id, 'high');
         }
       } finally { ability(own).travel = travel; }
-      assert.equal(went, trips, `${own} on ${went} of ${trips} trips`);
+      assert.ok(went > 0 && went < trips, `${own} on ${went} of ${trips} trips`);
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }

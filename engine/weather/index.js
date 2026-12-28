@@ -17,7 +17,7 @@ import { fighters, fightsBegun } from '../abilities/snowballfight.js';
 import { unseen as isCovered } from '../cover.js';
 import { isHidden, whileSeen } from './hidden.js';
 import { showerAt, snowedBetween, strengthAt } from './showers.js';
-import { createField, advance, atLeast, clear, forget, grow, setBottom, setOverFull, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, shakenOff, take, put } from './field.js';
+import { createField, advance, atLeast, clear, forget, grow, setBottom, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, shakenOff, take, put } from './field.js';
 import { slides } from './ends.js';
 import { createPrints, tread } from './prints.js';
 import { drawHeaps, drawFeetRow, seenDownTo } from './heaps.js';
@@ -152,7 +152,7 @@ export function createWeather(host) {
     anew ||= next.started !== chosen.started; wanted = settles;
     if (settles) answers = wallNow();
     chosen = { ...next }; changed = true;
-    if (field) { setBottom(field, !!chosen.bottom); setOverFull(field, !!chosen.overFull); }
+    if (field) setBottom(field, !!chosen.bottom);
     if (on()) stoppedAt = 0;
     else {
       shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
@@ -192,7 +192,7 @@ export function createWeather(host) {
   // A field with nothing on it yet, as of then. In the middle of a shower that is when it began.
   function fieldFrom(at) {
     const its = createField(kind, env.S, env.W, env.H, at);
-    setBottom(its, !!chosen.bottom); setOverFull(its, !!chosen.overFull);
+    setBottom(its, !!chosen.bottom);
     sync(its, world, now, true);
     return its;
   }
@@ -342,7 +342,7 @@ export function createWeather(host) {
       const over = on() && !shower, wait = over ? after : 0, within = over ? fades : clearing.flakes;
       stopFlakes(flakes, now, wait, within); more.stop(now, wait, within);
     }
-    const windows = field.fronts, sky = world.ceiling() ?? 0, strength = shower ? strengthAt(wall, chosen.often, chosen.started, chosen.ended) : 0;
+    const windows = world.windowList(), sky = world.ceiling() ?? 0, strength = shower ? strengthAt(wall, chosen.often, chosen.started, chosen.ended) : 0;
     stepFlakes(flakes, field, windows, dt, now, sky, more.step(flakes, strength, calm?.matches ? 0 : helpings.thicker(wall), whole, began, field, windows, dt, now, wall, sky));
     above.step(field, windows, dt, now, sky, on());
   }

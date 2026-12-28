@@ -66,25 +66,6 @@ test('a grab is told with its number, a thing without a name, and its end once',
   assert.ok(b > a && Math.floor(a / 2 ** 20) === PAGE && Math.floor(b / 2 ** 20) === PAGE);
 });
 
-test('only the primary button grabs a companion and clicks it on release', async () => {
-  const p = await page(), clicks = [];
-  p.runtime.on('click', ({ id }) => clicks.push(id));
-  let part;
-  const off = p.runtime.on('hitRegions', list => { part = list.find(r => r.id === 'bit').parts[0]; });
-  await live.step();
-  off();
-  const at = { x: part.x + part.width / 2, y: part.y + part.height / 2 };
-  for (const button of [2, 1, 3, 4]) {
-    const took = p.mouse('down', at, { button });
-    p.up(at);
-    assert.deepEqual([took, p.told, clicks], [false, [], []], `button ${button}`);
-  }
-  assert.equal(p.mouse('down', at, { button: 0 }), 'bit');
-  p.up(at);
-  assert.deepEqual(p.told.map(t => t.active), [true, false]);
-  assert.deepEqual(clicks, ['bit']);
-});
-
 test('a press that is used up without a grab is told to nobody', async () => {
   const p = await page();
   p.ball.plan.down = () => p.things.remove(p.ball);

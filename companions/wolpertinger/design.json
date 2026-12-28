@@ -235,8 +235,7 @@
             "CCfFFvveefFCCM.",
             ".CffFFFvvffff.."
           ],
-          "eyes": [[11, 3]],
-          "hat": { "head": { "cols": [8, 13], "top": 4 } }
+          "eyes": [[11, 3]]
         }
       },
       "sized": {
@@ -402,8 +401,7 @@
                 "CCfFFfffffFCCM.",
                 ".CffFFFffffff.."
               ],
-              "eyes": [[11, 3]],
-              "hat": { "head": { "cols": [8, 13], "top": 4 } }
+              "eyes": [[11, 3]]
             }
           },
           "sized": {
