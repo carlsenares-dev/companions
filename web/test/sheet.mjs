@@ -272,7 +272,7 @@ const CHECKS = {
 
   async had() {
     const store = { 'companions.panel.theme': 'dark', 'companions.panel.colors': 'neutral', 'companions.panel.list': 'grid', 'companions.panel.density': 'compact', 'companions.panel.columns': '1', 'companions.panel.filter': 'on', 'companions.panel.tab': 'does',
-      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"sunglasses":false}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
+      'companions.onScreen': '["chrome","clippy"]', 'companions.size': '5', 'companions.activity': 'lively', 'companions.companion.clippy': '{"skin":"gold","does":{"jetpack":true}}', 'companions.companion.duck': '{"skin":"rainbow"}' };
     const page = await open({ store }), before = await page.kept();
     await page.openSheet();
     const now = await page.see("return { theme: $('.sheet').dataset.theme, color: $('.sheet').dataset.color, density: $('.companions-menu').dataset.density, them: $$('.them [data-item]').map(node => node.dataset.item), size: $('[data-focus=\"size\"]').getAttribute('aria-valuetext') };");
@@ -280,8 +280,8 @@ const CHECKS = {
     await page.press(at('roster:clippy'));
     const skin = await page.see("return $('[data-focus=\"skin:gold\"]').getAttribute('aria-pressed');");
     await movesOf(page);
-    if (!await page.see(`return !!$('${at('does:sunglasses')}');`)) await page.press(at('moves:basics'));
-    check(skin === 'true' && await page.see(`return $('${at('does:sunglasses')}').getAttribute('aria-checked') === 'false';`), 'had: its skin, and what it does');
+    if (!await page.see(`return !!$('${at('does:jetpack')}');`)) await page.press(at('moves:basics'));
+    check(skin === 'true' && await page.see(`return $('${at('does:jetpack')}').getAttribute('aria-checked') === 'true';`), 'had: its skin, and what it does');
     await go(page, 'add');
     check(await page.see("return !$('[data-focus=\"kind:new\"]') && !!$('[data-focus=\"kind:before\"]');"), 'had: nobody is new to them, and the duck they had set a skin for was used before');
     await page.key('Escape');

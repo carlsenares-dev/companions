@@ -1039,15 +1039,5 @@
       }
     }
   },
-  "evil": { "eyes": { "iris": "#FF3B3B" } },
-  "wardrobe": {
-    "suit": true,
-    "hoodie": true,
-    "cape": {
-      "front": { "behind": [-5, 0, ["..ooo...........ooo..", "..ooo...........ooo..", ".oooo...........oooo.", ".oooo...........oooo.", ".oooo...........oooo.", ".oooo...........oooo.", ".ooooiiiiiiiiiiioooo.", ".ooooiiiiiiiiiiioooo.", "oooooiiiiiiiiiiiooooo", "oooooiiiiiiiiiiiooooo"]], "on": ["oo......goo", "o.........o", "...........", "...........", "...........", "...........", "..........."] },
-      "side": { "behind": [-5, 0, ["....oii", "....oii", "...ooii", "...ooii", "...ooii", "..oooii", "..oooii", "..oooii", ".ooooii", "oooooii"]], "on": ["oog.......", "o.........", "..........", "..........", "..........", "..........", ".........."] } },
-    "armor": true,
-    "scarf": true,
-    "chain": true
-  }
+  "evil": { "eyes": { "iris": "#FF3B3B" } }
 }

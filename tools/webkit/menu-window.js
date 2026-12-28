@@ -42,9 +42,7 @@ export async function openWindow([width, height] = [1040, 782]) {
       const el = typeof what === 'string' ? on(what) ?? await wayTo(what) : what;
       if (!el) throw new Error(`nothing called ${what}`);
       el.scrollIntoView({ block: 'nearest' });
-      const under = () => { const b = el.getBoundingClientRect(); return [b, d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)]; };
-      let [b, there] = under();
-      for (let n = 0; n < 40 && !el.contains(there); n++) { await pause(25); [b, there] = under(); }      // (a page that is only just opening: a second at most)
+      const b = el.getBoundingClientRect(), there = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
       if (!el.contains(there)) throw new Error(`a click on ${what} at ${[b.left, b.top, b.width, b.height].map(Math.round)} in ${[w.innerWidth, w.innerHeight, menu.dataset.pane]} meets ${there?.outerHTML.slice(0, 60)}`);
       el.focus({ preventScroll: true });
       el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
@@ -100,10 +98,6 @@ export async function openFresh(size = [1040, 782]) {
 export const keyOf = id => [`companion.draft.${id}`, `draft.${id}`].find(key => localStorage.getItem(key) !== null);
 export const sourceOf = id => { const file = localStorage.getItem(keyOf(id))?.match(/^\d+ ([\s\S]+)$/)?.[1]; return file ? readDraft(file).source : null; };
 export const menu = me => me.d.querySelector(MENU);
-export async function part(name, run, details) {
-  try { await run(); } catch (error) {
-    let saw = `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`;   // (WebKit's stack doesn't have the message)
-    if (details) try { saw += ` | ${JSON.stringify(details())}`; } catch { /* the window can be gone */ }
-    check(name, saw, false);
-  }
+export async function part(name, run) {
+  try { await run(); } catch (error) { check(name, `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`, false); }   // (WebKit's stack doesn't have the message)
 }

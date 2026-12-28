@@ -1,13 +1,14 @@
-// The player skins' move for two, hiding as a cushion (engine/abilities/playerhide.js): node --test tools/playerpairs.test.mjs
+// The player skins' moves for two: sharing the bed (engine/abilities/playerbed.js) and hiding as a
+// cushion (playerhide.js): node --test tools/playerpairs.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { S, scene, pass, interrupt, kinds } from './lib/playerstage.mjs';
 
 const { startRun, Cancelled } = await import('../engine/core.js'), { hooks } = await import('../engine/acts.js');
-const { default: hide, hideAndSeek, rowSpot } = await import('../engine/abilities/playerhide.js');
+const { default: bed, guardBed, bedSpot } = await import('../engine/abilities/playerbed.js'), { default: hide, hideAndSeek, rowSpot } = await import('../engine/abilities/playerhide.js');
 const { partnerFor } = await import('../engine/abilities/playerbox.js');
-const MOVES = [['hiding', hideAndSeek, rowSpot, 'cushionrow']];
+const MOVES = [['the bed', guardBed, bedSpot, 'cushionbed'], ['hiding', hideAndSeek, rowSpot, 'cushionrow']];
 
 function play(script, all) {
   const P = { over: false };
@@ -59,7 +60,7 @@ test('either is called away at any moment: all of it comes down, and the other i
 });
 
 test('it asks the nearest one that is free; on its own only seldom, and never in the middle of something', async () => {
-  for (const [name, move] of [['hiding', hide]]) {
+  for (const [name, move] of [['the bed', bed], ['hiding', hide]]) {
     const [me, far, near] = scene({ x: 60, others: [150, 110] }), asked = [];
     hooks.playWith = (_, others) => { asked.push(...others); return true; };
     const idle = more => move.idle(Object.assign(startRun(me), more));

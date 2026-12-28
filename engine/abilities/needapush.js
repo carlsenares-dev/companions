@@ -18,7 +18,7 @@ import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
-import { filled, tagProp } from './percent.js';
+import { filled, asDrawn, tagProp } from './percent.js';
 import { props } from '../stage.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
@@ -66,7 +66,7 @@ export async function helped([g, gF]) {
   const at = behind(me, F);
   if (!at) return;
   const { dir } = at, s = me.s;
-  const endDrawing = filled(g, () => q);
+  filled(g, () => q);
   try {
     setShape(me, 'side', 'side', dir);
     p.eyes = 'up';
@@ -115,8 +115,7 @@ export async function helped([g, gF]) {
     f.eyes = 'up'; await wait(500, gF);
     await back(g, q);
   } finally {
-    endDrawing();
-    if (isCurrent(g)) { me.moving = false; Object.assign(p, { variant: null, eyes: 'center' }); setShape(me, 'normal', 'front'); }
+    if (isCurrent(g)) { me.moving = false; asDrawn(me); Object.assign(p, { variant: null, eyes: 'center' }); setShape(me, 'normal', 'front'); }
     if (isCurrent(gF)) { F.moving = false; Object.assign(f, { legs: 'stand', eyes: 'center', stride: 0 }); setShape(F, 'normal', 'front'); }
   }
 }
@@ -125,7 +124,7 @@ export async function helped([g, gF]) {
 async function ketchup(g) {
   const me = g.me, p = me.pose, s = me.s, q = { pct: 99, glint: 0 };
   setShape(me, 'normal', 'front');
-  const endDrawing = filled(g, () => q);
+  filled(g, () => q);
   try {
     p.eyes = 'up';
     await wait(500, g);
@@ -144,8 +143,7 @@ async function ketchup(g) {
     await oops(g, q);
     await back(g, q);
   } finally {
-    endDrawing();
-    if (isCurrent(g)) { me.jump = me.bob = 0; Object.assign(p, { variant: null, eyes: 'center' }); }
+    if (isCurrent(g)) { me.jump = me.bob = 0; asDrawn(me); Object.assign(p, { variant: null, eyes: 'center' }); }
   }
 }
 

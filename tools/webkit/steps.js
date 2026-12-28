@@ -75,9 +75,8 @@ export async function scroll(node, top) {
 }
 // The menu in another language: its own texts, not only the language it says it has.
 export async function speak(code) {
-  const [key, now] = isNew ? ['everyone', () => focusOn('everyone').textContent] : ['find', () => one('.search input').placeholder];     // (a text that is on every page)
-  const text = code === 'en' ? STRINGS[key] : (await (await fetch(`/i18n/${code}.json`)).json())[`menu.${key}`];
-  const spoken = () => one(MENU).lang === code && now() === text;
+  const text = code === 'en' ? STRINGS.find : (await (await fetch(`/i18n/${code}.json`)).json())['menu.find'];
+  const spoken = () => one(MENU).lang === code && one('.search input').placeholder === text;
   runtime.setOptions({ language: code });
   for (let i = 0; i < 200 && !spoken(); i++) await new Promise(done => setTimeout(done, 25));
   await frames();

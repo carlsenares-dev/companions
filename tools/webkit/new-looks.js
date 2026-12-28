@@ -62,10 +62,8 @@ await part('trying on', async () => {
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
   check('what is pressed is what stays', me.runtime.getCompanion('clawd').skin, me.runtime.getCompanion('clawd').skin === 'blue' && me.on('skin:blue').getAttribute('aria-pressed') === 'true');
   undo(me); await until(() => set(me, 'clawd') === before, 'as it was');
-  // (Ours all have ways of their own to travel: a parachute has one that somebody made, without any.)
-  const { design } = me.runtime.inspect.all.bit, flyer = 'my-abcdefghijkl';
-  await me.runtime.addDesign({ ...design, id: flyer, name: 'Nova', moves: { ...design.moves, travel: [] } });
-  me.panel.choose(flyer); await until(() => me.on('chute:gold'), 'its parachute');
+  const flyer = Object.keys(me.runtime.inspect.all).find(id => { me.panel.choose(id); return me.one('[data-focus^="chute:"]'); });
+  me.panel.choose(flyer); await pause(60);
   const color = me.runtime.getCompanion(flyer).parachute.color;
   me.on('chute:gold').scrollIntoView({ block: 'nearest' }); on(me, 'chute:gold', 'pointerenter'); await pause(260);
   const air = me.asks.scene;

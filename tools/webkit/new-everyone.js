@@ -1,4 +1,4 @@
-// new-everyone: 22 checks, on the preview
+// new-everyone: 19 checks, on the preview
 // Runs inside the preview with the new menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
 // tools/menu-everyone.test.mjs, what stands around it is new-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
@@ -6,7 +6,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil'];
-const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.now'];
+const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.balls', 'weather.now'];
 
 let me = null;
 await part('the page', async () => {
@@ -72,12 +72,6 @@ await part('the snow', async () => {
   const more = now(me).weather.more, button = me.on('weather.now');
   await me.click('weather.now'); await pause(60);
   check('more of it falls at once', `${button.textContent}: ${more}, then ${now(me).weather.more}`, button.textContent === STRINGS['weather.more'] && now(me).weather.more === more + 1 && me.focus() === 'weather.now');
-  const row = box(me.one('[data-line="snow-now"]')), [stop, next] = ['weather.stop', 'weather.now'].map(key => box(me.on(key)));
-  check('to stop it and to have more of it stand beside each other, where the row begins', { row, stop, next }, Math.abs(stop[0] - row[0]) <= 1 && next[1] === stop[1] && next[0] > stop[0] + stop[2] && next[0] - stop[0] - stop[2] <= 16);
-  await me.click('weather.stop'); await pause(80);
-  check('stopped, the row goes, and how often it snows stays', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, !me.one('[data-line="snow-now"]') && !me.on('weather.stop') && me.focus() === 'weather' && now(me).weather.kind === 'snow' && now(me).weather.often === 'often');
-  await me.click('weather.now'); await pause(80);
-  check('and it can snow again right away', me.focus(), !!me.on('weather.stop') && me.focus() === 'weather.now');
 });
 
 await part('nobody there', async () => {

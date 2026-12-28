@@ -3,7 +3,6 @@
 // when it squashes, stretches, turns or tilts. Clothes cover the body's own pixels from the arm
 // row down, so they fit any shape: Clawd's block, Chromie's ball, Foldi's folder.
 
-import { clamp } from './core.js';
 import { isPicture } from './plays-here.js';
 
 export const OUTFITS = {
@@ -20,14 +19,8 @@ export const OUTFITS = {
 const brought = new Map();
 export const bringClothes = (key, clothes) => { brought.set(key, clothes); };
 export const broughtClothes = key => brought.get(key);
-// What a design can wear in a slot: { key: label }. This is the one place that says so. Of the clothes everybody shares it's all of them,
-// or those its design names ("wardrobe" in its design.json: { key: true } as everybody has it, or { key: { front, side, ... } } drawn for
-// this one alone: ownPiece), and then its own ones.
-export function wardrobe(design, slot) {
-  if (slot !== 'body') return OUTFITS[slot];
-  const { wardrobe: has, clothes } = design, shared = !has ? OUTFITS.body : Object.fromEntries(Object.entries(OUTFITS.body).filter(([key]) => key === 'none' || Object.hasOwn(has, key)));
-  return clothes ? { ...shared, ...clothes } : shared;
-}
+// What a design can wear in a slot: { key: label }.
+export const wardrobe = (design, slot) => (slot === 'body' && design.clothes ? { ...OUTFITS.body, ...design.clothes } : OUTFITS[slot]);
 
 // All a companion has on now: what was chosen for it, over it what it put on itself for a while
 // (me.over: { key, ... }, the ability's own), and its skin's hat (`wear`) when no other is on.
@@ -56,11 +49,7 @@ export function hatHeight(name, capDown = false) {
 // Returns the highest row the outfit reaches (for placing a thought bubble above a hat).
 export function drawOutfit(outfit, p, b) {
   if (!outfit) return b.top;
-  const piece = b.design.wardrobe?.[outfit.body];
-  // (Its eyes stay in front of them, wherever it looks.)
-  const free = { ...b, put: (c, r, tag) => { if (!b.eyeSquares.has(c + ',' + r)) b.put(c, r, tag); } };
-  if (piece?.front) ownPiece(piece, outfit.body, withBody(free, p));
-  else CLOTHES[outfit.body]?.(withBody(free, p));
+  CLOTHES[outfit.body]?.(withBody(b, p));
   const own = outfit.own || { clothes: brought.get(outfit.body) }, head = outfit.head;
   const high = own.clothes?.draw(b, outfit, own.state, p) ?? b.top;
   if (!head || head === 'none') return high;
@@ -97,14 +86,14 @@ function withBody(b, p) {
 }
 
 // The row clothes begin on: the one its design says, but never over its face. They go below its eyes and below the mouth and the
-// nose its design names, below where its eyes are just now when it looks down, and at the least its last row is theirs.
+// nose its design names, and at the least its last row is theirs.
 // (On a picture of somebody's own animation they go by its main drawing, where that lies in it, whatever the head does there.)
 const EYE_ROWS = { pupil: 2, bead: 3 };
-function belowFace({ ar, top, bottom, side, eyes, eyeSquares, now, design: { body } }, p) {
+function belowFace({ ar, top, bottom, side, eyes, now, design: { body } }, p) {
   const profile = (side && body.side) || null, { art, mouths = [], nose } = profile || body, look = { ...body.eyes, ...profile?.eye };
   const tall = look.h || EYE_ROWS[look.style || 'pupil'] || 1, high = (bottom - top + 1) / (art || body.art)?.length;
-  const shown = p.variant || p.form || p.fly?.(now, p.view), picture = shown && isPicture(shown), eyeRows = picture ? ((profile ? profile.eyes : body.eyes.at) || []).map(([, r]) => top + Math.round(r * high)) : eyes.map(([, r]) => r);
-  const under = [...eyeRows.map(r => r + tall), ...(picture ? [] : [...eyeSquares].map(at => +at.split(',')[1] + 1)), ...[...mouths, ...(nose ? [nose] : [])].map(([, r]) => top + Math.round((Math.ceil(r) + 1) * high))];
+  const shown = p.variant || p.form || p.fly?.(now, p.view), eyeRows = shown && isPicture(shown) ? ((profile ? profile.eyes : body.eyes.at) || []).map(([, r]) => top + Math.round(r * high)) : eyes.map(([, r]) => r);
+  const under = [...eyeRows.map(r => r + tall), ...[...mouths, ...(nose ? [nose] : [])].map(([, r]) => top + Math.round((Math.ceil(r) + 1) * high))];
   return Math.min(bottom, Math.max(ar, ...under));
 }
 // Of the body's pixels from there down, without the end of what hangs into those rows beside it (the tip of a gill): a piece of its own
@@ -120,60 +109,12 @@ function trunkOf(px, middle, fromAbove) {
   return trunk;
 }
 
-// ---------- a piece drawn for one companion ----------
-// { front: { on, over, behind }, side: { ... }, arms, legs, give }: letters of its colors (LETTERS), '.' where there is nothing. A letter of
-// the companion's own drawing (a capital one) is that color of it: what of the drawing would be in the way is covered with it.
-//   on      rows as wide as its body, one for each from the row clothes begin on down to its last one, painted only where the body is
-//   over    [column, row, rows]: what hangs in front of it, in the air too. Counted from the first square of `on`: -1 is beside it, or above
-//   behind  [column, row, rows]: the same behind it
-//   arms, legs   the letter its sleeves and its trouser legs have
-//   give    the row of `on` that doubles first when there are more, and goes first when there are fewer (the last one, if it doesn't say)
-// It goes along with the body: its columns spread as those of the drawing do, and what is beside or under the body keeps its distance.
-// Nothing hangs lower than its feet.
-function ownPiece({ front, side = front, arms, legs, give }, name, b) {
-  const { on, over, behind } = b.side ? side : front, letters = LETTERS[name] ?? {}, { L0, R0, ar, bottom, leg, put, putUnder } = b, wide = R0 - L0 + 1, high = bottom - ar + 1;
-  const rows = givingWay(on.length, high, give ?? on.length - 1), itsOwn = b.design.body.palette ?? {};
-  const color = (ch = '.') => letters[ch] ?? (/[A-Z]/.test(ch) && Object.hasOwn(itsOwn, ch) ? '@' + ch : undefined);
-  // Which column and which row of the piece a square shows.
-  // (Its columns the same from both sides, so what is a pair stays one.)
-  const { length: full } = on[0], col = c => (c < 0 ? c : c >= wide / 2 ? full - 1 - col(wide - 1 - c) : Math.floor((c + 0.5) * full / wide)), row = r => (r < 0 ? r : r >= high ? r - high + on.length : rows[r]);
-  const paint = ([left, first, art], to) => {
-    for (let r = Math.min(0, first); r < high + Math.max(0, leg); r++) for (let c = Math.min(0, left); c < wide + Math.max(0, left + art[0].length - full); c++) {
-      const tag = color(art[row(r) - first]?.[col(c) - left]);
-      if (tag) to(L0 + c, ar + r, tag);
-    }
-  };
-  if (behind) paint(behind, putUnder);
-  if (arms) b.dressArms(color(arms));
-  if (legs) b.dressLegs(color(legs));
-  paint([0, 0, on], b.on);
-  if (over) paint(over, put);
-}
-// Which of n rows each of `high` rows shows: all in their order, `give` more than once or, when there are too many, not at all, and then
-// those next to it.
-function givingWay(n, high, give) {
-  const rows = Array.from({ length: n }, (_, i) => i);
-  while (rows.length < high) rows.splice(rows.indexOf(give), 0, give);
-  while (rows.length > high) rows.splice(rows.reduce((best, row, i) => (Math.abs(row - give) <= Math.abs(rows[best] - give) ? i : best), 0), 1);
-  return rows;
-}
-
 const SUIT = { jacket: '#2E3038', lapel: '#3A3D47', shirt: '#F4F4F4', tie: '#C0392B', knot: '#E04B3C', trousers: '#25272E' };
 const HOODIE = { main: '#5B6FD6', hood: '#4553B4', pocket: '#4A5CC4', string: '#F4F1EA' };
-const CAPE = { out: '#D23A3A', in: '#8F2020', clasp: '#F2C230' };
+const CAPE = { out: '#D23A3A', in: '#8F2020', emblem: '#F2C230' };
 const ARMOR = { light: '#EEF2F6', mid: '#AEB8C4', dark: '#6F7B8A', legs: '#8894A3' };
-const SCARF = { red: '#D8343F', fold: '#9E1F2C', stripe: '#F4F1EA', shade: '#CFC6B8' };
+const SCARF = ['#D8343F', '#F4F1EA'];
 const GOLD = { gold: '#F2C230', light: '#FFE07A', dark: '#B8891A' };
-
-// The letters of a piece that somebody has a drawing of their own of (ownPiece): the colors of the one everybody has.
-const LETTERS = {
-  suit: { j: SUIT.jacket, l: SUIT.lapel, w: SUIT.shirt, t: SUIT.tie, k: SUIT.knot, p: SUIT.trousers },
-  hoodie: { m: HOODIE.main, h: HOODIE.hood, p: HOODIE.pocket, s: HOODIE.string },
-  cape: { o: CAPE.out, i: CAPE.in, g: CAPE.clasp },
-  armor: { l: ARMOR.light, m: ARMOR.mid, d: ARMOR.dark, p: ARMOR.legs },
-  scarf: { r: SCARF.red, d: SCARF.fold, w: SCARF.stripe, s: SCARF.shade },
-  chain: { g: GOLD.gold, l: GOLD.light, d: GOLD.dark },
-};
 
 const CLOTHES = {
   suit({ put, on, chest, ar, bottom, side, R0, mid: [cl, cr], dressArms, dressLegs }) {
@@ -198,23 +139,17 @@ const CLOTHES = {
     dressArms(HOODIE.main);
   },
 
-  // A cape behind the body, down to its feet and wider with every row, up to three squares there. It lies on both shoulders, with its clasp at the side: in the middle that
-  // would be a mouth, on all those who have no neck.
-  cape({ on, putUnder, ar, bottom, leg, side, L0, R0 }) {
-    const low = bottom + leg, wide = r => 1 + Math.floor(2 * clamp((r - ar) / Math.max(1, low - ar), 0, 1));
-    if (side) {                                   // it trails behind (the left before mirroring), further with every row
-      for (let r = ar; r <= low; r++) for (let c = L0 - wide(r) - (r === low ? 1 : 0); c <= (r > bottom ? L0 - 1 : (L0 + R0) / 2); c++) putUnder(c, r, c < L0 ? CAPE.out : CAPE.in);
-      on(L0, ar, CAPE.out);
-      on(L0 + 1, ar, CAPE.clasp);
+  // A cape behind the body, down to its feet, and an emblem on the chest.
+  cape({ putUnder, on, ar, bottom, leg, side, L0, R0, mid: [cl, cr] }) {
+    const low = bottom + leg;
+    if (side) {                                   // it trails behind (the left before mirroring)
+      for (let r = ar; r <= low; r++) { putUnder(L0 - 1, r, CAPE.out); if (r > ar + 1) putUnder(L0 - 2, r, CAPE.in); }
     } else {
       // All of it hangs behind the body: its edges show at the sides, its inside around a round body and between the legs.
-      // Beside the body it begins one row higher, on the shoulders.
-      for (let r = ar - 1; r <= low; r++) for (let c = L0 - wide(r); c <= R0 + wide(r); c++) {
-        const beside = c < L0 || c > R0;
-        if (beside || r >= ar) putUnder(c, r, beside ? CAPE.out : CAPE.in);
-      }
-      for (const c of [L0, L0 + 1, R0 - 1, R0]) on(c, ar, CAPE.out);
-      on(R0 - 2, ar, CAPE.clasp);
+      for (let r = ar; r <= low; r++) for (let c = L0 - 1; c <= R0 + 1; c++) putUnder(c, r, c < L0 || c > R0 ? CAPE.out : CAPE.in);
+      for (const c of new Set([cl, cr])) { on(c, ar, CAPE.emblem); on(c, ar + 2, CAPE.emblem); }
+      on(cl - 1, ar + 1, CAPE.emblem); on(cr + 1, ar + 1, CAPE.emblem);
+      for (const c of new Set([cl, cr])) on(c, ar + 1, CAPE.in);
     }
   },
 
@@ -228,26 +163,22 @@ const CLOTHES = {
     dressLegs(ARMOR.legs);
   },
 
-  // A scarf: a closed band in one color all around, with its fold below where there is room for that, so it shows on a red body as well as on
-  // a white one. Only its loose end has stripes. That hangs at the front, no further than just below the body, so it doesn't dangle
-  // between the legs of a short one.
-  scarf({ put, chest, ar, bottom, leg, side, R0, L0 }) {
-    const thick = bottom - ar >= 2;
-    for (const [c, r] of chest) if (r === ar || (thick && r === ar + 1)) put(c, r, r === ar ? SCARF.red : SCARF.fold);
-    const from = ar + (thick ? 2 : 1), low = Math.min(bottom + clamp(leg, 0, 1), from + 2), above = chest.filter(([, r]) => r === from - 1).map(([c]) => c);
-    // (Under the band, also where a round body is narrower there.)
-    const end = Math.min(side ? R0 - 2 : R0 - 2 - Math.floor((R0 - L0) / 6), above.length ? Math.max(...above) : R0);
-    for (let r = from; r <= low; r++) { const plain = (r - from) % 2 === 0; put(end, r, plain ? SCARF.red : SCARF.stripe); put(end + 1, r, plain ? SCARF.fold : SCARF.shade); }
+  // A striped scarf around the arm row, its loose end hanging down at the front (no further
+  // than just below the body, so it doesn't dangle between the legs of a short one).
+  scarf({ put, chest, ar, bottom, side, R0, L0 }) {
+    for (const [c, r] of chest) if (r === ar) put(c, r, SCARF[Math.floor((c + 40) / 2) % 2]);
+    const end = side ? R0 - 1 : R0 - 2 - Math.floor((R0 - L0) / 6), length = Math.max(1, Math.min(3, bottom - ar));
+    for (let k = 1; k <= length; k++) put(end, ar + k, SCARF[k % 2]);
+    if (length >= 2) { put(end - 1, ar + length + 1, SCARF[0]); put(end + 1, ar + length + 1, SCARF[0]); }   // fringe
   },
 
-  // A thin gold chain from shoulder to shoulder, with a small pendant at its lowest: in the middle, turned to the side nearer to the front.
-  chain({ on, ar, bottom, side, L0, R0, mid }) {
-    const d = clamp(bottom - ar - 1, 0, 3), low = side ? Math.round(R0 - (R0 - L0) * 0.3) : (L0 + R0) / 2;
-    for (let c = L0; c <= R0; c++) {
-      const out = (c - low) / Math.max(1, c < low ? low - L0 : R0 - low), r = ar + Math.round(d * (1 - out * out));
-      on(c, r, c % 2 ? GOLD.gold : GOLD.dark);
-    }
-    for (const c of new Set(side ? [low] : mid)) on(c, ar + d + 1, GOLD.light);
+  // A gold chain hanging in a U from the shoulders, with a medallion.
+  chain({ on, ar, bottom, mid: [cl, cr] }) {
+    const d = Math.max(0, Math.min(2, bottom - ar - 1));
+    for (let k = 0; k < d; k++) { on(cl - 1 - d + k, ar + k, k % 2 ? GOLD.light : GOLD.gold); on(cr + 1 + d - k, ar + k, k % 2 ? GOLD.light : GOLD.gold); }
+    for (let c = cl - 1; c <= cr + 1; c++) on(c, ar + d, (c + 40) % 2 ? GOLD.light : GOLD.gold);
+    for (const c of new Set([cl, cr])) on(c, ar + d + 1, GOLD.light);
+    if (cl === cr) { on(cl - 1, ar + d + 1, GOLD.dark); on(cr + 1, ar + d + 1, GOLD.dark); }
   },
 };
 

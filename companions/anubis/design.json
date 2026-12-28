@@ -137,8 +137,7 @@
             ".gg...........gg."
           ],
           "eyes": [[13, 4]],
-          "arms": false,
-          "head": { "cols": [10, 14], "top": 4 }
+          "arms": false
         }
       }
     }

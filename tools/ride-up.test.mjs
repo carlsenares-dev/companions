@@ -45,15 +45,6 @@ async function on(id, share, run) {
 // It went up as high as all of it shows, and no higher (but for the little leap from under a parachute).
 const topped = (me, was) => assert.ok(Math.abs(Math.min(...was.map(p => p.y)) - highest(me)) < 3, `it was as high as ${Math.min(...was.map(p => p.y))}, not ${highest(me)}`);
 
-for (const fullscreen of [true, false]) {
-  test(`a replacement below the menu bar carries its rider only in full screen (${fullscreen})`, () => on('bit', 0.5, async ({ me, put, frames }) => {
-    put({ ...at('b', 0, 33, W, H, 2), fullscreen });
-    const was = await frames(16);
-    if (fullscreen) topped(me, was);
-    else assert.ok(was.every(p => p.y > 300));
-  }));
-}
-
 for (const id of ['bit', 'clawd', 'dino', 'bat']) {
   test(`${id}: a window dragged to the top takes it along, then it falls in front of it`, () => on(id, 0.5, async ({ me, put, frames, rests, floor }) => {
     const y = k => Math.max(CEILING, 500 - 20 * (k + 1));
@@ -126,15 +117,6 @@ for (const id of ['bit', 'clawd', 'dino', 'bat']) {
   }));
 }
 
-test('a window that has been full screen is forgotten once fifty others have been since', () => on('bit', 0.5, async ({ me, put, step, frames }) => {
-  for (const id of ['b', ...Array.from({ length: 50 }, (_, k) => `w${k}`)]) {
-    put(HOME, at(id, 0, 0, W, H, 0)); await step(2);
-    put(HOME); await step(1, 3000);
-  }
-  put(at('b', 0, 0, W, H, 2));                             // its number, but another window by now, for all anybody knows
-  topped(me, await frames(16));
-}));
-
 // A host can tell a window that moves where it will be in a moment, with `told` for where it is now.
 for (const id of ['bit', 'clawd', 'dino']) test(`${id}: where only the look ahead is past the top it stays on, no higher than all of it shows`, () => on(id, 0.5, async ({ me, put, screen, step, frames, rests, floor }) => {
   const { gen } = me, limit = highest(me), show = (y, told) => { put(at('a', 300, y, 900, y + 260)); if (told !== undefined) screen.surfaces[0].told = told; };
@@ -148,24 +130,6 @@ for (const id of ['bit', 'clawd', 'dino']) test(`${id}: where only the look ahea
   await frames(700, () => {}, rests);
   assert.ok(floor());
 }));
-
-for (const [id, spring] of [['clawd', false], ['clawd', true], ['bit', true]]) for (const close of [false, true]) {
-  test(`${id} follows a takeoff window that can ${close ? 'close' : 'move'} during the ${spring ? 'squash' : 'pause'}`, () => on(id, 0.5, async ({ me, put, runtime, step, until }) => {
-    const next = at('b', 300, 450, 900, 480, 2);
-    put(HOME, next);
-    await step(2);
-    const from = me.anchor.ledge, to = discoverLedges().find(l => l.ownerId === 'b');
-    runtime.commands.run(me, g => travelTo({ ledge: to, dx: 296, rest: 'stand' }, g,
-      { route: [{ from, to, takeoff: 600, land: 600 }] }));
-    assert.ok(await until(() => me.moving && (!spring || me.shape.bh < me.shapes.normal.bh), 15));
-    const gen = me.gen;
-    if (close) put(next);
-    else put({ ...HOME, l: 320, r: 920, t: 510 }, next);
-    await step();
-    if (close) assert.notEqual(me.gen, gen);
-    else assert.deepEqual([me.x, me.y, me.jump], [620, 510, 0]);
-  }));
-}
 
 test('one that walks along it goes up with it, too', () => on('clawd', 0.2, async ({ me, runtime, put, frames, rests, floor }) => {
   runtime.commands.run(me, g => travelTo({ ledge: me.anchor.ledge, dx: 500, rest: 'stand' }, g, 'walk'));

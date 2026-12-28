@@ -3,10 +3,9 @@
 //
 //   drawnWith({ source, design, … }, skins)         the same with these skins in the place of the drawing's own. When nothing
 //                                                    changes it's the very same source and design
-//   joined(skins, own, base)                        these, and those of `own` that aren't among them: null when they are too many. One
+//   joined(skins, own)                              these, and those of `own` that aren't among them: null when they are too many. One
 //                                                    that is there and looks otherwise comes beside it, as a skin of its own: once,
-//                                                    also when this is done again. With a common starting list (base), a change
-//                                                    or removal on just one side wins over the unchanged original
+//                                                    also when this is done again
 //   reskinned({ source, design }, next)             the design for its source with other skins (next)
 //   bareOf(source)                                  the design without any skins and animations, null while nothing can be built
 //
@@ -32,13 +31,7 @@ export function drawnWith(what, skins = []) {
   return next === source ? what : { ...what, source: next, ...(design && { design: build(next, { name: design.name }).design }) };
 }
 
-export function joined(skins, own, base) {
-  if (base?.length) {
-    const before = new Map(base.map(one => [one.id, one])), edited = new Map(own.map(one => [one.id, one]));
-    const unchanged = one => same(one, before.get(one.id));
-    skins = skins.map(one => unchanged(one) ? edited.get(one.id) : one).filter(Boolean);
-    own = own.filter(one => !unchanged(one));
-  }
+export function joined(skins, own) {
   const isThere = id => skins.some(one => one.id === id), more = missingIn(skins, own).map(one => (isThere(one.id) ? { ...one, id: newMadeId() } : one));
   return skins.length + more.length > MOST.skins ? null : [...skins, ...more];
 }
