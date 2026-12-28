@@ -2,6 +2,8 @@
 // (buttons, choices, cards) are the menu's own (ui/theme.js, ui/css.js). It lays itself out by its own size: three
 // columns from 700 pixels on, below that everything under one another. The preview stays on top there when there is
 // room for the whole grid under it.
+// Four whole quarters: a repeating gradient can give triangles in Firefox.
+export const checks = (a, b) => `conic-gradient(${a} 0deg 90deg, ${b} 90deg 180deg, ${a} 180deg 270deg, ${b} 270deg 360deg)`;
 const rules = String.raw`
 & { --ctl: 32px; --beside: 340px; container: editor / size; position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: 0;
   background: var(--frame); color: var(--ink); text-align: start; }
@@ -68,7 +70,7 @@ const rules = String.raw`
 & .ed-paper, & .ed-over { position: absolute; }
 & .ed-over { pointer-events: none; }
 & .ed-paper { --a: color-mix(in srgb, var(--ink-2) var(--tint-card), color-mix(in srgb, var(--acc) 4%, var(--raise))); --b: color-mix(in srgb, var(--ink-2) 5%, var(--a)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; overflow: hidden; border-radius: 3px;
-  background: repeating-conic-gradient(var(--b) 0 25%, var(--a) 0 50%) 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2); box-shadow: 0 0 0 1px var(--line-2), 0 0 0 7px var(--card), 0 0 0 8px var(--line), var(--shadow); }
+  background: ${checks('var(--b)', 'var(--a)')} 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2); box-shadow: 0 0 0 1px var(--line-2), 0 0 0 7px var(--card), 0 0 0 8px var(--line), var(--shadow); }
 & .ed-paper:focus-visible { outline: 2px solid var(--acc); outline-offset: 8px; }
 & .ed-paper.ed-locked { cursor: default; }
 & .ed-squares { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -181,7 +183,7 @@ const rules = String.raw`
 & .ed-grounds button { width: calc(var(--ctl) - 4px); min-height: var(--ctl); padding: 0; display: grid; place-items: center; }
 & .ed-ground { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-2); }
 & .ed-ground.light { background: #EEF1F5; } & .ed-ground.dark { background: #1C1F23; }
-& .ed-ground.checkered { background: repeating-conic-gradient(#C3C9D1 0 25%, #FFF 0 50%) 50% / 9px 9px; }
+& .ed-ground.checkered { background: ${checks('#C3C9D1', '#FFF')} 50% / 9px 9px; }
 & .ed-grounds .on .ed-ground { box-shadow: inset 0 0 0 1px var(--line-2), 0 0 0 2px var(--card), 0 0 0 3.5px var(--acc); }
 & .ed-preview > .ed-words { padding: 8px 14px 10px; border-top: 1px solid var(--line); }
 & .ed-preview > .ed-words:has(.ed-does) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 5px 6px 6px 12px; }
@@ -338,7 +340,7 @@ const rules = String.raw`
 & .ed-empty .seg button { min-width: 32px; padding-inline: 6px; }
 & .ed-sizes { padding: 0 8px; }
 /* (as many squares as it will have) */
-& .ed-blank { width: 54px; height: 54px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); background: repeating-conic-gradient(color-mix(in srgb, var(--ink-2) 16%, var(--card)) 0 25%, var(--card) 0 50%) 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
+& .ed-blank { width: 54px; height: 54px; border-radius: 2px; box-shadow: 0 0 0 1px var(--line-2); background: ${checks('color-mix(in srgb, var(--ink-2) 16%, var(--card))', 'var(--card)')} 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
 
 /* an animation's editor. The page it begins on lies over the rest, which is there already */
 &.ed-play .ed-start { position: absolute; inset: 44px 0 0; z-index: 4; padding: 12px; background: var(--page); border-radius: 18px 18px 0 0; box-shadow: inset 0 1px 0 var(--line); }
@@ -392,9 +394,8 @@ const rules = String.raw`
 & .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
 & .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
 /* (two rows, whether there are four or five: of five the first row has three) */
-& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-& .ed-when .ed-moments > * { grid-column: span 3; }
-& .ed-when .ed-moments > :first-child:nth-last-child(5), & .ed-when .ed-moments > :first-child:nth-last-child(5) ~ :nth-child(-n + 3) { grid-column: span 2; padding-inline: 7px; }
+& .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+& .ed-when .ed-moments > * { min-width: 0; padding-inline: 7px; overflow-wrap: anywhere; }
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: 13px; }
 & .ed-fast .ed-label { flex: 1; font-size: 13px; color: var(--ink); }
 & .ed-fast .seg { flex: none; }
@@ -519,6 +520,13 @@ const rules = String.raw`
 @container editor (min-width: 700px) and (max-height: 455px) {
   & .ed-start .card { width: 100%; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 14px; }
   & .ed-start h1 { grid-column: 1 / -1; font-size: 18px; }
+  /* The moments need the width of the card. Only the body shapes use the side column. */
+  & .ed-play-start .card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 8px; }
+  & .ed-begin-head { align-items: center; }
+  & .ed-begin-head .ed-moments { flex: 1 1 0; }
+  & .ed-begin-head .seg { flex: none; }
+  & .ed-begin-head .ed-choice { padding-inline: 7px; }
+  & .ed-begin { padding-block: 6px; gap: 4px; }
   & .ed-kinds { grid-template-columns: none; gap: 8px; }
   & .ed-kind { grid-template-columns: 48px 1fr; align-content: center; align-items: center; padding: 8px 10px; }
   & .ed-start .ed-kind-pic { height: 48px; }

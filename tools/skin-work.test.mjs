@@ -178,6 +178,29 @@ test('its colors are those it’s seen in; one that is changed changes everywher
   assert.deepEqual([one.colorAt(jacket), one.kept.length, one.work.can().redo], [purple, 3, true], 'Escape leaves nothing, and Redo stays');
 });
 
+test('the oldest Undo and Redo cover a whole recolor, even across drawings', () => {
+  const one = open('medusa'), { work, press, find } = one;
+  const jacket = find({ key: 'front', letter: 'D' }), face = find({ key: 'front', letter: 'S' }), arm = find({ key: 'arm', letter: 'S' });
+  const purple = one.colorAt(jacket), state = () => [one.all(), one.result()];
+  work.mirror(); work.tool('pencil'); work.choose(purple); press(face); press(arm);
+  const before = state();
+  work.chooser(purple); work.mix(LIME); work.end();
+  const after = state();
+  assert.deepEqual([jacket, face, arm].map(one.colorAt), [LIME, LIME, LIME]);
+  work.choose(BLUE); press(arm); const painted = state(); work.undo();
+  for (let i = 0; i < 199; i++) { work.choose(i % 2 ? RED : BLUE); press(jacket); }
+  for (let i = 0; i < 199; i++) work.undo();
+  assert.deepEqual(state(), after);
+  work.undo();
+  assert.deepEqual(state(), before);
+  assert.equal(work.can().undo, false);
+  work.redo();
+  assert.deepEqual(state(), after);
+  work.choose(BLUE); press(arm);
+  assert.deepEqual(state(), painted);
+  assert.equal(work.can().redo, false);
+});
+
 test('the side opens with what followed from the front, and what is colored there stays when the front goes on', () => {
   const one = open('medusa'), jacket = one.find({ key: 'front', letter: 'D' });
   one.work.choose(RED); one.press(jacket);
