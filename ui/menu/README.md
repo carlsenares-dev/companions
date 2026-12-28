@@ -127,6 +127,7 @@ If storage refuses a write, the menu still shows the choice for this visit. Undo
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
 | `does.setRow(() => row, on)` | a switch in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
+| `does.undoOf(id, 'paint')`, `does.canUndoOf(id, 'paint')` | for an Undo beside one setting of a companion: the newest step about that goes back, the same one ⌘Z would take, so each goes back once. Never keep steps of your own beside these |
 | `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). `of: 'bit skin'` says what of whom it is, so that Undo can open it. When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
 If a host answers later, give `did` a promise of the step at the press, resolving to nothing if refused. Return the host's promise from
@@ -205,6 +206,8 @@ version, which can't be renamed here.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's. Pass the key (`data-focus`) of the button that opened it. The editor brings its own styles and inherits the menu's theme values.
+Back and Escape in it go one screen back, too: an editor with more than one screen says with `back()` whether there was one within it
+(`ui/visits.js`). `tools/webkit/page-back.js` has every way there and back.
 
 ## Host options (`has.js`)
 

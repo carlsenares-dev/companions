@@ -8,7 +8,7 @@
 //   choice.withSquares(squares, on)                   and after these squares were
 import { drawingOf } from '../engine/drawings.js';
 import { choose } from '../engine/paint.js';
-import { marksOn } from '../engine/paint-squares.js';
+import { marksOn, packed } from '../engine/paint-squares.js';
 import { SKINS, choicesOf, lookFor, skinsFor, usualIn } from '../engine/skins.js';
 
 const hasColor = key => !!SKINS[key]?.color;
@@ -18,18 +18,27 @@ export const canChoose = design => skinsFor(design).some(hasColor);
 export function choiceOf(design, paint, worn) {
   const { names } = choicesOf(design), { squares, ...letters } = paint, usual = usualIn(design), { body } = design;
   const { keep } = lookFor(design, hasColor(worn) ? worn : skinsFor(design).find(hasColor), letters);
-  const markAt = ({ key, col, row }) => (key && marksOn(body, squares, key)?.[row][col]) || '.';
+  // The marks on each drawing that has some, as large as it is today: an arm can be longer or shorter than when somebody chose. What is new
+  // there has none, and the rest keeps its own.
+  const grids = new Map(Object.keys(squares ?? {}).flatMap(key => {
+    const marks = marksOn(body, squares, key), rows = marks && drawingOf(body, key);
+    return rows ? [[key, rows.map((row, r) => Array.from(row, (_, c) => marks[r]?.[c] ?? '.'))]] : [];
+  }));
+  const markAt = ({ key, col, row }) => grids.get(key)?.[row]?.[col] ?? '.';
   // The marks that lie on these letters: [[key, row, col], ...].
-  const marksIn = those => Object.keys(squares ?? {}).flatMap(key => {
-    const rows = drawingOf(body, key), marks = marksOn(body, squares, key);
-    return rows && marks ? marks.flatMap((line, r) => [...line].flatMap((mark, c) => (mark !== '.' && those.includes(rows[r]?.[c]) ? [[key, r, c]] : []))) : [];
+  const marksIn = those => [...grids].flatMap(([key, marks]) => {
+    const rows = drawingOf(body, key);
+    return marks.flatMap((line, r) => line.flatMap((mark, c) => (mark !== '.' && those.includes(rows[r][c]) ? [[key, r, c]] : [])));
   });
   // The marks after some of them were changed: all: [[key, row, col, mark], ...]. Undefined when none is left.
   function marked(all) {
-    const next = Object.fromEntries(Object.entries(squares ?? {}).filter(([key]) => marksOn(body, squares, key)).map(([key, rows]) => [key, rows.map(row => [...row])]));
-    for (const [key, r, c, mark] of all) (next[key] ??= drawingOf(body, key).map(row => Array(row.length).fill('.')))[r][c] = mark;
-    const left = Object.entries(next).map(([key, rows]) => [key, rows.map(row => row.join(''))]).filter(([, rows]) => rows.some(row => /[+-]/.test(row)));
-    return left.length ? Object.fromEntries(left) : undefined;
+    const next = new Map([...grids].map(([key, marks]) => [key, marks.map(line => [...line])]));
+    for (const [key, r, c, mark] of all) {
+      if (!next.has(key)) next.set(key, drawingOf(body, key).map(row => Array(row.length).fill('.')));
+      next.get(key)[r][c] = mark;
+    }
+    const left = [...next].filter(([, marks]) => marks.some(line => line.some(mark => mark !== '.')));
+    return left.length ? Object.fromEntries(left.map(([key, marks]) => [key, packed(marks.map(line => line.join('')))])) : undefined;
   }
   const setting = (its, marks) => ({ ...its, ...(marks && { squares: marks }) });
   const switched = (those, on) => choose(names, letters, usual, new Set(those.map(letter => names.get(letter))), on), lettersOf = g => [...g.letters, ...g.hidden];

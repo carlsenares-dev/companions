@@ -52,20 +52,23 @@ const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'los
 const isName = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,39}$/i.test(key) && !(key in Object.prototype);
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
 
+const recordOf = its => (typeof its === 'object' && its !== null && !Array.isArray(its) ? its : {});
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
 // belong to may come after it.
-const knownPaint = (name, on) => (name === 'squares' ? isSquares(on) : NAME.test(name) && (on === null || typeof on === 'boolean'));
-// Single squares (paint-squares.js): a grid for each of some drawings, by its key. Larger ones, and more of them, than any drawing has are no choice.
-const isGrid = rows => Array.isArray(rows) && rows.length > 0 && rows.length <= 64 && rows.every(row => typeof row === 'string' && /^[.+-]{1,64}$/.test(row));
-function isSquares(its) {
-  if (typeof its !== 'object' || its === null || Array.isArray(its)) return false;
-  const all = Object.entries(its);
-  return all.length > 0 && all.length <= 40 && all.every(([key, rows]) => /^[a-z][\w.-]{0,59}$/i.test(key) && isGrid(rows));
+const knownPaint = (name, on) => (name === 'squares' ? gridsIn(on).length > 0 : NAME.test(name) && (on === null || typeof on === 'boolean'));
+// Single squares (paint-squares.js): a grid for each of some drawings, by its key, as it's written there. Larger ones, and more of them, than any
+// drawing has are no choice. One that can't be read is left out, and the others count.
+function isGrid([key, text]) {
+  const [, w, h, marks] = (typeof text === 'string' && /^([1-9]\d?)x([1-9]\d?):([#-[\]-t]*)$/.exec(text)) || [];
+  return /^[a-z][\w.-]{0,59}$/i.test(key) && w <= 64 && h <= 64 && marks.length <= Math.ceil(w * h / 4);
+}
+function gridsIn(squares) {
+  const all = Object.entries(recordOf(squares)).filter(isGrid);
+  return all.length <= 40 ? all : [];
 }
 export function checkPaint(paint) {
-  if (typeof paint !== 'object' || paint === null || Array.isArray(paint)) return {};
-  const its = Object.entries(paint).filter(([name, on]) => knownPaint(name, on));
-  return its.length > MOST ? {} : Object.fromEntries(its);
+  const its = Object.entries(recordOf(paint)).filter(([name, on]) => knownPaint(name, on));
+  return its.length > MOST ? {} : Object.fromEntries(its.map(([name, on]) => [name, name === 'squares' ? Object.fromEntries(gridsIn(on)) : on]));
 }
 
 // What it builds with when nobody chose.
@@ -115,6 +118,9 @@ export function settingsToSave(design, chosen, saved, change) {
     const was = saved[key];
     if (was && typeof was === 'object' && !Array.isArray(was)) both[key] = beside(chosen[key], was, key === 'paint' ? colors : change?.[key], known);
   }
+  // (A grid of single squares that can't be read here stays beside the others.)
+  const unread = Object.entries(recordOf(recordOf(saved.paint).squares)).filter(one => !isGrid(one));
+  if (unread.length) both.paint = { ...both.paint, squares: { ...Object.fromEntries(unread), ...both.paint.squares } };
   // A switch set before its moves arrive waits in storage too.
   for (const [id, on] of Object.entries(change?.does ?? {})) {
     if (typeof on !== 'boolean' || !waiting(design, id) || !possible(design, id)) continue;

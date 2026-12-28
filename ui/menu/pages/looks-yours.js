@@ -34,17 +34,15 @@ export function yourLines(does, me) {
   return h('div', { class: 'drafts', key: 'drafts' }, its.lines.map(line));
 }
 
-// What changes color: closed until somebody opens it, and closed again on another page. Undo takes one step after the other back, for as
-// long as nothing else has changed the choice in between. (Beside the list there is always more room than its pictures take.)
-const SIDES = 48, STEPS = 100;               // SIDES: left and right of what is in a page (css/look.js: --side)
+// What changes color: closed until somebody opens it, and closed again on another page. Its Undo takes the menu's own steps back, those that
+// are about this, for as long as nothing else has changed the choice in between. (Beside the list there is always more room than its pictures take.)
+const SIDES = 48;                            // left and right of what is in a page (css/look.js: --side)
 export function recolor(place, does, me) {
-  const { id } = me.design, state = place.still('recolor', () => ({ open: false, by: 'areas', past: [], now: null })), { paint } = settingsOf(me), now = JSON.stringify(paint), room = does.room() - SIDES;
-  if (state.now !== now) Object.assign(state, { past: [], now });
-  const put = next => { state.now = JSON.stringify(next); does.set(id, { paint: next }, t('looks.colors')); };
+  const { id } = me.design, state = place.still('recolor', () => ({ open: false, by: 'areas' })), { paint } = settingsOf(me), room = does.room() - SIDES, canUndo = does.canUndoOf(id, 'paint');
   const ctx = { recolor: state, room, say: does.say, hold: does.hold, rerender: does.redraw,
-    set(next) { state.past = [...state.past, settingsOf(me).paint].slice(-STEPS); put(next); }, undo: state.past.length ? () => put(state.past.pop()) : null };
+    set: next => does.set(id, { paint: next }, t('looks.colors')), undo: canUndo ? () => does.undoOf(id, 'paint') : null };
   // (`state` itself: opened a second time, the page remembers anew, and a press has to reach that.)
-  return part({ key: 'recolor', me, facts: [state, state.open, state.by, state.past.length, ownLook(me).key, now, room], build: () => recolorRow(ctx, me) });
+  return part({ key: 'recolor', me, facts: [state, state.open, state.by, canUndo, ownLook(me).key, JSON.stringify(paint), room], build: () => recolorRow(ctx, me) });
 }
 
 // Where the eyes are of one that somebody made from a player skin (ui/made-eyes.js).

@@ -74,7 +74,7 @@ export const STRINGS = {
   'made.edit': 'Edit',
   'made.editTitle': 'Change its colors and squares',
   'made.continue': 'Continue',
-  'made.continueWith': 'Continue with {name}',
+  'made.continueWith': 'Continue {name}',
   'made.copyThis': 'Make your own from this one',
   'made.copying': 'Copying {name}…',
   'made.noCopy': '{name} can’t be copied.',
@@ -82,15 +82,16 @@ export const STRINGS = {
   'made.discardOne': 'Discard {name}',
   'made.discarded': '{name} was discarded',
   'made.changesDiscarded': 'The unfinished changes were discarded.',
-  'made.sinceOn': 'It’s on your screen. You’ve changed it since.',
-  'made.sinceOff': 'It’s saved, but not on your screen. You’ve changed it since.',
+  'made.sinceOn': 'On your screen, without your latest changes.',
+  'made.sinceOff': 'Saved, without your latest changes, and not on your screen.',
   'made.opening': 'Opening…',
-  'made.worksWith': 'Works with Minecraft skin files (PNG). Not an official Minecraft product.',
+  'made.worksWith': 'For your Minecraft skin file (PNG).',
   'made.stays': 'The file stays on this computer.',
   'made.where': 'Where is my skin file?',
-  'made.whereSaved': 'It’s the small PNG picture you gave the game so that your character looks the way it does, with all its sides laid out flat.',
-  'made.whereLook': 'If you downloaded it, it’s probably in your Downloads folder. If you painted it yourself, it’s where your skin editor saved it.',
-  'made.whereAgain': 'If it’s gone, download or save the skin again where you got it.',
+  'made.whereSaved': 'It’s the PNG picture of your Minecraft skin, 64 x 64 pixels.',
+  'made.whereLook': 'Usually in your Downloads folder, or where your skin editor saved it.',
+  'made.whereAgain': 'Gone? Download it again where you got it.',
+  'made.notOfficial': 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.',
   'made.problems': 'Couldn’t be opened',
   'made.problemNewer': 'Made with a newer version of this app. Update the app to use it.',
   'made.problemRead': 'It couldn’t be read. The file is still in its folder.',
@@ -100,7 +101,7 @@ export const STRINGS = {
   'made.dropNowSub': 'A player skin (PNG), or a companion somebody gave you.',
   'made.dropNowSubApps': 'A player skin (PNG), an app, or a companion somebody gave you.',
   'made.ask': 'Is this a player skin?',
-  'made.askWhy': 'It doesn’t quite look like one. If it’s an ordinary picture, the companion will look odd.',
+  'made.askWhy': 'It doesn’t quite look like one. An ordinary picture makes an odd companion.',
   'made.yes': 'Yes, use it',
   'made.notOne': 'No',
   'made.added': '{name} is on screen',
@@ -113,7 +114,6 @@ export const STRINGS = {
   'made.myAnimation': 'My animation',   // the same for an animation
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
-  'made.change': 'Change it',
   'made.name': 'Name',
   'made.arms': 'Arms',
   'made.armsAuto': 'As in the file',
@@ -131,9 +131,8 @@ export const STRINGS = {
   'made.findEyes': 'Find them for me',
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
-  'made.saveSkin': 'The file has its skin in it.',
-  'made.saveHolds': 'The file has all your work on it, also what you don’t use right now.',   // about the file of a companion, a skin or an animation
-  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
+  'made.saveHolds': 'To give away or keep.',   // about the file of a companion, a skin or an animation
+  'made.saveWithout': 'Without unfinished changes.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
@@ -261,17 +260,17 @@ export const STRINGS = {
   // … and the way from one of the apps on this computer: its icon becomes a companion
   'apps.back': 'Back',
   'apps.which': 'Which app?',
-  'apps.about': 'Its icon becomes a companion: you see a few and choose one.',
+  'apps.about': 'Its icon becomes a companion.',
   'apps.find': 'Find an app',
   'apps.findNone': 'No app found for “{q}”',
   'apps.yours': 'Your apps',
   'apps.count': { one: '{n} app', other: '{n} apps' },
   'apps.looking': 'Looking for your apps…',
-  'apps.failed': 'The apps on this computer couldn’t be listed.',   // (also when there is none: the computer may just not have told)
-  'apps.ownPicture': 'A picture works too: of an app’s icon, or any other.',   // under it, with a button to choose one
+  'apps.failed': 'Your apps couldn’t be listed.',   // (also when there is none: the computer may just not have told)
+  'apps.ownPicture': 'A picture works too.',   // under it, with a button to choose one
   'apps.choosePicture': 'Choose a picture',
   'apps.noIcon': 'No icon',
-  'apps.making': 'Making companions of its icon…',
+  'apps.making': 'Making companions…',
   'apps.whichOne': 'Which one?',
   'apps.onlyOne': 'This is what its icon becomes.',   // instead of “Which one?”, when there is only one
   'apps.came': { one: 'One companion, and it’s chosen', other: '{n} companions, and the first one is chosen' },
@@ -460,13 +459,11 @@ export const STRINGS = {
   'editor.legs': 'Has legs',
   'editor.noLegs': 'No legs',
   'editor.floats': 'Floats',
-  'editor.legsSub': 'It walks',
-  'editor.noLegsSub': 'It hops and slides',
-  'editor.floatsSub': 'It flies',
   'editor.howBig': 'How many squares?',
   'editor.sizeOf': '{w} × {h}',
   'editor.sizeTitle': '{w} squares wide, {h} high',
   'editor.startWith': 'Start with',
+  'editor.templates': 'Templates',   // simple shapes in one color to begin with
   'editor.shape.empty': 'Empty',
   'editor.shape.block': 'Block',
   'editor.shape.round': 'Round',
@@ -543,6 +540,7 @@ export const STRINGS = {
   'editor.picture.no.part': 'There’s nothing to see in this part. Make the frame larger.',
   'editor.picture.no.part-narrow': 'This part is too long and thin. Change the frame.',
   'editor.back': 'Back',
+  'editor.goOn': 'Continue',               // back at the first question with something colored: to that again
   'editor.name': 'Name',
   'editor.nameIt': 'Give it a name',
   'editor.undo': 'Undo',
@@ -884,9 +882,7 @@ export const STRINGS = {
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
   'editor.play.begins': 'What it can do',
-  'editor.play.beginHow': 'Click one. Then change what you like, picture by picture.',
-  'editor.play.beginIdle': 'It does this by itself now and then. Click one, then change it picture by picture.',
-  'editor.play.beginDance': 'It does this at parties, to the beat. Click one, then change it picture by picture.',
+  'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },

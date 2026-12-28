@@ -61,6 +61,19 @@ test('a change elsewhere in the same companion takes no step with it', async () 
   assert.deepEqual(saved, { skin: 'original', size: 5, hat: 'crown' });
 });
 
+test('an Undo for one thing takes the newest step about that, and leaves the others to the Undo of all', async () => {
+  const saved = { paint: 'none', skin: 'original' }, history = createHistory();
+  const set = (key, value) => history.change(`${key} ${value}`, { keys: [`bit ${key}`], read: () => saved[key], write: next => { saved[key] = next; } }, () => { saved[key] = value; });
+  assert.equal(history.canUndo('bit paint'), false);
+  set('paint', 'hat'); set('paint', 'shoes'); set('skin', 'gold');
+  assert.deepEqual([history.canUndo('bit paint'), history.canUndo('bit size')], [true, false]);
+  assert.deepEqual([await history.undo('bit paint'), { ...saved }], ['paint shoes', { paint: 'hat', skin: 'gold' }]);
+  assert.deepEqual([await history.undo(), await history.undo(), await history.undo()], ['skin gold', 'paint hat', null]);
+  assert.deepEqual([await history.redo(), await history.redo(), await history.redo()], ['paint hat', 'skin gold', 'paint shoes']);
+  saved.paint = 'scarf';                                     // (in another window)
+  assert.deepEqual([history.canUndo('bit paint'), await history.undo('bit paint'), saved.paint], [false, null, 'scarf']);
+});
+
 test('a skin that was deleted is never put back, and a companion that is gone stops nothing', async () => {
   const { history, saved, set, gone } = begin({ skin: 'my-000000000001', size: 5 });
   set('size', 6); set('skin', 'gold');

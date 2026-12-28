@@ -43,7 +43,7 @@ export function kindsOf(place, does) {
     blocks.length ? { key: 'blocks', title: t('blocks'), now: blockName(now.block ?? blocks[0], design), all: blocks.map(kind => blockName(kind, design)), open: blocksOf } : null,
     { key: 'size', title: t('size'), now: sizeOf(now.size), all: STEPS.map(sizeOf), open: size },
     hasParachute ? { key: 'parachute', title: t('parachute'), now: canopy(color, pattern), all: ['match', ...missing('chute', colors, color)].flatMap(key => [...patterns, ...missing('pattern', patterns, pattern)].map(one => canopy(key, one))), open: parachute } : null,
-    isTheirs(does, id) ? { key: 'made', title: t('make.companion'), now: companionName(design), all: [], open: madeByYou } : null,
+    isTheirs(does, id) ? { key: 'made', title: t('looks.made'), now: companionName(design), all: [], open: madeByYou } : null,
   ].filter(Boolean);
 }
 // All that was chosen of that (`what`) while its page is open, with what is chosen now (`key`). What is only there because it was chosen stays

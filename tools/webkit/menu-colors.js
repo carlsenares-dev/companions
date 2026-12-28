@@ -3,7 +3,7 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { asShown, colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
-const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
+const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { marksOn } = await import('/engine/paint-squares.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -52,7 +52,6 @@ async function open(id, skin) {
   runtime.setCompanion(id, { skin, paint: {} });
   await openPage(id);
   const isOpen = () => focusOn('recolor').getAttribute('aria-expanded') === 'true';
-  focusOn('recolor').scrollIntoView({ block: 'center' });      // (what the menu says of a key stands at its bottom for a moment, over what is there)
   if (!isOpen()) await press(focusOn('recolor'), isOpen);
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
@@ -192,7 +191,7 @@ await part('before a color is chosen, and after the design changes', async () =>
 await part('single squares', async () => {
   await open('ghost', 'original');
   await press(focusOn('recolor:by:pixels'), () => picker().classList.contains('pixels'));
-  const { squares: [body] } = seenOn(companions.ghost.design)[0], row = body.filter(([c, r]) => r === -14 && Math.abs(c) < 4).sort((a, b) => a[0] - b[0]), last = row.at(-1), marks = () => paintOf('ghost').squares?.front ?? [], count = () => marks().join('').replace(/\./g, '').length;
+  const { squares: [body] } = seenOn(companions.ghost.design)[0], row = body.filter(([c, r]) => r === -14 && Math.abs(c) < 4).sort((a, b) => a[0] - b[0]), last = row.at(-1), marks = () => marksOn(companions.ghost.design.body, paintOf('ghost').squares, 'front') ?? [], count = () => marks().join('').replace(/\./g, '').length;
   const pale = square => { const [, chosen] = all('.recolor-pic')[0].querySelectorAll('canvas'), { x, y, w } = seenOn(companions.ghost.design)[0], k = chosen.width / w; return !chosen.getContext('2d').getImageData((square[0] - x + 0.5) * k, (square[1] - y + 0.5) * k, 1, 1).data[3]; };
   await click(spot('ghost', row[0]));
   check('a click on one: only that one stays, and is pale', `${count()}, ${says()}, ${pale(row[0])}, ${pale(row[1])}`, count() === 1 && marks().join('').includes('-') && pale(row[0]) && !pale(row[1]) && says() === 'Stays as it is');

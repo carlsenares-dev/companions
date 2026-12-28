@@ -59,7 +59,7 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     const place = createPlace();
     place.go('one', { id: its.chosen });
     return [tab(place, { runtime: seen, around: { ownSkins }, has: {}, look: { dots: 'dots' }, room: () => Infinity, isWide: () => true,
-      isPlaying: () => false, along() {}, tryOn() {}, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
+      isPlaying: () => false, along() {}, tryOn() {}, canUndoOf: () => false, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
   }
   function render() {
     const at = document.activeElement, focusKey = row.contains(at) ? at.dataset.focus : null, had = row.contains(at) || isLost, me = all[its.chosen];

@@ -101,7 +101,7 @@ function again(place, does, at) {
 
 // ---------- what happens now and then ----------
 const action = id => actionName(ACTIONS.find(one => one.id === id));
-const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => action('fight.evil'), pointer: () => action('pointer') };
+const LABELS = { parties: () => t('everyone.parties'), fights: () => t('everyone.fights'), bugs: () => action('pests'), evil: () => t('everyone.evil'), pointer: () => action('pointer') };
 function events(does) {
   const { runtime, around } = does, { all } = runtime.inspect, them = does.onScreen().map(id => all[id]).filter(me => !around.onScreen(me).waits);
   return group(t('everyone.events'), Object.entries(LABELS).filter(([event]) => event !== 'pointer' || does.has.animations).map(([event, called]) => {

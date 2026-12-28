@@ -510,6 +510,8 @@ export function createMadeMenu(ctx) {
   });
   // Whether its file goes without something, of itself or of a skin that belongs to it, as that isn't finished: said wherever the file is saved.
   const goesWithout = (id, coloring) => !!coloring?.list().changed.has(id) || !!itsSkins()?.hasUnfinished(id);
+  // Whether to offer its file: not of a player skin that nobody changed (whoever has it has that file).
+  const offersFile = id => !!made.canSave?.(id) && !made.isOnlySkin?.(id);
   const fileKind = file => file.kind === 'companion-skin' ? 'skin' : 'animation';
   const save = (id, file) => say => saveFile(id, ({ refused }, text) => { if (refused) tellOf(id, refused.text, file?.name); else say(text); }, file);
   // Even without a page the file can be saved as it came, and deleted.
@@ -535,7 +537,7 @@ export function createMadeMenu(ctx) {
       return { kind: 'companion', id, for: id, name: nameOf(id), isNew: false, isUnfinished: !!way?.isUnfinished, focus: `yours:${id}`, look: null, picture: null, says: way?.says ?? null, locked: isFixed ? t('made.no.newer') : way?.locked ?? null,
         noFile: isFromIcon ? t('made.saveIcon') : null, goesWithout: goesWithout(id, coloring),
         does: { ...(way && !isFixed && { open: way.open }), ...(way?.discard && { discard: way.discard }), ...(!isFixed && { rename: name => rename(id, name) }),
-          ...((isFromIcon || made.canSave?.(id)) && { save: save(id) }), remove: byKey => remove(id, byKey, true) } };
+          ...((isFromIcon || offersFile(id)) && { save: save(id) }), remove: byKey => remove(id, byKey, true) } };
     };
     const kept = inOrder(Object.values(all).filter(({ design }) => made.isMade(design.id))).map(row);
     const unfinished = coloring?.theirs() ?? { rows: [], lines: [] };
@@ -573,7 +575,7 @@ export function createMadeMenu(ctx) {
     return null;
   }
 
-  const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const cardOf = coloring => ({ state, made, offersFile, goesWithout: id => goesWithout(id, coloring), change, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
   const eyesCtx = { state, made, pickEyes, redraw, hold: ctx.hold };
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offFiles = made.onFiles?.(() => { state.answers = state.answers.filter(isHere); redraw(); });

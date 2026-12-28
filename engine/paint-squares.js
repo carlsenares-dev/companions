@@ -1,19 +1,39 @@
 // Single squares a person chose to take a picked color, or to stay as they are, over what they chose for its colors (paint.js):
 // "squares" in the setting `paint`,
-//   { "front": ["......", ".++-..", …], "arm": ["+++", …] }
+//   { "front": "17x14:####.$…", "arm": "3x6:…" }
 // for each drawing with some of them, by its key (ink.js), a grid as large as it: "+" takes the color, "-" stays, "." goes
 // by its letter as all of them do without this. They lie on the drawing it stands in; its looks, its sizes and the steps
 // of its idle animation have them where that square is there (carry.js). An app that is older than this doesn't know them:
 // it colors by the letters alone and leaves them in its storage (settings.js).
 //
+// All that is saved for a companion has to fit into 16 KB (runtime/storage.js), so a grid is written short: how wide and how high
+// it is, and its squares row by row up to the last one that isn't ".", four of them to a character.
+//
+//   packed(rows)                                         a grid, ["......", ".++-..", …], as it's written
+//   unpacked(text)                                       and back
 //   inSquares(design, look, squares, { takes, stays })   the look with them: look has the choice by letters, `takes` all of its
 //                                                        colors in that skin, `stays` none
-//   marksOn(body, squares, key)                          the grid of one drawing, or null
+//   marksOn(body, squares, key)                          the grid of one drawing as rows, or null. (That of a limb is as large as
+//                                                        that was then: it can have grown since.)
 //
 // The rig hands on what lies on a square of a drawing as its fourth value (ink.js). Here that says which look the square is
 // colored by, along with the paint that is there anyway (a player skin's). So it's in every pose, on every side and in
 // everything that draws the companion.
 import { carry, carryAll, sameOutline } from './carry.js';
+
+// Four squares are one of 81 characters, from "#" to "t" without the backslash (two of them in the storage). settings.js knows these, too.
+const MARKS = '.+-', FIRST = 35, BACKSLASH = 92;
+const letterOf = four => { const code = parseInt(four, 3) + FIRST; return String.fromCharCode(code < BACKSLASH ? code : code + 1); };
+const fourOf = letter => { const code = letter.charCodeAt(0); return (code - FIRST - (code > BACKSLASH ? 1 : 0)).toString(3).padStart(4, '0'); };
+export function packed(rows) {
+  const marks = rows.join('').replace(/\.+$/, '').replace(/./g, mark => MARKS.indexOf(mark));
+  return `${rows[0].length}x${rows.length}:${marks.padEnd(Math.ceil(marks.length / 4) * 4, '0').replace(/.{4}/g, letterOf)}`;
+}
+export function unpacked(text) {
+  const [size, letters] = text.split(/:(.*)/), [w, h] = size.split('x').map(Number);
+  const marks = Array.from(letters, fourOf).join('').replace(/./g, digit => MARKS[digit]).padEnd(w * h, '.');
+  return Array.from({ length: h }, (_, r) => marks.slice(r * w, (r + 1) * w));
+}
 
 const VIEWS = { front: body => body, side: body => body.side, left: body => body.side?.left };
 const EMPTY = '.', BEHIND = { front: 'behind', side: 'sideBehind', left: 'leftBehind' };
@@ -24,7 +44,11 @@ function kindOf(mark, ink) {
   if (!kinds.has(key)) kinds.set(key, Object.freeze({ on: mark === '+', ink }));
   return kinds.get(key);
 }
-const over = (marks, inks) => marks.map((row, r) => Array.from(row, (mark, c) => (mark === EMPTY ? inks?.[r]?.[c] ?? EMPTY : kindOf(mark, inks?.[r]?.[c]))));
+// (The paint is as large as the drawing is now, the marks of a limb as it was then.)
+const over = (marks, inks) => (inks ?? marks).map((row, r) => Array.from(row, (_, c) => {
+  const mark = marks[r]?.[c] ?? EMPTY, ink = inks?.[r]?.[c];
+  return mark === EMPTY ? ink ?? EMPTY : kindOf(mark, ink);
+}));
 
 // The view and the look a drawing's key names, or null for one beside the body.
 const partsOf = key => { const [, view, look = ''] = /^(front|side|left)(?:\.(.+))?$/.exec(key) ?? []; return view ? { view, look } : null; };
@@ -32,7 +56,7 @@ const artOf = (body, { view, look }) => { const of = VIEWS[view](body); return (
 const isOn = (marks, art) => art?.length === marks.length && marks.every((row, r) => row.length === art[r].length);
 // (A drawing that is another size than it was then has none: they would lie on something else.)
 export function marksOn(body, squares, key) {
-  const marks = squares?.[key], its = partsOf(key);
+  const marks = squares?.[key] ? unpacked(squares[key]) : null, its = partsOf(key);
   return marks && (!its || isOn(marks, artOf(body, its))) ? marks : null;
 }
 

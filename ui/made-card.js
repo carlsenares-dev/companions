@@ -4,15 +4,14 @@
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
 
-// ctx: { state (made.js), made, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
+// ctx: { state (made.js), made, offersFile(id) whether it can be saved as a file, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
 //   focus(key) }.
 export function madeCard(ctx, me, idPrefix = '') {
   const file = idPrefix + 'made-file';
   const { state } = ctx, { id } = me.design, { source, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
-  const asked = state.asked?.id === id ? state.asked : null, canSave = !!ctx.made.canSave?.(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
-  const extra = canSave && (ctx.goesWithout(id) ? t('made.saveWithout') : isSkin && source ? t('made.saveSkin') : null);
-  return card({ icon: 'change', title: t('made.change') },
+  const asked = state.asked?.id === id ? state.asked : null, canSave = ctx.offersFile(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  return card({ icon: 'change', title: t('looks.made') },
     [locked ? t('made.no.newer') : unreadable, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [
@@ -27,7 +26,7 @@ export function madeCard(ctx, me, idPrefix = '') {
         isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
         canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', 'aria-describedby': file, onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
-    canSave ? h('p', { class: 'hint of-file', id: file }, t('made.saveHolds'), extra ? ' ' + extra : null) : null);
+    canSave ? h('p', { class: 'hint of-file', id: file }, t('made.saveHolds'), ctx.goesWithout(id) ? ' ' + t('made.saveWithout') : null) : null);
 }
 
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same
@@ -35,7 +34,7 @@ export function madeCard(ctx, me, idPrefix = '') {
 export function cardFacts(ctx, me) {
   const { state, made } = ctx, { id } = me.design, { source, locked, unreadable } = made.get(id, { picture: true });
   return [!!locked, unreadable, state.notes.get(id), state.halfBack.get(id), locked ? null : nameField(ctx, me), !!source, source?.arms,
-    state.asked?.id === id ? state.asked : null, !!made.canSave?.(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
+    state.asked?.id === id ? state.asked : null, ctx.offersFile(id), !!made.isFromIcon?.(id), ctx.goesWithout(id)];
 }
 
 const yesOrNo = (yes, no) => [

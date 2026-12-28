@@ -97,7 +97,7 @@ test('one of several files is deleted again before the last is open: the others 
   assert.deepEqual(m.shown, ['c3', 'c4']);
 });
 
-test('its page opens where there is something to look at: at its card when its eyes weren’t found for sure or it was there already, else as it is', async t => {
+test('its page opens where there is something to look at: at its eyes, beside its skins, when they weren’t found for sure, at its card when it was there already, else as it is', async t => {
   let eyes = 'found', same = false;
   const pages = [], m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...(same && { same }) }), get: () => ({ source: null, notes: { eyes }, locked: false }) }, { show: (...to) => pages.push(to) });
   await m.menu.takeFiles([file()]);
@@ -105,7 +105,7 @@ test('its page opens where there is something to look at: at its card when its e
   await m.menu.takeFiles([file()]);
   eyes = 'found'; same = true;
   await m.menu.takeFiles([file()]);
-  assert.deepEqual(pages, [['a', undefined], ['a', 'made'], ['a', 'made']]);
+  assert.deepEqual(pages, [['a', undefined], ['a', 'skin'], ['a', 'made']]);
 });
 
 test('when none of them is left, no page opens', async t => {

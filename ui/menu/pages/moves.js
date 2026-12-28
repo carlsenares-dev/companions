@@ -110,9 +110,10 @@ function asTiles(at, groups) {
 
 // ---------- as groups ----------
 const keyOf = ({ key }) => `moves:${key}`;
-// What opens and closes a group, and says what is on in it while it's closed. alone: the others are closed when it opens.
+// What opens and closes a group, and says what is on in it while it's closed (not the basics: that is nearly everything there is).
+// alone: the others are closed when it opens.
 function head({ place, does }, group, { kind, alone = [] }) {
-  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.rows.filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
+  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : group.rows.filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
   const onclick = event => { const section = event.currentTarget.closest('section'); for (const other of alone) if (other !== group) place.fold(keyOf(other), false); does.fold(focus); does.reveal(section); };
   return { ...row, props: { ...row.props, onclick } };
 }

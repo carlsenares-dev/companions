@@ -150,6 +150,21 @@ test('a host may close all of it while it’s told the last step, once the compa
   }
 });
 
+test('back at the first question, and on with what is there, by its button or with Undo: the next time the question is as it was left', async t => {
+  const page = openPage(), editor = createEditor(page.body, { name: 'Bo', check: async design => ({ design, notes: [] }) }), at = name => page.find(`[data-focus="${name}"]`);
+  t.after(() => editor.destroy());
+  click(at('start:templates')); await until(() => page.find('[data-shape="blob"]'), 'the templates');
+  click(at('start:shape:blob'));
+  assert.equal(editor.back(), true);
+  click(at('start:size:24'));
+  for (const on of ['start:goOn', 'undo']) {
+    click(at(on));
+    assert.equal(at('start:goOn'), null, on);
+    assert.equal(editor.back(), true);
+    assert.deepEqual([at('start:templates').getAttribute('aria-expanded'), page.find('.ed-sizes .on').textContent], ['true', '24'], on);
+  }
+});
+
 test('with its pointer play off a companion does nothing with the pointer, and the row’s head says so, whatever is picked', async t => {
   const own = keepPlay(bit, animated(bit, 'pointer', 1), { pick: true }).source, ready = { ...bit, picks: { pointer: 'nekochase' } };
   for (const [source, on, says] of [[own, true, own.plays[0].name], [own, false, 'Nothing'], [ready, true, 'Chases pointer'], [ready, false, 'Nothing']]) {

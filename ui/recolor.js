@@ -2,7 +2,9 @@
 // engine/paint.js; how it changes: recolor-choice.js). What takes it is there in full, and the rest is pale, so there
 // needn't be a color yet. Two ways:
 //   Areas    a click on its hair, its jacket or its shoes (colorgroups.js) switches that one on or off
-//   Pixels   a click switches one square, and a pull across several does with all of them what it does with the first
+//   Pixels   a click switches one square, and a pull across several does with all of them what it does with the first. An arm in one
+//            color has no squares of its own: all of it is switched. What a square changes elsewhere (such an arm, the other profile
+//            where both have one drawing) is seen on every picture while the pull goes on
 // With the keyboard the arrow keys go from one to the next, and the space bar or Enter switches it.
 import { asShown, colorGroups, placesOn } from './colorgroups.js';
 import { canChoose, choiceOf } from './recolor-choice.js';
@@ -104,7 +106,7 @@ function picker(ctx, me) {
   // A changed design can have another color at the same place in the list.
   if (state.groups !== groups) Object.assign(state, { groups, at: -1, square: null });
   // (Some take the color in part, as their design says: a click makes all of it take it.)
-  // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew. This and `finish` give what to say of it:
+  // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew. Gives what to say of it:
   // with a pointer it's seen on the picture and stands beside it, with the keyboard it's said as well.
   function toggle(g) {
     const now = choice(), on = now.area(g) !== 'all';
@@ -128,7 +130,22 @@ function picker(ctx, me) {
     const line = h('span', { class: 'recolor-line' }), all = picture(sprite, k, 'spr pale'), chosen = picture({ ...sprite, canvas: document.createElement('canvas') }, k), squares = squaresOn(views[i]);
     return { its: views[i], sprite, line, all, chosen, squares, node: h('div', { class: 'recolor-pic' }, all, chosen, line) };
   });
-  shown.forEach(({ squares }, i) => { for (const one of squares.values()) if (first.takes(one)) place(i, one, true); });
+  // Which squares are in full now, of all pictures: as it's chosen, or as it will be after the pull that goes on. Only those that change
+  // are drawn, from the pictures above, or from the companion with all of it colored or none (made once somebody begins).
+  const full = new Set();
+  let both = null;
+  function place(i, one, isOn) {
+    const { sprite, all, chosen } = shown[i];
+    if (first.takes(one) !== isOn) both ??= { on: hasColor ? drawn(lookFor(figure, key, ALL(design))) : pictures, off: drawn(lookFor(figure)) };
+    wipe(all, sprite, one.at);
+    wipe(chosen, sprite, one.at);
+    put(isOn ? chosen : all, sprite, first.takes(one) === isOn ? sprite : both[isOn ? 'on' : 'off'][i], one.at);
+    if (isOn) full.add(one); else full.delete(one);
+  }
+  function see(its) {
+    shown.forEach(({ squares }, i) => { for (const one of squares.values()) if (its.takes(one) !== full.has(one)) place(i, one, !full.has(one)); });
+  }
+  see(first);
   const says = h('p', { class: 'recolor-says' });
 
   // The line around what the pointer or the keyboard is at, or was last, and what it does: an area, or one square ({ i, one }: of which picture).
@@ -162,19 +179,11 @@ function picker(ctx, me) {
   }
 
   // ---------- a pull across squares ----------
-  // It's seen at once and saved when the pointer is let go of. (Each picture is drawn with all of it colored and with none, once somebody begins.)
-  let both = null;
-  function change(stroke, { i, one }) {
-    if (stroke.squares.has(one) || stroke.now.takes(one) === stroke.on) return;
-    stroke.squares.set(one, i);
-    both ??= { on: hasColor ? drawn(lookFor(figure, key, ALL(design))) : pictures, off: drawn(lookFor(figure)) };
-    place(i, one, stroke.on, both[stroke.on ? 'on' : 'off'][i]);
-  }
-  function place(i, { at }, isOn, from = shown[i].sprite) {
-    const { sprite, all, chosen } = shown[i];
-    wipe(all, sprite, at);
-    wipe(chosen, sprite, at);
-    put(isOn ? chosen : all, sprite, from, at);
+  // It's seen at once and saved when the pointer is let go of: only the squares it met, onto what is chosen by then (in another window, say).
+  function meet({ squares, on }, those) {
+    const now = choice(), had = squares.size;
+    for (const one of those) if (now.takes(one) !== on) squares.add(one);
+    if (squares.size > had) see(choiceOf(design, now.withSquares([...squares], on), key));
   }
   // Every square between two places of one picture: a quick pull has gaps.
   function* between([c, r], [toC, toR]) {
@@ -183,16 +192,13 @@ function picker(ctx, me) {
   }
   function pullTo(e) {
     const to = cellAt(e), { stroke, last } = down;
-    if (to && last?.i === to.i) for (const cell of between(last.cell, to.cell)) { const it = squareAt({ i: to.i, cell }); if (it) change(stroke, it); }
+    if (to && last?.i === to.i) meet(stroke, [...between(last.cell, to.cell)].map(cell => squareAt({ i: to.i, cell })?.one).filter(Boolean));
     down.last = to;
   }
-  function finish({ squares, on, now }) {
-    ctx.set(now.withSquares([...squares.keys()], on));
-    return t(DOES[on ? 'all' : 'none'][0]);
-  }
+  const finish = ({ squares, on }) => ctx.set(choice().withSquares([...squares], on));
 
-  // { id, what, at }: a pointer that is down, what it went down on and where. For squares also { stroke: { on, squares, now }, last }: what the pull
-  // does with those it has met (Map square -> in which picture; now: the choice as it was when it began), and where it is.
+  // { id, what, at }: a pointer that is down, what it went down on and where. For squares also { stroke: { on, squares }, last }: what the pull
+  // does with those it has met (a Set), and where it is.
   let down = null;
   const slipped = e => Math.hypot(e.clientX - down.at[0], e.clientY - down.at[1]) > SLIP;
   function up(e) {
@@ -201,8 +207,15 @@ function picker(ctx, me) {
     down = null;
     if (isDone && stroke?.squares.size) finish(stroke);
     else if (isClick && what && under(e) === what) toggle(what);
-    else { mark(); for (const [one, i] of stroke?.squares ?? []) place(i, one, !stroke.on); }
+    else { mark(); if (stroke) see(choice()); }
     ctx.hold(false);
+  }
+  // With the keyboard.
+  function switchOne(one) {
+    if (!one) return;
+    const on = !choice().takes(one);
+    finish({ squares: [one], on });
+    ctx.say(t(DOES[on ? 'all' : 'none'][0]));
   }
   // One that is stepped to is heard with its number: many have the same words.
   const step = to => { state.at = to; mark(); ctx.say(`${t('recolor.nth', { n: to + 1, all: groups.length })}. ${wordsFor(groups[to], choice().area(groups[to]))}`); };
@@ -222,12 +235,12 @@ function picker(ctx, me) {
   const pick = h('div', { class: isPixels ? 'recolor-pick pixels' : 'recolor-pick', role: 'application', tabindex: '0', 'data-focus': 'recolor:pick', 'aria-label': t('recolor.its'), 'aria-describedby': 'recolor-keys',
     onpointerdown: e => {
       if (down || e.button > 0) return;
-      const what = under(e), now = isPixels && what ? choice() : null;
-      down = { id: e.pointerId, what, at: [e.clientX, e.clientY], stroke: now && { on: !now.takes(what.one), squares: new Map(), now }, last: isPixels ? cellAt(e) : null };
+      const what = under(e);
+      down = { id: e.pointerId, what, at: [e.clientX, e.clientY], stroke: isPixels && what ? { on: !choice().takes(what.one), squares: new Set() } : null, last: isPixels ? cellAt(e) : null };
       ctx.hold(true);
       try { pick.setPointerCapture(e.pointerId); } catch { /* (already let go) */ }
       mark(what ?? undefined);
-      if (down.stroke) { state.square = what; change(down.stroke, what); }
+      if (down.stroke) { state.square = what; meet(down.stroke, [what.one]); }
     },
     onpointermove: e => {
       if (!down) { if (e.pointerType !== 'touch') mark(under(e) ?? undefined); }
@@ -245,7 +258,7 @@ function picker(ctx, me) {
       else if (!isPixels && to !== undefined) step(Math.max(0, Math.min(last, to)));
       else if (!isPress) return;
       else if (e.repeat) { /* (one press is one switch) */ }
-      else if (isPixels) { if (state.square) { const its = choice(), { one } = state.square; ctx.say(finish({ squares: new Map([[one]]), on: !its.takes(one), now: its })); } }
+      else if (isPixels) switchOne(state.square?.one);
       else if (groups[now]) ctx.say(toggle(groups[now]));
       e.preventDefault();
     } }, shown.map(({ node }) => node));

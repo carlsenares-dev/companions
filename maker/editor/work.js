@@ -73,9 +73,9 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     return true;
   }
   // A step that turns the front's mirror along with it: Undo and Redo of that step turn it too.
-  function turn(to, next, also) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  function turn(to, next, also, called) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next, called)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
   // A step that has another selection or shows another view with it (`also`). Without room for it those stay as they are, too.
-  function keepWith(also, next) { const was = [selection, view]; also(); const fits = keep(next); if (!fits) [selection, view] = was; return fits; }
+  function keepWith(also, next, called) { const was = [selection, view]; also(); const fits = keep(next, called); if (!fits) [selection, view] = was; return fits; }
   // Back to coloring. True when marks were open.
   function leaveMarks() { const was = about || aim; isOther = false; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
 
@@ -411,6 +411,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       moment = play.as;
       if (says) say({ at: 'moves', key: says }); else if (used) plays = { key: keyOf(play.as, id), about: now(), id };
     },
+    // Another beginning in the place of all there is, chosen at the first question that somebody went back to. It's one step: Undo has the rest.
+    anew(source, called) { leaveMarks(); tab = 'body'; moment = null; turn(!source.faces, source, () => { selection = null; view = 'front'; }, called); },
     // What was colored goes into them, too. (Asked only here, once what was open is a step: that has to go in as well.)
     carry() { carry(source => keep(source)); },
     // To one of them, in its row. (One for a moment it hasn't any more stands under the rows.)

@@ -109,6 +109,29 @@ test('back at the question after a template, the templates are open and the keyb
   assert.deepEqual([page.focus(), page.find(key('start:templates')).getAttribute('aria-expanded')], ['start:empty', 'false']);
 });
 
+test('who only looks at the question again and goes on finds it as it was left the next time: its page, what was chosen there, the templates and the size', async () => {
+  const first = ask({ goOn() {} }), again = () => { const start = createStart(first.body, { t, goOn() {}, onStart() {} }); start.focus(); return start; };
+  const isAt = () => [first.find(key('start:templates')).getAttribute('aria-expanded'), first.find('.ed-sizes .on').textContent];
+  first.to('start:templates'); first.to('start:size:24'); first.to('start:from:companion');
+  await until(() => first.all('.tile-pick').length > 100, 'the list');
+  type(first.find(key('ours:find')), 'cat');
+  first.start.keep(); first.start.destroy();
+  const second = again();
+  assert.deepEqual([first.focus(), first.find(key('ours:find')).value], ['ours:find', 'cat']);
+  assert.equal(second.back(), true, 'the question is behind it');
+  assert.deepEqual(isAt(), ['true', '24']);
+  second.keep(); second.destroy();
+  const third = again();
+  assert.deepEqual(isAt(), ['true', '24']);
+  first.to('start:from:companion');
+  assert.equal(first.find(key('ours:find')).value, 'cat');
+  third.destroy();
+  // Whoever closes all of it, or begins anew, leaves nothing behind.
+  again().destroy();
+  again();
+  assert.deepEqual([first.focus(), ...isAt()], ['start:empty', 'false', '16']);
+});
+
 test('whoever embeds the editor can leave the two ways out', () => {
   const without = ask({ ways: [] });
   assert.deepEqual([without.find('.ed-froms'), without.start.element.textContent.includes(words('orWith'))], [null, false]);

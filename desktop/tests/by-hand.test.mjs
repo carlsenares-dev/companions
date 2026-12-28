@@ -135,11 +135,15 @@ test('"Save as a file": one press at a time counts, the page says what came of i
   };
   await byHand(app, { does: 'drop', name: 'Nova.png', bytes: [...fs.readFileSync(skin.file)] });
   await settings.until(`document.querySelector('.page h1').textContent === 'Nova'`, 'its page');
-  const [id] = app.kept.files.keys(), text = app.kept.files.get(id);
+  // (One that nobody changed has no file to save.)
+  const [id] = app.kept.files.keys(), before = app.kept.files.get(id);
+  await press('kind:made');
+  await press('made:arms:wide');
+  for (const end = Date.now() + 5000; app.kept.files.get(id) === before; await sleep(20)) if (Date.now() > end) assert.fail('its arms were never kept');
+  const text = app.kept.files.get(id);
 
   let answer;
   app.gates.save_as_file = new Promise(resolve => { answer = resolve; });
-  await press('kind:made');
   await press('made:save');
   await press('made:save');
   assert.notEqual((await look()).said, STRINGS['made.fileSaved']);
@@ -169,7 +173,7 @@ test('in the editor the animations to pick have their pictures, and nothing of i
   const app = await startApp({ browser, server, kept: { files: new Map(), store: { language: 'en' }, cast: ['bit'] } });
   await app.openOverlay(0);
   const settings = await app.openSettings();
-  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) {
+  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:templates', 'start:shape:block', 'tab:moves', 'moment:sleep']) {
     await settings.until(`!!document.querySelector('[data-focus="${on}"]')`, on);
     const did = await byHand(app, { does: 'press', on });
     assert.equal(did.done, true, did.why);
@@ -228,7 +232,7 @@ test('an animation picked in the editor is in the file after "Use it", and the c
   assert.deepEqual([early.done, early.why.startsWith('use is switched off: ')], [false, true], 'nothing is colored yet');
   await byHand(app, { does: 'press', on: 'back' });
 
-  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
+  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:templates', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
     await there(on);
     const did = await byHand(app, { does: 'press', on });
     assert.equal(did.done, true, did.why);
