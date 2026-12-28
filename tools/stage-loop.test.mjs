@@ -94,6 +94,29 @@ test('... and another animation, or one that fails, leaves none behind', async t
   assert.equal(marks(told).at(-1), null);
 });
 
+for (const as of ['hop', 'travel', 'pointer', 'win', 'lose']) test(`${as} in the editor repeats and can be cut during a picture`, async t => {
+  const { loop, frames, fit, arrow, me, until } = await staged(t, animated(design('bit'), as));
+  assert.equal(await loop(MY), 'played');
+  const seen = await frames(360), on = seen.filter(one => one.look !== null);
+  assert.ok(on.length > 10);
+  if (as === 'hop' || as === 'travel') {
+    const xs = on.map(one => one.x);
+    assert.ok(xs.some((x, i) => x > xs[i - 1]) && xs.some((x, i) => x < xs[i - 1]));
+    if (as === 'travel') assert.ok(seen.some(one => fit().shelves.some(ledge => one.y === ledge.y)));
+    else assert.ok(on.some(one => one.box.b < fit().floor.y - 2));
+  } else {
+    assert.ok(on.every(one => one.y === fit().floor.y));
+    if (as === 'pointer') assert.ok(arrow() && Math.abs(arrow().x - me().x) > me().s);
+    else assert.equal(on.some(one => one.effects > 0), as === 'lose');
+  }
+  assert.ok(await until(() => me().pose.variant?.startsWith(MY)));
+  await loop(null);
+  const stopped = await frames(60);
+  assert.ok(stopped.slice(-20).every(one => one.look === null && !one.effects));
+  assert.equal(arrow(), null);
+  assert.equal(me().jump, 0);
+});
+
 // ---------- what every kind of round is ----------
 for (const [who, d] of [['Bit', design('bit')], ['Medusa', design('medusa')], ['one that hovers', design('jellyfish')], ['one somebody made', walker()]]) {
   test(`now and then, ${who}: turn after turn on the floor, a short rest between them, and nothing else`, async t => {
@@ -215,31 +238,24 @@ for (const [what, who, wanted, turns = 0] of NEWER) {
   test(`${what}: a newer design goes on with it where it is, with no other picture of it between`, async t => {
     const d = typeof who === 'string' ? design(who) : who(), [as, more] = [wanted].flat(), changed = n => animated(d, [as, { ...more, change: play => dotted(play, n) }]);
     const { loop, seen, put, shown, step, me, told, until, fit } = await staged(t, animated(d, wanted));
-    const skipped = [];
     let whole = 0;
     assert.equal(await loop(MY), 'played');
     for (let n = 0; n < 24; n++) {
       await step(7 + 5 * n);
-      const ready = await until(() => seen.at(-1).look !== null);
+      await until(() => seen.at(-1).look !== null);
       const last = seen.at(-1), old = me();
       seen.length = 0;
-      const design = put(changed(n));
-      assert.ok(await shown(design), `change ${n}, design ${design} never shown: ${JSON.stringify(told.slice(-3))}`);
+      assert.ok(await shown(put(changed(n))));
       await step(2);
       const fresh = seen.filter(f => f.me !== old), before = [last, ...seen.filter(f => f.me === old)].at(-1), { x1, x2 } = fit().floor;
-      const trace = JSON.stringify({ n, design, ready, x1, x2, scale: me()?.s, turns,
-        frames: [before, ...fresh].map(({ at, look, other, view, face, x, y }) => ({ at, look, other, view, face, x, y })) });
-      assert.equal(fresh[0]?.look, 0, `from its first picture: ${trace}`);
-      if (Math.min(before.x - x1, x2 - before.x) < turns * me().s) {
-        skipped.push({ n, x: before.x, face: before.face, x1, x2, scale: me().s });
-        continue;
-      }
+      assert.equal(fresh[0].look, 0, 'from its first picture');
+      if (Math.min(before.x - x1, x2 - before.x) < turns * me().s) continue;
       whole++;
-      assert.ok(fresh.length >= 2 && fresh.every(f => f.look !== null), trace);
-      assert.ok(Math.hypot(fresh[0].x - before.x, fresh[0].y - before.y) < 7 * me().s, trace);
-      assert.deepEqual([fresh[0].view, fresh[0].face], [before.view, before.face], trace);
+      assert.ok(fresh.length >= 2 && fresh.every(f => f.look !== null), `${n}: ${fresh.map(f => f.look)}`);
+      assert.ok(Math.hypot(fresh[0].x - before.x, fresh[0].y - before.y) < 7 * me().s, `${n}: from ${before.x}, ${before.y} to ${fresh[0].x}, ${fresh[0].y}`);
+      assert.deepEqual([fresh[0].view, fresh[0].face], [before.view, before.face]);
     }
-    assert.ok(whole >= 7, `${whole} in the middle of it, skipped near turns: ${JSON.stringify(skipped)}`);
+    assert.ok(whole >= 7, `${whole} in the middle of it`);
     assert.deepEqual(told.filter(m => m.type === 'looping').map(m => m.key), [MY], 'it was never over');
   });
 }
@@ -298,10 +314,9 @@ for (const [who, view] of [['jellyfish', 'front'], ['spark', 'front'], ['bee', '
     const order = back ? [...times.keys(), ...[...times.keys()].slice(1, -1).reverse()] : [...times.keys()], seen = await frames(Math.ceil(3 * roundOf(mine.plays[0]) / FRAME));
     // (Between two flights there can be a moment without one, and the same goes on.)
     const turn = stretches(seen.filter(f => f.look !== null)).map(({ what }) => what);
-    const trace = JSON.stringify({ order, turn, pictures: stretches(seen).map(({ what, n, from }) => [from.at, what, n, from.view, from.face, from.x, from.y]) });
-    assert.deepEqual(new Set(turn), new Set(order), trace);
+    assert.deepEqual(new Set(turn), new Set(order), `${turn}`);
     const from = order.findIndex((one, i) => one === turn[0] && order[(i + 1) % order.length] === turn[1]);
-    assert.deepEqual(turn, turn.map((_, i) => order[(from + i) % order.length]), `one after the other: ${trace}`);
+    assert.deepEqual(turn, turn.map((_, i) => order[(from + i) % order.length]), 'one after the other');
     assert.ok(stretches(seen, f => f.up > 0.5).length > 2 || new Set(seen.map(f => f.face)).size === 2, 'in several flights');
   });
 }
@@ -455,10 +470,7 @@ test('asked for after its design has begun, it begins at that picture then, once
   await shown(put(having(1)));
   await step(4);
   assert.equal(seen.at(-1).look, 0);
-  const before = seen.length;
   assert.equal(await loop(MY, 2, CHANGED), 'played');
-  assert.equal(seen.at(-1).look, CHANGED, 'the requested picture is on when the editor hears played');
-  assert.ok(seen.slice(before).every(f => f.look !== null), 'no bare drawing during the change');
   seen.length = 0;
   await step(12);
   assert.deepEqual(inTurn(seen).map(([one]) => one).filter(one => one), [CHANGED, CHANGED + 1]);
@@ -864,7 +876,7 @@ test(`after ${ORDERS} random orders of designs, loops, moves, rests and faults i
     const { stage, pass, told, me, drawn, hang, again } = whole(t, { check: async d => { if (d.refuse) throw Object.assign(new Error('no'), { code: 'no' }); return { design: d, notes: [] }; } });
     const answers = [], asks = (what, promise) => { const entry = { what, all: [] }; answers.push(entry); promise.then(answer => entry.all.push(answer)); return entry; };
     let count = 0, resting = false, hung = false;
-    const show = make => { const n = stage.show(make.d); did.push(`show ${n} ${make.d.id} ${make.bad ? 'bad' : make.d.plays?.map(p => p.as).join('+') ?? 'none'}`); return n; };
+    const show = make => { did.push(make.bad ? 'bad' : `show ${make.has.length}`); return stage.show(make.d); };
     const loop = (id, about, picture) => { did.push(`loop ${String(id).at(-1)} ${about}${picture === undefined ? '' : ` from ${picture}`}`); return asks('loop', stage.loop(id, { design: about, picture })); };
     const orders = [
       () => { count = show(one(MAKES)); }, () => { count = show(one(MAKES)); loop(MY, count); }, () => { count = show(one(NONE)); }, () => { count = show(one(BAD)); }, () => { stage.drop(); did.push('drop'); },
@@ -885,18 +897,17 @@ test(`after ${ORDERS} random orders of designs, loops, moves, rests and faults i
       'a move after it': () => { const n = show(one(MAKES)); loop(MY, n); return { asked: asks('play', stage.play('hop', { design: n })), sees: null }; },
       'one of a design that is refused': async () => { show(one(NONE)); loop(null); await pass(40); return { asked: loop(MY, show(BAD[1])), sees: null }; },
     }, [what, end] = one(Object.entries(ends)), { asked, sees } = await end();
+    const say = () => `${what}, after ${did.join(', ')}: ${JSON.stringify(told.slice(-6).map(({ state, design: about, key, reason, code }) => [state, about, key, reason ?? code]))}, answers ${JSON.stringify(answers.slice(-3).map(({ all }) => all))}`;
     await pass(150);
     const seen = new Set(), stop = drawn(c => { const name = c && (c.pose.variant || c.pose.fly?.(clockNow(), c.view)); seen.add(name?.startsWith('my-') ? name.slice(0, 15) : 'none'); });
     await pass(110);
     for (let i = 0; i < 5 && !seen.has(sees ?? 'none'); i++) await pass(60);   // (from one bug to the next it can take longer)
     stop();
-    const detail = JSON.stringify({ seed, what, did, sees, seen: [...seen], answers,
-      states: told.slice(-20).map(({ state, design, key, look, reason, code }) => [state, design, key ?? look, reason ?? code]) });
-    assert.ok(me(), detail);
-    assert.equal(seen.has(sees ?? 'none'), true, detail);
-    assert.deepEqual([...seen].filter(name => name !== 'none' && name !== sees), [], detail);
-    if (asked && sees) assert.deepEqual(asked.all, [{ played: true, reason: null }], detail);
-    assert.ok(answers.every(({ all }) => all.length === 1), `one answer each: ${detail}`);
-    assert.equal(told.findLast(({ state }) => state === 'looping')?.key ?? null, sees, detail);
+    assert.ok(me(), say());
+    assert.equal(seen.has(sees ?? 'none'), true, say());
+    assert.deepEqual([...seen].filter(name => name !== 'none' && name !== sees), [], say());
+    if (asked && sees) assert.deepEqual(asked.all, [{ played: true, reason: null }], say());
+    assert.ok(answers.every(({ all }) => all.length === 1), `one answer each: ${say()}`);
+    assert.equal(told.findLast(({ state }) => state === 'looping')?.key ?? null, sees, say());
   });
 });

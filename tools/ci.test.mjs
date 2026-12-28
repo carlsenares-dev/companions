@@ -30,10 +30,10 @@ test('what to compare with, and everything when in doubt', t => {
     git('add', '-A'); git('commit', '-q', '-m', 'x', ...more);
     return git('rev-parse', 'HEAD').trim();
   };
-  const areas = p => Object.keys(p.areas).filter(area => p.areas[area]).join(), ALL = AREAS.join();
+  const areas = p => hit(p.areas).join(), ALL = AREAS.join();
   git('init', '-q', '-b', 'main');
   const first = commit('README.md');
-  assert.deepEqual([areas(plan({ event: 'workflow_dispatch' }, git)), plan({ event: 'workflow_dispatch' }, git).base], [`${ALL},by-hand`, ''], 'the very first commit');
+  assert.deepEqual([areas(plan({ event: 'workflow_dispatch' }, git)), plan({ event: 'workflow_dispatch' }, git).base], [ALL, ''], 'the very first commit');
   // Two commits pushed together: what the earlier one changed counts too.
   commit('desktop/ä.js'); commit('web/embed.js');
   const pushed = plan({ event: 'push', before: first }, git);
@@ -53,14 +53,11 @@ test('what to compare with, and everything when in doubt', t => {
 });
 
 test('the last job passes only when every job passed or had nothing to test', () => {
-  const needs = (areas, results = {}) => ({ changes: { result: 'success', outputs: Object.fromEntries([...AREAS, 'by-hand'].map(a => [a, String(areas.includes(a))])) },
+  const needs = (areas, results = {}) => ({ changes: { result: 'success', outputs: Object.fromEntries(AREAS.map(a => [a, String(areas.includes(a))])) },
     ...Object.fromEntries(Object.entries(JOBS).map(([job, area]) => [job, { result: areas.includes(area) ? 'success' : 'skipped' }])), ...results });
   assert.deepEqual(verdict(needs(AREAS)), []);
   assert.deepEqual(verdict(needs(['code'])), []);
   assert.deepEqual(verdict(needs([])), []);
-  // By hand: the app's tests on its own systems, too.
-  assert.deepEqual(verdict(needs([...AREAS, 'by-hand'])), []);
-  assert.deepEqual(verdict(needs([...AREAS, 'by-hand'], { 'app-tests': { result: 'skipped' } })), ['app-tests: skipped, though what it tests changed']);
   assert.deepEqual(verdict(needs(AREAS, { app: { result: 'skipped' } })), ['app: skipped, though what it tests changed']);
   for (const result of ['failure', 'cancelled']) assert.deepEqual(verdict(needs(AREAS, { app: { result } })), [`app: ${result}`]);
   assert.deepEqual(verdict(needs(AREAS, { checks: undefined })), ['checks: missing']);

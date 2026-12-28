@@ -130,8 +130,7 @@ export async function liveSnow({ ids: everybody, tell = () => {}, times = TIMES,
         await drive.openSettings();
         if (on !== (kind !== 'off')) {
           // (How often it snows: off, or as often as in the settings the app started with.)
-          await drive.byHand({ do: 'press', on: 'everyone' });
-          await drive.choose('weather', on ? 1 : 2 + WEATHER_OFTEN.indexOf(OFTEN));
+          for (const press of ['everyone', 'weather', `weather/${on ? 1 : 2 + WEATHER_OFTEN.indexOf(OFTEN)}`]) await drive.byHand({ do: 'press', on: press });
           on = !on;
         }
         await drive.closeSettings();

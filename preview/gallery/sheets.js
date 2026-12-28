@@ -36,6 +36,7 @@ import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
+import { playsFor } from '../../engine/plays-here.js';
 import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
@@ -47,7 +48,6 @@ import wrath from '../../engine/abilities/wrath.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
-import handfrombelow from '../../engine/abilities/handfrombelow.js';
 import { effective } from '../../runtime/own.js';
 import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
@@ -188,13 +188,12 @@ import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
-import { speakerPixels, standPixels } from '../../engine/party-lights.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { madeOf } from '../../tools/lib/our-plays.mjs';
+import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -388,7 +387,7 @@ function posesOf(design, S) {
     ['picked up', d({ pose: { legs: 'kick', armL: 'up', armR: 'up', eyes: 'wide' }, rot: 0.3, rotAround: 'top' })],
     ['dancing', d({ pose: { armL: 'up', armR: 'up', legs: 'spread', glasses: true }, rot: 0.14 })],
   ];
-  if (Object.hasOwn(wardrobe(design, 'body'), 'suit')) list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
+  list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
   // Its looks, but not the frames of its idle animation or pieces drawn as part of something else
   // (the Kitsune's tails behind a disguise): those show in its moves.
   const pieces = Object.keys(design.body.variants || {}).filter(v => design.body.variants[v].piece);
@@ -1871,7 +1870,7 @@ function music() {
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
-const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd', hades: 'Hades' };
+const GODS = { ares: 'Ares', zeus: 'Zeus', poseidon: 'Poseidon', clawd: 'Clawd' };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
@@ -2077,7 +2076,7 @@ const STRIPS = [
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
   { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
+    about: 'It types one word, and presses Enter. Up it goes in all colors, puts its sunglasses on, and there are a hundred little ones round it, ring after ring. They salute, and then they all come down on its opponent, or now and then on everyone on screen. Done, and ticked off. One of them is late.',
     rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
       { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
     run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
@@ -2093,16 +2092,10 @@ const STRIPS = [
     rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Hades's last resort (abilities/handfrombelow.js): on his opponent, and on everyone.
-  { ...DUEL, id: 'handfrombelow', title: 'Hand from below', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['hades', 'terminal', 'clawd', 'duck'],
-    about: 'When Hades is losing a fight he taps the ground, once. A soul runs off along the floor, the ground opens, and a hand of shadow as high as the screen comes out, finger by finger. It closes around his opponent (when it is for everyone on screen, each of the others gets a finger) and pulls it under. He looks at his nails. Then the ground burps and spits it out, pale, a small soul on its head, and he whistles that one back.',
-    rows: ds => [{ design: ds.hades, label: 'Hades\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
-      { design: ds.hades, label: 'Hades\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
-    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Two gods' big attacks (engine/fights.js: clashOfGods, abilities/godsclash.js), each pair both ways round: the second of a pair has fewer hits left and goes first.
-  ...Object.keys(GODS).flatMap((a, _, all) => all.filter(b => b !== a).map(b => [a, b])).map(([a, b]) => (
+  // Two gods' big attacks crash into each other (engine/fights.js: clashOfGods, abilities/godsclash.js), and how it ends: the first of a pair has more hits left.
+  ...[['ares', 'zeus'], ['zeus', 'poseidon'], ['poseidon', 'ares'], ['ares', 'clawd'], ['clawd', 'zeus'], ['clawd', 'poseidon']].map(([a, b]) => (
     { ...DUEL, id: `clash-${a}-${b}`, title: `${GODS[a]} against ${GODS[b]}`, S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 62], cast: [a, b],
-      about: 'When two gods fight, neither is the stronger one. The one with fewer hits left lets its big attack loose first. Right before it lands the other one\'s goes straight through it, and on to the one that began. That one goes down on one knee.',
+      about: 'When two gods fight, neither is the stronger one. Before it is decided both let their big attacks loose at the same time, and these crash into each other. Both are thrown back and land on their feet. Whoever has taken fewer hits has won, and the other goes down on one knee.',
       rows: ds => [{ design: ds[a], label: `${GODS[a]}\nwins`, with: [{ design: ds[b], start: ['floor', 178] }] }],
       run: (g, w, [foe]) => fights.clashOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) })),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
@@ -2472,13 +2465,6 @@ const STRIPS = [
     about: 'Back it tips, then forward, and a slosh of coffee flies over the rim and comes down on the bug.',
     rows: ds => [{ design: ds.coffee, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('coffeesplash').attack(g, mite); } } },
-  { ...ACT, id: 'mocha-balloon', title: 'Mocha goes by balloon', S: 3, w: 104, h: 104, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['coffee'],
-    about: 'Its steam draws a hot-air balloon, and this one holds. Slowly up, then across. It nods off, the balloon goes limp like a nightcap, and one big puff catches it.',
-    rows: ds => [{ design: ds.coffee, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'steamballoon') },
-  // Ferris (abilities/alwayssideways.js).
-  { ...ACT, id: 'ferris-sideways', title: 'Ferris only goes sideways', S: 3, w: 104, h: 70, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['ferris'],
-    about: 'It turns until the way there is sideways, one click too far and back, and scuttles off through thin air. Half way it feels for the ground. There is none.',
-    rows: ds => [{ design: ds.ferris, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'alwayssideways') },
   // The Kasa-obake's prank on a friend, its umbrella tricks (abilities/licksurprise.js, umbrellaspin.js,
   // umbrelladrift.js, gustride.js) and its nap in an umbrella stand (umbrellastand.js).
   { ...ACT, id: 'kasa-prank', title: 'Kasa-obake: a lick and a boo', S: 3, w: 84, h: 40, frames: 16, wrap: 8, start: ['floor', 16], cast: ['kasa-obake', 'clawd', 'duck'],
@@ -3712,9 +3698,6 @@ const STRIPS = [
     about: 'He loads a walnut and fires the kernel.',
     rows: ds => [{ design: ds.nutcracker, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('walnutshot').attack(g, mite); } } },
-  { ...ACT, id: 'nutcracker-cannon', title: 'The Nutcracker and his toy cannon', S: 3, w: 104, h: 84, frames: 30, wrap: 6, start: ['floor', 16], blocks: [[64, 102, 36]], cast: ['nutcracker'],
-    about: 'A salute, in he climbs, and nothing. He has a look. Boom! His moustache comes after him by itself.',
-    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'toycannon') },
   { ...ACT, id: 'nutcracker-nap', title: 'The Nutcracker asleep on duty', S: 5, w: 40, h: 28, frames: 24, wrap: 6, start: ['floor', 19], cast: ['nutcracker'],
     about: 'A snore comes out, falls back in and cracks in two.',
     rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6400, bed: false }) },
@@ -3841,6 +3824,37 @@ const danceMadeStrip = {
   }),
   run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
 };
+
+function momentStrip(as, title, about, run, options = {}) {
+  const { way, view = 'front', sample = 'bit', ...strip } = options;
+  return {
+    ...ACT, id: `${as}-made`, title, about, cast: [sample], w: 70, h: 42, start: ['floor', 17], run, ...strip,
+    rows: designs => {
+      const base = designs[sample], animation = way ? madeOf(base, way, as, { view }) : leaningOf(base, as, { view });
+      const { design, rests } = effective(base, { animations: [animation], plays: { [as]: animation.play.id } }, error => { throw error; });
+      if (rests.length) throw new Error(`${as}: the animation rests (${rests[0].why})`);
+      return [{ design, label: design.name }];
+    },
+  };
+}
+const momentStrips = [
+  momentStrip('hop', 'A hop somebody made', 'The picture follows the small jump between two spots.',
+    g => travelTo({ ledge: FLOOR, dx: 38 * g.me.s, rest: 'stand' }, g, 'hop', true), { frames: 8, ms: 750 }),
+  momentStrip('travel', 'A trip somebody made', 'The pictures repeat as it glides up to a ledge.',
+    (g, world) => travelTo(blockSpot(0, 52, world), g, ownTravel(g.me.design).at(-1)),
+    { way: 'breathe', view: 'side', h: 58, blocks: [[36, 68, 23]], frames: 12, ms: 2900 }),
+  momentStrip('pointer', 'Pointer play somebody made', 'It goes beside the pointer, faces it and plays its pictures.',
+    async (g, world) => {
+      resetPointer();
+      pretendPointer(g, world, [[0, 42, 24], [0.01, 42.01, 24], [60, 42.01, 24]]).catch(() => {});
+      await playWithPointer(g, { shown: true });
+    }, { way: 'hop', frames: 14, wrap: 7, ms: 6600 }),
+  momentStrip('win', 'A victory somebody made', 'It plays whole rounds of its victory animation.',
+    g => playsFor(g.me.design).winIn(playNow(g.me, 'win'), g, 1),
+    { sample: 'clawd', way: 'wave', frames: 10, ms: 2120 }),
+  momentStrip('lose', 'A defeat somebody made', 'Its pictures play once before it pops.',
+    g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
+];
 
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
@@ -4034,7 +4048,7 @@ async function kobanProof() {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
@@ -4048,7 +4062,7 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     await add(() => ({ ...companionSheet(design), file: `${design.id}/poses.png` }));
     await add(() => ({ ...skinsSheet(design), file: `${design.id}/skins.png` }));
     if (design.body.kind === 'block') for (const [make, name] of [[paintedSheet, 'painted'], [ownMovesSheet, 'own-moves']]) await add(() => ({ ...make(design), file: `${design.id}/${name}.png` }));
-    if (design.outfits?.length) await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
+    await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
     for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
@@ -4073,7 +4087,7 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => companionSheet(design));
     await add(() => skinsSheet(design));
     if (design.body.kind === 'block') for (const make of [paintedSheet, ownMovesSheet]) await add(() => make(design));
-    if (design.outfits?.length) await add(() => outfitsSheet(design));
+    await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
   await add(() => whatColorsSheet());
@@ -4105,6 +4119,6 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

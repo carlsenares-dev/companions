@@ -3,7 +3,7 @@
 // of sky windows (skywindows.js) or, going down, a parachute. (The first jetpack is kept for comparison.)
 
 import { clockNow } from './clock.js';
-import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
+import { env, clamp, rand, chance, lerp, easeInOut, easeOut, tick, wait, animate, weighted, still, stoppable, isCurrent } from './core.js';
 import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, handPoint, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, floorY, windowList, visibleOn, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
@@ -12,9 +12,9 @@ import { props, clearProps, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
-import { can, walkStyle, ownTravel, airborne } from './catalog.js';
+import { can, walkStyle, ownTravel, readyTravel, airborne } from './catalog.js';
 import { ability } from './abilities.js';
-import { playsFor } from './plays-here.js';
+import { isPlayName, playsFor } from './plays-here.js';
 import { skyWindowsTo, skyBusy, skyReady } from './skywindows.js';
 import { tumble } from './thrown.js';
 
@@ -37,7 +37,7 @@ function allowed(me, spot) {
 
 // Goes to a spot. When it returns, the companion is there, or it never set off (the spot isn't there or isn't free). If
 // the spot goes away meanwhile, the move ends there and it falls (follow in runtime/index.js): this doesn't return then.
-export async function travelTo(spot, g, how) {
+export async function travelTo(spot, g, how, ownHop = false) {
   still(g);
   const me = g.me;
   if (spot) spot = allowed(me, spot);
@@ -54,33 +54,37 @@ export async function travelTo(spot, g, how) {
   // Where it was going can go away meanwhile (a page scrolled it off): it stays where it is.
   // (Looked up once for all that follows here: planning a route can look at the page anew, and it's gone after that.)
   const goal = spotPoint(me, spot);
-  if (!goal) { await fallDown(g); throw new Cancelled(); }
+  if (!goal) { await fallDown(g); return; }
   let way = how;
   if (!way) {
     if (start && start.id === target.id) way = 'walk';
     else {
-      const route = start && start.kind !== 'chair' && start.kind !== 'caret' ? planRoute(start, target, env.S, 5, hopStop(me)) : null;
-      way = route && route.length <= 4 ? { route } : longWay(me, goal);
+      const route = start && start.kind !== 'chair' && start.kind !== 'caret' ? planRoute(start, target, env.S) : null;
+      way = route && route.length <= 4 ? { route } : longWay(me, goal, spot, start);
     }
   }
   // A companion that can't walk goes its own way for everything; a flier flies instead of
   // hopping from surface to surface.
-  const style = walkStyle(me.design), own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+  const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
   let ok = true;
   if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
-  else if (way.route) ok = await followRoute(way.route, spot, g);
+  else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
   else if (goal.y > me.y && (way === 'parachute' || (ability(way)?.down && ability(way).travel))) {
     spot = await comeDown(way, spot, g, start, goal);
     if (!spot) return;
   }
+  else if (way === 'hop') await hopToSpot(spot, g, ownHop);
   else if (WAYS[way]) await WAYS[way](spot, g, start);
-  else if (ability(way)?.travel) await ownTrip(way, spot, g, start);
-  else await WAYS.hop(spot, g, start);
+  else if (ability(way)?.travel) {
+    const landing = await ownTrip(way, spot, g, start);
+    if (landing && isPlayName(way)) spot = landing;
+  }
+  else await hopToSpot(spot, g, ownHop);
   if (!ok) { await fallDown(g); return; }
   // A spot below its surface (inside the search bar) takes a last small hop down.
   const pt = spotPoint(me, spot);
-  if (pt && Math.abs(pt.y - me.y) > 2) await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
+  if (pt && Math.abs(pt.y - me.y) > 2) await hopToSpot(spot, g, ownHop);
   arrive(me, spot);
 }
 
@@ -117,7 +121,7 @@ export const generalWay = (me, dir, ok = way => can(me, way)) => GENERAL_WAYS[di
 // How to get somewhere far: one of the ways this companion may use (see catalog.js): its own
 // ways (flying, burrowing, swinging) and the general ones, weighted by where the spot is. With
 // none of them allowed it just hops there.
-function longWay(me, goal) {
+function longWay(me, goal, spot, start) {
   const s = me.s, dy = goal.y - me.y, dist = Math.hypot(goal.x - me.x, dy);
   if (dist < 26 * s && dy > -12 * s && walkStyle(me.design) !== 'none') return 'hop';
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
@@ -125,7 +129,8 @@ function longWay(me, goal) {
   // there. One that comes only now and then says how likely it is next to the usual 6 ("often").
   for (const way of ownTravel(me.design)) {
     const own = ability(way);
-    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)) opts.push([way, own.often ?? 6]);
+    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)
+      && (!isPlayName(way) || (can(me, way) && own.goes?.(me, spot, start)))) opts.push([way, own.often ?? 6]);
   }
   const usable = opts.filter(([way]) => can(me, way));
   // While someone else's sky windows are open it takes another way, if it has one.
@@ -219,23 +224,21 @@ async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
 // Hoppers get along a surface in small hops.
 async function hopAlong(ledge, goal, g) {
   const me = g.me, s = me.s;
-  let remaining = Infinity;
-  for (;;) {
+  for (let guard = 0; guard < 60; guard++) {
     const geo = ledge.geom();
     if (!geo) return false;
     const left = goal - (me.x - geo.x1);
     if (Math.abs(left) < 0.5) return true;
-    if (!(Math.abs(left) < remaining)) return false;
-    remaining = Math.abs(left);
     const to = (me.x - geo.x1) + Math.sign(left) * Math.min(Math.abs(left), 9 * s);   // along the surface
     const ok = await hopTo(() => { const q = ledge.geom(); return q && { x: q.x1 + to, y: q.y }; }, g);
     if (!ok) return false;
   }
+  return true;
 }
 
 // One that can't walk goes its own way even for a short move along its surface.
 async function blinkTo(ledge, goal, g) {
-  const me = g.me, own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+  const me = g.me, own = readyTravel(me.design).find(w => ability(w)?.travel);
   if (own) await ownTrip(own, { ledge, dx: goal, rest: 'stand' }, g);
   else { const geo = ledge.geom(); if (!geo) return false; me.x = geo.x1 + goal; }
   return true;
@@ -244,22 +247,24 @@ async function blinkTo(ledge, goal, g) {
 // A small jump to target() (read live). The size steps gradually if the destination needs
 // a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
 // where that was. A companion's own way of hopping gets the last place instead of null.
-export async function hopTo(target, g, toScale = g.me.s, landing = null) {
+function hopToSpot(spot, g, ownHop = false) {
+  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), ownHop);
+}
+export async function hopTo(target, g, toScale = g.me.s, ownHop = false) {
   const me = g.me;
+  const player = ownHop ? playsFor(me.design) : null, play = player?.playNow(me, 'hop');
+  if (play) return player.hopIn(play, g, frame => hopArc(target, g, toScale, frame));
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
   if (own) {
     let last = target();
-    if (!last) return false;
-    // Each style takes its own time to spring. Follow the source until
-    // the first frame off it (follow in the runtime).
-    if (!landing) return own(() => (last = target() || last), g, toScale);
-    me.landing = landing;
-    try { return await own(() => (last = target() || last), g, toScale); }
-    finally { me.landing = null; }
+    return last ? own(() => (last = target() || last), g, toScale) : false;
   }
-  const p = me.pose;
-  pulse(me, 'squash'); await wait(100, g);
-  if (landing) me.along = landing;
+  return hopArc(target, g, toScale);
+}
+async function hopArc(target, g, toScale, frame) {
+  const me = g.me, p = me.pose;
+  if (!frame) pulse(me, 'squash');
+  await wait(100, g);
   const x0 = me.x, y0 = me.y, s0 = me.s;
   let end = target();
   if (!end) return false;
@@ -268,34 +273,34 @@ export async function hopTo(target, g, toScale = g.me.s, landing = null) {
   const dur = clamp(dist * 1.4, 330, 720);
   p.eyes = end.x < x0 - 2 ? 'left' : end.x > x0 + 2 ? 'right' : end.y < y0 ? 'up' : 'down';
   Object.assign(p, { armL: 'up', armR: 'up', legs: 'walkB' });
-  setShape(me, 'stretch');
+  if (!frame) setShape(me, 'stretch');
   await animate(dur, g, t => {
     end = target() || end;
     me.x = lerp(x0, end.x, t); me.y = lerp(y0, end.y, t);
     me.jump = 4 * height * t * (1 - t);
-    if (t > 0.45) setShape(me, 'normal');
+    if (frame) frame(t, Math.sign(end.x - x0) || me.face);
+    else if (t > 0.45) setShape(me, 'normal');
     me.s = Math.round(lerp(s0, toScale, clamp((t - 0.35) / 0.3, 0, 1)));
   });
   me.jump = 0;
   Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand' });
-  pulse(me, 'squash'); await wait(90, g);
+  if (frame) frame.end(); else pulse(me, 'squash');
+  await wait(90, g);
   p.eyes = 'center';
   return true;
 }
 
-async function followRoute(route, spot, g) {
+async function followRoute(route, spot, g, ownHop) {
   const me = g.me;
   // Remember each step relative to its ledge, so moving windows don't throw it off.
   const steps = route.map(h => ({ from: alongEdge(h.from), to: alongEdge(h.to), tdx: h.takeoff - h.from.geom().x1, ldx: h.land - h.to.geom().x1 }));
   for (const st of steps) {
     const ga = st.from.geom();
-    if (!ga) return false;
-    const ok = await movingOn(me, st.from, async from => {
-      if (!(await walk(from, ga.x1 + st.tdx, g))) return false;
-      await wait(rand(60, 180), g);
-      if (!st.to.geom()) return false;
-      return hopTo(() => { const gb = st.to.geom(); return gb && { x: gb.x1 + st.ldx, y: gb.y }; }, g, spotScale(me, { ledge: st.to }), st.to);
-    });
+    if (!ga || !(await walkOn(st.from, ga.x1 + st.tdx, g))) return false;
+    await wait(rand(60, 180), g);
+    const to = st.to.geom();
+    if (!to) return false;
+    const ok = await movingOn(me, st.to, () => hopTo(() => { const gb = st.to.geom(); return gb ? { x: gb.x1 + st.ldx, y: gb.y } : null; }, g, Math.min(env.S, to.s ?? env.S), ownHop));
     if (!ok) return false;
   }
   const pt = spotPoint(me, spot);
@@ -336,8 +341,8 @@ export async function fallDown(g, { dropped = false, byHand = false, pace = 0, t
   // A long fall: a flier (or one that can't walk) goes its own way down; the others open a
   // parachute, if they use it. One with its own way down (the baby dragon fluttering) takes it for
   // any fall that isn't tiny.
-  const own = ownTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
-  const down = ownTravel(me.design).find(w => can(me, w) && ability(w)?.down);
+  const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
+  const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
   const way = thrown ? 'thrown' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
@@ -376,17 +381,10 @@ async function comeDown(way, goal, g, from, last, { pace = 0, thrown = null } = 
     Object.assign(me, { y: me.y - me.jump, jump: 0, bob: 0, sink: 0, chute: 0, alpha: 1 });
     resetPose(me); setShape(me, 'normal', 'front');
   } finally { if (me.fall === fall) me.fall = null; }
-  // A trip that turned into a fall still lands normally. Its caller can't go on at the old goal.
-  const interrupted = from !== undefined && fall.from === undefined;
-  if (!fall.cut && fall.on === null && (me.dest === spot || !me.dest)) {
-    if (!interrupted) return spot.ledge === goal.ledge && spot.dx === goal.dx ? goal : spot;
-    arrive(me, spot);
-  } else {
-    const there = spotPoint(me, me.dest);
-    if (!there || there.y - me.y > 1) await fallDown(g, { pace: fall.on ?? 0 });   // (it came to where something was, or it was thrown)
-    else { if (fall.cut) await touchDown(g); arrive(me, me.dest); }
-  }
-  if (interrupted) throw new Cancelled();
+  if (!fall.cut && fall.on === null && (me.dest === spot || !me.dest)) return spot.ledge === goal.ledge && spot.dx === goal.dx ? goal : spot;
+  const there = spotPoint(me, me.dest);
+  if (!there || there.y - me.y > 1) await fallDown(g, { pace: fall.on ?? 0 });   // (it came to where something was, or it was thrown)
+  else { if (fall.cut) await touchDown(g); arrive(me, me.dest); }
   return null;
 }
 // (With the one a person puts it on, or that it was going to; no other that is by hand only catches it.)
@@ -399,13 +397,7 @@ export const tooHighUp = (me, ledge) => ledge.kind !== 'air' && !clearsTop(me, l
 // Whether the surface takes somebody there, whoever or whatever brings it down on it: a place that a window covers catches nobody, also where somebody
 // rests in it (surfaceBelow counts that one, for whoever is on it already), and none does where most of its body would be behind windows (cover.js),
 // there or, near an end, where it moves in to from there (spotUnder).
-function landingX(me, ledge, g, x) {
-  if (!showsAt(ledge, x, g.y + 1) || hiddenOn(me, ledge, x)) return null;
-  const at = g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx;
-  return at !== x && hiddenOn(me, ledge, at) ? null : at;
-}
-const takes = (me, ledge, x) => landingX(me, ledge, ledge.geom(), x) != null;
-export const hopStop = me => (ledge, g, x) => landsOn(me, ledge) ? landingX(me, ledge, g, x) : null;
+const takes = (me, ledge, x) => { const g = ledge.geom(); return showsAt(ledge, x, g.y + 1) && ![x, g.x1 + spotUnder(me, { ledge, g }, 'stand', x).dx].some(at => hiddenOn(me, ledge, at)); };
 export const catches = (me, ledge, x) => landsOn(me, ledge) && takes(me, ledge, x);
 // The surface under a point that a move of its own lets it down on (surfaceBelow), by the same rule. `ok(ledge)`: what else it has to be.
 export const groundFor = (me, x, y, ok = () => true) => surfaceBelow(x, y, undefined, undefined, l => ok(l) && !hiddenOn(me, l, x));
@@ -529,8 +521,8 @@ export async function jetpackTo(spot, g) {
   await wait(200, g);
 }
 
-// The first jetpack, unchanged, for comparing.
-export async function jetpackOldTo(spot, g) {
+// The first jetpack is available for comparison outside the website embed.
+export const jetpackOldTo = typeof __COMPANIONS_EMBED__ === 'undefined' ? async function (spot, g) {
   const me = g.me;
   const s = me.s, p = me.pose;
   setShape(me, 'normal', 'front');
@@ -562,7 +554,7 @@ export async function jetpackOldTo(spot, g) {
   await wait(330, g);
   fx.puff(me.x, me.y - 3 * s, s);
   Object.assign(p, { flame: 0, pack: null, eyes: 'center' });
-}
+} : jetpackTo;
 
 // ---------- coming down ----------
 export async function parachuteTo(spot, g) {
@@ -582,19 +574,15 @@ export async function parachuteTo(spot, g) {
     if (ts > (pace ? 0.25 : 0.6) || me.y >= end.y) break;      // (falling already, it opens sooner)
   }
   const opened = clockNow();
-  // A small rider can have hundreds of its own squares left to fall. Allow four
-  // seconds under the open canopy, keeping the usual glide for a planned trip.
-  const glide = () => me.fall && me.fall.from === undefined ? Math.max(19 * s, (end.y - me.y) / 4) : 19 * s;
-  let baseX = me.x, last = opened, speed = glide();
-  const hs = Math.max(12 * s, Math.abs(end.x - baseX) / Math.max(0.6, (end.y - me.y) / speed));
+  let baseX = me.x, last = opened;
+  const hs = Math.max(12 * s, Math.abs(end.x - baseX) / Math.max(0.6, (end.y - me.y) / (19 * s)));
   while (me.y < end.y - 0.5) {
     await tick(g);
     const now = clockNow(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     end = place() || end;
     me.chute = Math.min(1, (now - opened) / 240);
     if (me.chute >= 1 && p.legs === 'spread') Object.assign(p, { legs: 'stand', eyes: 'center' });
-    speed = Math.max(speed, glide());                         // a lower target after a window goes away
-    me.y = Math.min(end.y, me.y + Math.max(speed, me.chute < 1 ? 32 * s : 0) * dt);
+    me.y = Math.min(end.y, me.y + (me.chute < 1 ? 32 : 19) * s * dt);
     baseX += clamp(end.x - baseX, -hs * dt, hs * dt);
     const sway = Math.sin(now / 420) * 2.2 * s * me.chute * clamp((end.y - me.y) / 40, 0, 1);
     me.x = baseX + sway;
@@ -822,8 +810,7 @@ export async function wormholeTo(spot, g, fromLedge) {
 }
 
 export const WAYS = {
-  jetpack: jetpackTo, ...(!import.meta.companionsEmbed && { jetpackOld: jetpackOldTo }),
-  parachute: parachuteTo, hook: hookTo, wormhole: wormholeTo,
-  hop: (spot, g) => hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot)),
+  jetpack: jetpackTo, jetpackOld: jetpackOldTo, parachute: parachuteTo, hook: hookTo, wormhole: wormholeTo,
+  hop: (spot, g) => hopToSpot(spot, g),
   skywindows: async (spot, g, start) => { if (!(await skyWindowsTo(spot, g, start))) await WAYS.hop(spot, g); },   // (too close for it: a hop)
 };

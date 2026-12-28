@@ -2,7 +2,7 @@
   "id": "easter-bunny",
   "name": "Easter Bunny",
   "group": "Holidays",
-  "about": "The Easter Bunny: a soft white bunny with long ears, a pink nose that never stops twitching, a sky-blue bow and a cotton tail. It hops along, bounds off in big hops, or goes down a rabbit hole and pops up out of another, ears first. It hides painted eggs around the screen in tufts of grass, and the others on screen hunt for them; it paints eggs with a little brush (now and then a chick hatches out of one), jumps for joy, and naps curled up in its basket on straw. A pest gets an egg bowled at it, or a carrot, which it then munches.",
+  "about": "A soft white bunny with a sky-blue bow and a nose that never stops twitching. It goes down one rabbit hole and pops up out of another, ears first. It hides painted eggs around the screen, and the others hunt for them. Now and then a chick hatches out of one. It naps in its basket, on straw.",
   "body": {
     "kind": "art",
     "art": [
@@ -114,8 +114,7 @@
           ".wWRRWRRWw.",
           "..wRRrRRw..",
           "..WRWvWRw.."
-        ],
-        "head": { "cols": [3, 7], "top": 5 }
+        ]
       }
     },
     "sized": {
@@ -313,8 +312,7 @@
               ".fFRRFRRHf.",
               "..fRRrRRf..",
               "..FRHdFRf.."
-            ],
-            "head": { "cols": [3, 7], "top": 5 }
+            ]
           }
         },
         "sized": {
@@ -480,8 +478,7 @@
               ".wWRRWRRWw.",
               "..wRRrRRw..",
               "..WRWvWRw.."
-            ],
-            "head": { "cols": [3, 7], "top": 5 }
+            ]
           }
         },
         "sized": {

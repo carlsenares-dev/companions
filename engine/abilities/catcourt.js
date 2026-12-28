@@ -12,7 +12,7 @@
 // down (sitdown.js). court() is the court itself, with every run token (hers first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, rand, still, isCurrent } from '../core.js';
+import { wait, animate, rand, isCurrent } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -88,9 +88,7 @@ export async function court(gs) {
     // They come and gather round her (with none on screen, her kittens come running).
     if (guests.length) {                                       // (any without a place stay where they are)
       await Promise.allSettled(coming.filter(([o]) => here().includes(o)).map(([o, spot]) => travelTo(spot, tokenOf(o))));
-      still(g);
       await Promise.allSettled(here().map(o => payRespects(tokenOf(o), me)));
-      still(g);
     } else {
       const ground = base.geom()?.y ?? me.y;
       threeCoats().forEach((coat, k) => {
@@ -105,8 +103,8 @@ export async function court(gs) {
     // Her court round her: she purrs, eyes shut, hearts floating up over them.
     props.delete(rings); rings = null;
     p.eyes = 'closed';
+    const guestsNow = [...here(), ...kits];
     for (let k = 0; k < 4; k++) {
-      const guestsNow = [...here(), ...kits];
       const o = guestsNow[k % Math.max(1, guestsNow.length)];
       if (o) fx.heart(o.x, (o.bbox ? o.bbox.t : o.y - 8 * s) - 2 * s, s);
       motes(me, me.x, me.y - 12 * s, { n: 3, spread: 5, rise: 4, life: 900 });
@@ -116,7 +114,6 @@ export async function court(gs) {
     await wait(500, g);
     // And off they go about their business.
     await Promise.allSettled(here().filter(o => o.pose.variant === 'sit').map(o => standUp(tokenOf(o))));
-    still(g);
     if (kits.length) {
       kits.forEach(o => { o.dir = Math.sign(o.x - me.x) || 1; });
       const away = kits.map(o => o.x + o.dir * 45 * s);

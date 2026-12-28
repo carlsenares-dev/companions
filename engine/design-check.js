@@ -476,16 +476,12 @@ function shapes(value, c) {
   return object({ normal: need(same(art)), side: need(side?.art ? same(turned) : near(art)),
     ...Object.fromEntries([...all(SHAPES.front, art), ...all(SHAPES.side, turned)]), sideLie: core(near(turned)) })(value, c);
 }
-// A piece of the shared clothes a design has: as everybody has it (true), or drawn for it alone (ownPiece in outfits.js).
-const LINE = value => (typeof value === 'string' && /^[A-Za-z.]{1,64}$/.test(value) ? value : WRONG), LINES = list(LINE, 48, 1), PLACED = row(whole(-24, 24), whole(-24, 48), LINES);
-const WORN = object({ on: need(LINES), over: PLACED, behind: PLACED });
-const PIECE = either(only(true), object({ arms: LINE, legs: LINE, give: whole(0, 47), front: need(WORN), side: WORN }));
 const TOP = object({
   id: ours(value => (isKey(value) ? value : WRONG)), group: ours(name), kind: ours(name), name: need(name), about: text(1200),
   outfits: names(oneOf(['head', 'body']), 2), does: map((key, c) => NAMES.actions.includes(key) || c.can.has(key), flag, 64), bed: flag,
   fight: object({ hits: (value, c) => { const got = row(whole(1, 9), whole(1, 9))(value, c); return got !== WRONG && got[0] <= got[1] ? got : WRONG; }, tempo: number(0.5, 1.5), ultra: ours(move()), fall: ours(move()),
     god: ours(flag), godmode: ours(flag), daring: ours(number(0, 0.5)) }),
-  wardrobe: ours(map(isKey, PIECE, 16)), clothes: ours(map(isKey, name, 8)), blocks: ours(map(isKey, name, 8)), babies: ours(flag), evil: ours(object({ colors: SKIN_COLORS, eyes: object({ white: eyeTint, iris: eyeTint }) })), winter: ours(SEASON),
+  clothes: ours(map(isKey, name, 8)), blocks: ours(map(isKey, name, 8)), babies: ours(flag), evil: ours(object({ colors: SKIN_COLORS, eyes: object({ white: eyeTint, iris: eyeTint }) })), winter: ours(SEASON),
   colors: ours(object({ body: need(color), eye: need(solid) })),
   shapes,
 });
@@ -599,14 +595,16 @@ export function takePictures(figure) {
 
 // Those that fit the body, each with its pictures: [{ play, looks }]. Reading them is free (sixteen of them are never
 // much to read): only the pictures that stay in the end count as drawings of the design (cleanDesign).
-export function cleanPlays(input, pictures, body, c) {
+export function cleanPlays(input, pictures, body, c, moves) {
   if (!Array.isArray(input)) { c.note('wrong', 'plays'); return []; }
   const out = [], had = new Set(), gone = new Set(), floats = kindOf(body) === 'floats', count = { front: Object.keys(body.variants || {}).length, side: Object.keys(body.side?.variants || {}).length };
   // Of too many the first ones stay.
   if (input.length > LIMITS.plays) { c.note('limit', 'plays'); for (const value of input.slice(LIMITS.plays)) if (isObject(value)) gone.add(value.id); }
   const read = value => {
     const play = PLAY(value, c);
-    if (play === WRONG || had.has(play.id) || (play.as === 'walk' && floats) || (play.as === 'fly' && !floats)) return WRONG;
+    if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
+    if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
+      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
     const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
     if (!main) return WRONG;
     for (const [look] of play.steps) {
@@ -947,7 +945,7 @@ export function cleanDesign(input, { made = true } = {}) {
     if (most > LIMITS.squares) throw new DesignError('big', 'There is too much to draw at once');
     const shared = turn * NAMES.shared.length;
     if (shared > left) { c.within('body', () => c.note('limit', 'cycle')); delete body.cycle; } else left -= shared;
-    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c);
+    plays = c.plays = cleanPlays(Object.hasOwn(input, 'plays') ? own : [], pictures, body, c, out.moves);
     seen.push(drawn(picture, staysSeen(body, lookFor({ body })), body, c));
   }
 

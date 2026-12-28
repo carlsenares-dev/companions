@@ -33,7 +33,7 @@ const { env } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
 const { makeCompanion, drawCompanion, holdIdle, resetPose, rigOf } = await import('../engine/companion.js');
 const { lookFor, skinsFor } = await import('../engine/skins.js');
-const { OUTFITS, wardrobe } = await import('../engine/outfits.js');
+const { OUTFITS } = await import('../engine/outfits.js');
 const { ITEMS } = await import('../engine/props.js');
 const { registerDesigns, loadAbilities } = await import('../engine/abilities.js');
 const { clickBoxes } = await import('../engine/clickable.js');
@@ -95,7 +95,7 @@ function* through(me) {
   p.wrist = 0.4; yield ['and turns it', [16, 16]];
   over();
   for (const head of Object.keys(OUTFITS.head)) { me.outfit.head = head; yield [`puts on ${head}`, [16, 16]]; }              // (its outfit is changed in place)
-  for (const cloth of Object.keys(wardrobe(me.design, 'body'))) { me.outfit.body = cloth; yield [`puts on ${cloth}`, [16, 16, 400]]; }
+  for (const cloth of [...Object.keys(OUTFITS.body), ...Object.keys(me.design.clothes ?? {})]) { me.outfit.body = cloth; yield [`puts on ${cloth}`, [16, 16, 400]]; }
   over();
   for (const cap of [true, false]) { me.outfit.head = 'nightcap'; p.capDown = cap; yield [`a nightcap, ${cap}`, [16, 16]]; }
   over();

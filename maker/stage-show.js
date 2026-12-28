@@ -178,7 +178,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     }
     fit = fitStage(space, body, sizes);
     world.set(space, fit);
-    if (loop) world.offer([]);
+    if (loop && playOf(me(), loop.id)?.as !== 'travel') world.offer([]);
     draw();
     runtime.setOptions({ size: sizes.option(fit.size) });
     run();
@@ -295,11 +295,9 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       letGo(); hold(); shelves(false);
     } else {
       tellCaller('replaced');
-      // Restart after drawing the current frame. Cancelling between frames can take
-      // off the old picture before the new run has put its first one on.
-      if (isNew) { loop.picture = picture; loop.seen = false; }
+      if (isNew) { loop.picture = picture; if (loop.c) goOn(); }
     }
-    if (loop.told && loop.seen) answer(); else loop.call = call;
+    if (loop.told) answer(); else loop.call = call;            // (it goes on)
   }
   const playOf = ({ design }, id) => design.plays?.find(play => play.id === id);
   // That picture, if the animation has one with that number.
@@ -315,7 +313,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   function look() {
     const c = me();
     if (!c) return;
-    if (loop.c !== c || !loop.run || loop.picture !== undefined) { goOn(); return; }
+    if (loop.c !== c || !loop.run) { goOn(); return; }
     const on = lookOn(c, loop);
     if (on && !loop.seen) {
       loop.seen = true;
@@ -344,9 +342,19 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       await ready;
       still(g);
       mine.over = fit.over;
-      world.offer([]);                                         // (the floor is all there is then)
-      const why = await goRound(g, play, mine);
-      if (loop === mine) end(why);
+      shelves(play.as === 'travel');
+      world.offer(play.as === 'travel' ? null : []);
+      if (play.as === POINTER) {
+        const at = besideIt();
+        hear?.({ type: 'move', pointerType: 'mouse', ...at });
+        pretend(at);
+      }
+      try {
+        const why = await goRound(g, play, mine);
+        if (loop === mine) end(why);
+      } finally {
+        if (play.as === POINTER) { hear?.({ type: 'out' }); pretend(null); }
+      }
     }, { snap: false });
     const run = mine.run = c.running;
     run.then(() => { if (mine.run === run) mine.run = null; });
@@ -397,7 +405,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     const spot = c.anchor;
     if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
     const to = ACROSS.has(c.design.moves?.hop) ? aside(c, spot) : spot;
-    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
+    await hopTo(() => spotPoint(c, to), g, spotScale(c, to), true);
     arrive(c, to);
   }
   // Along the floor, to the end that is farther away.

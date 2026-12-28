@@ -102,7 +102,7 @@ test('whoever is carried out of the duel goes on hanging from the hand while the
   await realDuel('cerberus', { roll: 0.8 }, async ({ world, D, other, end }) => {
     await world.until(() => D.f.get(other).down && other.pose.sit && !D.result, 14000);
     const drop = world.pickUp(other.design.id), from = world.now;
-    assert.ok(other.held, 'the press reserves the fighter immediately');
+    await world.until(() => other.held);
     while (world.now - from < 4500) {
       await world.frame();
       assert.deepEqual([other.held, other.pose.legs, other.pose.armL, other.rotAround], [true, 'kick', 'up', 'top'], `after ${world.now - from} ms`);

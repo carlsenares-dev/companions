@@ -72,7 +72,9 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     const base = host.offsetParent;
     if (!place || !base) return;
     const at = place.getBoundingClientRect(), from = base.getBoundingClientRect(), was = [host.style.width, host.style.height].join();
-    Object.assign(host.style, { left: `${at.left - from.left - base.clientLeft + base.scrollLeft}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
+    // (From the side where reading begins, as everything else on the page: so it goes to the other side with it.)
+    const left = at.left - from.left - base.clientLeft + base.scrollLeft, start = getComputedStyle(base).direction === 'rtl' ? base.clientWidth - left - at.width : left;
+    Object.assign(host.style, { insetInlineStart: `${start}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
     if (mode === 'still' && was !== [host.style.width, host.style.height].join()) draw();
   }
   const sizes = new ResizeObserver(lay);
