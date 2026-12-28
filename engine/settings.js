@@ -154,7 +154,8 @@ export function wear(me, look) {
 // Its hat, its clothes and its parachute from now on: what was chosen, and over it what it has on for a while.
 export function dress(me) {
   const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow };
-  if (body !== me.outfit.body) me.over = null;                       // other clothes: what it had put on itself comes off
+  // (Other clothes: what it had put on itself comes off, and they are new, also if it has had the same before: dressed counts that.)
+  if (body !== me.outfit.body) Object.assign(me, { over: null, dressed: (me.dressed ?? 0) + 1 });
   if (body !== me.outfit.body || head !== me.outfit.head) me.outfit = { body, head };
   me.parachute = { color, pattern };
 }
