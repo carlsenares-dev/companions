@@ -54,6 +54,12 @@ impl<P: Default + PartialEq> Tab<P> {
         }
     }
 
+    /// It may be another page without another title: the window is asked at the next chance.
+    #[cfg_attr(not(windows), allow(dead_code))] // (a Mac's window is looked at as a whole now and then)
+    pub fn unsure(&mut self, now: Instant) {
+        self.again.get_or_insert(now);
+    }
+
     /// The page that was found is behind another one, and which one that is the window's next look finds.
     pub fn behind(&self) -> bool {
         self.behind.is_some()

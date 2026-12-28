@@ -116,6 +116,8 @@ const SLOW: Duration = Duration::from_millis(250);
 const SETTLE: Duration = Duration::from_secs(1);
 /// How long it waits before it tries again to get at UI Automation.
 const TRY_AGAIN: Duration = Duration::from_secs(3);
+/// Without another title a window is asked so long after the last time whether it still shows its page (less often on battery).
+const UNASKED: Duration = Duration::from_secs(10);
 /// How long a wake-up asks a page what lies over its lines.
 const ASKING: Duration = Duration::from_millis(40);
 /// Windows behind the foreground one that are looked into (those showing the most; two
@@ -457,8 +459,10 @@ impl Seen {
 struct Page {
     /// The page's document, found once and kept while it answers.
     doc: Option<IUIAutomationElement>,
-    /// Whether that is still the page the window shows, by the runtime id of the document that was read.
+    /// Whether that is still the page the window shows, by the runtime id of the document that was read, and when the window was asked
+    /// for its document last.
     tab: Tab<u64>,
+    asked: Option<Instant>,
     /// Which of its parts hold a great many, as its reads found out.
     sizes: page::Sizes,
     cut: Cut,
@@ -847,6 +851,10 @@ impl Looker {
         if titled.contains(&id) {
             page.tab.retitled(now);
         }
+        // The document of a page behind may go on answering as if it still showed.
+        if !rests && page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
+            page.tab.unsure(now);
+        }
         let (t0, mut calls) = (Instant::now(), 0);
         let gone = page.tab.gone(self.control.pace().factor(), now, |was| {
             if rests {
@@ -859,6 +867,9 @@ impl Looker {
                 Err(_) => Ok(false),
             }
         });
+        if calls > 0 {
+            page.asked = Some(now);
+        }
         let failed = gone.is_err();
         match gone {
             Ok(false) => page.calls = page.calls.saturating_add(calls),
@@ -1017,7 +1028,7 @@ impl Looker {
         if page.doc.is_none() {
             calls += 2;
             match self.pages.document(hwnd(w.id)) {
-                Ok(Some((doc, _))) => (page.doc, page.misses, page.find_at) = (Some(doc), 0, None),
+                Ok(Some((doc, _))) => (page.doc, page.asked, page.misses, page.find_at) = (Some(doc), Some(now), 0, None),
                 Ok(None) => {
                     // The app builds its page's tree after the first call: look again in 1, 2,
                     // 4 s... at most as rarely as the poll.

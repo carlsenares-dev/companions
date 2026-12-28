@@ -43,7 +43,7 @@ use super::controls::Web;
 use super::live::{comes_forward, kind, stroke, through_browsers, title, Shown};
 use super::page::{Pages, Read, Sizes};
 use super::uia::{el_of, pid_of, El, Program, Uia};
-use super::{page, take_stats, AppsControl, Cadence, Heard, Looker, Seen};
+use super::{page, take_stats, AppsControl, Cadence, Heard, Looker, Seen, UNASKED};
 
 // ---------- a browser that isn't there: what it answers is made up, all else is as in the app ----------
 
@@ -172,6 +172,20 @@ fn another_tab_in_front_takes_the_places_of_the_page_behind_and_its_own_come_a_m
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (4, 2)));
     assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![300], (5, 2)));
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (5, 2)), "asked once for one title");
+}
+
+#[test]
+fn a_page_that_changes_without_another_title_is_noticed_after_a_while() {
+    let (made, mut looker, snap) = browser();
+    let unasked = |looker: &mut Looker| looker.seen.get_mut(&5).unwrap().page.as_mut().unwrap().asked = Some(Instant::now() - UNASKED);
+    unasked(&mut looker);
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)), "the same page");
+    made.front.set(1);
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)), "asked a moment ago");
+    unasked(&mut looker);
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![], (3, 1)));
+    later(&mut looker, Duration::from_secs(2));
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (4, 2)));
 }
 
 #[test]
