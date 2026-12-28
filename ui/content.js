@@ -33,7 +33,7 @@ import { tr } from '../engine/i18n.js';
 import { attackStyle, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { SKINS, lookFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
 import { ACTIVITY, OWN_LEVELS, STILL } from '../engine/activity.js';
@@ -76,7 +76,8 @@ export function skinName(design, key) {
 }
 // Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
 export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);
-export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
+// (One that a person made has the name they gave it. It's among those that this design can wear.)
+export const hatName = (key, design = null) => (Object.hasOwn(OUTFITS.head, key) || !design ? tr(`hat.${key}`, OUTFITS.head[key] ?? key) : wardrobe(design, 'head')[key] ?? key);
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);

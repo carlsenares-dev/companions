@@ -230,9 +230,9 @@ test('an animation picked in the editor is in the file after "Use it", and the c
   await there('use');
   const early = await byHand(app, { does: 'press', on: 'use' });
   assert.deepEqual([early.done, early.why.startsWith('use is switched off: ')], [false, true], 'nothing is colored yet');
-  await byHand(app, { does: 'press', on: 'back' });
+  await byHand(app, { does: 'press', on: 'back' });         // (one page back: what to begin with)
 
-  for (const on of ['makeentry', 'make:companion', 'made:color', 'start:templates', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
+  for (const on of ['start:templates', 'start:shape:block', 'tab:moves', `moment:${as}`, `move:${as}:${move}`]) {
     await there(on);
     const did = await byHand(app, { does: 'press', on });
     assert.equal(did.done, true, did.why);

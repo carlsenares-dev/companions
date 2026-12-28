@@ -92,6 +92,19 @@ both('a draft remembers over whose head it is drawn, for whom it is, what it beg
   assert.equal([...w.drafts().values()].map(text => readDraft(text).source.over)[0], 'ghost');
 });
 
+both('whom the kept one is for is said besides what its draft says, and the draft has nothing of that', async w => {
+  const window = await w.open();
+  await window.made.takeIn(file(1, { for: 'ghost' })); await settle();
+  const { editor } = await begin(window, null, { hat: id(1) });
+  assert.deepEqual([editor.on, editor.for, editor.keptFor], ['ghost', 'ghost', 'ghost']);
+  window.hats.keep(EVERYONE, id(1), { ...editor.hat, for: EVERYONE, over: 'bit' }, null);
+  mock.timers.tick(5000); await settle();
+  assert.deepEqual([...w.drafts().values()].map(text => { const { source } = readDraft(text); return [source.for, source.over, 'keptFor' in source]; }), [[EVERYONE, 'bit', false]]);
+  const next = await w.restart(), again = await begin(next, null, { hat: id(1) });
+  assert.deepEqual([again.from, again.editor.on, again.editor.for, again.editor.keptFor, again.editor.isKept], ['draft', 'bit', EVERYONE, 'ghost', true]);
+  assert.equal((await begin(next, 'bit')).editor.keptFor, null, 'a new one');
+});
+
 both('discarded and deleted with its unfinished changes, a draft comes back with all it had', async w => {
   const window = await w.open(), { id: its } = await made(window, 'bit'), { editor } = await begin(window, 'bit', { hat: its });
   window.hats.keep(EVERYONE, its, { ...editor.hat, colors: { ...STRAW.colors, a: '#010203' }, over: 'ghost', mirror: true }, null);

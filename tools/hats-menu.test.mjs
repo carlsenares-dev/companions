@@ -5,6 +5,7 @@ import { settle, skinsPage } from './lib/skins-page.mjs';     // (first: it sets
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
+import { design } from './live-runtime.mjs';
 import { placeOf } from '../engine/hat-place.js';
 import { EVERYONE } from '../engine/made-file.js';
 import { bringHats, OUTFITS } from '../engine/outfits.js';
@@ -130,6 +131,18 @@ both('among everything that is theirs each hat is there once, also one whose com
   assert.equal(window.hats.get(id(1)).name, 'Sunday');
   await rows[1].does.open('here'); await settle();
   assert.deepEqual([page.editor.given.design.id, page.editor.given.for], ['bit', 'cat']);
+});
+
+both('a draft for everybody of one that was for one alone opens with that one, who is among those it is shown on', async ({ window, open }) => {
+  window.runtime.inspect.all.ziggy = { design: design('ziggy') };             // (who isn't on the screen, nor one of those that are always shown)
+  const page = await open(window), change = async () => { await page.hats.theirs()[0].rows[0].does.open('here'); await settle(); return page.editor.given; };
+  await window.made.takeIn(file(1, { for: 'ziggy' })); await settle();
+  const first = await change();
+  assert.deepEqual([first.design.id, first.for, first.keptFor], ['ziggy', 'ziggy', 'ziggy']);
+  page.editor.color({ ...first.hat, for: EVERYONE, over: 'bit' }, null);
+  await page.editor.goBack(); mock.timers.tick(5000); await settle();
+  const again = await change();
+  assert.deepEqual([again.design.id, again.for, again.keptFor, again.people().map(one => one.id)], ['bit', EVERYONE, 'ziggy', ['ziggy', 'bit', 'ghost']]);
 });
 
 both('who wears them is asked for once for all that is shown', async ({ window, open }) => {

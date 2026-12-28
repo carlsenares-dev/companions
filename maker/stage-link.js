@@ -19,7 +19,7 @@
 //                                  won't be (STAGE.md). Asked for again while it goes on, it just goes on. During a rest it waits.
 //                                  picture: the number of the one it begins with in that design, from 0, for one that somebody
 //                                  just changed. Only its first round does. Without it, or with one it hasn't got, that's 0 too
-//   stage.wear({ hat, skin })
+//   stage.wear({ hat, skin })      hat: the key of one of ours, or one that somebody makes, as in its file (engine/own-file.js)
 //   stage.blink()                  it shuts its eyes once, now, long enough to be seen
 // Where a pointer is over the frame it says by itself: a companion that plays with one takes that.
 //   stage.ground('light' | 'dark' | 'checkered')

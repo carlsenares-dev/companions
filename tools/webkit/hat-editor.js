@@ -1,17 +1,18 @@
 // Checks the editor of a hat (maker/editor/hat-editor.js) on the page of tools/check-editor.mjs. Parts:
 //   hat         from the row of hats to one on the companion's head: begun, colored, a whole color changed, on another head, kept
-//   hatSizes    every size of the window, light and dark: at first, for one companion alone, with the pencil and with a color open
+//   hatSizes    every size of the window, light and dark: at first, for one companion alone, with the pencil and with a color open; on one with a
+//               name as long as it can be, too
 //   hatClose    opened and closed, nothing is left
 // kit: what editor.js has for all of them (see its open()).
 import { hatOf } from '/engine/own-file.js';
 import { SIZES, look } from './look.js';
 
-const ID = 'my-000000000001', RED = '#e5484d';
+const ID = 'my-000000000001', RED = '#e5484d', LONG = 'Maximiliankonstantinopel';   // LONG: 24 letters, and no space
 
 export function hatParts({ at: tellAt, open: openAny, check, until, frame, pause, place }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
-  async function open(id, { others = ['clawd', 'chrome', 'ghost', 'cat', 'robot'], ...more } = {}) {
-    const design = await load(id), them = await Promise.all(others.map(load)), told = [], me = Object.assign(openAny({ create: createHatEditor, design, id: ID, people: () => [design, ...them],
+  async function open(id, { others = ['clawd', 'chrome', 'ghost', 'cat', 'robot'], called = null, ...more } = {}) {
+    const its = await load(id), design = { ...its, name: called ?? its.name }, them = await Promise.all(others.map(load)), told = [], me = Object.assign(openAny({ create: createHatEditor, design, id: ID, people: () => [design, ...them],
       onChange: async (hat, name, why) => { told.push({ hat, name, why }); }, ...more }), { told });
     // Who is in the preview, as it is there (see-cast.js).
     function companion() {
@@ -58,17 +59,18 @@ export function hatParts({ at: tellAt, open: openAny, check, until, frame, pause
       for (const [theme, dir] of [['light', 'ltr'], ['dark', 'rtl']]) for (const size of SIZES) {
         wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const named = `${size.join('x')} ${theme}`, seeing = (me, when) => bad.push(...look(me, { size, name: `${when} | ${named}`, row: '.ed-starts, .ed-on-others' }));
-        for (const id of ['bit', 'baby-dragon']) {
+        for (const [id, called, who = called ?? id] of [['bit'], ['baby-dragon'], ['bit', LONG]]) {
           let me = null;
-          tellAt(`hatSizes, ${named} ${dir}, ${id}`);
+          tellAt(`hatSizes, ${named} ${dir}, ${who}`);
           try {
-            me = await open(id, { size }); await frame(); await frame(); await frame(); seeing(me, `${id}, at first`);
-            await me.click('[data-focus="start:wizard"]'); await frame(); await frame(); seeing(me, `${id}, a hat`);
-            await me.click('[data-focus="all"]'); await frame(); await frame(); seeing(me, `${id}, for one alone`);
+            me = await open(id, { size, called }); await frame(); await frame(); await frame(); seeing(me, `${who}, at first`);
+            await me.click('[data-focus="start:wizard"]'); await frame(); await frame(); seeing(me, `${who}, a hat`);
+            await me.click('[data-focus="all"]'); await frame(); await frame(); seeing(me, `${who}, for one alone`);
+            if (called && !me.one('.ed-only').title.includes(called)) bad.push(`${who}: the words don’t say all of it in their title | ${named}`);
             await me.click('[data-focus="all"]'); await frame();
-            await me.click('[data-focus="tool:pencil"]'); await frame(); seeing(me, `${id}, the pencil`);
-            await me.click('.ed-hue'); await frame(); seeing(me, `${id}, a color`);
-          } catch (e) { bad.push(`${id}: ${e.message} | ${named}`); } finally { me?.close(); }
+            await me.click('[data-focus="tool:pencil"]'); await frame(); seeing(me, `${who}, the pencil`);
+            await me.click('.ed-hue'); await frame(); seeing(me, `${who}, a color`);
+          } catch (e) { bad.push(`${who}: ${e.message} | ${named}`); } finally { me?.close(); }
         }
       }
       wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';

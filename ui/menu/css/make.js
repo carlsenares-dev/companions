@@ -5,7 +5,8 @@ export default `
 /* (84px for the picture, just over a sixth so there are at most five) */
 & .five { grid-template-columns: repeat(auto-fill, minmax(max(84px, 17%), 1fr)); gap: var(--space-3); }
 & .three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
-& .making > .three:first-child { margin-top: 0; }
+& .four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
+& .making > :is(.three, .four):first-child { margin-top: 0; }
 & .whole { align-items: stretch; min-height: 122px; text-align: center; }
 & .whole > .sign, & .whole > .tile-pick, & .gone > .sign { color: var(--plate-ink); }
 & .whole > .name { flex: 1; display: flex; flex-direction: column; align-items: center; padding: var(--space-2) var(--space-1); line-height: 1.25; }
@@ -101,7 +102,8 @@ export default `
 @container menu (width < 560px) {
   & .star { flex-wrap: wrap; }
   & .troop .pic + .pic { margin-inline-start: -52px !important; }
-  & .three { gap: var(--space-2); }
+  & :is(.three, .four) { gap: var(--space-2); }
+  & .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container menu (height < 620px) {
   & .big > .sign { padding-top: var(--space-2); }

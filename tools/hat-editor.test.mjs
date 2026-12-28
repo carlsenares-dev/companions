@@ -68,6 +68,17 @@ test('for everyone and back it is for the one it was for, whoever it was shown o
   assert.deepEqual([hat().for, hat().over, words(page)], ['cat', 'cat', `Only for ${cat.name}`]);
 });
 
+test('a draft for everybody of one that was for one alone goes back to that one, and of one for everybody to the one under it', async t => {
+  for (const [keptFor, one] of [['cat', cat], ['everyone', bit]]) {
+    const { page, at, hat, editor } = open(t, { hat: { ...STRAW, over: 'bit' }, for: 'everyone', keptFor, isKept: true });
+    assert.equal(words(page), '');
+    click(at('all'));
+    assert.deepEqual([hat().for, hat().over, words(page)], [one.id, one.id, `Only for ${one.name}`]);
+    assert.equal(page.find('.ed-only').getAttribute('title'), words(page), 'all of it, also where there is no room for a long name');
+    editor.destroy();
+  }
+});
+
 test('a new one is for whoever it is drawn over, by name, and one whose companion isn’t here stays that one’s', async t => {
   const { page, at, hat, editor } = open(t);
   click(at('start:cap'));

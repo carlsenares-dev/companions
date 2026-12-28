@@ -5,7 +5,7 @@ import { designs } from './lib/live.mjs';                     // (first: it brin
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { bringHats, drawOutfit, hatAside, hatHeight, hatHere, OUTFITS, showHat, wardrobe } from '../engine/outfits.js';
-import { headUnder, placeOf, squaresOf } from '../engine/hat-place.js';
+import { headUnder, placeOf, squaresOf, topOf } from '../engine/hat-place.js';
 import { buildCompanion } from '../engine/rig.js';
 
 const id = n => `my-${String(n).padStart(12, '0')}`, STRAW = id(1), OWN = id(2);
@@ -71,6 +71,15 @@ test('one drawn far to the side goes towards a narrow head, one that covers the 
   const far = hat(STRAW, { rows: ['aaa.....................'] }), wide = hat(OWN, { rows: ['aaaaaaaaaaaaaaaaaaaaaaaa'] });
   assert.ok(placeOf(far)(designs.clippy, 'front') > 0);
   assert.equal(placeOf(wide)(designs.clippy, 'front'), 0);
+});
+
+test('one whose lowest row is only at a side rests on the head, however far the rest of it reaches', () => {
+  const small = hat(STRAW, { rows: ['......aa', 'aaaaaaaa'] });
+  for (const who of ['ziggy', 'bit', 'clawd', 'cat']) for (const view of ['front', 'side']) {
+    const top = topOf(designs[who], 8, view), by = placeOf(small)(designs[who], view);
+    assert.equal([6, 7].filter(c => top.has(c + by)).length, 2, `${who} ${view}: moved by ${by}, over ${[...top]}`);
+  }
+  assert.ok(placeOf(small)(designs.ziggy, 'side') < 0);
 });
 
 test('a hat for a picture only is in no wardrobe and leaves the others alone', () => {
