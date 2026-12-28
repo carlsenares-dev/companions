@@ -203,12 +203,14 @@ fn without_another_title_a_page_keeps_its_places_while_nobody_can_say_what_the_w
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)));
     // After another title that counts.
     assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![], (3, 1)));
-    // While the window is left alone nobody is asked.
+    // While the window is left alone nobody is asked, but at once after that.
     let (made, mut looker, snap) = browser();
     assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![400], (2, 1)));
     seen(&mut looker, true);
     std::thread::sleep(Duration::from_millis(850));
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)));
+    looker.seen.get_mut(&5).unwrap().rest_until = None;
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (3, 1)));
 }
 
 #[test]

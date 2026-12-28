@@ -73,9 +73,12 @@ test('the pointer or the keyboard on one tries it on and saves nothing; leaving 
 });
 
 test('a parachute is there only for one that uses it; a color that is tried on is seen in the air', () => {
-  const id = IDS.find(id => keys(begin(id).tree(), 'chute').length), without = IDS.find(id => !keys(begin(id).tree(), 'chute').length), it = begin(id);
-  assert.ok(id && without, 'there are both');
-  assert.equal(by(begin(without).tree(), 'show:parachute'), null);
+  // (One that a person made, without a way to travel of its own: ours go by their own ways only.)
+  const id = 'my-robin0000001', { travel, ...moves } = design('bit').moves;
+  applySettings(all[id] = makeCompanion({ ...design('bit'), id, moves }, 4), {});
+  const it = begin(id);
+  assert.ok(travel.length && keys(it.tree(), 'chute').length, 'it has one');
+  for (const id of IDS) assert.deepEqual([keys(begin(id).tree(), 'chute'), by(begin(id).tree(), 'show:parachute')], [[], null], id);
   applySettings(all[id], { does: { parachute: false } });
   try { assert.deepEqual(keys(it.tree(), 'chute'), [], 'switched off, there is nothing to choose for it'); } finally { applySettings(all[id], {}); }
   by(it.tree(), 'chute:gold').props.onpointerenter({ currentTarget: target });

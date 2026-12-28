@@ -231,7 +231,7 @@ test('one that comes only for a Show me shows it to the end and leaves again, fo
 });
 
 test('another Show me goes on to its own end, whatever becomes of the animations meanwhile', () => forSeeds(async (seed, what) => {
-  for (const key of ['dance.sway', 'chair', 'jetpack', 'near', 'nap', 'pests:glitch', 'think']) await stand(['terminal'], async (live, me) => {
+  for (const key of ['dance.sway', 'chair', 'lettertrain', 'near', 'nap', 'pests:glitch', 'think']) await stand(['terminal'], async (live, me) => {
     const storm = changes(live, 'terminal', seed), random = randomFrom(seedOf(`${key} ${seed}`)), it = live.begin('terminal', 'idle', { key });
     await live.step(2);
     const { gen } = me;

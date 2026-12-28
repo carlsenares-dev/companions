@@ -345,7 +345,8 @@
                 ".fFFFFFFFFf."
               ]
             }
-          }
+          },
+          "head": { "cols": [3, 10], "top": 1 }
         },
         "legs": {
           "art": [
@@ -379,7 +380,8 @@
               ".fFFFFFFFFf."
             ]
           }
-        }
+        },
+        "head": { "cols": [2, 9], "top": 1 }
       }
     },
     "dedmoroz": {

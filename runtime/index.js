@@ -639,6 +639,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!others.length || unseen(me) || !others.every(o => joins(o, me))) return false;
       return recruit(me, others, script, alone);
     };
+    // With more than one friend: one of them has done its part and goes back to its own life, the others go on without it.
+    acts.hooks.partOver = me => { if (inGroup(me)) goOn(me); };
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
@@ -1717,7 +1719,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'joins', 'intoSight', 'paintCame']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

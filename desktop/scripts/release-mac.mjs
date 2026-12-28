@@ -199,14 +199,15 @@ function mounted(image, how, what, { run, wait }) {
   // The whole disk: a try that came too early can have taken out its volume and nothing more, or all of it after all.
   const [disk] = entities.map((entity) => entity['dev-entry']).filter(Boolean).sort((a, b) => a.length - b.length);
   const isIn = () => told(run('hdiutil', ['info', '-plist'])).images.some((one) => one['system-entities'].some((entity) => entity['dev-entry'] === disk));
-  let tried = false;
   try {
     return what(folder);
   } finally {
     again(() => {
-      if (tried && !isIn()) return;
-      tried = true;
-      run('hdiutil', ['detach', disk]);
+      try {
+        run('hdiutil', ['detach', disk]);
+      } catch (e) {
+        if (isIn()) throw e;
+      }
     }, wait);
   }
 }

@@ -326,7 +326,8 @@ if (there) picture.hidden = true;                     // it has just been drawn 
 
 `showMe(id, way, { place })` has one go to such a point by one of its ways to travel: `'jetpack'`, `'hook'`, `'wormhole'`,
 `'skywindows'`, `'parachute'` (only down) or one of its own. `true` once it is there, `false` when it can't stand there or
-the place went away, or something lay over it and it came down beside the point. Every companion has the general ones, those of your own too, unless its design leaves one out.
+the place went away, or something lay over it and it came down beside the point. The general ones are for companions without a
+way of their own, and for those you add yourself (unless the design leaves one out); in `shows(id)` its ways have `way: true`.
 
 With `'far'` it goes there by whichever of its ways it would take by itself, which every companion can: up, down or along (then it
 walks). Picked up or sent away on the way it hasn't arrived: `false`, at once. Sent away before it has set out, it stays away.

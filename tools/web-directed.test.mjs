@@ -136,7 +136,7 @@ test('where it can\'t stand it isn\'t put anywhere, and what the page got wrong 
   const { x } = me('bit');
   assert.equal((await settled(put('bit', { on: box, x: 250 }))).value, false, 'it is there already');
   assert.equal(me('bit').x, x);
-  await settled(goTo(page, 'clawd', 'jetpack', { place: { on: box, x: 250 } }));
+  await settled(goTo(page, 'clawd', 'todosteps', { place: { on: box, x: 250 } }));
   assert.equal((await settled(putAt(page, 'bit', { on: box, x: 250 }, () => true))).value, false);
 });
 
@@ -297,7 +297,7 @@ test('a way it doesn\'t have, a place it can\'t stand at and one a parachute wou
   assert.deepEqual(await settled(putAt(page, 'clawd', { on: box, x: 150 }, () => true)), { value: true });
   assert.deepEqual(await settled(goTo(page, 'clawd', 'parachute', { place: { on: other, x: 150 } })), { value: false });
   // One whose place goes away on the way hasn't arrived.
-  const seen = watch(goTo(page, 'clawd', 'jetpack', { place: { on: other, x: 150 } }));
+  const seen = watch(goTo(page, 'clawd', 'todosteps', { place: { on: other, x: 150 } }));
   await live.until(() => me('clawd').moving && me('clawd').y < 380);
   live.screen.surfaces = [BOX];
   await live.until(() => 'value' in seen);

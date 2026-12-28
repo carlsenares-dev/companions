@@ -114,7 +114,8 @@
           ".wWRRWRRWw.",
           "..wRRrRRw..",
           "..WRWvWRw.."
-        ]
+        ],
+        "head": { "cols": [3, 7], "top": 5 }
       }
     },
     "sized": {
@@ -312,7 +313,8 @@
               ".fFRRFRRHf.",
               "..fRRrRRf..",
               "..FRHdFRf.."
-            ]
+            ],
+            "head": { "cols": [3, 7], "top": 5 }
           }
         },
         "sized": {
@@ -478,7 +480,8 @@
               ".wWRRWRRWw.",
               "..wRRrRRw..",
               "..WRWvWRw.."
-            ]
+            ],
+            "head": { "cols": [3, 7], "top": 5 }
           }
         },
         "sized": {

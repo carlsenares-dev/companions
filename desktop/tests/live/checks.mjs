@@ -1524,7 +1524,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
   });
 
-  // ---------- Show me for every general way to travel ----------
+  // ---------- Show me for every way to travel they have ----------
   await run('travel', PLAYERS, both, async () => {
     // (Everyone on the floor first, so nobody is in the other's way up on the window.) `room`: there is
     // certainly room for every way, so the app has no reason to decline.

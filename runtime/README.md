@@ -573,6 +573,8 @@ moment: picked up, clicked, asked for a Show me, taken off the screen, their win
   only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
   all of them, like the sheep lining up). One that's taken off the screen ends it for all.
 - With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
+- A friend that has done its part needn't stand there until the others have: `hooks.partOver(friend)` gives it back to
+  its own life, and the others go on (a guest that had its slice of cake). `tools/playercake.test.mjs` checks that.
 - Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
 
 Replacing a run wakes its frame waits even during Pause. The next run waits for cleanup, with a

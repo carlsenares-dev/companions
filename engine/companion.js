@@ -179,10 +179,16 @@ export const spotScale = (me, spot) => Math.min(scaleOf(me), spot.ledge.geom()?.
 const rowsOf = (me, own) => me.shapes.normal.bh + me.shapes.normal.leg + hatAbove(me, own);
 export const heightOf = (me, s = me.s) => Math.max(rowsOf(me) + 2, drawnReach(me).up) * s;   // (steam or a string may rise higher than its body)
 // `own`: the hat it wears by itself, not one it has on for a while (the nightcap of a nap, a dance's top hat: restoreHead).
+// The hat sits where its drawing marks the head: that of the skin it wears, and it turns, so from the side as well, whichever is higher.
+// (`own` is how it stands there: from the front.)
 export function hatAbove(me, own = false) {
   const worn = own && 'restoreHead' in me ? me.restoreHead : me.outfit.head, chosen = worn !== 'none', head = chosen ? worn : me.look.wear?.head;
-  const { cols: [L0, R0], top = 0 } = me.design.body.head || { cols: [0, 0] }, capDown = !own && me.pose.capDown;
-  const hat = head ? Math.max(0, hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes: me.design.body.eyes?.at }, { capDown })) : 0;
+  const { body } = me.look.design || me.design, capDown = !own && me.pose.capDown, { normal, side } = me.shapes;
+  const above = (view, eyes, { bh, leg }) => {
+    const { cols: [L0, R0], top = 0 } = (body.hat && view.hat?.head) || view.head || { cols: [0, 0] };
+    return hatHeight(head, capDown) - hatRow(head, { L0, R0, top, eyes }, { capDown }) + bh + leg - normal.bh - normal.leg;
+  };
+  const hat = head ? Math.max(0, above(body, body.eyes?.at, normal), !own && body.side ? above(body.side, body.side.eyes, side) : 0) : 0;
   const { high = 0, hatted } = clothesOf(me) || {};                    // (clothes that reach past its head: a helmet)
   return !chosen ? Math.max(hat, high) : hatted === undefined ? hat : Math.max(hatted + hat, high);
 }

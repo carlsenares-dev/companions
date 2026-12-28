@@ -441,15 +441,15 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.until(`bridge.calls.findLast(c => c.args?.entry?.kind === 'where').args.entry.companions[0].y === 350`);
     line = await last();
     assert.equal(notOn(companionIn(line, 'bit'), 'win:1f'), null);
-    // To the floor and up again with the jetpack: the lines show the trip.
+    // To the floor and up again its own way: the lines show the trip.
     await p.send({ type: 'go', id: 'bit', to: 'floor' });
     await rests(null);
     const from = (await log('where')).length;
-    await p.send({ type: 'showMe', ticket: 3, id: 'bit', key: 'jetpack', elsewhere: [] });
+    await p.send({ type: 'showMe', ticket: 3, id: 'bit', key: 'scatter', elsewhere: [] });
     await p.until(`bridge.calls.some(c => c.command === 'shown' && c.args.ticket === 3)`, TRIP);
     // (The app itself logs the question and, with its number, the page's answer.)
     const answer = await p.evaluate(`bridge.calls.find(c => c.command === 'shown').args`);
-    const result = showMeResult([{ kind: 'show_me', ticket: 3, id: 'bit', key: 'jetpack' }, ...(await log('where')).slice(from - 1), { kind: 'shown', ...answer }], 'bit', 'jetpack');
+    const result = showMeResult([{ kind: 'show_me', ticket: 3, id: 'bit', key: 'scatter' }, ...(await log('where')).slice(from - 1), { kind: 'shown', ...answer }], 'bit', 'scatter');
     assert.equal(notShown(result, { rise: 15 }), null);
     assert.ok(result.rise > 350, `${result.rise} px up`);
     await p.clean();

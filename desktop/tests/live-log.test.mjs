@@ -9,7 +9,7 @@ import { programOf, startApp } from './live/app.mjs';
 import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
 import { allDesigns, castOf, CORNERS, madeIn, RIBBONS, writeSkin } from './live/cast.mjs';
-import { ACTIONS, airborne, possible } from '../../engine/catalog.js';
+import { ACTIONS, airborne, ownTravel, possible } from '../../engine/catalog.js';
 import { readMade, writeMade } from '../../engine/made-file.js';
 import { applyPlan } from '../../engine/plans.js';
 import { openSkin } from '../../maker/skin/index.js';
@@ -329,8 +329,10 @@ test('of one a person made it says when the drawing fingerprint changes', () => 
 test('the cast shows every general way to travel anyone has, with as few as it takes', () => {
   const designs = allDesigns(), { players, ways, four } = castOf(designs);
   const anyone = new Set(ACTIONS.filter(a => a.general && designs.some(d => !airborne(d) && possible(d, a.id))).map(a => a.id));
-  assert.deepEqual(new Set(ways.map(w => w.key)), anyone);
-  assert.ok(anyone.size >= 3);
+  const own = new Set(designs.flatMap(ownTravel)), { travel } = designs.find(d => d.id === 'bit').moves;
+  assert.deepEqual(new Set(ways.map(w => w.key).filter(key => !own.has(key))), anyone);
+  for (const key of travel) assert.ok(ways.some(w => w.id === 'bit' && w.key === key), key);
+  assert.ok(new Set(ways.map(w => w.id)).size >= 2, 'more than one of them travels');
   assert.equal(players[0], 'bit');
   assert.ok(players.length >= 2 && four.length === 4 && players.every(id => four.includes(id)));
   // Without a whole group of companions (here the largest one without Bit) the test goes on with who is there.

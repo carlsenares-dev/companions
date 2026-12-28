@@ -36,7 +36,7 @@
     "eyes": { "style": "bead", "at": [[3, 3], [7, 3]], "color": "#4B4B4B", "iris": "#4B4B4B", "closed": { "W": "L" } },
     "arms": { "style": "block", "row": 7, "at": 1, "width": 2, "length": 4, "art": ["g.", "g.", "gg", "gg"], "sideArt": ["gg", "gg", "gg", "g."] },
     "legs": { "style": "block", "cols": [2, 7], "width": 3, "length": 1, "color": "#F49000", "foot": "#F49000" },
-    "head": { "cols": [1, 10], "top": 0 },
+    "head": { "cols": [1, 10], "top": 1 },
     "clothesRow": 8,
     "side": {
       "art": [

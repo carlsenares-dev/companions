@@ -639,6 +639,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       };
       say({ kind: 'show_me', ticket, id, key });
       if (!c) return at(100, () => over(false));
+      if (is('one gets stuck') && c === cast[0] && time - t0 > HOUR) return at(100, () => over(false, 'room'));
       // A thing of its own that it does where it is.
       if (c.moves && key !== 'far') {
         if (!c.moves.idle.includes(key) || is('nothing plays')) return at(100, () => over(false, 'unknown'));
