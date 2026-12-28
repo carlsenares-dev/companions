@@ -54,11 +54,13 @@ const MEETINGS = {
   landahoy: ['docker', 'clawd', (m, g, o) => m.voyage([g, o])],
   littlehelpers: ['clawd', 'bit', (m, g, o) => m.sentOut([g, o])],
   ninthbit: ['byte', 'bit', (m, g, o) => m.ninthBit(g, o)],
+  owlfall: ['athena', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {})],
   paperslip: ['jiangshi', 'sticky-note', (m, g, o) => m.calm([g, o])],
   payload: ['packet', 'bit', (m, g, o) => m.carry(g, o)],
   pegasusride: ['pegasus', 'bit', (m, g, o) => m.ride(g, o)],
   reminder: ['clawd', 'sticky-note', (m, g, o) => m.remind(o, g)],
   rounds: ['krampus', 'bit', (m, g, o) => m.carryOff(g, o)],
+  ultracode: ['clawd', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
 };
 
 test('the list is complete: every ability that says it has somebody', () => {
@@ -66,6 +68,8 @@ test('the list is complete: every ability that says it has somebody', () => {
   assert.deepEqual(those.map(file => file.replace('.js', '')).sort(), Object.keys(MEETINGS).sort());
 });
 
+// (What is painted past the edges of the screen, which that window covers all of, nobody sees.)
+const on = ({ l, t, r, b }) => l < OVER.r && r > OVER.l && t < OVER.b && b > OVER.t;
 // Plays the meeting, and looks at whom it takes along in every frame in which it does. The window over all of the screen is opened once that
 // one is off the ground, which the other one is still on. `sparks`: some fly in it, and these aren't cut.
 // `down`: it is set down while no edge but the floor's shows, and so on the floor.
@@ -85,7 +89,7 @@ const taken = ([who, whom, meeting, { covered = false, sparks = false, down = fa
     assert.ok(me.behind.includes('over') && unseen(me), `frame ${i}`);
     assert.deepEqual(live.regions(), [], `frame ${i}`);
     if (sparks && fx.count()) continue;
-    assert.equal(live.canvas.ctx.marks.length, 0, `frame ${i}`);
+    assert.equal(live.canvas.ctx.marks.filter(on).length, 0, `frame ${i}`);
     empty++;
   }
   assert.ok(over && empty > 8, `${after} frames behind the window, nothing to see in ${empty}`);

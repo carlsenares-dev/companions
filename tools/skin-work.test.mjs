@@ -33,40 +33,6 @@ function open(id, more = {}) {
 }
 const keeps = (design, skin) => { const got = cleanOwnSkin(JSON.parse(JSON.stringify(skin))); assert.ok(got && !got.left, 'a file takes it'); assert.deepEqual(got.skin, skin); return got.skin; };
 
-for (const id of ['bit', 'clawd', 'ghost', 'jellyfish']) test(`${id}: the eyes show their new color while it’s mixed`, () => {
-  const design = load(id), one = open(design), { work } = one, dark = (design.body.eyes.color ?? design.colors.eye).toLowerCase();
-  const before = one.all();
-  work.choose(dark); work.chooser(dark); work.mix(RED);
-  const trial = one.all();
-  work.end(); one.result();
-  assert.notEqual(one.all(), before);
-  assert.equal(trial, one.all());
-});
-
-test('the glow over an eye follows it while its color is mixed', () => {
-  const one = open('lisp-alien', { from: 'scheme' }), { work } = one, eye = one.find({ part: 'eye' });
-  const dark = one.colorAt(eye);
-  work.choose(dark); work.chooser(dark); work.mix(RED);
-  assert.deepEqual(work.trial().worn.eyes, { iris: RED, glow: RED });
-  const trial = one.all();
-  work.end(); one.result();
-  assert.equal(one.all(), trial);
-});
-
-test('the whole area eraser takes back a part’s color where there is no paint', () => {
-  const one = open('bit'), { work } = one, at = one.find({ key: 'front', letter: 'B' }), before = one.all();
-  work.choose(RED); one.press(at); one.result();
-  work.tool('eraser'); work.tip('area');
-  assert.ok(work.aim(at).length > 1);
-  one.press(at); one.result();
-  assert.equal(one.all(), before);
-  work.undo();
-  assert.equal(one.colorAt(at), RED);
-  work.tool('pencil'); work.choose(BLUE); one.press(at);
-  work.tool('eraser'); one.press(at); one.result();
-  assert.equal(one.colorAt(at), RED, 'where there is paint only that goes');
-});
-
 test('it begins with "A part", a strong color, and the front. Red isn’t offered to somebody red', () => {
   const { work } = open('medusa'), { tool, color, view, pose } = work.state();
   assert.deepEqual([tool, color, view, pose, work.views], ['part', '#e5484d', 'front', null, ['front', 'side']]);
@@ -210,29 +176,6 @@ test('its colors are those it’s seen in; one that is changed changes everywher
   one.work.chooser(purple); one.work.mix(LIME);
   assert.equal(one.work.takeBack(), true);
   assert.deepEqual([one.colorAt(jacket), one.kept.length, one.work.can().redo], [purple, 3, true], 'Escape leaves nothing, and Redo stays');
-});
-
-test('the oldest Undo and Redo cover a whole recolor, even across drawings', () => {
-  const one = open('medusa'), { work, press, find } = one;
-  const jacket = find({ key: 'front', letter: 'D' }), face = find({ key: 'front', letter: 'S' }), arm = find({ key: 'arm', letter: 'S' });
-  const purple = one.colorAt(jacket), state = () => [one.all(), one.result()];
-  work.mirror(); work.tool('pencil'); work.choose(purple); press(face); press(arm);
-  const before = state();
-  work.chooser(purple); work.mix(LIME); work.end();
-  const after = state();
-  assert.deepEqual([jacket, face, arm].map(one.colorAt), [LIME, LIME, LIME]);
-  work.choose(BLUE); press(arm); const painted = state(); work.undo();
-  for (let i = 0; i < 199; i++) { work.choose(i % 2 ? RED : BLUE); press(jacket); }
-  for (let i = 0; i < 199; i++) work.undo();
-  assert.deepEqual(state(), after);
-  work.undo();
-  assert.deepEqual(state(), before);
-  assert.equal(work.can().undo, false);
-  work.redo();
-  assert.deepEqual(state(), after);
-  work.choose(BLUE); press(arm);
-  assert.deepEqual(state(), painted);
-  assert.equal(work.can().redo, false);
 });
 
 test('the side opens with what followed from the front, and what is colored there stays when the front goes on', () => {

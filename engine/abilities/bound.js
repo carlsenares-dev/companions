@@ -17,6 +17,8 @@ const STEP = 15, LOW = 5;       // a bound of the run-up: how far and how high, 
 
 export default {
   label: 'Deer run',
+  // (It leaps out of the way of a big attack, or comes down: getaway.js.)
+  leaves(me, x, y, lands) { leaves(me, x, y - me.s, lands ? 5 : 12); motes(me, x, y - 5 * me.s, moonOf(me), { n: lands ? 4 : 9, spread: 5 }); },
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);
