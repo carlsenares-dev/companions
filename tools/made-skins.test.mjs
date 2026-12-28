@@ -32,7 +32,7 @@ const FIVE = ['bit', 'clawd', 'dachshund', 'jellyfish', 'lamp'].map(name => [nam
 const bit = FIVE[0][1];
 
 const withSkins = (source, ...skins) => skins.reduce((now, skin) => { const next = addSkin(now, skin); assert.notEqual(next, now, 'it takes that skin'); return next; }, source);
-const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source, built: true });
+const fileOf = (source, { id = ID, name = 'Pebble' } = {}) => writeMade({ design: { id, ...build(source, { name }).design }, source });
 const draftOf = (source, more) => writeDraft({ name: 'Pebble', source, ...more });
 const readAgain = text => JSON.parse(text), opened = text => readMade(text, { source: true });
 // A file whose source is changed as text, by somebody who knows nothing about it.
