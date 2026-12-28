@@ -9,7 +9,7 @@ import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { filled, asDrawn } from './percent.js';
+import { filled } from './percent.js';
 
 const G = '#7DB865', D = '#4F8A45', STEM = '#5E9A4C', CAP = '#D9534A', DOT = '#FFF3E4', FOOT = '#D9BF9B', PETAL = '#FFFFFF', HEART = '#F6C445';
 // What grows on it: when (0..1 of its wait) and where, [column, row] from its own first column and the top of
@@ -38,7 +38,7 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    filled(g, () => q);
+    const endDrawing = filled(g, () => q);
     const x = me.x;
     let grown = null;
     try {
@@ -76,8 +76,9 @@ export default {
       me.moving = true;
       await animate(520, g, t => { me.x = x + Math.round(Math.sin(t * Math.PI * 7) * (1 - t) * 1.5) * s; });
     } finally {
+      endDrawing();
       if (grown) props.delete(grown);
-      if (isCurrent(g)) { me.moving = false; me.x = x; Object.assign(p, { eyes: 'center', variant: null, legs: 'stand' }); asDrawn(me); setShape(me, 'normal', 'front'); }
+      if (isCurrent(g)) { me.moving = false; me.x = x; Object.assign(p, { eyes: 'center', variant: null, legs: 'stand' }); setShape(me, 'normal', 'front'); }
     }
   },
 };

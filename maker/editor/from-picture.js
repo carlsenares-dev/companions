@@ -70,14 +70,14 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     if (gone || mine !== opening) return;
     opens = null;
     if (refused) { fail(refused.code); return; }
-    if (skin) { asks = { file, picture }; show('picture:asPicture'); say(t('picture.skin')); return; }
+    if (skin) { asks = { file, picture }; show(); say(t('picture.skin')); focusOn('picture:asPicture'); return; }
     begin(file, picture);
   }
   function fail(code) { opens = null; why = code; show(); say(whyWords()); }
   function begin(file, picture) {
     asks = null; why = null; parts = null;
     its = { picture, name: nameFromFile(file.name), part: null, size: SIZES.usual, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
-    listen(); show('picture:go'); ask();
+    listen(); show(); ask(); focusOn('picture:go');
   }
   function listen() {
     reader?.close();
@@ -117,20 +117,20 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   }
 
   // ---------- what is on the page ----------
-  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus(); return; } } }
+  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus({ preventScroll: true }); return; } } }
   const button = (key, text, press, cls = 'btn') => h('button', { type: 'button', class: cls, 'data-focus': key, onclick: press }, text);
   const unusedWords = () => (unused.length ? [t('picture.onlyOne', { names: [...unused.slice(0, NAMED), ...unused.length > NAMED ? ['…'] : []].join(', ') })] : []);
   const whyWords = () => [...why ? [t(`picture.no.${why}`)] : [], ...unusedWords()].join(' ');
   const whyNot = () => { const words = whyWords(); return words ? h('p', { class: 'ed-why' }, words) : null; };
   // One of three: the place for a picture, the question whether it's a skin, the picture with its drawing.
-  function show(next) {
+  function show() {
     const on = place.getRootNode().activeElement, key = place.contains(on) ? on.dataset.focus : null;
     if (asks) { parts = null; place.replaceChildren(skin()); } else if (its) { if (!parts) { parts = work(); place.replaceChildren(parts.element); } parts.note(); parts.update(); } else { parts = null; place.replaceChildren(empty()); }
     title(t(asks || !its ? 'picture.which' : 'picture.becomes'));
-    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(next ?? key, 'picture:choose', 'picture:go');
+    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(key, 'picture:choose', 'picture:go');
   }
   const empty = () => h('div', { class: 'drop' }, icon('picture', 'drop-ic'), whyNot(),
-    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose),
+    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose, 'btn primary'),
     h('p', {}, t('picture.orDrop', { keys: PASTE })), h('p', { class: 'hint' }, t('picture.kinds'), ' ', t('picture.stays')));
   function skin() {
     const { file, picture } = asks;
@@ -150,7 +150,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
       return { mark, element: h('label', { class: 'ed-slide' }, h('span', {}, text), input, number) };
     };
     const size = slider('size', SIZES, t('picture.size'), n => t('picture.squares', { n })), colors = slider('colors', COLORS, t('picture.colors'), n => String(n)), sliders = h('div', { class: 'ed-slides' }, size.element, colors.element), ground = h('div', { class: 'ed-behind' });
-    const next = button('picture:go', t('picture.goOn'), go);
+    const next = button('picture:go', t('picture.goOn'), go, 'btn primary');
     const element = h('div', { class: 'ed-picture-work' },
       h('h2', {}, t('picture.its')), h('div', { class: 'ed-view' }, crop.element), h('div', { class: 'ed-beneath' }, how, whole),
       h('h2', {}, t('picture.drawn'), busy), h('div', { class: 'ed-view' }, drawn, no), h('div', { class: 'ed-beneath' }, about, sliders, ground),

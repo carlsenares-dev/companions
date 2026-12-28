@@ -39,19 +39,27 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     const { log } = running();
     const { from, entry } = await ask('the settings window opens', { do: 'openSettings' }, at => log.find(e => e.kind === 'panel' && e.window, at), 20000);
     opened(entry.window);
-    await until('its page comes up', () => (log.find(e => e.kind === 'panel' && e.cast, from) ? null : 'it has not'), 30000);
+    await until('its page comes up', () => (log.find(e => e.kind === 'panel' && 'cast' in e, from) ? null : 'it has not'), 30000);
     return entry.window;
   }
   const closeSettings = () => ask('the settings window closes', { do: 'closeSettings' }, from => running().log.find(e => e.kind === 'panel' && e.closed, from), 15000);
   // Has a person's hand do something in the settings window (app/by-hand.js), and returns what its page says about it.
   // A control that isn't there yet, or can't be used yet, gets a few seconds, as a person would wait for it.
-  async function byHand(command) {
-    const what = `the settings window: ${command.do} ${command.on ?? command.into ?? ''}`.trim(), end = now() + 5000;
+  async function byHand(command, patience = 5000) {
+    const what = `the settings window: ${command.do} ${command.on ?? command.into ?? ''}`.trim(), end = now() + patience;
     for (;;) {
       const { entry } = await ask(what, command, from => running().log.find(e => e.kind === 'settings_did' && e.does === command.do, from), 20000);
       if (entry.done) return entry;
       if (!/^there is no | is switched off/.test(entry.why) || now() > end) throw new Error(`${what}: ${entry.why}`);
       await sleep(200);
+    }
+  }
+  // Picks the nth choice in the small menu that the control `key` opens. Bringing that control into sight may scroll its page, and a page that
+  // scrolls closes the small menu (ui/menu/menu.js), in a window nobody sees perhaps only a while later: then it is opened again.
+  async function choose(key, nth) {
+    for (let times = 1; ; times++) {
+      await byHand({ do: 'press', on: key });
+      try { return await byHand({ do: 'press', on: `${key}/${nth}` }, 1000); } catch (e) { if (times === 3 || !e.message.endsWith(`there is no ${key}/${nth}`)) throw e; }
     }
   }
   // Drops a skin (cast.mjs writeSkin()) on the open settings window, and waits until its companion is saved and its
@@ -91,5 +99,5 @@ export function driving({ clock: { now, sleep }, running, answered = () => {} })
     if (!app.log.last('quit')) throw new Error('its log has no "quit" line');
     return again ? "Quit was held, since something wasn't saved, and asked for a second time" : '';
   }
-  return { until, ask, openSettings, closeSettings, byHand, dropSkin, isHeld, quit };
+  return { until, ask, openSettings, closeSettings, byHand, choose, dropSkin, isHeld, quit };
 }

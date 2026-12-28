@@ -9,10 +9,10 @@ import { test } from 'node:test';
 import { appConfig } from '../scripts/release-files.mjs';
 import { readPublicKey, verifyUpdate } from '../scripts/verify-update.mjs';
 import { DESKTOP, currentVersion } from '../scripts/version.mjs';
-import { inFolder, makeKey } from './release-fixtures.mjs';
+import { inFolder, installer, makeKey } from './release-fixtures.mjs';
 
 const key = makeKey();
-const data = Buffer.from('the installer');
+const data = installer();
 const version = '0.2.0';
 const signature = key.sign(data, { version, file: 'Companions_0.2.0_x64-setup.exe' });
 const check = (changes = {}) => verifyUpdate({ data, signature, pubkey: key.pubkey, version, ...changes });

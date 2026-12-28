@@ -228,7 +228,7 @@ mod tests {
         std::fs::create_dir_all(&bundle).unwrap();
         std::fs::create_dir_all(dir.join("new")).unwrap();
         let mode = |path: &Path, mode: u32| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
-        // What the plugin does with the new bundle, which is in another folder.
+        // The new bundle comes from another folder.
         let swaps = || crate::macos::installing::Mac.swap(&dir.join("new"), &bundle);
         assert!(is_ours(&bundle) && swaps().is_ok());
         mode(&bundle, 0o555);

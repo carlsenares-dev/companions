@@ -35,37 +35,38 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
   }
   function write(id, value) {
     const now = runtime.getCompanion(id), next = { ...value };
-    for (const key of WHOLE) if (value[key]) next[key] = Object.fromEntries(Object.entries({ ...now[key], ...value[key] }).filter(([, one]) => one !== null));
+    // Keep null until the writer knows which switches and picks were reset.
+    for (const key of WHOLE) if (value[key]) next[key] = { ...now[key], ...value[key] };
     runtime.setCompanion(id, next);
   }
-  // The skins of somebody's own among these that aren't there: a deleted one, or one whose file can't be read.
-  const missing = (id, { skin, parachute }) => [skin, parachute?.color].filter(key => isOwnSkin(key) && !skinsFor(all[id].design).includes(key));
+  // (A skin of somebody's own can have been deleted since.)
+  const isHere = (id, { skin, parachute }) => [skin, parachute?.color].every(key => !isOwnSkin(key) || skinsFor(all[id].design).includes(key));
 
   // ---------- the screen ----------
   const isOn = id => isIn(all, id) && around.onScreen(all[id]).on;
-  // Whether it is as it should be, once the host has answered. (What went wrong is said where it belongs: around.js, made.js.)
+  // Whether it is as it should be, once the host has answered, or the host's refusal.
   async function bring(id, on) {
     try {
       const answer = await around.toggleOnScreen(all[id], on);
-      return answer !== false && !answer?.refused && isOn(id) === on;
-    } catch { return false; }                // (said by around.js)
+      return answer?.refused ? answer : answer !== false && isOn(id) === on;
+    } catch { return false; }                // (in the console by around.js)
   }
+  const pressed = new Map();                 // id -> the last press of its switch
 
   const does = {
     // Something of a companion's: set('bit', { skin: 'gold' }, 'Gold'). canBe(value): whether it can still be put back to that, if
     // there is more to ask than whether the companion and its skin are there.
     set(id, partial, what, { pull = null, canBe = () => true } = {}) {
       if (!isIn(all, id)) return;            // (it went while somebody pressed)
-      // (A skin can have been deleted since, and isn't put on again then. One that was chosen but not there at the press either is chosen again.)
-      const wasMissing = missing(id, read(id, partial));
       changing(named(id, what), { keys: keysOf(id, partial, PARTLY), read: () => read(id, partial), write: value => write(id, value),
-        canBe: value => missing(id, value).every(key => wasMissing.includes(key)) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
+        canBe: value => isHere(id, value) && canBe(value), pull: pull && `${id} ${pull}` }, () => write(id, partial));
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
       // Switching snow on starts a shower. Its time belongs to that press, a later Stop doesn't.
       const weather = partial.weather?.kind === 'snow' && runtime.getOptions().weather.kind === 'off' ? { ...partial.weather, started: true } : partial.weather;
-      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(all.weather, weather) : all[key] ?? null])); };
+      // (No level chosen is something of its own: Undo leads back to that.)
+      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(all.weather, weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
       changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write: value => runtime.setOptions(value), pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').
@@ -79,8 +80,11 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
 
     async put(id, on) {
       if (!isIn(all, id) || isOn(id) === on) return;
-      const name = named(id, t(on ? 'onScreen' : 'notOnScreen'));
-      await history.change(name, { keys: [`member ${id}`], read: () => isIn(all, id) ? isOn(id) : undefined, write: to => bring(id, to) }, () => bring(id, on));
+      const name = named(id, t(on ? 'onScreen' : 'notOnScreen')), press = {};
+      pressed.set(id, press);
+      const done = await history.change(name, { keys: [`member ${id}`], read: () => isIn(all, id) ? isOn(id) : undefined, write: to => bring(id, to) }, () => bring(id, on));
+      // (A switch that goes back by itself says why. Not when somebody has pressed it again since, or the companion is gone.)
+      if ((done === false || done?.refused) && pressed.get(id) === press && isIn(all, id) && isOn(id) !== on) say(done?.refused?.text ?? t('made.no.failed'));
       redraw();
     },
     // Everyone goes for a while, or comes back.

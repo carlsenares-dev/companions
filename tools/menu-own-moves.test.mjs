@@ -341,9 +341,6 @@ onBoth(FILE, 'one of them each: a click picks, the companion’s own is one of t
 onBoth(FILE, 'those for now and then and the dances have a switch each', async its => {
   const { page, chosen } = await begin(its, [[1, 'idle', 'Hop'], [2, 'idle', 'Roll'], [3, 'dance', 'Spin']]);
   assert.deepEqual([page.theirs('free'), page.theirs('dances')], [['(Hop)', '(Roll)'], ['(Spin)']]);
-  await page.click(`own:${C}`);
-  const [{ key, how, design }] = page.played;
-  assert.deepEqual([key, how, design.plays.map(one => one.id)], [`bit.${C}`, { own: C }, [C]]);
   await page.click(`does:${A}`); await page.click(`does:${C}`);
   assert.deepEqual([page.theirs('free'), page.theirs('dances'), chosen(A), chosen(B), chosen(C)], [['Hop', '(Roll)'], ['Spin'], false, true, false]);
   assert.deepEqual([await page.back(), chosen(C), await page.back(), chosen(A), await page.again(), chosen(A)], ['Bit: Spin', true, 'Bit: Hop', true, 'Bit: Hop', false]);

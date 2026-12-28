@@ -3,7 +3,7 @@
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
 import { keepsStill } from '../../../engine/activity.js';
 import { asChosen } from '../../../engine/settings.js';
-import { LEVELS, levelName } from '../../content.js';
+import { LEVELS, levelForAll, levelName } from '../../content.js';
 import { radioKeys } from '../../dom.js';
 import { t } from '../../strings.js';
 import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
@@ -137,6 +137,6 @@ export function activity(place, does) {
   if (place.tab !== 'moves') return null;
   const { id } = place, { runtime } = does, says = level => [level, levelName(level), t(`moves.level.${level}`)];
   return h('div', { class: 'aside', key: 'activity' }, t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: runtime.getCompanion(id).activity ?? null,
-    options: [[null, t('moves.sameAsEveryone', { level: levelName(runtime.getOptions().activity) })], null, ...LEVELS.map(says)],
+    options: [[null, t('moves.sameAsEveryone', { level: levelName(levelForAll(runtime.getOptions())) })], null, ...LEVELS.map(says)],
     pick: level => does.set(id, { activity: level }, t('moves.activity')) }));
 }

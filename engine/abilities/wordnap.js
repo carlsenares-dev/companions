@@ -1,5 +1,6 @@
 // Save, then sleep behind the last page. The saved check gives way to a folded
 // paper blanket; the white W stays visible. Waking rolls the sheet back down.
+import { napTint, endDrawing } from './temporary.js';
 import { env, wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -9,9 +10,11 @@ import { dim } from './sleepmode.js';
 import * as fx from '../particles.js';
 
 const naps = new WeakMap();
+
 export default {
   label: 'Page nap',
   sleep: {
+    cutShort: endDrawing,
     async fallAsleep(g) {
       const me = g.me;
       standHere(me); setShape(me, 'normal', 'front');
@@ -27,7 +30,7 @@ export default {
         if (nap.check) drawIcon(ctx, 'check', me.x + 5 * s, me.y - 15 * s, Math.max(1, Math.round(s * 0.6)), '#46A86F');
       } };
       naps.set(me, nap); props.add(nap);
-      me.tint = c => props.has(nap) ? dim(c, nap.level) : c;
+      napTint(me, c => props.has(nap) ? dim(c, nap.level) : c);
       await wait(600, g);
       nap.check = false;
       await animate(650, g, t => { nap.cover = t; nap.level = t * 0.65; });
@@ -38,7 +41,7 @@ export default {
       naps.delete(me);
       if (!nap) return;
       await animate(350, g, t => { nap.cover = 1 - t; nap.level = (1 - t) * 0.65; });
-      props.delete(nap); me.tint = null;
+      props.delete(nap); endDrawing(me);
       fx.star(me.x + 5 * me.s, me.y - 11 * me.s, 350);
     },
   },

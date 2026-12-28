@@ -50,7 +50,10 @@ export default {
       me.rotAround = 'feet';
       me.rot = 0.018 * Math.sin(now / 1100);
     },
-    cutShort: me => swap(me, { Y: 'Y' }),            // (the light)
+    cutShort(me) {
+      rows.delete(me);
+      swap(me, { Y: 'Y' });                         // (the light)
+    },
     async wakeUp(g) {
       const me = g.me, row = rows.get(me) || [];
       rows.delete(me);

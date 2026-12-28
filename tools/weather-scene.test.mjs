@@ -106,6 +106,14 @@ test('without a heap nothing lies there, before or after', async () => {
   assert.ok(whole(man()) && man().y === Y);
 });
 
+test('a throwing host callback releases the scene and its place on stage', async () => {
+  await stage();
+  assert.throws(() => asks(undefined, { run() { throw new Error('No group'); } }), /No group/);
+  assert.equal(standing(), null);
+  assert.deepEqual(theirs(), []);
+  assert.ok(asks().scene);
+});
+
 test('there is one at a time, and none where there is weather', async () => {
   await stage();
   const its = asks();
@@ -288,6 +296,20 @@ test('whoever stands in the way goes aside first, but not one that takes part in
   await world.play(50);
   assert.equal(asks().scene, null);
   assert.equal(theirs().length, 0);
+});
+
+test('ended at once, nobody goes on for it: neither the two nor whoever was on the way out of theirs', async () => {
+  const who = ['frog', 'fox', 'bit'], where = () => who.map(id => me(id).x);
+  await stage(who, { at: [X - 300, X + 300, X + 10] });
+  const its = asks(undefined, { size: 'big' });
+  await world.until(() => me('bit').moving, SECOND);
+  await world.play(100);
+  its.scene.ends();
+  // (Its whole way takes more than two seconds.)
+  await world.until(() => idle(...who) && who.every(id => !me(id).moving), 1500);
+  const were = where();
+  await world.play(2 * SECOND);
+  assert.deepEqual([where(), its.answer, standing()], [were, false, null]);
 });
 
 test('whoever comes to rest in their way while they build goes on again', async () => {

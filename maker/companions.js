@@ -29,7 +29,7 @@ import { skinsFor } from '../engine/skins.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
-import { openSkin, reopenSkin } from './skin/index.js';
+import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
 import { choicesOf } from './choices.js';
 import { begun } from './source.js';
 
@@ -37,14 +37,13 @@ const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
 const OFTEN = 10;                                             // times: until nobody is faster any more
 const isDrawn = design => design.plan === undefined;           // not made from a player skin (engine/made-file.js)
-// What a file says of how it looks and what that is made from, for a step of Undo.
-const lookOf = ({ design, source, built }) => ({ design, source, built });
 
 // What didn't work, in words for a person: those for where it happened (ui/strings.js: `words` and the code), or else
 // those for any companion (made.no.<code>). One that has neither: `otherwise`.
 export function refuse(code, otherwise = 'failed', words = 'made.no.') {
   const at = one => [words + one, `made.no.${one}`].find(key => Object.hasOwn(STRINGS, key)), c = at(code) ? code : otherwise;
-  return { refused: { code: c, text: t(at(c)) } };
+  const text = t(at(c));
+  return { refused: { code: c, text: c === 'too-old' ? `${text} (${SKIN_MACOS})` : text } };
 }
 const codeOf = error => error?.code;
 const NOT_SAVED_AS = ['gone', 'newer', 'no-space', 'no-rights', 'place-gone', 'bad-place'];   // why one isn't saved as a file, as far as it has words of its own
@@ -137,7 +136,7 @@ export function createMade({ runtime, host }) {
     if (isTooLong(text)) return refuse('too-big', 'failed', 'made.draft.no.');
     const read = readMade(text, { id, source: true });
     if (read.problem || read.locked || (source && !read.source)) throw new Error(`The file of ${id} can't be read back: ${read.problem ?? 'its source'}`);
-    return { text, ...lookOf(read) };
+    return { text, design: read.design };
   }
 
   async function addSkin(bytes, fileName, { confirmed = false } = {}) {
@@ -212,9 +211,7 @@ export function createMade({ runtime, host }) {
   // Makes one anew: `remake` gets its file as it's kept and gives { name, design, source, built, notes }, or an answer. With
   // sure: true the host confirms it also when nothing is new. When somebody was faster it's asked again, on what is kept by then,
   // up to `most` times in all.
-  // history: true, for a step of Undo: when anything of it is new, the answer also has what this wrote, `now`, and what that took the
-  // place of, `was` (lookOf). By the time the answer is here, what is kept can be somebody else's.
-  function again(id, remake, { most = 2, history = false } = {}) {
+  function again(id, remake, most = 2) {
     return inTurn(id, async () => {
       for (let tries = 1; ; tries++) {
         const was = files.kept(id);
@@ -223,13 +220,13 @@ export function createMade({ runtime, host }) {
         const { rev: on, problem } = files.now(id);            // (a damaged file is written again, from the one before it: runtime/made.js)
         const next = await remake(was);
         if (!next.design) return next;
-        const { text, refused, ...now } = textOf(id, next.name, next);
+        const { text, refused } = textOf(id, next.name, next);
         if (refused) return { refused };
         if (text === was.text && !problem && !next.sure) return { id };
         try {
           const answer = await instead(id, was, text, on);
           remember(id, text, next.notes);
-          return history && answer.id && !same([now.design, now.source], [was.design, was.source]) ? { ...answer, was: lookOf(was), now } : answer;
+          return answer;
         } catch (error) {
           if (codeOf(error) === 'changed' && tries < most) continue;
           console.error(error);
@@ -269,35 +266,36 @@ export function createMade({ runtime, host }) {
     if (seen.has(file)) return seen.get(file);
     const { design: { id, body }, source, built } = file, result = { notes: null };
     seen.set(file, result);
-    result.ready = reopenSkin(source).catch(error => { console.error(error); return {}; }).then(({ design, notes }) => {
-      result.notes = notes ?? null;
+    result.ready = reopenSkin(source).catch(error => { console.error(error); return {}; }).then(({ design, notes, refused }) => {
+      Object.assign(result, { notes: notes ?? null, refused });
       result.matches = !!design && (built === true || same(design.body, body));
       if (files.kept(id) === file && seen.get(file) === result) for (const fn of [...listeners]) try { fn(id); } catch (error) { console.error(error); }
     });
     return result;
   }
   const fromPicture = (read, name, opened) => read && !read.matches ? add(newMadeId(), freeName(name), opened) : { name, ...opened, built: true };
+  // (An old browser can't unpack it, and that says so: the picture is all right.)
+  const cannotRead = ({ refused }) => refuse(refused?.code === 'too-old' ? 'too-old' : 'no-picture');
   // what: { name, eyes, arms }, each only when it changes (eyes and arms as in openSkin). A name nothing is left
-  // of (cleanName) changes nothing. from: what these have to be by then, else it's refused with "changed" (for Undo).
-  function change(id, what, { history, from = {} } = {}) {
+  // of (cleanName) changes nothing.
+  function change(id, what) {
     return again(id, async file => {
       const { design, source, built } = file;
-      if (Object.entries(from).some(([part, value]) => !same(part === 'name' ? design.name : source?.[part], value))) return refuse('changed');
       const name = cleanName(what.name ?? '') || design.name;
       if (what.eyes === undefined && what.arms === undefined) return { name, design, source, built };
       if (isDrawn(design)) return refuse('failed');            // (there is no skin to look at)
       if (!source) return refuse('no-picture');
       const read = picture(file);
       await read.ready;
-      if (!read.notes) return refuse('no-picture');
+      if (!read.notes) return cannotRead(read);
       const opened = await reopenSkin(source, { eyes: what.eyes ?? source.eyes, arms: what.arms ?? source.arms });
-      return opened.design ? fromPicture(read, name, opened) : refuse('no-picture');
-    }, { history });
+      return opened.design ? fromPicture(read, name, opened) : cannotRead(opened);
+    });
   }
   // Another file for the same companion. Where the eyes were and how wide the arms belonged to the old picture.
   // on: the { source, rev } the person had before them when they chose the file (get), by default what is kept now. It
   // takes the place of that picture and of no other one: refused with "changed" when another is kept by then.
-  function useFile(id, bytes, { confirmed = false, on = files.kept(id), history } = {}) {
+  function useFile(id, bytes, { confirmed = false, on = files.kept(id) } = {}) {
     return again(id, async file => {
       const { design, source, rev } = file;
       if (!on || !(on.source ? source && same(source, on.source) : rev === on.rev)) return refuse('changed');
@@ -311,11 +309,15 @@ export function createMade({ runtime, host }) {
       const read = source && picture(file);
       await read?.ready;
       return fromPicture(read, design.name, opened);
-    }, { history });
+    });
   }
 
-  // Whether it's as in this look (lookOf), whatever its name is by now. putLook puts one there again, with the name it has by then.
-  // Refused with "changed" when it isn't as `from` any more.
+  // What it looks like and what that is made from, as its file has them, { design, source, built }: for a step of Undo after another file.
+  // putLook puts that there again, with the name it has by now. Refused with "changed" when it isn't as `from` any more.
+  function lookOf(id) {
+    const now = files.kept(id);
+    return now && { design: now.design, source: now.source, built: now.built };
+  }
   function hasLook(id, { design, source }) {
     const now = files.kept(id);
     return !!now && same(now.source, source) && same({ ...now.design, name: design.name }, design);
@@ -351,7 +353,7 @@ export function createMade({ runtime, host }) {
       if (!same(now.source, next.source)) return { refused: { code: 'only-there', text: only ?? t('made.draft.only.look', { name: now.design.name }) } };
       next = now;
       return { name: called, design: now.design, source: now.source, built: now.built };
-    }, { most: OFTEN });
+    }, OFTEN);
     const stillHere = () => same(files.kept(id)?.source, next.source);
     if (done.id && stillHere()) followColors(id, before, next.source);
     if (done.id && picked) {
@@ -391,7 +393,7 @@ export function createMade({ runtime, host }) {
     if (!isDrawn(design) || !source) return refuse('gone');
     const { canRebuild, reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned(file, next), source: next, built: canRebuild(file) || built, sure: true };
-  }, { most: OFTEN });
+  }, OFTEN);
   // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
   function drawing(id) {
     const now = files.kept(id);
@@ -480,12 +482,12 @@ export function createMade({ runtime, host }) {
     if (!stillHere(row)) return refuse('changed');
     try { return { id: row.id, rev: await files.remove(row.id, row.rev, true) }; } catch (error) {
       if (!error?.noRoom || !host.removeForGood) return refuse(codeOf(error), 'not-deleted');
+      // (As with a companion: without room for its way back it goes only when somebody says so.)
       return { ...refuse('not-deleted'), forGood: () => inTurn(row.id, async () => {
-        try {
-          await host.removeForGood([], row, () => stillHere(row));
-          await files.settled(row.id);
-          return { id: row.id, permanent: true };
-        } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
+        if (!stillHere(row)) return refuse('changed');
+        try { await host.removeForGood([], { id: row.id, rev: row.rev }); } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
+        await files.settled(row.id);
+        return { id: row.id, permanent: true };
       }) };
     }
   });
@@ -591,16 +593,17 @@ export function createMade({ runtime, host }) {
   // drawing: engine/made-source.js), null when the file has none that can be used. locked: its file says more than
   // this version knows, so nothing is written over it. notes: what openSkin found; null for a drawing, and until its
   // picture was looked at again ({ picture: true } on its card), then on() hears of it. rev: the number of its file, for useFile.
+  // unreadable: only there when that picture can't be read, and why, in words.
   function get(id, { picture: look = false } = {}) {
     const now = files.kept(id);
     if (!now) return null;
     const { source, locked, rev } = now, read = look && source && !locked && !isDrawn(now.design) ? picture(now) : seen.get(now);
-    return { source, notes: read?.notes ?? null, locked, rev, ...(read?.matches === false && !read.notes && { unreadable: true }) };
+    return { source, notes: read?.notes ?? null, locked, rev, ...(read?.matches === false && !read.notes && { unreadable: cannotRead(read).refused.text }) };
   }
 
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
-    ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
+    ready: files.ready, addSkin, takeIn, change, useFile, lookOf, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
     addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
