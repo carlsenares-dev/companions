@@ -1,13 +1,15 @@
-// The tab Looks of a companion's page (ui/menu/pages/one.js, looks.js, looks-size.js, looks-yours.js), read as the plain tree it is: every
-// choice is there once and can be reached, what is tried on is never saved, and what somebody made is where it belongs.
+// The tab Looks of a companion's page (ui/menu/pages/one.js, looks.js and the looks-….js beside it), read as the plain tree it is: a list of
+// kinds that says what is worn, and the one that is open; every choice is there once and can be reached, what is tried on is never saved, and
+// what somebody made is where it belongs.
 //   node --test tools/menu-looks.test.mjs
 import { openPage } from './lib/pretend-page.mjs';            // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-const { createPlace } = await import('../ui/menu/place.js'), { one } = await import('../ui/menu/pages/one.js'), { besides, isAtSize } = await import('../ui/menu/pages/looks-size.js'), { draw } = await import('../ui/menu/tree.js');
+const { createPlace } = await import('../ui/menu/place.js'), { one } = await import('../ui/menu/pages/one.js'), { kindOf } = await import('../ui/menu/pages/looks.js'), { besides, isAtSize } = await import('../ui/menu/pages/looks-size.js'), { draw } = await import('../ui/menu/tree.js');
 const { COLORS, LOOK_CSS } = await import('../ui/menu/css/look.js');
-const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { SKINS, skinsFor } = await import('../engine/skins.js'), { OUTFITS, wardrobe } = await import('../engine/outfits.js');
+const { STRINGS } = await import('../ui/strings.js');
+const { env } = await import('../engine/core.js'), { makeCompanion, drawCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { SKINS, skinsFor } = await import('../engine/skins.js'), { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 
 mock.timers.enable({ apis: ['setTimeout'] });
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8')), IDS = read('index.json');
@@ -16,33 +18,112 @@ const MINE = 'my-000000000001';
 
 // A companion's page. more: what differs from a host that has everything.
 function begin(id = 'bit', more = {}) {
-  const place = createPlace(), at = { on: ['bit'], dots: 'dots', own: null, edit: null, copy: null, mine: null, stopped: null, about: null, ...more }, did = [], says = {};
+  const place = createPlace(), at = { on: ['bit'], dots: 'dots', own: null, edit: null, copy: null, mine: null, stopped: null, about: null, isWide: true, ...more }, did = [], says = {};
   const does = {
     place, runtime: { inspect: { all: at.all ?? all }, getCompanion: () => ({ activity: null }), getOptions: () => ({ activity: 'normal' }), isReady: () => false, ready: () => new Promise(() => {}) }, look: { get dots() { return at.dots; }, density: 'comfortable' }, has: { copy: true },
     around: { onScreen: me => ({ on: at.on.includes(me.design.id), waits: false }), aboutScreen: () => at.stopped, ownSkins: at.own && { about: () => at.own }, mine: at.mine,
       maker: { edit: () => at.edit, about: () => at.about, copyButton: () => at.copy } },
-    isHidden: () => false, isNarrow: () => false, onScreen: () => at.on, unfinished: () => new Set(), notices: () => [], room: () => 700, isPlaying: () => false,
+    isHidden: () => false, isNarrow: () => false, isWide: () => at.isWide, turn: more => place.turn(more), onScreen: () => at.on, unfinished: () => new Set(), notices: () => [], room: () => 700, isPlaying: () => false,
     set: (id, partial, words, how) => did.push(['set', id, partial, words, how]), put: (id, to) => did.push(['put', id, to]), tryOn(what) { did.push(['try', what]); place.trying = what; }, shows(what) { says.picture = what; },
     fold: key => place.fold(key), tab: tab => place.turn({ tab }), redraw: () => did.push(['redraw']), along() {}, play() {}, say() {}, hold() {}, back() {},
   };
   place.go('one', { id });
-  return { place, at, does, did, tree: () => one(place, does), picture() { one(place, does); return says.picture; } };
+  // (tree('hat') is the page with its hats open.)
+  return { place, at, does, did, tree(kind) { if (kind) place.turn({ looks: kind }); return one(place, does); }, picture() { one(place, does); return says.picture; } };
 }
 function* inside(tree) { yield tree; for (const child of tree.children ?? []) yield* inside(child); }
 const every = (tree, fits) => [...inside(tree)].filter(node => node.props && fits(node.props, node)), isClass = name => props => String(props.class ?? '').split(' ').includes(name);
 const textOf = tree => (typeof tree === 'string' ? tree : (tree.children ?? []).map(textOf).join('')), by = (tree, key) => every(tree, props => props['data-focus'] === key)[0] ?? null;
 const keys = (tree, kind) => every(tree, props => String(props['data-focus'] ?? '').startsWith(`${kind}:`)).map(node => node.props['data-focus'].slice(kind.length + 1));
+const list = tree => every(tree, isClass('of-looks'))[0], kinds = tree => Object.fromEntries(list(tree).children.map(one => [one.props['data-focus'].slice(5), textOf(every(one, (_, node) => node.tag === 'small')[0])]));
+const openOf = tree => list(tree).children.filter(one => one.props['aria-selected'] === 'true').map(one => one.props['data-focus'].slice(5)), heads = tree => every(tree, (_, node) => node.tag === 'h3').map(textOf);
 const target = { matches: () => true, querySelector: () => null, closest: () => null };                              // (an element with the keyboard's focus that shows)
 
 test('all of our companions, plain colors as dots or as pictures: every skin, hat and piece of clothing is there once, None first', () => {
   for (const id of IDS) for (const dots of ['dots', 'pictures']) {
-    const it = begin(id, { dots }), tree = it.tree(), { design } = all[id], where = `${id}, ${dots}`;
-    assert.deepEqual(keys(tree, 'skin').toSorted(), skinsFor(design).toSorted(), where);
-    for (const [kind, slot, has] of [['hat', 'head', OUTFITS.head], ['clothes', 'body', wardrobe(design, 'body')]]) assert.deepEqual(keys(tree, kind), design.outfits?.includes(slot) ? ['none', ...Object.keys(has).filter(key => key !== 'none')] : [], `${where}: ${kind}`);
-    const focus = every(tree, props => 'data-focus' in props).map(node => node.props['data-focus']);
-    assert.equal(new Set(focus).size, focus.length, `${where}: a key is there twice`);
-    for (const row of every(tree, props => props.role === 'group' && isClass('choices')(props))) assert.equal(row.children.filter(one => one.props?.tabindex === '0').length, 1, `${where}: one stop for the Tab key`);
+    const it = begin(id, { dots }), { design } = all[id], where = `${id}, ${dots}`, those = Object.keys(kinds(it.tree()));
+    assert.deepEqual(keys(it.tree('skin'), 'skin').toSorted(), skinsFor(design).toSorted(), where);
+    for (const [kind, slot, has] of [['hat', 'head', OUTFITS.head], ['clothes', 'body', wardrobe(design, 'body')]]) {
+      assert.equal(those.includes(kind), !!design.outfits?.includes(slot), `${where}: ${kind}`);
+      if (those.includes(kind)) assert.deepEqual(keys(it.tree(kind), kind), ['none', ...Object.keys(has).filter(key => key !== 'none')], `${where}: ${kind}`);
+    }
+    for (const kind of those) {
+      const tree = it.tree(kind), focus = every(tree, props => 'data-focus' in props).map(node => node.props['data-focus']);
+      assert.deepEqual(openOf(tree), [kind], where);
+      assert.equal(new Set(focus).size, focus.length, `${where}, ${kind}: a key is there twice`);
+      for (const row of every(tree, props => props.role === 'group' && (isClass('figures')(props) || isClass('marks')(props)))) assert.equal(row.children.filter(one => one.props?.tabindex === '0').length, 1, `${where}, ${kind}: one stop for the Tab key`);
+    }
   }
+});
+
+// ---------- the list ----------
+test('the list says of every kind what is worn, and beside it is only the one that is open', () => {
+  const it = begin('clawd');
+  assert.deepEqual(kinds(it.tree()), { skin: 'Original', hat: 'None', clothes: 'None', size: STRINGS['looks.sameSize'], parachute: STRINGS['looks.sameSkin'] });
+  applySettings(all.clawd, { skin: 'gold', outfit: { head: 'crown', body: 'cape' }, size: 2, parachute: { color: 'blue', pattern: 'stripes' } });
+  try {
+    const said = kinds(it.tree());
+    assert.deepEqual([said.skin, said.hat, said.clothes, said.size !== STRINGS['looks.sameSize'], said.parachute.startsWith('Blue, ')], ['Gold', 'Crown', 'Hero cape', true, true]);
+    for (const one of list(it.tree()).children) assert.equal(one.props['aria-label'], `${textOf(one.children[0])}: ${said[one.props['data-focus'].slice(5)]}`);
+  } finally { applySettings(all.clawd, {}); }
+  for (const [kind, its, others] of [['skin', 'skin', ['hat', 'clothes', 'chute']], ['hat', 'hat', ['skin', 'clothes', 'chute']], ['clothes', 'clothes', ['skin', 'hat', 'chute']], ['parachute', 'chute', ['skin', 'hat', 'clothes']]]) {
+    const tree = it.tree(kind);
+    assert.ok(keys(tree, its).length > 5, kind);
+    for (const other of others) assert.deepEqual(keys(tree, other), [], `${other} while ${kind} is open`);
+    assert.equal(every(tree, isClass('slider')).length, 0, kind);
+  }
+  assert.ok(by(it.tree('size'), 'size'));
+});
+
+test('what is tried on is seen in the big picture, and the list goes on saying what is worn', () => {
+  const it = begin('clawd'), worn = kinds(it.tree());
+  for (const [kind, key] of [['skin', 'skin:gold'], ['hat', 'hat:crown'], ['clothes', 'clothes:cape'], ['parachute', 'chute:gold']]) {
+    by(it.tree(kind), key).props.onpointerenter({ currentTarget: target });
+    assert.ok(it.place.trying, key);
+    assert.deepEqual(kinds(it.tree()), worn, key);
+    it.does.tryOn(null);
+  }
+});
+
+test('the list is as wide as the longest that can stand there, so that it stays where it is whatever is chosen', () => {
+  const it = begin('clawd'), room = tree => list(tree).children.map(one => every(one, (_, node) => node.tag === 'small')[0].props['data-all']), before = room(it.tree());
+  applySettings(all.clawd, { skin: 'gold', outfit: { head: 'crown', body: 'cape' }, size: -1, parachute: { pattern: 'stripes' } });
+  try {
+    assert.deepEqual(room(it.tree()), before);
+    for (const [i, now] of Object.values(kinds(it.tree())).entries()) assert.ok(before[i].split('\n').includes(now), now);
+  } finally { applySettings(all.clawd, {}); }
+});
+
+test('it’s one stop for the Tab key, upright beside what is open and lying above it where there is no room, and says so', () => {
+  for (const [isWide, way] of [[true, 'vertical'], [false, 'horizontal']]) {
+    const it = begin('clawd', { isWide }), tree = it.tree('hat'), { props, children } = list(tree), [panel] = every(tree, props => props.role === 'tabpanel' && isClass('kind')(props));
+    assert.deepEqual([props.role, props['aria-label'], props['aria-orientation'], children.map(one => one.props.role + one.props.tabindex)], ['tablist', STRINGS.looks, way, ['tab-1', 'tab0', 'tab-1', 'tab-1', 'tab-1']]);
+    assert.equal(panel.props['aria-label'], STRINGS.hat, 'what is open has its name');
+  }
+});
+
+test('a press opens a kind; the same one is open at the next companion, and where that hasn’t got it Skin is', () => {
+  const it = begin('clawd'), bare = IDS.find(id => !all[id].design.outfits?.includes('body')), go = id => { it.place.go('one', { id }); return openOf(it.tree()); };
+  by(it.tree(), 'kind:clothes').props.onclick();
+  assert.deepEqual([openOf(it.tree()), go('bit').length, go('chrome').length], [['clothes'], 1, 1]);
+  assert.deepEqual([go(bare), kinds(it.tree()).clothes, keys(it.tree(), 'skin').length > 5], [['skin'], undefined, true]);
+  assert.deepEqual(go('clawd'), ['clothes'], 'and it’s open again where there are some');
+  applySettings(all.clawd, { does: { parachute: false } });
+  try { it.place.turn({ looks: 'parachute' }); assert.deepEqual([openOf(it.tree()), kinds(it.tree()).parachute], [['skin'], undefined], 'the kind that was open can go, too'); } finally { applySettings(all.clawd, {}); }
+});
+
+test('a hat that is saved and isn’t there any more is None, in the list and beside it', () => {
+  applySettings(all.clawd, { outfit: { head: 'gone-by-now', body: 'cape' } });
+  try {
+    const tree = begin('clawd').tree('hat');
+    assert.deepEqual([kinds(tree).hat, kinds(tree).clothes, by(tree, 'hat:none').props['aria-pressed'], every(tree, props => props['aria-pressed'] === 'true' && String(props['data-focus']).startsWith('hat:')).length], ['None', 'Hero cape', 'true', 1]);
+  } finally { applySettings(all.clawd, {}); }
+});
+
+test('everything that can be changed on this tab has its kind, by the name an Undo knows it by', () => {
+  const of = change => kindOf(change)?.kind ?? null;
+  assert.deepEqual(['clawd skin', 'clawd paint', 'clawd outfit head', 'clawd outfit body', 'clawd block', 'clawd size', 'clawd parachute color', `${MINE} name`, `${MINE} arms`, `${MINE} eyes`].map(of), ['skin', 'skin', 'hat', 'clothes', 'blocks', 'size', 'parachute', 'made', 'made', 'made']);
+  assert.deepEqual([kindOf('clawd outfit head').id, of('clawd does nap'), of('clawd activity'), of('screen companions'), of(null)], ['clawd', null, null, null, null]);
 });
 
 test('dots are for the plain colors only, and what is on is marked in both ways', () => {
@@ -53,35 +134,111 @@ test('dots are for the plain colors only, and what is on is marked in both ways'
   try { for (const how of ['dots', 'pictures']) assert.deepEqual(every(begin('bit', { dots: how }).tree(), props => props['aria-pressed'] === 'true' && String(props['data-focus']).startsWith('skin:')).map(node => node.props['data-focus']), ['skin:gold']); } finally { applySettings(all.bit, {}); }
 });
 
+test('the special ones are large, whatever the plain colors are: a row of dots under a heading, or pictures after them', () => {
+  const large = dots => every(begin('bit', { dots }).tree(), isClass('figures'))[0].children.map(one => one.props['data-focus'].slice(5)), rest = Object.keys(SKINS).filter(key => key !== 'original' && !SKINS[key].fx), dots = large('dots');
+  assert.deepEqual([dots[0], dots.some(key => rest.includes(key)), Object.keys(SKINS).filter(key => SKINS[key].fx).every(key => dots.includes(key))], ['original', false, true]);
+  assert.deepEqual(large('pictures'), [...dots, ...rest]);
+  assert.deepEqual(['dots', 'pictures'].map(how => heads(begin('bit', { dots: how }).tree())), [[STRINGS.colors], []], 'and no heading is left without anything');
+});
+
+test('a dot has no room for its name: while it’s tried on that stands beside the heading, and what is worn never does', () => {
+  const it = begin('bit');
+  by(it.tree(), 'skin:blue').props.onpointerenter({ currentTarget: target });
+  assert.deepEqual([heads(it.tree()), by(it.tree(), 'skin:blue').props['aria-label']], [[`${STRINGS.colors}Blue`], 'Blue']);
+  by(it.tree(), 'skin:gold').props.onpointerenter({ currentTarget: target });
+  assert.deepEqual(heads(it.tree()), [STRINGS.colors], 'a figure says its own');
+});
+
 test('None is a word and no picture; every other hat is a picture of it with that hat', () => {
-  const tree = begin('clawd').tree(), none = by(tree, 'hat:none'), crown = by(tree, 'hat:crown');
-  assert.deepEqual([textOf(none), every(none, (_, node) => node.tag === 'canvas').length, every(crown, (_, node) => node.tag === 'canvas').length], ['None', 0, 1]);
+  const tree = begin('clawd').tree('hat'), none = by(tree, 'hat:none'), crown = by(tree, 'hat:crown');
+  assert.deepEqual([textOf(none), textOf(crown), every(none, (_, node) => node.tag === 'canvas').length, every(crown, (_, node) => node.tag === 'canvas').length], ['None', 'Crown', 0, 1]);
   assert.notEqual(every(crown, (_, node) => node.tag === 'canvas')[0].props.mark, every(by(tree, 'hat:tophat'), (_, node) => node.tag === 'canvas')[0].props.mark);
 });
 
 test('the pointer or the keyboard on one tries it on and saves nothing; leaving ends that; only a press saves', () => {
   const { tree, did, place, picture } = begin('clawd');
-  for (const [key, what] of [['skin:gold', { skin: 'gold' }], ['hat:crown', { outfit: { head: 'crown' } }], ['clothes:none', { outfit: { body: 'none' } }]]) for (const event of ['onpointerenter', 'onfocusin']) {
-    by(tree(), key).props[event]({ currentTarget: target });
+  for (const [kind, key, what] of [['skin', 'skin:gold', { skin: 'gold' }], ['hat', 'hat:crown', { outfit: { head: 'crown' } }], ['clothes', 'clothes:none', { outfit: { body: 'none' } }]]) for (const event of ['onpointerenter', 'onfocusin']) {
+    by(tree(kind), key).props[event]({ currentTarget: target });
     assert.deepEqual([did.splice(0), place.trying], [[['try', { id: 'clawd', ...what }]], { id: 'clawd', ...what }], `${key} ${event}`);
     every(tree(), props => props.role === 'group' && props.onpointerleave)[0].props.onpointerleave();
     assert.deepEqual([did.splice(0), place.trying], [[['try', null]], null]);
   }
-  by(tree(), 'skin:gold').props.onclick();
+  by(tree('skin'), 'skin:gold').props.onclick();
   assert.deepEqual(did.splice(0).map(([what, id, partial]) => [what, id, partial]), [['set', 'clawd', { skin: 'gold' }]]);
   assert.equal(picture().scene, 'close');
 });
 
 test('a parachute is there only for one that uses it; a color that is tried on is seen in the air', () => {
-  const id = IDS.find(id => keys(begin(id).tree(), 'chute').length), without = IDS.find(id => !keys(begin(id).tree(), 'chute').length), it = begin(id);
+  const has = id => 'parachute' in kinds(begin(id).tree()), id = IDS.find(has), without = IDS.find(id => !has(id)), it = begin(id);
   assert.ok(id && without, 'there are both');
-  assert.equal(by(begin(without).tree(), 'show:parachute'), null);
+  assert.equal(by(begin(without).tree('parachute'), 'show:parachute'), null);
+  assert.ok(by(it.tree('parachute'), 'show:parachute'));
   applySettings(all[id], { does: { parachute: false } });
   try { assert.deepEqual(keys(it.tree(), 'chute'), [], 'switched off, there is nothing to choose for it'); } finally { applySettings(all[id], {}); }
+  assert.deepEqual([heads(it.tree()), keys(it.tree(), 'pattern').length > 1], [[STRINGS.colors, STRINGS.chutePattern], true]);
   by(it.tree(), 'chute:gold').props.onpointerenter({ currentTarget: target });
   assert.deepEqual([it.picture(), it.did.splice(0)], [{ scene: 'chute', cast: [id] }, [['try', { id, parachute: { color: 'gold' } }]]]);
   by(it.tree(), 'chute:match').props.onclick();
   assert.deepEqual(it.did.at(-1).slice(0, 3), ['set', id, { parachute: { color: 'match' } }]);
+});
+
+test('a parachute in the color Original, which only a host can choose, is named in the list and marked beside it; nobody else is offered it', () => {
+  const id = IDS.find(id => 'parachute' in kinds(begin(id).tree())), it = begin(id), on = () => every(it.tree('parachute'), props => props['aria-pressed'] === 'true' && String(props['data-focus']).startsWith('chute:')).map(one => one.props['data-focus']);
+  assert.ok(!keys(it.tree('parachute'), 'chute').includes('original'));
+  applySettings(all[id], { parachute: { color: 'original' } });
+  try {
+    assert.deepEqual([kinds(it.tree()).parachute, on()], ['Original', ['chute:original']]);
+    const those = keys(it.tree(), 'chute');
+    applySettings(all[id], { parachute: { color: 'gold' } });
+    assert.deepEqual([keys(it.tree(), 'chute'), on()], [those, ['chute:gold']], 'while the page is open nothing moves when another one is chosen');
+  } finally { applySettings(all[id], {}); }
+  assert.ok(!keys(begin(id).tree('parachute'), 'chute').includes('original'));
+});
+
+// Drawn by the engine as it hangs from its parachute: square by square, with its color.
+function hanging(design, skin, color) {
+  const me = makeCompanion(design, 1), before = env.ctx, seen = [];
+  applySettings(me, { skin });
+  Object.assign(me, { x: 60, y: 60, chute: 1, parachute: { color, pattern: 'plain' } });
+  env.ctx = { globalAlpha: 1, fillStyle: '', fillRect(...box) { seen.push(`${box} ${this.fillStyle}`); }, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, translate() {}, rotate() {}, scale() {}, setTransform() {}, drawImage() {} };
+  try { drawCompanion(me, 0); } finally { env.ctx = before; }
+  return seen.join('\n');
+}
+test('of its own skins and somebody’s own, a parachute has only those that look different from all before them, and always the one that is chosen', () => {
+  const left = [], on = { does: { parachute: true } };                 // (some have it switched off by themselves)
+  for (const id of IDS) applySettings(all[id], on);
+  try {
+    for (const id of IDS.filter(id => 'parachute' in kinds(begin(id).tree()))) {
+      const { design } = all[id], those = keys(begin(id).tree('parachute'), 'chute'), own = skinsFor(design).filter(key => !SKINS[key]), out = own.filter(key => !those.includes(key));
+      const looks = new Map([...those, ...out].map(key => [key, hanging(design, 'original', key)]));
+      assert.deepEqual(those.filter(key => SKINS[key]).toSorted(), skinsFor(design).filter(key => SKINS[key] && key !== 'original').toSorted(), `${id}: the skins that everybody has are all there`);
+      for (const key of those.filter(key => own.includes(key))) for (const other of those.slice(0, those.indexOf(key))) if (!SKINS[other] || SKINS[other].fx) assert.notEqual(looks.get(key), looks.get(other), `${id}: ${key} looks like ${other}`);
+      for (const key of out) assert.ok(those.some(other => looks.get(other) === looks.get(key)), `${id}: ${key} looks like none of those that are there`);
+      left.push(...out.map(key => [id, key]));
+    }
+    assert.ok(left.length > 10, `${left.length} are left out`);
+    const [id, key] = left[0], usual = keys(begin(id).tree('parachute'), 'chute');
+    applySettings(all[id], { ...on, parachute: { color: key } });
+    const it = begin(id), those = keys(it.tree('parachute'), 'chute');
+    assert.deepEqual([those.length, by(it.tree(), `chute:${key}`).props['aria-pressed']], [usual.length + 1, 'true']);
+    applySettings(all[id], on);
+    assert.deepEqual([keys(it.tree(), 'chute'), keys(begin(id).tree('parachute'), 'chute')], [those, usual], 'it stays while the page is open');
+  } finally { for (const id of IDS) applySettings(all[id], {}); }
+});
+
+test('a chosen skin whose file isn’t there: the list says so, nothing is marked as if it was chosen, and another one can be', () => {
+  const id = IDS.find(id => 'parachute' in kinds(begin(id).tree())), words = STRINGS['looks.notHere'], on = tree => every(tree, props => props['aria-pressed'] === 'true' && /^(skin|chute):/.test(props['data-focus'])).map(one => one.props['data-focus']);
+  applySettings(all[id], { skin: MINE, parachute: { color: MINE, pattern: 'stripes' } });
+  try {
+    const it = begin(id), said = kinds(it.tree('skin')), wide = kind => every(by(it.tree(), `kind:${kind}`), props => 'data-all' in props).map(one => one.props['data-all']);
+    assert.deepEqual([said.skin, said.parachute.startsWith(`${words}, `), on(it.tree('skin')), on(it.tree('parachute'))], [words, true, [], []]);
+    by(it.tree('skin'), 'skin:original').props.onclick();
+    by(it.tree('parachute'), 'chute:match').props.onclick();
+    assert.deepEqual(it.did.map(([what, whose, partial]) => [what, whose, partial]), [['set', id, { skin: 'original' }], ['set', id, { parachute: { color: 'match' } }]]);
+    const before = [wide('skin'), wide('parachute')];
+    applySettings(all[id], {});
+    assert.deepEqual([on(it.tree('skin')), on(it.tree('parachute')), [wide('skin'), wide('parachute')]], [['skin:original'], ['chute:match'], before], 'and the list stays as wide as it was');
+  } finally { applySettings(all[id], {}); }
 });
 
 // The edge of a dot against what it lies on, as eyes see it (WCAG): a white one in the light and a black one in the dark are nothing without.
@@ -106,8 +263,9 @@ test('beside it stand those on the screen, two on each side, and two that everyb
 });
 
 const at = tree => every(tree, isClass('slider'))[0].props;
-test('the others are seen while somebody is at the slider, and gone as soon as they go on to a skin', () => {
+test('the others are seen while somebody is at the slider, and gone as soon as they go on to something else', () => {
   const it = begin('bit', { on: ['bit', 'clawd'] }), isShown = () => it.picture().scene === 'line';
+  it.tree('size');
   assert.deepEqual([isShown(), it.picture()], [false, { scene: 'close', cast: ['bit'] }]);
   at(it.tree()).onpointerenter();
   mock.timers.tick(40);
@@ -118,10 +276,9 @@ test('the others are seen while somebody is at the slider, and gone as soon as t
   at(it.tree()).onpointerenter();
   mock.timers.tick(400);
   assert.deepEqual(it.picture(), { scene: 'line', cast: ['clawd', 'chrome', 'bit'], front: 'bit' });
-  it.did.length = 0;
-  by(it.tree(), 'skin:gold').props.onpointerenter({ currentTarget: target });
-  assert.deepEqual([isShown(), it.did.map(([what]) => what)], [false, ['redraw', 'try']], 'at once, not only when the skin is tried on');
-  every(it.tree(), props => props.onpointerleave && props.role === 'group')[0].props.onpointerleave();
+  by(it.tree(), 'kind:skin').props.onclick();
+  assert.deepEqual([isShown(), isAtSize(it.place)], [false, false], 'at once, not only when a skin is tried on');
+  by(it.tree(), 'kind:size').props.onclick();
   assert.equal(isShown(), false, 'and they don’t come back by themselves');
   // With the keyboard at once, and until it goes on.
   at(it.tree()).onfocusin({ target });
@@ -135,7 +292,7 @@ test('the others are seen while somebody is at the slider, and gone as soon as t
 
 test('a step of the slider is saved as a pull, and the mark puts it back to everyone’s size', () => {
   const { tree, did } = begin('clawd');
-  by(tree(), 'size').props.oninput({ currentTarget: { value: '4' } });
+  by(tree('size'), 'size').props.oninput({ currentTarget: { value: '4' } });
   every(tree(), props => 'data-size' in props)[0].children.at(-2).children.find(node => node.tag === 'button').props.onclick();
   assert.deepEqual(did, [['set', 'clawd', { size: 2 }, 'Size', { pull: 'size' }], ['set', 'clawd', { size: 0 }, 'Size', undefined]]);
 });
@@ -153,8 +310,11 @@ test('their own skins have a place of their own, with the way to a new one; when
   make.props.onclick();
   assert.deepEqual([worn, made], [1, 1]);
   own.full = 'You have 100.';
-  const full = by(it.tree(), 'skins:make').props;
+  const tree = it.tree(), full = by(tree, 'skins:make').props;
   assert.deepEqual([full['aria-disabled'], full.title, full.onclick ?? null], ['true', 'You have 100.', null]);
+  assert.ok(full['aria-describedby']);
+  assert.deepEqual(every(tree, props => props.id === full['aria-describedby']).map(textOf), [own.full]);
+  assert.equal(by(tree, `own:${MINE}`).props['aria-describedby'], undefined);
   assert.equal(by(begin('bit').tree(), 'skins:make'), null, 'a host in which none can be made has no such button');
 });
 
@@ -180,6 +340,19 @@ test('a host that shows such skins but makes none: they can be put on like all t
   assert.deepEqual(did[0].slice(0, 4), ['set', 'bit', { skin: MINE }, 'Sunset']);
 });
 
+test('one that somebody made has its card as a kind of its own, called as it is; one of ours has a copy to offer under the list instead', () => {
+  const its = makeCompanion({ ...design('bit'), id: MINE, name: 'Luma' }, 4), card = () => Object.assign(document.createElement('section'), { className: 'card' });
+  openPage();
+  applySettings(its, {});
+  const it = begin(MINE, { all: { ...all, [MINE]: its }, on: [], mine: { isMade: id => id === MINE, cardFacts: () => [], card } }), last = Object.entries(kinds(it.tree())).at(-1);
+  assert.deepEqual([last, by(it.tree(), 'kind:made').props['aria-label']], [['made', 'Luma'], `${STRINGS['make.companion']}: Luma`]);
+  assert.deepEqual([every(it.tree('skin'), (_, node) => node.key === 'made' && node.tag !== 'button').length, openOf(it.tree('made'))], [0, ['made']]);
+  const copy = document.createElement('button'), bit = begin('bit', { copy });
+  assert.deepEqual([kinds(bit.tree()).made, every(bit.tree(), isClass('at-side'))[0].children.map(one => one.props.key)], [undefined, ['list', 'copy']]);
+  const under = every(begin('bit', { copy, isWide: false }).tree(), isClass('looks-in'))[0].children.map(one => one.props.key);
+  assert.deepEqual([under[0], under.at(-1), under.length], ['list', 'copy', 3], 'where the list lies above, the copy comes last');
+});
+
 test('Change is there when it can be changed, and the lines about it stand under its head', () => {
   let changed = 0;
   assert.equal(by(begin('bit').tree(), 'made:change'), null, 'one of ours has no such button');
@@ -187,6 +360,8 @@ test('Change is there when it can be changed, and the lines about it stand under
   by(tree, 'made:change').props.onclick();
   const [notes] = every(tree, isClass('notes'));
   assert.deepEqual([changed, notes.children.map(textOf)], [1, ['It stopped.', 'Unfinished changes']]);
+  by(tree, 'hero:about').props.onclick();
+  assert.deepEqual(every(it.tree(), isClass('notes'))[0].children.map(textOf), ['It stopped.', 'Unfinished changes', by(tree, 'hero:about').props.title], 'however long the description is, they stay in sight');
 });
 
 test('one that isn’t on the screen offers to go there, and the same place says that it’s there once that was pressed', () => {
@@ -216,7 +391,7 @@ test('with colors somebody chose, a picture is the same one at every drawing, ho
 test('it’s drawn in a page: a press changes what is on, and nothing else is another element', () => {
   const { body } = openPage(), root = document.createElement('div'), it = begin('bit');
   body.append(root);
-  draw(root, it.tree());
+  draw(root, it.tree('skin'));
   // (What changes color is made anew with every skin: it says something about that one.)
   const those = () => [...root.querySelectorAll('[data-focus]')].filter(node => node.getAttribute('data-focus') !== 'recolor'), before = those(), gold = root.querySelector('[data-focus="skin:gold"]');
   document.activeElement = gold;

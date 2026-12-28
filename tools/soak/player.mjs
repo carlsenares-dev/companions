@@ -62,8 +62,6 @@ async function tryOne(move, k) {
   const me = put(pick(skins), { skin: pick([undefined, undefined, 'gold', 'rainbow']), block: pick([undefined, 'linen', 'sleepy', 'parcel', 'gone']) });
   const company = trip ? [] : Array.from({ length: pick(BIG.includes(move) ? [0, 1, 1, 2, 4, 9] : [0, 1, 1]) || (BIG.includes(move) && move !== 'playergiant' ? 1 : 0) }, () => put(pick([...skins, ...others])));
   const cut = Math.random() < 0.55 ? between(100, trip ? 7000 : 12500) : Infinity, how = pick(['pick', 'pick', 'pickother', 'window', 'narrower', 'move', 'leave', 'leaveother', 'again']);
-  if (options.only !== undefined) globalThis.TRACE = (...all) => console.log('TRACE', Math.round(st.now()), ...all);
-  if (options.only !== undefined) for (const o of [me, ...company]) { let v = o.pose.stride; Object.defineProperty(o.pose, 'stride', { get: () => v, set: x => { if (!x !== !v) console.log(Math.round(st.now()), o.design.id, x, new Error().stack.split('\n').slice(2, 6).join(' | ')); v = x; }, enumerable: true, configurable: true }); }
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);
   try {
@@ -72,7 +70,7 @@ async function tryOne(move, k) {
       const plan = tripFor(st, me, ways[move], w, h);
       if (!plan) return;
       st.run(me, g => travelTo(plan.to, g, move));
-    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); st.run(o, async () => {}); return true; }));   // (struck, it does what a duel tells it: here, stand)
+    } else if (move === 'ultra') st.run(me, g => ability('playergiant').ultra(g, foes, o => struck.add(o)));
     else st.run(me, async g => { me.idle = !asked; await ability(move).idle(g); });
     const ended = await st.play(60000, () => {
       const el = st.now() - t0, other = pick(company.filter(o => cast.includes(o))) || me, win = pick(st.wins);
@@ -89,7 +87,7 @@ async function tryOne(move, k) {
       }
       if (el > letGo) { letGo = Infinity; for (const o of [...cast]) if (o.held) st.letGo(o); }
       for (const o of cast) if (![o.x, o.y, o.rot, o.jump, o.sink, o.bob, o.s].every(Number.isFinite)) throw new Error(`${o.design.id}: not a number`);
-      if (el <= 400 || cast.some(o => o.busy || o.held || !o.anchor)) return false;
+      if (el <= 400 || cast.some(o => o.busy || o.held)) return false;
       over ||= el;
       return el > over + 5000;                               // (what flies about has gone by then)
     });
