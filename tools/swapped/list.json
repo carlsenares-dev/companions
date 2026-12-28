@@ -1,2 +1,4 @@
-[{ "title": "the pan falls in front", "files": { "first.txt": "engine/abilities/heartscale.js" }, "test": "tools/ultra-anubis.test.mjs", "only": "is never behind the falling pan" },
- { "title": "the pan is gone at once", "files": { "second.txt": "engine/abilities/heartscale.js" }, "test": "tools/ultra-anubis.test.mjs", "only": "springs the pan off" }]
+[{ "title": "start", "files": { "start.txt": "engine/abilities/roselance.js" }, "test": "tools/roselance.test.mjs", "only": "one who stands in front|the opponent lunges|he leaps over any|in a rescue one leap" },
+ { "title": "no way back for the spear", "files": { "two.txt": "engine/abilities/roselance.js" }, "test": "tools/roselance.test.mjs", "only": "the spear flies back" },
+ { "title": "first step, all", "files": { "one.txt": "engine/abilities/roselance.js", "one-test.txt": "tools/roselance.test.mjs" }, "test": "tools/roselance.test.mjs" },
+ { "title": "second step, all", "files": { "two.txt": "engine/abilities/roselance.js", "two-test.txt": "tools/roselance.test.mjs" }, "test": "tools/roselance.test.mjs" }]
