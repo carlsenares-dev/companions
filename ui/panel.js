@@ -69,7 +69,7 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
   const page = h('div', { class: 'page' });
   const main = h('main', { class: 'main' }, back, page);
   const roster = createRoster({
-    runtime, companions, state, look, say: text => undo.say(text),
+    runtime, companions, state, look,
     appTitle: () => (appSections.length ? t('appSettings') : t('lookAndLanguage')),
     appSub: () => appLine(appSections),
     everyone: () => everyoneControls('card'),
@@ -468,7 +468,6 @@ export function mountSettings({ root, runtime, nonce, showMe, putOnScreen, notic
     around.destroy();
     alive = false;
     off(); offDestroy(); offDrops?.(); unheard();
-    roster.destroy();
     undo.destroy();
     resized.disconnect();
     removeStyles();
