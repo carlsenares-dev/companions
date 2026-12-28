@@ -171,7 +171,7 @@ test('an evil one that loses to a god goes down once, though a friend is there t
       if (D.ultra?.struck.has(B) && did.at(-1) !== is) did.push(is);
       return D.result && !B.evil && B.alpha === 1;
     }, 40000);
-    assert.ok(D.help.me === H);
+    assert.equal(D.help.me, H);
     assert.ok(D.help.hit && D.ultra.struck.has(H));
     assert.ok(D.result.winner === A && D.result.ko);
     assert.deepEqual(did, ['stands', 'sits', 'gone', 'stands']);
@@ -211,7 +211,7 @@ for (const [name, options, winner] of [
     const from = world.now;
     await still();
     took.push(world.now - from);
-    assert.equal(D.result.winner?.design.id, win.design.id);
+    assert.equal(D.result.winner, win);
     assert.ok(D.help.me === H && D.result.assisted);
     assert.equal(places.size, own ? 1 : 0, `it lies where it is: ${[...places]}`);
     // (In one go: no second time, and nothing between.)

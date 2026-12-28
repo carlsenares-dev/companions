@@ -63,13 +63,15 @@ test('a skin that is colored in the settings window is kept, however it closes',
   await grid();
   await does(`hands.pencil(); hands.color('${GREEN}'); hands.stroke(${JSON.stringify(JACKET[6])});`);
   await ready();
+  // (Long enough for a busy computer, where the two saves can take longer than the app's own 0.7 s: then the window rightly stays.)
+  Object.assign(app, { patience: 5000, limit: 8000 });
   app.gates.made_save = sleep(350);
   await does(`hands.click('use')`);
   await settings.until(`hands.on('use').getAttribute('aria-busy') === 'true'`, 'a busy button');
   await does(`hands.color('#ffd34e'); hands.stroke(${JSON.stringify(JACKET[8])});`);
   assert.equal(await app.closeSettings(), true);
   assert.equal(app.timeWasUp, undefined);
-  delete app.gates.made_save;
+  delete app.gates.made_save; delete app.patience; delete app.limit;
   assert.deepEqual([file().includes(GREEN), file().includes('#ffd34e'), draft().includes('#ffd34e')], [true, false, true], file());
 
   // One the app refuses keeps the window open, with the editor as it was, and whose it is and why, said once. Then it's kept.

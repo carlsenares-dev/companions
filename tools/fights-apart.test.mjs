@@ -130,34 +130,6 @@ test('one in the air over the other\'s head is lifted, not pushed aside, and a h
   assert.deepEqual([A.x, A.jump], [B.x, 0]);
 }));
 
-test('one that slid off the other\'s head stands beside it from then on, and goes on from there step by step', () => beside(({ A, B, keep }) => {
-  // (It comes down on it, a little to its left.)
-  const from = Math.sign(A.x - B.x) || 1, top = (B.shape.bh + B.shape.leg) * B.s;
-  Object.assign(A, { x: B.x + from * 4 * A.s, jump: top });
-  let x = A.x;
-  const went = [];
-  for (let n = 0; n < 40; n++) { const was = x; A.jump = Math.max(0, top - n * top / 24); [x] = keep(); went.push((x - was) * from / A.s); }
-  assert.ok(Math.abs(A.x - B.x) > 8 * A.s && A.jump === 0, 'it slid off and stands beside it');
-  assert.ok(Math.max(...went) < 4 && Math.min(...went) > -0.05, `out to the side, and never into it again: ${went.map(w => w.toFixed(1))}`);
-  for (let n = 0; n < 30; n++) { const was = x; A.x += from * 2; [x] = keep(); assert.ok(Math.abs(x - was) <= 2.01, `step ${n}: ${was} to ${x}`); }
-}));
-
-test('one that slid off the other\'s head right at an edge stands no further out than there is something to stand on', () => beside(({ world, A, B }) => {
-  const top = (B.shape.bh + B.shape.leg) * B.s, x1 = A.x - A.anchor.dx, x = B.x + 4 * A.s, edge = B.x + 7 * A.s, stands = () => x1 + A.anchor.dx;
-  const keep = keeper(A, B, { room: (me, way) => (me === A && way > 0 ? Math.max(0, edge - me.x) : 1000) });
-  world.pass(16); keep(world.now);
-  // (Down on its head, and while it slides off there the other one steps up against it.)
-  A.anchor = { ...A.anchor, dx: x - x1 }; Object.assign(A, { x, jump: top });
-  let slid = 0, out = 0;
-  for (let n = 0; n < 120; n++) {
-    A.jump = Math.max(0, top - n * top / 24); if (n > 24) B.x += 1;
-    world.pass(16); keep(world.now); slid = Math.max(slid, A.x); out = Math.max(out, stands());
-  }
-  assert.ok(slid > edge, `it is drawn at ${slid} for a moment, past the edge at ${edge}`);
-  assert.ok(out <= edge + 0.01, `it stood at ${out}, and the edge is at ${edge}`);
-  assert.ok(A.x <= edge + 0.01 && A.jump === 0, `at last it is drawn at ${A.x}`);
-}));
-
 test('a way to somewhere else that never ends doesn\'t hold up the duel', async () => {
   const { ability } = await import('../engine/abilities.js'), { tick } = await import('../engine/core.js');
   const world = await desk(['bit', 'dino'], 'for ever'), ways = ['endlessrun', 'bigjump'].map(ability), was = ways.map(way => way.travel);

@@ -518,7 +518,7 @@ export const oneOf = moves => async (g, mite) => {
   await m.move.attack(g, mite);
 };
 
-// The sword: it draws it, the pest comes at it, two swings and it's gone. (In a duel one: nobody is there for a second one.)
+// The sword: it draws it, the pest comes at it, two swings and it's gone.
 async function swordAttack(g, mite) {
   const me = g.me, s = me.s, p = me.pose, side = Math.sign(mite.x - me.x) || 1;
   // (With no arm on that side it turns to the pest: then the one it has is in front.)
@@ -529,15 +529,13 @@ async function swordAttack(g, mite) {
   await wait(280, g);
   const close = me.x + side * 14 * s;
   await miteTo(g, mite, close, 650);
-  for (let k = 0; k < (mite.foe ? 1 : 2) && mite.alive; k++) {
+  for (let k = 0; k < 2 && mite.alive; k++) {
     Object.assign(p, { hold: 'swordUp', [key]: 'reach' }); await wait(120, g);
     Object.assign(p, { hold: 'swordDiag', [key]: 'hold' }); await wait(60, g);
     Object.assign(p, { hold: 'swordForward', [key]: 'hold' });
     for (let i = 0; i < 5; i++) fx.emit({ kind: 'square', x: me.x + side * (9 + i) * s, y: me.y - (6 - i) * s, vx: side * 6 * s, life: 220, size: 0.5, color: '#FFFFFF', fade: 0.8 });
     mite.hit = 1;
-    if (mite.foe) {
-      await wait(60, g);
-    } else if (k === 0) {
+    if (k === 0) {
       const back = mite.x + side * 5 * s;
       await miteTo(g, mite, back, 160);
       mite.hit = 0;

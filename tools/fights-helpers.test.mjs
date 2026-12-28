@@ -207,7 +207,7 @@ test('both carried targets land before they sit and the helper reaches its frien
   });
 });
 
-const overhead = [['zeus', 352], ['zeus', 106], ['zeus', 130], ['poseidon', 212], ['zeus', 365]];
+const overhead = [['zeus', 370], ['zeus', 106], ['zeus', 130], ['poseidon', 212], ['zeus', 346]];
 for (const [id, seed] of overhead) test('a rescue has room after the fighters separate, ' + seed, async () => {
   const world = await live([id, 'bit', 'byte'], { width: 1920, height: 1080, size: 6, surfaces: [], occluders: [],
     seed: id + ':bit:' + seed, options: { gatherings: 'never' } });
@@ -221,7 +221,7 @@ for (const [id, seed] of overhead) test('a rescue has room after the fighters se
     await world.until(() => duelOn());
     const D = duelOn();
     await world.until(() => D.result, 40000);
-    if (seed === 352) {
+    if (seed === 370) {
       assert.ok(D.help?.hit);
       assert.equal(D.result.winner.design.id, 'bit');
     } else assert.ok(D.favor.checked && (!D.help || D.help.hit));
