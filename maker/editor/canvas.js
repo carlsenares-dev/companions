@@ -1,7 +1,7 @@
 // The grid somebody draws on. It shows a drawing and tells where the pointer or the keyboard is on it, in squares; it
 // doesn't know what a tool does or what a drawing belongs to, so the same grid can show any of a companion's drawings.
 //
-//   const grid = createGrid(parent, { describe, keys, on })
+//   const grid = createGrid(parent, { describe, on })
 //   grid.show({ key, art, colors, fixed, tools, label, ready, before })   the drawing. key: another one is another drawing, fixed:
 //                                   its size can't change, tools: false when nothing can be drawn on it, label: its name,
 //                                   ready: [[column, row, color]] that lie on it, whatever is colored under them,
@@ -21,8 +21,7 @@
 //                                   True when there was one, also a finger that hadn't colored anything yet
 //   grid.over                       an element as large as the drawing and over it, for what else belongs there
 //   grid.reveal()                   scrolls to it when it's out of sight
-//   grid.focus({ stays })           the keyboard is on it, in sight. stays: nothing scrolls for that before the next key does it
-//   grid.say(text), grid.destroy()
+//   grid.focus(), grid.destroy()
 //
 // on: down(place, grip), move(places), up()   one press, from its beginning to its end. grip: { id, way } when it began on a mark
 //                                   that can be taken hold of; way: the sides it's held by, [-1 | 0 | 1, -1 | 0 | 1], null: all of it
@@ -31,7 +30,6 @@
 //                                   lost, or the grid has another size or place than when it was last told about
 //     free()                        no pointer is held any more, whatever came of it
 //     pick(square)                  a right click or a long press: the color there, and nothing is drawn
-//     canPick()                     false while a long press is for something else
 //     press(square)                 Space or Enter on the square the keyboard is on
 //     settle()                      Space or Enter while a pointer is held: done, as if it had been let go
 //     over(square)                  a mouse or a pen is over another square than before, also while it's held; null: it isn't on
@@ -43,12 +41,10 @@
 //     locked()                      somebody wants to draw on a drawing that has no tools
 //     tap(square, last)             a press while tapping: the square it began on, and the one it was let go on
 //     hold(id), away(id)            a mark the keyboard went to, and the × of one
-// describe(square): what a screen reader says about it. keys: what the keys do here, which it says once it's in the grid.
-// place: [x, y] in squares with fractions, also outside.
+// describe(square): what a screen reader says about it. place: [x, y] in squares with fractions, also outside.
 //
 // The canvas has the drawing and its thin lines, one screen pixel to one of its own. What moves about on it (the square
 // under the pointer, frames, the middle) are elements over it, so moving them draws nothing again.
-import { GRID_LINE } from '../../ui/menu/css/look.js';
 import { h } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
 import { icon } from './icons.js';
@@ -57,6 +53,7 @@ import { mirrorColumn, tipAt } from './tools.js';
 const LEAST = 6, MOST = 64;                                    // CSS pixels a square is wide
 const LINES = 8;                                               // ... from which on there are lines between them
 const LONG_PRESS = 450, STILL = 8;                             // ms a finger rests on a square, and how far it may move
+const LINE = 'rgba(122, 136, 152, .32)';                       // seen on every color, light or dark
 const FAINT = 0.3;                                             // how much is seen of what is there only to go by
 const REACH = { mouse: 6, touch: 14 }, HAT = { mouse: 5, touch: 12 }, DOT = 8;   // CSS pixels around an edge, the hat's line and a dot that belong to them
 const BESIDE = 0.3, POINT = 0.5;                               // ... but never more of a square than that, around the ends of a line and the corners of a frame a little more
@@ -87,15 +84,14 @@ export function gripOn(marks, chosen, [x, y], sq, kind) {
   return null;
 }
 
-let grids = 0;                                                 // (each names the element with its keys)
-export function createGrid(parent, { describe = () => '', keys = '', on = {} } = {}) {
+export function createGrid(parent, { describe = () => '', on = {} } = {}) {
   const tell = (name, ...args) => on[name]?.(...args);
   const canvas = h('canvas', { class: 'ed-squares', 'aria-hidden': 'true' }), pen = canvas.getContext('2d');
   const middle = h('div', { class: 'ed-middle', hidden: true }), hovers = [0, 1].map(() => h('div', { class: 'ed-hover', hidden: true }));
   const frame = h('div', { class: 'ed-frame', hidden: true }), cursor = h('div', { class: 'ed-cursor', hidden: true }), parts = h('div', { class: 'ed-parts' });
   // (The grid takes keys of its own, and says itself what is under them.)
   const paper = h('div', { class: 'ed-paper', dir: 'ltr', tabindex: '0', role: 'application', 'data-focus': 'grid' }, canvas, middle, parts, frame, ...hovers, cursor);
-  const said = h('div', { class: 'ed-said', role: 'status' }), over = h('div', { class: 'ed-over' }), heldMarks = h('div', { class: 'ed-marks' }), how = h('span', { id: `ed-grid-${++grids}`, hidden: true }, keys), place = h('div', { class: 'ed-place' }, paper, over, said, how);
+  const said = h('div', { class: 'ed-said', role: 'status' }), over = h('div', { class: 'ed-over' }), heldMarks = h('div', { class: 'ed-marks' }), place = h('div', { class: 'ed-place' }, paper, over, said);
   over.append(heldMarks);
   parent.append(place);
 
@@ -143,7 +139,7 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     if (color) { pen.fillStyle = color; pen.fillRect(x, y, k, k); }
     if (faint) { pen.globalAlpha = FAINT; pen.fillStyle = faint; pen.fillRect(x, y, k, k); pen.globalAlpha = 1; }
     if (thin) {
-      pen.fillStyle = GRID_LINE;
+      pen.fillStyle = LINE;
       if (c) pen.fillRect(x, y, thin, k);
       if (r) pen.fillRect(x + (c ? thin : 0), y, k, thin);
     }
@@ -173,14 +169,7 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
       fit();
     } else draw();
     paper.classList.toggle('ed-locked', next.tools === false);
-    explain();
     placeAll();
-  }
-  // (Where a press doesn't color anything it isn't said.)
-  function explain() {
-    const isSaid = !!keys && drawing?.tools !== false && !taps;
-    if (isSaid === paper.hasAttribute('aria-describedby')) return;
-    if (isSaid) paper.setAttribute('aria-describedby', how.id); else paper.removeAttribute('aria-describedby');
   }
   const hold = (squares, color) => { for (const [c, r] of squares) { held.set(r * width + c, color); square(c, r, color); } };
 
@@ -314,9 +303,8 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     under = finger ? null : p;
     hover();
     if (press.only) return;
-    if (finger && !press.grip) {
-      if (tell('canPick') !== false) press.timer = setTimeout(() => end(isElsewhere(paper.getBoundingClientRect()) ? 'leave' : 'rested'), LONG_PRESS);
-    } else begin(p);
+    if (finger && !press.grip) press.timer = setTimeout(() => end('rested'), LONG_PRESS);
+    else begin(p);
   }
   function onMove(e) {
     if (!press || e.pointerId !== press.id) {
@@ -365,17 +353,15 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     say();
   }
   function onFocus() { if (!drawing) return; if (paper.matches(':focus-visible')) showCursor(); else say(); }
-  const reveal = () => place.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   function onKey(e) {
     if (e.metaKey || e.ctrlKey || e.altKey || !drawing) return;
     const way = ARROWS[e.key];
-    if (way || e.key === ' ' || e.key === 'Enter') reveal();
     if (way) {
       e.preventDefault();
       if (press || tell('arrow', way, e)) return;
       if (!cursor.hidden) at = at.map((v, i) => Math.min([width, height][i] - 1, Math.max(0, v + way[i])));   // (the first press only shows where it is)
-      tell('cursor', at);
       showCursor();
+      tell('cursor', at);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (press) { tell('settle'); return; }
@@ -389,16 +375,15 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
   watchDensity();
   return {
     show, hold,
-    say(text) { said.textContent = text; },
     pen(next) { brush = { ...brush, ...next }; placeAll(); },
     select(box) { selected = box; placeAll(); },
     outline(list) { outlines = list; placeAll(); },
     marks(list, one = null) { marks = list; chosen = one; placeMarks(); hover(); },
-    tapping(isOn) { taps = isOn; explain(); placeAll(); },
+    tapping(isOn) { taps = isOn; placeAll(); },
     busy: () => !!press,
     release() { const was = !!press; end(null); return was; },
-    focus({ stays = false } = {}) { paper.focus({ preventScroll: true }); if (!stays) reveal(); },
-    reveal,
+    focus: () => paper.focus({ preventScroll: true }),
+    reveal: () => place.scrollIntoView({ block: 'nearest' }),
     over,
     destroy() {
       unheard();

@@ -17,9 +17,6 @@
 //             a system that is short of memory would hide any growth.
 //   resident  bytes of it in memory now (the tables in desktop/README.md)
 //   handles   Windows only
-//   parts     only on macOS, `closely` and of a page: what its memory is used for, in macOS' own names, { "WebKit malloc": bytes, ... },
-//             the largest first. ("WebKit malloc" is what the page's scripts made and what WebKit keeps itself, "JS JIT generated code"
-//             the compiled scripts, "Owned physical footprint (unmapped) (graphics)" canvases.) What is less than a tenth of a MB is left out
 //
 // The system's own compositor (compositorNow) puts all windows together into one picture: WindowServer on macOS, dwm.exe
 // on Windows. What a transparent window over the whole screen costs is often its work and in none of the app's processes.
@@ -48,10 +45,6 @@ export const readServices = text => new Map([...text.matchAll(/^\s*(\d+)\s+\S+\s
   .filter(([, pid]) => Number(pid) > 0).map(([, pid, name]) => [Number(pid), webKitKind(name)]));
 // `footprint --json`: Map(pid → bytes).
 export const readFootprints = json => new Map(json.processes.map(p => [p.pid, p.auxiliary?.phys_footprint ?? p.footprint]));
-// What it says each one's memory is used for: Map(pid → parts). (What counts is "dirty", which has what is compressed in it.)
-const SMALL = 1e5;
-export const readParts = json => new Map(json.processes.map(p => [p.pid,
-  Object.fromEntries(Object.entries(p.categories ?? {}).map(([name, { dirty = 0 }]) => [name, dirty]).filter(([, bytes]) => bytes >= SMALL).sort((a, b) => b[1] - a[1]))]));
 
 // `before`: the numbers of the web views' processes that were there before the app. Only where the system doesn't say
 // whose they are, all others count as the app's.
@@ -145,11 +138,11 @@ const COMPOSITOR = `try { [Diagnostics.Process]::EnterDebugMode() } catch { }${c
 const says = (program, args) => execFileSync(program, args, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] });
 const ps = () => readPs(says('ps', ['-axo', 'pid=,rss=,time=,comm=']));
 
-function footprints(pids, ...how) {
+function footprints(pids) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-footprint-')), file = path.join(folder, 'footprint.json');
   try {
-    says('footprint', ['--json', file, ...how, ...pids.flatMap(pid => ['--pid', String(pid)])]);
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    says('footprint', ['--json', file, '--noCategories', ...pids.flatMap(pid => ['--pid', String(pid)])]);
+    return readFootprints(JSON.parse(fs.readFileSync(file, 'utf8')));
   } finally { fs.rmSync(folder, { recursive: true, force: true }); }
 }
 
@@ -175,9 +168,6 @@ export function processesOf(app, { before, closely = false } = {}) {
   try { services = readServices(says('launchctl', ['print', `pid/${app}`])); } catch { /* then by who was there before */ }
   const found = onMac(app, { ps: ps(), services, before });
   if (!closely || !found.length) return found;
-  const sizes = readFootprints(footprints(found.map(p => p.pid), '--noCategories')), pages = found.filter(p => p.kind === 'page').map(p => p.pid);
-  // (Without them the sample still counts.)
-  let parts = new Map();
-  try { if (pages.length) parts = readParts(footprints(pages)); } catch { /* the system doesn't say */ }
-  return found.map(p => ({ ...p, memory: sizes.get(p.pid) ?? null, ...(parts.has(p.pid) && { parts: parts.get(p.pid) }) }));
+  const sizes = footprints(found.map(p => p.pid));
+  return found.map(p => ({ ...p, memory: sizes.get(p.pid) ?? null }));
 }

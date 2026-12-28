@@ -1,6 +1,6 @@
 // Settings (ui/menu/pages/settings.js) with the rows a host has (ui/menu/host-rows.js), and the page of who opens the menu when clicked
-// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/page-settings.js
-// and page-clicks.js.   node --test tools/menu-settings.test.mjs
+// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/new-settings.js
+// and new-clicks.js.   node --test tools/menu-settings.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -9,29 +9,11 @@ const { createPlace } = await import('../ui/menu/place.js'), { createHistory } =
 const { settings } = await import('../ui/menu/pages/settings.js'), { clicks, clicksSay } = await import('../ui/menu/pages/clicks.js'), { hostRows, versionRow } = await import('../ui/menu/host-rows.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { LANGUAGES, setLanguage } = await import('../engine/i18n.js');
 const { LOOK, readLook } = await import('../ui/theme.js'), { SOURCE_URL } = await import('../ui/source-code.js'), { STRINGS } = await import('../ui/strings.js');
-const { loadSettings } = await import('../runtime/storage.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const IDS = read('companions/index.json'), DESIGNS = Object.fromEntries(IDS.map(id => [id, read(`companions/${id}/design.json`)])), MINE = 'my-000000000001';
 const person = design => { const me = makeCompanion(design, 4); applySettings(me, {}); return me; };
 const EVERYBODY = Object.fromEntries(IDS.map(id => [id, person(DESIGNS[id])])), some = (...ids) => Object.fromEntries(ids.map(id => [id, EVERYBODY[id]]));
-
-test('malformed preferences fall back independently of valid choices', () => {
-  const bad = { toString: false };
-  for (const [preferences, expected] of [
-    [{ size: bad, activity: 'calm', parachute: { pattern: 'dots' } }, [0, 'calm', 'dots']],
-    [{ size: '1', activity: bad, parachute: { pattern: 'dots' } }, [1, null, 'dots']],
-    [{ size: -1, activity: 'calm', parachute: { pattern: bad } }, [-1, 'calm', 'plain']],
-    [{ size: [1], activity: ['calm'], parachute: { pattern: 'constructor' } }, [0, null, 'plain']],
-  ]) {
-    const saved = new Map([['companion.bit', JSON.stringify(preferences)], ['companion.clawd', '{"size":2}']]);
-    const bit = person(DESIGNS.bit), clawd = person(DESIGNS.clawd);
-    applySettings(bit, loadSettings(saved, 'bit'));
-    applySettings(clawd, loadSettings(saved, 'clawd'));
-    assert.deepEqual([bit.size, bit.activity, bit.parachute.pattern], expected);
-    assert.equal(clawd.size, 2);
-  }
-});
 const later = () => { let settle; const promise = new Promise((done, fail) => { settle = { done, fail }; }); return { promise, ...settle }; }, settled = () => new Promise(done => setImmediate(done));
 
 // Who opens the menu, as a host keeps it: one rule, and those that are set otherwise. writes: how much was asked of it.
@@ -71,38 +53,6 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
 
-test('the preview remembers each level of Choose apps through Undo', async () => {
-  const { menuHost } = await import('../preview/menu-host.js');
-  const { on, press, does, row } = begin({ rows: menuHost({}).settings });
-  assert.ok(on('windows'));
-  press('apps');
-  const levels = ['pages', 'app:Browser', 'window:Browser', 'inside', 'windows'];
-  assert.equal(textOf(row('app:Browser')), 'Inside Browser');
-  for (const name of levels) {
-    await press(name);
-    await settled();
-    assert.equal(on(name)['aria-checked'], 'false', name);
-  }
-  assert.equal(on('apps'), undefined);
-  for (const name of levels.reverse()) {
-    await does.undo();
-    assert.equal(on(name)['aria-checked'], 'true', name);
-  }
-});
-
-test('the preview’s closed line names each app whose windows are off or, while they go inside apps, what is in them', async () => {
-  const { menuHost } = await import('../preview/menu-host.js'), { press, row } = begin({ rows: menuHost({}).settings });
-  async function off(name) {                                   // what the line says once this is switched off in it, too
-    press('apps'); await press(name); await settled(); press('apps');
-    return textOf(row('apps'));
-  }
-  assert.equal(textOf(row('apps')), 'Choose apps Not in Mail');
-  assert.equal(await off('app:Browser'), 'Choose apps Not in Browser and Mail');
-  assert.equal(await off('window:Browser'), 'Choose apps Not in Browser and Mail');
-  await press('inside'); await settled();
-  assert.equal(textOf(row('apps')), 'Choose apps Not in Browser');
-});
-
 test('every group and every row can be found by its key, and a row in a list also by the line that opens it', () => {
   const list = key => () => [{ key, label: key, on: true, set() {} }], { row, press } = begin({ rows: { app: list('a'), computer: list('b'), walk: () => [{ key: 'apps', label: 'Apps', rows: list('c') }], about: list('d') } });
   for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where they walk'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
@@ -125,12 +75,7 @@ test('light, dark, or as the computer has it; what an older menu saved about col
   choose('look:theme', 'Dark');
   assert.deepEqual([store.get('panel.theme'), store.get('panel.colors')], ['dark', 'blue']);
   await does.undo();
-  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Appearance']);
-});
-
-test('no row or group of the settings is called nearly the same as the tab with a companion’s looks', () => {
-  const near = text => text.toLowerCase().replace(/s$/, ''), its = near(STRINGS.looks);
-  assert.deepEqual(Object.entries(STRINGS).filter(([key, text]) => key.startsWith('settings.') && typeof text === 'string' && near(text) === its), []);
+  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Look']);
 });
 
 test('the color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
@@ -174,12 +119,12 @@ test('how the menu shows things: each is saved, and goes back alone', async () =
   assert.deepEqual(look(), ['comfortable', 'tiles', 'dots']);
 });
 
-test('the languages: each by its own name and marked as that language, and what “Same as computer” is here', async () => {
+test('the languages: each by its own name and marked as that language, and what “System” is here', async () => {
   const { menu, on, choose, now, does } = begin(), items = menu('language');
-  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Same as computer', ...Object.values(LANGUAGES)]);
+  assert.deepEqual(items.map(item => textOf(item.children[1])), ['System', ...Object.values(LANGUAGES)]);
   assert.deepEqual(items.slice(1).map(item => item.children[1].props.lang), Object.keys(LANGUAGES));
   assert.equal(textOf(items[0].children[2]), 'Deutsch');
-  assert.equal(on('language')['aria-label'], 'Language: Same as computer');
+  assert.equal(on('language')['aria-label'], 'Language: System');
   choose('language', '日本語');
   assert.deepEqual([now.language, on('language')['aria-label']], ['ja', 'Language: 日本語']);
   await does.undo();
@@ -188,31 +133,6 @@ test('the languages: each by its own name and marked as that language, and what 
 });
 
 // ---------- the host's rows ----------
-test('switches, check marks and buttons describe themselves with their own hints and reasons', () => {
-  const { tree, press } = begin({ rows: { walk: () => [
-    { key: 'a b', label: 'One', hint: 'Here', off: 'Locked', set() {} },
-    { key: 'a%20b', label: 'Two', hint: 'Here', text: 'Open', go() {} },
-    { key: 'apps', label: 'Apps', rows: () => [{ key: 'third', label: 'Three', hint: 'There', set() {} }] },
-  ] } });
-  function descriptions() {
-    const page = tree(), ids = [];
-    for (const [focus, expected] of [['a b', ['Here', 'Locked']], ['a%20b', ['Here']], ['third', ['There']]]) {
-      const [row] = every(page, props => props['data-section'] === focus);
-      const [button] = every(row, props => props['data-focus'] === focus);
-      const refs = button.props['aria-describedby'].split(' ');
-      assert.deepEqual(refs.map(id => {
-        const [hint] = every(row, props => props.id === id);
-        assert.equal(every(page, props => props.id === id).length, 1);
-        return textOf(hint);
-      }), expected);
-      ids.push(...refs);
-    }
-    return ids;
-  }
-  press('apps');
-  assert.deepEqual(descriptions(), descriptions());
-});
-
 test('a switch, with a few words, an icon, more under it while it’s on, and locked with its reason', async () => {
   const has = { pages: false, dock: true, one: true }, asked = [];
   const list = () => [{ key: 'dock', label: 'Dock', hint: 'At the bottom', icon: 'file', on: has.dock, set: to => { asked.push(to); has.dock = to; }, rows: () => [{ key: 'pages', label: 'Pages', on: has.pages, set: to => { has.pages = to; } }] },
@@ -242,7 +162,7 @@ test('a line that opens: closed it says how things stand; in it are check marks,
   assert.deepEqual([textOf(row('apps')), on('apps')['aria-expanded'], keys().filter(key => names.includes(key)).length], ['Choose apps Not in app 3', 'false', 0]);
   press('apps');
   assert.deepEqual([place.isOpen('apps'), textOf(row('apps')), keys().filter(key => names.includes(key))], [true, 'Choose apps', names]);
-  assert.deepEqual([on('app 3').role, on('app 3')['aria-checked'], on('pages').role, row('pages').props.class, row('some').props.class], ['checkbox', 'false', 'checkbox', 'line inner deep', 'line inner deeper']);
+  assert.deepEqual([on('app 3').role, on('app 3')['aria-checked'], on('pages').role, row('pages').props.class, row('some').props.class], ['checkbox', 'false', 'checkbox', 'line inner deep', 'line inner deep']);
   assert.ok([...inside(row('app 5'))].some(node => node.kept === icon), 'its own picture is put in its place');
   press('app 3');
   await settled();
@@ -395,28 +315,6 @@ test('“All on” is one rule, not a value for each; whoever is switched is an 
   assert.deepEqual([opens.saved(), isOn('bit')], [{ rule: false, own: {} }, 'false']);
 });
 
-test('Undo of Bit’s click restores inheritance and leaves another companion’s choice alone', async () => {
-  const { createStore, CLICK_OPENS, CLICK_RULE } = await import('../desktop/app/store.js');
-  const app = new Map([[CLICK_OPENS + 'clawd', 'unknown']]);
-  const store = createStore({ values: Object.fromEntries(app), clickOpensByDefault: ['bit'], send: async (key, value) => { app.set(key, value); } });
-  const { press, does } = openClicks({ opens: store.opens });
-  press('clicks:bit');
-  await store.allSent();
-  assert.equal(app.get(CLICK_OPENS + 'bit'), 'false');
-  store.opens.set('tux', true);
-  await store.allSent();
-  await does.undo();
-  await store.allSent();
-  assert.deepEqual(store.opens.saved(), { rule: '', own: { clawd: false, tux: true } });
-  assert.equal(app.get(CLICK_OPENS + 'clawd'), 'unknown', 'no other key was rewritten');
-  assert.deepEqual([app.get(CLICK_OPENS + 'bit'), app.has(CLICK_RULE), store.opens.of('bit')], ['', false, true]);
-  await does.redo();
-  assert.deepEqual(store.opens.saved().own, { bit: false, clawd: false, tux: true });
-  await does.undo();
-  store.apply(CLICK_RULE, 'none');
-  assert.deepEqual([store.opens.of('bit'), store.opens.of('tux')], [false, true]);
-});
-
 test('Undo never goes over a choice made elsewhere since, and leaves out one that is gone', async () => {
   const opens = keeper(), { press, does, at } = openClicks({ opens });
   press('clicks:tux');
@@ -439,9 +337,6 @@ test('the search finds by name and by what they are, and while it does there is 
   assert.deepEqual([listed(tree())[0][0], on('allOn'), on('allOff')], ['explorer', undefined, undefined]);
   place.turn({ query: 'browser' });
   assert.ok(listed(tree()).flat().includes('chrome'));
-  place.turn({ query: 'Neptune' });
-  const ref = on('clicks:poseidon')['aria-describedby'];
-  assert.ok(ref && textOf(every(tree(), props => props.id === ref)[0]) === 'Skin: Neptune');
   place.turn({ query: '   ' });
   assert.deepEqual([titles(tree())[0], !!on('allOn')], ['On screen', true]);
   place.turn({ query: 'qqqq' });
@@ -460,18 +355,4 @@ test('the rows ask for the same row again each time, and nothing where a host ha
   const { does } = begin();
   assert.deepEqual(hostRows(does, undefined), []);
   assert.deepEqual(hostRows(does, () => null), []);
-});
-
-const file = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-test('it is the address the app and the website’s script name', () => {
-  assert.ok(file('desktop/src-tauri/Cargo.toml').includes(`\nhomepage = "${SOURCE_URL}"\n`));
-  assert.ok(file('web/build.mjs').includes(`source: ${SOURCE_URL} |`));
-});
-
-test('the menu reads the shared look without consulting or rewriting retired preferences', () => {
-  const saved = new Map(Object.entries({ 'panel.colors': 'neutral', 'panel.theme': 'dark', 'panel.density': 'compact', 'panel.columns': '1', 'panel.list': 'grid', 'panel.filter': 'on', 'panel.tab': 'moves' }));
-  const asked = [];
-  const look = readLook({ getPreference(key, fallback) { asked.push(key); return saved.get(key) ?? fallback; } });
-  assert.deepEqual(look, { theme: 'dark', density: 'compact', color: 'sky', dots: 'dots', moves: 'tiles' });
-  assert.deepEqual(asked.filter(key => saved.has(key)).sort(), ['panel.density', 'panel.theme']);
 });

@@ -11,7 +11,7 @@ import { build } from '../maker/plans/free.js';
 import { addSkin, changeColor, keepPlay, mergeColors, paint, removeSkin, replaceSkin } from '../maker/source.js';
 import { STRINGS } from '../ui/strings.js';
 import { drawing, marked, once } from './lib/drawn-sources.mjs';
-import { A, B, C, COLORS, D, designOf, ID, inLetters, listed, NAME, put, shade, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
+import { A, B, C, COLORS, D, designOf, ID, inLetters, listed, NAME, put, skinsIn, small, sourceIn, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { filler, skinId } from './lib/made-skins.mjs';
 import { quietly, refusal, world } from './lib/skin-hosts.mjs';
@@ -276,56 +276,6 @@ each('a skin changes there, and the companion can’t be written a second time: 
   const last = await w.restart();
   await settle();
   assert.deepEqual([last.drafts.all(), w.drafts().size, shades(w)], [[], 0, ['11', '22', '12']], 'and the start takes the draft away');
-}, { as: [true] });
-for (const [what, [does, after]] of Object.entries(CHANGES)) if (what !== 'deleted') each(`a skin is ${what} there, the companion can’t be written again, and neither can it at the next Use it: colored on, the draft still has the skin`, async (w, window) => {
-  window.drafts.keep(ID, drawn(2), NAME);
-  await window.drafts.flush();
-  let n = 0;
-  window.hook = async (go, name) => {
-    if (name === 'made.save' && n) throw refusal('write-failed');
-    if (name === 'drafts.remove' && !n++) await changeIn(w, window, does);
-    return go();
-  };
-  assert.equal((await same(window, drawn(2))).became, 'kept');
-  const answer = await same(window, drawn(2)), inDraft = () => readDraft(w.drafts().get(ID)).source;
-  assert.deepEqual([answer.became, shades(w)], ['refused', ['11', '22']]);
-  window.drafts.keep(ID, drawn(3), NAME);
-  await window.drafts.flush();
-  assert.deepEqual([picture(inDraft()), inDraft().skins.map(skin => String(shade(skin)))], [picture(drawn(3)), after]);
-  // Once it can be written again, what is used has the skin. (It's another drawing by then than the companion's: one of its own.)
-  window.hook = null;
-  const { id, became, refused } = await same(window, drawn(3));
-  assert.equal(refused, undefined, became);
-  assert.deepEqual([picture(sourceIn(w, id)), skinsIn(w, id).map(one => one.split(' ')[1]), w.drafts().size], [picture(drawn(3)), after, 0]);
-}, { as: [true] });
-for (const [what, [does, after]] of Object.entries(CHANGES)) each(`a skin is ${what} there while the next stroke is on its way to the draft: the companion has it, and so does what is used next`, async (w, window) => {
-  window.drafts.keep(ID, drawn(2), NAME);
-  await window.drafts.flush();
-  let go = null;
-  window.hook = (ask, name) => {
-    if (name === 'made.save' && !go) { window.drafts.keep(ID, drawn(3), NAME); window.drafts.flush(); }
-    return name === 'drafts.save' && !go ? new Promise(resolve => { go = () => resolve(ask()); }) : ask();
-  };
-  const used = same(window, drawn(2));
-  await settle(40);
-  await changeIn(w, window, does);
-  go();
-  assert.equal((await used).became, 'kept');
-  assert.deepEqual([shades(w), picture(sourceIn(w))], [after, picture(drawn(2))]);
-  const next = await same(window, drawn(3));
-  assert.deepEqual([next.became, next.id, shades(w), picture(sourceIn(w)), w.drafts().size], ['kept', ID, after, picture(drawn(3)), 0]);
-}, { as: [true] });
-for (const [what, [does, after]] of Object.entries(CHANGES)) if (what !== 'deleted') each(`a skin is ${what} there right after, by somebody who hasn’t heard of the companion: the next stroke leaves it in the draft`, async (w, window) => {
-  window.drafts.keep(ID, drawn(2), NAME);
-  await window.drafts.flush();
-  window.hook = (go, name) => { if (name === 'drafts.remove') throw refusal('write-failed'); return go(); };
-  assert.equal((await same(window, drawn(2))).became, 'kept');
-  window.hook = null;
-  await changeIn(w, window, does);
-  window.drafts.keep(ID, drawn(3), NAME);
-  await window.drafts.flush();
-  const { source } = readDraft(w.drafts().get(ID));
-  assert.deepEqual([shades(w), picture(source), source.skins.map(skin => String(shade(skin)))], [['11', '22'], picture(drawn(3)), after]);
 }, { as: [true] });
 each('it stops between the companion and its draft, and nothing was changed: the draft goes at the next start', async (w, window) => {
   window.hook = (go, name) => (name === 'drafts.remove' ? new Promise(() => {}) : go());

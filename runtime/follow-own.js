@@ -38,17 +38,16 @@ import { clockNow } from '../engine/clock.js';
 import { setShape, snapShape } from '../engine/companion.js';
 import { withLayer } from '../engine/look-over.js';
 import { isSwitched } from '../engine/play-moments.js';
-import { playsFor } from '../engine/plays-here.js';
 import { playName } from '../engine/play-pictures.js';
-import { dress, wornOf } from '../engine/settings.js';
+import { wornOf } from '../engine/settings.js';
 import { lookFor } from '../engine/skins.js';
-import { guardNamedPlays, guardPlays } from './own-guard.js';
+import { guardIdles, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
 
 const KINDS = { skins: one => one?.id, animations: one => one?.play?.id };         // what a set has, and where each has its id
 const NOTHING = { text: JSON.stringify({ skins: [], animations: [] }), skins: [], animations: [] };
 
-export function followOwn({ all, change, report, registerGuard = install => install() }) {
+export function followOwn({ all, change, report }) {
   const now = new Map();                                       // id -> laid, { base, design, again, gone, rests, wants }: base as it was loaded or replaced last
   const sets = new Map();                                      // id -> the newest set, { text, skins, animations }: a copy, so nobody else can change it
   const wrong = new Map();                                     // id -> the animations that threw, as text
@@ -60,7 +59,7 @@ export function followOwn({ all, change, report, registerGuard = install => inst
   function layInto(id, base, settings) {
     const { skins, animations } = sets.get(id) ?? NOTHING, bad = new Set(animations.filter(one => wrong.get(id)?.has(JSON.stringify(one)))), { plays, does } = settings;
     const { rests, ...laid } = effective(base, { skins, animations: animations.filter(one => !bad.has(one)), plays: plays ?? {}, does: does ?? {} }, report), whys = new Map(rests.map(({ id: its, why }) => [its, why]));
-    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardNamedPlays(laid.design); }
+    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardIdles(laid.design); }
     return { base, ...laid, wants: wantsOf(id, base, settings), rests: animations.flatMap(one => { const { id: its } = one.play, why = bad.has(one) ? 'wrong' : whys.get(its); return why ? [{ id: its, why }] : []; }) };
   }
   const tell = id => {
@@ -90,7 +89,7 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     if (me.design.plays?.includes(play)) me.design = now.get(id).design;
     return true;
   }
-  registerGuard(() => guardPlays(rest));
+  guardPlays(rest);
 
   return {
     lay: layInto,
@@ -115,7 +114,6 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     },
     chosen(id) {
       const laid = now.get(id), wants = wantsOf(id, laid.base, all[id]);
-      playsFor(all[id].design)?.settingsChanged(all[id]);
       if (wants === laid.wants) return;
       const next = anew(id), isSame = ['plays', 'body', 'moves'].every(part => next.design[part] === laid.design[part]) && JSON.stringify(next.rests) === JSON.stringify(laid.rests);
       if (isSame) now.set(id, { ...laid, wants }); else wear(id, next);
@@ -148,10 +146,9 @@ function changeDesign(me, design) {
     setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
     snapShape(me);
   }
-  const { skin } = wornOf(me), over = look => onAnother(look, lookFor(design, skin, me.paint), design);
+  const worn = wornOf(me), over = look => onAnother(look, lookFor(design, worn.skin, me.paint), design);
   me.look = over(before);
-  playsFor(design)?.settingsChanged(me);
-  dress(me);
+  me.parachute = { ...me.parachute, color: worn.chute };
   for (const { c } of me.babies) {
     c.design = design;
     c.look = c.look === before ? me.look : over(c.look);

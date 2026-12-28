@@ -491,18 +491,13 @@ function colorsOf(skin, { body, items }, design, base) {
   const limbs = Object.keys(limbColors(body)), drawn = lettersIn([body, items, base?.extra]);
   const known = new Set([...limbs, ...Object.keys({ ...body.palette, ...design.body.palette, ...base?.colors }).filter(key => drawn.has(key))]);
   const mine = Object.fromEntries(Object.entries(skin.colors).filter(([key]) => known.has(key))), under = Object.keys(base?.colors ?? {}).filter(key => !Object.hasOwn(mine, key));
-  const colors = { ...base?.colors, ...mine };
-  return { known, chosen: { colors, ...(under.length && { under }), ...chosenEyes(skin.colors, body, design, base) } };
-}
-
-export function chosenEyes(choices, body, design, base) {
-  const eyes = { ...base?.eyes }, seen = body.eyes && body.eyes.style !== 'none', { eye, iris } = choices;
-  if (seen) for (const key of EYES) if (Object.hasOwn(choices, key)) eyes[key] = choices[key];
+  const colors = { ...base?.colors, ...mine }, eyes = { ...base?.eyes }, seen = body.eyes && body.eyes.style !== 'none', { eye, iris } = skin.colors;
+  if (seen) for (const key of EYES) if (Object.hasOwn(skin.colors, key)) eyes[key] = skin.colors[key];
   // The dark of its eyes is one color, "eye", where our design has no "iris" beside it: one from the skin it was started
   // from doesn't go over it. And a second square on top of an eye ("glow") goes with the rest of it.
   if (seen && eye && !iris && !design.body.eyes?.iris) eyes.iris = eye;
   if (seen && (iris ?? eye) && (eyes.glow ?? body.eyes.glow)) eyes.glow = iris ?? eye;
-  return { ...(seen && eye && { eye }), ...(Object.keys(eyes).length && { eyes }) };
+  return { known, chosen: { colors, ...(under.length && { under }), ...(seen && eye && { eye }), ...(Object.keys(eyes).length && { eyes }) } };
 }
 
 // The skin without what came along from ours and would hide what the person chose: sunglasses over eyes in a color of their

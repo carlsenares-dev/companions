@@ -32,9 +32,7 @@ function turned(me, a) {
 }
 // How far it can go along what it stands on, of `d` pixels on the screen.
 function room(me, d) {
-  // Even a narrow body needs the screen clearance checked by visibleOn at rest.
-  const half = Math.min(8 * me.s, env.W / 2);
-  const way = restingX(me, baseOf(me.anchor), clamp(me.x + d, half, env.W - half)) - me.x;
+  const way = restingX(me, baseOf(me.anchor), me.x + d) - me.x;
   return way * d > 0 ? way : 0;
 }
 // Pushed along by so much while something else goes on.

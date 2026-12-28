@@ -51,8 +51,7 @@
           ".feqqqwwqqqqwwqqqef.",
           "feqqqqqqqqqqqqqqqqef"
         ],
-        "eyes": [],
-        "head": { "cols": [2, 17], "top": 5 }
+        "eyes": []
       }
     },
     "side": {
@@ -80,8 +79,7 @@
             ".feqqqqqqwwqqqwwqqef",
             "feqqqqqqqqqqqqqqqqef"
           ],
-          "eyes": [],
-          "head": { "cols": [6, 17], "top": 5 }
+          "eyes": []
         }
       }
     }
