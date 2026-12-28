@@ -18,7 +18,6 @@ const LONG = 10000;            // ms after which it goes also while some window 
 const since = new WeakMap();                                   // a companion -> since when it has, in one go
 // Whether it goes: not at once, as windows move and an app is read piece by piece. `is`: whether it covers something just now.
 export function goesFrom(me, is) {
-  if (!keepsFree()) return is;
   if (!is) { since.delete(me); return false; }
   const now = clockNow();
   if (!since.has(me)) since.set(me, now);

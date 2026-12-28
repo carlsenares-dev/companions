@@ -882,8 +882,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       // Where it may not stay it moves on, also from the middle of something it does by itself, but not out of a nap, a
       // Show me or what it does with others while that lasts.
-      if (!me.sleeping && !mainBusy(me) && !showMe.of(me) && (me.idle || me.living === me.gen) && acts.restless(me)
-        && (alive || !place(me, 'lost', me.anchor))) run(me, acts.moveOn);
+
     }
 
     // Two that stand over each other for longer than a moment (engine/apart.js): one that lives its own life steps aside
@@ -996,7 +995,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // While a host still has to bring the code for both (together.js) whatever is due stays due, and begins with those who
     // are free once it's here. For one alone it isn't brought, and the time doesn't count.
     const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
-    const staysAway = me => me.riding || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
+    const staysAway = me => me.riding || isAway(me) || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     function director(now) {

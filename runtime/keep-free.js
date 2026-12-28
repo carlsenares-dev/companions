@@ -20,7 +20,7 @@ export const isAway = me => !!me.atHome && away.has(me);
 // hand or on the way, as one of them can be over the only place there is. Of these only roughly where, about as far as one is wide: somebody
 // who walks about doesn't make it another answer with every step.
 const at = (o, exact = o.anchor && !o.moving, step = exact ? 1 : ROUGH * o.s) => `${o.design.id} ${exact ? 'rests' : 'passes'} ${Math.round(o.x / step)} ${Math.round(o.y / step)}`;
-const asNow = me => [worldNow(), keepsFree(), scaleOf(me), ...cast.filter(o => o !== me && o.anchor && !o.moving).map(o => at(o))].join('|');
+const asNow = me => [worldNow(), keepsFree(), scaleOf(me), ...cast.filter(o => o !== me && takesPlace(o)).map(o => at(o))].join('|');
 
 // From now on, wherever it is. `as`: how things were when it found no place.
 export function goesAway(me, as = asNow(me)) {
@@ -32,7 +32,7 @@ const mayStay = me => (aloft(me) ? inOpenAir(me, me.x, me.y) : !isOver(me));
 export async function hideAway(g) {
   const { me } = g, as = asNow(me);
   await animate(FADE, g, t => { me.alpha = 1 - t; });
-  goesAway(me, as);
+  if (mayStay(me)) await animate(FADE, g, t => { me.alpha = t; }); else goesAway(me, as);
 }
 // Whether there may be a place for it by now. Asked every frame; it looks for one only once something has changed and windows stand still.
 export function mayComeBack(me) {

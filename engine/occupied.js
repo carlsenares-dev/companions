@@ -74,7 +74,7 @@ export function covers(box, ledge, floor, zOf) {
   // In its own window it is over the room there or over something. What lies behind that window is under the rest of it only, what lies in
   // front of all windows is over that room, too.
   const room = roomOf(on), rest = shows.flatMap(part => without(part, [own]));
-  return shows.some(part => (over(part, own) && without(common(part, own), room ? [room] : []).some(seenOf)))
+  return shows.some(part => (over(part, own) && without(common(part, own), room ? [room] : []).some(seenOf)) || under.some(q => q.front && over(q, part)))
     || rest.some(part => under.some(q => q !== own && over(q, part)));
 }
 // The stretches of the floor with nothing over them up to so many pixels of a companion; null: nobody asked for that.
