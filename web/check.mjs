@@ -26,8 +26,11 @@ const SCRIPT = `
     let left;
     const lost = new Promise(done => { left = done; });
     const was = where(); C.setOptions({ motion: 'still' }); const then = where();
+    // (The fox begins on the floor, for the ledge is the frog's. Still can put it up there, also right where he is to stand, and in Still nobody steps aside.)
+    await both();
+    const { x, width } = C.regions().find(one => one.id === 'fox'), isClear = Math.abs(x + width / 2 - 600) > 150;
     C.pause();
-    const pending = C.ours.build('frog', { ...PLACE, heap: { lies: true }, tell(type) {
+    const pending = C.ours.build('frog', { ...PLACE, place: { on: '#ledge', x: isClear ? 500 : 800 }, heap: { lies: true }, tell(type) {
       notes.push(type);
       if (type === 'lost') left(true);
     } });
