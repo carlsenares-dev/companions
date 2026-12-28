@@ -477,7 +477,7 @@ const fightSupport = () => helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
   plains, flick: SHOTS[0], kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
+  reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed,
 });
 
 // Both get up (onto a proper surface) and turn to each other. Two that are friends bow, as before any match; one that is
@@ -538,10 +538,8 @@ async function fighter(D, me) {
   } finally { me.hurry = false; if (!f.down || !isCurrent(D.raw.get(me))) me.tint = null; }   // (lying there it still shows the blow; taken away from there it doesn't)
 }
 
-// Whether it stays there when it's beaten, until it is helped up, and doesn't pop.
-const stays = (D, me) => (D.gods ? !me.evil : D.friendly);
 function reactToLoss(D, f) {
-  if (f.hp <= 0 && stays(D, f.me)) return downed(D, f.g);
+  if (f.hp <= 0 && (D.gods ? !f.me.evil : D.friendly)) return downed(D, f.g);
   if (f.struck && f.me.alpha >= 0.5) return defeat(f.g, D, D.ultra.by);                      // (the end takes it from there)
 }
 // Its place is where its feet are seen, however an attack had it up there: it comes down from there.
@@ -1254,14 +1252,14 @@ async function knocked(D, g, { from, power, how = null }) {
 async function downed(D, g) {
   // (Thrown away from where the other one stands: after a big attack that comes back down there.)
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), away = Math.sign(me.x - ((f.struck && foe.anchor && spotPoint(foe, foe.anchor)) || foe).x) || 1, s = me.s;
-  const sits = f.thrown;                                                // (an attack of two that threw it down itself has it sitting there already)
-  if (!sits) me.pose.eyes = 'closed';
-  for (const t0 = clockNow(); !sits && clockNow() - t0 < 140 && !f.heldBy;) await tick(g);   // (struck; an attack that takes hold of it does so now)
+  me.pose.eyes = 'closed';
+  for (const t0 = clockNow(); clockNow() - t0 < 140 && !f.heldBy;) await tick(g);   // (struck; an attack that takes hold of it does so now)
   if (f.heldBy) await inGrip(D, me);
   f.down = true;
-  const held = f.back || sits;                                          // (it was thrown about already)
+  const held = f.back || f.thrown;                                      // (it was thrown about already)
   if (f.back) { const S = f.back; f.back = null; if (me.alpha < 0.5) popBack(me, S.home && spotPoint(me, S.home) ? offOf(me, S.home, S.from, D) : null, D); }
-  if (!sits) { resetPose(me); me.tint = litUp(me, 420); }
+  resetPose(me);
+  me.tint = litUp(me, 420);
   if (f.struck) onFeet(me);
   const fell = standsOn(me, D) ? 0 : await drop(D, g, true);
   if (!held) {
@@ -1736,13 +1734,12 @@ async function beaten(g, D, from) {
 // in its design's "fight"), or the way they all do (goDown).
 export async function defeat(g, D, from) {
   const me = g.me;
-  const f = fighterOf(D, me), thrown = f?.thrown;        // (none for whoever only watched)
-  if (f?.heldBy) await inGrip(D, me);                    // (not before the attack that holds it still lets go)
+  if (fighterOf(D, me)?.heldBy) await inGrip(D, me);     // (not before the attack that holds it still lets go; whoever watched is no fighter)
   onFeet(me);
   const pt = me.anchor && spotPoint(me, me.anchor), fall = ability(me.design.fight?.fall)?.fall;
-  if (!thrown) resetPose(me);
+  resetPose(me);
   try {
-    if (!thrown) me.tint = litUp(me, 260);               // (the last blow still shows)
+    me.tint = litUp(me, 260);                            // (the last blow still shows)
     if ((!pt || Math.hypot(pt.x - me.x, pt.y - me.y) > 2) && !standsOn(me, D)) { me.anchor = null; await fallDown(g, { dropped: true }); }
     if (fall) await fall(g, from); else await goDown(g);
   } finally { me.tint = null; }
