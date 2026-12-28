@@ -82,7 +82,7 @@ for (const [a, b] of [['ares', 'bit'], ['zeus', 'cat'], ['poseidon', 'bit'], ['c
 
 test('two gods who settle it with their big attacks: both in front from the beginning of it until all of it is over', async () => {
   const saw = await fight(['ares', 'zeus'], { start: duel, over: asGoodAsOver }, one => inFront(one, one));
-  assert.ok(saw.D.result.clash && saw.frames > 300 && saw.clicks > 10, JSON.stringify([saw.frames, saw.clicks]));
+  assert.ok(saw.D.ultra.struck.has(saw.D.result.loser) && saw.frames > 300 && saw.clicks > 10, JSON.stringify([saw.frames, saw.clicks]));
   assert.equal(saw.vanished, undefined);
   assert.deepEqual([saw.A, saw.B].filter(me => me.alpha > 0.5 && overCover(me)).map(me => me.design.id), []);
 });
