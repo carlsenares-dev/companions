@@ -48,7 +48,6 @@ import wrath from '../../engine/abilities/wrath.js';
 import heartquake from '../../engine/abilities/heartquake.js';
 import sunwheel from '../../engine/abilities/sunwheel.js';
 import ultracode from '../../engine/abilities/ultracode.js';
-import ultrathink from '../../engine/abilities/ultrathink.js';
 import whitehorses from '../../engine/abilities/whitehorses.js';
 import skybreak from '../../engine/abilities/skybreak.js';
 import moonbow from '../../engine/abilities/moonbow.js';
@@ -2093,12 +2092,6 @@ const STRIPS = [
     rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
       { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
     run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
-  // Clawd's ultrathink (abilities/ultrathink.js), its other last resort: on its opponent, and on everyone.
-  { ...DUEL, id: 'ultrathink', title: 'Clawd: ultrathink', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
-    about: 'It closes its eyes and thinks. It rises, and its little ones come from everywhere, ring after ring round it, and each of them sends a ray into it. Think, think hard, think harder: with every ray it is larger and hotter, and the wheel of rays turns quicker. Ultrathink: they all go into it, it opens its eyes, and all of it goes out of it in one beam of every color, through its opponent (or now and then through everyone on screen). Then nothing is left in it, and it sinks down as small as one of them. The last one comes running and gives it its ray.',
-    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
-      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
-    run: (g, w, others) => ultrathink.ultra(g, others.map(o => o.me), knockedOut(others)) },
   // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
   { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
     about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
@@ -2139,6 +2132,18 @@ const STRIPS = [
       if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
+  ...[false, true].map(wide => {
+    const strip = togetherStrip({
+      id: wide ? 'roselance-wide' : 'roselance', title: wide ? 'The winged spear against Zeus' : 'The winged spear',
+      pair: ['aphrodite', 'ares'], foe: wide ? 'zeus' : 'bit', frames: 30, wrap: 5,
+      about: 'Ares leaps in front of Aphrodite. She blows a kiss onto his spear, and when he throws it a pair of white wings opens out. The spear dives. The next kiss is for him.',
+    });
+    if (!wide) return strip;
+    return { ...strip, S: 2, w: 240, h: 135, start: ['floor', 172],
+      rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite and Ares', with: [
+        { design: ds.ares, start: ['floor', 212] }, { design: ds.zeus, start: ['floor', 48] },
+      ] }] };
+  }),
   togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
     about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
     design: ds => withAttack(ds.bit, 'byte'), prepare: () => registerAbilities({ [hopWithFriendName]: hopWithFriend() }) }),

@@ -7,7 +7,7 @@ import { clockNow } from './clock.js';
 import { arrive, cast, setShape, pulse, spotPoint, spotScale, snapShape, resetPose, landsOn, standHere, scaleOf, ledgesFor } from './companion.js';
 import { FLOOR, surfaceBelow, visibleOn, windowList } from './world.js';
 import { fallDown, spotUnder } from './travel.js';
-import { ability, ultrasOf } from './abilities.js';
+import { ability } from './abilities.js';
 import { can } from './catalog.js';
 import { happyHop } from './acts.js';
 import { BANG } from './props.js';
@@ -312,7 +312,7 @@ export default function helpers({
     face(me, god);
     snapShape(me);
     if (!sideHit) return;
-    await ability(ultrasOf(me.design)[0])?.shield?.(g);
+    await ability(me.design.fight?.ultra)?.shield?.(g);
     await sideBlow(D, g);
     if (!helping(D)) return;
     if (D.favor.winner === god) {
@@ -484,6 +484,7 @@ export default function helpers({
     await reactToLoss(D, f);
     if (f.down) {
       f.down = false;
+      f.me.tint = null;
       resetPose(f.me);
       standHere(f.me);
       setShape(f.me, 'normal', 'front');
@@ -633,6 +634,8 @@ export default function helpers({
         Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
       }
       if (me.gen !== before.gen) return;
+      // Feet within two pixels of the surface settle without a fall.
+      me.jump = me.bob = 0;
       const { pose, shape, target, view, face, alpha, sink, rot, rotAround } = before;
       Object.assign(me, { pose, shape, target, view, face, alpha, sink, rot, rotAround });
       if (me.chosen.skin === before.skin && me.outfit === before.outfit) me.look = before.look;
