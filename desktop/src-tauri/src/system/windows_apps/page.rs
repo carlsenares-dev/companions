@@ -29,7 +29,7 @@ use super::super::covered::Answer;
 use super::super::long::{much, showing, Hit, Holder, Kid, Much, Shown};
 use super::super::Rect;
 use super::controls::{descend, takes_in};
-use super::uia::{el_of, El, Uia};
+use super::uia::{el_of, runtime_id, El, Uia};
 
 /// Elements one read takes in, at most (200 to 300 is a chat's visible part).
 pub(super) const ELEMENTS: usize = 300;
@@ -56,6 +56,36 @@ pub(super) struct Read {
     /// Elements that came from the app, more than were taken in.
     #[cfg(test)]
     pub came: usize,
+}
+
+/// What the finder asks windows about their pages (UI Automation; in tests a browser that is made up).
+///
+/// # Safety
+/// On a thread with COM initialized.
+pub(super) trait Pages {
+    /// The page's document, and its runtime id (`find_document`). Two calls.
+    unsafe fn document(&self, window: HWND) -> Result<Option<(IUIAutomationElement, u64)>>;
+    /// See `read`.
+    unsafe fn read(&self, doc: &IUIAutomationElement, window: &Rect, sizes: &mut Sizes) -> Result<Option<Read>>;
+    /// See `at`.
+    unsafe fn at(&self, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>>;
+}
+
+impl Pages for Uia {
+    unsafe fn document(&self, window: HWND) -> Result<Option<(IUIAutomationElement, u64)>> {
+        Ok(find_document(self, window)?.map(|doc| {
+            let id = runtime_id(&doc);
+            (doc, id)
+        }))
+    }
+
+    unsafe fn read(&self, doc: &IUIAutomationElement, window: &Rect, sizes: &mut Sizes) -> Result<Option<Read>> {
+        read(self, doc, window, sizes)
+    }
+
+    unsafe fn at(&self, parts: &HashMap<u64, usize>, x: i32, y: i32) -> Result<Option<Answer>> {
+        at(self, parts, x, y)
+    }
 }
 
 /// Which parts of a page were asked how much they hold, and what came of it (by their ids).

@@ -2,13 +2,12 @@
 // catalog and its design, never by what it's called: its own ways to travel, its own things to do, its attacks, and the actions
 // everybody has, by their ids below. Every switch has one place and every Show me can be played from here, which
 // tools/menu-moves.test.mjs holds for all companions: an action that is new in engine/catalog.js needs a place in here.
-import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch } from '../../../engine/catalog.js';
+import { actionsFor, attackMoves, attacksOn, can, canByDefault, eventOf, hasSwitch, turn } from '../../../engine/catalog.js';
 import { ability } from '../../../engine/abilities.js';
 import { isPlayName } from '../../../engine/plays-here.js';
 import { asChosen } from '../../../engine/settings.js';
 import { actionName, attackMoveName, attackName, sleepName, walkName } from '../../content.js';
 import { t } from '../../strings.js';
-import { turn } from '../../turn.js';
 
 // (File basketball has no switch, and everybody plays it. It's shown where the files go.)
 const BASKETBALL = 'recycle-bin';
@@ -16,7 +15,7 @@ const BASKETBALL = 'recycle-bin';
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
-const MOMENTS = { walk: ['walk', 'fly'], sleep: ['sleep'], free: ['idle'], dances: ['dance'], attacks: ['attack'] };
+const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['attack', 'win', 'lose'] };
 export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
 
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.
@@ -40,7 +39,7 @@ export function movesOf(runtime, me, theirs = []) {
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);
-  // The ways to travel that everybody has: one with ways of its own starts without them.
+  // The general ways to travel, where it can go by them: one that somebody made, with ways of its own, starts without them.
   const general = startsWithIt => actions.filter(action => action.general && canByDefault(design, action.id) === startsWithIt).map(habit);
 
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
@@ -62,14 +61,13 @@ export function movesOf(runtime, me, theirs = []) {
 }
 const hostRows = (theirs, group) => theirs.flatMap(({ group: its, label, buttons = [] }, i) => (THEIRS[group].includes(its) ? buttons.map((button, at) => ({ id: `host:${i}:${at}`, label: buttons.length > 1 ? `${label}: ${button.label}` : label, on: true, run: button.run })) : []));
 
-// What a press on a switch changes among its `does` (does.set): that one, and with an attack those that came later, which are written down
-// with it as they are (turn).
+// What a press on a switch changes among its `does` (does.set): only that one.
 export function pressed(me, { id }, on) {
-  const { design } = me, { does } = asChosen(me), change = {}, now = { ...does }, attacks = attackMoves(design);
-  turn(design, now, id, on);
-  change[id] = now[id] ?? null;
-  for (const one of attacks) if (one.move.later && now[one.id] !== does[one.id]) change[one.id] = now[one.id];
+  const { design } = me, does = {}, change = {};
+  turn(design, does, id, on);
+  change[id] = does[id] ?? null;
   // (With every single attack saved as off all of them count, attacksOn. Then one that is switched off leaves the others on.)
-  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = one.move.later || null;
+  const attacks = attackMoves(design);
+  if (!on && attacks.some(one => one.id === id) && attacks.every(one => !can(asChosen(me), one.id))) for (const one of attacks) if (one.id !== id) change[one.id] = null;
   return change;
 }

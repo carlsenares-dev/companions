@@ -18,7 +18,7 @@ const listed = ids => ids.map(id => ({ id, name: id, group: 'Others' }));
 // (The first test here: a file's moves, once loaded, stay for the ones after it.)
 test('one that is off is kept while its moves aren\'t here, and counts as soon as they are', async () => {
   assert.equal(ability('hoplite'), null, 'nothing has loaded them');
-  const off = { [THRUST]: false, 'attack.hoplite.nosuch': false, [BASH]: true, 'attack.thunderer.bolt': false, 'attack.hoplite.warcry': 'off', jetpack: true, nosuch: false };
+  const off = { [THRUST]: false, 'attack.hoplite.nosuch': false, [BASH]: true, 'attack.thunderer.bolt': false, 'attack.hoplite.warcry': 'off', 'party.host': true, nosuch: false };
   const saved = { 'companion.ares': JSON.stringify({ does: off }) }, load = async ids => Object.fromEntries(ids.map(id => [id, design(id)]));
   const live = await startLive({ designs: { bit: design('bit') }, catalog: listed(['bit', 'ares']), load, saved, options: { companions: ['bit'], alive: false } }), { runtime } = live;
   const does = () => runtime.getCompanion('ares').does, stored = () => JSON.parse(live.saved.get('companion.ares')).does;
@@ -28,22 +28,22 @@ test('one that is off is kept while its moves aren\'t here, and counts as soon a
     assert.ok(await live.until(() => here));
     const ares = live.all.ares;
     assert.deepEqual([ability('hoplite'), attackMoves(ares.design), attacksOn(ares)], [null, [], []]);
-    // Whether the move is there nobody can tell yet, nor whether it is one that came later, whose "on" counts, too; another companion's and
-    // what is no switch at all are nothing to keep.
-    const kept = { [THRUST]: false, 'attack.hoplite.nosuch': false, [BASH]: true, jetpack: true };
-    assert.deepEqual(does(), kept);
+    // Whether the move is there nobody can tell yet. What we don't know stays in the store alone.
+    const other = { 'attack.thunderer.bolt': false, 'attack.hoplite.warcry': 'off', nosuch: false };
+    assert.deepEqual([does(), ares.does], [{ 'party.host': true }, { 'party.host': true }]);
     runtime.setCompanion('ares', { skin: 'gold' });
-    assert.deepEqual([does(), stored()], [kept, kept], 'also when something else is changed');
+    assert.deepEqual(stored(), off, 'also when something else is changed');
     here = false;
     runtime.ready(['ares']).then(() => { here = true; });
     assert.ok(await live.until(() => here));
     assert.ok(ability('hoplite'));
     assert.deepEqual([can(ares, THRUST), can(ares, BASH), attacksOn(ares).length], [false, true, attackMoves(ares.design).length - 1]);
+    assert.deepEqual(does(), { [THRUST]: false, 'party.host': true });
     runtime.setCompanion('ares', { skin: 'red' });
-    assert.deepEqual(does(), { [THRUST]: false, jetpack: true }, 'and one there is not goes with the next change');
+    assert.deepEqual(stored(), { ...does(), 'attack.hoplite.nosuch': false, ...other });
     runtime.setCompanion('ares', { does: { ...does(), [BASH]: false } });
     runtime.setCompanion('ares', { does: { [BASH]: false } });
-    assert.deepEqual([does(), stored(), can(ares, THRUST), can(ares, BASH)], [{ [BASH]: false }, { [BASH]: false }, true, false]);
+    assert.deepEqual([does(), stored(), can(ares, THRUST), can(ares, BASH)], [{ [BASH]: false }, { [BASH]: false, 'attack.hoplite.nosuch': false, ...other }, true, false]);
     assert.deepEqual(live.errors, []);
   } finally { await live.stop(); }
 });

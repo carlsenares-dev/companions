@@ -22,7 +22,7 @@ const ID = 'my-000000000000', MARK = '0'.repeat(16);           // as long as any
 
 function textsOf(source, name) {
   const { design } = build(source, { name });                  // (null while nothing can be built: then there is only a draft)
-  return [writeDraft({ name, was: MARK, source }), ...(design ? [writeMade({ design: { id: ID, ...design }, source })] : [])];
+  return [writeDraft({ name, was: MARK, source }), ...(design ? [writeMade({ design: { id: ID, ...design }, source, built: true })] : [])];
 }
 
 export function hasRoom(source, name, was = null) {

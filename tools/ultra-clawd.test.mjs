@@ -62,10 +62,7 @@ async function play({ W, H, S, x = 0.4, on = 'floor', foes = [0.7], move = ultra
       worst = Math.max(worst, painted); most = Math.max(most, painted + made);
     };
     await step();
-    const before = state(), t0 = now, struck = [], strike = foe => {
-      struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
-      return true;
-    };
+    const before = state(), t0 = now, struck = [], strike = foe => struck.push({ foe, at: now - t0, down: !!foe.anchor && !foe.moving && !foe.jump });
     let over = null, wrong = null;
     move.ultra(startRun(me), others, strike).then(() => { over = now - t0; }, e => { over = now - t0; if (!(e instanceof Cancelled)) wrong = e; });
     while (over === null && now - t0 < Math.min(cut, 30000)) {

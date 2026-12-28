@@ -11,7 +11,7 @@
 // (a hop, a turn, a stretch, its eyes). shadowing() is the meeting with both run tokens (Dusk's first).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, isCurrent, easeOut, easeInOut } from '../core.js';
+import { wait, animate, chance, Cancelled, stoppable, isCurrent, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, reachOf } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -20,7 +20,8 @@ import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
-import { free } from './company.js';
+import { recipient } from './recipient.js';
+import { free, sameSurface } from './company.js';
 import { outlineOf, eyesAt, lookNow, sized } from './shadowcast.js';
 
 const AGAIN = 2.5 * 60000;       // a friend at most once in this long (ms), at normal activity
@@ -82,16 +83,26 @@ export function shadowOf(me, who, side) {
 // It goes over beside a friend (`side` of them), lies down flat, slides in behind them and comes up
 // in their outline. Returns the shadow, or null when the friend is gone.
 export async function slipIn(g, who, side) {
-  const me = g.me, spot = underneath(who, side * nextTo(me, who));
+  const here = recipient(who), me = g.me, spot = underneath(who, side * nextTo(me, who));
   if (!spot || !me.anchor) return null;
   await travelTo(spot, g);
-  if (!who.anchor) return null;
+  const gone = () => !here() || !sameSurface(me, who);
+  if (gone()) return null;
   await lieFlat(g);
   await wait(200, g);
-  await slideTo(g, () => who.x + side * fallsAt(who), 260);
+  if (gone()) { await getUp(g); return null; }
+  await slideTo(g, () => gone() ? me.x : who.x + side * fallsAt(who), 260);
+  if (gone()) { await getUp(g); return null; }
   const shadow = shadowOf(me, who, side);
   me.alpha = 0;
-  await animate(500, g, t => { shadow.k = easeOut(t); });
+  try { await animate(500, stoppable(g, gone), t => { shadow.k = easeOut(t); }); }
+  catch (e) {
+    props.delete(shadow);
+    if (!isCurrent(g) || !(e instanceof Cancelled)) throw e;
+    me.alpha = 1;
+    await getUp(g);
+    return null;
+  }
   return shadow;
 }
 // ... and down again, flat, out beside them, and itself once more.

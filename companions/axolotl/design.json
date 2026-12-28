@@ -169,7 +169,8 @@
           ],
           "eyes": [],
           "legs": [],
-          "tail": false
+          "tail": false,
+          "head": { "cols": [3, 7], "top": 0 }
         }
       },
       "tail": {
