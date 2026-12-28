@@ -283,8 +283,10 @@ test('whatever fails once, and in whatever order answers and events come, the pa
     await settings.until(`!!${node(`undo:${id}`)}`, 'the Undo');
     await refused('made_restore', () => click(settings, `undo:${id}`), 'not brought back');
     await click(settings, `undo:${id}`);
-    await settings.until(`${title} === 'Nova'`, 'its page');
+    // (The name that couldn't be kept goes to the app again when another page opens: once it's back, it has that one.)
+    await settings.until(`${title} === 'Ada'`, 'its page');
     await same(app, 'brought back');
+    assert.equal(readMade(app.kept.files.get(id), { id }).design.name, 'Ada');
 
     // Two saves right after each other, and a delete while a save waits.
     let open;

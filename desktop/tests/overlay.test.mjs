@@ -346,6 +346,23 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean('a broken drawing');
   });
 
+  await t.test('what is still in the air a while after the last companion left is gone from an overlay that rests', async () => {
+    const p = await overlay(['bit']);
+    // (A thing of nobody's that never ends.)
+    await p.evaluate(`window.frames = 0; rt.on('frame', () => frames++); window.ctx = document.getElementById('stage').getContext('2d');
+      rt.inspect.props.add({ kind: 'left', drawFront() { ctx.fillStyle = '#ff0000'; ctx.fillRect(40, 40, 60, 60); } }); 0`);
+    const red = `[...ctx.getImageData(70 * ctx.canvas.width / innerWidth, 70 * ctx.canvas.width / innerWidth, 1, 1).data].join()`;
+    await p.until(`${red} === '255,0,0,255'`);
+    await p.send({ type: 'vanish', id: 'bit' });
+    await p.until('!rt.inspect.cast.length');
+    await p.until(`(async () => { const was = frames; await new Promise(r => setTimeout(r, 400)); return frames === was; })()`);
+    assert.equal(await p.evaluate(red), '0,0,0,0');
+    await p.evaluate('frames = 0');
+    await p.send({ type: 'appear', id: 'bit' });
+    await p.until(`frames > 5 && rt.inspect.cast.length === 1`);
+    await p.clean();
+  });
+
   // The call sent to page 2 by attach_window on macOS (overlay/mod.rs).
   const pause = fs.readFileSync(new URL('./overlay-pause.js', import.meta.url), 'utf8').trim();
   const heard = `bridge.calls.filter(c => c.command === 'debug_log' && c.args.entry.kind === 'host').map(c => c.args.entry.event)`;

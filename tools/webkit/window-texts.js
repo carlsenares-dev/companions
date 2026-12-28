@@ -5,7 +5,7 @@
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
 const { LANGUAGES, language: spoken } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
-const { attackMoves, can, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
+const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
 const { colorGroups } = await import('/ui/colorgroups.js'), { skinName } = await import('/ui/content.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
@@ -205,7 +205,7 @@ const PARTS = {
     runtime.setOptions({ gatherings: 'normal', weather: { kind: 'snow' } });
     await fold('weather.fold');
     await visit('Everyone, the weather', page);
-    runtime.setOptions({ weather: { started: 1 } });             // (the last shower is long over)
+    runtime.setOptions({ weather: { started: 1, ended: Date.now() } });   // (nothing lies any more either, whatever fell by itself in the last half hour)
     await until(says1('everyone.snowNow'), 'the button for snow now');
     await visit('Everyone, no snow for the moment', page);
     await small('weather.piles', 'Everyone, how high the snow gets');
@@ -300,12 +300,16 @@ const PARTS = {
     await onScreen(['bit', nova]);
     await openPage('bit');
     await visit('Bit, Looks');
-    await openPage(Object.keys(companions).find(id => !made.isMade(id) && possible(companions[id].design, 'parachute') && can(companions[id], 'parachute')));
+    // (Ours all have ways of their own to travel, so it's one that somebody made, and that has it switched on.)
+    const flier = Object.keys(companions).find(id => possible(companions[id].design, 'parachute')), { does } = companions[flier];
+    runtime.setCompanion(flier, { does: { ...does, parachute: true } });
+    await openPage(flier);
     await until2('chute:match', 'its parachute');
     await visit('one with a parachute, Looks', page);
     runtime.setPreference('panel.dots', 'pictures'); await drawn();
     await visit('one with a parachute, Looks, the colors as pictures', page);
     runtime.setPreference('panel.dots', 'dots'); await drawn();
+    runtime.setCompanion(flier, { does: { ...does } });
     // Which parts take the color.
     const press = key => one('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })), row = () => one('.recolor').closest('.part');
     const now = () => one('.recolor-says').textContent, said = new Set();

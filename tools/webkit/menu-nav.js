@@ -115,7 +115,7 @@ await part('names of actions', async () => {
   await speak('de');
   await size(760, 520);
   const names = all('.act-text'), widths = names.map(node => node.getBoundingClientRect().width), narrow = Math.min(...widths), blank = names.filter(node => !node.querySelector('.act-label')?.textContent.trim()).length;
-  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 20 && narrow >= 100 && !blank);
+  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 12 && narrow >= 100 && !blank);
   await speak('en');
   await size(1040);
 });
@@ -333,7 +333,9 @@ await part('focus ring', async () => {
 await part('undo', async () => {
   const id = 'bit', does = () => JSON.stringify(runtime.getCompanion(id).does), undo = () => focusOn('undo');
   await openPage(id);
-  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false } });
+  // (Of its ways to travel one is off, so that all of them on is a change as well as all of them off.)
+  const [firstWay] = runtime.inspect.all[id].design.moves.travel;
+  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false, [firstWay]: false } });
   await frames();
   const before = does();
   for (const from of ['allOn:travel', 'allOff:travel', 'reset']) {

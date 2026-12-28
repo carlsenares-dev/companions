@@ -26,7 +26,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { LICENSES, licenses } from '../tools/licenses.mjs';
-import { airborne } from '../engine/catalog.js';
+import { airborne, ownTravel } from '../engine/catalog.js';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
@@ -155,11 +155,17 @@ addPart('made', made.entry);
 for (const name of [...ids.filter(id => airborne(designs[id])), 'made']) {
   entries[name] += "\nexport * as flight from './engine/wander.js';";
 }
+// The general ways to travel but the sky windows: the script has WAYS_LATER in the place of engine/generalways.js, and the file
+// of a companion that can go by them brings them (`ways`). None of ours can as long as each has a way of its own.
+const GENERAL = 'engine/generalways.js', WAYS_LATER = path.join(WEB, 'ways-later.js'), THEIRS = 'jetpackTo, parachuteTo, hookTo, wormholeTo, wormholeEnds';
+for (const name of [...ids.filter(id => !ownTravel(designs[id]).length), 'made']) {
+  entries[name] += `\nimport { ${THEIRS} } from './${GENERAL}';\nexport const ways = { ${THEIRS} };`;
+}
 addPart('directed', "export * from './web/directed.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js and skywindows.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true' };
@@ -169,6 +175,7 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
+    b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
     b.onLoad({ filter: /[\\/]engine[\\/]idle-reach-data\.js$/ }, () => ({ contents: 'export const IDLE_REACH = {};', loader: 'js' }));
@@ -211,8 +218,8 @@ const shared = new Map();                        // the engine's modules the par
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
-  'engine/travel.js': 'jetpackOldTo jetpackTo parachuteTo hookTo wormholeTo fallOn placeGone tooHighUp catches PULL goesTo touchDown',
-  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS WORMHOLE_COLORS ZED',
+  'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
+  'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels chutePixels discPixels itemAt thinkPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'eachPlace ledBy pointerInput pointerWas resetPointer sincePress travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand attacksInFront castleDoorX castleScale coversAll discoverWalls hopLimits inHops initWorld overIn pillWallX refreshWorld sameLine standing viewport wallOf windowOf writing zOfLedge',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless restoreHead stayLoop stepAside updateBabies',
@@ -348,6 +355,7 @@ const registry = [
   "import { registerAbilities, registerDesigns } from '../engine/abilities.js';",
   "import { IDLE_REACH } from '../engine/idle-reach-data.js';",
   "import { takeFlight } from './wander-later.js';",
+  "import { takeWays } from './ways-later.js';",
   `import { takeCare } from '../${CARE}';`,
   ...modules.map((rel, i) => `import * as m${i} from ${JSON.stringify('../' + rel)};`),
   // (Made when the first file is asked for: this module is there before some of the engine's are done, travel.js for one, and what
@@ -359,8 +367,9 @@ const registry = [
   `for (const row of ${JSON.stringify(others)}.split(';')) file(...row.split(','));`,
   // Its files are next to the script: where it was loaded from (also when added by another script).
   `const SRC = document.currentScript?.src || [...document.scripts].map(s => s.src).find(src => /companions[^/]*\\.js([?#]|$)/.test(src));`,
-  // (What a file brings along for the script: `care`, engine/careful.js, and `reach`, lines for the table of reaches.)
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
+  // `reach`, lines for the table of reaches.)
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   'export async function load(ids, { moves = false } = {}) {',

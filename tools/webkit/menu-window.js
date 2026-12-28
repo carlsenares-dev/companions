@@ -42,7 +42,9 @@ export async function openWindow([width, height] = [1040, 782]) {
       const el = typeof what === 'string' ? on(what) ?? await wayTo(what) : what;
       if (!el) throw new Error(`nothing called ${what}`);
       el.scrollIntoView({ block: 'nearest' });
-      const b = el.getBoundingClientRect(), there = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      const under = () => { const b = el.getBoundingClientRect(); return [b, d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)]; };
+      let [b, there] = under();
+      for (let n = 0; n < 40 && !el.contains(there); n++) { await pause(25); [b, there] = under(); }      // (a page that is only just opening: a second at most)
       if (!el.contains(there)) throw new Error(`a click on ${what} at ${[b.left, b.top, b.width, b.height].map(Math.round)} in ${[w.innerWidth, w.innerHeight, menu.dataset.pane]} meets ${there?.outerHTML.slice(0, 60)}`);
       el.focus({ preventScroll: true });
       el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));

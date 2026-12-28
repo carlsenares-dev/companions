@@ -294,7 +294,7 @@ While they run, `await Companions.addDesign(design)` lists it (`designs()`, the 
 - Only a script on your page can add one; an attribute, the address or saved choices can't. Yours stay over `reset()`, `destroy()`
   and another `start()`, until the page is left. A visitor's saved looks for one are found again the next time. If a visitor put
   it on the page, it is there again only when you add it before the start.
-- The first one loads the code for it (37.8 kB gzip), each a small file for every move it has, and one from a player skin the 3.9 kB
+- The first one loads the code for it (45.5 kB gzip), each a small file for every move it has, and one from a player skin the 3.9 kB
   for chosen colors. A page without one loads nothing of it.
 
 ### At a point you say
@@ -829,6 +829,10 @@ The sky windows (`engine/skywindows.js`), one of the general ways to travel, are
 script has `sky-later.js` in their place: the first companion that would go by them sends for them and takes another way that
 once (`engine/travel.js`), and a Show me of them, or one with a `place`, waits until they are here. Where they can't be had,
 everybody goes by the other ways, a trip asks for them again ten minutes later at the earliest, and that Show me says no.
+The other four, the jetpack, the parachute, the grappling hook and the wormhole (`engine/generalways.js`), aren't in the script
+either, which has `ways-later.js` in their place. All of ours have ways of their own, so only those a page brings itself go by
+these, and `made-<hash>.js` (below) brings them: they are here before the first such companion is, and nobody waits for them. One
+of ours without a way of its own would have them in its own file.
 
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `paint-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
@@ -837,7 +841,7 @@ later), so a visitor who has none never loads them. Where they can't be had, a c
 and the choice stays saved.
 
 The companions a page brings itself (`addDesign`) have `made-<hash>.js`: the check of a design (`engine/made-file.js`, `engine/design-check.js`),
-what a player skin's plan adds, and the code for `"fit": "careful"` and `"hanging"`. Each move they can have
+what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`, and the four ways to travel above. Each move they can have
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
@@ -857,7 +861,7 @@ or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget tak
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
 the limit after reviewing the size and documenting new headroom here. (The script's was 120 kB until December 2026. What falls and what stands on something that moves is the
 same code on a page and on a desktop, and with windows that shake companions off it came to 120.3 kB. What only a desktop needs of that is
-left out: `LEFT_OUT` in `build.mjs`.) The designs already weigh
+left out: `LEFT_OUT` in `build.mjs`. Without the jetpack and the other three it is 117.6 kB.) The designs already weigh
 more than the main script; loading them by group is the next step if menu loading becomes slow.
 The version is in two places
 that must agree: `VERSION` in `embed.js` and `version` in `package.json`.
