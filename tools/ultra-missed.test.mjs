@@ -104,7 +104,7 @@ async function struck(who, says) {
 }
 // What each leaves on whoever it strikes: cracks under it, scorched ground. (The spears stick in the ground all the same: there only the one on the
 // window has cracks of its own. And of Artemis' only the first one she aims at has any.)
-const MARKS = { zeus: { cracks: 2, scorch: 2 }, poseidon: { cracks: 2 }, clawd: { cracks: 2 }, ares: { cracks: 1 }, artemis: { cracks: 1 } };
+const MARKS = { zeus: { cracks: 2, scorch: 2 }, poseidon: { cracks: 2 }, clawd: { cracks: 2 }, ares: { cracks: 1 }, artemis: { cracks: 1 }, bastet: { cracks: 1 } };
 for (const [who, name] of Object.entries(ATTACKS)) test(`${name}: asks once for each whether it is struck, and with a no nothing of that is to be seen on it`, async () => {
   const no = await struck(who, false), yes = await struck(who, true);
   assert.deepEqual([no.errors, yes.errors], [[], []]);
