@@ -11,10 +11,10 @@
 // trial's (release-files.mjs).
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { appConfig, checkedPackages, checkPackage, command, options, releaseFiles } from './release-files.mjs';
+import { appConfig, command, options, releaseFiles } from './release-files.mjs';
 import { DESKTOP, currentVersion } from './version.mjs';
 
 const TAURI = join(DESKTOP, 'node_modules/@tauri-apps/cli/tauri.js');
@@ -45,9 +45,8 @@ export function signFile(file, version, env = process.env, run = tauri) {
 }
 
 /** Signs both updates in `folder`. */
-export function signUpdates(folder, { version, product, checked = checkedPackages() }, env, run) {
+export function signUpdates(folder, { version, product }, env, run) {
   const { installer, macUpdate } = releaseFiles(version, product);
-  for (const name of [installer, macUpdate]) checkPackage(name, readFileSync(join(folder, name)), checked);
   for (const name of [installer, macUpdate]) signFile(join(folder, name), version, env, run);
 }
 

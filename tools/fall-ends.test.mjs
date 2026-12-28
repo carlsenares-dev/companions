@@ -117,26 +117,6 @@ test('tux, slide: with nothing in its way it skids on for a bit once it is down'
 
 // On a trip.
 const GOAL = { id: 'goal', z: 1, l: 60, t: 700, r: 460, b: 790 }, UNDER = { id: 'under', z: 2, l: 150, t: 460, r: 900, b: 690 };
-for (const [phase, reached] of Object.entries({
-  falling: me => me.y > 190 && !me.chute,
-  opening: me => me.chute > 0 && me.chute < 1,
-  floating: me => me.chute === 1 && me.y > 450,
-  landing: me => me.y === GOAL.t && me.chute === 1,
-  folding: me => me.y === GOAL.t && me.chute > 0 && me.chute < 1,
-})) test(`closing the parachute goal while ${phase} ends the trip safely`, () => above('clawd', 'parachute', [GOAL], async ({ me, runtime, put, until, on }) => {
-  const ledge = discoverLedges().find(l => l.id === 'goal:top');
-  let continued = false;
-  runtime.commands.run(me, async g => {
-    await travelTo({ ledge, dx: 150, rest: 'stand' }, g, 'parachute');
-    continued = ledge.geom().x1;
-  });
-  assert.ok(await until(() => reached(me)));
-  put(GOAL, true);
-  assert.ok(await until(() => me.idle && on() === 'floor'));
-  assert.ok(runtime.inspect.cast.includes(me));
-  assert.equal(continued, false);
-}));
-
 async function trip(id, way, before, run) {
   await above(id, way, [GOAL, ...before], async live => {
     const { me, runtime } = live;

@@ -1,7 +1,7 @@
 // The paw of a cat as high as the screen (Bastet's last resort: greatpaw.js): its pictures, and the prop it is on the screen. Her own fur and
 // her own gold: every square has a letter of her drawing, so it goes with her outfit. It is one arm that comes down out of the top of the
 // screen and turns at its elbow, which is somewhere above that, and never bends. Only its paw changes: seen from the back, from below with
-// its soft pads, with its claws out, or turned aside for a slap, its pads ahead. And her own small one, one piece that turns at her shoulder:
+// its soft pads, or turned aside for a slap, its pads ahead. And her own small one, one piece that turns at her shoulder:
 // whatever she does with that, the large one does. Not an ability itself.
 
 import { env, density, clamp, lerp, hash } from '../core.js';
@@ -12,10 +12,9 @@ import { evilLook } from '../skins.js';
 
 // ---------- its drawing ----------
 // A square is (c, z): c to the right of its middle, z up from the ground it stands on.
-export const PAW = { half: 18, claw: { c: 4, z: -7 }, wrist: 31, pads: 12 };  // half as wide as it is, where the point of the claw that pins is, where the arm begins, and how far ahead of its middle the pads of one that slaps are
-const WIDE = 22, LOW = -9, TOP = 34;                                         // how far the picture of a paw goes, to either side, down and up
+export const PAW = { half: 18, pads: 12 };
+const WIDE = 18, LOW = 0, TOP = 30;                                         // how far the picture of a paw goes, to either side, down and up
 const TOES = [[-12, 8, 5.4, 7.6], [-4.2, 6, 5, 6.6], [4.2, 6, 5, 6.6], [12, 8, 5.4, 7.6]], ASIDE = [[-8.4, 8.6, 4, 7], [-2.6, 6, 4.4, 6.6], [4, 5.4, 4.8, 6.4], [10.6, 7.4, 4.6, 7]];
-const IVORY = '#FFF6E0', IVORY2 = '#B9A67E';
 const inside = ([c0, z0, rx, rz], c, z) => ((c - c0) / rx) ** 2 + ((z - z0) / rz) ** 2;
 const armHalf = z => 10.6 + clamp((z - 34) * 0.06, 0, 5) + 0.9 * Math.sin(clamp((z - 58) / 60, 0, 1) * Math.PI);
 
@@ -35,15 +34,11 @@ function armLetter(c, z) {
   if (z >= 66 && bar < 3 && Math.abs(v) > 0.22 + 0.12 * bar) return 'd';
   return v < -0.62 ? 'h' : v > 0.6 ? 'f' : 'F';
 }
-// The paw, white like hers. `hand`: 'back', 'palm', 'claws', or 'slap': turned aside, its pads to the right.
+// The paw, white like hers. `hand`: 'back', 'palm', or 'slap': turned aside, its pads to the right.
 function pawLetter(hand, c, z) {
   if (hand === 'slap') return slapLetter(c, z);
   const toes = TOES, body = [0, 16, 16.6, 15];
   const toe = toes.findIndex(one => inside(one, c, z) <= 1), on = inside(body, c, z) <= 1;
-  if (hand === 'claws') {
-    // Out of the end of each toe, a little curved.
-    for (const [c0] of TOES) { const k = 1 - z, x = c0 + 0.03 * k * k * (c0 < 0 ? -1 : 1); if (k > 0 && k <= 9 && Math.abs(c - x) <= 2.4 * (1 - k / 10.5)) return c - x > 0.5 || k > 7 ? IVORY2 : IVORY; }
-  }
   if (z < 0 || (toe < 0 && !on)) return z >= 20 ? armLetter(c, z) : null;
   if (hand === 'palm') {
     const bean = toes.find(([c0, z0, rx, rz]) => inside([c0, z0 - 0.4, rx * 0.62, rz * 0.62], c, z) <= 1);
@@ -69,49 +64,62 @@ function slapLetter(c, z) {
   return c < -7 || (toe && z < 13 && inside(toe, c, z) > 0.7 && c > toe[0]) ? 'w' : 'W';
 }
 const tag = ch => (ch.length === 1 ? `@${ch}` : ch);
-function squares(letter, c1, z0, z1) {
+function squares(letter, c1, z0, z1, top) {
   const px = [];
-  for (let z = z1; z >= z0; z--) for (let c = -c1; c <= c1; c++) { const ch = letter(c, z); if (ch) px.push([c + c1, z1 - z, tag(ch)]); }
+  for (let z = top; z >= z0; z--) for (let c = -c1; c <= c1; c++) { const ch = letter(c, z); if (ch) px.push([c + c1, z1 - z, tag(ch)]); }
   return px;
 }
 export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 
 // Kept pictures, `u` screen pixels to a square, that go where the ground under it is (0, 0).
-function picture(me, letter, c1, z0, z1, u, now) {
-  const w = (2 * c1 + 1) * u, h = (z1 - z0 + 1) * u, d = density(), canvas = document.createElement('canvas');
+function* picture(me, letter, c1, z0, z1, u, now) {
+  // The large, solid squares have integer edges already. Doubling them again only enlarges the backing store.
+  const d = c1 === WIDE && u >= 4 ? 1 : density(), w = (2 * c1 + 1) * u, h = (z1 - z0 + 1) * u;
+  const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(w * d); canvas.height = Math.ceil(h * d);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(d, 0, 0, d, 0, 0);
-  blit(squares(letter, c1, z0, z1), 0, 0, u, now, lookOf(me), null, ctx);
+  // Paint even the longest arm in short strips. Keep the original row numbers for patterned skins.
+  const look = lookOf(me);
+  for (let top = z1; top >= z0; top -= 16) {
+    blit(squares(letter, c1, Math.max(z0, top - 15), z1, top), 0, 0, u, now, look, null, ctx);
+    yield;
+  }
   return { canvas, w, h, top: -(z1 + 1) * u, left: -(c1 + 0.5) * u };
 }
 const BEEN = 80;                               // ms one sees where a fast one was
-const HANDS = ['back', 'palm', 'claws', 'slap'];
+const HANDS = ['back', 'palm', 'slap'];
 
 // ---------- on the screen ----------
-// x, y: where the ground under it is (the ends of its toes). angle: how far it leans, its elbow to the right of its paw (radians). hand: which of
-// its pictures. left: that one looks to the left (for 'slap'). size: how much larger than usual. blur: it goes so fast that one sees where it has just been. front: in front of everyone, or behind them. dark (0 to 1): how dark the sky is. long: how much
-// of it there is, from its toes on (screen pixels). floor: nothing of it shows below the ground. under, behind, ahead: what else is painted, asked
-// with the time: before it, right after it, and in front of everyone.
-export function greatPaw(me, u, now, kind = 'greatPaw') {
-  const rows = Math.ceil(1.35 * Math.hypot(env.H, 0.3 * env.W) / u), arm = picture(me, armLetter, 18, 30, rows, u, now), hands = Object.fromEntries(HANDS.map(hand => [hand, picture(me, (c, z) => pawLetter(hand, c, z), WIDE, LOW, TOP, u, now)]));
+// Make one canvas per frame during her yawn.
+export function* picturesOf(me, u, now) {
+  const rows = Math.ceil(1.35 * Math.hypot(env.H, 0.3 * env.W) / u);
+  const arm = yield* picture(me, armLetter, WIDE, 30, rows, u, now), hands = {}, small = {};
+  for (const hand of HANDS) {
+    hands[hand] = yield* picture(me, (c, z) => pawLetter(hand, c, z), WIDE, LOW, TOP, u, now);
+  }
+  for (const [hand, art] of Object.entries(SMALL)) {
+    const letter = (c, z) => { const ch = art[art.length - 1 - z][c + 2]; return ch === '.' ? null : ch; };
+    small[hand] = yield* picture(me, letter, 2, 0, art.length - 1, me.s, now);
+  }
+  return { arm, hands, small };
+}
+
+// The toes are at x, y. Under and behind are painted on either side of the paw, ahead in front of everyone.
+export function greatPaw(me, u, { arm, hands }) {
   const elbow = 1.15 * env.H, been = [];
-  const paw = { kind, owner: me, alpha: 1, u, x: 0, y: -60 * u, angle: 0, size: 1, long: Infinity, hand: 'back', left: false, blur: false, floor: false, front: false, shown: true, dark: 0, light: 0, under: [], behind: [], ahead: [],
+  const paw = { kind: 'greatPaw', owner: me, alpha: 1, u, x: 0, y: -60 * u, angle: 0, size: 1, hand: 'back', left: false, blur: false, shown: true, dark: 0, light: 0, under: [], behind: [], ahead: [],
     // Its elbow, and the paw from there: whatever it does between two places it does as something stiff that turns there.
     elbowAt: ({ x, y, angle }) => ({ x: x + Math.sin(angle) * elbow, y: y - Math.cos(angle) * elbow, angle }),
     goes(a, b, k) { const angle = lerp(a.angle, b.angle, k); Object.assign(paw, { angle, x: lerp(a.x, b.x, k) - Math.sin(angle) * elbow, y: lerp(a.y, b.y, k) + Math.cos(angle) * elbow }); },
-    // Where the point of its claw is.
-    get claw() { const c = PAW.claw.c * u, z = -PAW.claw.z * u, n = Math.sin(paw.angle), o = Math.cos(paw.angle); return { x: paw.x + c * o - z * n, y: paw.y + c * n + z * o }; },
     paint(at = paw) {
       const { ctx } = env, smooth = ctx.imageSmoothingEnabled, hand = hands[paw.hand];
       if (!paw.shown || paw.y < -30 * u) return;
       ctx.save();
-      if (paw.floor) { ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip(); }
+      ctx.beginPath(); ctx.rect(0, 0, env.W, floorY()); ctx.clip();
       ctx.translate(Math.round(at.x), Math.round(at.y)); ctx.rotate(at.angle); ctx.scale(at.size, at.size);
-      if (paw.long < Infinity) { ctx.beginPath(); ctx.rect(-1e4, -paw.long / paw.size, 2e4, 2e4); ctx.clip(); }      // (nothing behind where it begins)
       ctx.imageSmoothingEnabled = Math.abs(at.angle) > 0.001 || at.size !== 1;
-      const n = Math.min(rows, Math.round(paw.long / u / paw.size)) - 29, from = arm.canvas.height * (1 - n / (rows - 29));
-      if (n > 0) ctx.drawImage(arm.canvas, 0, from, arm.canvas.width, arm.canvas.height - from, arm.left, arm.top + arm.h - n * u, arm.w, n * u);
+      ctx.drawImage(arm.canvas, arm.left, arm.top, arm.w, arm.h);
       if (paw.left) ctx.scale(-1, 1);
       ctx.drawImage(hand.canvas, hand.left, hand.top, hand.w, hand.h);
       ctx.imageSmoothingEnabled = smooth;
@@ -127,10 +135,10 @@ export function greatPaw(me, u, now, kind = 'greatPaw') {
       for (const one of been) { ctx.globalAlpha = a * 0.34 * (1 - (t - one.at) / BEEN); paw.paint(one); }
       if (paw.blur) been.push({ x, y, angle, size, at: t });
       ctx.globalAlpha = a;
-      if (!paw.front) paw.paint();
+      paw.paint();
       for (const fn of paw.behind) fn(t);
     },
-    drawFront(t) { if (paw.front) paw.paint(); for (const fn of paw.ahead) fn(t); } };
+    drawFront(t) { for (const fn of paw.ahead) fn(t); } };
   props.add(paw);
   return paw;
 }
@@ -143,9 +151,8 @@ const SMALL = {
 };
 const SHOULDER = { c: 3.5, z: 7.5 };           // where that is as she sits: so far before her middle, and above the ground
 // turn: where it points, in radians from straight up, on toward where she looks. end: where its pads are.
-export function smallPaw(me, now) {
-  const { s } = me, rows = SMALL.back.length, picked = art => (c, z) => { const ch = art[rows - 1 - z][c + 2]; return ch === '.' ? null : ch; };
-  const pictures = Object.fromEntries(Object.entries(SMALL).map(([hand, art]) => [hand, picture(me, picked(art), 2, 0, rows - 1, s, now)]));
+export function smallPaw(me, pictures) {
+  const { s } = me, rows = SMALL.back.length;
   const small = { turn: 2.1, hand: 'back', shown: false,
     get shoulder() { const c = me.face * SHOULDER.c * s, z = SHOULDER.z * s, n = Math.sin(me.rot), o = Math.cos(me.rot); return { x: me.x + c * o + z * n, y: me.y - me.jump + c * n - z * o }; },
     get end() { const { x, y } = small.shoulder, a = me.face * small.turn + me.rot, far = (rows - 2.5) * s; return { x: x + Math.sin(a) * far, y: y - Math.cos(a) * far }; },
