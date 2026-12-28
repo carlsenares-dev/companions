@@ -92,7 +92,6 @@
   },
   "moves": {
     "walk": "toymarch",
-    "travel": ["toycannon"],
     "attack": "walnutshot",
     "sleep": "sentrynap",
     "idle": ["walnut", "mouseking"],
@@ -103,10 +102,5 @@
     "fir": { "label": "Fir and snow", "colors": { "R": "#168568", "H": "#10534C", "D": "#10534C", "Y": "#FFFCF1", "G": "#B8ECD9" }, "fx": "sparkle" },
     "marzipan": { "label": "Marzipan", "colors": { "H": "#EF8BBB", "L": "#863653", "D": "#863653", "Y": "#FFF4CD", "K": "#50213B", "R": "#AD4472", "F": "#FFE2BE", "P": "#F4758F" } },
     "unpainted": { "label": "Bare wood", "colors": { "H": "#B16A37", "L": "#68351F", "D": "#68351F", "Y": "#FFD186", "K": "#542C1F", "R": "#C37B44", "G": "#FFDA94", "F": "#F2C08B", "P": "#D38957", "W": "#FFE4BD" } }
-  },
-  "wardrobe": {
-    "cape": {
-      "front": { "behind": [-4, -1, ["..o.......o..", ".oo.......oo.", ".oo.......oo.", ".oo.......oo.", "ooo.......ooo", "oooiiiiiiiooo", "oooiiiiiiiooo", "oooiiiiiiiooo"]], "on": [".....", ".....", ".....", "....."] },
-      "side": { "behind": [-4, 0, ["..ooi", "..ooi", ".oooi", ".oooi", ".oooi", "ooooi", "ooooi"]], "on": ["g.....", "......", "......", "......"] } }
   }
 }

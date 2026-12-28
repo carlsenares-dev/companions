@@ -11,8 +11,7 @@
 // hooks.playWith (runtime/index.js); meetFriend() is the meeting, with both run tokens (its own first),
 // for the gallery.
 
-import { laterIn } from './recipient.js';
-import { clockNow } from '../clock.js';
+import { clockNow, later } from '../clock.js';
 import { env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
@@ -213,7 +212,7 @@ export async function meetFriend(g, gF) {
       await downAgain(g, arms, 500);
       arms = null;
       say(g, 'It worked!', 1500).catch(() => {});
-      for (let k = 0; k < 3; k++) laterIn(g, () => fx.star(me.x + rand(-7, 7) * me.s, me.y - rand(12, 19) * me.s, 480), k * 200);
+      for (let k = 0; k < 3; k++) later(() => fx.star(me.x + rand(-7, 7) * me.s, me.y - rand(12, 19) * me.s, 480), k * 200);
       await happyHop(g, 3);
       await falls;
     } else {
