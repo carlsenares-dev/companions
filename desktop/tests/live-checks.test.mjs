@@ -442,6 +442,8 @@ test('a picked animation that is lost on its way to the screen fails, says where
     ['the old move plays', /it was peekaboo that played, not tailchase/],
     ['the move is cut short', /tailchase was over after 900 ms/],
     ['nothing plays', /tailchase did not play: unknown/],
+    ['a drawing is not kept while it is unfinished', /the drawing is kept while it is unfinished: after 10 s it is not/],
+    ['a used drawing stays among the unfinished ones', /its drawing is no longer among the unfinished ones: after 10 s it is still kept/],
   ]) {
     const r = await making(wrong);
     only(r.failed, 'an animation picked in the editor');

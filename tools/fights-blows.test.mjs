@@ -283,9 +283,8 @@ test('while one lets go its biggest, the other stands in awe and doesn\'t strike
       if (D.ultra && D.ultra !== U) { U = D.ultra; since = now; ultras++; }
       if (!D.ultra?.on || now - since < 150) return;
       const f = D.f.get(D.ultra.by === A ? B : A);
-      if (f.down || D.ultra.struck.has(f.me) || D.ultra.claimed.has(f.me)) return;
-      const { eyes, armL, armR } = f.me.pose;
-      all++; awe += eyes === 'wide' && armL === 'up' && armR === 'up'; struck += !!f.attack;
+      if (f.down || D.ultra.struck.has(f.me)) return;
+      all++; awe += f.doing === 'stands in awe'; struck += !!f.attack;
     });
   }
   assert.ok(ultras >= 3 && all > 60 && awe >= all * 0.95 && !struck, `${ultras} of them, ${awe} of ${all} pictures in awe, striking in ${struck}`);

@@ -565,7 +565,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (by === 'discard' || work.has(id)) return 'changed';
       w = null;
     }
-    let file = there(id), gone = null, isWritten = false, isChanged = false;
+    let file = there(id), gone = null, isChanged = false;
     // What goes with its owner says so in its file: after a restart nothing else does, and one that was discarded shortly before mustn't come back
     // with it. Where that can't be written it goes all the same, and has a row of its own then. (One that is here can still say so from
     // before. That is taken out first, where it can be: what somebody discards always goes. That it went with a companion as one of several has
@@ -576,16 +576,15 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (rev) {
         file = { ...file, rev, text };
         if (w) w.base = { rev, text };
-        isWritten = true;
       } else if (code === 'changed') isChanged = true; else if (wasMarked) return no('not-deleted');
     }
     if (!file && !w?.unsent) return no('gone');
     const its = w ?? begin(blank(id), file), state = its.state;
     if (file) {
-      // (The word was written over what was seen, and only what has it goes. When somebody was faster, that's the same answer from either.)
+      // (Only what was seen goes, also when nobody was asked about it. When somebody was faster, that's the same answer from the word and from this.)
       try {
         if (isChanged) throw Object.assign(new Error('The draft has changed.'), { code: 'changed' });
-        gone = await store.ask(host.drafts.remove(id, isWritten || by === 'discard' || asked ? file.rev : undefined));
+        gone = await store.ask(host.drafts.remove(id, file.rev));
       } catch (error) {
         if (asked && error?.code === 'changed') return no('changed');
         // (Another program wrote over the file this page's drawing was in, so the host has it no more: it isn't kept.)
