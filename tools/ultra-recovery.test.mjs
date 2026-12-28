@@ -80,7 +80,7 @@ test('recovery leaves the body and pose to a new run or the hand', async () => {
     await world.frame();
     const drop = world.pickUp(E.design.id);
     await world.until(() => C.tint === tint && E.held);
-    await world.play(100);                    // (the hand has it up)
+    await world.frame();
     const held = { x: E.x, y: E.y, s: E.s, rotAround: E.rotAround };
     done = true;
     await world.until(() => !D.ultra.on);

@@ -311,7 +311,7 @@ test('a snowball ends every snowman moment and starts a hit reaction, while an o
 
 test('cutting short a sideways dance step restores its place on the edge', async () => {
   const man = await together({ what: 'dances' }), me = desk.me('bit');
-  desk.runtime.forNow('bit', { does: Object.fromEntries(['bounce', 'wave', 'sway', 'turn', 'jumpy', 'spin', 'chomp', 'pulse'].map(move => [`dance.${move}`, false])) });
+  desk.runtime.setCompanion('bit', { does: Object.fromEntries(['bounce', 'wave', 'sway', 'turn', 'jumpy', 'spin', 'chomp', 'pulse'].map(move => [`dance.${move}`, false])) });
   await comes(); await desk.until(() => me.dancing, 8 * SECOND);
   const dx = me.anchor.dx;
   await desk.until(() => Math.abs(me.anchor.dx - dx) > 3, 6 * SECOND);

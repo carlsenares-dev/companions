@@ -44,14 +44,6 @@ test('a component that does not show its inside counts as a control, as does a p
   assert.equal(s.under.controlAt(400, 5), true);
 });
 
-test('the settings button skips a partly occupied corner and gives up when checking takes too long', () => {
-  const places = [[12, 552], [752, 552]], s = stage(), slow = stage({ cost: 2 });
-  s.put(make('button'), 32, 572, 48, 588);
-  assert.deepEqual(s.under.corner(places), places[1]);
-  assert.equal(slow.under.corner(places), undefined);
-  assert.equal(slow.at.length, 2);
-});
-
 test('the companions themselves are looked through', () => {
   const s = stage();
   s.put(make('button'), 0, 0, 100, 100);

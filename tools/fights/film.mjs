@@ -1,6 +1,7 @@
 // Films of a fight, and strips of pictures of one, from the desk in desk.html: always the same fight for the same seed.
 //   node tools/fights/film.mjs strip ares,artemis 1 --out <folder>       its pages: ares-artemis-1-a.jpg, -b.jpg, ...
 //   node tools/fights/film.mjs film ares,artemis 1,2 --out <folder>      ares-artemis-1.h264, ares-artemis-2.h264
+//   node tools/fights/film.mjs tell bit,clawd 1,2,3                      only says what each of them did in it
 //   node tools/fights/film.mjs moves bit,clawd 1 --list shove,kick --fate hit --out <folder>    single moves of the first one, a row of pictures each
 // --ultra ultrathink: no whole fight, only that ultra of the first one, as in its Show me.
 // A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
@@ -53,7 +54,8 @@ try {
       const { data: film, ...told } = await call(`return desk.film({ close: ${Number(options.close ?? 0)} });`);
       console.log(name, JSON.stringify(told));
       await put(`${name}.h264`, film);
-    } else for (const letter of 'abcdefgh') {
+    } else if (what === 'tell') await call('await desk.whole();');
+    else for (const letter of 'abcdefgh') {
       const picture = await call(`return desk.page(${JSON.stringify(size)});`);
       if (!picture) break;
       await put(`${name}-${letter}.jpg`, picture.slice(picture.indexOf(',') + 1));

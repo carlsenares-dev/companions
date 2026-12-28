@@ -24,7 +24,7 @@ pub fn program_file(window: &AppWindow) -> Option<String> {
 /// That app's icon (as Finder and the Dock show it), `size` pixels square, as RGBA bytes row by
 /// row from the top, not premultiplied. Only an app bundle on this Mac's own disk.
 pub fn app_icon(file: &str, size: u32) -> Option<Vec<u8>> {
-    if !local_app(file) || !super::installed::may_look_for_icon(file) || !std::path::Path::new(file).is_dir() {
+    if !local_app(file) || !std::path::Path::new(file).is_dir() {
         return None;
     }
     let side = size.clamp(16, 256) as usize;
