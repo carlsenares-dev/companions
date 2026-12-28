@@ -1,8 +1,7 @@
 # The settings menu
 
-`mountSettings(options)` mounts the menu into a host's root or ShadowRoot. At the left the side
-bar, beside it one page at a time. The frame is `menu.js`, `side.js` and `page.js`. **A page is one function that says what is there now;
-it never touches the document and keeps nothing.** After every change the whole menu is asked again and only what differs is drawn.
+The settings menu shows a side bar and one page at a time. In a narrow window the side bar has its own page.
+[`menu.js`](menu.js) manages navigation and redraws, [`side.js`](side.js) draws the side bar, and [`page.js`](page.js) builds the common page layout.
 
 ## In a host
 
@@ -11,7 +10,18 @@ import { mountSettings } from '../ui/menu.js';
 const panel = mountSettings({ root, runtime });
 ```
 
-## Where your page is
+Give `root` an element or a ShadowRoot and `runtime` the host's [runtime](../../runtime/README.md). The menu lists companions whose designs
+the runtime has. A host that loads them on demand can bring the designs first with `runtime.ready(ids, { moves: false })`.
+
+- `panel.show()` and `panel.hide()` control visibility. `panel.destroy()` releases the menu and its listeners.
+- `panel.choose(id)`, `panel.openApp(key)` and `panel.openMake()` open a companion's page, Settings or Make your own.
+- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window.
+- Pass `themeRoot` to share the menu's look with its surroundings and `nonce` for a Content Security Policy that requires one on styles.
+
+See [host options](#host-options-hasjs) and the parameters on [`mountSettings`](menu.js). For a compact grid with just the companion choices,
+use [`mountPicker`](#the-companion-picker-pickerjs).
+
+## Pages
 
 | Page | Function | Styles | Texts | Its check in a browser |
 |---|---|---|---|---|
@@ -24,19 +34,19 @@ const panel = mountSettings({ root, runtime });
 | Settings | `pages/settings.js` | `css/settings.js` | `texts/settings.js` | `page-settings.js` |
 | Who opens the menu when clicked | `pages/clicks.js` | `css/clicks.js` | `texts/clicks.js` | `page-clicks.js` |
 
-All of them are joined already: fill yours, touch no list. More files for a page go beside it (`pages/<page>-….js`). `css/looks.js`,
-`moves.js`, `add.js`, `make.js` and `clicks.js` have their rules already; use the class names and the nesting they expect.
+Top-level pages are registered in `PAGES` in [`menu.js`](menu.js). Put supporting files beside a page, such as `pages/looks-figures.js`.
+A page function reads `place` and `does` and returns a tree. The menu runs it on each redraw and updates only the DOM that changed.
+[`example-page.js`](../../tools/webkit/example-page.js) shows a full page, and [`page-frame.js`](../../tools/webkit/page-frame.js) exercises it.
 
-A page is `(place, does) => page(place, does, { … }, content)`. The two tabs are only their content: `looks(place, does)` gives a tree or
-a list of trees, `one.js` puts it under the head. **`tools/webkit/example-page.js` is a whole page in 40 lines** that does each of the
-things below once; `tools/webkit/page-frame.js` opens it and presses everything on it. Read it beside this.
+`page(place, does, { title, tip, small, signs, right, picture, notes, tabs, above, kind, body, label }, …content)` adds the frame, Back,
+notices and, on pages with a picture while everyone is hidden, “Show everyone”. The options are described in [`page.js`](page.js).
+The Looks and Moves tab functions supply content to `pages/one.js`, which adds the companion's heading and tabs.
 
 **The tab Looks** is a list of kinds (Skin, Hat, Clothes, …) with what is worn now under each name, and beside it the one that is open:
-`kindsOf` in `pages/looks.js` has them all, `figures` and `group` in `pages/looks-figures.js` draw what stands in one. A new kind is one more
-in `kindsOf`: `{ key, title, now, all, open }`. Which one is open is `place.looks`, part of where somebody is: whoever leads to a companion's
-page can say it (`does.companion(id, 'hat')`, `does.go('one', { id, looks: 'size' })`), Back brings it again, and an Undo opens the kind it
-has changed something of (`kindOf`). Where there is no room beside it (`does.isWide()`) the list lies above, as a row that wraps. A check
-that presses something on this tab opens its kind first, as somebody would: `kind:hat`, then `hat:crown`.
+`kindsOf` in `pages/looks.js` returns `{ key, title, now, all, open }` for each kind. `figures` and `group` in `pages/looks-figures.js`
+draw the choices. `place.looks` holds the open kind. `does.companion(id, 'hat')` and `does.go('one', { id, looks: 'size' })` can open a
+specific kind. Back restores it and Undo opens the affected kind via `kindOf`. `does.isWide()` determines whether the list fits beside
+the choices. In a narrow space the list wraps above them. In a browser check, press `kind:hat` before `hat:crown`.
 
 ## Drawing (`tree.js`)
 
@@ -61,10 +71,8 @@ h('button', { type: 'button', key: 'gold', 'data-focus': 'skin:gold', class: 'ti
 What throws takes nothing else with it: a part or a picture is missing until the next drawing, and in the place of a page stands "That didn't
 work", with another try. The console says why.
 
-The shared parts take what they need from around them in one object, `ctx`. Most of it is here: `rerender: does.redraw`, `say: does.say`,
-`hold: does.hold` (something is being dragged), `focus: does.lost` (the control in use goes, who has the focus then), `goTo: does.goTo`,
-`room: does.room()`, `setCompanion: partial => does.set(id, partial, '…')`. A button of theirs that offers Undo (`ctx.undo`) isn't needed any
-more: `() => null`. What they remember while the page is open (`{ open, at }`) is an object from `place.still('recolor', () => ({ … }))`.
+Pass the shared parts the callbacks they need from `does`. For example, `looks-yours.js` supplies `does.redraw`, `does.hold` and
+`does.set` to the recolor controls and uses `place.still` for their open state.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
 `line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `nobody` (when it finds
@@ -77,12 +85,7 @@ them. A page with other spaces says so in its own css, under the class it gives 
 
 Of the shared parts these are used as they are: `ui/content.js` (every name of a companion, skin, hat or move), `ui/search.js`, `ui/size.js`.
 
-## The page itself (`page.js`)
-
-`page(place, does, { title, tip, small, signs, right, picture, notes, tabs, above, kind, body, label }, …content)`; what each is stands
-over the function. Back, the notices and, while everyone is hidden, "Show everyone" come by themselves.
-
-## What is so now
+## Reading state
 
 Ask when you draw, and keep nothing:
 - `does.runtime`: `inspect.all[id]` (all companions, `me.design`), `getCompanion(id)` (what was chosen for it), `getOptions()`.
@@ -94,8 +97,8 @@ Ask when you draw, and keep nothing:
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
 - `place.here(key, make)`: for this visit only. Its `end()` clears timers or listeners when the page or the menu goes. Back begins it anew.
 - `does.known`: `isNew(id)`, `isUsed(id)` (was ever on the screen), from `known.js`, which keeps both lists (What is saved, below).
-- `does.look`: how the menu looks (`LOOK` in `ui/theme.js`: `color`, `density`, `moves`, `dots`).
-- `does.has`: what this host has, see below.
+- `does.look` gives `theme`, `color`, `density`, `moves` and `dots` from [`ui/theme.js`](../theme.js).
+- `does.has` gives the available [host features](#host-options-hasjs).
 
 ## What is saved, and when
 
@@ -147,9 +150,9 @@ page leaves it a place and asks nothing of it.
   is on a choice (`onpointerenter`, `onfocusin`), `does.tryOn(null, event)` when it leaves (`onpointerleave`, `onfocusout`): what the other one
   of the two tries on somewhere else stays. Nothing is saved, and the short waits are in there. When the control isn't in the menu any more,
   or the menu is closed, it's over by itself.
-- **Playing:** `does.play(id, key, { with }, design)` with a key of `runtime.showMe.list(id)`; a second time ends it. `design`: another one that
+- **Playing:** `does.play(id, key, { with }, design)` with a key of `runtime.showMe.list(id)`. A second press ends playback in the picture or on a screen this host controls. `design`: another one that
   companion has in the picture for as long as it plays (one of a person's own animations, whether it's chosen or not). It resolves to
-  `{ played, reason, inPicture }`. `does.isPlaying(id, key)` is for the button's sign. Where the picture doesn't live (`does.has.picture`) or
+  `{ played, reason, inPicture }`. `does.isPlaying(id, key, { with })` is for the button's sign. Where the picture doesn't live (`does.lives`) or
   can't show that one (`does.cannotShow(id, key)`), it plays on the screen. The moves of one that isn't on the screen can still be on their
   way: `runtime.ready([id])` brings them.
 - `does.lives`: whether a move can be shown in it now. `does.snow(on)`: snow in it, to look at.
@@ -200,21 +203,20 @@ Known limit: what is typed there is gone when in that very moment another window
 version, which can't be renamed here.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
-frame's; pass the key (`data-focus`) of the button that opened it. Never put it in a page. It brings its own styles, and no rule of the
-menu reaches it.
+frame's. Pass the key (`data-focus`) of the button that opened it. The editor brings its own styles and inherits the menu's theme values.
 
-## What a host has (`has.js`)
+## Host options (`has.js`)
 
 Ask `does.has.<what>` before you show something that would lead nowhere, and never ask for a host by its name.
 
 | | App | Website's sheet | Try it | Preview |
 |---|---|---|---|---|
-| `make`, `editor` | yes | no | yes | yes |
+| `make`, `editor` | yes | no | `make`; `editor` with `drawing` | yes |
 | `copy`, `skins`, `animations` | yes | no | no | yes |
 | `apps` | yes | no | no | no |
 | `hide`, `opens`, `computer` | yes | no | no | made up |
-| `picture` (it lives) | with `scene` | with `scene` | with `scene` | with `scene` |
-| `snow` | yes | if it brings the weather | once it has snowed | yes |
+| `picture` | yes | no | yes | unless opened with `?timer` |
+| `snow` | yes | no | once it has snowed | yes |
 | `together` (how often they get together) | yes | no: the website says it | yes | yes |
 | (not in `does.has`) `storesAtOnce` | yes | no | no | yes |
 
@@ -247,7 +249,7 @@ and the same whenever the same is set, or Undo takes it for a newer choice. That
 the moment. With `restore(saved, id)` only that companion's choice changed, so a host that saves each one separately writes just that one.
 `all` and `restore` are done as a whole or not at all. They may give a promise of `false` once the host has put back what was.
 
-## The grid by itself (`picker.js`)
+## The companion picker (`picker.js`)
 
 `mountPicker` is the small pictures of Add companions and nothing else of the menu, for a host with little room, a sheet on a phone for example:
 
@@ -259,8 +261,9 @@ picker.destroy();
 ```
 - **The host knows who is there.** A press only asks: `pick(id, on)`, which may be a promise. What is seen is what `chosen()` says afterwards, so one
   can send another one home, and a press that changes nothing leaves all of it as it was. Who was sent home the grid doesn't say in words.
-- **`root`** (an element or a ShadowRoot) needs a height of its own; the grid fills it and scrolls in it. The title, the way to close it and the place it
-  stands in are the host's. `themeRoot` gets the same look, so what is around it can have the same ground: `var(--sheet)`.
+- **`root`** (an element or a ShadowRoot) needs a height of its own. The list normally scrolls inside it. A short host can give `.tree.picker`
+  `overflow-y: auto` and let `.body` grow with `flex: none; overflow: visible` so the search bar scrolls too. The host supplies the title and close
+  control. `themeRoot` gets the same look, including `var(--sheet)` for the background.
 - **`look`** is read at every drawing. What it doesn't say is as it was chosen in the menu. `nonce` as for the menu.
 - To choose from are those whose designs the runtime has. A host that brings them only when they're needed brings them first.
 - Four stand beside each other from 320 to 430 wide, more in a wider root, each at least 72 x 72 to press. Everybody is drawn at one scale
@@ -272,7 +275,7 @@ picker.destroy();
 
 What it has in common with the page is there once: `everybody.js` (the kinds, who is shown, a tile's picture) and `lists.js` (the arrow keys, what
 scrolls). Its own rules are `css/picker.js`, which aren't in the menu's. No page of the menu may come with it (`tools/menu-picker.test.mjs`). To look
-at: `preview/picker.html`, with `?theme=dark`, `color=mint`, `lang=de`, `dir=rtl` or `own`. Its check in a browser is `page-picker.js`.
+  at: `preview/picker.html`, with `?theme=dark`, `color=mint`, `lang=de`, `dir=rtl` or `own`. Its check in a browser is `page-picker.js`.
 
 ## Styles, texts, checks
 

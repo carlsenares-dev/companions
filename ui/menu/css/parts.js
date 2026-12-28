@@ -68,6 +68,8 @@ ${SWITCH}
 & .ticks i { width: 2px; height: 10px; margin: 0 -1px; background: var(--track); }
 & .track input { position: absolute; inset: 0; width: 100%; height: 26px; margin: 0; appearance: none; background: none; cursor: pointer; }
 & .track input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 18px; border: 0; background: var(--set); box-shadow: 0 0 0 3px var(--sheet); }
+& .track input::-moz-range-thumb { width: var(--thumb); height: 18px; border: 0; border-radius: 0; background: var(--set); box-shadow: 0 0 0 3px var(--sheet); }
+& .track input::-moz-range-track { background: transparent; }
 /* (a place on the slider with a name: a click on the name goes back there) */
 & .slider.marked { align-items: flex-start; flex-basis: 330px; }
 & .marked .little-one { margin-top: 10px; }

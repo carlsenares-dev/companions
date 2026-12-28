@@ -16,14 +16,13 @@ const MINE = 'my-000000000001', DRAFT = 'my-000000000002', DAMAGED = 'my-0000000
 const json = JSON.stringify, own = is => json(is);
 // What somebody has who has used the app for a while: a choice of each kind, and each of a kind in the place where it was kept.
 const saved = () => ({
-  language: 'en', [KEYS.size]: '5', [KEYS.alive]: 'false', activity: 'calm', together: 'rarely', events: json({ parties: false }),
+  language: 'en', [KEYS.size]: '5', 'desktop.alive': 'false', activity: 'calm', together: 'rarely', events: json({ parties: false }),
   [CLICK_RULE]: 'all', [CLICK_OPENS + 'clawd']: 'false', [CLICK_OPENS + MINE]: 'false',
   [PLACES.taskbar]: 'false', [APPS_SEEN]: json([{ app: 'com.example.notes', name: 'Notes' }, { app: 'com.example.chat', name: 'Chat', web: 'page', engine: 'webkit' }]),
   [APPS_OFF]: json(['com.example.notes']), [APPS_PAGES]: json(['com.example.chat']), [KEYS.overFullScreen]: 'false', [KEYS.extraSharp]: 'true',
   weather: 'snow', 'weather.often': 'often', 'weather.piles': 'false',
-  // How the menu there was before looked.
+  // Saved appearance, including keys that are no longer read.
   'panel.theme': 'dark', 'panel.colors': 'neutral', 'panel.density': 'compact', 'panel.list': 'grid', 'panel.filter': 'on', 'panel.columns': '1', 'panel.tab': 'moves',
-  // How after a change does, for somebody who had it already.
   'panel.color': 'peach', 'panel.moves': 'groups', 'panel.dots': 'pictures',
   'companion.clawd': own({ skin: 'gold', size: 1, activity: 'calm', does: { 'fight.duel': false, 'party.host': false }, parachute: { color: 'match', pattern: 'stripes' } }),
   'companion.ghost': own({ skin: SUNSET }),
@@ -52,7 +51,7 @@ test('settings and overlays read earlier choices and keep what was left alone', 
   const files = () => [[...kept.files].sort(), [...kept.drafts].sort(), kept.cast], before = json(files());
   const changes = {};                                           // what was changed since, on purpose
 
-  // The app with this menu, started on what is there. `does` is what somebody does in it.
+  // The app started with the saved choices. `does` is what somebody does in it.
   async function run(does) {
     const app = await startApp({ browser, server, kept, problems: [{ id: DAMAGED, file: `${DAMAGED}.json`, problem: 'damaged' }] });
     app.config = { places: true, fineScreen: true, overFullScreenDefault: true, accessibility: true, pagesOn: ['chromium', 'webkit'] };
@@ -60,14 +59,14 @@ test('settings and overlays read earlier choices and keep what was left alone', 
       const overlay = await app.openOverlay(0), win = await app.openSettings(), seen = { ...await win.evaluate(counts(WHO)), ...await win.evaluate(MADE) };
       const there = await overlay.evaluate(counts(kept.cast)), its = ({ alive, places, sharp, about }) => [alive, places, sharp, ...kept.cast.map(id => about[id])];
       assert.deepEqual(its(there), its(seen), `the overlay has it as the settings have it`);
-      assert.equal(await win.evaluate(`document.querySelector('.companions-menu') !== null`), true, 'which menu it is');
+      assert.equal(await win.evaluate(`document.querySelector('.companions-menu') !== null`), true, 'settings are open');
       await does?.({ app, win, overlay, hand: await handsOn(win) });
       assert.equal(await app.closeSettings(), true, `everything is saved, and the window goes`);
       assert.deepEqual(app.errors, []);
       return seen;
     } finally { await app.close(); }
   }
-  // Only what somebody changed, and what the menu there is now remembers for itself, is another in the store. Files and the list stay.
+  // Only the choices and the two lists of companions seen or used may change.
   function same(what) {
     const { 'panel.known': known, 'panel.used': used, ...rest } = kept.store;
     assert.deepEqual(rest, { ...saved(), ...changes }, `${what}: the store`);

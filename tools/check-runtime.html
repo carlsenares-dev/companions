@@ -215,7 +215,7 @@ try {
   // The settings menu, inside Shadow DOM. What is pressed in it is saved by the runtime, and nothing of it gets out: neither the host's own
   // button nor something with the menu's class names looks any different, and there is nothing on the host's page that wasn't there before.
   const alike = document.createElement('div');
-  alike.className = 'companions-menu companion-settings companions-drawn companions-look companions-theme';
+  alike.className = 'companions-menu companions-drawn companions-look';
   alike.innerHTML = '<h1>Host content</h1><button class="btn primary">With the menu\'s class names</button>';
   document.body.append(alike);
   const LOOKS = ['color', 'background-color', 'font', 'padding', 'margin', 'border', 'border-radius', 'cursor', 'box-sizing', 'display', 'min-height'];

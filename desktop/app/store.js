@@ -7,7 +7,7 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // Only the desktop saves the size. Leave any saved pause alone.
 
-export const KEYS = { size: 'desktop.size', alive: 'desktop.alive', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
+export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
   bigAttacksOver: 'desktop.bigAttacksOver' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;

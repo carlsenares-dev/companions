@@ -6,7 +6,7 @@
 //   looks     the head and the menu are one: the same ground, nothing between them, light, dark, and in the color somebody has it in
 //   rows      what isn't on a website isn't there: making one's own, files, hiding everyone, what a click opens, the computer, getting together
 //   keeps     who only looks around leaves nothing behind; the first change is kept, and which names it's kept under
-//   had       what somebody saved with the menu there was before counts, and nothing of it is written anew or lost
+//   had       saved choices are read, and storage stays as it was until a choice changes
 //   behind    what is pressed in the sheet is the sheet's, also where a companion stands on the page behind it
 //   stays     the page hears of no key and no click that is the sheet's, and of every other one
 //   plays     a move plays on the page itself, in Moving, Still and Hidden; a second press ends it; why it can't is said
@@ -287,7 +287,7 @@ const CHECKS = {
     await go(page, 'add');
     check(await page.see("return !$('[data-focus=\"kind:new\"]') && !!$('[data-focus=\"kind:before\"]');"), 'had: nobody is new to them, and the duck they had set a skin for was used before');
     await page.key('Escape');
-    check(same(await page.kept(), before) && same(before, { ...before, ...store }), 'had: all of it is as it was, the names that only the menu before reads as well', await page.kept());
+    check(same(await page.kept(), before) && same(before, { ...before, ...store }), 'had: opening and closing preserves all saved values', await page.kept());
     // One change writes that and the two lists, and nothing else.
     await page.openSheet();
     await PAGES.settings(page);

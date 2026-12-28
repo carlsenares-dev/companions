@@ -231,7 +231,7 @@ editor.now();                                                           // { sou
 editor.destroy();                                                       // what is open is kept and told once more, then nothing is told any more
 ```
 
-It fills its place and lays itself out by that: three columns from 700 pixels on, everything under one another below that. Inside `.companion-settings` it only adds its own styles, elsewhere it brings the menu's too, and the default theme if there is none around it. Its texts are in `ui/strings.js` under `editor.`.
+It fills its place and lays itself out by that: three columns from 700 pixels on, everything under one another below that. It uses the colors from the surrounding `.companions-look` element, or the default theme when it stands alone. Its texts are in `ui/strings.js` under `editor.`.
 
 | File in `editor/` | What it does |
 |---|---|

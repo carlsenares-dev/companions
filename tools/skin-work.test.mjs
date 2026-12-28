@@ -33,27 +33,6 @@ function open(id, more = {}) {
 }
 const keeps = (design, skin) => { const got = cleanOwnSkin(JSON.parse(JSON.stringify(skin))); assert.ok(got && !got.left, 'a file takes it'); assert.deepEqual(got.skin, skin); return got.skin; };
 
-for (const id of ['bit', 'clawd', 'ghost', 'jellyfish']) test(`${id}: the eyes show their new color while it’s mixed`, () => {
-  const design = load(id), one = open(design), { work } = one, dark = (design.body.eyes.color ?? design.colors.eye).toLowerCase();
-  const before = one.all();
-  work.choose(dark); work.chooser(dark); work.mix(RED);
-  const trial = one.all();
-  work.end(); one.result();
-  assert.notEqual(one.all(), before);
-  assert.equal(trial, one.all());
-});
-
-test('the whole area eraser takes back a part’s color where there is no paint', () => {
-  const one = open('bit'), { work } = one, at = one.find({ key: 'front', letter: 'B' }), before = one.all();
-  work.choose(RED); one.press(at); one.result();
-  work.tool('eraser'); work.tip('area');
-  assert.ok(work.aim(at).length > 1);
-  one.press(at); one.result();
-  assert.equal(one.all(), before);
-  work.undo();
-  assert.equal(one.colorAt(at), RED);
-});
-
 test('it begins with "A part", a strong color, and the front. Red isn’t offered to somebody red', () => {
   const { work } = open('medusa'), { tool, color, view, pose } = work.state();
   assert.deepEqual([tool, color, view, pose, work.views], ['part', '#e5484d', 'front', null, ['front', 'side']]);

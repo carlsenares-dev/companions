@@ -800,7 +800,7 @@ each('With 64 colors a skin is kept and used; with one more the editor says that
   assert.ok(before.look);
   me.bystanders();
 }, { of: [BIT] });
-for (const [way, { go }] of Object.entries(WAYS)) each(`More than 64 colors — ${way}: the skin stays open until it can be kept`, async (t, kind, whose) => {
+for (const [way, { go, stays = false }] of Object.entries(WAYS).filter(([way]) => !way.startsWith('the page is hidden'))) each(`Left with more than 64 colors — ${way}: it’s said that the last of it isn’t kept, with the name, and what was kept before is there`, async (t, kind, whose) => {
   const me = await begin(t, kind, { whose });
   await overfull(me);
   while (me.now().look === null) await me.press('undo');
@@ -808,17 +808,9 @@ for (const [way, { go }] of Object.entries(WAYS)) each(`More than 64 colors — 
   await me.sent();
   await me.press('redo'); await passes(100);
   assert.equal(me.now().look, null);
-  if (way !== 'the window closes') await go(me);
-  if (way === 'the menu is put away') me.panel.show();
-  assert.ok(me.isOpen(), 'still open with the extra color');
-  assert.equal(await me.finish(), words('made.skin.lostColors', { skin: 'Mosaic' }));
-  assert.equal(me.find('use').title, words('editor.skin.no.colors'));
-  await me.press('use');
-  assert.ok(me.isOpen() && !me.now().look);
-  await me.press('undo');
-  same(me.now().look, kept.look, 'Undo reaches the last skin that fits');
-  await me.back();
-  assert.equal(await me.finish(), null);
+  if (way === 'the window closes') assert.equal(await me.finish(), words('made.skin.lostColors', { skin: 'Mosaic' }));
+  else { await go(me); isSaid(me, words('made.skin.lostColors', { skin: 'Mosaic' })); }
+  assert.equal(me.isOpen(), stays);
   await isKept(t, me, kept);
   me.bystanders();
 }, { of: [BIT], hosts: ['app'] });

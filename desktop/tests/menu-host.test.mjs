@@ -91,7 +91,7 @@ test('an app that canâ€™t hide them: they stay, and the menu says that it didnâ€
 });
 
 test('somebody who had them paused in an older version gets companions that move, and what was saved stays', { timeout: 120000 }, async t => {
-  const { app, kept, overlay, settings, hand } = await start(t, { store: { [KEYS.alive]: 'false' }, frozen: false });
+  const { app, kept, overlay, settings, hand } = await start(t, { store: { 'desktop.alive': 'false' }, frozen: false });
   for (const page of [overlay, settings]) assert.equal(await page.evaluate('__companions.runtime.getOptions().alive'), true, page.label);
   assert.ok(await drawn(overlay) > 0);
   await hand.press('hide');
@@ -99,7 +99,7 @@ test('somebody who had them paused in an older version gets companions that move
   await hand.press('hide');
   await back(overlay);
   assert.equal(await overlay.evaluate('__companions.runtime.getOptions().alive'), true);
-  assert.deepEqual([kept.store[KEYS.alive], app.asked.filter(({ args }) => args.key === KEYS.alive)], ['false', []], 'nobody writes it');
+  assert.deepEqual([kept.store['desktop.alive'], app.asked.filter(({ args }) => args.key === 'desktop.alive')], ['false', []], 'nobody writes it');
 });
 
 // ---------- who opens the window ----------

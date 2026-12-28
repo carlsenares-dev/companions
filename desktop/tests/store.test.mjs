@@ -21,7 +21,7 @@ test('the size is 3 until one is chosen, and a saved size stays', () => {
 });
 
 test('somebody who had paused everyone: with a menu that has no button for that they are alive, and what was saved stays', async () => {
-  const PAUSED = { [KEYS.alive]: 'false' };
+  const PAUSED = { 'desktop.alive': 'false' };
   // A page as it is with this menu: its runtime with what it can be told, which hears everything that is changed.
   function page(values, more) {
     const sent = [], told = [], hears = [], s = createStore({ values, send: async (key, value) => { sent.push([key, value]); }, ...more });
@@ -33,12 +33,12 @@ test('somebody who had paused everyone: with a menu that has no button for that 
   }
   const now = page(PAUSED, {});
   assert.equal(now.s.saved().alive, true);
-  now.s.apply(KEYS.alive, 'true'); now.s.apply(KEYS.alive, 'false');           // (from another page: nothing to hear)
+  now.s.apply('desktop.alive', 'true'); now.s.apply('desktop.alive', 'false');  // (from another page: nothing to hear)
   now.runtime.setOptions({ alive: false }); now.runtime.setOptions({ alive: true });
   now.runtime.setOptions({ size: 5 });
   await settle();
-  assert.deepEqual([now.told, now.sent, now.s.get(KEYS.alive)], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
-  assert.equal(createStore({ values: { [KEYS.alive]: 'true' }, send: async () => {}, frozen: true }).saved().alive, false);
+  assert.deepEqual([now.told, now.sent, now.s.get('desktop.alive')], [[{ alive: false }, { alive: true }, { size: 5 }], [[KEYS.size, '5']], 'false'], 'it is neither told nor written');
+  assert.equal(createStore({ values: { 'desktop.alive': 'true' }, send: async () => {}, frozen: true }).saved().alive, false);
 });
 
 test('until switched, a click opens the settings only for the companions of the first start', () => {

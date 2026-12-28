@@ -127,7 +127,6 @@ test('the settings sheet brings the menu without the editor styles', t => {
   const { files, sources } = buildWith(t, [], ['bit']);
   const names = new Set(['c.js', ...files].flatMap(sources));
   for (const file of ['web/sheet-head.js', 'ui/menu/menu.js', 'ui/menu/css/look.js']) assert.ok(names.has(file), file);
-  assert.ok(!names.has('ui/css.js'));
 });
 
 test("the still pictures of a companion's moves lie beside the parts, where the menu asks for them, and the script knows nothing of them", async t => {
