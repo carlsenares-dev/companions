@@ -292,7 +292,7 @@ export async function collect() {
 
   const { STRINGS } = await engine('ui/strings.js');
   const content = await engine('ui/content.js');
-  const { ACTIONS, hasSwitch } = await engine('engine/catalog.js');
+  const { ACTIONS } = await engine('engine/catalog.js');
   const { SKINS, skinsFor, lookFor } = await engine('engine/skins.js');
   const { OUTFITS } = await engine('engine/outfits.js');
   const { CHUTE_PATTERNS } = await engine('engine/props.js');
@@ -325,7 +325,7 @@ export async function collect() {
   for (const [key, label] of Object.entries(OUTFITS.head)) put(`hat.${key}`, label, 'shared');
   for (const [key, label] of Object.entries(OUTFITS.body)) put(`clothes.${key}`, label, 'shared');
   for (const [key, label] of Object.entries(CHUTE_PATTERNS)) put(`pattern.${key}`, label, 'shared');
-  for (const a of ACTIONS) if (hasSwitch(a.id)) put(`action.${a.id}`, a.label, 'shared');
+  for (const a of ACTIONS) put(`action.${a.id}`, a.label, 'shared');
   for (const [kind, styles] of Object.entries(STYLES)) {
     for (const [key, label] of Object.entries(styles)) put(`style.${kind}.${key}`, label, 'shared');
   }

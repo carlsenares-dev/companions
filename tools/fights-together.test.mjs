@@ -61,10 +61,7 @@ async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', 
   });
   if (kind === 'B') { designs[a] = asGod(own[a]); designs[friend] = asGod(own[friend]); }
   if (twoGods) designs[b] = asGod(own[b]);
-  if (reverse) {
-    designs[a] = { ...designs[a], fight: { ...designs[a].fight, with: {} } };
-    designs[friend] = withAttack(designs[friend], a);
-  }
+  if (reverse) designs[friend] = withAttack(designs[friend], a);
   else designs[a] = withAttack(designs[a], friend);
   let world;
   try {
@@ -96,8 +93,7 @@ async function match({ kind = 'A', stand = 'across', side = 1, ledge = 'floor', 
     D.f.get(B).hp = 3;
     D.endAt = world.now;
     const end = async () => {
-      // (One that is kept busy has no rest of its own.)
-      await world.until(() => D.result && world.runtime.inspect.cast.every(me => me.idle || (busy && me === F)), 25000);
+      await world.until(() => D.result && world.runtime.inspect.cast.every(me => me.idle), 25000);
       assert.deepEqual(world.errors.map(String), []);
       return D.result;
     };

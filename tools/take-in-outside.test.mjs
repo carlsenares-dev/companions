@@ -855,7 +855,7 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
         } else if (old && (choice === 2 || choice === 3)) {
           const question = await page.made.takeIn(text);
           const was = JSON.parse(old);
-          asked(question, kind === companion && was.format === companion ? 'replace' : 'both', kind, name, { kind: was.format, name: was[partOf[was.format]].name }, fileId);
+          asked(question, was.format === companion ? 'replace' : 'both', kind, name, { kind: was.format, name: was[partOf[was.format]].name }, fileId);
           assert.equal(writes.length, 0, 'a question cannot change the store');
           intents.push({ page, fileId, old, text, how: 'both', run: () => page.made.takeIn(text, { how: 'both' }) });
         } else {

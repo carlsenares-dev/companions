@@ -459,7 +459,7 @@ export default function helpers({
       await lastCounter(D, g);
       if (D.friendly && f.hp <= 0) {
         const by = clockNow() + 2600;
-        while (!loser.pose.sit && !f.ownLoss && clockNow() < by) await guard(D, g, 80);
+        while (!loser.pose.sit && clockNow() < by) await guard(D, g, 80);
         await guard(D, g, 160);
       }
     };
@@ -759,10 +759,7 @@ export default function helpers({
     if (!move || !D.live() || !isCurrent(gF)) return false;
     D.favor = { winner: g.me };
     D.help = { me: gF.me, g: gF, move, apart: [], room: Infinity };
-    const tint = gFoe.me.tint;
     const ended = await finishTogether(D, g.me, gFoe.me, true);
-    // A strip ends before helpedUp would clear the knockout tint.
-    if (ended && isCurrent(gFoe)) gFoe.me.tint = tint;
     D.result = ended && D.settled;
     return ended;
   }
@@ -795,5 +792,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)) };
 }

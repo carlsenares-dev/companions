@@ -23,7 +23,7 @@
 // that last one wait for the next beat (BEAT), so that the steps of several share their frames.
 //
 // With many on one screen there is nearly always one that moves fast. More than CROWD of them get
-// 60 frames a second only while one is in the person's hand.
+// 60 frames a second only for one in the person's hand, and as it falls out of it.
 //
 // On battery and with battery saver the rates are lower (RATES). Frames wait on a timer until
 // shortly before they are due and then take the next display frame (requestAnimationFrame), so
@@ -38,21 +38,6 @@ export const RATES = {
   battery: { fast: 30, active: 30, drift: 10, calm: 4, still: 2 },
   saver: { fast: 20, active: 20, drift: 5, calm: 3, still: 2 },
 };
-// Compare just the support in use. Typing can change many other lines.
-export function supportChanged(me, before, now) {
-  if (me.win) {
-    const w = now.occluders.find(o => o.id === me.win.id);
-    if (!w || w.l !== me.win.l || w.t !== me.win.t) return true;
-  }
-  const on = me.along || me.anchor?.base || me.anchor?.ledge?.base || me.anchor?.ledge;
-  if (!on) return false;
-  const surface = world => on.id === 'floor' ? world.floor : world.surfaces?.find(s => s.id === on.id);
-  const a = surface(before), b = surface(now);
-  return a !== b && (!a || !b || a.x1 !== b.x1 || a.x2 !== b.x2 || a.from !== b.from ||
-    a.y !== b.y || a.scale !== b.scale || a.room !== b.room || a.clearance !== b.clearance ||
-    a.at !== b.at || a.wallSide !== b.wallSide || a.pill?.t !== b.pill?.t);
-}
-
 export const LEVELS = ['still', 'calm', 'drift', 'active', 'fast'];
 // How many there are at a level in a power mode, never more than `cap`.
 export const rateOf = (mode, level, cap = Infinity, rates = RATES) => Math.max(1, Math.min(cap, (rates[mode] || rates.mains)[level]));
@@ -130,17 +115,14 @@ const slowly = (far, dt, s, turned = false) => (!(dt > 0) || far / dt / s > SLOW
 // frame, and `nextStep(me, time, quick)` when a companion's drawing next changes by itself after a time
 // (runtime/steps.js). Keeps what it saw last time, so call it once a frame, after the frame's actions
 // ran. `level.due()` is when the next frame must come at the latest (a blink ending, a step),
-// `level.ceiling()` limits even a boost from outside, and `level.reasons()` counts why frames
-// were faster than still since it was last asked (diagnostics).
+// `level.reasons()` counts why frames were faster than still since it was last asked (diagnostics).
 export function createMotion({ inspect, effects = () => null, weather = () => 'still', hidden = () => false, now = () => performance.now(), clock = now,
   driftMs = () => 1000 / RATES.mains.drift, drawnAt = clock, nextStep = () => Infinity }) {
   let last = { frame: null, seen: new Map(), things: new Map() }, before = last, dueAt = Infinity;   // what the last frame's actions left, and those of the one before
   const settles = { drift: { at: -Infinity }, active: { at: -Infinity } };   // when something last changed that asks for this level for a moment, and what
   const reasons = new Map();
-  let ceiling = 'fast';
   function level() {
-    const t = now(), at = clock(), frame = drawnAt(), next = new Map(), there = new Map();
-    ceiling = inspect.cast.length > CROWD ? 'active' : 'fast';
+    const t = now(), at = clock(), frame = drawnAt(), next = new Map(), there = new Map(), crowded = inspect.cast.length > CROWD;
     // (Asked again before the next frame, it still goes by the one before.)
     if (frame !== last.frame) before = last;
     const { seen, things } = before, dt = (frame - before.frame) / 1000;
@@ -158,19 +140,12 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     }
     for (const me of everyone) {
       const y = me.y - (me.jump || 0) + (me.bob || 0), sig = looks(me), was = seen.get(me), s = me.s || 1;
-      const is = { x: me.x, y, rot: me.rot || 0, sink: me.sink || 0, sig, pose: me.sleeping ? { ...me.pose } : {}, changedAt: was?.changedAt ?? -Infinity };
+      const dropped = !!me.held || (!!was?.dropped && !!me.moving);   // in the hand, or on its way down from there
+      const is = { x: me.x, y, rot: me.rot || 0, sink: me.sink || 0, sig, pose: me.sleeping ? { ...me.pose } : {}, dropped, changedAt: was?.changedAt ?? -Infinity };
       next.set(me, is);
-      if (me.held) { ceiling = 'fast'; raise('fast', 'held'); }
+      if (me.held) raise('fast', 'held');
       if (me.moving) raise('active', 'moving');
       if (animated(me)) raise('active', 'animated');
-      // A play advances after the drawing callbacks. Show the new picture at
-      // the next allowed frame, and wake for its end without rounding to a beat.
-      if (Number.isFinite(me.nextPicture)) {
-        is.nextPicture = me.nextPicture;
-        // Computing the same deadline from elapsed time can round either way.
-        const same = was && Math.abs(was.nextPicture - me.nextPicture) < 0.001;
-        dueAt = Math.min(dueAt, t + (same ? Math.max(0, me.nextPicture + PAST - at) : 0));
-      } else if (was?.nextPicture !== undefined) dueAt = Math.min(dueAt, t);
       // Eyes closed: open them when the blink ends.
       if (me.pose?.blink && Number.isFinite(me.nextBlink)) dueAt = Math.min(dueAt, t + Math.max(0, me.nextBlink + BLINK_MS + 1 - at));
       if (!was) { changed('active', 'arrived'); continue; }
@@ -182,7 +157,7 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
         if (sig !== was.sig) changed(max('drift', slowly(limbsTurned(was.pose, me.pose) * LIMB * s, dt, s)), 'pose');
       } else if (moved > 0) changed('active', 'moved');
       else if (sig !== was.sig) { changed(t - was.changedAt < ALONE_MS ? 'active' : 'drift', 'pose'); is.changedAt = t; }
-      if (dt > 0 && moved / dt / s > FAST_SPEED) raise('fast', 'fast');
+      if (dt > 0 && moved / dt / s > FAST_SPEED) raise(crowded && !dropped ? 'active' : 'fast', 'fast');
     }
     const night = everyone.length > 0 && everyone.every(me => me.sleeping);
     for (const p of inspect.props || []) {
@@ -206,7 +181,7 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     // (From the active rate on, the next frame comes soon enough for any step.)
     if (max(level, 'drift') === 'drift') dueAt = Math.min(dueAt, t + nextBeat(everyone, level, at) + PAST - at);
     if (why) reasons.set(why, (reasons.get(why) || 0) + 1);
-    return level === 'fast' ? ceiling : level;
+    return level;
   }
   // The beat for which the next step waits, of a drawing or of what drifts, on the runtime's clock.
   function nextBeat(everyone, level, at) {
@@ -220,7 +195,6 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     return level === 'drift' ? Math.min(beat, (Math.floor(at / driftMs()) + 1) * driftMs()) : beat;
   }
   level.due = () => dueAt;
-  level.ceiling = () => ceiling;
   level.reasons = () => { const out = Object.fromEntries(reasons); reasons.clear(); return out; };
   return level;
 }
@@ -228,13 +202,12 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
 // ---------- the frame clock ----------
 
 // The runtime's clock (requestFrame, cancelFrame). `level()` says what the next frame needs and
-// `due()` when it is due. Both boosts and deadlines respect `ceiling()`, the fastest level
-// allowed by the cast. `mode` is 'mains', 'battery' or 'saver'. `cap`
+// `due()` when it must come at the latest; `mode` is 'mains', 'battery' or 'saver'; `cap`
 // (frames a second) limits every level (the COMPANIONS_DEBUG_FPS switch). `boost(ms, level)`
 // keeps at least that level a while (the mouse grabbed a companion: fast; the cursor came close:
 // active); `wake()` decides again now (something changed between frames). `onError` hears about
 // a `level()` that failed (the frame then comes at the active rate).
-export function createPacer({ level, due: dueBy = () => Infinity, ceiling = level.ceiling ?? (() => 'fast'), mode = 'mains', cap = Infinity, rates = RATES,
+export function createPacer({ level, due: dueBy = () => Infinity, mode = 'mains', cap = Infinity, rates = RATES,
   onError = e => console.error(e),
   setTimer = (cb, ms) => setTimeout(cb, ms), clearTimer = id => clearTimeout(id),
   requestFrame = cb => requestAnimationFrame(cb), cancelFrame = id => cancelAnimationFrame(id),
@@ -256,22 +229,21 @@ export function createPacer({ level, due: dueBy = () => Infinity, ceiling = leve
     if (pending !== h) return;
     h.plan = null;
     // Whatever goes wrong deciding the level, frames go on (at the active rate).
-    let wanted = 'active', by = Infinity, fastest = 'active';
+    let wanted = 'active', by = Infinity;
     try {
       const asked = level();
       if (LEVELS.includes(asked)) wanted = asked;
-      fastest = ceiling();
       by = dueBy();
     } catch (e) { onError(e); }
     const t = now();
     for (const [name, until] of Object.entries(boosts)) if (t < until) wanted = max(wanted, name);
-    current = wanted === 'fast' ? fastest : wanted;
-    const interval = 1000 / fps(current);
+    current = wanted;
+    const interval = 1000 / fps(wanted);
     // A steady beat: the next frame is one interval after the last one was due, unless that is
     // already past (then from now), so the average rate stays right on any display. Something
     // that must show at a time of its own (a blink ending, a step) brings it forward, as far as the cap allows.
     h.due = due + interval < t - interval ? t : due + interval;
-    if (Number.isFinite(by)) h.due = Math.max(t, Math.min(h.due, Math.max(by, due + 1000 / fps(fastest))));
+    if (Number.isFinite(by)) h.due = Math.max(t, Math.min(h.due, Math.max(by, due + 1000 / cap)));
     clearTimer(h.timer); h.timer = null;
     const wait = h.due - t - LEAD;
     if (wait > 0) h.timer = setTimer(() => ask(h), wait);

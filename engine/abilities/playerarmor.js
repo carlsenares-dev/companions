@@ -50,10 +50,10 @@ export function ownSet(design) {
 const lost = new WeakMap();
 const lostBy = me => { if (!lost.has(me)) lost.set(me, { gone: [], hits: 0, next: 0, won: undefined }); return lost.get(me); };
 function duelling(me, set, now) {
-  const q = lostBy(me), duel = duelOn(), f = duel?.f.get(me), as = LIVES[set.id].as(me, now);
-  if (q.set !== set) Object.assign(q, { set, gone: [], hits: 0, duel: null, won: undefined });   // (other armor chosen meanwhile: it has pieces of its own to lose)
+  const q = lostBy(me), f = duelOn()?.f.get(me), as = LIVES[set.id].as(me, now);
+  if (q.set !== set) Object.assign(q, { set, gone: [], hits: 0 });   // (other armor chosen meanwhile: it has pieces of its own to lose)
   if (f) {
-    q.duel = duel;
+    q.won = f.hp > 0;
     const n = set.pieces.length, hits = f.max - f.hp;
     if (hits !== q.hits) {
       // From the top down, so many a hit that the last one takes the last of them.
@@ -62,27 +62,15 @@ function duelling(me, set, now) {
       q.hits = hits;
     }
     q.next = now + 1100;
-  } else if (q.duel || q.won !== undefined) {
-    if (q.duel) {
-      q.won = q.duel.result?.winner === me;
-      q.duel = null;
-    }
+  } else if (q.won !== undefined) {
     q.hits = 0;
-    if (me.over && !me.over.stays && q.gone.length === set.pieces.length) { me.over = null; q.gone = []; q.won = undefined; return; }
+    if (me.over && q.gone.length === set.pieces.length) { me.over = null; q.gone = []; return; }
     if (now < q.next || me.alpha < 1) return;
     q.next = now + 280;
     const id = q.gone.pop(), at = id && placeOf(pieceOf(set, id), 0, as.show);
     if (id && isOn(me, set, id)) fx.star(me.x + at.x * me.s, me.y - me.jump + at.y * me.s, 420);
-    if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; if (me.over) me.over.stays = false; }
+    if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; }
   }
-}
-// Off with what it put on for one duel (playersuit.js), and nothing stays behind of what it lost in that: the pieces it still had fall off it
-// (seen: false: it is gone already).
-export function dropSuit(me, seen = true) {
-  const set = setOf(me.over.key);
-  if (seen) for (const { id } of set.pieces) if (isOn(me, set, id)) comesOff(me, set, id, LIVES[set.id].as(me, clockNow()));
-  me.over = null;
-  lost.delete(me);
 }
 function isOn(me, set, id) {
   if (lostBy(me).gone.includes(id) || (me.outfit.head !== 'none' && set.hatOn === undefined && pieceOf(set, id).head)) return false;
@@ -107,7 +95,7 @@ for (const set of SETS) bringClothes(set.id, {
 });
 
 // Room above for all of it, where it stands. Never on a line of text.
-export function roomFor(me, set) {
+function roomFor(me, set) {
   const base = me.anchor && baseOf(me.anchor), q = base?.geom(), tall = (TALL + 2 + set.high) * me.s;
   return !!q && base.kind !== 'text' && !q.at && (q.room == null || q.room >= tall) && me.y >= tall;
 }
@@ -116,11 +104,8 @@ export function roomFor(me, set) {
 export async function dress(g, set = ownSet(g.me.design)) {
   const me = g.me;
   await putOn(g, set, { life: LIVES[set.id] });
-  const suit = worn(me);
-  // It can be taken away during the pose. Keep the usual random draw at the end of a full pose.
-  suit.until = clockNow() + WEARS[1];
   await LIVES[set.id].pose(g);
-  suit.until = clockNow() + rand(...WEARS);
+  worn(me).until = clockNow() + rand(...WEARS);
 }
 export const undress = (g, set = wornBy(g.me)) => shakeOff(g, set, LIVES[set.id]);
 

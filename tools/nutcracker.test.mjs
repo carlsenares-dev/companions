@@ -60,6 +60,25 @@ test('a wave touches the brim three times, then both arms can stand clear of the
   } finally { stage.done(); }
 });
 
+test('the scarf hangs from the coat on both profiles', () => {
+  const stage = makeStage({ s: 3 }), me = stage.add(soldier, 'floor', 80);
+  try {
+    me.outfit.body = 'scarf';
+    for (const dir of [-1, 1]) {
+      turnTo(me, dir);
+      const { px, ar, bottom } = rigOf(me, stage.now());
+      const scarf = px.filter(([, , color]) => color === '#D8343F' || color === '#F4F1EA');
+      const ends = scarf.filter(([, y]) => y === bottom);
+      assert.equal(ends.length, 1);
+      const [[end]] = ends;
+      for (let r = ar; r <= bottom; r++) {
+        assert.ok(scarf.some(([x, y]) => x === end && y === r), 'continuous from the collar');
+        assert.ok(px.some(([x, y, tag]) => x === end && y === r && ['@R', '@G', '@K'].includes(tag)), 'on the coat');
+      }
+    }
+  } finally { stage.done(); }
+});
+
 const scenes = {
   mouseking: g => ability('mouseking').idle(g),
   walnut: g => ability('walnut').idle(g),

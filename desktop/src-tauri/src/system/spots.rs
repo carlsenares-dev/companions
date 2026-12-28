@@ -10,14 +10,14 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::{AppWindow, Hold, On, Rect, Snapshot, Spot, SpotKind};
 
 // ---------- what the app tells the finder ----------
 
 /// How often spots are looked for: not at all while nobody is on screen, the session is locked
-/// or asleep, the display is off or everyone is hidden (Hide everyone); slower on battery and with energy
+/// or asleep, the display is off or the tray's Pause is on; slower on battery and with energy
 /// saver (as the pages pace their frames, `app/pacing.js`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,12 +79,7 @@ pub struct SpotRules {
     /// Clear lines inside apps where a companion covers something (`Spot::by_hand`): a person may
     /// put one there, nobody goes there on its own.
     pub by_hand: bool,
-    /// Apps' windows at all, from the outside as well: for every program but those in `off_windows`. Nobody goes inside one
-    /// whose outside is switched off. (`window_on`; what follows it is `Snapshot::barred`.)
-    pub windows: bool,
-    /// Programs (as `off_apps`) whose windows nobody may use, sorted.
-    off_windows: Vec<String>,
-    /// Programs (`Spot::app` as `app_key` gives it) whose windows are left alone inside, sorted.
+    /// Programs (`Spot::app` as `app_key` gives it) whose windows are left alone, sorted.
     off_apps: Vec<String>,
     /// Programs whose web pages the user switched on, and off (`page_on`), sorted. For any other
     /// its engine decides (`Engine::pages_on`).
@@ -94,25 +89,13 @@ pub struct SpotRules {
 
 impl Default for SpotRules {
     fn default() -> Self {
-        SpotRules {
-            icons: true, taskbar: true, apps: true, by_hand: true, windows: true,
-            off_windows: Vec::new(), off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new(),
-        }
+        SpotRules { icons: true, taskbar: true, apps: true, by_hand: true, off_apps: Vec::new(), pages: Vec::new(), pages_off: Vec::new() }
     }
 }
 
 /// How programs are compared: `Spot::app` without case (and without stray spaces).
 pub fn app_key(app: &str) -> String {
     app.trim().to_lowercase()
-}
-
-/// The most letters of a program's name for people. It is the program that says it, and it goes with each of its places and into
-/// the saved list of apps, so it can't be of any length.
-const NAME_LETTERS: usize = 120;
-
-/// A program's name for people as it is kept: cut short when it is longer than any real one. For where a program is read.
-pub fn short_name(name: &str) -> String {
-    name.chars().take(NAME_LETTERS).collect()
 }
 
 /// Program keys, sorted and without doubles or empty ones.
@@ -134,18 +117,6 @@ impl SpotRules {
         self
     }
 
-    /// The same rules with apps' windows switched on or off, all of them.
-    pub fn with_windows(mut self, on: bool) -> SpotRules {
-        self.windows = on;
-        self
-    }
-
-    /// The same rules with these programs' windows switched off.
-    pub fn with_windows_off<S: AsRef<str>>(mut self, apps: impl IntoIterator<Item = S>) -> SpotRules {
-        self.off_windows = keys(apps);
-        self
-    }
-
     /// The same rules with these programs' pages switched on.
     pub fn with_pages<S: AsRef<str>>(mut self, pages: impl IntoIterator<Item = S>) -> SpotRules {
         self.pages = keys(pages);
@@ -158,28 +129,12 @@ impl SpotRules {
         self
     }
 
-    /// Whether companions may use this program's windows at all: stand on them, hang from them, climb them. A program that
-    /// isn't known (`None`, or without a name) may be one that is switched off, so while any is, it counts as one.
-    pub fn window_on(&self, app: Option<&str>) -> bool {
-        self.windows && (self.off_windows.is_empty() || app.is_some_and(|a| !a.trim().is_empty() && !self.is_window_off(a)))
-    }
-
-    /// Whether this program's windows are switched off on their own (whatever "Windows" says).
-    pub fn is_window_off(&self, app: &str) -> bool {
-        !self.off_windows.is_empty() && self.off_windows.binary_search(&app_key(app)).is_ok()
-    }
-
-    /// Whether companions may go inside any window.
-    pub fn inside(&self) -> bool {
-        self.windows && self.apps
-    }
-
     /// Whether companions may go inside this program's windows.
     pub fn app_on(&self, app: &str) -> bool {
-        self.apps && self.window_on(Some(app)) && !self.is_off(app)
+        self.apps && !self.is_off(app)
     }
 
-    /// Whether the inside of this program's windows is switched off on its own (whatever "inside apps" says).
+    /// Whether this program is switched off on its own (whatever "inside apps" says).
     pub fn is_off(&self, app: &str) -> bool {
         !self.off_apps.is_empty() && self.off_apps.binary_search(&app_key(app)).is_ok()
     }
@@ -205,10 +160,9 @@ impl SpotRules {
         }
     }
 
-    /// Whether any program is switched off on its own, its windows or only their inside (then the finder asks for each window's
-    /// program before it looks into it).
+    /// Whether any program is switched off on its own (then each window's program is asked).
     pub fn some_apps_off(&self) -> bool {
-        !self.off_apps.is_empty() || !self.off_windows.is_empty()
+        !self.off_apps.is_empty()
     }
 
     /// Whether a spot may be kept: desktop icons and the taskbar by their own switches (even
@@ -221,9 +175,9 @@ impl SpotRules {
         }
     }
 
-    /// Everything the finder looks for is switched off: nothing is looked at.
+    /// Everything is switched off: nothing is looked at.
     pub fn nowhere(&self) -> bool {
-        !self.icons && !self.taskbar && !self.inside()
+        !self.icons && !self.taskbar && !self.apps
     }
 }
 
@@ -235,20 +189,8 @@ pub struct AppsControl(Arc<Control>);
 #[derive(Default)]
 struct Control {
     state: Mutex<Wanted>,
-    refresh: std::sync::atomic::AtomicBool,
     /// The finder's wake-up, while it runs.
     waker: Mutex<Option<Box<dyn Fn() + Send>>>,
-    /// The window watcher's, while it runs: for changed rules alone.
-    watcher: Mutex<Option<Box<dyn Fn() + Send>>>,
-}
-
-/// While it lives, changed rules wake whoever asked for that (`AppsControl::on_rules`).
-pub struct Follower(AppsControl);
-
-impl Drop for Follower {
-    fn drop(&mut self) {
-        *self.0 .0.watcher.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
 }
 
 #[derive(Debug)]
@@ -274,20 +216,6 @@ impl std::fmt::Debug for AppsControl {
 }
 
 impl AppsControl {
-    /// Ask the window watcher to publish its next complete look even on an unchanged desktop.
-    pub fn refresh(&self) {
-        self.0.refresh.store(true, std::sync::atomic::Ordering::SeqCst);
-    }
-
-    pub fn pending(&self) -> bool {
-        self.0.refresh.load(std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// Taken before reading the desktop. A request during that read belongs to the next pass.
-    pub fn take_refresh(&self) -> bool {
-        self.0.refresh.swap(false, std::sync::atomic::Ordering::SeqCst)
-    }
-
     fn state(&self) -> std::sync::MutexGuard<'_, Wanted> {
         self.0.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -298,12 +226,11 @@ impl AppsControl {
         }
     }
 
-    /// Wake on a change, including when the finder is waiting out a pause.
+    /// Sets the pace; true when it changed.
     pub fn set_pace(&self, pace: AppsPace) -> bool {
-        let changed = std::mem::replace(&mut self.state().pace, pace) != pace;
-        if changed {
-            self.wake();
-        }
+        let mut c = self.state();
+        let changed = c.pace != pace;
+        c.pace = pace;
         changed
     }
 
@@ -341,7 +268,7 @@ impl AppsControl {
         self.state().bodies.iter().any(|b| b.intersect(place).is_some())
     }
 
-    /// Sets the rules and wakes the finder and the window watcher, so both follow at once; true when they changed.
+    /// Sets the rules and wakes the finder, so it follows at once; true when they changed.
     pub fn set_rules(&self, rules: SpotRules) -> bool {
         let changed = {
             let mut c = self.state();
@@ -351,19 +278,8 @@ impl AppsControl {
         };
         if changed {
             self.wake();
-            if let Some(wake) = self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-                wake();
-            }
         }
         changed
-    }
-
-    /// The window watcher's thread: how to wake it when the rules change, for what no finder has a part in (a window's own
-    /// edges), also where nothing on the desktop moves.
-    #[must_use]
-    pub fn on_rules(&self, wake: impl Fn() + Send + 'static) -> Follower {
-        *self.0.watcher.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(wake));
-        Follower(self.clone())
     }
 
     pub fn rules(&self) -> SpotRules {
@@ -405,9 +321,8 @@ pub const MAX_DESKTOP_ICONS: usize = 200;
 /// icons in order, a taskbar's icons spread along it). An edge in a window that is one too many
 /// stays as a place by hand, and of those the first so many are kept. What nobody is sure of is
 /// counted as what it is otherwise, and one that is gone but for whoever is on it isn't counted
-/// (`Hold`). `bodies`: where companions are. Which lines are kept is another choice whenever there are more of them, as while a long
-/// text is read bit by bit: one that isn't any more stays for whoever is on it. Keeps the given order otherwise.
-pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<Spot> {
+/// (`Hold`). Keeps the given order otherwise.
+pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules) -> Vec<Spot> {
     let mut groups: HashMap<(On, u8), Vec<usize>> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
         if rules.keeps(s) && !s.by_hand && s.hold != Hold::Leaving {
@@ -427,15 +342,7 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
         };
         if members.len() > cap {
             members = match kind {
-                SpotKind::Line => {
-                    let lines = spread(&members, cap);
-                    for i in members.into_iter().filter(|i| !lines.contains(i)) {
-                        if bodies.iter().any(|b| is_near(&spots[i], b)) {
-                            spots[i].hold = Hold::Leaving;
-                        }
-                    }
-                    lines
-                }
+                SpotKind::Line => spread(&members, cap),
                 _ if on == On::Desktop => members[..cap].to_vec(),
                 // A taskbar's icons (the Dock's): spread along it.
                 SpotKind::Edge if matches!(on, On::Taskbar(_)) => spread(&members, cap),
@@ -470,13 +377,6 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
     spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
 }
 
-/// Whether somebody there may be on this line. While its window is dragged the line is a few pictures ahead of them, so that is more
-/// than touching it.
-fn is_near(line: &Spot, body: &Rect) -> bool {
-    let by = 2 * body.height();
-    body.left - by < line.x2 && body.right + by > line.x1 && body.top - by < line.y && body.bottom + by >= line.y
-}
-
 fn kind_key(kind: SpotKind) -> u8 {
     match kind {
         SpotKind::Edge => 0,
@@ -498,127 +398,43 @@ fn spread<T: Copy>(items: &[T], n: usize) -> Vec<T> {
 /// it that show the most (windows left out still cover the ones behind them).
 /// Our own settings window is among a snapshot's windows but is never looked into: its top is its
 /// only place, and it isn't an app in the list of where companions go.
-#[cfg(test)]
 pub fn order(snapshot: &Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool) -> Vec<&AppWindow> {
-    let (front, windows) = ranked(snapshot, allowed);
-    windows.into_iter().take(front.saturating_add(back)).map(|(w, _)| w).collect()
-}
-
-/// Count of foreground windows followed by the list with each background window's visible area.
-fn ranked(snapshot: &Snapshot, allowed: impl Fn(&AppWindow) -> bool) -> (usize, Vec<(&AppWindow, i64)>) {
     let own = std::process::id();
-    let mut windows = Vec::new();
-    let mut front = 0;
-    for w in snapshot.windows.iter().filter(|w| w.pid != own && allowed(w)) {
-        if Some(w.id) == snapshot.foreground {
-            windows.insert(front, (w, 0));
-            front += 1;
-        } else {
-            let area = on_screens(w, snapshot);
-            if area > 0 {
-                windows.push((w, area));
-            }
-        }
-    }
-    windows[front..].sort_by(|a, b| b.1.cmp(&a.1));
-    (front, windows)
-}
-
-fn on_screens(w: &AppWindow, snapshot: &Snapshot) -> i64 {
-    if snapshot.monitors.is_empty() {
-        return shown_area(w, &snapshot.windows);
-    }
-    snapshot.monitors.iter().filter_map(|m| w.bounds.intersect(&m.bounds))
-        .map(|bounds| sample(bounds, w, &snapshot.windows)).sum()
-}
-
-/// Keep one background slot for the least recently read visible window.
-/// Hold it for a controls interval so rotation doesn't start a walk every pass.
-#[derive(Default)]
-pub struct Background {
-    held: Option<(u64, Instant)>,
-    // An unreachable window gets its turn too, even if it never records a read.
-    turns: HashMap<u64, Instant>,
-}
-
-impl Background {
-    pub fn retain(&mut self, alive: &std::collections::HashSet<u64>) {
-        self.turns.retain(|id, _| alive.contains(id));
-    }
-
-    pub fn rotating(&self, id: u64) -> bool {
-        self.held.is_some_and(|(w, _)| w == id)
-    }
-
-    pub fn select<'a>(&mut self, snapshot: &'a Snapshot, back: usize, allowed: impl Fn(&AppWindow) -> bool,
-        looked: impl Fn(u64) -> Option<Instant>, now: Instant, every: Duration) -> Vec<(&'a AppWindow, i64)> {
-        let (front, mut all) = ranked(snapshot, allowed);
-        let n = front.saturating_add(back);
-        if back > 0 && all.len() > n {
-            let tail = &mut all[n - 1..];
-            let held = self.held.filter(|(_, t)| now.duration_since(*t) < every)
-                .and_then(|(id, _)| tail.iter().position(|(w, _)| w.id == id));
-            let k = held.unwrap_or_else(|| {
-                let k = (0..tail.len()).min_by_key(|&i| {
-                    let id = tail[i].0.id;
-                    looked(id).max(self.turns.get(&id).copied())
-                }).unwrap();
-                self.held = Some((tail[k].0.id, now));
-                self.turns.insert(tail[k].0.id, now);
-                k
-            });
-            tail.swap(0, k);
-            all.truncate(n);
-        } else {
-            self.held = None;
-            self.turns.clear();
-        }
-        all
-    }
-}
-
-/// An old read cannot invite new landings. Rotating away from a window
-/// alone does not dislodge someone still standing on its line. (`checked` None: it is to be looked at anew,
-/// and what it has stays until then.)
-pub fn expire(places: &mut Vec<Spot>, checked: Option<Instant>, now: Instant, every: Duration, control: &AppsControl) {
-    if !places.is_empty() && checked.is_some_and(|t| now.duration_since(t) > every * 2) {
-        let state = control.state();
-        places.retain_mut(|s| {
-            s.hold = Hold::Leaving;
-            super::covered::sat_on(s, &state.bodies).next().is_some()
-        });
-    }
+    let allowed = |w: &AppWindow| w.pid != own && allowed(w);
+    let mut out: Vec<&AppWindow> = snapshot.windows.iter().filter(|w| Some(w.id) == snapshot.foreground && allowed(w)).collect();
+    let mut rest: Vec<(&AppWindow, i64)> = snapshot
+        .windows
+        .iter()
+        .filter(|w| Some(w.id) != snapshot.foreground && allowed(w))
+        .map(|w| (w, shown_area(w, &snapshot.windows)))
+        .filter(|(_, a)| *a > 0)
+        .collect();
+    rest.sort_by(|a, b| b.1.cmp(&a.1));
+    out.extend(rest.into_iter().take(back).map(|(w, _)| w));
+    out
 }
 
 /// Whether about a third of a window shows, or more: on the Mac the edges in windows behind the one in
 /// front are looked for only then.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn shows_a_third(w: &AppWindow, area: i64) -> bool {
-    area * 3 >= w.bounds.width() as i64 * w.bounds.height() as i64
+pub fn shows_a_third(w: &AppWindow, windows: &[AppWindow]) -> bool {
+    shown_area(w, windows) * 3 >= w.bounds.width() as i64 * w.bounds.height() as i64
 }
 
 /// Roughly how much of a window shows (a grid of points not under a window in front).
 fn shown_area(w: &AppWindow, windows: &[AppWindow]) -> i64 {
-    sample(w.bounds, w, windows)
-}
-
-fn sample(bounds: Rect, w: &AppWindow, windows: &[AppWindow]) -> i64 {
-    let front: Vec<&Rect> = windows.iter().filter(|o| o.z > w.z && o.bounds.intersect(&bounds).is_some()).map(|o| &o.bounds).collect();
-    let area = bounds.width() as i64 * bounds.height() as i64;
-    if front.is_empty() {
-        return area;
-    }
+    let front: Vec<&Rect> = windows.iter().filter(|o| o.z > w.z).map(|o| &o.bounds).collect();
     let mut shown = 0;
     for i in 0..8 {
         for j in 0..8 {
-            let x = bounds.left + (bounds.width() * (2 * i + 1)) / 16;
-            let y = bounds.top + (bounds.height() * (2 * j + 1)) / 16;
+            let x = w.bounds.left + (w.bounds.width() * (2 * i + 1)) / 16;
+            let y = w.bounds.top + (w.bounds.height() * (2 * j + 1)) / 16;
             if !front.iter().any(|r| x >= r.left && x < r.right && y >= r.top && y < r.bottom) {
                 shown += 1;
             }
         }
     }
-    shown * area / 64
+    shown * (w.bounds.width() as i64 * w.bounds.height() as i64) / 64
 }
 
 // ---------- how often ----------
@@ -891,10 +707,7 @@ fn without(pieces: &[(f64, f64)], l: f64, r: f64) -> Vec<(f64, f64)> {
 pub fn merge_lines(rects: &[Rect], doc: &Rect) -> Vec<Rect> {
     let mut lines: Vec<Rect> = Vec::new();
     for q in rects {
-        let Some(visible) = q.intersect(doc) else { continue };
-        // Keep the full line height, even for an obstruction at the
-        // document boundary. Clipping cannot create a new baseline.
-        let q = Rect { top: q.top, bottom: q.bottom, ..visible };
+        let Some(q) = q.intersect(doc) else { continue };
         let mid = (q.top + q.bottom) / 2;
         let overlaps = |l: &Rect| (mid >= l.top && mid <= l.bottom) || ((l.top + l.bottom) / 2 >= q.top && (l.top + l.bottom) / 2 <= q.bottom);
         match lines.iter_mut().find(|l| overlaps(l)) {
@@ -915,66 +728,51 @@ pub fn scrolled(old: &[Rect], new: &[Rect]) -> bool {
     same * 2 < new.len().min(old.len())
 }
 
-/// Whether (nearly) every line reaches the same two sides: a terminal reports its rows whole,
+/// Whether (nearly) every line reaches the same right side: a terminal reports its rows whole,
 /// spaces included, so where the text ends can't be told from rectangles.
 pub fn full_rows(lines: &[Rect], doc: &Rect) -> bool {
     if lines.len() < 3 {
         return false;
     }
-    let left = lines.iter().map(|l| l.left).min().unwrap_or(doc.left);
     let right = lines.iter().map(|l| l.right).max().unwrap_or(doc.right);
     let near = (doc.width() / 40).max(4);
-    if left > doc.left + near || right < doc.right - near {
-        return false;
-    }
-    lines.iter().filter(|l| l.left <= left + near && l.right >= right - near).count() * 5 >= lines.len() * 4
+    lines.iter().filter(|l| l.right >= right - near).count() * 5 >= lines.len() * 4
 }
 
-/// Seats beside the ends of lines, where a companion's body covers no other line and its
+/// Seats right after the end of lines, where a companion's body covers no other line and its
 /// head stays inside the document. `s`: desktop units per pixel of a companion at its default
 /// size (the size there follows the line's height). Ids: `d<doc>g<generation>l<line>`.
 pub fn line_seats(lines: &[Rect], doc: &Rect, s: f64, doc_index: usize, generation: u32, app: (&str, &str)) -> Vec<Spot> {
     let unit = s / super::DEFAULT_SIZE;
     let mut out = Vec::new();
-    for (i, &q) in lines.iter().enumerate() {
-        if q.top < doc.top || q.bottom > doc.bottom {
-            continue;
-        }
+    for (i, q) in lines.iter().enumerate() {
         let h = q.height() as f64;
         let ls = (h / LINE_PER_SCALE).round().clamp(2.0, 8.0) * unit;
-        // The aligned end is nearer the document margin. Leave the seat at the other end.
-        let at_left = q.left - doc.left > doc.right - q.right;
-        let along = |r: Rect| {
-            if at_left { Rect::new(-r.right, r.top, -r.left, r.bottom) } else { r }
-        };
-        let clip = along(*doc);
-        let end = along(q).right + (3.0 * unit).round() as i32;
-        let x2 = (end + (SEAT * ls).floor() as i32).min(clip.right - 2);
+        let end = q.right + (3.0 * unit).round() as i32;
+        let x2 = (end as f64 + SEAT * ls).min(doc.right as f64 - 2.0) as i32;
         let y = (q.bottom as f64 - h * 0.24).round() as i32;
         if ((x2 - end) as f64) < MIN_SPAN * ls {
             continue;
         }
-        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| along(*r)).collect();
-        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, &clip) else { continue };
+        let others: Vec<Rect> = lines.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, r)| *r).collect();
+        let Some((a, b, room)) = free(end, x2, y, ls, LEGS, ROOM_CAP * ls, &others, doc) else { continue };
         if a > end + 1 {
-            continue; // something beside the line's end
+            continue; // something right after the line's end
         }
         let room = room.min(y - doc.top);
         if (room as f64) < MIN_BODY * ls {
             continue;
         }
-        let (x1, x2) = if at_left { (-b, -a) } else { (a, b) };
         out.push(Spot {
             id: format!("d{doc_index}g{generation}l{i}"),
             on: On::Desktop, // the finder sets what it is on
             kind: SpotKind::Line,
-            x1,
-            x2,
+            x1: a,
+            x2: b,
             y,
             room: Some(room),
             bar: None,
             line: Some(q.height()),
-            at_left,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -1045,8 +843,6 @@ pub enum Role {
 pub struct Part {
     pub role: Role,
     pub rect: Rect,
-    /// The visible top and bottom respectively are cuts through the element.
-    pub clipped: [bool; 2],
     /// Its parent's index.
     pub parent: Option<usize>,
     /// Not on screen (scrolled or folded away).
@@ -1113,8 +909,7 @@ pub fn window_spots(parts: &[Part], window: &Rect, m: Measure, app: (&str, &str)
     let mut spots = if find.fields { field_spots(&tree, window, m, app) } else { Vec::new() };
     if find.edges {
         let fields = spots.len();
-        let (edges, _) = edge_spots(&tree, window, m, app);
-        for e in edges {
+        for e in edge_spots(&tree, window, m, app) {
             if !spots[..fields].iter().any(|f| same_line(f, &e)) {
                 spots.push(e);
             }
@@ -1445,7 +1240,7 @@ fn field_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec
     let cuts: Vec<usize> = (0..parts.len()).filter(|&k| tree.covers(k) && parts[k].seen()).collect();
     let mut spots = Vec::new();
     for (i, e) in parts.iter().enumerate() {
-        if !is_field(e, m) || e.hidden || e.clipped[0] || e.password || e.rect.width() < m.px(100.0) {
+        if !is_field(e, m) || e.hidden || e.password || e.rect.width() < m.px(100.0) {
             continue;
         }
         // A field drawn inside a box of its own (a browser's address bar): the box's top.
@@ -1569,7 +1364,7 @@ fn visible_box(parts: &[Part], i: usize, m: Measure) -> Rect {
     let (above, below) = (e.rect.top - p.rect.top, p.rect.bottom - e.rect.bottom);
     let beside = (e.rect.left - p.rect.left).min(p.rect.right - e.rect.right);
     let around = above.min(below) > 0 && (beside > 0 || above.max(below) <= m.px(4.0));
-    if container && wraps && (around || !e.page) && !p.clipped[0] {
+    if container && wraps && (around || !e.page) {
         return p.rect;
     }
     // Buttons and icons beside it in its row, no taller than it: a box around them all only
@@ -1578,7 +1373,7 @@ fn visible_box(parts: &[Part], i: usize, m: Measure) -> Rect {
     let row: Vec<Rect> = parts
         .iter()
         .enumerate()
-        .filter(|(k, q)| *k != i && q.shown() && !q.clipped[0] && q.parent == Some(holder) && matches!(q.role, Role::Button | Role::Image))
+        .filter(|(k, q)| *k != i && q.shown() && q.parent == Some(holder) && matches!(q.role, Role::Button | Role::Image))
         .map(|(_, q)| q.rect)
         .filter(|q| (r.top..=r.bottom).contains(&((q.top + q.bottom) / 2)) && q.height() <= r.height() * 3 / 2)
         .collect();
@@ -1660,44 +1455,18 @@ const ITEMS_PER_LIST: usize = 2;
 /// pixels.
 const LONG: f64 = 80.0;
 
-// All these rectangles already cross the same strip above the edge. For
-// each parent, overlapping vertical intervals bridge every gap between
-// their horizontal projections. One cut per connected row suffices.
-fn rows(near: &mut [(Option<usize>, Rect)], cuts: &mut Vec<Rect>) {
-    near.sort_unstable_by_key(|(p, r)| (*p, r.top));
-    let mut previous = None;
-    for &(p, r) in near.iter() {
-        if previous == Some(p) {
-            let last = cuts.last_mut().unwrap();
-            if r.top < last.bottom {
-                *last = around(last, &r);
-                continue;
-            }
-        }
-        previous = Some(p);
-        cuts.push(r);
-    }
-}
-
-const EDGE_VISITS: usize = 1_000_000;
-
 /// Every other free top edge in a window: any picture, page, button, box, bar or row whose top
 /// is a line long enough for a companion (`MIN_SPAN`), where a companion standing on it covers
 /// nothing (`free`: no content, no other box, not the title bar) and has room above. One general
 /// rule by kind, size and position, never per app. Stand only where legs over the edge would
 /// cover what is right under it. A few per window: `choose` keeps the heaviest.
-/// Returns the spots and the number of parts scanned for obstructions.
-fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec<Spot>, usize) {
+fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> Vec<Spot> {
     let parts = tree.parts;
     let s = m.s();
     // Each with the list it is a row of.
     let mut found: Vec<(Option<usize>, Spot)> = Vec::new();
-    let mut visits = 0;
     for (i, e) in parts.iter().enumerate() {
         let Some(top) = tree.top(i) else { continue };
-        if e.clipped[0] || (e.clipped[1] && matches!(e.role, Role::Track | Role::Line)) {
-            continue;
-        }
         let y = e.line(m);
         let r = Rect { top: y, ..e.rect };
         if !e.shown() || y <= window.top || y >= window.bottom || (top != Top::Track && e.role != Role::Line && r.height() < m.px(16.0)) || (r.width() as f64) < MIN_SPAN * s {
@@ -1733,10 +1502,6 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
         // Things to keep free right above it (where its body would be), with what holds them.
         let low = y - (MIN_BODY * s).ceil() as i32;
         let mut near: Vec<(Option<usize>, Rect)> = Vec::new();
-        if visits + parts.len() > EDGE_VISITS {
-            break;
-        }
-        visits += parts.len();
         for (k, q) in parts.iter().enumerate() {
             let q_rect = q.rect;
             if k == i || !q.seen() || q_rect.top >= y || q_rect.right <= r.left || q_rect.left >= r.right || q_rect.contains(&r) || tree.related(i, k) {
@@ -1744,9 +1509,6 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
             }
             if tree.covers(k) && q_rect.bottom > low {
                 near.push((parent(parts, k), q_rect));
-                if !tree.holds[k] || !matches!(q.role, Role::Container | Role::Bar) {
-                    continue;
-                }
             }
             // (A page's box that isn't drawn is none.)
             if q.page && !tree.covers(k) && tree.drawn[k].is_none() {
@@ -1766,7 +1528,14 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
         // Two of them side by side in one holder (a label and its control) are a row of the layout:
         // what lies between them belongs to that row (often a box the app draws without reporting
         // it), so it is kept free too.
-        rows(&mut near, &mut cuts);
+        for (n, (pa, ra)) in near.iter().enumerate() {
+            for (pb, rb) in &near[n + 1..] {
+                let (left, right) = if ra.left <= rb.left { (ra, rb) } else { (rb, ra) };
+                if pa == pb && left.right < right.left && ra.top < rb.bottom && rb.top < ra.bottom {
+                    cuts.push(Rect::new(left.right, ra.top.max(rb.top), right.left, ra.bottom.min(rb.bottom)));
+                }
+            }
+        }
         let inset = inset(e, m);
         cuts.extend(over(&e.covered.top, y));
         let Some((a, b, room)) = free(r.left + inset, r.right - inset, y, s, 0.0, m.cap(), &cuts, window) else { continue };
@@ -1801,7 +1570,7 @@ fn edge_spots(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str)) -> (Vec
             out.push(e);
         }
     }
-    (out, visits)
+    out
 }
 
 /// What a place's length does to its weight: 0.75 for a short one up to 1.25 from `LONG` on.
@@ -1882,10 +1651,10 @@ fn by_hand(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), find: Find
             }
         };
         // What a page draws has a bottom too: a person sees that line as well as the top one.
-        if e.page && !e.clipped[1] && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
+        if e.page && !matches!(e.role, Role::Track | Role::Line | Role::Document) {
             line(foot_id(e), rect.bottom, &e.covered.bottom, if only_bottom { weight } else { weight * BOTTOM });
         }
-        if !only_bottom && !e.clipped[0] && !(e.clipped[1] && matches!(e.role, Role::Track | Role::Line)) {
+        if !only_bottom {
             line(id, rect.top, &e.covered.top, weight);
         }
     }
@@ -1938,12 +1707,8 @@ fn guesses(tree: &Tree, window: &Rect, m: Measure, app: (&str, &str), mut taken:
         }
         let (from, to) = ((e.rect.left + inset).max(window.left), (e.rect.right - inset).min(window.right));
         let weight = kind * by_length(to - from, m.s());
-        if !e.clipped[0] {
-            lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
-        }
-        if !e.clipped[1] {
-            lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
-        }
+        lines.push((weight, near_id(e, Side::Top), from, to, e.rect.top, &e.covered.top));
+        lines.push((weight, near_id(e, Side::Bottom), from, to, e.rect.bottom, &e.covered.bottom));
     }
     lines.sort_by(|p, q| q.0.total_cmp(&p.0));
     let mut out = Vec::new();
@@ -1981,7 +1746,6 @@ fn edge(id: String, x1: i32, x2: i32, y: i32, room: i32, stand_only: bool, weigh
         room: Some(room),
         bar: None,
         line: None,
-        at_left: false,
         stand_only,
         by_hand: false,
         hold: Hold::No,
@@ -2006,7 +1770,6 @@ mod tests {
             room: None,
             bar: None,
             line: None,
-            at_left: false,
             stand_only: false,
             by_hand: false,
             hold: Hold::No,
@@ -2033,7 +1796,7 @@ mod tests {
         for i in 0..36 {
             spots.push(spot(&format!("d{i}"), On::Taskbar(9), SpotKind::Edge, 0.2, "com.apple.dock"));
         }
-        let kept = choose(spots.clone(), &SpotRules::default(), &[]);
+        let kept = choose(spots.clone(), &SpotRules::default());
         let ids = |kind: char| kept.iter().filter(|s| s.id.starts_with(kind)).map(|s| s.id.clone()).collect::<Vec<_>>();
         // Edges: the six heaviest, in their original order; the others are left to a person's hand.
         let edges = |by_hand: bool| kept.iter().filter(|s| s.id.starts_with('e') && s.by_hand == by_hand).map(|s| s.id.as_str()).collect::<Vec<_>>();
@@ -2043,19 +1806,6 @@ mod tests {
         let lines = ids('l');
         assert_eq!(lines.len(), MAX_LINES);
         assert_eq!((lines[0].as_str(), lines[9].as_str()), ("l0", "l22"));
-        // One that isn't among them stays for whoever sits at it, also while its window is dragged away from under them, and nobody else
-        // goes there. The others are the same.
-        let mut with = spots.clone();
-        for (k, line) in with.iter_mut().filter(|s| s.kind == SpotKind::Line).enumerate() {
-            line.y = 1000 + 100 * k as i32;
-        }
-        let at = with.iter().find(|s| s.id == "l1").unwrap();
-        for behind in [0, 40, -40] {
-            let body = Rect::new(at.x1, at.y - 40 - behind, at.x1 + 40, at.y - behind);
-            let kept: Vec<_> = choose(with.clone(), &SpotRules::default(), &[body]).into_iter().filter(|s| s.kind == SpotKind::Line).collect();
-            assert!(kept.iter().any(|s| s.id == "l1" && s.hold == Hold::Leaving && !s.free()), "{behind} behind");
-            assert_eq!(kept.into_iter().filter(Spot::free).map(|s| s.id).collect::<Vec<_>>(), lines);
-        }
         // The desktop's icons: all of them, up to two hundred.
         let icons = ids('i');
         assert_eq!((icons.len(), icons[0].as_str(), icons[199].as_str()), (MAX_DESKTOP_ICONS, "i0", "i199"));
@@ -2066,11 +1816,11 @@ mod tests {
         assert!(kept.iter().any(|s| s.id == "x"));
         // A program switched off (any case): none of its spots; the taskbar's by its own switch.
         let rules = SpotRules::new(true, false, true, ["b.exe"]);
-        let kept = choose(spots, &rules, &[]);
+        let kept = choose(spots, &rules);
         assert!(!kept.iter().any(|s| s.id == "x" || s.id.starts_with('d')));
         assert_eq!(kept.len(), 6 + 3 + 10 + 200);
         // Without those by hand they are gone.
-        assert_eq!(choose(kept, &rules.with_by_hand(false), &[]).len(), 6 + 10 + 200);
+        assert_eq!(choose(kept, &rules.with_by_hand(false)).len(), 6 + 10 + 200);
     }
 
     #[test]
@@ -2082,7 +1832,7 @@ mod tests {
             spot("omnibox", On::Window(6), SpotKind::Edge, 3.0, "chrome.exe"),
             spot("line", On::Window(7), SpotKind::Line, 0.8, "Notepad.exe"),
         ];
-        let kept = |rules: &SpotRules| choose(spots.clone(), rules, &[]).into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let kept = |rules: &SpotRules| choose(spots.clone(), rules).into_iter().map(|s| s.id).collect::<Vec<_>>();
         assert_eq!(kept(&SpotRules::default()), ["icon0", "search", "address", "omnibox", "line"]);
         // File Explorer switched off: its windows only, not the desktop's icons or the taskbar,
         // which Explorer draws too. Names compare without case.
@@ -2096,72 +1846,6 @@ mod tests {
         assert!(!SpotRules::default().nowhere() && !SpotRules::default().some_apps_off());
         // The list is kept sorted and without doubles, so equal switches compare equal.
         assert_eq!(SpotRules::new(true, true, true, ["b.exe", "A.exe", "a.exe", " "]), SpotRules::new(true, true, true, ["a.exe", "b.exe"]));
-    }
-
-    #[test]
-    fn a_window_that_is_switched_off_has_no_inside_either() {
-        let on = SpotRules::default();
-        assert!(on.window_on(Some("notepad.exe")) && on.window_on(None) && on.window_on(Some("")) && on.inside());
-        // One program's: whoever nobody can name may be that one.
-        let one = SpotRules::default().with_windows_off(["Notepad.exe ", "", "notepad.exe"]);
-        assert_eq!(one, SpotRules::default().with_windows_off(["notepad.exe"]));
-        assert!(!one.window_on(Some("NOTEPAD.EXE")) && one.window_on(Some("chrome.exe")));
-        assert!(!one.window_on(None) && !one.window_on(Some(" ")));
-        assert!(!one.app_on("notepad.exe") && !one.page_on("notepad.exe", Engine::Chromium) && one.app_on("chrome.exe"));
-        assert!(one.is_window_off("notepad.exe") && !one.is_off("notepad.exe"), "its inside keeps a choice of its own");
-        assert!(one.some_apps_off() && one.inside() && !one.nowhere());
-        // Its inside alone, as before there was a switch for the windows.
-        let inside = SpotRules::new(true, true, true, ["notepad.exe"]);
-        assert!(inside.window_on(Some("notepad.exe")) && inside.window_on(None) && !inside.app_on("notepad.exe"));
-        let no_insides = SpotRules::new(true, true, false, ["notepad.exe"]);
-        assert!(no_insides.window_on(Some("notepad.exe")) && !no_insides.inside());
-        // All of them: whatever else is chosen, and the finder has only the desktop and the taskbar left.
-        let none = SpotRules::default().with_windows(false).with_pages(["chrome.exe"]);
-        assert!(!none.window_on(Some("chrome.exe")) && !none.window_on(None));
-        assert!(!none.app_on("chrome.exe") && !none.page_on("chrome.exe", Engine::WebKit));
-        assert!(!none.inside() && !none.nowhere());
-        assert!(SpotRules::new(false, false, true, Vec::<String>::new()).with_windows(false).nowhere());
-
-        // Places found before the switch changed go with it, those by hand and what is only held for somebody too.
-        let spots = vec![
-            spot("icon0", On::Desktop, SpotKind::Edge, 1.0, "explorer.exe"),
-            spot("search", On::Taskbar(3), SpotKind::Bar, 1.4, "explorer.exe"),
-            spot("address", On::Window(5), SpotKind::Edge, 3.0, "explorer.exe"),
-            Spot { by_hand: true, ..spot("line", On::Window(5), SpotKind::Edge, 0.0, "explorer.exe") },
-            Spot { hold: Hold::Leaving, ..spot("gone", On::Window(5), SpotKind::Edge, 1.0, "explorer.exe") },
-            spot("omnibox", On::Window(6), SpotKind::Edge, 3.0, "chrome.exe"),
-        ];
-        let kept = |rules: &SpotRules| choose(spots.clone(), rules, &[]).into_iter().map(|s| s.id).collect::<Vec<_>>();
-        assert_eq!(kept(&on).len(), spots.len());
-        let no_explorer = SpotRules::default().with_windows_off(["explorer.exe"]);
-        assert_eq!(kept(&no_explorer), ["icon0", "search", "omnibox"], "the desktop's icons and the taskbar have their own switches");
-        assert_eq!(kept(&none), ["icon0", "search"]);
-    }
-
-    #[test]
-    fn the_watcher_is_woken_by_changed_rules_and_by_nothing_else() {
-        let control = AppsControl::default();
-        let woken = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let count = Arc::clone(&woken);
-        let follower = control.on_rules(move || {
-            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        });
-        let times = || woken.load(std::sync::atomic::Ordering::SeqCst);
-        // There is no finder here, as without the permission for places inside apps or with all of them off.
-        let off = SpotRules::default().with_windows_off(["notepad.exe"]);
-        for _ in 0..3 {
-            control.set_rules(off.clone());
-        }
-        assert_eq!(times(), 1);
-        control.set_pace(AppsPace::Battery);
-        control.set_size(4.0);
-        control.set_bodies(vec![Rect::new(0, 0, 10, 10)]);
-        assert_eq!(times(), 1);
-        control.set_rules(off.with_windows(false));
-        assert_eq!(times(), 2);
-        drop(follower);
-        assert!(control.set_rules(SpotRules::default()));
-        assert_eq!(times(), 2, "it has stopped");
     }
 
     #[test]
@@ -2216,17 +1900,6 @@ mod tests {
     }
 
     #[test]
-    fn cropped_lines_are_obstructions_without_new_baselines() {
-        let doc = Rect::new(0, 100, 800, 600);
-        for h in [20, 50] {
-            let rects = [Rect::new(20, 110-h, 200, 110), Rect::new(20, 590, 200, 590+h)];
-            let lines = merge_lines(&rects, &doc);
-            assert_eq!(lines, rects);
-            assert!(line_seats(&lines, &doc, S, 0, 0, ("a", "A")).is_empty());
-        }
-    }
-
-    #[test]
     fn lines_merge_by_overlap_and_a_scroll_is_told_from_typing() {
         let doc = Rect::new(0, 0, 800, 600);
         let rects = [Rect::new(10, 10, 100, 30), Rect::new(110, 12, 300, 30), Rect::new(10, 40, 200, 60)];
@@ -2241,9 +1914,6 @@ mod tests {
         // A terminal's rows are all as wide as the window.
         let rows: Vec<Rect> = (0..10).map(|k| Rect::new(10, k * 19, 790, k * 19 + 19)).collect();
         assert!(full_rows(&rows, &doc) && !full_rows(&typed, &doc));
-        let short_right: Vec<Rect> = rows.iter().map(|r| Rect::new(600, r.top, r.right, r.bottom)).collect();
-        let short_left: Vec<Rect> = short_right.iter().map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom)).collect();
-        assert!(!full_rows(&short_right, &doc) && !full_rows(&short_left, &doc));
     }
 
     #[test]
@@ -2261,25 +1931,6 @@ mod tests {
         let s = seats.iter().find(|s| s.id == "d0g3l1").unwrap();
         assert_eq!((s.kind, s.line, s.app.as_str()), (SpotKind::Line, Some(19), "n.exe"));
         assert!(s.room.unwrap() >= (MIN_BODY * 3.0) as i32);
-
-        let mirrored = lines.map(|r| Rect::new(800 - r.right, r.top, 800 - r.left, r.bottom));
-        assert!(!full_rows(&lines, &doc));
-        assert!(!full_rows(&mirrored, &doc));
-        let left = line_seats(&mirrored, &doc, 5.0, 0, 3, ("n.exe", "N"));
-        assert_eq!(left.len(), seats.len());
-        for (rtl, ltr) in left.iter().zip(&seats) {
-            assert_eq!((&rtl.id, rtl.x1, rtl.x2, rtl.y, rtl.room, rtl.at_left),
-                (&ltr.id, 800 - ltr.x2, 800 - ltr.x1, ltr.y, ltr.room, true));
-        }
-    }
-
-    #[test]
-    fn lines_with_different_alignment_can_have_seats_in_the_same_document() {
-        let doc = Rect::new(100, 100, 900, 600);
-        let lines = [Rect::new(120, 200, 400, 220), Rect::new(700, 260, 880, 280)];
-        let seats = line_seats(&lines, &doc, 5.0, 0, 0, ("app", "App"));
-        let places: Vec<_> = seats.iter().map(|s| (s.x1, s.x2, s.at_left)).collect();
-        assert_eq!(places, [(403, 547, false), (553, 697, true)]);
     }
 
     // ---------- boxes and edges inside a window ----------
@@ -2301,7 +1952,6 @@ mod tests {
                 text: false,
                 id: i as u64,
                 page: false,
-                clipped: [false; 2],
                 covered: Covered::default(),
             })
             .collect()
@@ -2314,26 +1964,6 @@ mod tests {
 
     fn spots_of(parts: &[Part]) -> Vec<Spot> {
         window_spots(parts, &WINDOW, AT_5, ("app.exe", "App"), ALL)
-    }
-
-    #[test]
-    fn a_thousand_labels_across_a_thousand_edges_take_one_cut_per_row() {
-        let mut labels: Vec<_> = (0..1000).map(|x| (Some(0), Rect::new(x, 280, x+1, 295))).collect();
-        let mut cuts = Vec::new();
-        rows(&mut labels, &mut cuts);
-        assert_eq!(cuts, [Rect::new(0, 280, 1000, 295)]);
-        let mut parts = vec![(Role::Image, None, [0, 300, 1000, 500]); 1000];
-        parts.extend((0..1000).map(|x| (Role::Label, None, [x, 280, x+1, 295])));
-        let scan = |items: &[Part]| {
-            let tree = Tree::new(items, Rect::new(0, 0, 1000, 32), AT_5);
-            edge_spots(&tree, &WINDOW, AT_5, ("a", "A"))
-        };
-        let (spots, visits) = scan(&window(&parts));
-        assert!(spots.is_empty());
-        assert_eq!(visits, EDGE_VISITS);
-        // A separate window gets its own allowance.
-        let (spots, visits) = scan(&window(&parts[..1]));
-        assert_eq!((spots.len(), visits), (1, 1));
     }
 
     /// The free place on the line of this element, else its first one by hand.
@@ -2541,7 +2171,7 @@ mod tests {
         // A box whose top is 40 px above anything it holds: no line there.
         assert!(by_id(&spots, "edge4").is_none());
         // Kept within MAX_EDGES per window by `choose`, like every other edge.
-        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, clipped: [false, false], covered: Covered::default() })
+        let many: Vec<Part> = std::iter::once(Part { role: Container, rect: WINDOW, parent: None, hidden: false, password: false, search: false, text: false, id: 0, page: false, covered: Covered::default() })
             .chain((0..9).map(|k| Part {
                 role: Image,
                 rect: Rect::new(10 + 110 * k, 300, 110 + 110 * k, 400),
@@ -2552,57 +2182,16 @@ mod tests {
                 text: false,
                 id: k as u64 + 1,
                 page: false,
-                clipped: [false; 2],
                 covered: Covered::default(),
             }))
             .collect();
         let found: Vec<Spot> = spots_of(&many).into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
         assert_eq!(found.len(), 9);
-        assert_eq!(choose(found, &SpotRules::default(), &[]).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
+        assert_eq!(choose(found, &SpotRules::default()).iter().filter(|s| !s.by_hand).count(), MAX_EDGES);
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
         AppWindow { id, pid: id as u32, owner: "a.exe".into(), class: "A".into(), bounds, z, in_parts: None }
-    }
-
-    #[test]
-    fn a_small_window_gets_a_turn_without_increasing_the_number_of_walks() {
-        let bounds = Rect::new(0, 0, 1000, 800);
-        let monitor = super::super::Monitor { id: "one".into(), primary: true, bounds, work: bounds, scale: 1.0, dpr: 1.0, cutouts: vec![] };
-        let mut windows: Vec<_> = (0..5).map(|i| win(10000 + i as u64, 1, Rect::new(0, i*100, 800, i*100+80))).collect();
-        windows.push(win(10005, 1, Rect::new(980, 500, 3000, 700)));
-        for w in &mut windows { w.pid = 0; }
-        let snap = Snapshot { windows, monitors: vec![monitor], ..Snapshot::default() };
-        let mut back = Background::default();
-        let start = Instant::now();
-        let every = MAINS.back_controls;
-        let mut reads = HashMap::new();
-        let control = AppsControl::default();
-        let mut seats = line_seats(&[Rect::new(100, 300, 180, 318)], &bounds, super::super::DEFAULT_SIZE, 0, 0, ("a", "A"));
-        assert!(!seats.is_empty());
-        expire(&mut seats, None, start + every, MAINS.back_text, &control);
-        assert!(!seats.is_empty(), "to be looked at anew");
-        let mut occupied = seats.clone();
-        let body = Rect::new(200, 260, 240, seats[0].y);
-        for i in 0..=4 {
-            let now = start + every * i / 2;
-            let selected = back.select(&snap, 4, |_| true, |id| reads.get(&id).copied(), now, every);
-            assert_eq!(selected.len(), 4);
-            let (last, area) = *selected.last().unwrap();
-            assert_eq!(last.id, 10003 + (i / 2) as u64);
-            assert_eq!(shows_a_third(last, area), last.id != 10005);
-            // The first window in rotation never answers.
-            for (w, _) in selected.into_iter().filter(|(w, _)| w.id != 10003) { reads.insert(w.id, now); }
-            expire(&mut seats, Some(start), now, MAINS.back_text, &control);
-            assert_eq!(seats.is_empty(), i > 0);
-        }
-        control.set_bodies(vec![body]);
-        expire(&mut occupied, Some(start), start + every, MAINS.back_text, &control);
-        assert_eq!(occupied[0].hold, Hold::Leaving);
-        // A fresh read after a scroll replaces the occupied line as well.
-        let moved = line_seats(&[Rect::new(100, 200, 180, 218)], &bounds, super::super::DEFAULT_SIZE, 0, 1, ("a", "A"));
-        assert_ne!(occupied[0].id, moved[0].id);
-        assert_eq!(occupied[0].y - moved[0].y, 100);
     }
 
     #[test]
@@ -2627,8 +2216,7 @@ mod tests {
         // Behind another one that leaves three eighths of it, and a quarter.
         let behind = |right: i32| {
             let windows = [win(1, 2, Rect::new(0, 0, right, 800)), win(2, 1, Rect::new(0, 0, 1000, 800))];
-            let enough = |w| shows_a_third(w, shown_area(w, &windows));
-            (enough(&windows[0]), enough(&windows[1]))
+            (shows_a_third(&windows[0], &windows), shows_a_third(&windows[1], &windows))
         };
         assert_eq!((behind(600), behind(700)), ((true, true), (true, false)));
 
@@ -2925,14 +2513,14 @@ mod tests {
         // four stay as places by hand, with the room they have.
         let on: Vec<Spot> = found.into_iter().map(|s| Spot { on: On::Window(1), ..s }).collect();
         assert_eq!(on.iter().filter(|s| !s.by_hand).count(), 10);
-        let kept = choose(on.clone(), &SpotRules::default(), &[]);
+        let kept = choose(on.clone(), &SpotRules::default());
         let (hand, free): (Vec<&Spot>, Vec<&Spot>) = kept.iter().partition(|s| s.by_hand);
         assert_eq!((free.len(), hand.len()), (MAX_EDGES, MAX_BY_HAND));
         let over: Vec<&&Spot> = hand.iter().filter(|s| s.y == 60).collect();
         assert_eq!(over.len(), 4);
         assert!(over.iter().all(|s| s.weight == 0.0 && s.room != Some(0)));
         // Switched off: the six, and nothing by hand.
-        let kept = choose(on, &SpotRules::default().with_by_hand(false), &[]);
+        let kept = choose(on, &SpotRules::default().with_by_hand(false));
         assert!(kept.len() == MAX_EDGES && kept.iter().all(|s| !s.by_hand));
     }
 
@@ -3176,10 +2764,10 @@ mod tests {
         assert_eq!(guesses.len(), MAX_GUESSES);
         let lines = (0..60).map(|k| Spot { by_hand: true, on: On::Window(1), ..edge(format!("edge{k:x}+0"), 0, 100, 10 * k, 0, true, 0.0, ("app", "App")) });
         let all: Vec<Spot> = lines.chain(guesses.clone()).collect();
-        let kept = choose(all.clone(), &SpotRules::default(), &[]);
+        let kept = choose(all.clone(), &SpotRules::default());
         assert_eq!(kept.iter().filter(|s| s.kind == SpotKind::Guess).count(), MAX_GUESSES);
         assert_eq!(kept.len(), MAX_BY_HAND + MAX_GUESSES);
-        assert!(choose(all, &SpotRules::default().with_by_hand(false), &[]).is_empty());
+        assert!(choose(all, &SpotRules::default().with_by_hand(false)).is_empty());
     }
 
     #[test]

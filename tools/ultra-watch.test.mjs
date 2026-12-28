@@ -14,7 +14,6 @@ const { watch } = await import('../engine/fights.js');
 const FALL = 5, CARRIED = 16;              // the most a frame of a fall is, and one of an attack that carries somebody or strikes it down (its own pixels)
 
 // Another hop of its own for one of them, once, and the big attack's beginning heard of.
-// (name: of which of its big attacks, its first one if not said.)
 function staged({ name = null, hop = null, begins = () => {} }) {
   const undo = [];
   return {

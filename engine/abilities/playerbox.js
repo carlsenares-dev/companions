@@ -18,7 +18,7 @@ import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, blockWork, kindOf, ownColor } from './playerblocks.js';
 import { arcHeight } from './bounce.js';
 import { pinned } from './weapons.js';
-import { together, free } from './company.js';
+import { free } from './company.js';
 
 // All in its pixels, from the middle of the box's floor (times the box's size).
 const IN = 4;                    // the side walls' inner sides
@@ -108,7 +108,7 @@ export function partnerFor(me, goes) {
   return cast.filter(o => free(me, o) && (!me.idle || far(o) < ASKS * me.s) && goes(o)).sort((a, b) => far(a) - far(b))[0];
 }
 // Their run tokens, each good only as long as the other's is.
-export const asTwo = (a, b) => together([a, b]);
+export const asTwo = (a, b) => [[a, b], [b, a]].map(([g, other]) => ({ me: g.me, get n() { return isCurrent(other) ? g.n : -1; } }));
 // The point a spot is at, { ledge, x }, wherever its window goes (the last one, once that's gone).
 export function placeAt({ ledge, x }) {
   const q0 = ledge.geom(), dx = x - q0.x1;

@@ -7,7 +7,7 @@
 // falls where its own number says. So nothing about the flakes changes how much snow there is, and where somebody sees one land, some lies. From there it settles into the
 // hills that this edge has in this snowfall (hills.js). Where they are is decided only while it snows: under a dry sky windows come, go, move and change size, and no snow grows for it anywhere (hold).
 //
-//   field = { kind, S, W, H, at, fell, heaps: Map(owner -> heap), away: Map(owner -> heap), edges, landY, landOwner, veil, open, full, fronts, overFull, bottom, beneath, sinks, swells, drawn, slopes, falls, told }
+//   field = { kind, S, W, H, at, fell, heaps: Map(owner -> heap), away: Map(owner -> heap), edges, landY, landOwner, veil, open, bottom, beneath, sinks, swells, drawn, slopes, falls, told }
 //   heap  = { owner, seed, usual, most, max, asked, y, from, to, x0, n, first, pieces, sides, h, cap, got, show, limit, trod, feet, line, room, below, swell, runs, held, hills, fall, busy, restX, restY, wide, movedAt, shaken, shedding, whole, goneAt, strip, dirty, waits, calm, stands, leans, beyond, loose, slides, swells, free, newAt }
 //
 // A field is made for one size (S page pixels per unit, a page of W by H): when that changes, make a new one. `at` is how far it was brought by
@@ -22,8 +22,6 @@
 // somewhere, the highest first: a flake looks there for the first it comes down on (comesDownAt). For each column of the page, landY is the y
 // of the highest edge that shows there and has room for snow (H: none), landOwner whose it is; veil is 1 where a window without that room shows.
 // `open` is whether there is anywhere to see it snow: some sky between the windows, or an edge that snow comes down on (isOpen). Where there is neither, nothing comes down.
-// `full` are the windows that cover the whole page (coversAll in world.js; their ids), as sync() last saw them, and `fronts` the windows that flakes meet on their way: all of them. With `overFull` (setOverFull)
-// it also snows in front of one that covers the whole page: that one and whatever is behind it are like the wallpaper then, and `fronts` those before it.
 // `runs` are the stretches of it that snow comes down on, each with its share of the `hills`, `fall` when the snowfall began that those are for, and `busy` that some of it is still on its way to where it will lie:
 // `line`, how high it is there. `held`: windows changed since it last snowed, so that line stays what it was then (hills.js), and the next snow finds runs of its own, on top of what lies there. `whole` is all that a window had that comes back just now, or null: { until: when that is over, ... }; what is cut off of it meanwhile isn't gone, but set aside there (restores).
 // `stands` is what stands in it (snowman.js), a list or null: { from, to, thaws } each, from which to which of the pattern's numbers, and when the first of the snow there began to
@@ -55,7 +53,7 @@ const TINY = 1e-6;                                       // (sums of fractions o
 export function createField(kind, S, W, H, wall) {
   const cols = Math.ceil(W / S), room = Math.ceil(lotsOf(kind, S, W) / 2) + 8;            // (what comes down within half a second: older than that it's no longer where one saw it land)
   return { kind, S, W, H, at: wall, fell: 0, heaps: new Map(), away: new Map(), edges: [],
-    landY: new Float64Array(cols).fill(H), landOwner: new Array(cols).fill(null), veil: new Uint8Array(cols), open: true, full: NOTHING, fronts: NOTHING, overFull: false, bottom: false, beneath: false, sinks: false, swells: false,
+    landY: new Float64Array(cols).fill(H), landOwner: new Array(cols).fill(null), veil: new Uint8Array(cols), open: true, bottom: false, beneath: false, sinks: false, swells: false,
     seen: null, mark: -1, due: Infinity, drawn: 0,                                         // (sync's: the list of windows it saw last, a number made from the world, when something is due)
     slopes: slopesOf(kind), falls: [],                                                     // (how steep it can be at the end of an edge, and what went over one: ends.js)
     told: { heaps: new Array(room).fill(null), spots: new Int32Array(room), from: 0, n: 0 } };
@@ -399,9 +397,6 @@ function sink(field, ms) {
   Object.assign(field, { sinks: false, seen: null, mark: -1 });      // (looked at again: from now on nothing is drawn there)
 }
 
-// Whether it also snows in front of a window that covers the whole page. (What that changes is seen with the next step.)
-export function setOverFull(field, on) { if (field.overFull !== on) Object.assign(field, { overFull: on, seen: null, mark: -1 }); }
-
 // ---------- the windows ----------
 // Once per step, after the world was read. `world` is engine/world.js, `now` the runtime's clock; `gap` says that the last step is
 // a while ago (the computer slept, everything was paused): then nobody knows how things went, and nothing is shaken off or falls.
@@ -488,14 +483,10 @@ function floorOf(field, world, { x1, x2, y }) {
 }
 
 // The world is another one than at the last step. The page never learns why a window isn't there any more, so how many are gone
-// at once decides: a single one was closed (or minimized), several mean another Space or everything put away. And with one that comes and covers the whole
-// page the others went behind it or gave way to it: nobody closed them, and there is nothing to see of what would fall. Returns what falls.
+// at once decides: a single one was closed (or minimized), several mean another Space or everything put away. Returns what falls.
 function follow(field, world, { surfaces, floor: ground }, now, gap) {
   const { heaps, away, S, kind: { windows } } = field, tops = topsOf(field, world, surfaces), floor = floorOf(field, world, ground);
   const stayed = [], gone = [], hanging = [], back = [], went = new Set(), snows = field.fell === field.at;      // (it does until now)
-  const all = world.windowList(), full = all.filter(world.coversAll), fills = full.some(({ id }) => !field.full.includes(id)), last = field.overFull ? Math.max(...full.map(({ z }) => z)) : -Infinity;      // (last: how far in front the frontmost of those is)
-  field.full = full.map(({ id }) => id);
-  field.fronts = last === -Infinity ? all : all.filter(({ z }) => z > last);
   if (!snows) for (const heap of heaps.values()) hold(field, heap);
   for (const heap of heaps.values()) {
     if (heap.owner === FLOOR) continue;
@@ -518,14 +509,14 @@ function follow(field, world, { surfaces, floor: ground }, now, gap) {
     settle(heap);
     if (!gap) Object.assign(heap, { whole, movedAt: now });
   }
-  // Gone: the only one's snow hangs a moment, then it falls. Several, or the last there was (but for one that comes back just now), or any as one comes that covers all: kept for when they come back.
-  if (gap || fills || (gone.length && (gone.length + hanging.length > 1 || stayed.every(({ whole }) => whole)))) for (const heap of [...hanging, ...gone]) putAway(field, heap);
+  // Gone: the only one's snow hangs a moment, then it falls. Several, or the last there was (but for one that comes back just now): kept for when they come back.
+  if (gap || (gone.length && (gone.length + hanging.length > 1 || stayed.every(({ whole }) => whole)))) for (const heap of [...hanging, ...gone]) putAway(field, heap);
   else for (const heap of gone) heap.goneAt = now;
 
-  // Still there, but moved or of another size. Several that begin to move at once are being tiled or slide with their Space: they keep their snow. So does one that begins to as another comes that covers all.
+  // Still there, but moved or of another size. Several that begin to move at once are being tiled or slide with their Space: they keep their snow.
   const starts = gap ? [] : stayed.filter(heap => !heap.shaken && !heap.whole && moved(heap, tops.get(heap.owner)) && isFar(heap, tops.get(heap.owner), windows.nudge));
   for (const heap of starts) heap.shaken = true;
-  const lumps = starts.length === 1 && !fills ? shakeOff(field, starts[0], windows.shaken, now) : [];
+  const lumps = starts.length === 1 ? shakeOff(field, starts[0], windows.shaken, now) : [];
   for (const heap of stayed) {
     const top = tops.get(heap.owner), [left, right] = wentBy(heap, top), moves = moved(heap, top);
     if (left || right || top.y !== heap.y) went.add(heap);
@@ -620,9 +611,9 @@ function place(heap, top, S, dx) {
 }
 
 // Whether it could be seen to snow anywhere: on `share` of the page's columns snow comes down on a window's edge that shows, or `free` of the column has no
-// window in front of it. (Not so with one window over all of it, but for `overFull`, or two side by side; a menu bar, a taskbar or a gap of a few pixels between them doesn't count.)
-function isOpen({ S, W, H, landY, landOwner, fronts, kind: { open: { share, free } } }, world) {
-  const sky = world.ceiling() ?? 0, windows = [...fronts].sort((a, b) => a.t - b.t), least = share * landY.length;
+// window in front of it. (Not so with one window over all of it, or two side by side; a menu bar, a taskbar or a gap of a few pixels between them doesn't count.)
+function isOpen({ S, W, H, landY, landOwner, kind: { open: { share, free } } }, world) {
+  const sky = world.ceiling() ?? 0, windows = [...world.windowList()].sort((a, b) => a.t - b.t), least = share * landY.length;
   let columns = 0;
   for (let k = 0; k < landY.length; k++) {
     if (landOwner[k] === null || landOwner[k] === FLOOR) {

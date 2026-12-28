@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { live, designs, ids } from './live.mjs';
 import { duelOn } from '../../engine/duel.js';
-import { testDesign } from '../skin/test-design.mjs';
 
 const { duel, watch } = await import('../../engine/fights.js');
 const { ability, ultrasOf } = await import('../../engine/abilities.js');
 
-// Whoever has an ultra (one made from a player skin too), and every ultra there is: { id: whose, name: which of its }.
-const skin = testDesign('gardener');
-designs[skin.id] = skin;
-export const attacks = [...ids.filter(id => designs[id].fight?.ultra), skin.id];
+// Whoever has an ultra, and every ultra there is: { id: whose, name: which of its }.
+export const attacks = ids.filter(id => designs[id].fight?.ultra);
 export const ultras = attacks.flatMap(id => ultrasOf(designs[id]).map(name => ({ id, name })));
 export const FRAME = 16;
 const WINDOW = { id: 'shelf', kind: 'edge', x1: 80, x2: 1520, y: 460 };

@@ -7,7 +7,7 @@ import { drawing, marked } from './lib/drawn-sources.mjs';
 import { everyMoment } from './lib/made-plays.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { ACTIONS, actionsFor, attackMoves, hasSwitch } = await import('../engine/catalog.js'), { MOMENTS } = await import('../engine/play-moments.js');
+const { ACTIONS, actionsFor, attackMoves, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { MOMENTS } = await import('../engine/play-moments.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
 const { build } = await import('../maker/plans/free.js'), { withPlays } = await import('../engine/plays.js');
 const { movesOf, pressed } = await import('../ui/menu/pages/moves-list.js'), { activity, moves } = await import('../ui/menu/pages/moves.js');
@@ -78,12 +78,8 @@ test('which group: by its own moves and by what it starts with, not by a name', 
   const of = id => Object.fromEntries(movesOf(runtime, runtime.inspect.all[id]).map(({ key, rows }) => [key, rows.map(row => row.id)]));
   const GENERAL = ACTIONS.filter(({ general }) => general).map(({ id }) => id), { bit, clawd, ares } = { bit: of('bit'), clawd: of('clawd'), ares: of('ares') };
   assert.deepEqual(bit.travel, designs.bit.moves.travel);
-  assert.deepEqual([clawd.travel, GENERAL.filter(id => [...Object.values(bit), ...Object.values(clawd)].flat().includes(id))], [designs.clawd.moves.travel, []], 'ours go by their own ways only');
-  // One that a person made has the general ways, too: with ways of its own it starts without them, else it goes by them.
-  const { travel, ...moves } = designs.bit.moves, [both, none] = ['my-robin0000001', 'my-robin0000002'];
-  await runtime.addDesign({ ...designs.bit, id: both }); await runtime.addDesign({ ...designs.bit, id: none, moves });
-  assert.deepEqual([of(both).travel, GENERAL.filter(id => of(both).basics.includes(id))], [travel, GENERAL]);
-  assert.deepEqual([of(none).travel, GENERAL.filter(id => of(none).basics.includes(id))], [GENERAL, []]);
+  assert.deepEqual(GENERAL.filter(id => bit.basics.includes(id)), GENERAL.filter(id => !designs.bit.moves.no?.includes(id)), 'Bit has ways of its own, so it starts without these');
+  assert.deepEqual(clawd.travel, [...designs.clawd.moves.travel ?? [], ...GENERAL.filter(id => canByDefault(designs.clawd, id))]);
   assert.ok(clawd.free.includes('babies') && clawd.free.at(-1) === 'pointer');
   assert.deepEqual(ares.attacks, [...attackMoves(designs.ares).map(({ id }) => id), 'fight.duel', 'ultra'], 'one by one, a duel and the last resort');
   assert.equal(of('recycle-bin').free.at(-1), 'basketball');
@@ -134,20 +130,6 @@ async function begin(t, who = ['bit', 'ares', 'clawd'], id = who[0], { rows = ()
   place.go('one', { id, tab: 'moves' });
   return { world, runtime, place, does, said, played, at, does_: () => runtime.getCompanion(id).does, tree: () => moves(place, does), beside: () => { at.laid = []; return activity(place, does); }, as: way => { saveLook(runtime, 'moves', way); does.look = readLook(runtime); } };
 }
-
-test('the still is the picture furthest from standing, even when the first one already moves', async () => {
-  const { mostChanged } = await import('../maker/animation-still.js'), { makeCompanion } = await import('../engine/companion.js');
-  const { createPlayWork } = await import('../maker/editor/play-work.js'), { layOwn } = await import('../engine/own-play.js');
-  const work = createPlayWork({ design: designs.bit, id: 'my-000000000001', as: 'hop' });
-  work.begin('still');
-  const { out } = work.result(), { art } = out.play.pictures[0], row = '.'.repeat(art[0].length);
-  const pictures = [3, 4, 0, 0, 3].map(up => ({ ms: 200, art: [...art.slice(up), ...Array(up).fill(row)] }));
-  const { design, left } = layOwn(designs.bit, [{ ...out, play: { ...out.play, pictures } }]);
-  assert.deepEqual(left, []);
-  const [play] = design.plays, me = makeCompanion(design, 1);
-  assert.equal(mostChanged(me, play).variant, play.steps[1][0]);
-  assert.equal(mostChanged(me, { ...play, steps: play.steps.toReversed() }).variant, play.steps[1][0]);
-});
 
 test('as tiles and as groups it’s the same moves, and Basics is closed at first', async t => {
   const { tree, as, place, at, runtime } = await begin(t), shows = () => every(tree(), (props, node) => node.tag === 'button' && String(props['data-focus']).startsWith('show:')).map(node => node.props['data-focus']);
@@ -221,8 +203,6 @@ test('off for everyone: all four events lock their switches and say so', async t
   }
   assert.deepEqual(does_(), {}, 'a press does nothing');
   assert.equal(smallOf(on(tree(), 'show:fight.duel:fight.duel')), 'Off for everyone');
-  const page = tree(), ref = on(page, 'does:fight.duel').props['aria-describedby'];
-  assert.ok(ref && every(on(page, 'show:fight.duel:fight.duel'), props => props.id === ref).length === 1);
   runtime.setOptions({ events: { evil: true } });
   assert.deepEqual([locked(), isOn(tree(), 'does:fight.evil')], [[], true], 'on for everyone counts for one that nobody touched');
   press(tree(), 'does:fight.evil');
@@ -235,7 +215,7 @@ test('one that keeps still says that it does none of this by itself', async t =>
   const { tree, runtime } = await begin(t), notes = () => every(tree(), isClass('note')).map(textOf);
   assert.deepEqual(notes(), []);
   runtime.setCompanion('bit', { activity: 'still' });
-  assert.deepEqual(notes(), [words('one.still')]);
+  assert.deepEqual(notes(), [words('stillActions')]);
 });
 
 test('a click plays it, and what plays now can be stopped', async t => {
@@ -270,10 +250,6 @@ test('why one couldn’t be played is said, and stays in a few words until it’
 
 test('moves that are still on their way: it says so, asks once, and once more when it’s told to', async t => {
   const { tree, at, place, world } = await begin(t, ['bit'], 'bit', { ready: false });
-  const { draw } = await import('../ui/menu/tree.js'), root = document.createElement('div');
-  const alert = () => { draw(root, [tree()]); return root.querySelector('[role="alert"]'); };
-  const error = alert();
-  assert.equal(error.textContent, '');
   assert.match(textOf(tree()), /^Loading/);
   tree();
   assert.deepEqual(at.asked.map(({ ids }) => ids), [['bit']]);
@@ -281,24 +257,10 @@ test('moves that are still on their way: it says so, asks once, and once more wh
   await new Promise(done => setImmediate(done));
   assert.ok(at.drawn > 0);
   assert.match(textOf(tree()), /couldn’t be loaded/);
-  assert.equal(alert(), error);
-  assert.equal(error.textContent, words('moves.failed'));
-  const first = error.firstChild;
-  assert.equal(alert().firstChild, first, 'a redraw leaves the announcement alone');
   assert.match(String(world.errors.splice(0)), /no line/);
   press(tree(), 'moves:again');
-  assert.equal(alert(), error);
-  assert.equal(error.textContent, '');
   assert.match(textOf(tree()), /^Loading/);
   assert.equal(at.asked.length, 2);
-  at.asked[1].fail(new Error('still away'));
-  await new Promise(done => setImmediate(done));
-  assert.match(String(world.errors.splice(0)), /still away/);
-  assert.equal(alert(), error);
-  assert.notEqual(error.firstChild, first);
-  assert.equal(error.textContent, words('moves.failed'));
-  press(tree(), 'moves:again');
-  assert.equal(alert().textContent, '');
   at.isReady = true;
   assert.ok(every(tree(), isClass('movetile')).length > 5);
   assert.equal(place.tab, 'moves');
