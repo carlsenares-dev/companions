@@ -3,20 +3,46 @@
 //
 //   drawnWith({ source, design, … }, skins)         the same with these skins in the place of the drawing's own. When nothing
 //                                                    changes it's the very same source and design
+//   joined(skins, own, base)                        these, and those of `own` that aren't among them: null when they are too many. One
+//                                                    that is there and looks otherwise comes beside it, as a skin of its own: once,
+//                                                    also when this is done again. With a common starting list (base), a change
+//                                                    or removal on just one side wins over the unchanged original
 //   reskinned({ source, design }, next)             the design for its source with other skins (next)
 //   canRebuild(file)                                whether its drawing may be built again: nothing of the companion that's there
 //                                                    would be lost then, but for the skins that only this has
+//   bareOf(source)                                  the design without any skins and animations, null while nothing can be built
 //
 // The build step (free.js) comes with this, so it's only loaded by who writes.
 import { withoutPlays } from '../../engine/lay-plays.js';
-import { same } from '../../engine/made-source.js';
-import { withSkins } from '../source.js';
+import { newMadeId } from '../../engine/made-name.js';
+import { MOST, same } from '../../engine/made-source.js';
+import { missingIn, withSkins } from '../source.js';
 import { build } from './free.js';
 import { skinsOn } from './skins.js';
+
+const bare = new WeakMap();                                    // (a source never changes)
+export function bareOf(source) {
+  if (!bare.has(source)) {
+    const { skins, plays, follows, ...drawn } = source;
+    bare.set(source, build(drawn).design ?? null);
+  }
+  return bare.get(source);
+}
 
 export function drawnWith(what, skins = []) {
   const { source, design } = what, next = withSkins(source, skins);
   return next === source ? what : { ...what, source: next, ...(design && { design: build(next, { name: design.name }).design }) };
+}
+
+export function joined(skins, own, base) {
+  if (base?.length) {
+    const before = new Map(base.map(one => [one.id, one])), edited = new Map(own.map(one => [one.id, one]));
+    const unchanged = one => same(one, before.get(one.id));
+    skins = skins.map(one => unchanged(one) ? edited.get(one.id) : one).filter(Boolean);
+    own = own.filter(one => !unchanged(one));
+  }
+  const isThere = id => skins.some(one => one.id === id), more = missingIn(skins, own).map(one => (isThere(one.id) ? { ...one, id: newMadeId() } : one));
+  return skins.length + more.length > MOST.skins ? null : [...skins, ...more];
 }
 
 // Its file says so itself (`built` in engine/made-file.js), whatever version built it. That is about the design alone, so one with an

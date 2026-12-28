@@ -1,5 +1,5 @@
 //! The settings window: a normal window (title bar, in the taskbar while open, the app's icon) on
-//! the primary monitor that shows the shared settings panel (`app/settings.html`, `ui/menu/`).
+//! the primary monitor that shows the shared settings panel (`app/settings.html`, `ui/panel.js`).
 //! It is made when asked for (the tray, launching the app again, a click on a companion whose
 //! switch says so) and destroyed when closed, so its memory comes back; asking again while it is
 //! open brings it to the front. A click on a companion opens it showing that companion

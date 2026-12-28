@@ -15,7 +15,6 @@ import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
-import { wearChosen, wearForNow } from '../settings.js';
 import { say } from '../speech.js';
 import { lookFor } from '../skins.js';
 import { layOver, liesOn, takeOff } from '../look-over.js';
@@ -100,7 +99,7 @@ export async function peekaboo([g, gF]) {
     p.eyes = 'closed';
     fp.eyes = back;
     await happyHop(g, 2);
-    if (F.outfit.head === 'none' && F.design.outfits?.includes('head')) { wearForNow(F, { head: 'fedora' }); hatted = true; }
+    if (F.outfit.head === 'none' && F.design.outfits?.includes('head')) { F.restoreHead = 'none'; F.outfit = { ...F.outfit, head: 'fedora' }; hatted = true; }
     fp.glasses = true; fp.eyes = 'center';
     pulse(F, 'squash');
     fx.burst(F.x, F.bbox?.t ?? F.y - 12 * s, s, GRAY, 9, 9, 0, 340);
@@ -116,7 +115,7 @@ export async function peekaboo([g, gF]) {
     if (me.look) wear(null);
     if (isCurrent(g)) Object.assign(p, { eyes: 'center', armL: 'side', armR: 'side' });
     if (F) {
-      if (hatted) wearChosen(F);
+      if (hatted && 'restoreHead' in F) { F.outfit = { ...F.outfit, head: F.restoreHead }; delete F.restoreHead; }
       if (isCurrent(gF)) Object.assign(fp, { eyes: 'center', armL: 'side', armR: 'side', glasses: false });
     }
   }

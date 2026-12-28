@@ -37,7 +37,7 @@
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
 import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
-import { ability } from '../engine/abilities.js';
+import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
 import { skyWindowsFit, bringSky } from '../engine/skywindows.js';
@@ -50,7 +50,7 @@ const ROLES = {
   'basketball.throw': 'basketball.catch', // throwing files: one that catches
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
-};
+};                                        // (and an attack that takes another companion, from when it is listed)
 const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
@@ -74,11 +74,14 @@ export function createShowMe(rt, source) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
         add(a.id, a.id, a.group === 'travel');
-        if (a.id === 'fight.duel' && ability(me.design.fight?.ultra)?.ultra) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
+        if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
         continue;
       }
       add('pests:bug', 'pests'); add('pests:glitch', 'pests');
-      for (const attack of attackMoves(me.design)) add(attack.id, attack.id);   // (each on a bug)
+      for (const { id: one, move } of attackMoves(me.design)) {                // (each on a bug, or on another companion, who fights)
+        if (move.partner) ROLES[one] = 'fight.duel';
+        add(one, one);
+      }
     }
     // File basketball, once: it throws, or it catches if it has nothing to throw with.
     const part = ['basketball.throw', 'basketball.catch'].find(p => possible(me.design, p));
@@ -125,7 +128,7 @@ export function createShowMe(rt, source) {
   // What one needs besides, and a host may bring later: the fights, what they play together, the sky windows. That a dance is
   // the companion's own is known once its design is here (`me`).
   const sky = { bring: bringSky };
-  const partFor = (key, me) => (FIGHTS.has(key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
+  const partFor = (key, me) => (FIGHTS.has(ROLES[key] ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {

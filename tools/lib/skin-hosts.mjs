@@ -41,9 +41,9 @@ export function world(kind, how = {}) {
       return window;
     },
     async gone() {
-      const texts = app ? ({ deleted, older }) => [...[...deleted].map(([, { text }]) => text), ...older.map(({ text }) => text)] : async from => (await from.deleted()).all.map(({ text }) => text);
+      const texts = app ? ({ deleted, older }) => [...deleted.values(), ...older] : async from => (await from.deleted()).all;
       const [made, drafts] = await Promise.all([app ? app.made : tabs.disk, app ? app.drafts : tabs.disk.drafts].map(texts));
-      return { made, drafts };
+      return { made: made.map(({ text }) => text), drafts: drafts.map(({ text }) => text) };
     },
     async restart() { for (const window of [...windows]) window.close(); app?.restart(); return its.open(); },
   };

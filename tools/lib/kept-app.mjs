@@ -47,17 +47,9 @@ export function keptApp() {
     }
     const revOf = was => (was.run === run ? was.rev : 0);         // (what was deleted before this start has none)
     const buildsOn = (what, id, on) => { if ((on ?? null) !== null && now(what, id).rev !== on) throw no('changed', what, id); };
-    // (What Rust says to a page that leaves something out, or sends something else: a text, without a code, and nothing is done.)
-    const isNumber = n => Number.isSafeInteger(n) && n >= 0, isNumberOrNone = n => (n ?? null) === null || isNumber(n);
-    function takes(command, args, needs) {
-      for (const [key, isRight] of Object.entries(needs)) if (!isRight(args[key])) throw `invalid args \`${key}\` for command \`${command}\``;
-    }
-    const isText = text => typeof text === 'string', isFlag = is => (is ?? null) === null || typeof is === 'boolean', isTextOrNone = text => (text ?? null) === null || isText(text);
     const commands = what => ({
       save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
-      // into, intoRev: what it was used in, which has to be there with that number still.
-      delete({ id, on, used = false, into, intoRev }) {
-        if (used && into !== undefined && (now('made', into).text === null || now('made', into).rev !== intoRev)) throw no('changed', what, id);
+      delete({ id, on, used = false }) {
         buildsOn(what, id, on);
         const { text } = now(what, id);
         if (text === null) throw no('not-found', what, id);
@@ -112,13 +104,7 @@ export function keptApp() {
       draft_save: drafts.save, draft_delete: drafts.delete, draft_restore: drafts.restore, draft_deleted: drafts.deleted,
       set_on_screen: ({ id, on }) => onScreen(id, on), save_as_file };
     const listed = what => ({ rev: last[what], files: [...disk[what].files.keys()].map(id => now(what, id)) });
-    // (As the commands in lib.rs are written: which of these have to be there.)
-    const needs = {
-      made_save: { id: isText, text: isText, on: isNumber }, made_delete: { id: isText, on: isNumber }, made_restore: { id: isText, on: isNumber, which: isTextOrNone },
-      draft_save: { id: isText, text: isText, on: isNumber }, draft_delete: { id: isText, on: isNumberOrNone, used: isFlag, into: isTextOrNone, intoRev: isNumberOrNone },
-      draft_restore: { id: isText, on: isNumberOrNone, which: isTextOrNone } };
     return { windows, listed, async invoke(command, args) {
-      takes(command, args, needs[command] ?? {});
       if (app.refuses?.(command, args)) throw { code: app.refuses(command, args), message: 'the app was told to refuse' };
       return app.answers[command] ? app.answers[command](args) : all[command](args);
     } };

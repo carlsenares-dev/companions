@@ -7,7 +7,6 @@ export default `
 & .line > .name > [role="status"] { overflow-wrap: anywhere; }
 /* (what belongs to a row that belongs to another one) */
 & .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
-& .line.inner.deeper { margin-inline-start: calc(3 * var(--indent)); }
 /* (a color to choose) */
 & .patch { display: block; width: 32px; height: 16px; background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--stage); }
 /* (an icon before a name, and the few words under the name, not under the icon) */

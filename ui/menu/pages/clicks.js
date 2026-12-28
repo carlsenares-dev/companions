@@ -20,7 +20,6 @@ export function clicks(place, does) {
     const me = all[id], name = companionName(me.design);
     // No choice of its own is different from an explicit yes or no.
     const read = () => {
-      if (!Object.hasOwn(all, id)) return undefined;         // (away for now)
       const { rule, own } = opens.saved();
       return { rule, choice: Object.hasOwn(own, id) ? own[id] : null };
     };

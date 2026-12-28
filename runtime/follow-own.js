@@ -40,7 +40,7 @@ import { withLayer } from '../engine/look-over.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
 import { playName } from '../engine/play-pictures.js';
-import { dress, wornOf } from '../engine/settings.js';
+import { wornOf } from '../engine/settings.js';
 import { lookFor } from '../engine/skins.js';
 import { guardNamedPlays, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
@@ -148,10 +148,10 @@ function changeDesign(me, design) {
     setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
     snapShape(me);
   }
-  const { skin } = wornOf(me), over = look => onAnother(look, lookFor(design, skin, me.paint), design);
+  const worn = wornOf(me), over = look => onAnother(look, lookFor(design, worn.skin, me.paint), design);
   me.look = over(before);
   playsFor(design)?.settingsChanged(me);
-  dress(me);
+  me.parachute = { ...me.parachute, color: worn.chute };
   for (const { c } of me.babies) {
     c.design = design;
     c.look = c.look === before ? me.look : over(c.look);

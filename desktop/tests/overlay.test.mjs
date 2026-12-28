@@ -88,17 +88,6 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean();
   });
 
-  await t.test('losing a side or underside wakes the overlay even when no top changed', async () => {
-    const p = await overlay(['bit']);
-    const window = { id: 'win:1', z: 1, l: 300, t: 0, r: 900, b: 500 };
-    const world = { viewport: { width: 1200, height: 800 }, surfaces: [], occluders: [window] };
-    await p.send({ type: 'world', world });
-    await p.evaluate(`window.boosts = []; __companions.pacer.boost = (ms, rate) => boosts.push(rate)`);
-    await p.send({ type: 'world', world: { ...world, occluders: [{ ...window, walkable: false }] } });
-    assert.ok(await p.evaluate("boosts.includes('fast')"));
-    await p.clean();
-  });
-
   await t.test('debug output omits program paths, companion names and drawing text', async () => {
     const id = 'my-corners00001';
     const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop/tests/live/corners.json'), 'utf8'));

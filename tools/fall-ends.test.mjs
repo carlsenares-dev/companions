@@ -27,7 +27,7 @@ async function above(id, way, below, run) {
   const windows = new Map([HIGH, ...below].map(w => [w.id, w]));
   const world = () => {
     const list = [...windows.values()].sort((a, b) => b.z - a.z);
-    return { occluders: list, surfaces: list.filter(w => w.walkable !== false).map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) };
+    return { occluders: list, surfaces: list.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) };
   };
   const live = await startLive({ designs: { [id]: falling(id, way) }, options: { gatherings: 'never', alive: false, companions: [id] }, ...world() });
   const me = live.all[id], { runtime, screen, step, until } = live;
@@ -54,23 +54,6 @@ async function above(id, way, below, run) {
     assert.deepEqual(live.errors, []);
   } finally { await live.stop(); }
 }
-for (const rest of ['stand', 'sit', 'lounge', 'nap', 'walk']) test(`losing a window during ${rest} takes away its places while its outline stays`, () => above('clawd', 'parachute', [LOW], async ({ me, runtime, put, until, on }) => {
-  if (rest === 'nap') {
-    runtime.showMe.run('clawd', 'nap');
-    assert.ok(await until(() => me.sleeping));
-  } else if (rest === 'walk') {
-    runtime.commands.run(me, g => travelTo({ ...me.anchor, dx: 500 }, g, 'walk'));
-    assert.ok(await until(() => me.along?.ownerId === HIGH.id));
-  } else {
-    me.anchor.rest = rest;
-    applyRest(me, me.anchor);
-  }
-  assert.equal(me.anchor?.ledge.ownerId ?? me.along?.ownerId, HIGH.id);
-  put({ ...HIGH, walkable: false });
-  assert.ok(await until(() => on() === LOW.id));
-  assert.ok(!me.sleeping && !me.dest);
-}));
-
 const EACH = Object.entries(FALLS).flatMap(([id, ways]) => ways.map(way => [id, way]));
 
 for (const [id, way] of EACH) {

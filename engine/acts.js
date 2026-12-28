@@ -17,7 +17,6 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
-import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
@@ -388,6 +387,7 @@ export async function sleep(g, awake, how) {
 async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   const me = g.me, p = me.pose, s = me.s, t0 = clockNow();
   let nightcap = !own;
+  if (nightcap) me.restoreHead = me.outfit.head;
   // A big yawn and a stretch.
   Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
   await wait(800, g);
@@ -404,11 +404,11 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     nightcap = !me.anchor || fitsWearing(me, baseOf(me.anchor), 'nightcap');
     if (nightcap) {
       p.armR = 'up'; await wait(300, g);
-      wearForNow(me, { head: 'nightcap' });
+      me.outfit = { ...me.outfit, head: 'nightcap' };
       fx.star(me.x + 3 * s, me.y - 8 * s, 400);
       await wait(300, g);
       p.capDown = true; await wait(350, g);
-    }
+    } else restoreHead(me);
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
@@ -441,10 +441,17 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   Object.assign(p, { sit: false, legs: 'stand', armL: 'up', armR: 'up' }); setShape(me, 'tall');
   await wait(560, g);
   p.armR = 'up'; await wait(200, g);
-  if (nightcap) wearChosen(me);
+  if (nightcap) restoreHead(me);
   fx.puff(me.x, Math.min(me.y - 7 * s, topOf(me) + 3 * s), s);   // by its head, on a tall one too
   if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   await lookAround(g);
+}
+
+// A choice made while it wore something else belongs to it, too.
+export function restoreHead(me) {
+  if (!('restoreHead' in me)) return;
+  me.outfit = { ...me.outfit, head: me.restoreHead };
+  delete me.restoreHead;
 }
 
 async function getIntoBed(g) {
@@ -497,12 +504,12 @@ export function attackOf(me) {
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
-// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+// say ("pest", or "near" and "far"), and never the same twice running where there are two that go for a pest.
 const FAR = 20;                  // far: more than so many of its pixels away
 export const oneOf = moves => async (g, mite) => {
-  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, weigh = m => m.pest ?? (far ? m.far : m.near) ?? 1;
   standHere(me);                 // (up off an edge it sat on)
-  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  const m = weighted(moves.filter(m => m.id !== me.lastMove), weigh) ?? weighted(moves, weigh) ?? pick(moves);
   me.lastMove = m.id;
   await m.move.attack(g, mite);
 };
