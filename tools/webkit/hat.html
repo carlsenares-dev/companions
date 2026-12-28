@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The page for a hat, checked</title>
+<style>
+  body { margin: 0; }
+  iframe { display: block; width: 1040px; height: 840px; border: 0; }
+</style>
+</head>
+<body>
+<div id="place"></div>
+<script type="module">
+  // (The page itself is in a frame, so that it can be opened again. In Chrome this one runs the script itself: run.js.)
+  window.ready = true;
+  await (await import('./run.js')).runHere();
+</script>
+</body>
+</html>

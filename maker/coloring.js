@@ -54,6 +54,7 @@
 //                                color comes from, so it stays as it was seen. A letter with a color chosen for it stays
 //                                unpainted there, so that a later choice still changes it
 //   rename(text)                 a text that shows nothing is no name
+//   step()                       with byStep, everything since the last call is one step for undo
 //   undo(), redo()               can() → { undo, redo }
 //
 // Where paint goes:
@@ -116,7 +117,7 @@ const mapRows = (rows, change) => rows.map((row, r) => Array.from(row, (ch, c) =
 const inRows = (signs, rows) => rows.map((row, r) => signs.slice(r * row.length, (r + 1) * row.length).join(''));
 const without = (set, keys) => new Set([...set].filter(one => !keys.includes(one)));
 
-export function openColoring(given, { skin, from, id, name } = {}) {
+export function openColoring(given, { skin, from, id, name, byStep = false } = {}) {
   // (Of a block, Clawd's body, it's the drawing that is colored: engine/block.js.)
   const design = asDrawing(given), isBlock = isBlockDrawing(design.body);
   const start = skin ? { from: skin.from } : startAt(design, from), it = figureOf(design, start.from), about = skin ? { id: skin.id } : { id };
@@ -134,28 +135,36 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   for (const [key, one] of it.about) if (one.isFirst) bare.grids.set(key, blankOf(it.today.get(key)));
   const kept = skin && openKept(), first = kept?.state ?? { ...bare, colors: start.colors ?? {} };
   const history = createHistory(first);
+  let current = first;
+  function step() {
+    if (history.now() === current) return false;
+    history.push(current);
+    return true;
+  }
+  function go(move) { const was = current; current = move(); return current !== was; }
   let begun;                                                          // (the skin it is before anything is done)
 
   return {
     moving: !!start.moving, lost: kept?.lost ?? [], another: !!kept?.another,
-    drawings: () => workOut(history.now()).drawings,
-    worn: () => workOut(history.now()).worn,
-    result: () => resultOf(history.now()),
-    paint, choose, setPlain, colorToo, rename,
-    undo: () => history.now() !== history.undo(),
-    redo: () => history.now() !== history.redo(),
+    drawings: () => workOut(current).drawings,
+    worn: () => workOut(current).worn,
+    result: () => resultOf(current),
+    paint, choose, setPlain, colorToo, rename, step,
+    undo: () => go(history.undo),
+    redo: () => go(history.redo),
     can: history.can,
   };
 
   // ---------- what a person does ----------
   function change(next) {
-    if (next === history.now()) return false;
-    history.push(next);
+    if (next === current) return false;
+    current = next;
+    if (!byStep) step();
     return true;
   }
 
   function paint(key, squares, color) {
-    const on = it.today.get(key), now = history.now();
+    const on = it.today.get(key), now = current;
     if (!on || (color !== null && !isSolid(color))) return false;
     const w = on[0].length, places = new Set(squares.filter(([c, r]) => (on[r]?.[c] ?? EMPTY) !== EMPTY).map(([c, r]) => r * w + c));
     if (!places.size) return false;
@@ -192,7 +201,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   }
 
   function choose(letters, color) {
-    const state = settled(history.now()), mine = [letters].flat().filter(one => Object.hasOwn(it.ours, one) && !/^#.{6}00$/.test(it.ours[one]));   // (what can't be seen stays so)
+    const state = settled(current), mine = [letters].flat().filter(one => Object.hasOwn(it.ours, one) && !/^#.{6}00$/.test(it.ours[one]));   // (what can't be seen stays so)
     if (!mine.length || (color !== null && !isSolid(color))) return false;
     const colors = { ...state.colors, ...(color !== null && shadesOf(mine, color.toLowerCase(), it)) };
     if (color === null) for (const one of mine) delete colors[one];
@@ -200,7 +209,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   }
 
   function setPlain(key, on) {
-    const now = history.now(), state = settled(now), isAll = keys => keys.every(one => state.plain.has(one));
+    const now = current, state = settled(now), isAll = keys => keys.every(one => state.plain.has(one));
     if (!it.today.has(key)) return false;
     const { together, mates } = it.about.get(key);
     if (on) return isAll(together) ? false : change({ ...state, plain: new Set([...state.plain, ...together]) });
@@ -211,7 +220,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   }
 
   function colorToo(key) {
-    const now = history.now(), isUnsure = (one, state) => stateOf(one, state) === 'unsure';
+    const now = current, isUnsure = (one, state) => stateOf(one, state) === 'unsure';
     if (!it.today.has(key) || !isUnsure(key, now)) return false;
     const { group, together } = it.about.get(key), keys = [...new Set([...together, ...group])];
     let state = settled(now);
@@ -239,7 +248,7 @@ export function openColoring(given, { skin, from, id, name } = {}) {
   }
 
   function rename(text) {
-    const now = history.now(), called = cleanName(text);
+    const now = current, called = cleanName(text);
     return called && called !== now.name ? change({ ...now, name: called }) : false;
   }
 
