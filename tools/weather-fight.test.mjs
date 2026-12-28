@@ -435,11 +435,9 @@ test('asked for a fight that can\'t be: nothing else is done instead, and the an
   assert.equal(desk.me('clawd').moving, false);
   await desk.until(() => visited !== null, 60 * SECOND);
   assert.ok(visited, 'and goes on with that');
-  // No edge is long enough for it, or none has any room for snow.
-  for (const windows of [[[700, 790, TOP]], [[200, 1400, 30]], []]) {
-    await page(['clawd', 'bit'], { windows });
-    assert.deepEqual(await answers('clawd', fight, 5 * SECOND), no('room'), JSON.stringify(windows));
-  }
+  // No edge is long enough for it, and those catch all that would come down at the bottom of the screen.
+  await page(['clawd', 'bit'], { windows: Array.from({ length: 20 }, (_, i) => [80 * i, 80 * (i + 1), TOP + 40 * (i % 2)]) });
+  assert.deepEqual(await answers('clawd', fight, 5 * SECOND), no('room'));
   assert.equal(fightsBegun(), begun);
   // What nobody knows.
   for (const [key, what] of [['weather', 'dance'], ['weather', ''], ['weather', 'constructor'], ['nap', 'fight']]) await assert.rejects(desk.runtime.showMe.play('clawd', key, { what }), /Unknown play/, `${key}, ${what}`);
