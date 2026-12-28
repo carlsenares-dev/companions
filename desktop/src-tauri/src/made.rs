@@ -103,41 +103,38 @@ struct Loaded {
 }
 
 /// A key at the top level of a text, with its quotes, and its value: both exactly as they are written there.
-pub(crate) struct Member<'a> {
-    pub(crate) key: &'a str,
-    pub(crate) value: &'a RawValue,
+struct Member<'a> {
+    key: &'a str,
+    value: &'a str,
 }
 
 /// The top level of a text that is a JSON object. The values are only passed over, however deep they are.
-pub(crate) struct Members<'a, const LIMIT: usize>(pub(crate) Vec<Member<'a>>);
+struct Members<'a>(Vec<Member<'a>>);
 
-impl<'de, const LIMIT: usize> Deserialize<'de> for Members<'de, LIMIT> {
+impl<'de> Deserialize<'de> for Members<'de> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        struct Each<const LIMIT: usize>;
-        impl<'de, const LIMIT: usize> Visitor<'de> for Each<LIMIT> {
-            type Value = Members<'de, LIMIT>;
+        struct Each;
+        impl<'de> Visitor<'de> for Each {
+            type Value = Members<'de>;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str("a JSON object")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut members = Vec::new();
-                while let Some(key) = map.next_key::<&RawValue>()? {
-                    if members.len() == LIMIT {
-                        return Err(serde::de::Error::custom("too many object members"));
-                    }
-                    members.push(Member { key: key.get(), value: map.next_value()? });
+                while let Some((key, value)) = map.next_entry::<&RawValue, &RawValue>()? {
+                    members.push(Member { key: key.get(), value: value.get() });
                 }
                 Ok(Members(members))
             }
         }
-        from.deserialize_map(Each::<LIMIT>)
+        from.deserialize_map(Each)
     }
 }
 
 /// The one test for every text, from a page or from a file: from the outside in, and no further than its format and
 /// its version.
 fn examine(text: &str) -> Content<Loaded> {
-    let members = match serde_json::from_str::<Members<'_, { usize::MAX }>>(text) {
+    let members = match serde_json::from_str(text) {
         Ok(Members(members)) => members,
         Err(e) => return Content::Damaged(format!("not a JSON object: {e}")),
     };
@@ -149,7 +146,7 @@ fn examine(text: &str) -> Content<Loaded> {
             return Content::Damaged("one of its keys is there twice".into());
         }
     }
-    let value = |name: &str| places.get(name).map(|&place| members[place].value.get());
+    let value = |name: &str| places.get(name).map(|&place| members[place].value);
     let format = value("format").and_then(|json| serde_json::from_str::<String>(json).ok()).filter(|name| is_format(name));
     let Some(format) = format else { return Content::Damaged("it doesn't say its format".into()) };
     let Some(version) = value("version").and_then(whole_from_one) else {
@@ -182,9 +179,9 @@ fn without(text: &str, members: &[Member<'_>], place: usize) -> String {
     let end = |part: &str| start(part) + part.len();
     let Member { key, value } = members[place];
     let (from, to) = match (place.checked_sub(1), members.get(place + 1)) {
-        (Some(before), _) => (end(members[before].value.get()), end(value.get())),
+        (Some(before), _) => (end(members[before].value), end(value)),
         (None, Some(after)) => (start(key), start(after.key)),
-        (None, None) => (start(key), end(value.get())),
+        (None, None) => (start(key), end(value)),
     };
     [&text[..from], &text[to..]].concat()
 }
@@ -275,15 +272,6 @@ impl Made {
         self.store.hold()
     }
 
-    pub fn busy(&self) -> bool {
-        self.store.busy()
-    }
-
-    /// Whether `id` is there with this number (`Store::is_still`). The caller holds `hold`.
-    pub fn is_still(&self, id: &str, rev: u64) -> bool {
-        self.store.is_still(id, rev)
-    }
-
     /// Whether `id` is there now and of a kind that can be on screen: a companion a person made.
     pub fn is_companion(&self, id: &str) -> bool {
         self.store.has(id, |file| file.kind.on_screen)
@@ -370,7 +358,7 @@ impl Made {
 fn announce(parts: &Parts<'_>, change: Change<'_>) {
     match change {
         Change::Saved { id, rev, text, shown } => {
-            if !parts.is_companion(id) && parts.overlays.is_chosen(id) {
+            if !parts.is_companion(id) && parts.overlays.cast().iter().any(|on_screen| on_screen == id) {
                 let _ = panel::put_on_screen(parts, id, false, None);
             }
             if let Some(shown) = shown {
@@ -484,8 +472,7 @@ pub async fn made_deleted(window: WebviewWindow) -> Result<Deleted, Refused> {
 mod tests {
     use super::*;
     use crate::cast::SAVED_KEY;
-    use crate::kept::{is_free, Id};
-    use crate::settings::block_writes;
+    use crate::kept::{is_free, Id, TEMPORARY};
     use crate::overlay::Overlays;
     use crate::panel::Panel;
     use crate::settings::testing::Locked;
@@ -532,9 +519,6 @@ mod tests {
         fn settings(&self) -> Settings {
             let never = Duration::from_secs(3600);
             Settings::open(&self.0, Timing { quiet: never, at_most: never, retry: never }, Arc::new(|_| {})).settings
-        }
-        fn has_temporary(&self, dir: &str) -> bool {
-            fs::read_dir(self.at(dir)).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|ext| ext == "tmp"))
         }
         /// A path in `made/`.
         fn at(&self, name: &str) -> PathBuf {
@@ -658,7 +642,7 @@ mod tests {
         let whole = text(r#"{ "name": "Ü", "z": 1.10, "a": [1e2] }"#, "me");
         assert_eq!(save(&made, A, &whole), Ok(()));
         assert_eq!(config.read(&file(A)).as_deref(), Some(whole.as_str()), "in place when the answer comes");
-        assert!(!config.has_temporary(""));
+        assert!(!config.at(TEMPORARY).exists());
         for made in [made, config.open()] {
             assert!(made.has(A) && !made.has(B));
             assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &whole)] });
@@ -1144,7 +1128,7 @@ mod tests {
                 None => fs::remove_file(config.at(&file(A))).unwrap(),
             }
             assert_eq!(delete(&made, A), Ok(()));
-            assert!(!made.has(A) && is_free(&config.at(&file(A))) && !config.has_temporary(DELETED));
+            assert!(!made.has(A) && is_free(&config.at(&file(A))) && is_free(&config.at(&format!("{DELETED}/{TEMPORARY}"))));
             let written = gone(&config, A);
             assert_eq!(config.read(&written), Some(whole.clone()));
             assert!(fs::metadata(config.at(&written)).unwrap().modified().unwrap() > SystemTime::now() - DAY, "its days count from now");
@@ -1238,27 +1222,27 @@ mod tests {
         super::delete(&parts, A, made.now(A).rev).unwrap();
         assert_eq!(settings.get(SAVED_KEY).as_deref(), Some(r#"["bit"]"#));
 
-        block_writes(&config.0, true);
+        // The settings can't be written: something is where their temporary file goes.
+        let in_the_way = config.0.join("settings.json.tmp");
+        fs::create_dir(&in_the_way).unwrap();
         let refused = super::restore(&parts, A, made.now(A).rev).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
         assert!(refused.message.contains("is back and on screen, but who is on screen could not be saved"), "{}", refused.message);
         assert_eq!(refused.now, Some(Now::Companion(kept(A, made.now(A).rev, Some(&text("{}", ""))))), "with what is kept now");
         assert!(made.has(A) && config.at(&file(A)).exists());
         assert_eq!(overlays.cast(), ["bit", A]);
-        // A refusal returns the live list. With no pages the selection only changes in the cast.
+        // The same for one that is only taken off: who is on screen now comes with the refusal.
         let refused = panel::put_on_screen(&parts, "bit", false, None).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
-        assert_eq!(overlays.cast(), [A]);
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A] }));
         let refused = panel::put_on_screen(&parts, "bit", true, None).unwrap_err();
-        assert_eq!(overlays.cast(), [A, "bit"]);
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A, "bit"] }));
         // One that wasn't on screen has nothing to save there.
         super::delete(&parts, B, made.now(B).rev).unwrap();
         super::restore(&parts, B, made.now(B).rev).unwrap();
 
         // And the list is right as soon as it can be saved.
-        block_writes(&config.0, false);
+        fs::remove_dir(&in_the_way).unwrap();
         settings.flush().unwrap();
         assert_eq!(config.settings().get(SAVED_KEY), Some(format!(r#"["{A}","bit"]"#)));
     }
@@ -1301,12 +1285,12 @@ mod tests {
         let config = Config::new("no-temporary");
         let made = config.open();
         save(&made, A, &text("{}", "1")).unwrap();
-        block_writes(&config.at(""), true);
+        fs::create_dir(config.at(TEMPORARY)).unwrap();
         let refused = made.save(A, &text("{}", "2"), 1, |_| panic!("nothing was saved")).unwrap_err();
         assert_eq!((refused.code, refused.now), (Code::WriteFailed, Some(Now::Companion(kept(A, 1, Some(&text("{}", "1")))))));
         assert_eq!(config.read(&file(A)), Some(text("{}", "1")));
         assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &text("{}", "1"))] });
-        block_writes(&config.at(""), false);
+        fs::remove_dir(config.at(TEMPORARY)).unwrap();
         assert_eq!(save(&made, A, &text("{}", "2")), Ok(()), "and works once it can");
 
         // No place for deleted ones: it isn't deleted.
@@ -1485,7 +1469,7 @@ mod tests {
                 }
                 let answered = format!("{} > {}", answer(&made, command), lies(&config));
                 assert_eq!(answered, *wanted, "{at_start}, then {since}: {command}");
-                assert!(!config.has_temporary("") && !config.has_temporary(DELETED));
+                assert!(!config.at(TEMPORARY).exists() && !config.at(&format!("{DELETED}/{TEMPORARY}")).exists());
                 // And the next start finds all of it, and changes nothing either.
                 drop(made);
                 let before = everything(&config);

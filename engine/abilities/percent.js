@@ -5,7 +5,6 @@
 // move says so: the columns' letters drawn as others (pose.swap), and another number laid over that one
 // (pose.patch). Also the tag that pops up over its head for numbers too long for it. Not an ability itself.
 
-import { temporary } from './temporary.js';
 import { env, clamp, isCurrent, readable } from '../core.js';
 import { props } from '../stage.js';
 import { glyph, textWidth, drawText } from '../pixelfont.js';
@@ -52,10 +51,10 @@ function number(text, left) {
 // it's drawn, and once the run is over (cut short, too) it's as it's drawn.
 export function filled(g, read) {
   const me = g.me, now = () => (isCurrent(g) ? read() : null);
-  const swap = temporary(me.pose, 'swap', () => { const q = now(); return q ? letters(fullOf(q.pct), q.glint ?? 0) : null; });
-  const patch = temporary(me.pose, 'patch', () => { const q = now(); return q ? number(q.text ?? textOf(q.pct), me.view === 'side' && me.face < 0) : null; });
-  return () => { swap(); patch(); };
+  me.pose.swap = () => { const q = now(); return q ? letters(fullOf(q.pct), q.glint ?? 0) : null; };
+  me.pose.patch = () => { const q = now(); return q ? number(q.text ?? textOf(q.pct), me.view === 'side' && me.face < 0) : null; };
 }
+export const asDrawn = me => { me.pose.swap = me.pose.patch = null; };
 
 // ---------- the tag over its head ----------
 // A little dark sign with a number on it, its left end over `from` (its columns): it grows to the right as

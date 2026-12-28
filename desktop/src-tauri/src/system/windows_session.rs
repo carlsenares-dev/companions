@@ -1,6 +1,6 @@
 //! Windows: session lock and sleep, power and the display, from a message-only window on a
 //! thread of its own. `WTSRegisterSessionNotification` sends `WM_WTSSESSION_CHANGE` (lock,
-//! unlock, console and remote connection changes), `RegisterSuspendResumeNotification` sends `WM_POWERBROADCAST` (suspend, resume) and
+//! unlock), `RegisterSuspendResumeNotification` sends `WM_POWERBROADCAST` (suspend, resume) and
 //! `RegisterPowerSettingNotification` sends `PBT_POWERSETTINGCHANGE` (the power source, battery
 //! and energy saver, the session's display on or off; each once right away with its current
 //! value). A message-only window gets no broadcasts, so all of them are asked for explicitly.
@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 
-use ::windows::core::{w, GUID, PWSTR};
+use ::windows::core::{w, GUID};
 use ::windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use ::windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use ::windows::Win32::System::Power::{
@@ -17,9 +17,7 @@ use ::windows::Win32::System::Power::{
     UnregisterSuspendResumeNotification, POWERBROADCAST_SETTING,
 };
 use ::windows::Win32::System::RemoteDesktop::{
-    WTSActive, WTSDisconnected, WTSFreeMemory, WTSQuerySessionInformationW, WTSRegisterSessionNotification,
-    WTSSessionInfoEx, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION, WTSINFOEXW, WTS_CURRENT_SESSION,
-    WTS_SESSIONSTATE_LOCK, WTS_SESSIONSTATE_UNLOCK,
+    WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
 };
 use ::windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_POWER_SAVING_STATUS, GUID_SESSION_DISPLAY_STATUS};
 use ::windows::Win32::System::Threading::GetCurrentThreadId;
@@ -27,8 +25,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, PeekMessageW, PostThreadMessageW,
     RegisterClassW, TranslateMessage, DEVICE_NOTIFY_WINDOW_HANDLE, HWND_MESSAGE, MSG, PBT_APMRESUMEAUTOMATIC,
     PBT_APMRESUMESUSPEND, PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE, PM_NOREMOVE, WINDOW_EX_STYLE, WINDOW_STYLE,
-    KillTimer, SetTimer, WM_POWERBROADCAST, WM_QUIT, WM_TIMER, WM_USER, WM_WTSSESSION_CHANGE, WNDCLASSW,
-    WTS_CONSOLE_CONNECT, WTS_CONSOLE_DISCONNECT, WTS_REMOTE_CONNECT, WTS_REMOTE_DISCONNECT, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
+    WM_POWERBROADCAST, WM_QUIT, WM_USER, WM_WTSSESSION_CHANGE, WNDCLASSW, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
 };
 
 use super::{Power, SessionEvent};
@@ -173,8 +170,6 @@ where
 /// What a message means, if anything (pure, for the tests).
 fn event_of(msg: u32, wparam: usize) -> Option<SessionEvent> {
     match (msg, wparam as u32) {
-        (WM_WTSSESSION_CHANGE, WTS_CONSOLE_DISCONNECT | WTS_REMOTE_DISCONNECT) => Some(SessionEvent::Inactive),
-        (WM_WTSSESSION_CHANGE, WTS_CONSOLE_CONNECT | WTS_REMOTE_CONNECT) => Some(SessionEvent::Active),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK) => Some(SessionEvent::Locked),
         (WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK) => Some(SessionEvent::Unlocked),
         (WM_POWERBROADCAST, PBT_APMSUSPEND) => Some(SessionEvent::Suspended),
@@ -183,46 +178,8 @@ fn event_of(msg: u32, wparam: usize) -> Option<SessionEvent> {
     }
 }
 
-/// Only known states change a pause. Set new reasons before clearing old ones.
-fn session_state(info: &WTSINFOEXW, tell: impl FnMut(SessionEvent)) {
-    if info.Level != 1 {
-        return;
-    }
-    // SAFETY: the level selects this arm of the union.
-    let state = unsafe { &info.Data.WTSInfoExLevel1 };
-    let active = if state.SessionState == WTSActive {
-        Some(true)
-    } else if state.SessionState == WTSDisconnected {
-        Some(false)
-    } else {
-        None
-    };
-    let locked = match state.SessionFlags as u32 {
-        WTS_SESSIONSTATE_LOCK => Some(true),
-        WTS_SESSIONSTATE_UNLOCK => Some(false),
-        _ => None,
-    };
-    super::session_status(active, locked, tell);
-}
-
-fn reconcile() {
-    let (mut buffer, mut length) = (PWSTR::null(), 0);
-    // SAFETY: WTS allocates a WTSINFOEXW for this query. Read it only while held, after checking the size.
-    unsafe {
-        if WTSQuerySessionInformationW(None, WTS_CURRENT_SESSION, WTSSessionInfoEx, &mut buffer, &mut length).is_ok() {
-            if !buffer.0.is_null() && length as usize >= std::mem::size_of::<WTSINFOEXW>() {
-                session_state(&*buffer.0.cast::<WTSINFOEXW>(), report);
-            }
-            WTSFreeMemory(buffer.0.cast());
-        }
-    }
-}
-
 unsafe extern "system" fn session_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if let Some(event) = event_of(msg, wparam.0) {
-        if matches!(event, SessionEvent::Active | SessionEvent::Resumed) {
-            reconcile();
-        }
         report(event);
     }
     if msg == WM_POWERBROADCAST && wparam.0 as u32 == PBT_POWERSETTINGCHANGE {
@@ -269,12 +226,7 @@ fn session_thread(on_event: Handler, ready: mpsc::Sender<u32>) {
             return;
         };
         HANDLER.with(|h| *h.borrow_mut() = Some(on_event));
-        let mut session = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION).is_ok();
-        reconcile();
-        // Remote Desktop Services can still be starting. Poll until notifications are available.
-        if !session {
-            SetTimer(Some(hwnd), 1, 2000, None);
-        }
+        let session = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION).is_ok();
         let power = RegisterSuspendResumeNotification(HANDLE(hwnd.0), DEVICE_NOTIFY_WINDOW_HANDLE).ok();
         // The power source first: the power is reported once it is known.
         let settings: Vec<_> =
@@ -283,14 +235,6 @@ fn session_thread(on_event: Handler, ready: mpsc::Sender<u32>) {
                 .filter_map(|guid| RegisterPowerSettingNotification(HANDLE(hwnd.0), guid, DEVICE_NOTIFY_WINDOW_HANDLE).ok())
                 .collect();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if !session && msg.message == WM_TIMER && msg.hwnd == hwnd {
-                session = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION).is_ok();
-                if session {
-                    let _ = KillTimer(Some(hwnd), 1);
-                }
-                reconcile();
-                continue;
-            }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
@@ -314,35 +258,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_disconnected_unlocked_session_still_rests_and_a_connected_locked_one_does_too() {
-        let read = |state, flags: u32| {
-            let mut info = WTSINFOEXW { Level: 1, ..Default::default() };
-            // SAFETY: level 1 selects this union member.
-            let data = unsafe { &mut info.Data.WTSInfoExLevel1 };
-            data.SessionState = state;
-            data.SessionFlags = flags as i32;
-            let mut events = Vec::new();
-            session_state(&info, |event| events.push(event));
-            events
-        };
-        assert_eq!(read(WTSDisconnected, WTS_SESSIONSTATE_UNLOCK), [SessionEvent::Inactive, SessionEvent::Unlocked]);
-        assert_eq!(read(WTSActive, WTS_SESSIONSTATE_LOCK), [SessionEvent::Locked, SessionEvent::Active]);
-        assert_eq!(read(WTSActive, u32::MAX), [SessionEvent::Active]);
-    }
-
-    #[test]
     fn messages_become_events() {
         assert_eq!(event_of(WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK as usize), Some(SessionEvent::Locked));
         assert_eq!(event_of(WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK as usize), Some(SessionEvent::Unlocked));
         assert_eq!(event_of(WM_POWERBROADCAST, PBT_APMSUSPEND as usize), Some(SessionEvent::Suspended));
         assert_eq!(event_of(WM_POWERBROADCAST, PBT_APMRESUMEAUTOMATIC as usize), Some(SessionEvent::Resumed));
         assert_eq!(event_of(WM_POWERBROADCAST, PBT_APMRESUMESUSPEND as usize), Some(SessionEvent::Resumed));
-        for code in [WTS_REMOTE_DISCONNECT, WTS_CONSOLE_DISCONNECT] {
-            assert_eq!(event_of(WM_WTSSESSION_CHANGE, code as usize), Some(SessionEvent::Inactive));
-        }
-        for code in [WTS_REMOTE_CONNECT, WTS_CONSOLE_CONNECT] {
-            assert_eq!(event_of(WM_WTSSESSION_CHANGE, code as usize), Some(SessionEvent::Active));
-        }
+        // Remote connections, battery changes and the like mean nothing here.
+        assert_eq!(event_of(WM_WTSSESSION_CHANGE, 1), None);
         assert_eq!(event_of(WM_POWERBROADCAST, 10), None);
         assert_eq!(event_of(WM_USER, WTS_SESSION_LOCK as usize), None);
     }

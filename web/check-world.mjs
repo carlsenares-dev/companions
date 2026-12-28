@@ -668,49 +668,6 @@ async function tall(cdp, base) {
       box.style.height = '100%'; box.append(...[...body.children].filter(el => el.localName !== 'script' && el.id !== 'companions-test-overlay')); body.prepend(box);
       if (box.getBoundingClientRect().bottom > -1000 && scrollY > 5000) bad.push('the box is as high as what it holds');
       if (await look() !== plain) bad.push('other places with a box around it as high as the window');
-      root.style.height = body.style.height = '';
-      const rows = Array.from({ length: 10000 }, (_, i) => {
-        const row = document.createElement('div');
-        row.textContent = 'Row ' + i;
-        return row;
-      });
-      body.replaceChildren(...rows);
-      rows[8000].scrollIntoView({ block: 'center' });
-      world.startIds(rows[8000]);
-      const feed = world.snapshot();
-      if (!world.stats().blocks.some(b => b.el === rows[8000] && b.vis)) bad.push('a visible row deep in a list was missed');
-      if (!world.stats().truncated || feed.air || feed.floor.rest.length) bad.push('unverified floor or air in a long list');
-      const scroller = document.createElement('div');
-      Object.assign(scroller.style, { height: '100vh', overflow: 'auto' });
-      scroller.append(...rows); body.replaceChildren(scroller);
-      rows[8000].scrollIntoView({ block: 'center' });
-      world.startIds(rows[8000]); world.snapshot();
-      if (!world.stats().blocks.some(b => b.el === rows[8000] && b.vis)) bad.push('a visible row deep in a scroll box was missed');
-      for (const kind of ['transparent', 'highlighted', 'scrolling']) {
-        const pre = document.createElement('pre'), code = document.createElement('code');
-        Object.assign(pre.style, { height: '100vh', margin: 0, background: 'transparent', border: 'none' });
-        code.textContent = 'word '.repeat(kind === 'scrolling' ? 1000 : 1);
-        if (kind === 'highlighted') code.style.background = 'yellow';
-        pre.append(code); body.replaceChildren(pre); scrollTo(0, 0); pre.scrollLeft = 100;
-        world.startIds(pre);
-        const snap = world.snapshot(), id = world.idOf(pre);
-        if (snap.surfaces.length || snap.floor.rest.length || !snap.occluders.some(o => o.id === id && o.b >= innerHeight - 1))
-          bad.push(kind + ' listing has a seat or leaves its floor or air free');
-      }
-      // The first tied picture keeps its place, and the last box has priority.
-      const { createPageWorld } = await import('/web/page-world.js');
-      const row = Array.from({ length: 10 }, (_, i) => {
-        const el = document.createElement(i === 9 ? 'div' : 'img');
-        Object.assign(el.style, { position: 'absolute', top: '200px', left: 120 * i + 'px', width: '110px', height: '50px' });
-        return el;
-      });
-      row[9].setAttribute('data-companions-surface', '');
-      body.replaceChildren(...row);
-      const small = createPageWorld({ maxSurfaces: 2 });
-      const chosen = small.snapshot().surfaces.map(s => s.ownerId);
-      if (chosen.join() !== [small.idOf(row[9]), small.idOf(row[0])].join()) bad.push('wrong places at the limit');
-      if (small.stats().owners.filter(o => o.type === 'media' && o.linked != null).length > 3) bad.push('pictures still checked after the limit');
-      small.destroy();
       return bad;
     });
     return { page: 'tall', size: 'desktop', problems: problems.concat(t.errors) };

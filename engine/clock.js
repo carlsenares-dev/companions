@@ -3,6 +3,5 @@
 let driver = null;
 export const clockNow = () => driver ? driver.now() : performance.now();
 export const frame = cb => driver ? driver.frame(cb) : requestAnimationFrame(cb);
-export const cancelFrame = id => driver ? driver.cancel?.(id) : globalThis.cancelAnimationFrame?.(id);
 export const later = (cb, ms) => driver ? driver.later(cb, ms) : setTimeout(cb, ms);
 export function useClock(clock) { driver = clock; }

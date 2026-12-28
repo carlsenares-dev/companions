@@ -3,7 +3,7 @@
 //   node --test tools/ultra-apart.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { feet, scene, steps, ultras } from './lib/ultra-bystanders.mjs';
+import { attacks, feet, scene, steps } from './lib/ultra-bystanders.mjs';
 import { overlap } from './fights/squares.mjs';
 
 const { props } = await import('../engine/stage.js');
@@ -24,8 +24,8 @@ const usual = [90, 200, 400].flatMap(gap => [1, -1].map(side => {
   const x = 800 - side * gap / 2;
   return [`${gap} px from the other one on the ${side > 0 ? 'right' : 'left'}`, { x: [x, x + side * gap, x + side * (gap + 170), x - side * 190] }];
 })).concat([['360 px from the other one at one end', {}]]);
-for (const { id, name } of ultras) for (const [where, { screen, x }] of [...usual, ...PLACES[id] ?? []]) {
-  test(`${id}'s ${name}, ${where}, has nobody over anybody else`, async t => {
+for (const id of attacks) for (const [where, { screen, x }] of [...usual, ...PLACES[id] ?? []]) {
+  test(`${id}'s attack, ${where}, has nobody over anybody else`, async t => {
     let look = null;
     await scene(id, async ({ world, D, A, B, C, E }) => {
       const cast = [A, B, C, E], over = new Map(), jumps = [], last = new Map(), far = { most: 0 };
@@ -57,7 +57,7 @@ for (const { id, name } of ultras) for (const [where, { screen, x }] of [...usua
       assert.deepEqual(jumps, []);
       assert.deepEqual(world.errors.map(String), []);
     }, {
-      name, screen,
+      screen,
       prepare() { props.add({ kind: 'look', drawFront: now => look?.(now) }); },
       during({ world, A, B, C, E }) { [A, B, E, C].forEach((me, i) => { if (x) world.place(me.design.id, 'floor', x[i]); }); },
     });

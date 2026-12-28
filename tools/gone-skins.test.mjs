@@ -19,7 +19,7 @@ for (const [id, names] of Object.entries(GONE)) for (const name of names) {
     assert.ok(!skinsFor(design).includes(name), 'it is gone');
     const plain = stage.add(design, 'floor', 60), me = stage.add(design, 'floor', 160);
     applySettings(plain, {});
-    const saved = { skin: name, parachute: { color: name, pattern: 'stripes' }, outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm', does: { nap: false } };
+    const saved = { skin: name, parachute: { color: name, pattern: 'stripes' }, outfit: { head: 'crown', body: 'none' }, size: 1, activity: 'calm', does: { hook: false } };
     applySettings(me, saved);
     assert.deepEqual(colors(me), colors(plain), 'its own colors');
     const now = settingsOf(me);

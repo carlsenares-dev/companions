@@ -85,10 +85,5 @@
         ] }
       }
     }
-  },
-  "wardrobe": {
-    "cape": {
-      "front": { "behind": [-3, -2, ["..o............o..", ".oo............oo.", ".oo............oo.", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo", "oooiiiiiiiiiiiiooo"]], "on": ["............", "............", "............"], "over": [0, -2, ["o.........go"]] },
-      "side": { "behind": [-4, -2, ["...oii", "..ooii", "..ooii", ".oooii", ".oooii", "ooooii"]], "on": [".........", ".........", "........."], "over": [0, -2, ["og"]] } }
   }
 }

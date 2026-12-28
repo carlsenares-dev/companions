@@ -5,8 +5,7 @@
 // longer. With nobody about it pings itself (localhost): out and straight back, "pong 1 ms".
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, stoppable, lerp, rand, clamp } from '../core.js';
-import { recipient, glance, standingBy } from './recipient.js';
+import { env, wait, animate, lerp, rand, clamp } from '../core.js';
 import { cast } from '../companion.js';
 import { standHere } from '../acts.js';
 import { spoken } from '../speech.js';
@@ -15,6 +14,9 @@ import * as fx from '../particles.js';
 import { drawPill, popIn, unitOf } from './badge.js';
 import { squish, turn } from './bounce.js';
 import { drawMini, lightUp, overHead } from './packetparts.js';
+
+// Others it can ping: on screen and standing about (not on the move, carried, asleep, at home or dancing).
+const pingable = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
 
 // A ring going out at (x, y).
 function ring(x, y, s, colors) {
@@ -39,10 +41,7 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
-    const present = friend && recipient(friend);
-    const trip = friend ? stoppable(g, () => !present()) : g;
-    let restoreEyes;
+    const friend = cast.filter(o => pingable(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
     const ink = [me.look.color('@O', 0, 0, clockNow()), '#FFFFFF'];
     const tiny = { kind: 'ping', owner: me, x: 0, y: 0, on: false, drawFront(now) {
       if (tiny.on) drawMini(me, tiny.x, tiny.y, Math.max(1, Math.round(s / 3)), now, { eyes: 'center' });
@@ -59,21 +58,21 @@ export default {
       p.eyes = friend ? (friend.x < me.x ? 'left' : 'right') : 'up';
       // Sent: its header lights up and the ping is off.
       squish(me, 1);
-      await wait(180, trip);
+      await wait(180, g);
       squish(me, -1);
       tiny.on = true;
       const dist = friend ? Math.hypot(friend.x - me.x, friend.y - me.y) : 0;
       const ms = friend ? clamp(dist / (150 * s) * 1000, 320, 950) : 380, high = friend ? clamp(dist * 0.25, 8 * s, 40 * s) : 12 * s;
-      await fly(trip, tiny, here, there, ms, high);
+      await fly(g, tiny, here, there, ms, high);
       squish(me, 0);
       // There: a ring, and the friend looks up at it.
       ring(tiny.x, tiny.y, s, ink);
-      if (friend && standingBy(me, friend)) restoreEyes = glance(friend, 'up');
-      await wait(friend ? 280 : 120, trip);
+      if (friend && pingable(me, friend)) friend.pose.eyes = 'up';
+      await wait(friend ? 280 : 120, g);
       // The pong comes back the same way.
-      await fly(trip, tiny, there, here, ms, high);
+      await fly(g, tiny, there, here, ms, high);
       tiny.on = false;
-      restoreEyes?.();
+      if (friend && pingable(me, friend) && friend.pose.eyes === 'up') friend.pose.eyes = 'center';
       ring(tiny.x, tiny.y, s, ink);
       p.eyes = 'center';
       pill.text = spoken('pong {ms} ms', { ms: friend ? Math.max(2, Math.round(dist / s / 4 + rand(2, 9))) : 1 });
@@ -85,7 +84,7 @@ export default {
       restore();
       squish(me, 0);
       p.eyes = 'center';
-      restoreEyes?.();
+      if (friend && pingable(me, friend) && friend.pose.eyes === 'up') friend.pose.eyes = 'center';
     }
   },
 };
