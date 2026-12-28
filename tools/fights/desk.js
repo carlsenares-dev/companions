@@ -150,5 +150,6 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
 window.desk = { hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
-  tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), winner: fight?.result?.winner?.design.id }) };
+  tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), winner: fight?.result?.winner?.design.id,
+    beds: fight?.beds?.told?.map(q => `${(q.t / 1000).toFixed(1)} ${q.who ?? ''} ${q.what}`).join(' | ') }) };
 window.ready = true;

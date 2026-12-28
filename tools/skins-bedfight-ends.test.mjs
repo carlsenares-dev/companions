@@ -41,6 +41,11 @@ const another = async g => { await animate(300, g, t => { g.me.jump = 10 * t; })
 // What happens then. on: only on the window.
 const WAYS = {
   'picked up': { does: async ({ world, who }) => { const down = world.pickUp(who.design.id); await world.play(500); down(); }, held: true },
+  'let go somewhere else at once': { does: async ({ world, who }) => {
+    const at = { x: who.x < 800 ? 1480 : 120, y: 380 };
+    world.runtime.commands.drop(who.design.id, at);
+    for (let k = 0; k < 12; k++) { await world.play(16); assert.ok(Math.abs(who.x - at.x) < 30, `it is at ${who.x} and was let go at ${at.x}`); }
+  }, held: true },
   'something else to do': { does: ({ world, who }) => { world.runtime.commands.run(who, another); } },
   'sent off': { does: ({ world, who }) => { world.runtime.commands.remove(who.design.id); }, gone: true },
   'its window closed': { window: true, does: ({ world }) => { world.screen.surfaces.shift(); } },
@@ -56,7 +61,7 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
   for (const [k, [stage, at]] of Object.entries(STAGES).entries()) {
     const where = `${way}, ${stage}`, on = how.window || k % 2 ? 'window' : 'floor', world = await live([gardener.id, knight.id, ...(how.with ?? [])], { ...SCREEN, seed: where, options: { gatherings: 'never' } }), usual = { ...RULES };
     try {
-      Object.assign(RULES, { parcel: at.parcel ?? RULES.parcel, raids: [60000, 60000, 0] });
+      Object.assign(RULES, { parcel: at.parcel ?? RULES.parcel, raids: [60000, 60000, 0], coup: 1, hurry: 60000 });
       const pair = [gardener.id, knight.id].map(world.me);
       world.place(gardener.id, on, 550); world.place(knight.id, on, 1050); how.with?.forEach(id => world.place(id, 'other', 180));
       await world.play(200);
@@ -96,7 +101,7 @@ test('the whole page gone in the middle of it: no errors, and the next one begin
   for (const [stage, at] of Object.entries(STAGES).filter(([, at]) => at.beaten)) {
     const world = await live([gardener.id, knight.id], { ...SCREEN, seed: `gone:${stage}`, options: { gatherings: 'never' } }), usual = { ...RULES };
     try {
-      Object.assign(RULES, { parcel: at.parcel ?? RULES.parcel, raids: [60000, 60000, 0] });
+      Object.assign(RULES, { parcel: at.parcel ?? RULES.parcel, raids: [60000, 60000, 0], coup: 1, hurry: 60000 });
       world.place(gardener.id, 'floor', 550); world.place(knight.id, 'floor', 1050);
       await world.play(200);
       world.runtime.commands.startDuel(world.me(gardener.id), world.me(knight.id));

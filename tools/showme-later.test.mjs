@@ -34,6 +34,16 @@ const here = () => live.cast.map(me => me.design.id).sort().join();
 const over = async (shown, most = 3000) => { let said = null; shown.then(a => { said = a; }); assert.ok(await live.until(() => said, most)); return said; };
 const fine = (said = 0) => assert.deepEqual([live.errors, live.failed(), warnings.length], [[], [], said]);
 
+// ---------- in a person's hand ----------
+for (const id of ['elf', 'santa']) test(`${id === 'elf' ? 'whoever is asked' : 'the one it would do it with'} is in a person's hand: it stays there, and nothing is played`, async () => {
+  const showMe = await start(['elf', 'santa']), letGo = await pickUp(id);
+  assert.deepEqual(await over(showMe.play('elf', 'helpsanta')), not('replaced'));
+  await live.step(30);
+  assert.deepEqual([live.all[id].held, events], [true, []]);
+  letGo();
+  fine();
+});
+
 // ---------- before the first ----------
 test('what there is to show, and who could take part, is known without it', async () => {
   const ask = showMe => ['clawd', 'elf', 'duck'].flatMap(id => showMe.list(id).map(entry => [id, entry, showMe.partners(id, entry.key), showMe.partner(id, entry.key)]));
@@ -315,6 +325,7 @@ test('the website has one copy of it, in one file nobody else brings, and it pla
   assert.deepEqual([await holding('runtime/showme.js'), (await holding('engine/skywindows.js')).length], [['c.js'], 1], 'what there is to show is in the script, and the sky windows are still in one place');
   assert.ok(script.includes('showme,' + its[0].slice(-11, -3)), 'the script knows its name');
   assert.deepEqual(files.filter(name => name !== its[0] && text.get(name).includes(its[0])), [], 'nobody else brings it');
+  assert.deepEqual([text.get(its[0]).includes('edge:past'), script.includes('edge:past')], [true, false], 'the way off the page comes with it, not with the script');
   assert.doesNotMatch(text.get(its[0]), /(from|import)\s*"/, 'and it brings no other file along: one request');
   await takeModules();
   let brought = null;

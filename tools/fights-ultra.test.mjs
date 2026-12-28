@@ -8,7 +8,7 @@ import { live, designs, ids } from './lib/live.mjs';
 import { testDesign } from './skin/test-design.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
-const { loadAbilities, readyUltras, ultrasOf } = await import('../engine/abilities.js');
+const { ability, loadAbilities, readyUltras, ultrasOf } = await import('../engine/abilities.js');
 const { possible } = await import('../engine/catalog.js');
 const { props } = await import('../engine/stage.js');
 
@@ -63,6 +63,31 @@ test('it can be shown of whoever has one, right after the duel, without a switch
   const all = ids.filter(id => designs[id].fight?.ultra);
   assert.ok(['ares', 'zeus', 'poseidon', 'clawd', 'hades', 'artemis', 'bastet', 'anubis', 'cupid', 'hermes', 'persephone', 'athena'].every(id => all.includes(id)) && all.every(id => readyUltras(designs[id]).length === ultrasOf(designs[id]).length), `${all}`);
   assert.ok(WITH.every(id => possible(designs[id], 'fight.duel')));
+});
+
+test('of two it shows one after the other, and one that is taken away and made again begins with the first', async () => {
+  const names = designs.clawd.fight.ultra, keeper = testDesign('keeper'), two = { ...keeper, fight: { ...keeper.fight, ultra: names } }, played = [];
+  assert.equal(names.length, 2);
+  const world = await live(['bit', 'clawd'], { surfaces: [], options: { gatherings: 'never' } }), { runtime } = world, olds = names.map(name => ability(name).ultra);
+  names.forEach((name, i) => { ability(name).ultra = function (...given) { played.push(name); return olds[i].apply(this, given); }; });
+  const come = async () => { await runtime.addDesign(two); runtime.setOnScreen(two.id, true); await world.until(() => world.me(two.id)?.idle, 6000); };
+  const show = async () => {
+    let answer = null;
+    runtime.showMe.play(two.id, KEY, { with: 'bit' }).then(a => { answer = a; });
+    await world.until(() => answer, 60000);
+    assert.deepEqual(answer, { played: true, reason: null });
+    await world.play(1500);
+  };
+  try {
+    await come();
+    for (let i = 0; i < 3; i++) await show();
+    assert.deepEqual(played.splice(0), [names[0], names[1], names[0]]);
+    runtime.removeDesign(two.id);
+    await world.play(500);
+    await come(); await show();
+    assert.deepEqual(played, [names[0]]);
+    assert.deepEqual(world.errors.map(String), []);
+  } finally { names.forEach((name, i) => { ability(name).ultra = olds[i]; }); await world.close(); }
 });
 
 test('the other goes down and is helped up again, nobody is beaten, and it is over in good time', async t => {

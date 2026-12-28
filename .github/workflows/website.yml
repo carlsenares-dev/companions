@@ -1,0 +1,204 @@
+name: Website
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      checks:
+        description: What to check
+        type: choice
+        required: true
+        default: all
+        options:
+          - all
+          - unit
+          - phone
+          - desk1
+          - desk2
+          - desk3
+          - desk4
+          - desk5
+          - desk6
+          - desk7
+          - main1
+          - main2
+          - main3
+          - main4
+          - main5
+          - main6
+          - main7
+
+permissions:
+  contents: read
+
+# A run by hand may cost minutes: only a newer push to a pull request ends a run, and only that pull request's own.
+concurrency:
+  group: website-${{ github.event_name }}-${{ inputs.checks }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Prepare the website
+    # Private pull requests take no runner minutes. Manual dispatch also works there.
+    if: github.event_name == 'workflow_dispatch' || toJSON(github.event.repository.private) == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.parts.outputs.matrix }}
+      artifact: ${{ steps.transfer.outcome == 'success' && steps.parts.outputs.artifact || '' }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # Only the free pull request runner needs this step.
+      - name: See whether the website changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: node site/ci.mjs changed
+      - name: Assign the browser parts
+        id: parts
+        if: inputs.checks != 'unit' && (github.event_name == 'workflow_dispatch' || steps.changes.outputs.website == 'true')
+        env:
+          WEBSITE_SELECTION: ${{ inputs.checks || 'all' }}
+          # About 6 minutes per batch in the reference timings, with room for retries on Linux.
+          WEBSITE_BATCHES: >-
+            desk3,desk6,main1,main2,phone
+            desk2,desk4,desk5,main3,main5
+            desk1,desk7,main4,main6,main7
+        run: |
+          matrix="$(node site/ci.mjs matrix)"
+          printf 'matrix=%s\nartifact=website-build-%s\n' "$matrix" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Install esbuild
+        if: steps.parts.outcome == 'success' || inputs.checks == 'unit'
+        working-directory: web
+        run: npm ci
+      - name: Build once for all browser jobs
+        if: steps.parts.outcome == 'success'
+        run: node site/build.mjs
+      - name: Hand the build to the browser jobs
+        id: transfer
+        if: steps.parts.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.parts.outputs.artifact }}
+          path: site/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          # The transfer expires at the shortest artifact retention.
+          retention-days: 1
+      - name: Website unit tests
+        if: inputs.checks == 'unit' || (steps.parts.outcome == 'success' && (github.event_name == 'pull_request' || inputs.checks == 'all'))
+        run: node --test site/test/*.test.mjs
+
+  browser:
+    name: Website browser checks (${{ matrix.name }})
+    needs: build
+    # A red unit test still leaves the browser jobs a build to check.
+    if: ${{ !cancelled() && needs.build.outputs.artifact != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    steps:
+      - *checkout
+      - *node
+      - name: Take the shared build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: site/dist/
+      - name: Install esbuild for the browser fixtures
+        working-directory: web
+        run: npm ci
+      - name: Find Chrome
+        run: |
+          chrome="$(command -v google-chrome)"
+          "$chrome" --version
+          echo "CHROME=$chrome" >> "$GITHUB_ENV"
+          profile="$(mktemp -d)"
+          trap 'rm -rf -- "$profile"' EXIT
+          if ! timeout 60 "$chrome" --headless=new --disable-gpu --user-data-dir="$profile" --dump-dom about:blank > /dev/null; then
+            echo "::warning::Chrome could not start with its sandbox here; the checks run it without."
+            echo 'COMPANIONS_NO_SANDBOX=1' >> "$GITHUB_ENV"
+          fi
+      - name: Check each part and retry a failure once
+        env:
+          PARTS: ${{ matrix.parts }}
+        run: |
+          run_part() {
+            local part="$1" attempt="$2" status=0
+            local log="$RUNNER_TEMP/part-$part-$attempt.log"
+            local shots="$RUNNER_TEMP/website-shots/part-$part/attempt-$attempt"
+            printf '\nPart %s, attempt %s\n' "$part" "$attempt"
+            timeout --kill-after=10s 240s node site/check.mjs --no-build --only "$part" --shots "$shots" > "$log" 2>&1 || status=$?
+            cat "$log"
+            printf '%s\n' "$status" > "$log.status"
+            return "$status"
+          }
+
+          report_failure() {
+            local part="$1" attempt="$2"
+            local log="$RUNNER_TEMP/part-$part-$attempt.log"
+            {
+              printf '\n<details><summary>Part %s, attempt %s (exit %s)</summary>\n\n' "$part" "$attempt" "$(cat "$log.status")"
+              # Keep failed checks and their stacks. Startup errors may have no FAIL line.
+              if grep -q '^FAIL  ' "$log"; then
+                grep -E '^FAIL  |^[[:space:]]+at ' "$log"
+              else
+                tail -n 40 "$log"
+              fi | awk '
+                bytes > 12000 { next }
+                (bytes += length($0) + 5) > 12000 { print "    More in the job log."; next }
+                { print "    " $0 }
+              '
+              printf '\n</details>\n\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          echo '## Website parts' >> "$GITHUB_STEP_SUMMARY"
+          read -r -a parts <<< "$PARTS"
+          red=0
+          SECONDS=0
+          for part in "${parts[@]}"; do
+            # Two attempts take at most 8 1/2 minutes, what comes before and the pictures after them about 4. End here, before the job's time does, and say what is missing.
+            if [ "$SECONDS" -gt 1020 ]; then
+              printf '**Part %s** — not run, too little time left\n\n' "$part" | tee -a "$GITHUB_STEP_SUMMARY"
+              red=1
+            elif run_part "$part" 1; then
+              printf '**Part %s** — green\n\n' "$part" >> "$GITHUB_STEP_SUMMARY"
+              rm -rf -- "$RUNNER_TEMP/website-shots/part-$part"
+            elif run_part "$part" 2; then
+              printf '**Part %s** — green the second time\n' "$part" >> "$GITHUB_STEP_SUMMARY"
+              report_failure "$part" 1
+              rm -rf -- "$RUNNER_TEMP/website-shots/part-$part"
+            else
+              printf '**Part %s** — red\n' "$part" >> "$GITHUB_STEP_SUMMARY"
+              report_failure "$part" 1
+              report_failure "$part" 2
+              red=1
+            fi
+          done
+          exit "$red"
+      - name: Keep the pictures of red parts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website-pictures-${{ matrix.name }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/website-shots/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3

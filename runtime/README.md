@@ -73,10 +73,16 @@ a spectator can step in if no friend can reach the fight. With help, each fighte
 an even chance. The same roll at the start decides all three questions. The helper
 uses its own run. Interrupting it leaves the two fighters to finish with that result.
 They both stop if either fighter leaves before the result.
+With help, too, the winner and the loser do what somebody drew for how they win and lose.
 
 Ares can also protect Aphrodite from a finishing blow, even against a god.
 When he can reach her, she wins. This rescue ignores the count and leaves it unchanged. He goes before
 a friend who is already on the way, and he can come at the blow that would decide the last exchange.
+Two friends don't try their attack together on her while he can come.
+
+Whoever leaves a duel for something else, by itself or in somebody's hand, keeps no light of a blow from that moment on
+(`untilItGoes` in `engine/fights.js`). Where a person has put somebody it stays: whatever in a fight gives back a place it
+remembers asks `putSince` (`engine/core.js`) as it does so, however long ago the one it is about has left.
 
 Whoever a big attack is aimed at has up to half a second to end what it is doing (a hop, a trip) and be on its feet.
 One that needs longer is left out. When nobody needs any, the attack begins in the same frame.
@@ -1187,7 +1193,8 @@ they still decide themselves.
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
-  `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
+  `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't, or a duel while two others are in one: a big attack
+  and an attack on another companion count as duels),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or during loading
   someone gave either companion a command, picked it up or took it off, even briefly) or `failed`
