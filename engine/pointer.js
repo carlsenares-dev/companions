@@ -241,8 +241,8 @@ export const asOne = script => tokens => script(tokens.map(g => linked(g, tokens
 export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => linked(f, [g, f]))]);
 
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
-// or, in the air (a hop cut short), comes down onto what's below (`how`: as fallDown takes it).
-export async function stopHere(g, ledges, how) {
+// or, in the air (a hop cut short), comes down onto what's below.
+export async function stopHere(g, ledges) {
   const me = g.me, p = me.pose;
   Object.assign(p, { legs: 'stand', stride: 0 });
   me.bob = 0; me.hurry = false;
@@ -256,7 +256,7 @@ export async function stopHere(g, ledges, how) {
     const q = l?.geom();
     if (q && Math.abs(q.y - me.y) <= 2 && me.x >= q.x1 && me.x <= q.x2) { arrive(me, { ledge: l, dx: me.x - q.x1, rest: 'stand' }); return; }
   }
-  await fallDown(g, how);
+  await fallDown(g);
 }
 
 // Off to where the pointer is, in a hurry: along its surface and by small hops (and, `far`, its
