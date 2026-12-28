@@ -173,7 +173,6 @@ export function setHeight(heap, c, units, trod = heap.trod[c], calm = false) {
   if ((!heap.dirty || (heap.waits && heap.calm && !calm)) && show[c] && (eighths(is) !== eighths(was) || isSeen(is) !== isSeen(was) || Math.round(trod * 8) !== Math.round(pressed[c] * 8))) { heap.dirty = heap.waits = true; heap.calm = calm; }   // (half a pixel of the page, or less; the last bit of it, too)
   if (is > heap.max + TINY && heap.max < heap.most) { heap.max = highEnough(heap, is); redraw(heap); }
   h[c] = units; pressed[c] = trod;
-  if (heap.lent[c] > is) heap.lent[c] = is;
 }
 // How high a picture has to be for so much snow: as high as snow gets that falls by itself, and where more was asked for a few units more at a time.
 const STEP = 3, highEnough = ({ usual, most }, units) => Math.max(usual, Math.min(most, usual + STEP * Math.ceil((units - usual) / STEP - TINY)));
