@@ -9,7 +9,6 @@
 // It comes now and then instead of stacking and bridging (playerbridge.js), and only where there's
 // room for it: a bit of ground, not too far, and some sky. Where there isn't, it goes its usual way.
 
-import { glance } from './recipient.js';
 import { clockNow, later } from '../clock.js';
 import { env, animate, wait, chance, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
 import { cast, spotPoint, spotScale, setShape, pulse, handPoint } from '../companion.js';
@@ -113,7 +112,7 @@ function flower(x, y, s) {
 }
 // The others look up at it.
 export function lookUp(me, ms = 900) {
-  for (const o of cast) if (free(me, o) && o.pose.eyes === 'center' && Math.hypot(o.x - me.x, o.y - me.y) < 170 * me.s) later(glance(o, 'up'), ms);
+  for (const o of cast) if (free(me, o) && o.pose.eyes === 'center' && Math.hypot(o.x - me.x, o.y - me.y) < 170 * me.s) { o.pose.eyes = 'up'; later(() => { if (o.pose.eyes === 'up') o.pose.eyes = 'center'; }, ms); }
 }
 
 // ---------- the trip ----------

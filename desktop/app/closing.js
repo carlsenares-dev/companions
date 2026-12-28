@@ -19,7 +19,7 @@ const READ = 1000;   // ms: what was said for a shorter time nobody can have rea
 
 // menu: { finish(), unsaved(), lock(on) } (ui/panel.js), finish() a promise of words for what somebody colored and would lose
 // with the window, or of nothing; sendNow(): sends what would be sent a moment later, so it
-// doesn't wait for anything else; settled({ closing }): waits for the requests, with a final write on close; notSaved(): the things that aren't saved
+// doesn't wait for anything else; settled(): resolves once every other request was answered; notSaved(): the things that aren't saved
 // as far as this page knows right now, besides those that are tracked here; answer({ ticket, stay }): a promise of what the window that
 // stays held, 'closing' or 'quit', or of nothing; say(words): the words above the menu, null for none; text(key): the menu's words
 // (ui/strings.js).
@@ -47,7 +47,7 @@ export function createClosing({ menu, sendNow = () => {}, settled, notSaved, ans
     const words = await finished;
     if (words) lost = [{ why: words }];
     while (open.size) await Promise.all(open.keys());
-    await settled({ closing: true });
+    await settled();
   }
   // What isn't saved right now, without asking anybody.
   function known() {
@@ -57,7 +57,7 @@ export function createClosing({ menu, sendNow = () => {}, settled, notSaved, ans
   }
   // The window stayed open. Once nothing is unsaved any more, the app hears that: what isn't saved later is said again.
   async function allSaved() {
-    await settled({ closing: false });
+    await settled();
     return !running && !open.size && !menu.unsaved() && !notSaved().length;
   }
   const inWords = ({ about, why }) => (about ? `${about}: ${why ?? text('closing.notYet')}` : why);

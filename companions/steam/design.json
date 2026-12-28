@@ -224,6 +224,5 @@
       "label": "Classic client",
       "colors": { "N": "#343B31", "B": "#4C5844", "C": "#606D53", "D": "#7B8969", "S": "#30392C", "W": "#E2E4D8", "arms": "#707565", "legs": "#707565" }
     }
-  },
-  "wardrobe": { "cape": true, "scarf": true }
+  }
 }

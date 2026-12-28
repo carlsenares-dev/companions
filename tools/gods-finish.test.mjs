@@ -10,9 +10,9 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { duelOn, bigAttack } = await import('../engine/duel.js');
 const { props } = await import('../engine/stage.js');
-const { ability, ultrasOf } = await import('../engine/abilities.js');
+const { ability } = await import('../engine/abilities.js');
 
-const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis'];
+const GODS = ['ares', 'zeus', 'poseidon', 'clawd', 'aphrodite', 'apollo', 'artemis', 'cupid'];
 const SMALL = { width: 760, height: 480, size: 3 }, TOP = { id: 'top', kind: 'edge', x1: 760, x2: 1240, y: 430 };
 const said = me => me?.design.id;
 
@@ -33,8 +33,7 @@ async function fight(a, b, { tries = null, at = [['floor', 520], ['floor', 970]]
     await world.until(() => duelOn()?.endAt < Infinity);
     const D = duelOn();
     assert.ok(D.gods, 'they fight as equals');
-    // (The first of the attacks of one that has several.)
-    for (const f of D.f.values()) Object.assign(f, { calm: true, ultra: ultrasOf(f.me.design)[0] });
+    for (const f of D.f.values()) f.calm = true;
     await world.until(() => [...D.f.values()].every(f => !f.attack && !f.hurt && !f.heldBy && f.me.anchor && !f.me.moving), 9000);
     if (at[2]) { world.place(a, ...at[0]); world.place(b, ...at[1]); }
     D.f.get(A).hp = 3;

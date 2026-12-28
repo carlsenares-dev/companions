@@ -23,24 +23,22 @@ export default {
       p.eyes = 'closed';
       await wait(350, g);
       p.variant = 'droop';
-      me.twitchAt = clockNow() + rand(...DREAM);
+      me.dreamAt = clockNow() + rand(...DREAM);
       await wait(300, g);
     },
     // Dreaming: an antenna twitches up now and then.
     sleeping(me, now) {
-      if (now > me.twitchAt) {
+      if (now > me.dreamAt) {
         me.pose.variant = chance(0.5) ? 'tiltL' : 'tiltR';
-        me.twitchAt = now + rand(...DREAM);
+        me.dreamAt = now + rand(...DREAM);
         me.twitchEnd = now + TWITCH;
       } else if (me.twitchEnd && now > me.twitchEnd) {
         me.pose.variant = 'droop';
         me.twitchEnd = 0;
       }
     },
-    cutShort(me) { delete me.twitchAt; me.twitchEnd = 0; },
     async wakeUp(g) {
       const me = g.me, p = me.pose;
-      delete me.twitchAt;
       me.twitchEnd = 0;
       p.variant = 'perk';
       fx.star(me.x, (me.bbox ? me.bbox.t : me.y - 18 * me.s) - me.s, 380);

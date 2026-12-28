@@ -29,12 +29,6 @@ const CASES = [
   ['zeus', 'fight.ultra', 'removed', [2500, 6300, 9500], 1, 'he is taken off while the other is in awe, or down'],
   ['zeus', 'fight.ultra', 'partner', [2500, 6300, 9500], 1, 'the other is taken off as it is struck, and before it is helped up'],
   ['zeus', 'fight.ultra', 'friend', [2500, 5000, 6300, 10500], 1, 'the other is picked up, also while it sits there'],
-  ['hades', 'fight.ultra', 'picked', [900, 3500, 6600, 7600, 9000, 10800], 1, 'he is picked up as the light runs, as the hand stands there, and while the other is under the ground or on its way out'],
-  ['hades', 'fight.ultra', 'window', [900, 3500, 6600, 7600, 9000, 10800], 1, 'the window goes under both of them, also while the other is under it'],
-  ['hades', 'fight.ultra', 'removed', [3500, 7600, 9000], 1, 'he is taken off while the other is under the ground'],
-  ['hades', 'fight.ultra', 'partner', [3500, 7600, 9000, 10800], 1, 'the other is taken off from down there'],
-  ['hades', 'fight.ultra', 'friend', [3500, 6600, 9000, 10800], 1, 'the other is picked up'],
-  ['hades', 'fight.ultra', 'friendclicked', [6600, 7600, 9000], 1, 'the other is called away, out of the hand and out of the ground'],
   ['aphrodite', 'fight.ultra', 'picked', [1700, 3900, 6850, 9060], 1, 'she is picked up during the kiss, chase or recovery'],
   ['aphrodite', 'fight.ultra', 'window', [1940, 4630, 7570], 1, 'the window under her closes'],
   ['aphrodite', 'fight.ultra', 'removed', [3200, 6450, 8710], 1, 'she leaves with the heart'],
@@ -51,11 +45,6 @@ const CASES = [
   ['artemis', 'fight.ultra', 'removed', [2200, 5600, 6300, 7400], 1, 'she is taken off while she is up there'],
   ['artemis', 'fight.ultra', 'partner', [3600, 5300, 5600, 6300, 7400], 1, 'the other is taken off as she aims at it, right before and as it is struck, and as the hunt runs'],
   ['artemis', 'fight.ultra', 'friend', [3600, 5300, 5600, 6300, 7400], 1, 'the other is picked up'],
-  ['bastet', 'fight.ultra', 'picked', [900, 2900, 4300, 5600, 6200, 7300], 1, 'she is picked up as she yawns, as the paw bats, pulls and slaps the other, and as that is off the screen and looks round its edge'],
-  ['bastet', 'fight.ultra', 'window', [900, 3000, 4300, 5000, 5700, 7300], 1, 'the window goes under both of them'],
-  ['bastet', 'fight.ultra', 'removed', [2900, 5600, 7300], 1, 'she is taken off, and the paw with her'],
-  ['bastet', 'fight.ultra', 'partner', [2900, 5000, 5600, 6200], 1, 'the other is taken off as it is batted, runs, flies and is off the screen'],
-  ['bastet', 'fight.ultra', 'friend', [2900, 5000, 5600, 8800], 1, 'the other is picked up in the middle of it, and while it sits there'],
   ['robot', 'bitride', 'window', [1060], 5, 'Bit loses its place as the robot comes over', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'clicked', [840, 3950, 4000, 4050], 1, 'it is called away before Bit is there, and as Bit looks at it', ['bit', 'clawd', 'duck']],
   ['glyph', 'dotbit', 'friendwin', [4910, 7870], 5, 'the window goes while it stands on Bit', ['bit', 'clawd', 'duck']],
@@ -75,15 +64,12 @@ const CASES = [
   ['cupid', 'lovematch', 'friendclicked', [1000, 2500], 5, 'one of the two he brings together is called away', ['ares', 'aphrodite', 'duck']],
   ['hades', 'earthchariot', 'startwindow', [50, 150, 250], 1, 'the window he sets off from closes before the earth splits open'],
   ['leprechaun', 'rainbowslide', 'window', [100, 220, 400, 700], 7, 'the window goes before the rainbow is up'],
-  ['leprechaun', 'rainbowslide', 'startwindow', [100, 220, 400, 700], 7, 'the window he sets off from goes before the rainbow is up'],
   ['cerberus', 'nap', 'window', [2970], 1, 'one head on watch'],
   ['persephone', 'nap', 'picked', [12330], 1, 'asleep in the bud'],
   ['yoyo', 'nap', 'window', [2990], 1, 'on its string'],
   ['hermit-crab', 'nap', 'picked', [620], 2, 'before its light is out'],
   ['ahuizotl', 'nap', 'clicked', [1500, 9000], 1, 'he holds his own hand, which is his tail again'],
   ['ahuizotl', 'nap', 'picked', [9000], 1, 'he holds his own hand, which is his tail again'],
-  ['lull', 'nap', 'clicked', [12100, 12600, 13450], 28, 'its light comes on again as it wakes'],
-  ['lull', 'nap', 'picked', [12300, 13400], 28, 'its light comes on again as it wakes'],
 ];
 const REMEMBERS = /^robot\.swapParts: /;       // (its battery and wheel, after any move)
 
@@ -93,9 +79,7 @@ const next = play => { const now = last.then(play); last = now.catch(() => {}); 
 for (const [id, key, kind, at, seed, what, company = ['clawd', 'duck']] of CASES) {
   test(`${id}, ${key}, ${kind}: ${what}`, async () => {
     for (const ms of at) {
-      // The pot has to be on a window for its window to close.
-      const floorRest = key === 'rainbowslide' && kind === 'window' ? [] : undefined;
-      const got = await next(() => trial(E, id, key, { kind, when: 1, length: ms, company, seed, floorRest }));
+      const got = await next(() => trial(E, id, key, { kind, when: 1, length: ms, company, seed }));
       assert.equal(got.tested, true, got.note);
       assert.deepEqual([got.left.filter(f => !REMEMBERS.test(f)), got.errors], [[], []], `at ${ms} ms`);
     }

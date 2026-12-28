@@ -17,7 +17,7 @@ import { TEST_SKINS } from '../skin/test-skins.mjs';
 const { discoverLedges } = await import('../../engine/world.js');
 const { travelTo } = await import('../../engine/travel.js');
 const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubble: 'bubbleSpot' };   // (what looks for room there)
-const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake'];                  // ("ultra": the giant, in a duel)
+const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace'];                                // ("ultra": the giant, in a duel)
 const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 
 const { values: options } = parseArgs({ options: { for: { type: 'string', default: '540' }, seed: { type: 'string', default: '1' }, moves: { type: 'string' }, only: { type: 'string' } } });
@@ -65,16 +65,14 @@ async function tryOne(move, k) {
   let did = false, letGo = Infinity, over = 0, together = false;
   const bad = text => findings.push(`${move} ${k} (${me.design.id} at ${s}, ${w} by ${h}, with ${company.map(o => o.design.id).join(', ') || 'nobody'}${did ? `, ${how} at ${Math.round(cut)} ms` : ''}): ${text}`);
   try {
-    const struck = new Set(), falling = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
+    const struck = new Set(), foes = company.slice(0, pick([1, 1, 4])), asked = k % 4 !== 0, t0 = st.now();
     if (trip) {
       const plan = tripFor(st, me, ways[move], w, h);
       if (!plan) return;
       st.run(me, g => travelTo(plan.to, g, move));
-    } else if (move === 'ultra') st.run(me, g => ability('playergiantfight').ultra(g, foes, o => { struck.add(o); if (k % 7 === 3) return false; falling.add(o); return true; }));   // (now and then nobody takes the blow)
+    } else if (move === 'ultra') st.run(me, g => ability('playergiant').ultra(g, foes, o => struck.add(o)));
     else st.run(me, async g => { me.idle = !asked; await ability(move).idle(g); });
     const ended = await st.play(60000, () => {
-      // (Struck, it does what a duel tells it once it's on something: here, stand.)
-      for (const o of falling) if (!cast.includes(o) || o.held || o.anchor) { falling.delete(o); if (o.anchor && !o.held) st.run(o, async () => {}); }
       const el = st.now() - t0, other = pick(company.filter(o => cast.includes(o))) || me, win = pick(st.wins);
       if (!did && company.some(o => !o.idle)) together = true;
       if (!did && el > cut && me.busy) {
@@ -89,7 +87,7 @@ async function tryOne(move, k) {
       }
       if (el > letGo) { letGo = Infinity; for (const o of [...cast]) if (o.held) st.letGo(o); }
       for (const o of cast) if (![o.x, o.y, o.rot, o.jump, o.sink, o.bob, o.s].every(Number.isFinite)) throw new Error(`${o.design.id}: not a number`);
-      if (el <= 400 || cast.some(o => o.busy || o.held || !o.anchor)) return false;
+      if (el <= 400 || cast.some(o => o.busy || o.held)) return false;
       over ||= el;
       return el > over + 5000;                               // (what flies about has gone by then)
     });

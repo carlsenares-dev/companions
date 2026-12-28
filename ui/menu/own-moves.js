@@ -12,11 +12,11 @@
 //   - A new one always begins empty: not with a move the companion has, and not with another one of one's own.
 //   - A name that is being typed when the window closes isn't kept.
 //   - When unfinished changes that were discarded earlier are brought back elsewhere, the Undo for newer ones goes from here.
-import { airborne, can } from '../../engine/catalog.js';
+import { airborne } from '../../engine/catalog.js';
 import { hasMoment } from '../../engine/beginnings.js';
 import { isSwitched } from '../../engine/play-moments.js';
-import { playName, plays } from '../../engine/play-pictures.js';
-import { asChosen, wornOf } from '../../engine/settings.js';
+import { playName } from '../../engine/play-pictures.js';
+import { settingsOf } from '../../engine/settings.js';
 import { lookFor } from '../../engine/skins.js';
 import { companionName, skinName } from '../content.js';
 import { createOwnName } from '../own-name.js';
@@ -26,7 +26,7 @@ import { createTakenAway } from '../taken-away.js';
 import { groupWith } from './pages/moves-list.js';
 
 // The Show me that plays the one of each moment (runtime/showme.js). Those with a switch have their own.
-const SHOW = { walk: 'near', fly: 'near', sleep: 'nap', attack: 'pests:bug', hop: 'hop', pointer: 'pointer', win: 'win', lose: 'lose' };
+const SHOW = { walk: 'near', fly: 'near', sleep: 'nap', attack: 'pests:bug' };
 // Why one can't play, in words that say what helps. (`rests` in maker/own-animations.js)
 const WHY = { redrawn: 'moves.own.no.redrawn', size: 'editor.own.no.size', empty: 'editor.own.no.empty', room: 'editor.own.no.room', wrong: 'moves.own.no.wrong' };
 
@@ -67,27 +67,16 @@ export function createOwnMoves(ctx) {
         onDone: ({ name, ...out }) => onDone({ out: told && told.play === out.play ? told : out, name }) });
     },
     keep: (v, ...step) => animations.keep(v.for, v.id, ...step),
-    use(v, { out, name }) {
-      const before = out.play?.as === 'pointer' && selection(v.for, 'pointer');
-      const saving = animations.use(v.for, v.id, { ...out, name });
-      v.pointer = !!before;
-      if (before) ctx.did?.(saving.then(answer => {
-        if (!answer.refused) return picked(v.for, 'pointer', name || nameOf(v), before, answer.id);
-      }));
-      return saving;
-    },
+    use: (v, { out, name }) => animations.use(v.for, v.id, { ...out, name }),
     unsent: () => animations.unsent(),
     isAbout: (v, one) => v.for === one.for && v.id === one.id,
     nameOf,
     companion: v => v.for,
     through(v, answer) { v.answer = answer; pushes({ for: v.for, id: v.id, name: nameOf(v) }, answer); },
-    since: v => t(v.answer.on && !v.answer.why ? 'moves.own.sinceOn' : 'moves.own.sinceOff'),
+    since: v => t(v.answer.on ? 'moves.own.sinceOn' : 'moves.own.sinceOff'),
     used(v) {
       if (!ctx.sees(v.for)) ctx.show(v.for);
-      if (v.answer.says === 'twelve') undo.say(t('editor.twelve'));
-      else if (v.answer.why) undo.say(`${t('made.skin.saved', { skin: nameOf(v) })} ${reason(find(v) ?? v, v.answer.why)}`);
-      else if (v.pointer && runtime.getOptions().events?.pointer === false) undo.say(t('moves.offForAll'));
-      else undo.say(t(v.answer.on && !noFights(all[v.for], find(v)?.as) ? 'moves.own.plays' : 'made.skin.saved', { name: itsName(v.for), animation: nameOf(v), skin: nameOf(v) }));
+      undo.say(t(v.answer.on ? 'moves.own.plays' : 'made.skin.saved', { name: itsName(v.for), animation: nameOf(v), skin: nameOf(v) }));
       ctx.focus(...wayTo(v));
     },
     back(v) { redraw(); ctx.focus(v.from, ...wayTo(v)); },
@@ -113,66 +102,46 @@ export function createOwnMoves(ctx) {
   const change = (one, key) => open(one, key, { animation: one.id });
 
   // ---------- which one it does ----------
-  // One choice at a time for each moment and for each switch: a second click on the same asks for nothing, and of two that come one after
-  // the other only the last one that took counts. was: what there was before the first of them.
+  // One choice at a time for each group and for each switch: a second click on the same asks for nothing, and of two that come one after
+  // the other only the last one counts. { to, was }: until that is saved. was: what there was before the first of them.
   const choosing = new Map();
-  function choose(key, to, before, ask, end) {
+  async function choose(key, to, before, ask, end) {
     const last = choosing.get(key);
     if (last && last.to === to) return;
     const now = { to, was: last ? last.was : before };
-    if (last) last.next = now;
     choosing.set(key, now);
     left();
-    now.saving = during(ask());
-    const step = now.saving.then(async answer => {
-      if (!now.next) choosing.delete(key);
-      else if (answer.refused) return;
-      // If the later clicks were all refused, this one still has its Undo.
-      for (let later = now.next; later; later = later.next) if (!(await later.saving).refused) return;
-      const change = end(answer, now.was);
-      redraw();
-      return change;
-    });
-    ctx.did?.(step);
-    return step;
+    const answer = await during(ask());
+    if (choosing.get(key) !== now) return;
+    choosing.delete(key);
+    end(answer, now.was);
+    redraw();
   }
-  // The same keys as a switch or a pick in changes.js.
-  const choice = (id, keys, what, was, to, is, put) => ({ keys, name: t('frame.of', { name: itsName(id), what }),
-    back: () => put(was), again: () => put(to), matches: isBack => is(isBack ? was : to), untouched: () => hasPage(id) });
+  // Undo and Redo of a choice (ctx.did): only while it's still as this one left it. is(): what is chosen now.
+  const didChoose = (id, what, was, to, is, put) => ctx.did?.({ name: t('frame.of', { name: itsName(id), what }), back: () => put(was), again: () => put(to), untouched: isBack => hasPage(id) && is(isBack ? was : to) });
 
-  // A pick and its pointer switch are one history step, including an inherited switch.
-  function selection(id, as) {
-    return { value: chosen(id, as), pointerSwitch: as === 'pointer' ? runtime.getCompanion(id).does.pointer ?? null : undefined };
-  }
-  function picked(id, as, name, was, value) {
-    const keys = [`${id} plays ${as}`], to = { value, pointerSwitch: was.pointerSwitch };
-    if (as === 'pointer') {
-      keys.push(`${id} does pointer`);
-      if (value) to.pointerSwitch = true;
-    }
-    const same = state => {
-      const now = selection(id, as);
-      return now.value === state.value && now.pointerSwitch === state.pointerSwitch;
+  // One each: `one`, or null for what the companion does by itself. moments: those of the group (one for flying stands beside those for walking):
+  // only one of all these is chosen. usual: what the companion does by itself, in words.
+  function pick(id, moments, one, usual) {
+    const pickAll = async (set, how) => {
+      const answers = await Promise.all(moments.map(as => animations.pick(id, as, set[as], how)));
+      return answers.find(({ refused }) => refused) ?? answers[Math.max(0, moments.indexOf(one?.as))];
     };
-    if (!same(was) && same(to)) return choice(id, keys, name, was, to, same,
-      set => during(animations.pick(id, as, set.value, { evenGone: true, pointerSwitch: set.pointerSwitch })));
-  }
-  function pick(id, as, one, usual) {
-    const before = selection(id, as), value = one?.id ?? null;
-    return choose(`${id} ${as}`, value, before, () => animations.pick(id, as, value), (answer, was) => {
+    const now = () => Object.fromEntries(moments.map(as => [as, chosen(id, as)])), to = Object.fromEntries(moments.map(as => [as, one?.as === as ? one.id : null]));
+    const same = set => moments.every(as => chosen(id, as) === set[as]);
+    return choose(`${id} ${moments[0]}`, one?.id ?? null, now(), () => pickAll(to), (answer, was) => {
       if (answer.refused) { if (one) fail(one, answer.refused.text); else tell(`${itsName(id)}: ${answer.refused.text}`); return; }
       if (one) pushes(one, answer);
-      return picked(id, as, one?.name ?? usual, was, value);
+      // (What was picked before can be gone. It's picked again all the same, as it was, and plays as soon as it's back.)
+      if (!same(was) && same(to)) didChoose(id, one?.name ?? usual, was, to, same, set => during(pickAll(set, { evenGone: true })));
     });
   }
   function turn(one, on) {
-    const put = to => during(animations.turn(one.for, one.id, to));
-    const same = state => { const now = find(one); return now?.on == null ? undefined : now.as === one.as && now.on === state; };   // (deleted for now)
-    return choose(keyOf(one), on, find(one)?.on, () => animations.turn(one.for, one.id, on), (answer, was) => {
+    const isOn = () => find(one)?.on ?? null, put = to => during(animations.turn(one.for, one.id, to));
+    return choose(keyOf(one), on, isOn(), () => animations.turn(one.for, one.id, on), (answer, was) => {
       if (answer.refused) { fail(one, answer.refused.text); return; }
       pushes(one, answer);
-      const key = playName({ id: one.for }, one);
-      if (was !== on && same(on)) return choice(one.for, [`${one.for} does ${key}`], one.name, was, on, same, put);
+      if (was !== on && isOn() === on) didChoose(one.for, one.name, was, on, is => isOn() === is, put);
     });
   }
   function pushes(one, { pushed: others = [] }) {
@@ -190,57 +159,33 @@ export function createOwnMoves(ctx) {
     redraw();
   }
   const forget = one => { failed.delete(keyOf(one)); };
-  // Gives whether there was something to say about it: another trip has its place among the twelve by now, so it's off.
-  function cameBack(one, answer) {
-    pushes(one, answer);
-    if (answer.says !== 'twelve') return false;
-    fail(one, t('editor.twelve'));
-    return true;
-  }
   const away = createTakenAway({ button: 'own', key: one => one.id, things: animations, visits, undo, redraw, focus: ctx.focus, deletedChanged: () => ctx.deletedChanged?.(), sees: ctx.sees, did: ctx.did, find, isKept, hasPage, wayTo, afterIt, forget, fail,
-    notBack: one => says(one, t('made.draft.notBack')), isBack: cameBack });
+    notBack: one => says(one, t('made.draft.notBack')), isBack: (one, answer) => pushes(one, answer) });
   const { remove, discard } = away;
   const { rename, save } = createOwnName({ things: animations, during, once: away.once, find, hasPage, forget, fail, did: ctx.did, redraw, download: ctx.download });
 
   // ---------- what its page shows ----------
   const button = (one, does, words, press) => ({ focus: `own:${does}:${one.id}`, text: t(words), does: press });
-  const reason = (one, why) => (why === 'kind' ? t(['walk', 'fly'].includes(one.as) ? `editor.own.no.${one.as}` : 'moves.own.cannot') : t(WHY[why] ?? 'moves.own.no.wrong', { name: itsName(one.for) }));
-
-  // Why one for a fight won or lost never plays now, whatever is picked, or null: its companion neither fights nor turns evil.
-  function noFights(me, as) {
-    if (!['win', 'lose'].includes(as) || ['fight.duel', 'fight.evil'].some(id => can(asChosen(me), id))) return null;
-    return t(runtime.getOptions().events?.fights === false ? 'moves.offForAll' : 'moves.own.onlyFights');
-  }
+  const reason = (one, why) => (why === 'kind' ? t(one.as === 'fly' ? 'editor.own.no.fly' : 'editor.own.no.walk') : t(WHY[why] ?? 'moves.own.no.wrong', { name: itsName(one.for) }));
 
   // One of them as its page needs it, as plain data and with what can be done there:
   //   id, label, as, isNew     isNew: it was never used, so it isn't among those the companion can do
   //   isChanged                it was used, and has changes that aren't finished: a file of it is without those
   //   key, how, show()         its Show me, and the design in which it plays in a picture: { design, text }, text: why it can't there either
   //   isDone                   its companion does it by now, so it can be seen on the screen, too
-  //   on, words, when          whether it does it by itself, its state, and the moment it plays
+  //   on, words                whether it does it by itself, or would; and what else there is to say, in a few words
   //   locked                   why it can't be opened with this version of the app, or null
-  //   shut                     why its mark can't be pressed now, or null
   //   does                     { turn(on) of one with a switch, change(key), discard(byKey), rename(text), save(say), remove(byKey) }: those that aren't there it doesn't have
-  function rowOf(me, one, isNew, worn = null) {
-    const { id: whose } = me.design, { id, as, on: picked = false, rests = null, locked } = one, its = { for: whose, id, name: one.name || t('made.myAnimation'), as };
-    const moment = as ?? 'idle', alone = () => animations.byItself(whose, one.animation ?? id);
-    // A pick that isn't in the design yet can still be shown by itself.
-    function excluded(design, play = design?.plays?.find(one => one.id === id)) {
-      return play && !plays({ design, look: lookFor(design, worn) }, play) ? t('moves.own.notIn', { skin: skinName(design, worn) }) : null;
-    }
-    const laid = me.design.plays?.find(play => play.id === id);
-    const skin = !worn || rests || locked ? null : laid ? excluded(me.design, laid) : worn !== 'original' ? excluded(alone().design) : null;
-    const off = as === 'pointer' && runtime.getOptions().events?.pointer === false;
-    const shut = noFights(me, as), on = picked && !shut && (as !== 'pointer' || (!off && can(asChosen(me), 'pointer')));
-    const words = off ? t('moves.offForAll') : locked ? t('moves.own.newer') : skin ? skin : isNew ? t('made.unfinished') : rests ? t('moves.own.cannot') : shut ?? (one.draft ? t('made.unfinishedChanges') : null);
-    const when = ['hop', 'travel', 'pointer', 'win', 'lose'].includes(as) ? t(`editor.when.${as}`) : null;
-    return { id, label: its.name, as, isNew, isChanged: !isNew && !!one.draft, on, words, when, locked: locked ? t('made.draft.no.locked') : null, shut, isDone: (shut ? picked : on) && !rests && !skin,
-      canSave: !isNew && animations.canSave(whose, id), key: isSwitched(moment) ? playName(me.design, { id }) : SHOW[moment], how: { own: id },
-      still: () => animations.still(whose, one, worn, me.paint),
+  function rowOf(me, one, isNew) {
+    const { id: whose } = me.design, { id, as, on = false, rests = null, locked } = one, its = { for: whose, id, name: one.name || t('made.myAnimation'), as };
+    const moment = as ?? 'idle', worn = settingsOf(me).skin, skin = one.notIn?.includes(skinName(me.design, worn)) ? skinName(me.design, worn) : null;
+    const words = locked ? t('moves.own.newer') : isNew ? t('made.unfinished') : rests ? t('moves.own.cannot') : skin ? t('moves.own.notIn', { skin }) : one.draft ? t('made.unfinishedChanges') : null;
+    return { id, label: its.name, as, isNew, isChanged: !isNew && !!one.draft, on, words, locked: locked ? t('made.draft.no.locked') : null, isDone: on && !rests,
+      key: isSwitched(moment) ? playName(me.design, { id }) : SHOW[moment], how: { own: id },
       show() {
         if (isNew && !one.animation) return { design: null, text: t('made.draft.no.locked') };
-        const { design, why } = alone();
-        return { design, text: why ? (why === 'gone' ? t('made.no.gone') : reason(its, why)) : excluded(design) };
+        const { design, why } = animations.byItself(whose, one.animation ?? id);
+        return { design, text: why && (why === 'gone' ? t('made.no.gone') : reason(its, why)) };
       },
       does: {
         ...(!isNew && isSwitched(as) && { turn: next => turn(its, next) }),
@@ -263,7 +208,7 @@ export function createOwnMoves(ctx) {
     for (const one of missing) {
       if (!moments.includes(one.moment) || taken.some(other => other.one.id === one.id)) continue;
       const name = one.name ?? t('made.myAnimation'), text = one.why === 'moment' ? { text: t('made.play.no.moment', { name }) } : { bold: name, text: t('moves.own.missing', { name: itsName(id) }) };
-      lines.push({ key: `missing ${one.id}`, ...text, buttons: [button(one, 'forget', 'moves.own.forget', () => letGo(one.moment))] });
+      lines.push({ key: `missing ${one.id}`, ...text, buttons: [button(one, 'forget', 'moves.own.forget', letGo)] });
     }
     return lines;
   }
@@ -283,8 +228,7 @@ export function createOwnMoves(ctx) {
     if (!animations.canHave(id)) return null;
     const { animations: listed, drafts, missing } = animations.list(id), full = animations.noMore(id)?.text ?? null, hovers = airborne(design);
     const kept = listed.map(one => ({ ...one, name: one.name || t('made.myAnimation') })), taken = away.away(id);
-    const { skin } = wornOf(me);
-    const rows = [...kept.map(one => rowOf(me, one, false, skin)), ...drafts.map(one => rowOf(me, one, true, skin)),
+    const rows = [...kept.map(one => rowOf(me, one, false)), ...drafts.map(one => rowOf(me, one, true)),
       ...taken.filter(({ isThere }) => !isThere).map(({ one, undo: back }) => ({ id: one.id, label: one.name, as: one.as, gone: { text: one.text, undo: back } }))];
     const spot = row => { const key = keyOf({ for: id, id: row.id }); if (!places.has(key)) places.set(key, places.size); return places.get(key); };
     for (const row of rows) spot(row);
@@ -293,12 +237,11 @@ export function createOwnMoves(ctx) {
       unreadable: animations.unreadable(id).map(({ id: one, name, problem }) => ({ key: `unreadable ${one}`, bold: name ?? t('made.myAnimation'), text: t(problem === 'newer' ? 'made.problemNewer' : 'made.problemRead') })),
       // usual: what the companion does here by itself, in words.
       of(moments, usual) {
-        const available = moments.filter(as => hasMoment(as, design, hovers));
-        const choice = (as, row) => pick(id, as, row && { for: id, id: row.id, name: row.label, as }, usual);
-        const tripsFull = moments.includes('travel') && kept.some(one => one.as === 'travel' && one.on) && animations.fullTrip(id);
-        return { tripsFull, rows: rows.filter(row => moments.includes(row.as ?? 'idle')), lines: linesOf(id, moments, { kept, missing, taken }, as => choice(as, null)),
-          isChoice: as => kept.some(one => one.as === as), isPicked: as => chosen(id, as) !== null, pick: choice, show: () => animations.byItself(id, null),
-          full, available, make: available.length ? (key, as) => open({ for: id, id: null, name: itsName(id), as }, key, { as }) : null };
+        const its = moments.filter(as => !isSwitched(as)), as = moments.find(one => hasMoment(one, design, hovers));
+        const choice = row => pick(id, its, row && { for: id, id: row.id, name: row.label, as: row.as }, usual);
+        return { rows: rows.filter(row => moments.includes(row.as ?? 'idle')), lines: linesOf(id, moments, { kept, missing, taken }, () => choice(null)),
+          isChoice: kept.some(one => its.includes(one.as)), isPicked: its.some(one => chosen(id, one) !== null), pick: choice, show: () => animations.byItself(id, null),
+          full, make: as ? key => open({ for: id, id: null, name: itsName(id), as }, key, { as }) : null };
       },
     };
   }
@@ -307,7 +250,7 @@ export function createOwnMoves(ctx) {
   function theirs() {
     return [...new Set([...animations.whose(), ...away.whose()])].filter(hasPage).map(whose => {
       const { animations: kept, drafts } = animations.list(whose), me = all[whose];
-      const of = isNew => one => { const { id, label: name, isChanged, locked, canSave, does: { change: open, ...does } } = rowOf(me, one, isNew); return { kind: 'animation', id, for: whose, name, isNew, isUnfinished: isNew || isChanged, locked, canSave, focus: `own:${id}`, does: { ...does, open } }; };
+      const of = isNew => one => { const { id, label: name, isChanged, locked, does: { change: open, ...does } } = rowOf(me, one, isNew); return { kind: 'animation', id, for: whose, name, isNew, isUnfinished: isNew || isChanged, locked, focus: `own:${id}`, does: { ...does, open } }; };
       return { for: whose, lines: away.lines(whose), rows: [...kept.map(of(false)), ...drafts.map(of(true)),
         ...away.away(whose).filter(({ isThere }) => !isThere).map(({ one, undo: back }) => ({ kind: 'animation', id: one.id, for: whose, name: one.name, gone: { text: one.text, undo: back } }))] };
     });
@@ -343,7 +286,8 @@ export function createOwnMoves(ctx) {
       if (isHere && isThere) ctx.show(row.for);
       const isSaid = away.returned(row, one, back);
       if (!isThere) return isSaid;
-      if (!cameBack(one, back) && !isSaid) (isHere ? undo.say : tell)(t('made.isBack', { name: one.name }));
+      pushes(one, back);
+      if (!isSaid) (isHere ? undo.say : tell)(t('made.isBack', { name: one.name }));
       if (isHere) ctx.focus(...wayTo(one));
       return true;
     },

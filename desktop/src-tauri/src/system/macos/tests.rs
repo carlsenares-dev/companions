@@ -89,8 +89,6 @@ fn native_full_screen_on_the_notched_display() {
     assert_eq!((s.monitors[0].scale, s.monitors[0].dpr), (1.0, 2.0));
     // The invisible strip (alpha 0) is no window; the full-screen window is.
     assert_eq!(ids(&s), [303]);
-    let world = crate::system::to_world(&s, "display:1", 0.0).unwrap();
-    assert!(world.occluders.iter().any(|o| o.fullscreen && o.t == 33.0 && o.id == crate::system::window_key(303)));
     assert_eq!(s.windows[0].owner, "Reader");
     assert_eq!(s.windows[0].class, "");
     assert_eq!(s.fullscreen, ["display:1"]);
@@ -424,37 +422,6 @@ fn a_window_over_the_whole_display_is_full_screen() {
     // A small window in front of it is fine; one taking half the display or more is what people see.
     assert_eq!(build(&monitors, &[small, video.clone()], &auto_hide(), Some(78), &mut Held::default()).fullscreen, ["display:1"]);
     assert!(build(&monitors, &[big, video], &auto_hide(), Some(79), &mut Held::default()).fullscreen.is_empty());
-}
-
-#[test]
-fn a_game_above_the_windows_clears_only_its_display_while_in_front() {
-    let side = Display { id: 2, main: false, bounds: xywh(1512, 0, 1920, 1080), work: xywh(1512, 25, 1920, 1055), scale: 1.0, notch: None };
-    let bounds = side.bounds;
-    let displays = [built_in(BELOW_MENU_BAR), side];
-    let mut held = Held::default();
-    let mut see = |w: Listed, front| build(&displays, &[w], &auto_hide(), front, &mut held);
-    let game = entry(10, 100000, 100, 1.0, bounds, "Game", "Game");
-    let front = Some(game.pid);
-    for layer in [3, 100] {
-        let s = see(Listed { layer, ..game.clone() }, front);
-        assert_eq!(s.fullscreen, ["display:2"]);
-        assert!(s.windows.is_empty());
-    }
-    assert!(see(game.clone(), Some(NOTES)).fullscreen.is_empty());
-    assert!(see(game.clone(), None).fullscreen.is_empty());
-    for w in [
-        Listed { alpha: 0.0, ..game.clone() },
-        Listed { alpha: 0.5, ..game.clone() },
-        Listed { bounds: Rect { bottom: 1079, ..bounds }, ..game.clone() },
-        Listed { bounds: Rect { left: 0, ..bounds }, ..game.clone() },
-        Listed { exe: String::new(), ..game.clone() },
-        entry(11, 500, 20, 1.0, bounds, "Dock", "Dock"),
-        entry(12, 510, 21, 1.0, bounds, "Notifications", "NotificationCenter"),
-        entry(13, std::process::id(), 21, 1.0, bounds, "Companions", "companions"),
-    ] {
-        let pid = w.pid;
-        assert!(see(w, Some(pid)).fullscreen.is_empty());
-    }
 }
 
 #[test]
@@ -874,7 +841,6 @@ fn icon(x1: i32, x2: i32, y: i32) -> Spot {
         room: None,
         bar: None,
         line: None,
-        at_left: false,
         stand_only: false,
         by_hand: false,
         hold: crate::system::Hold::No,

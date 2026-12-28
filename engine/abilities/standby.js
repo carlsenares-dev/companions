@@ -46,14 +46,13 @@ export default {
     // It rises and sinks a row as it breathes.
     sleeping(me, now) { squish(me, Math.sin(now / 1500) > 0.2 ? FLAT - 1 : FLAT); },
     zeds: me => ({ x: me.x + 4 * me.s, y: (me.bbox ? me.bbox.t : me.y - 10 * me.s) + me.s }),
-    cutShort(me) { if (naps.delete(me)) me.tint = null; },
     async wakeUp(g) {
       const me = g.me, nap = naps.get(me);
+      naps.delete(me);
       if (nap) {
         nap.light = 0;
         await animate(350, g, t => { nap.level = 1 - t; });
         props.delete(nap);
-        naps.delete(me);
       }
       me.tint = null;
       fx.star(me.x + 5 * me.s, (me.bbox ? me.bbox.t : me.y - 10 * me.s) + me.s, 400);

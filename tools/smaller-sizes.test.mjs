@@ -57,16 +57,16 @@ test('what is written on its own keeps at least size 3\'s scale, and from size 3
   }
 });
 
-test('the size goes from 2 to 8, otherwise the default, at the start and when it is changed', async t => {
+test('the size goes from 2 to 8, at the start and when it is changed', async t => {
   const live = async size => {
     const world = await startLive({ designs: { bit: design('bit') }, options: { companions: ['bit'], alive: false, gatherings: 'never', size } });
     t.after(world.stop);
     return world.runtime;
   };
-  for (const [size, is] of [[2, 2], [1, 5], [-3, 5], [3, 3], [8, 8], [9, 5], ['2.5', 2.5], [[6], 5], [true, 5], ['6px', 5]]) {
+  for (const [size, is] of [[2, 2], [1, 2], [-3, 2], [3, 3], [8, 8], [9, 8]]) {
     const runtime = await live(size);
     assert.equal(runtime.getOptions().size, is, `starting at ${size}`);
-    runtime.setOptions({ size: 4 }); runtime.setOptions({ size });
+    runtime.setOptions({ size: 5 }); runtime.setOptions({ size });
     assert.equal(runtime.getOptions().size, is, `set to ${size}`);
     await runtime.destroy();
   }

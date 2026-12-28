@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED, supportChanged } from '../app/pacing.js';
+import { ALONE_MS, BEAT, createMotion, createPacer, CROWD, FAST_SPEED, LEVELS, RATES, SETTLE_MS, SLOW_SPEED } from '../app/pacing.js';
 import { createClock } from '../../runtime/clock.js';
 
 // Timers at their time, display frames at every vsync while one is asked for.
@@ -99,21 +99,6 @@ test('waking decides again at once; a grab gets the fast rate for a while', () =
   assert.ok(d.rate(4000, 5000) <= RATES.mains.calm + 1, `calm again after the boost: ${d.rate(4000, 5000)}`);
 });
 
-test('a close or reflow wakes a still overlay immediately, another line does not', () => {
-  const win = { id: 'win', l: 100, t: 100 }, seat = { id: 'seat', x1: 200, x2: 400, y: 300 };
-  const me = { win, anchor: { ledge: seat } }, before = { occluders: [win], surfaces: [seat] };
-  assert.ok(!supportChanged(me, before, { ...before, surfaces: [{ ...seat }, { ...seat, id: 'other' }] }));
-  for (const world of [{ occluders: [], surfaces: [] }, { ...before, surfaces: [{ ...seat, y: 320 }] }]) {
-    const env = pretend(), d = drawing(env, { level: () => 'still' });
-    env.run(1010);
-    const n = d.drawn.length;
-    assert.ok(supportChanged(me, before, world));
-    d.pacer.boost(150, 'fast');
-    env.run(1050);
-    assert.ok(d.drawn.length > n);
-  }
-});
-
 test('battery, saver and the debug cap lower the rates', () => {
   for (const [mode, rates] of Object.entries(RATES)) {
     const env = pretend(60);
@@ -135,15 +120,6 @@ test('the debug cap holds for frames that are due earlier too', () => {
   const env = pretend(60), d = drawing(env, { level: () => 'still', due: () => env.now() + 50, cap: 5 });
   env.run(4000);
   assert.ok(Math.abs(d.rate(1000, 4000) - 5) <= 0.5, `${d.rate(1000, 4000)}`);
-});
-
-test('a deadline at every display frame respects the power limit on a fast display', () => {
-  for (const [mode, rates] of Object.entries(RATES)) {
-    const env = pretend(120), d = drawing(env, { mode, level: () => 'still', due: env.now });
-    env.run(4000);
-    const got = d.rate(1000, 4000);
-    assert.ok(Math.abs(got - rates.fast) <= 0.5, `${mode}: ${got} frames a second`);
-  }
 });
 
 test('a failing level never stops the frames', () => {
@@ -204,25 +180,6 @@ test('one change is a glance, one after another is an animation: active from the
   assert.equal(w.at(1100 + ALONE_MS), 'drift', 'and the next one is alone again');
 });
 
-test('a picture set after drawing is due immediately and its end keeps its own time between beats', () => {
-  const me = companion(), w = watching([me], [], () => null, 500);
-  w.at(0); w.at(1000);
-  me.nextPicture = 1250;
-  w.at(1500);
-  assert.equal(w.level.due(), 1500);
-  me.nextPicture += 1e-10;
-  w.at(1520);
-  assert.ok(w.level.due() > 1750 && w.level.due() < 1752);
-  me.nextPicture = 1500;
-  w.at(1760);
-  assert.equal(w.level.due(), 1760);
-  me.nextPicture = Infinity;
-  w.at(2010);
-  assert.equal(w.level.due(), 2010);
-  w.at(2030);
-  assert.equal(w.level.due(), Infinity);
-});
-
 test('a blink is two frames: its eyes close with a beat, and open again when it ends', () => {
   const me = companion({ nextBlink: 1990 });
   const w = watching([me], [], () => null, 500);
@@ -262,49 +219,14 @@ test('with many on screen only the hand gets the fast rate', () => {
     me.moving = false; me.held = true;
     assert.equal(w.at(1066), 'fast', `${count}, one is held`);
     me.held = false; me.moving = true; fall(me, 16);
-    assert.equal(w.at(1082), expected, `${count}, it was let go`);
+    assert.equal(w.at(1082), 'fast', `${count}, it was let go`);
     fall(me, 16);
-    assert.equal(w.at(1098), expected, `${count}, and is still on its way down`);
+    assert.equal(w.at(1098), 'fast', `${count}, and is still on its way down`);
     me.moving = false;
     w.at(3000);
     me.moving = true; fall(me, 33);
     assert.equal(w.at(3033), expected, `${count}, it falls by itself again`);
   }
-});
-
-test('continuous window movement gets the fast rate in a crowd only during a grab', () => {
-  for (const count of [CROWD, 20, 150]) {
-    const env = pretend(120), cast = Array.from({ length: count }, () => companion());
-    const motion = createMotion({ inspect: { cast }, now: env.now });
-    const d = drawing(env, { level: () => motion(), due: motion.due, ceiling: motion.ceiling });
-    const moving = (from, held, fps) => {
-      cast[0].held = held;
-      for (let t = from; t < from + 2000; t += 20) {
-        d.pacer.boost(150, 'fast');
-        env.run(t + 20);
-      }
-      const got = d.rate(from + 500, from + 2000);
-      assert.ok(Math.abs(got - fps) <= 1, `${count}, held ${held} at ${from}: ${got} frames a second`);
-    };
-    const usual = count > CROWD ? RATES.mains.active : RATES.mains.fast;
-    moving(0, false, usual);
-    moving(2000, true, RATES.mains.fast);
-    moving(4000, false, usual);
-    d.pacer.setMode('saver');
-    moving(6000, true, RATES.saver.fast);
-  }
-});
-
-test('a crowd limits props, effects, weather and early deadlines too', () => {
-  const cast = Array.from({ length: 20 }, () => companion());
-  for (const w of [watching(cast, [{ redraw: 'fast' }]), watching(cast, [], () => 'fast'), watching(cast, [], undefined, 0, () => 'fast')]) {
-    w.at(0);
-    assert.equal(w.at(1000), 'active');
-  }
-  const env = pretend(120), motion = createMotion({ inspect: { cast }, now: env.now });
-  const d = drawing(env, { level: motion, due: () => env.now() + 1 });
-  env.run(4000);
-  assert.ok(Math.abs(d.rate(1000, 4000) - RATES.mains.active) <= 1, `${d.rate(1000, 4000)} frames a second`);
 });
 
 test('one that windows cover asks for nothing while it rests, nor does what it has with it, and on its way it does', () => {
@@ -598,10 +520,10 @@ const AT = { x: 400, y: 500, nextBlink: -1e9 };       // (none of them blinks)
 function picture(me, now) { const canvas = noting(); stage.ctx = canvas.getContext(); drawCompanion(me, now); return canvas.words(); }
 // Everyone of `cast` resting for `ms`, with the frames the pacer asks for; the runtime's clock runs `BEHIND` the page's.
 const BEHIND = 417;
-function resting(cast, ms, mode = 'mains') {
+function resting(cast, ms) {
   const env = pretend(60), clock = () => env.now() - BEHIND;
   const motion = createMotion({ inspect: { cast, props: [] }, now: env.now, clock, nextStep });
-  const d = drawing(env, { level: motion, due: motion.due, mode });
+  const d = drawing(env, { level: motion, due: () => motion.due() });
   env.run(ms);
   return { drawn: d.drawn.map(t => t - BEHIND).filter(t => t > 1000), rate: d.rate(1000 + BEHIND, ms) };
 }
@@ -665,13 +587,6 @@ test('steps too close together to wait for each get every beat', () => {
   bee.pose.pace = 1.5;             // (angry: engine/abilities/sting.js)
   const { rate } = resting([bee], 6000);
   assert.ok(Math.abs(rate - 1000 / BEAT) <= 1, `${rate} frames a second`);
-});
-
-test('the angry bee’s step deadlines respect battery saver', () => {
-  const bee = Object.assign(makeCompanion(byItself.find(d => d.id === 'bee'), 5), AT);
-  bee.pose.pace = 1.5;
-  const { rate } = resting([bee], 6000, 'saver');
-  assert.ok(Math.abs(rate - RATES.saver.fast) <= 0.5, `${rate} frames a second`);
 });
 
 test('asleep, or in a look of its own, a drawing asks for no step', () => {

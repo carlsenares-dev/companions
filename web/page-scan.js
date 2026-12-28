@@ -141,11 +141,11 @@ function ownText(node, dom, left, depth = 0) {
 // Runs of the block's own inline children, split by block children: [first, last] node pairs. No more than `most` elements
 // are looked at (a list can have tens of thousands), those nothing of which shows counted as HIDDEN; `cut` on the runs:
 // there is more, so where the last one ends isn't known.
-export function textRuns(el, dom, most = Infinity, start = dom.firstChild(el)) {
+export function textRuns(el, dom, most = Infinity) {
   const runs = [], left = { most };
   let first = null, last = null, text = false;
   const close = () => { if (first && text) runs.push([first, last]); first = last = null; text = false; };
-  for (let node = start; node; node = dom.nextSibling(node)) {
+  for (let node = dom.firstChild(el); node; node = dom.nextSibling(node)) {
     const type = dom.nodeType(node);
     if (type === 1) {
       const cs = SKIP.has(dom.localName(node)) ? null : dom.style(node), display = cs?.display ?? 'none';
@@ -162,17 +162,16 @@ export function textRuns(el, dom, most = Infinity, start = dom.firstChild(el)) {
 
 // Children as the page renders them, one after the other: an open shadow root replaces the light children, a slot
 // shows what is assigned to it, text too. (A slot has no fields; one inside SVG or MathML is none.)
-function* renderedChildren(el, dom, start) {
+function* renderedChildren(el, dom) {
   const assigned = dom.localName(el) === 'slot' && el.assignedNodes?.({ flatten: true });
   if (assigned?.length) { yield* assigned; return; }
-  for (let n = start || dom.firstChild(dom.shadowRoot(el) || el); n; n = dom.nextSibling(n)) yield n;
+  for (let n = dom.firstChild(dom.shadowRoot(el) || el); n; n = dom.nextSibling(n)) yield n;
 }
 
 // ---------- the walk ----------
 // band: { top, bottom } in client coordinates; whole subtrees outside it are skipped.
 export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, view }) {
   const owners = [], blocks = [], items = [], shadowRoots = new Set();
-  let skipped = false;
   let visited = 1;                                 // elements looked at, against the budget (those nothing of which shows: HIDDEN)
   const html = dom.documentElement(doc), body = root === doc ? dom.body(doc) || html : root;
   const page = dom.style(html).overflowY === 'visible' ? body : html;   // what the window scrolls: a body on an <html> that scrolls or clips by itself is a box like others
@@ -223,7 +222,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
     const big = rect.width >= 48 && rect.height >= 20;
 
     // Leaves: editors and text fields, search fields, controls, media. Nothing inside them counts.
-    if (name === 'pre' || isEditor(el, dom) || (name === 'input' && !isSearch(el, c.inSearch, dom) && !buttonInput(el, dom))) {
+    if (isEditor(el, dom) || (name === 'input' && !isSearch(el, c.inSearch, dom) && !buttonInput(el, dom))) {
       if (shown && rect.width > 2 && rect.height > 2) addOwner(el, 'control', c, rect);
       return;
     }
@@ -278,24 +277,10 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
       if (owner.type !== 'group' && !owner.background) next.frame = owner;   // what is inside it stays inside it
     }
 
-    // A flat list longer than the walk: start near the screen. If the rows aren't in order
-    // this is only a guess, so the floor and air are unverified just as for any other cut.
-    const shadow = dom.shadowRoot(el);
-    let first;
-    if (!shadow && (rect.top < band.top || (clips && dom.scrollHeight(el) > vh * 3))) {
-      const rows = dom.children(el);
-      if (rows.length > budget && !INLINE.test(dom.style(rows[0]).display)) {
-        let lo = 0, hi = rows.length;
-        while (lo < hi) {
-          const mid = (lo + hi) >>> 1;
-          if (dom.getBoundingClientRect(rows[mid]).bottom < band.top) lo = mid + 1; else hi = mid;
-        }
-        if (lo && lo < rows.length) { first = rows[lo]; skipped = true; }
-      }
-    }
+    if (name === 'pre') next.code = true;                              // code is read line by line: no seats in it
     // Text: a block with lines of its own.
-    if (shown && !INLINE.test(cs.display) && cs.display !== 'contents') {
-      const runs = textRuns(el, dom, budget - visited, first);
+    if (shown && !next.code && !INLINE.test(cs.display) && cs.display !== 'contents') {
+      const runs = textRuns(el, dom, budget - visited);
       if (runs.length) addBlock(el, cs, next, rect, runs, false);
     }
     // A nav bar or toolbar without a box: companions stand on its row of links.
@@ -303,8 +288,9 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
       addBlock(el, cs, next, rect, [[null, null]], true);
     }
 
+    const shadow = dom.shadowRoot(el);
     if (shadow) shadowRoots.add(shadow);
-    for (const child of renderedChildren(el, dom, first)) {
+    for (const child of renderedChildren(el, dom)) {
       if (dom.nodeType(child) !== 1) continue;
       const ccs = SKIP.has(dom.localName(child)) || exclude.has(child) ? null : dom.style(child), shown = ccs && isShown(child, ccs, dom);
       if ((visited += shown ? 1 : HIDDEN) > budget) return;
@@ -327,7 +313,7 @@ export function scanPage({ root, doc, dom, exclude, idOf, band, budget = 5000, v
   if (rootCs.display !== 'none') visit(body, rootCs, start, 0);
   overlays(owners, items);
   stack(owners);
-  return { owners, blocks, items, shadowRoots, truncated: skipped || visited > budget, visited };
+  return { owners, blocks, items, shadowRoots, truncated: visited > budget, visited };
 }
 
 // Rounded corners: companions keep off the curve.

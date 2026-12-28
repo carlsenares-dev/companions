@@ -78,7 +78,6 @@ pub struct Answer {
 
 impl Answer {
     /// The part itself, where the page told of it.
-    #[cfg(any(target_os = "macos", test))]
     pub fn of(parts: &[Part], part: usize) -> Answer {
         Answer { part, rect: parts[part].rect, named: true }
     }
@@ -177,7 +176,6 @@ enum Again {
 #[derive(Clone, Copy, Debug)]
 struct Question {
     point: Point,
-    attempts: u8,
     /// It is first asked for a spot beside the line: what is there isn't what is on the line, so the answer changes when
     /// the browser has found that, and shows how late it is.
     beside: Option<i32>,
@@ -214,7 +212,7 @@ impl Question {
     fn of(parts: &[Part], witness: u64, last: bool, line: Line, x: i32, why: Why) -> Option<Question> {
         let r = parts.iter().find(|p| p.id == witness)?.rect;
         let point = Point { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, line };
-        Some(Question { point, attempts: 0, beside: None, since: None, looked: None, said: None, changed: None, old: false, x, witness: Some((witness, last)), why })
+        Some(Question { point, beside: None, since: None, looked: None, said: None, changed: None, old: false, x, witness: Some((witness, last)), why })
     }
 }
 
@@ -382,7 +380,7 @@ pub struct Cover {
 }
 
 /// Where on this place somebody (one of the boxes) is.
-pub(super) fn sat_on<'a>(s: &'a Spot, bodies: &'a [Rect]) -> impl Iterator<Item = i32> + 'a {
+fn sat_on<'a>(s: &'a Spot, bodies: &'a [Rect]) -> impl Iterator<Item = i32> + 'a {
     let on = bodies.iter().filter(|b| b.left < s.x2 && b.right > s.x1 && b.top < s.y && b.bottom >= s.y - 2);
     on.map(|b| (b.left.max(s.x1) + b.right.min(s.x2)) / 2)
 }
@@ -521,15 +519,8 @@ impl Cover {
     }
 
     /// Its window moved, and the page with it.
-    pub fn shift(&mut self, parts: &mut [Part], dx: i32, dy: i32) {
+    pub fn shift(&mut self, dx: i32, dy: i32) {
         let moved = |r: Rect| Rect::new(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy);
-        for p in parts {
-            p.rect = moved(p.rect);
-            for (a, b) in p.covered.top.iter_mut().chain(&mut p.covered.bottom) {
-                *a += dx;
-                *b += dx;
-            }
-        }
         for k in self.lines.values_mut() {
             (k.x1, k.x2, k.y, k.of, k.stale) = (k.x1 + dx, k.x2 + dx, k.y + dy, moved(k.of), k.stale.map(|x| x + dx));
             for p in k.points.iter_mut() {
@@ -608,8 +599,8 @@ impl Cover {
         let point = Point { x, y, line };
         let same = self.last.filter(|q| q.point == point && q.since.is_some() && q.witness.is_none());
         let beside = (same.is_none() && (why == Why::Round || self.late.len() < KNOWN)).then_some(outside);
-        let q = Question { point, attempts: 0, beside, since: None, looked: None, said: None, changed: None, old: false, x, witness: None, why };
-        self.open = Some(same.map_or(q, |was| Question { attempts: 0, changed: None, old: true, beside: None, why, ..was }));
+        let q = Question { point, beside, since: None, looked: None, said: None, changed: None, old: false, x, witness: None, why };
+        self.open = Some(same.map_or(q, |was| Question { changed: None, old: true, beside: None, why, ..was }));
         Some(Point { y: beside.unwrap_or(y), ..point })
     }
 
@@ -685,18 +676,6 @@ impl Cover {
             }
         };
         let took = now.duration_since(*q.since.get_or_insert(now));
-        q.attempts += 1;
-        // An answer still changing after twice the usual wait tells us
-        // nothing. Keep the sitter and let the next line have its turn.
-        if q.attempts >= 9 && q.said != Some(says) {
-            self.last = None;
-            if q.why != Why::Sat {
-                self.heard = Some(now);
-            }
-            self.settle(&q, None, None, bodies, now);
-            self.lines.get_mut(&point.line).unwrap().doubt = true;
-            return true;
-        }
         if q.said != Some(says) {
             // That it shows after something else was there is no guess: the browser has found it.
             let found = says.is_some_and(Said::shows) && q.said.flatten().is_some_and(|said| !said.shows());
@@ -711,7 +690,7 @@ impl Cover {
             return false;
         }
         if let Some(late) = q.changed {
-            self.late.push_back(late.min(LATE * 2));
+            self.late.push_back(late);
             if self.late.len() > KNOWN + 2 {
                 self.late.pop_front();
             }
@@ -1007,7 +986,6 @@ mod tests {
             text: false,
             id: i as u64,
             page: false,
-            clipped: [false; 2],
             covered: Covered::default(),
         };
         parts.iter().enumerate().map(part).collect()
@@ -1113,60 +1091,12 @@ mod tests {
 
         /// Those that are left of them all in the window, where "by hand" is switched on or off.
         fn kept(&self, by_hand: bool) -> Vec<Spot> {
-            choose(self.places.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default().with_by_hand(by_hand), &[])
+            choose(self.places.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default().with_by_hand(by_hand))
         }
 
         fn sure(&self) -> impl Iterator<Item = &Spot> {
             self.places.iter().filter(|s| s.kind != SpotKind::Guess)
         }
-    }
-
-    #[test]
-    fn alternating_panels_cannot_keep_another_sitter_waiting() {
-        let mut f = Finder::new(pictures());
-        f.bodies = vec![Rect::new(200, 160, 240, 200), ON_IT];
-        let mut changes = 0;
-        let mut checked = None;
-        for n in 0..600 {
-            f.now += Duration::from_millis(50);
-            let Some(p) = f.cover.next(&f.parts, &f.places, &f.bodies, UNIT, f.now) else { continue };
-            let rect = if p.line.0 == 1 {
-                changes += 1;
-                Rect::new(150, 100, 300 + 50 * (changes % 2), 250)
-            } else {
-                Rect::new(150, 400, 300, 550)
-            };
-            f.cover.hear(&f.parts, &f.bodies, Some(Answer { part: 0, rect, named: false }), f.now);
-            if f.cover.lines[&(2, Side::Top)].hidden(220) {
-                checked.get_or_insert(n);
-            }
-        }
-        assert!(checked.is_some_and(|n| n < 30));
-        assert!(f.cover.lines[&(1, Side::Top)].doubt);
-    }
-
-    #[test]
-    fn a_drag_moves_the_panel_and_the_copies_used_to_rebuild_places() {
-        let mut f = Finder::new(pictures());
-        f.panel = Some(Rect::new(200, 150, 300, 240));
-        f.things = vec![f.panel.unwrap()];
-        f.passes(5000);
-        let old = f.parts[1].covered.top.clone();
-        assert!(!old.is_empty());
-        f.cover.shift(&mut f.parts, 300, 20);
-        let shifted: Vec<_> = old.iter().map(|(a, b)| (a+300, b+300)).collect();
-        assert_eq!(f.parts[1].covered.top, shifted);
-        f.cover.mark(&mut f.parts);
-        assert_eq!(f.parts[1].covered.top, shifted);
-        f.measure();
-        f.bodies = vec![Rect::new(500, 480, 540, 520)];
-        f.things.clear();
-        f.panel = Some(Rect::new(350, 470, 900, 670));
-        f.passes(1000);
-        assert!(f.cover.lines[&(2, Side::Top)].hidden(520));
-        f.panel = None;
-        f.passes(1500);
-        assert!(!f.cover.lines[&(2, Side::Top)].hidden(520));
     }
 
     /// Somebody standing on the second picture's top.

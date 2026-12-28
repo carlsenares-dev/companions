@@ -20,16 +20,11 @@ export async function until(done, what, most = 25000) {              // (a slow 
 }
 
 // ---------- a window, and what a person does in it ----------
-// (`before(w)`: with the window, before its own scripts run.)
-export async function openWindow([width, height] = [1040, 782], before = null) {
+export async function openWindow([width, height] = [1040, 782]) {
   const frame = document.createElement('iframe');
   Object.assign(frame.style, { position: 'fixed', left: 0, top: 0, width: `${width}px`, height: `${height}px`, zIndex: 99999, border: 0 });
   frame.src = `/preview/index.html?lang=en${isNew ? '' : '&menu=old'}`;
   document.body.append(frame);
-  if (before) {
-    while (!frame.contentWindow.location.pathname.startsWith('/preview/')) await pause(0);
-    before(frame.contentWindow);
-  }
   await until(() => frame.contentWindow.__companion && frame.contentWindow.ready, 'a window', 60000);   // (the first one brings every file: a slow Windows runner took more than 20 s)
   const w = frame.contentWindow, d = w.document, style = d.createElement('style'), its = w.__companion;
   style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }';
@@ -47,9 +42,7 @@ export async function openWindow([width, height] = [1040, 782], before = null) {
       const el = typeof what === 'string' ? on(what) ?? await wayTo(what) : what;
       if (!el) throw new Error(`nothing called ${what}`);
       el.scrollIntoView({ block: 'nearest' });
-      const under = () => { const b = el.getBoundingClientRect(); return [b, d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)]; };
-      let [b, there] = under();
-      for (let n = 0; n < 40 && !el.contains(there); n++) { await pause(25); [b, there] = under(); }      // (a page that is only just opening: a second at most)
+      const b = el.getBoundingClientRect(), there = d.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
       if (!el.contains(there)) throw new Error(`a click on ${what} at ${[b.left, b.top, b.width, b.height].map(Math.round)} in ${[w.innerWidth, w.innerHeight, menu.dataset.pane]} meets ${there?.outerHTML.slice(0, 60)}`);
       el.focus({ preventScroll: true });
       el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
@@ -92,8 +85,8 @@ export async function openWindow([width, height] = [1040, 782], before = null) {
 }
 // One of the new menu, on its first page. (Into every page of the preview a file is dropped before it's ready, preview.js, and "Make your
 // own" opens for it. That is waited for here, or it would come in the middle of a check. What became of the file still stands there.)
-export async function openFresh(size = [1040, 782], before = null) {
-  const me = await openWindow(size, before);
+export async function openFresh(size = [1040, 782]) {
+  const me = await openWindow(size);
   await until(() => me.title() === STRINGS['made.entry'], 'the page for the file that was dropped');
   await me.panel.finish();
   await pause(40);
@@ -105,10 +98,6 @@ export async function openFresh(size = [1040, 782], before = null) {
 export const keyOf = id => [`companion.draft.${id}`, `draft.${id}`].find(key => localStorage.getItem(key) !== null);
 export const sourceOf = id => { const file = localStorage.getItem(keyOf(id))?.match(/^\d+ ([\s\S]+)$/)?.[1]; return file ? readDraft(file).source : null; };
 export const menu = me => me.d.querySelector(MENU);
-export async function part(name, run, details) {
-  try { await run(); } catch (error) {
-    let saw = `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`;   // (WebKit's stack doesn't have the message)
-    if (details) try { saw += ` | ${JSON.stringify(details())}`; } catch { /* the window can be gone */ }
-    check(name, saw, false);
-  }
+export async function part(name, run) {
+  try { await run(); } catch (error) { check(name, `${error?.message ?? error} | ${String(error?.stack ?? '').slice(0, 300)}`, false); }   // (WebKit's stack doesn't have the message)
 }
