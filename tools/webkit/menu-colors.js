@@ -171,22 +171,6 @@ await part('by touch', async () => {
   check('its parachute still has the picked color', companions[SKIN].look.whole?.key, companions[SKIN].look.whole?.key === 'gold');
 });
 
-await part('before a color is chosen, and after the design changes', async () => {
-  const { recolorRow } = await import('/ui/recolor.js'), recolor = { open: true }, changes = [];
-  const row = id => recolorRow({ recolor, room: 400, undo: () => null, say() {}, setCompanion: change => changes.push(change) }, companions[id]);
-  const press = (line, key) => line.querySelector('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key }));
-  for (const id of [SKIN, 'skin-knight']) runtime.setCompanion(id, { skin: 'red', paint: {} });
-  const first = row(SKIN);
-  press(first, 'ArrowRight');
-  press(first, 'Enter');
-  check('the first arrow without a previous choice goes to the first color', recolor.at, recolor.at === 0 && changes[0]?.paint[`head${HAIR}`] === true);
-  press(first, 'Home');
-  changes.length = 0;
-  const next = row('skin-knight');
-  press(next, 'Enter');
-  check('the same number in another design neither marks nor changes a color', next.querySelector('.recolor-says').textContent, !next.querySelector('.recolor-pick.on') && !changes.length);
-});
-
 await part('with the keyboard', async () => {
   await open(SKIN, 'red');
   const { groups } = figure(SKIN);

@@ -148,7 +148,8 @@ export function startle(me, range = 160) {
     o.pose.eyes = 'wide';
     pulse(o, 'stretch');
     fx.emit({ kind: 'sprite', art: BANG, x: o.x, y: (o.bbox ? o.bbox.t : o.y - 12 * o.s) - 3 * o.s, vy: -3 * o.s, life: 700, scale: Math.max(1, Math.round(o.s * 0.8)) });
-    later(() => { if (o.pose.eyes === 'wide') o.pose.eyes = 'center'; }, 900);
+    const gen = o.gen;
+    later(() => { if (o.gen === gen && o.pose.eyes === 'wide') o.pose.eyes = 'center'; }, 900);
   }
 }
 

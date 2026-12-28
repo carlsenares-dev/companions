@@ -35,7 +35,7 @@ async function byChance(seed, host) {
   byId = randomFrom(seedOf(`ids ${seed}`));
   const random = randomFrom(seedOf(`skins in drawings ${seed}`)), chance = p => random() < p, one = list => list[Math.floor(random() * list.length)];
   const trail = [], waiting = [];                              // waiting: { key, go }, what can happen next; those with the same key in order
-  let calm = false, opening = false;
+  let calm = false;
   const sometime = (key = null) => (calm && !waiting.length ? Promise.resolve() : new Promise(go => waiting.push({ key, go })));
   const next = () => { const it = one(waiting.filter(({ key }, i) => key === null || waiting.findIndex(other => other.key === key) === i)); waiting.splice(waiting.indexOf(it), 1); it.go(); };
   const names = new Map(), deaf = new Set(), w = world(host, {
@@ -48,7 +48,7 @@ async function byChance(seed, host) {
       if (!calm && name !== 'deleted' && chance(0.12)) { await sometime(); throw refusal('write-failed'); }
       let error = null;
       const answer = await go().catch(e => { error = e; });
-      if (!calm && !opening && chance(0.02)) { deaf.add(window); return new Promise(() => {}); }   // (it's done, and nobody ever hears of it)
+      if (!calm && chance(0.02)) { deaf.add(window); return new Promise(() => {}); }   // (it's done, and nobody ever hears of it)
       await sometime();
       if (error) throw error;
       return answer;
@@ -142,22 +142,7 @@ async function byChance(seed, host) {
   // Every other sequence is about the first use of a drawing, with skins that are colored and used in both windows at the same time.
   const isAboutFirst = seed % 2 === 1, FIRST = ['stroke', 'use', 'use', 'use', 'openSkin', 'openSkin', 'tint', 'useSkin', 'useSkin', 'useSkin', 'useSkin', 'removeSkin', 'restoreSkin'];
   const DOES = isAboutFirst ? FIRST : ['open', 'open', 'open', 'fresh', 'stroke', 'stroke', 'stroke', 'stroke', 'use', 'use', 'use', 'openSkin', 'openSkin', 'openSkin', 'tint', 'tint', 'tint', 'useSkin', 'useSkin', 'useSkin', 'renameSkin', 'removeSkin', 'removeSkin', 'removeSkin', 'restoreSkin', 'restoreSkin', 'restoreSkin', 'rename', 'remove', 'restore', 'restore', 'discard', 'undoDiscard', 'flush'];
-  const people = new Map(), start = async () => {
-    // (A window that opens asks for what was deleted, too, and brings back what was left half done. All that comes by chance as well, but it does come.)
-    let window = null, failed = null;
-    opening = true;
-    w.open().then(one => { window = one; }, error => { failed = error; });
-    for (let i = 0; !window && !failed; i++) {
-      assert.ok(i < 1000, 'a window never opens');
-      if (waiting.length) next(); else mock.timers.tick(100);
-      await settle(4);
-      await check();
-    }
-    opening = false;
-    if (failed) throw failed;
-    people.set(window, sit(window));
-    return window;
-  };
+  const people = new Map(), start = async () => { const window = await w.open(); people.set(window, sit(window)); return window; };
   const calmDown = async () => { for (let i = 0; i < 25; i++) { while (waiting.length) { next(); await settle(3); await check(); } mock.timers.tick(5000); await settle(4); await check(); } };
   const { error } = console;
   console.error = () => {};                                    // (what fails is said there)

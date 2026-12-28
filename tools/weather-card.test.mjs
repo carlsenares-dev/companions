@@ -11,7 +11,7 @@ class Node extends EventTarget {
   click() { if (!('disabled' in this.attributes)) this.dispatchEvent(new Event('click')); }
   get textContent() { return this.children.map(node => node.textContent).join(''); }
 }
-globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) };
+globalThis.document = { createElement: tag => new Node(tag), createTextNode: textContent => ({ nodeType: 3, textContent }) };
 const { weatherSection } = await import('../ui/weather-card.js'), { STRINGS } = await import('../ui/strings.js');
 
 // The card as it is with these options: { words, find(key), asked: what the runtime was asked for }.
