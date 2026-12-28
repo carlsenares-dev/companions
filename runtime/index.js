@@ -1267,6 +1267,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
+        me.placedIn = me.gen;                                  // (when it comes back it has a new place: putSince in engine/fights.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me);
         endGroup(me);
@@ -1677,8 +1678,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
-      me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
-      me.placedIn = me.gen;                                    // (it goes on from here, whatever its run had it do: engine/fights.js)
+      me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s; me.jump = me.bob = 0;
+      me.placedIn = me.gen;                                    // (it goes on from here, whatever it did until now: putSince in engine/fights.js)
       return me;
     }
     // Off screen at once without a trace (handed to another runtime).

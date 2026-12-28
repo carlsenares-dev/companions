@@ -232,11 +232,13 @@ export function createPlayer(rt) {
     const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
     // (What it does can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
     await Promise.all([to(gA, at(x)), to(gB, at(x + side * room)), Promise.race([move.ready?.(), wait(PARTNER_WAIT, gA)])]);
-    if (![gA, gB].every(isCurrent) || !me.anchor || !o.anchor) return;
+    // (Where one of them has got something else to do, that is the end of it: another blow would take the place of a duel it is in by now.)
+    const there = () => isCurrent(gA) && isCurrent(gB);
+    if (!there() || !me.anchor || !o.anchor) return;
     if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
     if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    await attackOnce(gA, gB, { move: move.id, after: 700 });
-    await acts.happyHop(gA);
+    if (there()) await attackOnce(gA, gB, { move: move.id, after: 700 });
+    if (there()) await acts.happyHop(gA);
   }
   // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
   const ownThing = key => async g => {

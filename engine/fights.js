@@ -374,13 +374,12 @@ function hold(D, me, S) {
 // ---------- a duel ----------
 export { duelOn } from './duel.js';
 
-// Whoever gets something else to do isn't the duel's any more, from that moment on: no light of a blow stays on it, and one that was put somewhere
-// else is never taken back to where it was drawn last (`seen`). A run says at once that it's over, before what was going on in it cleans up.
-const untilItGoes = (g, seen) => g.waiting?.add(() => {
-  const { me } = g;
-  me.tint = null;
-  if (me.placedIn === g.n || !cast.includes(me)) seen.feet = Infinity;
-});
+// Whoever gets something else to do isn't the duel's any more, from that moment on: no light of a blow stays on it. A run says at once that it's
+// over, before what was going on in it cleans up. (For everybody who comes into a duel: the two, a friend who helps, whoever watches.)
+const untilItGoes = g => g.waiting?.add(() => { g.me.tint = null; });
+// Whether a person has put it somewhere since this run of its began, or it was off the screen. Whoever gives somebody back a place, or takes it down
+// from one, asks this as it does: from there nothing moves it any more, however much it did in between.
+const putSince = g => g.me.placedIn >= g.n;
 
 // A run token that stops when the duel does: what a fighter does in it ends at its next frame, as
 // if cancelled, while its own run goes on (to the end of the duel). `duel` tells what it starts.
@@ -400,7 +399,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
   // (Picked up, it waits there for the hand, which has it by its top from then on: dragged in acts.js.)
   D.release = me => {
     const f = D.f.get(me);
-    if (!f || f.feet === Infinity || (me.held && me.rotAround === 'top') || me.atHome || me.fall || me.alpha < 0.5 || !cast.includes(me)) return;
+    if (!f || f.feet === Infinity || (me.held && me.rotAround === 'top') || me.atHome || me.fall || me.alpha < 0.5 || putSince(D.raw.get(me))) return;
     if (f.feet < me.y - 2 || Math.abs(f.x - me.x) > 4 * me.s) Object.assign(me, { x: f.x, y: f.feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
   };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
@@ -430,7 +429,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
       // Use the last-stand roll so choosing the winner leaves the sequence of ordinary moves alone.
       D.favor = { god: me, winner: roll < (foe.design.fight?.daring ?? 0.1) ? foe : me, lastHit: false, wins, onGodResult, roll };
     }
-    untilItGoes(D.raw.get(me), f);
+    untilItGoes(D.raw.get(me));
     Object.assign(f, { stands: roll < (stats.stands ?? 0.35), reflex: rand(130, 260), bold: rand(0.8, 1.25), kit: ability(attackStyle(me.design))?.kit?.(me, f) });
     return [me, f];
   })));
@@ -490,7 +489,7 @@ const fightSupport = () => helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
   plains, flick: SHOTS[0], kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, ownEnd, endLoss,
+  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, putSince, ownEnd, endLoss,
 });
 
 // Both get up (onto a proper surface) and turn to each other. Two that are friends bow, as before any match; one that is
@@ -548,7 +547,7 @@ async function fighter(D, me) {
   } catch (e) {
     if (!(e instanceof Cancelled)) D.over = true;                       // its fight failed: over for the other one too
     throw e;
-  } finally { me.hurry = false; if (!f.down) me.tint = null; }            // (lying there it still shows the blow)
+  } finally { me.hurry = false; if (!f.down && isCurrent(D.raw.get(me))) me.tint = null; }   // (lying there it still shows the blow)
 }
 
 // Whether it stays there when it's beaten, until it is helped up, and doesn't pop.
@@ -1470,7 +1469,7 @@ async function bound(g, spot, clearance = 0) {
       me.jump = j0 * (1 - t) + 4 * high * t * (1 - t);
       me.rot = spins ? dir * 2 * Math.PI * t * t * (3 - 2 * t) : dir * 0.2 * Math.sin(Math.PI * t);
     });
-  } catch (e) { me.y -= me.jump; throw e; } finally { Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 }); }   // (cut short: it falls from there)
+  } catch (e) { if (!putSince(g)) me.y -= me.jump; throw e; } finally { Object.assign(me, { rot: 0, rotAround: 'feet', jump: 0 }); }   // (cut short: it falls from there)
   Object.assign(me.pose, { armL: 'side', armR: 'side', legs: 'stand' });
   arrive(me, spot);
   pulse(me, me.view === 'side' ? 'sideSquash' : 'squash');
@@ -2004,6 +2003,7 @@ export async function watch(g, D) {
   const kept = () => g.reserved && !g.reserved.released;
   let hit;
   (D.watchRuns ??= new Map()).set(me, g);
+  untilItGoes(g);
   D.watchers.add(me);
   mark(me, BANG);
   pulse(me, 'stretch');
@@ -2038,7 +2038,7 @@ export async function watch(g, D) {
     hit = struck();
     D.watchHits?.delete(g);
     // (Something else to do while a big attack has it up in the air: it comes down from there first.)
-    if (!isCurrent(g) && !hit && me.jump > env.S && kept()) Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
+    if (!isCurrent(g) && !hit && me.jump > env.S && kept() && !putSince(g)) Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
   }
   if (hit) { onFeet(me); await beaten(g, D, hit.by); return; }
   if (!D.result?.winner && !D.result?.peace) return;      // (a winner, or peace: it cheers)

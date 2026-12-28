@@ -86,7 +86,7 @@ export default function helpers({
   ASIDE, DASH, REACH, GOLD, SPARK, groundOf, baseUnder, span, half, bodyHalf, height, apart, inReach, crowded, roomToward,
   foeOf, fighterOf, inHand, onFeet, keeper, arcHeight, floats, lookAt, face, step, bound, mark, bang, litUp,
   plains, flick, kitOf, timesOf, settled, helping, perform, both, dazed, unleash, drop, popBack,
-  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, ownEnd, endLoss,
+  stays, reactToLoss, recoverForReply, landForReply, rangeOf, level, gapBetween, follow, strike, standIn, guard, tooLate, noticed, untilItGoes, putSince, ownEnd, endLoss,
 }) {
   // The other while one goes off: eyes wide, its arms up, it backs away step by step, trembling.
   async function awe(D, g) {
@@ -131,9 +131,7 @@ export default function helpers({
         continue;
       }
       if (o !== helper) standHere(o);
-      const before = ultraAppearance(o);
-      spectators.set(o, before);
-      untilItGoes(run, before);
+      spectators.set(o, ultraAppearance(o));
       targets.push(o);
     }
     // Whoever goes down with others around it isn't thrown over them. (While the attack still has somebody it may; and whoever does something else
@@ -291,7 +289,7 @@ export default function helpers({
     // our last move's cleanup in turn before handing it to its next action.
     D.runHelper(me, async raw => {
       h.g = stoppable(raw, () => !D.live() || h.closed || me.sleeping || me.held || me.atHome);
-      untilItGoes(raw, h);
+      untilItGoes(raw);
       try {
         for (let last = clockNow(); isCurrent(h.g);) {
           await tick(raw);
@@ -678,12 +676,11 @@ export default function helpers({
     const tokens = new Map([...D.raw, [h.me, h.booked ?? h.g]]);
     const net = new Map([...tokens.keys()].map(me => [me, { ...ultraAppearance(me), pose: { ...me.pose },
       look: me.look, skin: me.chosen.skin, outfit: me.outfit }]));
-    for (const [me, before] of net) untilItGoes(D.raw.get(me) ?? h.g, before);
     const drawn = () => remember(net);
     drawn();
     const restore = (me, before, cut) => {
       // (Also when something else has begun for it: that waits for this. But not where a person has put it since.)
-      if (me.held || me.atHome || me.fall || before.feet === Infinity) return;
+      if (me.held || me.atHome || me.fall || putSince(tokens.get(me))) return;
       const x = cut ? before.x : me.x, feet = cut ? before.feet : me.y - me.jump + me.bob;
       if (Math.hypot(x - me.x, feet - me.y) > 2 || me.anchor?.ledge.kind === 'top') {
         Object.assign(me, { x, y: feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
