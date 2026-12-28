@@ -109,10 +109,11 @@ export const slider = ({ focus, label, steps, value: now, says = String, pick, m
 };
 
 // A search: whatever is typed goes to find(text), and the cross or Escape empties it. On a page that has one in its head, letters go into
-// it wherever the keyboard's focus is (menu.js). end(): for one that is only there for a while. The cross and Escape do that then, also
-// while it's empty. go(): what Enter does.
+// it wherever the keyboard's focus is (menu.js). end(): Escape closes a temporary search, as does the cross once it's empty.
+// go(): what Enter does.
 export function search(does, { value: text, count, find, end = null, go = null }) {
   does.typing?.show(text, () => foundWords(count));
+  const wipe = text ? () => { does.goTo('find'); find(''); } : end, label = t(text ? 'frame.clear' : 'close');
   return h('label', { class: 'search', key: 'search' }, icon('search'),
     h('input', { type: 'text', key: 'find', 'data-focus': 'find', placeholder: t('frame.search'), 'aria-label': t('frame.search'), value: text, spellcheck: 'false', autocomplete: 'off', enterkeyhint: 'search', oninput: event => find(event.currentTarget.value),
       onkeydown: event => {
@@ -122,7 +123,7 @@ export function search(does, { value: text, count, find, end = null, go = null }
         event.preventDefault(); event.stopPropagation();
         if (end) end(); else find('');
       } }),
-    text || end ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': t('frame.clear'), title: t('frame.clear'), onclick: end ?? (() => { does.goTo('find'); find(''); }) }, icon('away')) : null);
+    wipe ? h('button', { type: 'button', key: 'clear', 'data-focus': 'clear', class: 'wipe', 'aria-label': label, title: label, onclick: wipe }, icon('away')) : null);
 }
 
 // In the place of what is searched for when nobody is found: that, and all of them again. everybody: what the page turns to then (does.turn).
@@ -133,7 +134,6 @@ export const nobody = (does, everybody = { query: '' }) => h('div', { class: 'no
 export const beside = (does, props, choices, isOn = -1) => h('div', { ...props, onkeydown: does.along }, choices.map((choice, i) => ({ ...choice, props: { ...choice.props, tabindex: i === Math.max(0, isOn) ? '0' : '-1' } })));
 
 // A line that says what is the matter, with the buttons that help: { text, bold, buttons: [{ focus, text, label, sign, kind, does(byKey) }] }
-// (ui/dom.js makes the same of it for today's menu).
 export const note = ({ key = 'note', text, bold = null, buttons = [] }) => h('div', { class: 'note', key }, h('p', {}, bold ? h('b', {}, bold) : null, bold && text ? ` ${text}` : text),
   buttons.length ? h('div', { class: 'note-does' }, buttons.map(({ focus, text: says, label = null, sign = null, kind = '', does }) => btn([sign ? icon(sign) : null, says], event => does(event.detail === 0), { focus, kind, 'aria-label': label }))) : null);
 

@@ -36,8 +36,7 @@ export default `
 & .movetile.add:hover { --fill: var(--field-hover); color: var(--ink); }
 & .movetile.add.locked { --fill: var(--sheet); --frame: var(--rule); --under: var(--rule); color: var(--ink-3); cursor: default; }
 /* (one that somebody made: three dots beside its name, or a field while they give it another one. Not finished yet: the way back to it) */
-& .movetile .dots { position: absolute; inset-inline-end: 0; top: var(--move-high); width: 22px; height: 22px; color: var(--ink-3); }
-& .movetile .dots::before { content: ""; position: absolute; inset: -1px; }
+& .movetile .dots { position: absolute; inset-inline-end: -1px; top: calc(var(--move-high) - 1px); width: 24px; height: 24px; color: var(--ink-3); }
 & .movetile.own .play-tile .name { padding-inline-end: 24px; overflow-wrap: anywhere; }
 & :is(.play-tile, .inside .play) small.when { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-3); line-height: 1.2; }
 & .play-tile > small { padding-inline-start: 1px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -65,11 +64,19 @@ export default `
 /* (what is said over a group isn't room for the tiles of the next one to grow into) */
 & .plain .moves-of.says { width: 100%; }
 & .plain .movetile.add { flex-direction: row; min-height: var(--line-low); }
-& .plain .movetile .dots { bottom: auto; top: calc(50% - 11px); inset-inline-end: calc(var(--box) + var(--space-3)); }
+& .plain .movetile .dots { bottom: auto; top: calc(50% - 12px); inset-inline-end: calc(var(--box) + var(--space-3) - 1px); }
 & .plain .movetile .goes-on { top: calc(50% - var(--control-low) / 2); inset-inline-end: 2px; color: var(--ink-2); }
 & .plain .movetile.own .play-tile .name { padding-inline-end: calc(var(--box) + 22px + var(--space-3)); }
 & .plain .movetile.typed { padding: var(--space-0); }
 & .plain .movetile .naming { min-height: calc(var(--line-low) - 2 * var(--space-0)); width: calc(100% - var(--box) - 22px - var(--space-3)); }
+@media (pointer: coarse) {
+  & .movetile .dots { width: var(--row-high); height: var(--row-high); top: var(--move-high); inset-inline-end: 0; }
+  & .movetile.own .play-tile .name { min-height: var(--row-high); padding-inline-end: var(--row-high); }
+  & .movetile .naming { min-height: var(--row-high); width: calc(100% - var(--row-high)); }
+  & .plain .movetile .dots { top: calc(50% - var(--row-high) / 2); inset-inline-end: calc(var(--box) + var(--space-3)); }
+  & .plain .movetile.own .play-tile .name { padding-inline-end: calc(var(--box) + var(--row-high) + var(--space-3)); }
+  & .plain .movetile .naming { min-height: var(--row-high); width: calc(100% - var(--box) - var(--row-high) - var(--space-3)); }
+}
 & .plain .movetile.was { flex-direction: row; align-items: center; padding-inline-start: var(--space-2); --fill: transparent; }
 & .plain .movetile.was p { -webkit-line-clamp: 2; }
 & .plain .movetile.was .btn { flex: none; padding-inline: var(--space-2); }
@@ -96,13 +103,7 @@ export default `
 & .move-does { flex: none; display: flex; align-items: center; gap: var(--space-1); }
 & .move-does .check::before { inset-inline-start: calc(-1 * var(--space-1)); }
 @media (pointer: coarse) {
-  & :is(.movetile, .move-does) .dots { width: 40px; height: 40px; }
-  & .movetile .dots::before { inset: 0; }
-  & .movetile.own .play-tile .name { min-height: 40px; padding-inline-end: 42px; }
-  & .movetile .naming { width: calc(100% - 40px); min-height: 40px; }
-  & .plain .movetile .dots { top: calc(50% - 20px); inset-inline-end: 40px; }
-  & .plain .movetile.own .play-tile .name { padding-inline-end: 82px; }
-  & .plain .movetile .naming { width: calc(100% - 80px); }
+  & .move-does .dots { width: var(--row-high); height: var(--row-high); }
 }
 @container menu (width < 700px) { & .inside { grid-template-columns: minmax(0, 1fr); } }
 `;

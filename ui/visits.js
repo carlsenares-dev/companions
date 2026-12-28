@@ -95,8 +95,7 @@ export function createVisits(ctx) {
   const isNo = answer => !!answer.refused || answer.became === 'refused';
   // How the bar says what became of a step (maker/editor/editor.js: onChange). Why it isn't kept stands above the menu.
   const inBar = answer => (isNo(answer) ? false : answer.became === 'empty' || answer.became === 'discarded' ? null : true);
-  // (The wish that "Use it" turns on a switch can come with a step that changes nothing else: `why`, or in what onDone was given.)
-  const isLast = (v, about) => v.last[v.kind.what] === about[v.kind.what] && v.last.name === about.name && (!v.last.why?.enablePointer || !!about.enablePointer);
+  const isLast = (v, about) => v.last[v.kind.what] === about[v.kind.what] && v.last.name === about.name;
 
   // ---------- opening one ----------
   function begin(kind, given) {

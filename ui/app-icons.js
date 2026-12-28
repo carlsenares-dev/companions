@@ -1,5 +1,5 @@
 // "From an app": somebody picks one of the apps on this computer, sees up to three companions made of its icon, all moving, and
-// uses one or changes it in the editor. A page of the menu (panel.js), in two steps: the list of apps (app-list.js), and the app
+// uses one or changes it in the editor. A page of the menu (menu/menu.js), in two steps: the list of apps (app-list.js), and the app
 // that was picked. The host brings this file beside what makes the companions (maker/app-icon/reader.js), so a menu without apps
 // loads neither: nothing else in ui/ imports it, and it imports nothing from maker/.
 //
@@ -24,9 +24,9 @@ const LARGE = 256;                             // pixels a side of the icon that
 const PICTURE_WAITS = 10000;                   // ms for it to come (the reader has a limit of its own)
 const QUICK = 150;                             // ms: what is there sooner needs no word that it's coming
 const SETTLES = 400;                           // ms after a step came in which no click with the mouse counts: a double click's second one would press what came
-const LEAST = 64, MOST = 148, AROUND = 20, GAP = 10;   // css pixels: a companion's place, what is around it, and between two (css.js)
+const LEAST = 64, MOST = 148, AROUND = 20, GAP = 10;   // css pixels: a companion's place, what is around it, and between two (menu/css/make.js)
 
-// ctx: { apps (panel.js), read(picture, { name, category }, answer) → { close() } (maker/app-icon/reader.js), made, main: the element that
+// ctx: { apps (menu/menu.js), read(picture, { name, category }, answer) → { close() } (maker/app-icon/reader.js), made, main: the element that
 //   scrolls the page, say(text) for screen readers, redraw(), focus(…keys) and goTo(key) as in made.js, back() to "Make your own",
 //   addMade({ design, source, name }, isHere) (made.js), change({ source, name }) opens the editor with it, usePicture(file) with a
 //   picture somebody has; both null: there is no editor }.

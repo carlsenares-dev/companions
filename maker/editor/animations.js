@@ -23,7 +23,7 @@ import { createOwnRows } from './own-rows.js';
 const POINTED = 150;                                           // ms the pointer or the keyboard is on a tile until it moves
 const SWITCH = ACTIONS.find(({ id }) => id === 'pointer');     // for playing with the pointer, on the companion's page
 
-export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.group}` }) {
+export function createAnimations(el, { t, on }) {
   let blind = false;                                           // there are no pictures in this browser
   const films = createFilms({ unable() { blind = true; el.classList.add('ed-names'); } }), rows = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const owns = createOwnRows({ t, on: on.own });
@@ -58,7 +58,7 @@ export function createAnimations(el, { t, on, pointerGroup = `group.${SWITCH.gro
   function words(row, { open, message, off }) {
     if (open === row.as && message?.at === 'moves') return t(message.key);
     if (open === row.as && row.as === 'pointer' && forAll.events.pointer === false) return menu('moves.offForAll');
-    if (open === row.as && row.as === 'pointer' && off) return t('pointerOff', { action: actionName(SWITCH), group: menu(pointerGroup) });
+    if (open === row.as && row.as === 'pointer' && off) return t('pointerOff', { action: actionName(SWITCH), group: menu('moves.free') });
     if (!row.waits.length || !named) return '';
     const [{ id, needs }] = row.waits;
     return `${t(`waits.${needs}`, { move: name(row.as, id) })} ${row.several && row.on.length > 1 ? '' : t('untilThen', { move: name(row.as, row.on[0]) })}`.trim();

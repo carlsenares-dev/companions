@@ -47,7 +47,8 @@ Object.defineProperties(prototype, Object.getOwnPropertyDescriptors({ clientWidt
   get nextElementSibling() { return beside(this, 1); }, get previousElementSibling() { return beside(this, -1); },
   get firstElementChild() { return this.children[0] ?? null; }, get lastElementChild() { return this.children.at(-1) ?? null; },
   toggleAttribute(key, is = !this.hasAttribute(key)) { if (is) this.setAttribute(key, ''); else this.removeAttribute(key); return is; },
-  compareDocumentPosition: () => 0, setSelectionRange() {}, select() {}, blur() {}, animate: () => ({ cancel() {}, finished: Promise.resolve() }),
+  compareDocumentPosition: () => 0, setSelectionRange() {}, select() {}, animate: () => ({ cancel() {}, finished: Promise.resolve() }),
+  blur() { if (document.activeElement === this) document.activeElement = document.body; },
   after(...nodes) { const next = this.parentNode.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; for (const one of nodes) this.parentNode.insertBefore(one, next); },
   replaceWith(...nodes) { this.before(...nodes); this.remove(); },
   matches(selector) { return isAny(this, selector); },
@@ -65,6 +66,7 @@ Object.defineProperties(prototype, Object.getOwnPropertyDescriptors({ clientWidt
 Object.assign(globalThis, { IntersectionObserver: Watcher, ResizeObserver: SizeWatcher, location: { origin: 'https://app.test' }, Node: { DOCUMENT_POSITION_FOLLOWING: 4 },
   getComputedStyle: () => ({ direction: 'ltr', colorScheme: 'light', getPropertyValue: () => '' }),
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} });
+document.defaultView.matchMedia = globalThis.matchMedia;
 mock.timers.enable({ apis: ['setTimeout'] });
 // (A browser takes a missing time as none. The pretended clock takes it as no number, and then a timer can come never.)
 const { setTimeout: after } = globalThis;
@@ -72,7 +74,7 @@ globalThis.setTimeout = (does, ms = 0, ...more) => after(does, ms, ...more);
 
 const { world, refusal } = await import('./lib/skin-hosts.mjs'), { settle } = await import('./lib/skin-windows.mjs'), { ID, put, small, twoColoredEyes, inLetters, designOf } = await import('./lib/drawn-skins.mjs'), { marked } = await import('./lib/drawn-sources.mjs'), { seenIn } = await import('./lib/skins-outside.mjs');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { LIMITS, readDraft } = await import('../engine/made-file.js'), { effective } = await import('../runtime/own.js');
-const { mountSettings } = await import('../ui/panel.js'), { createDrawingMenu } = await import('../ui/drawing.js'), { createSkinsMenu } = await import('../ui/skins-menu.js'), { STRINGS } = await import('../ui/strings.js');
+const { mountSettings } = await import('../ui/menu.js'), { createDrawingMenu } = await import('../ui/drawing.js'), { createSkinsMenu } = await import('../ui/skins-menu.js'), { STRINGS } = await import('../ui/strings.js');
 const { createSkinEditor } = await import('../maker/editor/skin-editor.js'), { createEditor } = await import('../maker/editor/editor.js'), { createFigures } = await import('../maker/editor/figure.js'), { STARTER } = await import('../maker/editor/colors.js');
 const { openColoring } = await import('../maker/coloring.js'), { checkDesign } = await import('../maker/stage-check.js'), { build } = await import('../maker/plans/free.js'), { randomFrom, seedOf } = await import('../preview/gallery/random.js');
 
@@ -157,8 +159,8 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
   }
   runtime.on('change', tell);
   const all = new Proxy(here, { get: (_, id) => person(id) });
-  const seen = { ...runtime, setPreference() {}, setOptions() {}, isReady: () => true, ready: async () => {}, hasWeather: () => false, on: (type, fn) => { if (type !== 'change') return runtime.on(type, fn); heard.add(fn); return () => heard.delete(fn); },
-    inspect: { all, get cast() { return runtime.getOptions().companions.map(person).filter(Boolean); } }, getOptions: () => ({ ...runtime.getOptions(), size: 5, activity: 'normal', alive: true }) };
+  const seen = { ...runtime, setPreference() {}, setOptions() {}, isReady: () => true, ready: async () => {}, hasWeather: false, getPreference: (_, fallback) => fallback, on: (type, fn) => { if (type !== 'change') return runtime.on(type, fn); heard.add(fn); return () => heard.delete(fn); },
+    inspect: { all, get cast() { return runtime.getOptions().companions.map(person).filter(Boolean); } }, getOptions: () => ({ ...runtime.getOptions(), size: 5, activity: 'normal', gatherings: 'normal', events: {}, alive: true }) };
   const { remove, restore, deleted, restoreDeleted } = window.drafts, me = { w, window, whose, root, editor: null, given: null, told: [] };
   me.panel = mountSettings({ root, runtime: seen, made: { ...window.made, remove, restore, deleted, restoreDeleted }, drawing: { menu: createDrawingMenu, drafts: window.drafts, open: createEditor, check: checkDesign, build, skins: { menu: createSkinsMenu, skins,
     open(el, given) {
@@ -169,14 +171,14 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
   me.up = () => { if (last === me.up) last = null; me.panel.destroy(); root.remove(); };
   last = me.up;
   t.after(me.up);
-  const find = key => root.querySelectorAll(`[data-focus="${key}"]`)[0] ?? null, text = el => el?.textContent.trim() ?? null, all$ = selector => root.querySelectorAll(selector);
-  const inRow = selector => all$(`.look-body ${selector}`), isOff = key => !find(key) || find(key).disabled || find(key).getAttribute('aria-disabled') === 'true';
+  const find = key => (root.querySelector('.companion-maker') ?? root).querySelector(`[data-focus="${key}"]`) ?? null, text = el => el?.textContent.trim() ?? null, all$ = selector => root.querySelectorAll(selector);
+  const inRow = selector => all$(`.page ${selector}`), isOff = key => !find(key) || find(key).disabled || find(key).getAttribute('aria-disabled') === 'true';
   Object.assign(me, {
     find, isOff, all: all$,
     keys: () => all$('[data-focus]').map(el => el.dataset.focus),
     focus: () => document.activeElement.dataset?.focus ?? null,
     isOpen: () => !!root.querySelector('.companion-maker'),
-    words: () => all$('.notice p').map(text), heard: () => text(root.querySelector('.said')) ?? '',
+    words: () => all$(me.isOpen() ? '.editing .notice p' : '.tree .notice p').map(text), heard: () => text(root.querySelector('.said')) ?? '',
     bar: () => text(root.querySelector('.ed-state')),
     wears: () => runtime.getCompanion(me.whose).skin,
     // One's own skins on the page, by name: [{ name, id, isOn, isUnfinished }], and the lines under them: [{ text, keys }].
@@ -237,7 +239,9 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
     // “Recently deleted”, on the page “Make your own”: its rows, or those with that name.
     async bin(name = '') {
       me.panel.openMake(); await passes(100);
-      return all$('.bin .draft').map(el => ({ text: text(el), name: text(el.querySelector('b')), async back() { el.querySelector('button').click(); await passes(100); } })).filter(one => one.text.includes(name));
+      if (!find('made:bin')) return [];
+      await me.press('made:bin');
+      return all$('.bin .tile.gone').map(el => ({ text: text(el), name: text(el.querySelector('.name span')), async back() { el.querySelector('button').click(); await passes(100); } })).filter(one => one.text.includes(name));
     },
     async finish() { return over(me.panel.finish(), 'the window can close'); },
   });
@@ -1122,7 +1126,7 @@ each('Delete goes wrong halfway, and the unfinished changes can’t be put back 
   const row = me.line('Sunset');
   assert.ok(row && /couldn’t/.test(row.text), JSON.stringify([me.lines(), me.tiles(), me.words()]));
   if (draftsOf(me.w, whose).length === 0 && filesOf(me.w, whose).some(one => one.name === 'Sunset')) {
-    const again = me.all('.look-body .draft button').find(el => el.textContent.includes('Try again'));
+    const again = me.all('.page .draft button').find(el => el.textContent.includes('Try again'));
     assert.ok(again, `there is “Try again” among: ${JSON.stringify(me.lines())}`);
     again.click(); await passes(500);
   }
@@ -1270,7 +1274,7 @@ each('There are as many skins as there can be: the button is off and says why, n
   await me.make(); await me.dot(1); await me.call('Sunset'); const made = me.now(); await me.used();
   const reason = whose === ID ? words('made.skin.no.too-many', { name: 'Pebble', n: 12 }) : words('made.take.no.too-many-skins');
   assert.ok(me.isOff('skins:make'));
-  assert.ok(me.root.querySelector('.look-body').textContent.includes(reason) || me.all('.look-body').some(el => el.textContent.includes(reason)), 'and says why');
+  assert.equal(me.find('skins:make').getAttribute('title'), reason);
   for (const by of ['mouse', 'keys']) { await me.press('skins:make', { by }); await passes(100); assert.equal(me.isOpen(), false); }
   // One that is there can be changed all the same.
   await me.change('Sunset'); await me.dot(2); const changed = me.now(); await me.used();
@@ -1314,7 +1318,7 @@ each('A companion from a newer version of the app: its skins can be put on, and 
   const window = await w.restart(), me = await sit(t, w, window, { whose: ID });
   assert.deepEqual(me.names(), ['Sunset']);
   assert.equal(me.isOff('skins:make'), true);
-  assert.ok(me.all('.look-body')[0].textContent.includes(words('made.no.newer')));
+  assert.equal(me.find('skins:make').getAttribute('title'), words('made.no.newer'));
   await me.press('skins:make'); await passes(300);
   assert.equal(me.isOpen(), false);
   await me.wear('Sunset');
