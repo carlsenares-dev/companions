@@ -39,9 +39,14 @@ function fakeMac(root, answers = {}) {
   const seen = { modes: {}, work: undefined };
   const disk = join(root, 'the disk');
   const after = (args, flag) => args[args.indexOf(flag) + 1];
+  let isIn = false;
   function run(tool, args, { input } = {}) {
     const line = [tool, ...args].join(' ');
     calls.push(line);
+    if (line === 'hdiutil info -plist') return 'what is in';
+    if (input === 'what is in') return JSON.stringify({ images: isIn ? [{ 'system-entities': [{ 'dev-entry': '/dev/disk9s1' }, { 'dev-entry': '/dev/disk9' }] }] : [] });
+    if (line.startsWith('hdiutil attach')) isIn = true;
+    if (line.startsWith('hdiutil detach')) isIn = !!answers.stays;
     const other = Object.entries(answers).find(([start]) => line.startsWith(start));
     if (other) {
       const said = other[1](args);
@@ -57,7 +62,7 @@ function fakeMac(root, answers = {}) {
         CFBundleShortVersionString: ABOUT.version, CFBundleVersion: ABOUT.version,
       }[args[1]];
     }
-    else if (line.startsWith('plutil -convert')) return JSON.stringify({ 'system-entities': [{ 'dev-entry': '/dev/disk9' }, { 'mount-point': disk }] });
+    else if (line.startsWith('plutil -convert')) return JSON.stringify({ 'system-entities': [{ 'dev-entry': '/dev/disk9s1', 'mount-point': disk }, { 'dev-entry': '/dev/disk9' }] });
     else if (tool === 'lipo') return 'x86_64 arm64 \n';
     else if (tool === 'du') return `9000\t${args.at(-1)}\n`;
     else if (line.startsWith('ditto -c')) writeFileSync(args.at(-1), 'zip');
@@ -214,6 +219,18 @@ test('Finder, disk images and timestamps get a second try', posix, async () => {
     let failed = 0;
     await pack({ [step]: () => { if (!failed++) throw new Error('busy'); } }, ({ go }) => assert.equal(go(), true, step));
     assert.ok(failed > 1, step);
+  }
+});
+
+test('a disk image is taken out as a whole, and one that is out after all is no failure', posix, async () => {
+  for (const [stays, detached] of [[false, 1], [true, 2]]) {
+    let failed = 0;
+    const answers = { stays, 'hdiutil detach': () => { if (!failed++) throw new Error('busy'); } };
+    await pack(answers, ({ go, calls }) => {
+      assert.equal(go(), true);
+      const first = calls.slice(0, calls.findIndex((line) => line.startsWith('hdiutil convert')));
+      assert.deepEqual(first.filter((line) => line.startsWith('hdiutil detach')), Array(detached).fill('hdiutil detach /dev/disk9'), `${stays}`);
+    });
   }
 });
 

@@ -88,11 +88,11 @@ fn spots_move_with_their_window_and_go_when_it_changes_size() {
         windows: vec![win(1, 2, Rect::new(150, 120, 750, 620)), win(2, 1, Rect::new(100, 100, 800, 600))],
         ..Snapshot::default()
     };
-    place(&found, &mut snap, &SpotRules::default());
+    place(&found, &mut snap, &SpotRules::default(), &[]);
     assert_eq!(snap.spots.len(), 1);
     assert_eq!((snap.spots[0].id.as_str(), snap.spots[0].x1, snap.spots[0].y), ("f", 250, 170));
     // A program switched off by its bundle id (any case): none of its spots.
-    place(&found, &mut snap, &SpotRules::new(true, true, true, ["COM.APPLE.SAFARI"]));
+    place(&found, &mut snap, &SpotRules::new(true, true, true, ["COM.APPLE.SAFARI"]), &[]);
     assert!(snap.spots.is_empty());
 }
 
@@ -102,7 +102,7 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let icons = vec![spot("dock1", On::Desktop, 220, 925, dock::BUNDLE), spot("dock2", On::Desktop, 280, 925, dock::BUNDLE)];
     let found = Found { dock: Some((frame, icons)), ..Found::default() };
     let mut snap = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
-    place(&found, &mut snap, &SpotRules::default());
+    place(&found, &mut snap, &SpotRules::default(), &[]);
     assert_eq!(snap.taskbars[0].bounds, frame);
     assert!(snap.taskbars[0].auto_hide, "still no floor");
     assert_eq!(snap.spots.len(), 2);
@@ -117,19 +117,19 @@ fn a_dock_that_hides_itself_takes_its_real_frame_while_it_shows() {
     let slide = Some(Slide { seen: Instant::now(), look: 3, out: 915 });
     let going = Found { slide, dock: found.dock.clone(), ..Found::default() };
     let mut on_its_way = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
-    place(&going, &mut on_its_way, &SpotRules::default());
+    place(&going, &mut on_its_way, &SpotRules::default(), &[]);
     assert_eq!((on_its_way.taskbars[0].slide, snap.taskbars[0].slide), (slide, None));
     // A Dock that stays up keeps its strip, which is the floor (answers.rs), and has its icons too.
     let mut up = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(false)], ..Snapshot::default() };
-    place(&found, &mut up, &SpotRules::default());
+    place(&found, &mut up, &SpotRules::default(), &[]);
     assert_eq!((&up.taskbars[0], up.spots.len()), (&dock(false), 2));
     // The Dock's switch off: no icons (its frame still known from the last look).
     let mut off = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
-    place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()));
+    place(&found, &mut off, &SpotRules::new(true, false, true, Vec::<String>::new()), &[]);
     assert!(off.spots.is_empty());
     // Hidden (no frame found): nothing, and the snapshot's own strip.
     let mut hidden = Snapshot { monitors: vec![monitor()], taskbars: vec![dock(true)], ..Snapshot::default() };
-    place(&Found::default(), &mut hidden, &SpotRules::default());
+    place(&Found::default(), &mut hidden, &SpotRules::default(), &[]);
     assert_eq!((hidden.taskbars[0].bounds, hidden.spots.len()), (dock(true).bounds, 0));
 }
 
@@ -481,7 +481,7 @@ fn a_window_that_moves_is_not_read_before_it_holds_still_and_one_with_another_si
     snap.windows[0].bounds = go(&mut looker, 80, 60);
     assert_eq!(looker.stats.looks, 0);
     let found = looker.found(&snap);
-    place(&found, &mut snap, &SpotRules::default());
+    place(&found, &mut snap, &SpotRules::default(), &[]);
     assert!(!found.windows[&5].spots.is_empty() && snap.spots.is_empty());
     // It holds still.
     go(&mut looker, 80, 60);
@@ -520,7 +520,7 @@ fn goes_to(looker: &mut Looker, w: &AppWindow) {
 /// The places told so far down in the window, and of each whether anybody comes down on it by themselves; none is told as `None`.
 fn told_at<const N: usize>(looker: &Looker, w: &AppWindow, down: [i32; N]) -> [Option<bool>; N] {
     let mut snap = Snapshot { monitors: vec![monitor()], windows: vec![w.clone()], foreground: Some(w.id), ..Snapshot::default() };
-    place(&looker.found(&snap), &mut snap, &SpotRules::default());
+    place(&looker.found(&snap), &mut snap, &SpotRules::default(), &[]);
     let world = crate::system::to_world(&snap, "display:1", 0.0).unwrap();
     down.map(|d| {
         let y = w.bounds.top + d;
@@ -652,7 +652,7 @@ fn a_window_whose_page_gets_larger_has_no_places_until_it_was_read_again() {
         snap.windows = vec![w.clone()];
         looker.window(w, true, Depth::All, false, &cadence);
         let found = looker.found(&snap);
-        place(&found, &mut snap, &SpotRules::default());
+        place(&found, &mut snap, &SpotRules::default(), &[]);
         (looker.stats.looks, snap.spots.is_empty())
     };
     assert_eq!(look(&mut looker, &window), (0, false));
@@ -719,7 +719,7 @@ fn the_apps_with_pages_and_the_switch_by_hand_are_told() {
     let (looker, _, snap) = with_page(Web::WebKit);
     let by_hand = |rules: SpotRules| {
         let mut snap = snap.clone();
-        place(&looker.found(&snap), &mut snap, &rules);
+        place(&looker.found(&snap), &mut snap, &rules, &[]);
         (snap.by_hand, snap.spots.iter().any(|s| s.by_hand))
     };
     assert_eq!((by_hand(SpotRules::default()).0, by_hand(SpotRules::default().with_by_hand(false))), (true, (false, false)));
@@ -850,7 +850,7 @@ fn icons_go_with_the_look_that_sees_them_hidden_each_on_its_own_monitor() {
         let desktops = [("display:1", one), ("display:2", two)];
         let desktops = desktops.into_iter().filter_map(|(id, hidden)| Some(Desktop { monitor: id.into(), icons_hidden: hidden? })).collect();
         let mut snap = Snapshot { monitors: vec![monitor(), side.clone()], desktops, ..Snapshot::default() };
-        place(&found, &mut snap, &SpotRules::default());
+        place(&found, &mut snap, &SpotRules::default(), &[]);
         snap.spots.into_iter().map(|s| s.id).collect::<Vec<_>>()
     };
     assert_eq!(placed(Some(false), Some(false)), ["icon1", "icon2"]);
@@ -947,7 +947,7 @@ fn live_spots() {
     );
     let found = looker.found(&snap);
     let mut placed = snap.clone();
-    place(&found, &mut placed, &SpotRules::default());
+    place(&found, &mut placed, &SpotRules::default(), &[]);
     let out = serde_json::json!({ "windows": placed.windows, "taskbars": placed.taskbars, "spots": placed.spots, "all": {
         "desktop": found.desktop, "dock": found.dock.as_ref().map(|d| &d.1),
         "windows": found.windows.values().flat_map(|p| p.spots.iter()).collect::<Vec<_>>(),
@@ -1366,7 +1366,7 @@ fn places_of(page: &TestPage) -> Vec<Spot> {
     if std::env::var("COMPANIONS_ASKS").is_ok() {
         println!("asked {} times in {} ms for {} places", browser.asked, (now - began).as_millis(), seen.controls.len());
     }
-    let chosen = choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default());
+    let chosen = choose(seen.controls.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default(), &[]);
     chosen.into_iter().map(|s| Spot { by_hand: !s.free(), ..s }).collect()
 }
 

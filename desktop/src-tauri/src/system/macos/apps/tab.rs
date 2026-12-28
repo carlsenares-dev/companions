@@ -17,7 +17,7 @@ impl Tab {
     /// Asks the window, if its title changed and the limit allows it, whether another page is in front by now. `held`: what an
     /// element holds. An error: its app didn't answer in time; it is asked again then.
     pub fn left(&mut self, slower: u32, now: Instant, held: impl FnMut(&Element) -> Result<Vec<Element>, AXError>) -> Result<bool, AXError> {
-        self.gone(slower, now, |way| leads(way, held))
+        self.gone(slower, now, |way, _| leads(way, held))
     }
 }
 
@@ -141,6 +141,16 @@ mod tests {
                 assert_eq!((calls, looks), (2 * asked, Vec::new()));
             }
         }
+    }
+
+    #[test]
+    fn a_title_that_is_there_before_its_page_is_asked_about_once_more() {
+        // The page three tenths of a second later: noticed with the second question, and looked for a moment after that.
+        assert_eq!(minute(1, |k| usize::from(k >= 3), |k| k == 0), (2, 4, vec![23]));
+        // The same page all the time: no third one.
+        assert_eq!(minute(1, |_| 0, |k| k == 0), (2, 4, Vec::new()));
+        // Five titles at once, and a real switch right after them: that one doesn't wait for the second question about the fifth.
+        assert_eq!(minute(1, |k| usize::from(k >= 13), |k| k < 5 || k == 13), (6, 12, vec![28]));
     }
 
     #[test]

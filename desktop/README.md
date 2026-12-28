@@ -1631,7 +1631,8 @@ settings below; then each one goes like this:
    fails if they disagree). Commit, and get it onto `main`. A version with a hyphen (`0.2.0-rc.1`)
    becomes a prerelease: installed copies don't update to it.
 3. **Test.** Run all tests on that commit by hand (Actions > Test > Run workflow, on `main`) and wait until they have passed:
-   without that the release stops at once. (A push tests only what it changed.)
+   without that the release stops at once. (A push tests only what it changed, and plays the app's tests in Node on Linux
+   alone; by hand they play on Windows and macOS, too.)
 4. **Start.** Tag that commit `v0.2.0` and push the tag. Or start it by hand on `main` (Actions >
    Release desktop app > Run workflow, "trial" not ticked); publishing then makes the tag.
 5. **Approve.** When Windows and macOS are built and the Mac app is signed, the run waits: Review

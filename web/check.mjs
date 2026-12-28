@@ -2010,7 +2010,7 @@ try {
   }
 
   // Changing tasks while either half of the settings is on its way cancels just that opening.
-  for (const [part, action] of [['menu', 'Escape'], ['lang-de-menu', 'type'], ['menu', 'dialog'], ['menu', 'pointer']]) {
+  for (const [part, action] of [['menu', 'Escape'], ['lang-de-menu', 'type'], ['menu', 'dialog'], ['menu', 'pointer'], ['menu', 'another page']]) {
     const page = await openPage('/web/test/bundle.html?manual', { startOptions: { language: 'de' } });
     await page.waitFor('return window.__started;');
     await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/companions/' + part + '-*.js' }] });
@@ -2021,6 +2021,10 @@ try {
     if (action === 'type') await page.eval("document.querySelector('#field').focus();");
     if (action === 'pointer') await click(page, { x: 8, y: 120 });
     if (action === 'dialog') await page.eval("const d = document.createElement('dialog'); document.body.append(d); d.showModal();");
+    if (action === 'another page') {                                 // (a router that swaps the body)
+      await page.eval('document.body.replaceWith(document.body.cloneNode(true));');
+      await page.waitFor(`return ${SHADOW};`);
+    }
     await page.eval('window.__focus = document.activeElement;');
     await page.send('Fetch.disable');
     const arrived = file() && await page.waitFor(`return performance.getEntriesByName(${JSON.stringify(file())}).length;`);

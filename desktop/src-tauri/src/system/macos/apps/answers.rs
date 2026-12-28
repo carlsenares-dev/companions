@@ -63,7 +63,7 @@ fn screen(edge: Edge, auto_hide: bool) -> Snapshot {
 /// What a page is told of this screen, with what the finder knows.
 fn told(looker: &Looker, snap: &Snapshot) -> World {
     let mut with = snap.clone();
-    place(&looker.found(snap), &mut with, &SpotRules::default());
+    place(&looker.found(snap), &mut with, &SpotRules::default(), &[]);
     to_world(&with, "display:1", 0.0).unwrap()
 }
 
@@ -176,6 +176,9 @@ struct View {
 
 const QUICK: View = View { lines: 10, top: 0, slow: Duration::ZERO, fails: None, asked: 0, whole: 0 };
 
+/// In `fails`: it doesn't even tell what shows.
+const WHAT_SHOWS: isize = -1;
+
 type Views = Rc<RefCell<Vec<View>>>;
 
 /// The element of a window's text view number `k`, and where it is.
@@ -196,7 +199,10 @@ fn window_with(views: Vec<View>) -> (Answering, Views, Looker, AppWindow) {
         let range = |from: isize, length: isize| -> Answer { Ok(ax::range_value(from, length).unwrap().into()) };
         let index = || ax::integer(parameter.unwrap()).unwrap();
         match name {
-            Name::VisibleCharacterRange => range(10 * v.top, 10 * v.lines),
+            Name::VisibleCharacterRange => match v.fails {
+                Some((WHAT_SHOWS, e)) => Err(e),
+                _ => range(10 * v.top, 10 * v.lines),
+            },
             Name::LineForIndex => Ok(ax::number(index() / 10).into()),
             Name::RangeForLine => {
                 thread::sleep(v.slow);
@@ -287,6 +293,21 @@ fn a_line_an_app_cannot_tell_of_is_passed_over() {
     assert_eq!(next(&mut looker, &w, SOON, false), (vec![4], false));
     assert_eq!((struck(&looker, &w), views.borrow()[0].asked), ((0, 0), 10));
     assert!(looker.seen[&w.id].looked.is_some());
+}
+
+#[test]
+fn a_text_view_that_never_tells_what_shows_does_not_have_its_window_looked_at_all_the_time() {
+    let (_answering, views, mut looker, w) = window_with(vec![View { fails: Some((WHAT_SHOWS, AXError::AttributeUnsupported)), ..QUICK }]);
+    for turn in 1..4 {
+        assert_eq!(next(&mut looker, &w, LATER, false), (vec![0], false));
+        assert_eq!((struck(&looker, &w), looker.seen[&w.id].looked.is_some()), ((0, turn), true));
+    }
+    // Once it does, its lines are there. When that one goes away, the window is looked at soon for what is there now.
+    views.borrow_mut()[0].fails = None;
+    assert_eq!(next(&mut looker, &w, LATER, false), (vec![5], false));
+    views.borrow_mut()[0].fails = Some((WHAT_SHOWS, AXError::InvalidUIElement));
+    assert_eq!(next(&mut looker, &w, LATER, false), (vec![0], false));
+    assert!(looker.seen[&w.id].looked.is_none());
 }
 
 #[test]

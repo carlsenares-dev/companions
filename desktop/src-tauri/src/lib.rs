@@ -260,7 +260,7 @@ pub fn run() {
                 overlays.offer_hint(overlay::Hint { click: panel::CLICK_HINT, tray: tray::HINT });
             }
             // Where companions go, before anything is looked at.
-            overlays.set_places(places::rules(|k| opened.settings.get(k)));
+            overlays.set_places(|| places::rules(|k| opened.settings.get(k)));
             #[cfg(target_os = "macos")]
             macos::desktop_pictures::start(&opened.settings);
             app.manage(opened.settings);

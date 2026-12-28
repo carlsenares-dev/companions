@@ -69,7 +69,7 @@ use super::programs;
 use super::spots::{
     backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
-use super::tab::Tab;
+use super::tab::{Tab, Why};
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
@@ -116,6 +116,8 @@ const SLOW: Duration = Duration::from_millis(250);
 const SETTLE: Duration = Duration::from_secs(1);
 /// How long it waits before it tries again to get at UI Automation.
 const TRY_AGAIN: Duration = Duration::from_secs(3);
+/// Without another title a window is asked so long after the last time whether it still shows its page (less often on battery).
+const UNASKED: Duration = Duration::from_secs(10);
 /// How long a wake-up asks a page what lies over its lines.
 const ASKING: Duration = Duration::from_millis(40);
 /// Windows behind the foreground one that are looked into (those showing the most; two
@@ -246,7 +248,7 @@ impl Apps {
     /// only while switched on and in front), the desktop's and the taskbars'.
     pub(super) fn place(&self, snapshot: &Snapshot) -> Vec<Spot> {
         let found = Arc::clone(&self.shared.lock().found);
-        placed(&found, snapshot, front(snapshot), &self.control.rules())
+        placed(&found, snapshot, front(snapshot), &self.control.rules(), &self.control.bodies())
     }
 
     /// The windows of this snapshot that show web content, the one in front marked.
@@ -265,7 +267,7 @@ impl Apps {
 /// What `Apps::place` gives: every window's spots moved with it, a window's page spots instead
 /// of its own only while `front` is that window and its page is switched on, the taskbars' and
 /// the desktop's; then `choose`.
-fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRules) -> Vec<Spot> {
+fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRules, bodies: &[Rect]) -> Vec<Spot> {
     let mut out = Vec::new();
     for w in &snapshot.windows {
         let page = found.pages.get(&w.id).filter(|p| front == Some(w.id) && rules.page_on(&p.app, Engine::Chromium)).map(|p| &p.placed);
@@ -288,7 +290,7 @@ fn placed(found: &Found, snapshot: &Snapshot, front: Option<u64>, rules: &SpotRu
         }
     }
     out.extend(found.desktop.iter().cloned());
-    choose(out, rules)
+    choose(out, rules, bodies)
 }
 
 /// The window in front, for pages: the foreground window; or, with the test switch
@@ -457,8 +459,10 @@ impl Seen {
 struct Page {
     /// The page's document, found once and kept while it answers.
     doc: Option<IUIAutomationElement>,
-    /// Whether that is still the page the window shows, by the runtime id of the document that was read.
+    /// Whether that is still the page the window shows, by the runtime id of the document that was read, and when the window was asked
+    /// for its document last.
     tab: Tab<u64>,
+    asked: Option<Instant>,
     /// Which of its parts hold a great many, as its reads found out.
     sizes: page::Sizes,
     cut: Cut,
@@ -847,18 +851,26 @@ impl Looker {
         if titled.contains(&id) {
             page.tab.retitled(now);
         }
+        // The document of a page behind may go on answering as if it still showed.
+        if page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
+            page.tab.unsure();
+        }
         let (t0, mut calls) = (Instant::now(), 0);
-        let gone = page.tab.gone(self.control.pace().factor(), now, |was| {
+        let gone = page.tab.gone(self.control.pace().factor(), now, |was, why| {
             if rests {
-                return Ok(false); // nobody may ask now, and it may be another one
+                return Ok(why != Why::Title); // nobody may ask now, and with another title it may be another one
             }
             calls = 2;
             match self.pages.document(hwnd(id)) {
-                Ok(there) => Ok(there.is_some_and(|(_, is)| is == *was)),
+                Ok(Some((_, is))) => Ok(is == *was),
                 Err(e) if timed_out(&e) => Err(e),
-                Err(_) => Ok(false),
+                // (None for a moment, and nothing says that the page changed: it is read now and then, which tells whether it is gone.)
+                Ok(None) | Err(_) => Ok(why == Why::Now),
             }
         });
+        if calls > 0 || rests {
+            page.asked = Some(now);
+        }
         let failed = gone.is_err();
         match gone {
             Ok(false) => page.calls = page.calls.saturating_add(calls),
@@ -1017,7 +1029,7 @@ impl Looker {
         if page.doc.is_none() {
             calls += 2;
             match self.pages.document(hwnd(w.id)) {
-                Ok(Some((doc, _))) => (page.doc, page.misses, page.find_at) = (Some(doc), 0, None),
+                Ok(Some((doc, _))) => (page.doc, page.asked, page.misses, page.find_at) = (Some(doc), Some(now), 0, None),
                 Ok(None) => {
                     // The app builds its page's tree after the first call: look again in 1, 2,
                     // 4 s... at most as rarely as the poll.
@@ -1634,7 +1646,7 @@ mod tests {
         assert_eq!((&looker.desktop, looker.desktop_looked), (&vec![icon], None));
         assert_eq!(looker.taskbars, [search]);
         // What it hands on moves with the bar.
-        let here = placed(&looker.found(&snap), &screen_with(&w, shift(&at, 0, -10)), None, &SpotRules::default());
+        let here = placed(&looker.found(&snap), &screen_with(&w, shift(&at, 0, -10)), None, &SpotRules::default(), &[]);
         let search = here.iter().find(|s| s.id == "search").unwrap();
         assert_eq!((search.y, search.bar), (1060, Some(Rect::new(10, 1030, 250, 1060))));
     }
@@ -1668,7 +1680,7 @@ mod tests {
         let now = |bounds| {
             let t = Taskbar { id: 9, monitor: screen.id.clone(), bounds, edge: Edge::Bottom, auto_hide: true, z: 1, slide: None };
             let snap = Snapshot { monitors: vec![screen.clone()], taskbars: vec![t], ..Snapshot::default() };
-            placed(&found, &snap, None, &SpotRules::default())
+            placed(&found, &snap, None, &SpotRules::default(), &[])
         };
         let here = now(Rect::new(20, 740, 1020, 790));
         assert_eq!((here[0].x1, here[0].y, here[0].bar), (30, 780, Some(Rect::new(30, 750, 270, 780))));
@@ -1691,7 +1703,7 @@ mod tests {
         };
         // Discord moved since it was read: its spots move with it.
         let snapshot = Snapshot { windows: vec![win(2, 2, 100), win(1, 1, 0)], ..Snapshot::default() };
-        let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
+        let ids = |front: Option<u64>, rules: &SpotRules| placed(&found, &snapshot, front, rules, &[]).into_iter().map(|s| (s.id, s.x1)).collect::<Vec<_>>();
         let (on, off) = (SpotRules::default(), SpotRules::default().with_pages_off(["discord.exe", "chrome.exe"]));
         // Pages off: Chrome's address bar only, whatever is in front.
         assert_eq!(ids(Some(2), &off), [("field1".to_string(), 10)]);
