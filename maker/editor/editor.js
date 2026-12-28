@@ -3,7 +3,6 @@
 //
 //   const editor = createEditor(root, { source, begins, used, name, check, isOn, onChange, onDone, onBack, tr, nonce })
 //   editor.now()                    { source, name }, with everything that is on the grid (source null: nothing begun yet)
-//   editor.loss()                   what the draft can't hold, in words, or null
 //   editor.using()                  the "Use it" that is under way, from the press on: a promise that is over with it, or null
 //   editor.kept(value)              what a later try of the host came to, for the newest step: as onChange's promise gives it
 //   editor.focus()                  the keyboard's focus to the grid, or to the first question
@@ -61,10 +60,10 @@ export function createEditor(root, { source = null, begins = false, used = null,
   const now = () => work?.now() ?? begun;
   const screen = createScreen(root, { t, nonce, check, others, onBack, tools: TOOLS,
     now, undo, can: () => ({ ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
-    onStep: about => onChange(about.source, about.name), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && { enablePointer: true }) }),
+    onStep: about => onChange(about.source, about.name), onUse: (design, { source, name }) => onDone({ design, source, name }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
     draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
-    grid: { tap: (square, last) => work.tap(square, last) },
+    grid: { arrow: (way, e) => work.nudge(way, e.shiftKey), confirm: square => work.confirm(square), cursor: square => work.reach(square), tap: (square, last) => work.tap(square, last), hold: id => work.hold(id), away: id => work.away(id) },
     escape, keys }), { element: el, body } = screen;
   const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about), tell: about => onChange(about.source, about.name),
     leave() { work.end(); return gone || closed(now()) ? null : now(); }, hide(on) { parts.preview.rest(on); panel(); }, back });
@@ -155,7 +154,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const at = name => el.querySelector(`[data-focus="carry:${name}"]`), see = at('see');
     if (gone || at('carry')) return;                           // (no room in the file: it's all as it was)
     see?.focus({ preventScroll: true });
-    if (!see || el.getRootNode().activeElement !== see) parts.grid.focus({ stays: true });   // (it isn't seen where the preview is small, and nothing moves for this line)
+    if (!see || el.getRootNode().activeElement !== see) parts.grid.focus();   // (it isn't seen where the preview is small)
   }
   // Whether there is a way to go to one of its animations: it's there, but not in the tab that is open, or its row isn't. (One for a moment the companion hasn't
   // any more stands under the rows.)
@@ -199,7 +198,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function animations(open) {
     const about = now(), { source } = about, result = results.get(about), { moment, message } = work.state();
     if (open && (result ? result !== built?.of : !built)) built = { of: result, rows: momentsOf(source, result?.design ?? null), own: ownMoves(source, result ?? null), colors: shownColors(source, result?.design ?? null), design: isEmpty(about) ? null : result?.design ?? null, no: result || isEmpty(about) ? reason(about) : null };
-    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: !work.pointer() && isOn('pointer') === false });
+    parts.animations.show({ ...built, rows: open ? built.rows : null, why: closed(about, built?.no ?? null), open: moment, message, design: built?.design ?? null, off: isOn('pointer') === false });
   }
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
   function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }
@@ -236,8 +235,8 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const tabs = source.faces ? null : seg({ label: t('view'), focus: 'view', value: view, options: ['front', 'side'].map(one => [one, t(one)]), onPick: work.look });
     const asks = question?.about === 'edge', across = question?.edge === 'left' || question?.edge === 'right';
     let more;
-    if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
-    else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
+    if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
+    else if (question?.about === 'eye') more = [h('p', { class: 'ed-words', role: 'status' }, t(question.boxes.length > 1 ? 'areEyes' : 'isEye')), h('button', { type: 'button', class: 'btn primary', 'data-focus': 'answer:yes', onclick: work.yes }, t('yes')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('no'))];
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
     else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() || resultOf(now()).notes?.includes('side-gone') ? 'sideLocked' : 'sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];
@@ -270,7 +269,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   if (source) begin(begins ? withNames(source) : source, begun.name); else ask();
   return {
     now() { if (visits.isOpen()) return visits.now(); work?.settle(); const { source: kept, name: called } = now(); return { source: kept, name: called }; },
-    loss: visits.loss, using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
+    using: () => (visits.isOpen() ? visits : screen).using(), kept: value => (visits.isOpen() ? visits : screen).kept(value),
     focus() { if (visits.isOpen()) visits.focus(); else if (start) start.focus(); else screen.focus(); },
     destroy() { visits.destroy(); screen.destroy(); gone = true; carrying?.destroy(); parts?.animations.destroy(); start?.destroy(); },
   };

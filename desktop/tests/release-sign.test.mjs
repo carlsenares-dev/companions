@@ -11,7 +11,7 @@ import { signFile, signUpdates, withoutSecrets } from '../scripts/release-sign.m
 import { checkRefusals, makeKey as makeTauriKey, trialConfig } from '../scripts/release-trial.mjs';
 import { verifyUpdate } from '../scripts/verify-update.mjs';
 import { DESKTOP } from '../scripts/version.mjs';
-import { VERSION, inFolder, makeKey, writeRelease } from './release-fixtures.mjs';
+import { VERSION, checkedFixture, inFolder, installer, macArchive, makeKey, writeRelease } from './release-fixtures.mjs';
 
 const env = { TAURI_SIGNING_PRIVATE_KEY: 'the private key', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'its password' };
 const names = releaseFiles(VERSION);
@@ -33,8 +33,10 @@ test('both updates are signed for the version, the disk image is not', () =>
   inFolder((folder) => {
     const key = makeKey();
     const { calls, run } = fakeTauri(key);
-    for (const name of [names.installer, names.macUpdate, names.diskImage]) writeFileSync(join(folder, name), name);
-    signUpdates(folder, { version: VERSION }, env, run);
+    writeFileSync(join(folder, names.installer), installer());
+    writeFileSync(join(folder, names.macUpdate), macArchive());
+    writeFileSync(join(folder, names.diskImage), 'the disk image');
+    signUpdates(folder, { version: VERSION, checked: checkedFixture() }, env, run);
     assert.deepEqual(calls.map(({ args }) => args), [
       ['signer', 'sign', '--app-version', VERSION, join(folder, names.installer)],
       ['signer', 'sign', '--app-version', VERSION, join(folder, names.macUpdate)],
@@ -46,11 +48,25 @@ test('both updates are signed for the version, the disk image is not', () =>
     }
   }));
 
+test('a stale or unchecked package stops both signatures before the signer runs', () =>
+  inFolder((folder) => {
+    const { calls, run } = fakeTauri(makeKey());
+    const sign = checked => signUpdates(folder, { version: VERSION, checked }, env, run);
+    for (const name of [names.installer, names.macUpdate]) {
+      writeFileSync(join(folder, names.installer), installer());
+      writeFileSync(join(folder, names.macUpdate), macArchive());
+      assert.throws(() => sign({}), /does not match a package/);
+      writeFileSync(join(folder, name), name === names.installer ? installer('0.1.0') : macArchive('0.1.0'));
+      assert.throws(() => sign(checkedFixture()), /does not match a package/);
+    }
+    assert.deepEqual(calls, []);
+  }));
+
 test('without the key, or over a signature that is there, nothing is signed', () =>
   inFolder((folder) => {
     const file = join(folder, names.installer);
     const { calls, run } = fakeTauri(makeKey());
-    writeFileSync(file, 'the installer');
+    writeFileSync(file, installer());
     assert.throws(() => signFile(file, VERSION, {}, run), /no TAURI_SIGNING_PRIVATE_KEY here/);
     assert.throws(() => signFile(file, VERSION, { ...env, TAURI_SIGNING_PRIVATE_KEY: '' }, run), /no TAURI_SIGNING_PRIVATE_KEY here/);
     writeFileSync(`${file}.sig`, 'an old one');
@@ -61,7 +77,7 @@ test('without the key, or over a signature that is there, nothing is signed', ()
 test('a signer that leaves no signature is an error', () =>
   inFolder((folder) => {
     const file = join(folder, names.installer);
-    writeFileSync(file, 'the installer');
+    writeFileSync(file, installer());
     assert.throws(() => signFile(file, VERSION, env, () => {}), /left no .*\.sig/);
   }));
 
@@ -93,7 +109,7 @@ test('the refusals are proven one by one, on copies', () =>
     const sign = (file, version, { TAURI_SIGNING_PRIVATE_KEY: which }) =>
       writeFileSync(`${file}.sig`, (which === 'other' ? other : key).sign(readFileSync(file), { version }));
     const about = {
-      version: VERSION, pubkey: key.pubkey,
+      version: VERSION, pubkey: key.pubkey, checked: checkedFixture(),
       env: { TAURI_SIGNING_PRIVATE_KEY: 'own' }, otherKey: { TAURI_SIGNING_PRIVATE_KEY: 'other' },
     };
     checkRefusals(folder, about, sign);
@@ -109,7 +125,7 @@ test('the pinned Tauri CLI makes keys and signatures the app takes', { skip: !cl
   inFolder((folder) => {
     const { pubkey, env: own } = makeTauriKey();
     const file = join(folder, names.installer);
-    const data = Buffer.from('the installer');
+    const data = installer();
     writeFileSync(file, data);
     signFile(file, VERSION, { ...process.env, ...own });
     const signature = readFileSync(`${file}.sig`, 'utf8');

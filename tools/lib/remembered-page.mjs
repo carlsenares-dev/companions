@@ -6,10 +6,6 @@ export class Node extends EventTarget {
   constructor(tag) { super(); Object.assign(this, { tag, children: [], attributes: {}, nodeType: 1, style: {} }); }
   append(...nodes) { for (const node of nodes) node.parent = this; this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
-  insertBefore(node, next) { this.children.splice(next ? this.children.indexOf(next) : this.children.length, 0, node); }
-  removeAttribute(key) { delete this.attributes[key]; }
-  get className() { return this.attributes.class; }
-  set className(value) { this.attributes.class = value; }
   remove() { const { parent } = this; if (parent) parent.children = parent.children.filter(node => node !== this); }
   setAttribute(key, value) { this.attributes[key] = value; }
   getRootNode() { return document; }

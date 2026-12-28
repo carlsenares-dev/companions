@@ -3,7 +3,7 @@
   "name": "Android",
   "group": "Mascots",
   "kind": "robot",
-  "about": "The Android robot: a green dome of a head, two antennae and a friendly swing in its walk. For far trips its antennae spin into a rotor. It installs updates (now and then it sticks at 99%) and snacks on the sweets its versions were named after. When Tux is there, the two old friends high-five.",
+  "about": "The Android robot, the Bugdroid: a green dome of a head with two antennae and two white eyes, a rounded body, and arms and legs set a little apart from it. It walks along with a robot's swing, and for far trips its antennae spin into a rotor that flies it there. Now and then they perk up and twitch at a signal; it installs an update (now and then it sticks at 99%), then restarts; and it snacks on the sweets Android's versions were named after. With Tux on screen, its old friend from Linux, they high-five. Pests get swiped away like a notification. It dozes off with its antennae drooping. Its own skins: Classic, Cupcake, Gingerbread and Ice cream sandwich.",
   "body": {
     "kind": "art",
     "art": [
@@ -1039,5 +1039,15 @@
       }
     }
   },
-  "evil": { "eyes": { "iris": "#FF3B3B" } }
+  "evil": { "eyes": { "iris": "#FF3B3B" } },
+  "wardrobe": {
+    "suit": true,
+    "hoodie": true,
+    "cape": {
+      "front": { "behind": [-5, 0, ["..ooo...........ooo..", "..ooo...........ooo..", ".oooo...........oooo.", ".oooo...........oooo.", ".oooo...........oooo.", ".oooo...........oooo.", ".ooooiiiiiiiiiiioooo.", ".ooooiiiiiiiiiiioooo.", "oooooiiiiiiiiiiiooooo", "oooooiiiiiiiiiiiooooo"]], "on": ["oo......goo", "o.........o", "...........", "...........", "...........", "...........", "..........."] },
+      "side": { "behind": [-5, 0, ["....oii", "....oii", "...ooii", "...ooii", "...ooii", "..oooii", "..oooii", "..oooii", ".ooooii", "oooooii"]], "on": ["oog.......", "o.........", "..........", "..........", "..........", "..........", ".........."] } },
+    "armor": true,
+    "scarf": true,
+    "chain": true
+  }
 }

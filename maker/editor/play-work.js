@@ -31,11 +31,10 @@
 //       out              { play, colors, follows, on }, to be kept: what cleanPlay gives back unchanged and layPlays takes whole.
 //                        Opened and not changed it's what was given. null with a problem, but not with "size" and "kind": then it's
 //                        kept and waits.  (on: only where `reserved` isn't given)
-//       draft            when the file can keep the pictures but they are too empty or take too much room to play
 //       begun            whether all of its pictures were made in here (begin), and not given
 //       design           the companion with this animation and the others laid in, for the preview, or with this one alone when there is
 //                        no room for it beside them; its play is the one with the work's `id`. null with a problem
-//       problem          null, or why it can't play: "none" (no pictures yet), "empty" (hardly anything to see in the
+//       problem          null, or why it can't play, and with all but the two that wait why there is nothing to keep: "none" (no pictures yet), "empty" (hardly anything to see in the
 //                        pictures `at`), "room" (too many pictures or colors, also without the others), "size" or "kind" (the
 //                        companion has another drawing or another kind of body than when it was made). "wrong": anything else
 //       less             what the moment made shorter: "ms", "times"
@@ -48,7 +47,7 @@
 //                        mirrors: whether both sides can be done at once here. begins: whether somebody chooses how to begin (the grid
 //                        has nothing then). as, view: chosen for that, else the animation's. open: the picture on the grid, from 0
 //                        run: what elsewhere() is about, the same object while somebody goes on coloring that picture, or null
-//       message          { at, key, vars }: at "row" "play.most" { n }, "play.least" { n };
+//       message          { at, key, vars }: at "row" "play.most" { n }, "play.full" (no room for one more), "play.least" { n };
 //                        "play.not.kind", "play.not.size", "play.not.view" (a moment it can't be for); "play.done" { n } (that
 //                        was repeat(), in so many more); at "top" "nothingThere", "tooManyPasted", "most" { n } and "play.flyRoom"; at "colors" "tooMany" (see Colors); at "locked"
 //   colors()             hand.js: `own` are those in its pictures. colorAt(square): the color there, or null
@@ -152,7 +151,7 @@ import { areaAt, mirrorColumn } from './tools.js';
 
 export const PACES = { quick: 100, normal: 200, slow: 400 };   // ms a picture shows
 const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
-const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'hop', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
+const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack'], PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
 const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
@@ -213,7 +212,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const hovers = floats ?? (inFile ? airborne(design) : kindOf(body) === 'floats'), has = as => hasMoment(as, design, hovers);
 
   // Its own letters and limbs with their colors, and all a letter is drawn as.
-  const named = { ...body.palette, ...limbColors(body) }, changes = drawnAs(body);
+  const limbs = limbColors(body), named = { ...body.palette, ...limbs }, changes = drawnAs(body);
 
   // ---------- the companion as it stands ----------
   const VIEWS = ['front', 'side'].filter(view => mainOf(design, view)), stands = {};
@@ -360,11 +359,12 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     const shown = shades(about), busy = inUse(about, used), count = squaresOf(about), n = ch => count.get(ch) ?? 0;
     const known = exact ?? Object.keys(about.colors).filter(ch => shown[ch] === color && steady(about, ch)).sort((a, b) => busy.has(b) - busy.has(a) || n(b) - n(a))[0];
     if (busy.has(known)) {
-      // Once its last square is gone, a color from the standing figure can be the source's plain color again.
-      if (!exact && !used.has(known) && about.follows[known] && !follows[known] && solid(about.colors[known]) === color) {
-        return { ch: known, next: { ...about, follows: only(about.follows, ch => ch !== known) } };
-      }
-      return { ch: known, next: about };
+      // The starting figure may have made this letter follow a limb. Once its last
+      // square is gone, a fresh stroke can reuse the source's plain color even
+      // with no room to give that limb a separate letter.
+      const reuse = !inFile && busy.size >= MOST && !n(known) && !follows[known] && limbs[about.follows[known]]
+        && givenColors[known] && solid(givenColors[known]) === color;
+      return { ch: known, next: reuse ? { ...about, follows: only(about.follows, ch => ch !== known) } : about };
     }
     const room = withRoom(about, used);
     if (!room) return null;
@@ -514,10 +514,10 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     if (left && others) ({ next, why: left } = byItself(made, colors, follows));
     // (Another companion than it was made for, now: it can't play, but whoever colors it has it all the same. It waits.)
     const waits = WAITS.includes(left), bare = !waits ? [] : pictures.flatMap(({ art }, i) => (alone(about, i).why === 'empty' || art.every(row => /^\.*$/.test(row)) ? [i] : []));
+    if (bare.length) return { ...notes, problem: 'empty', at: bare };
+    if (left && !waits) return { ...notes, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     const read = cleanPlay(made, colors), file = !inFile || !design.id || isMadeId(design.id) || cleanAnimation({ for: design.id, ...out });
     if (!read || read.left || !file || file.left) return { ...notes, problem: 'wrong' };
-    if (bare.length) return { ...notes, draft: out, problem: 'empty', at: bare };
-    if (left && !waits) return { ...notes, draft: out, problem: left, at: left === 'empty' ? pictures.flatMap((_, i) => (alone(about, i).why === 'empty' ? [i] : [])) : [] };
     if (waits) return { ...notes, out, problem: left };
     return { ...notes, out, design: asBlock(ours, next), problem: null, eyes: staresIn(next, about), mirrored: view === 'side' && !!body.side.left };
   }
@@ -744,7 +744,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
       const about = now(), { pictures } = about, n = pictures.length;
       if (!isOne(i)) return;
       if (n >= LIMITS.pictures) { say('row', 'play.most', { n: LIMITS.pictures }); return; }
-      // The copy takes no room in the design until it's changed.
+      if (!roomIn(about)) { say('row', 'play.full'); return; }
       select.drop();
       keep(arranged(about, [...pictures.slice(0, i + 1), { ...pictures[i], key: keys++ }, ...pictures.slice(i + 1)]), i + 1);
     },
@@ -800,7 +800,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
   // The number of the picture that shows before the one on the grid, or null.
   function beforeIt() {
-    const { as, back, pictures: { length } } = now(), round = ['walk', 'fly', 'sleep', 'dance', 'pointer', 'travel', 'win'].includes(as);
+    const { as, back, pictures: { length } } = now(), round = ['walk', 'fly', 'sleep', 'dance'].includes(as);
     return open > 0 ? open - 1 : !round || length < 2 ? null : back ? 1 : length - 1;
   }
   const whyNone = as => (startsOf(as).length ? null : viewsFor(as).some(view => offered(view).length) ? 'size' : 'kind');

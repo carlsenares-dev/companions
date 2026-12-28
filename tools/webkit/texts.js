@@ -1,4 +1,4 @@
-// Checking the texts in the settings window (window-texts.js): the texts of
+// What the two checks of the menu's texts have in common (window-texts.js on this menu, menu-texts.js on the one before): the texts of
 // every language, what is wrong with one where it stands on the screen, and looking at whatever is shown at the window's smallest size
 // and its usual one, with scroll bars that take room and without. Is a text cut off, does it stick out of its card or lie over something
 // else, does a title or a button take more lines than it has, is it a text at all, and in this language.
@@ -22,6 +22,15 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 export async function until(done, what, most = 8000) {
   for (const start = performance.now(); performance.now() - start < most; await wait(10)) if (done()) { await frames(); return; }
   throw new Error(`${what} didn't happen`);
+}
+// What the app refuses because the check asked for it stands in the page's log exactly once, by its code (settings.js: app.fail). Called
+// before; what it gives is called once that is there, and takes it out: every other error counts at the end.
+export function expectRefusal(code) {
+  const { errors } = window.app, at = errors.length;
+  return () => {
+    if (errors[at] !== code) throw new Error(`expected ${code}, got ${errors[at]}`);
+    errors.splice(at, 1);
+  };
 }
 
 // ---------- the languages' texts ----------
@@ -53,10 +62,9 @@ const isHeard = '.said, .ed-said';
 // mayBeCut   where a text ends in "…" on purpose, though nothing says the rest there
 // inCorner   what lies in the corner of another control on purpose. onto: of which one; then no text of that one may be under it
 // names      what is called the same in every language, besides the languages, the apps and the companions of these checks
-// apart: keys with the same English words, each beside the selector of its own button.
-export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = null, mayBeCut = null, inCorner, onto = null, names = [], apart = {} }) {
+export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = null, mayBeCut = null, inCorner, onto = null, names = [] }) {
   const NAMES = new Set([...Object.values(LANGUAGES), 'W'.repeat(24), 'Nova', 'Zuzu', 'Luma', 'Notes', 'Firefox', 'Discord', ...APPS.map(({ name }) => name), ...names]);
-  const isName = text => NAMES.has(text) || /^.+\.(png|json|app)$/.test(text);
+  const isName = text => NAMES.has(text) || /^[^.]+\.(png|json|app)$/.test(text);
 
   // ---------- looking at what is there ----------
   // (One whose place is left to what is in it has no box of its own.)
@@ -66,8 +74,6 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     const styles = new Map(), boxes = new Map(), wrong = [];
     const style = node => styles.get(node) ?? styles.set(node, getComputedStyle(node)).get(node);
     const box = node => boxes.get(node) ?? boxes.set(node, node.getBoundingClientRect()).get(node);
-    const scrolls = value => ['auto', 'scroll'].includes(value);
-    const scrollsAcross = node => node.matches(sideways) && scrolls(style(node).overflowX) && node.scrollWidth > node.clientWidth;
     const isPainted = node => { const s = style(node); return node.matches(CONTROLS) || s.boxShadow !== 'none' || s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) || parseFloat(s.borderTopWidth) > 0; };
     const add = (kind, text, says) => wrong.push({ kind, text, says });
     // Where a control stands: one that reaches a little beyond its place on purpose, so that it's easy to hit, has a margin below nothing.
@@ -103,11 +109,11 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const all = { left: Math.min(...lines.map(r => r.left)), right: Math.max(...lines.map(r => r.right)), top: Math.min(...lines.map(r => r.top)), bottom: Math.max(...lines.map(r => r.bottom)) };
       let across = true, down = true, said = false;
       for (let at = isText ? parent : parent.parentElement; at && (across || down); at = at === root ? null : at.parentElement) {
-        const s = style(at), r = box(at);
+        const s = style(at), r = box(at), scrolls = value => ['auto', 'scroll'].includes(value);
         // (An inline element has no box of its own around its text.)
         if (s.display === 'inline' || at.matches('.ed-mark')) continue;   // (nor does a frame on the grid, whose name is on it)
         const overX = across ? Math.max(all.right - r.right, r.left - all.left) : 0, overY = down ? Math.max(all.bottom - r.bottom, r.top - all.top) : 0;
-        if (across && scrollsAcross(at)) across = false;
+        if (across && scrolls(s.overflowX) && at.matches(sideways)) across = false;
         if (down && scrolls(s.overflowY)) down = false;
         const over = Math.max(across ? overX : 0, down ? overY : 0);
         if (over <= 1 || said) continue;
@@ -124,14 +130,14 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       thing.seen = lines.map(({ left, right, top, bottom }) => {
         for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) {
           const { overflowX, overflowY } = style(at), edge = box(at), hides = value => ['hidden', 'clip'].includes(value);
-          if (hides(overflowX) || scrollsAcross(at)) { left = Math.max(left, edge.left); right = Math.min(right, edge.right); }
+          if (hides(overflowX) || at.matches(sideways)) { left = Math.max(left, edge.left); right = Math.min(right, edge.right); }
           if (hides(overflowY)) { top = Math.max(top, edge.top); bottom = Math.min(bottom, edge.bottom); }
         }
         return { left, right, top, bottom };
       }).filter(r => r.right > r.left && r.bottom > r.top + 1);   // (of a line that is cut off a hair can be left)
       // (What it scrolls in: what stands beside that is only met by what is in view there.)
       const scrollers = [];
-      for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (scrolls(style(at).overflowY)) scrollers.push(at);
+      for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (['auto', 'scroll'].includes(style(at).overflowY)) scrollers.push(at);
       thing.scrollers = scrollers;
       // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
       if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
@@ -194,8 +200,6 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     const said = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
       node => (node.nodeType === 1 && (node.matches(isHeard) || !isThere(node)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
     for (let node = walker.currentNode; node; node = walker.nextNode()) {
-      // The picture's frame has a title, but neither a pointer nor a screen reader can reach it.
-      if (node.nodeType === 1 && node.matches('[aria-hidden="true"] iframe') && getComputedStyle(node).pointerEvents === 'none') continue;
       if (node.nodeType === 1) said.push(...['title', 'aria-label', 'placeholder'].map(key => node.getAttribute(key) ?? '')); else said.push(node.data);
     }
     return new Set(said.map(plain).filter(Boolean));
@@ -204,35 +208,20 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
   // ---------- one language ----------
   const seen = new Set(ENGLISH.map(([, text]) => text));       // what English says anywhere, also with names filled in
   const looked = new Set();                                    // the texts that were looked at, in English
-  const buttons = new Set();
-  let code = 'en', own = [], mine, keyOf = () => null, found = [];   // found: per way, a line for each thing that is wrong
+  let code = 'en', own = [], keyOf = () => null, found = [];   // found: per way, a line for each thing that is wrong
   async function language(next) {
     await speak(code = next);
     own = code === 'en' ? ENGLISH : await tableOf(`/i18n/${code}.json`);
     keyOf = keysIn(own);
-    mine = new Set(own.map(([, text]) => text));
-    // The label of a companion's button joins two translated words (everybody.js).
-    const table = new Map(own);
-    for (const [key, name] of own) if (key.startsWith('companion.') && key.endsWith('.name')) {
-      const kind = table.get(key.replace(/\.name$/, '.kind'));
-      if (kind) mine.add(`${name}, ${kind}`);
-    }
     found = WAYS.map(() => new Map());
   }
   const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
   function strangers(root) {
-    const out = [];
-    if (code === 'en') for (const [key, selector] of Object.entries(apart)) {
-      const button = root.querySelector(selector);
-      if (button && isThere(button) && plain(button.innerText) === STRINGS[key]) buttons.add(key);
-    }
+    const mine = new Set(own.map(([, text]) => text)), out = [];
     for (const text of textsIn(root)) {
       if (KEYS.has(text) || /\{\w+\}/.test(text)) out.push({ kind: 'key', text, says: 'is a key, not a text' });
       else if (code === 'en') { seen.add(text); looked.add(text); }
-      else if (seen.has(text) && /\p{L}{2}/u.test(text) && !mine.has(text) && !isName(text)) {
-        const form = text.replace(/\d+\.\d+\.\d+/g, '{version}').replace(/\d+/g, '{n}');
-        if (!mine.has(form)) out.push({ kind: 'english', text, says: 'is still English' });
-      }
+      else if (seen.has(text) && /\p{L}{2}/u.test(text) && !mine.has(text) && !isName(text)) out.push({ kind: 'english', text, says: 'is still English' });
     }
     return out;
   }
@@ -283,7 +272,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     // The texts of the menu that nobody has looked at, among these keys. (Of a counted one any of its forms will do.)
     missed(keys) {
       const texts = [...looked];
-      return keys.filter(key => Object.hasOwn(apart, key) ? !buttons.has(key) : !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
+      return keys.filter(key => !formsOf(STRINGS[key]).some(form => texts.some(text => formOf(plain(form), '').test(text))));
     },
   };
 }
@@ -292,7 +281,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
 export const says = (key, other) => text => { const now = other ?? Array(4).fill(text).join(' '); addTexts('de', { [key]: now }); return Object.assign(() => addTexts('de', { [key]: text }), { text: now }); };
 export const styled = rule => () => { const sheet = Object.assign(document.createElement('style'), { textContent: rule }); document.head.append(sheet); return () => sheet.remove(); };
 
-// ---------- an editor ----------
+// ---------- an editor, the same in both menus ----------
 export const area = (c0, r0, c1, r1) => Array.from({ length: (c1 - c0 + 1) * (r1 - r0 + 1) }, (_, i) => [c0 + i % (c1 - c0 + 1), r0 + Math.floor(i / (c1 - c0 + 1))]);
 export async function stroke(...squares) {
   const paper = one('.ed-paper'), { left, top } = paper.getBoundingClientRect(), sq = parseFloat(paper.style.getPropertyValue('--sq'));

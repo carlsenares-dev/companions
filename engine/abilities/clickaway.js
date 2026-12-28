@@ -5,6 +5,7 @@
 // duel each is a blow; the bin is bigger then, and the other sits in it, the lid on its head, and pops out again.
 
 import { wait, animate, lerp, clamp, weighted } from '../core.js';
+import { recipient } from './recipient.js';
 import { cast, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -153,15 +154,23 @@ async function intoTheBin(g, mite) {
   const me = g.me, s = me.s, dir = Math.sign(mite.x - me.x) || 1;
   await close(g, mite);
   // Binny close by and about takes it; else a bin of its own pops up on its other side.
-  const binny = cast.find(o => o.design.id === 'recycle-bin' && o.alpha > 0.5 && !o.held && !o.atHome
-    && Math.abs(o.x - me.x) < 50 * s && Math.abs(o.y - me.y) < 4 * s);
+  const near = o => o.design.id === 'recycle-bin' && o.alpha > 0.5 && !o.held && !o.atHome
+    && Math.abs(o.x - me.x) < 50 * s && Math.abs(o.y - me.y) < 4 * s;
+  const binny = cast.find(near), here = binny && recipient(binny);
   let bin = null;
-  const drop = binny ? () => ({ x: binny.x, y: binny.bbox ? binny.bbox.t : binny.y - 12 * s })
-    : () => ({ x: bin.x, y: bin.y - 9 * Math.max(1, Math.round(s * 0.8)) });
-  try {
-    if (!binny) {
+  const drop = () => {
+    if (!bin && (!here?.() || !near(binny))) {
       bin = binProp(me, clamp(me.x - dir * 14 * s, 6 * s, Infinity), me.y);
       fx.puff(bin.x, bin.y - 4 * s, s);
+      bin.grown = 1;
+    }
+    return bin ? { x: bin.x, y: bin.y - 9 * Math.max(1, Math.round(s * 0.8)) }
+      : { x: binny.x, y: binny.bbox ? binny.bbox.t : binny.y - 12 * s };
+  };
+  try {
+    if (!binny) {
+      drop();
+      bin.grown = 0;
       await animate(220, g, t => { bin.grown = t; });
     }
     // The fist closes on it...
@@ -171,10 +180,13 @@ async function intoTheBin(g, mite) {
     mite.ledge = null; mite.hit = 1;
     const x0 = mite.x, y0 = mite.y, mx0 = me.x;
     // ...and carries it up and over, into the bin.
-    const over = drop(), base = me.anchor && baseOf(me.anchor);
+    let over = drop();
+    const checkBin = () => { if (!bin && (!here() || !near(binny))) over = drop(); };
+    const base = me.anchor && baseOf(me.anchor);
     me.moving = true;                                          // (it moves along with it, on what it stands on)
     try {
       await animate(650, g, t => {
+        checkBin();
         mite.x = lerp(x0, over.x, t); mite.y = lerp(y0, over.y - 3 * s, t) - 8 * s * Math.sin(Math.PI * t);
         me.x = lerp(mx0, over.x, t * 0.6);
       });
@@ -184,7 +196,7 @@ async function intoTheBin(g, mite) {
       if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     }
     mite.hit = 0;
-    await animate(200, g, t => { mite.y = over.y - 3 * s + 4 * s * t; mite.alpha = 1 - t; });
+    await animate(200, g, t => { checkBin(); mite.x = over.x; mite.y = over.y - 3 * s + 4 * s * t; mite.alpha = 1 - t; });
     mite.alive = false; props.delete(mite);
     if (bin) { bin.open = false; fx.puff(bin.x, bin.y - 6 * s, s); }
     else fx.burst(over.x, over.y, s, ['#FFFFFF', '#CFE0F2'], 6, 5, 0, 300);

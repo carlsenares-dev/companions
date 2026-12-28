@@ -10,6 +10,7 @@
 //
 // Not an ability itself.
 
+import { laterIn } from './recipient.js';
 import { clockNow, later } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
@@ -241,9 +242,9 @@ const thorns = new WeakMap();
 const thornsOf = me => { if (!thorns.has(me)) thorns.set(me, { open: 3, autumn: 0, x: null, since: 0, next: 0 }); return thorns.get(me); };
 const FLOWERS = 3, GREEN = ['#86CB5E', '#4F9A45', '#2C6532'], FALL = ['#F2A93B', '#D9652B', '#A83A22'];
 const AUTUMN = { L: FALL[0], l: FALL[1], d: FALL[2], B: '#B98A5A', b: '#8E6238', O: '#7A5230' };
-const winter = (day = Date.now()) => [11, 0, 1].includes(new Date(day).getMonth());     // (snow on it; Date.now(): the gallery's clock can set it)
+const winter = () => [11, 0, 1].includes(new Date(Date.now()).getMonth());     // (snow on it; Date.now(): the gallery's clock can set it)
 function thornLooks(me) {
-  const q = me ? thornsOf(me) : { autumn: 0 }, open = me?.pose.eyes === 'sleep' ? 0 : me?.over?.on ? q.open : FLOWERS, show = winter(me?.frozenPose?.time) ? ['snow'] : [];
+  const q = me ? thornsOf(me) : { autumn: 0 }, open = me?.pose.eyes === 'sleep' ? 0 : me?.over?.on ? q.open : FLOWERS, show = winter() ? ['snow'] : [];
   for (let n = 1; n <= FLOWERS; n++) show.push((n <= open ? 'open' : 'shut') + n);
   if (open) show.push('open');
   return { show, colors: q.autumn ? Object.fromEntries(Object.entries(AUTUMN).slice(0, Math.ceil(q.autumn * 6))) : null };
@@ -380,7 +381,7 @@ async function bloom(g) {
     await wait(260, g);
     // Arms wide, and it's spring all round it.
     setShape(me, 'tall'); p.legs = 'spread'; p.eyes = 'center'; shaken(me, { flare: 16 }); leaves(me, 14);
-    [[-10, 0], [10, 90], [-14, 200], [14, 290], [-18, 400], [18, 490]].forEach(([dx, late]) => later(() => { if (me.alpha > 0.5) flowerAt(me, dx, 2600 - late); }, late));
+    [[-10, 0], [10, 90], [-14, 200], [14, 290], [-18, 400], [18, 490]].forEach(([dx, late]) => laterIn(g, () => { if (me.alpha > 0.5) flowerAt(me, dx, 2600 - late); }, late));
     await animate(300, g, t => { p.armL = p.armR = lerp(0.2, 2, easeOut(t)); });
     setShape(me, 'normal');
     for (let k = 0; k < 5; k++) { petals(me, me.x + [-9, 9, -4, 5, 0][k] * s, me.y - [25, 25, 24, 20, 27][k] * s, 5); await wait(190, g); }
@@ -406,7 +407,7 @@ async function autumn({ g, me, p, s }) {
 }
 
 export const LIVES = {
-  moonarmor: { as: me => ({ show: ['moon' + moonStep(me?.frozenPose?.time)] }), pose: moonrise, off: moonLeaves, won(me) { shaken(me, { flare: 30 }); for (const c of [-7, 0, 7]) fx.star(me.x + c * me.s, me.y - 25 * me.s, 500 + 40 * c); } },
+  moonarmor: { as: () => ({ show: ['moon' + moonStep()] }), pose: moonrise, off: moonLeaves, won(me) { shaken(me, { flare: 30 }); for (const c of [-7, 0, 7]) fx.star(me.x + c * me.s, me.y - 25 * me.s, 500 + 40 * c); } },
   lionarmor: { as: lionLooks, ways: LION_WAYS, pose: roarOut, off: lionLeaves, won: me => roars(me) },
   thornarmor: { as: thornLooks, ways: THORN_WAYS, pose: bloom, off: autumn, goes: thornsGo,
     landed(me, fast) { if (fast > 25) leaves(me, 4); },

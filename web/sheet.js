@@ -2,7 +2,10 @@
 // language (a globe) and close. A window in the middle on a desktop, a sheet along the bottom on a phone, in the menu's own look, light or
 // dark as somebody has it there. Escape, the close button or a click beside it closes it, and focus goes back to where it was. The menu is
 // mounted the first time the sheet opens.
-import { CSS, dress, icon, mountSettings } from './sheet-head.js';
+//
+// Which menu that is, and how the head around it looks: sheet-new.js, or sheet-old.js for the one there was before. That one word is all
+// there is to change, and only the one that stands here is in a build (web/build.mjs --menu old builds the other one).
+import { CSS, dress, icon, mountSettings } from './sheet-new.js';
 import { addStyles } from '../ui/styles.js';
 import { languageList } from '../ui/languages.js';
 import { t } from '../ui/strings.js';
@@ -11,7 +14,9 @@ import { language } from '../engine/i18n.js';
 // The Pause control: [value, label key, hint key]. The choice lasts for the visit (embed.js).
 const MOTIONS = [['moving', 'motionMoving', 'motionMovingHint'], ['still', 'motionStill', 'motionStillHint'], ['hidden', 'motionHidden', 'motionHiddenHint']];
 
-const HERE = { together: false, playsHere: true };
+// What this host has and hasn't, for either menu (each leaves alone what only the other one knows). No name and no Pause of its own:
+// they are in the head. How often they get together is the page's to say (`gatherings`). A Show me plays on this very page.
+const HERE = { brand: false, pause: false, together: false, playsHere: true };
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -71,6 +76,7 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
 
   // Its texts, in the language now (again after the language changes).
   function texts() {
+    dialog.lang = language();
     title.textContent = t('appName');
     group.setAttribute('aria-label', t('motion'));
     MOTIONS.forEach(([, label, hint], i) => {
