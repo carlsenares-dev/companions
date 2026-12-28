@@ -1,9 +1,7 @@
 // Films of a fight, and strips of pictures of one, from the desk in desk.html: always the same fight for the same seed.
 //   node tools/fights/film.mjs strip ares,artemis 1 --out <folder>       its pages: ares-artemis-1-a.jpg, -b.jpg, ...
 //   node tools/fights/film.mjs film ares,artemis 1,2 --out <folder>      ares-artemis-1.h264, ares-artemis-2.h264
-//   node tools/fights/film.mjs tell bit,clawd 1,2,3                      only says what each of them did in it
 //   node tools/fights/film.mjs moves bit,clawd 1 --list shove,kick --fate hit --out <folder>    single moves of the first one, a row of pictures each
-// --ultra ultrathink: no whole fight, only that ultra of the first one, as in its Show me.
 // A film shows the whole desk, or with --close 1100 the part around the two, at least so wide.
 // Without --out they are printed, as text, between "@@ name" and "@@": for a computer whose only way back is its log.
 // Which two, and from where they begin: PAIRS, or --on browser:0.2,writer:0.5 (a window, and how far along its top).
@@ -37,7 +35,7 @@ try {
       return r.result.value;
     };
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
-    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}&big=${options.big ?? ''}&ultra=${options.ultra ?? ''}` });
+    await page.send('Page.navigate', { url: `${server.base}/tools/fights/desk.html?ids=${ids}&on=${on}&seed=${seed}&big=${options.big ?? ''}` });
     for (let i = 0; !(await call('return window.ready === true;')); i++) {
       if (i > 300) throw new Error(`The desk never got ready: ${page.logs.map(l => l.text).join(' ')}`);
       await sleep(100);
@@ -54,8 +52,7 @@ try {
       const { data: film, ...told } = await call(`return desk.film({ close: ${Number(options.close ?? 0)} });`);
       console.log(name, JSON.stringify(told));
       await put(`${name}.h264`, film);
-    } else if (what === 'tell') await call('await desk.whole();');
-    else for (const letter of 'abcdefgh') {
+    } else for (const letter of 'abcdefgh') {
       const picture = await call(`return desk.page(${JSON.stringify(size)});`);
       if (!picture) break;
       await put(`${name}-${letter}.jpg`, picture.slice(picture.indexOf(',') + 1));
