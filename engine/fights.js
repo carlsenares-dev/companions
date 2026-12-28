@@ -394,8 +394,8 @@ const inDuel = (g, D) => Object.assign(stoppable(g, () => !D.live()), { duel: tr
 // faster), as that is when a move begins; me.leap is how much higher it jumps than others for a while (2: twice as high).
 // The duel also knows until when nobody begins anything (calm), who's on the way to the other's surface (goes), who's
 // watching (watchers), the ultra going off (ultra) and since when two that shoot have been without room for it (short).
-// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js). It says so as the duel begins (`begins` in its
-// kit), and the duel asks it from then on: bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
+// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js, and their beds). It says so as the duel begins
+// (`begins` in its kit), and the duel asks it from then on, all of them at one place (abilities/playerplaces.js): bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
 // up at a blow that would decide it (without S: a big attack's), undo(attack) before the end or a big attack, sees(me) what it sees in the
 // place of the other one, when it can't see that one.
 function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, onGodResult, ultra }, favorGod = false) {

@@ -23,7 +23,7 @@ const tall = me => (me.shapes.normal.bh + me.shapes.normal.leg) * me.s;
 
 export function makeGround(D, base) {
   const stacks = [], rows = new Map(), was = new Map(), falls = new Map();
-  let over = false;
+  let over = false, count = 0;
   const under = () => base.geom(), feet = (me, q = under()) => q.y - me.y + me.jump;
 
   // ---------- what stands there ----------
@@ -38,13 +38,14 @@ export function makeGround(D, base) {
     });
   }
   // A stack of blocks on it, the middle of it `at` screen pixels from where the surface begins, s screen pixels to one of its own: a cover, or anything else with
-  // columns (numbers from left to right; column 1 begins in the middle), room (how high it can be: up 0 to room) and solid(at, up). Gives what takes it away again.
+  // columns (numbers from left to right; column 1 begins in the middle), room (how high it can be: up 0 to room) and solid(at, up); its frame(now) comes with every
+  // keeps. Gives what takes it away again.
   // When something of it has changed: changed().
   function adds(it, { at, s }) {
-    const p = { it, at, s, solid: null, rows: [] }, heights = [...(it.bed !== undefined ? [BED.high] : []), ...Array.from({ length: it.room + 1 }, (_, up) => (up + 1) * BLOCK)];
+    const p = { it, at, s, solid: null, rows: [] }, n = ++count, heights = [...(it.bed !== undefined ? [BED.high] : []), ...Array.from({ length: it.room + 1 }, (_, up) => (up + 1) * BLOCK)];
     // (A ledge for each height, as wide as all of it: where somebody can stand on it says holds.)
     for (const high of heights) {
-      const row = { id: `${base.id}:${stacks.length}:${high}`, ownerId: base.ownerId, kind: 'edge', geom() {
+      const row = { id: `${base.id}:${n}:${high}`, ownerId: base.ownerId, kind: 'edge', geom() {
         const q = !over && stacks.includes(p) && under();
         return q ? { ...q, x1: q.x1 + p.at + (it.columns[0] - 1) * BLOCK * s, x2: q.x1 + p.at + it.columns.at(-1) * BLOCK * s, y: q.y - high * s } : null;
       } };
@@ -103,8 +104,13 @@ export function makeGround(D, base) {
     return best;
   }
   const spotOn = (ledge, x) => ({ ledge, dx: x - ledge.geom().x1, rest: 'stand' });
-  // Somebody is put at x all at once, on the highest there (out of its bed, say): not the way there from where it was.
-  function puts(me, x, { ledge } = top(x)) { was.delete(me); falls.delete(me); arrive(me, spotOn(ledge, x)); }
+  // Somebody is put at x all at once, on the highest there (out of its bed, say), clear of what is higher beside that: not the way there from where it was.
+  function puts(me, x, { ledge } = top(x)) {
+    const room = free(me, ledge, x);
+    falls.delete(me);
+    arrive(me, spotOn(ledge, room ? clamp(x, room.lo, room.hi) : x));
+    was.set(me, { dx: me.x - under().x1, up: feet(me), jump: me.jump });
+  }
 
   // ---------- on the way ----------
   // From one place (x, up: where its feet are) to another, no further than there is room: as if it went there bit by bit, across, then up or down.
@@ -154,7 +160,9 @@ export function makeGround(D, base) {
   // In every frame, once everybody has moved: nobody is where a block is, nor has it come through one. (A big attack has the screen to itself.)
   function keeps(now) {
     const q = under();
-    if (!q || over) return;
+    if (over) return;
+    for (const { it } of stacks) it.frame?.(now);
+    if (!q) return;
     if (D.ultra?.on) { was.clear(); falls.clear(); return; }
     const all = boxes(q);
     for (const me of D.fighters) {

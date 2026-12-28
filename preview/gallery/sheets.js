@@ -1966,7 +1966,7 @@ const COVER = { S: 2, w: 96, h: 54, frames: 30, wrap: 10, longest: 60000, start:
   async run(g, w, [gF]) {
     const { kind = 'wool', room = 2, middle = 42, built = false, script } = g.me.shows, { me } = g, foe = gF.me, S = env.S, D = { fighters: [me, foe], f: new Map([me, foe].map(who => [who, { act: null }])) };
     const ground = D.ground = makeGround(D, FLOOR), cover = ground.raises(me, { at: middle * S - FLOOR.geom().x1, dir: 1, kind, room });
-    const eye = { kind: 'eye', draw(now) { cover.frame(now); ground.keeps(now); } }, at = column => (middle + (column - 0.5) * 9) * S;
+    const eye = { kind: 'eye', draw(now) { ground.keeps(now); } }, at = column => (middle + (column - 0.5) * 9) * S;
     props.add(eye);
     if (built) for (const b of cover.blocks) cover.put(b, clock.now() - 1000);
     // Works on what is next, so many ms or until it is out.

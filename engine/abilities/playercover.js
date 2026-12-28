@@ -33,15 +33,15 @@ export const COVERS = Object.keys(LAYERS);
 
 // Its places in the order they are built in: the inner layer before the outer one, of each the back, the sides, the top, and at last the front, so
 // that one sees what is inside for as long as there is something to see. Each from the ground up, and the end that is further from where the other
-// one comes from first. dir: 1, that one comes from the right, -1 from the left. room: 2, or 1 where there is little: then only the front and the back have
-// an inner layer. n says which one of the drawings of its kind a block has (0: the stone with the shell in it).
+// one comes from first. dir: 1, that one comes from the right, -1 from the left. room: 2, or 1 where there is little: then its ends have no inner layer. n
+// says which one of the drawings of its kind a block has (0: the stone with the shell in it).
 const STAGE = ({ up, near }) => (near < 0 ? 0 : near > 0 ? 3 : up ? 2 : 1);
 export function coverOf(kind, room = 2, dir = 1) {
   const list = [], [inner, outer] = LAYERS[kind];
   for (let near = -2; near <= 2; near++) for (let up = 0; up <= room; up++) for (let at = -room; at <= 1 + room; at++) {
     const end = at < 0 || at > 1, far = Math.max(0, -at, at - 1) + up + Math.abs(near);
     if (!far || far > 2 || room === 1 && end && up) continue;
-    const layer = far === 1 && (room > 1 || near) ? 1 : 2;
+    const layer = far === 1 && (room > 1 || near || up) ? 1 : 2;
     // (The hot dog's ends are of boards all through.)
     const of = kind === 'hotdog' && end ? 'planks' : layer === 1 ? inner : outer;
     list.push({ at, up, near, layer, of, n: at === 1 && !up && near === 1 ? 0 : 1 + Math.floor(hash(at + 7, up, near + 5) * 18) });

@@ -15,6 +15,7 @@ Object.assign(DRAWN, { beds: true, both: true });
 
 // A duel as far as the places need one, and parts that say what they were asked.
 function made() {
+  for (const p of props) if (p.kind === 'parts') props.delete(p);                             // (what the check before this one had)
   const A = {}, B = {}, runs = [A, B].map(me => ({ me, waiting: new Set() })), said = [];
   let on = true;
   const D = { fighters: [A, B], raw: new Map(runs.map(g => [g.me, g])), live: () => on };
@@ -92,6 +93,7 @@ test('it goes when one of the two gets something else to do, when the duel is ov
 const SCREEN = { width: 1700, height: 900, size: 6, surfaces: [{ id: 'floor', kind: 'floor', x1: 0, x2: 1700, y: 880 }] };
 const LEFT = ['playerbed', 'playerwall', 'bedfight', 'parts', 'wreck', 'weapon', 'cup', 'charm', 'armorpiece'];
 async function both(extra, go) {
+  made();
   Object.assign(EXTRAS, { id: extra, late: false });
   const world = await live([gardener.id, knight.id], { ...SCREEN, seed: `places:${extra}`, options: { gatherings: 'never' } });
   try {

@@ -129,7 +129,7 @@ test('dynamite at the foot of it: wool and boards go, of stone only what is righ
     assert.deepEqual(cover.told, gone.length ? [['blown', gone.length, 9]] : []);
     // (And a second one there, now that this is open: the stone has nothing in front of it any more, but it isn't right beside it.)
     assert.deepEqual(cover.blast(foot, 10), [], kind);
-    if (kind === 'stone') assert.deepEqual(places(cover.blast({ at: 1, up: 0, near: 2 }, 11)), room > 1 ? [inner] : [inner], 'right beside it');
+    if (kind === 'stone') assert.deepEqual(places(cover.blast({ at: 1, up: 0, near: 2 }, 11).filter(b => b.of === 'stone')), [inner], 'right beside it');
   }
 });
 
@@ -150,7 +150,7 @@ test('what stands is a shield for what is behind it, by what stood there before'
 test('never the whole of it: wherever it goes off outside, at least two thirds stand, and the bed always', () => each((kind, room, dir, many) => {
   for (let at = -room - 1; at <= 2 + room; at += 0.5) for (const up of [0, 0.5, 1, 2, 3]) for (const near of [0, 1, 2, 3]) {
     const cover = built(kind, { room, dir });
-    if (cover.blocks.some(b => Math.hypot(b.at - at, b.up - up, b.near - near) < 0.9)) continue;
+    if ([...cover.blocks, { at: 0, up: 0, near: 0 }, { at: 1, up: 0, near: 0 }].some(b => Math.hypot(b.at - at, b.up - up, b.near - near) < 0.9)) continue;   // (in it, or in the bed)
     cover.blast({ at, up, near }, 1);
     const left = cover.blocks.filter(b => b.there).length;
     assert.ok(left >= many * 0.66, `${kind} ${room} at ${at},${up},${near}: ${left}`);
@@ -175,7 +175,7 @@ test('a fire ball takes two or three of what burns, one board at the most from b
     cover.frame(5000); assert.ok(cover.blocks.every(b => !b.burns));
     assert.equal(cover.blocks.filter(b => b.there).length, stood);
   }
-  assert.ok(boards > 20 && gone / n > 2.1 && gone / n < 2.9 && burnt / 400 > 1.7 && burnt / 400 < 2.3, `${boards} ${gone / n} ${burnt / 400}`);
+  assert.ok(boards > 8 && boards < 40 && gone / n > 2.1 && gone / n < 2.9 && burnt / 400 > 1.7 && burnt / 400 < 2.3, `${boards} ${gone / n} ${burnt / 400}`);
 });
 
 test('what burns can be worked on, and then it burns no more', () => {
