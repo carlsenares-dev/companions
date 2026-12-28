@@ -77,7 +77,7 @@ export function placeOutside(me, side, at = 0.5) {
   else if (side === 'top') { me.x = clamp(x, 12 * s, env.W - 12 * s); me.y = -4 * s; }
   else { me.x = clamp(x, 12 * s, env.W - 12 * s); me.y = env.H + tallOf(me) + 4 * s; }
   moveFree(me);
-  me.jump = me.bob = 0; me.alpha = 1;
+  me.alpha = 1;
 }
 
 // In over `side` from where placeOutside put it, onto the floor (or, from above, whatever it lands on).

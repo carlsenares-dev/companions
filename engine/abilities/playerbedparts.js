@@ -35,7 +35,6 @@ import { drawingOf } from '../drawings.js';
 import { inkAt } from '../ink.js';
 import { keeps } from '../lost.js';
 import { evilLook } from '../skins.js';
-import { apart, mixHex } from '../color.js';
 import * as fx from '../particles.js';
 import { HIGH, LONG, drawBlock, burst, ownColor } from './playerblocks.js';
 import { cushion, drawCushion, toss, tumble, fluff, dust } from './playerbox.js';
@@ -143,28 +142,12 @@ export const sitsIn = ({ body, alike }) => ({ high: OWN.high, up: Math.max(1, Ma
 // The room it takes for roomFor: [left, right, tall]; and in a wall (wallPlaces) `thick` cushions thick.
 export const roomOf = ({ l, r }, thick = 0, tall = thick ? WALL : STANDS) => [1 - l + thick * LONG, 1 + r + thick * LONG, thick ? rowsFor(tall) * HIGH + thick * HIGH : tall];
 
-// ---------- what its blanket is sewn from ----------
-// `of`: one of its maker's main colors (ownColor), or one of DYED. stripe: one along its turned-down edge, which is of the same cloth then; null: that edge is plain linen.
-const OWN_CLOTH = { of: 'bright', stripe: null }, SHADE = 'rgba(40, 20, 20, 0.22)', SHINE = 'rgba(255, 255, 255, 0.22)';
-const DYED = { white: HEM, dark: '#474C63' };
-const clothColor = (me, of) => DYED[of] ?? ownColor(me, of);
-// For two who have a bed each, where one has to see from afar whose is whose: [a's, b's]. In the main color of each; where those are alike b's is another
-// one, the first that clearly differs from a's, or else the one that differs most.
-const DIFFER = 0.2;              // (OKLab)
-const CLOTHS = [{ of: 'main', stripe: 'bright' }, { of: 'bright', stripe: 'main' }, { of: 'white', stripe: 'main' }, { of: 'dark', stripe: 'main' }];
-export function clothsFor(a, b) {
-  const moves = me => !!(me.look?.fx || me.look?.moves), seen = (me, of) => { const c = clothColor(me, of); return c[0] === '#' ? c : mixHex(ownColor(me, 'main'), 1.42); };       // (a veil makes it that much lighter)
-  const far = ({ of }) => (moves(a) && moves(b) && !DYED[of] ? 0 : apart(seen(a, 'main'), seen(b, of)));
-  return [CLOTHS[0], CLOTHS.find(q => far(q) >= DIFFER) ?? CLOTHS.reduce((best, q) => (far(q) > far(best) ? q : best))];
-}
-
 // ---------- the bed ----------
 const WOOD = ['#D2A878', '#B98A5C', '#8F6641'];
 const TINY = 0.24;               // as it comes out of a pocket
 const PACKS = 280, FLIES = 240;  // ms in which it gets small again, and is in the pocket
 
 // On `ledge` with its `x` at x on screen, made by me: nothing of it is there yet, but there's room taken for it (takes).
-// `cloth`: another blanket than its own ({ of, stripe }, clothsFor).
 // `plan`: bedOfOne, bedOfTwo or bedUnder; `hangs`: how far the blanket hangs down over the edge somebody sits on.
 //   size                   0..1: how much of it is there (`tiny`: as it comes out of a pocket); one that is held stands on the point held() on screen
 //   s                      its scale: its maker's, whatever that is just now, until staysSo(): from then on it keeps the one it has
@@ -180,10 +163,10 @@ const PACKS = 280, FLIES = 240;  // ms in which it gets small again, and is in t
 //   packs({ to })          it gets small, and goes into the pocket of who made it (to() is a point on screen) or, without, it's gone
 //   breaks()               it's gone at once
 //   each(now)              asked in every frame, before it's drawn
-export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH } = {}) {
+export function makeBed(me, { ledge, x }, plan = bedOfOne()) {
   const q0 = ledge.geom(), asleep = nextChange(now => breathing(bed, now));
   let its = null;
-  const bed = { kind: 'playerbed', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, tiny: TINY, cloth, size: 0, squash: 0, held: null, under: [], calm: false, each: null, going: null,
+  const bed = { kind: 'playerbed', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, tiny: TINY, size: 0, squash: 0, held: null, under: [], calm: false, each: null, going: null,
     get s() { return its ?? me.s; },
     redraw: now => bed.calm && (asleep(now) - now > 130 ? 'calm' : 'drift') };
   bed.staysSo = () => { its ??= me.s; };
@@ -268,14 +251,12 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH
   const over = (q, c) => q.high - Math.max(0, Math.ceil(Math.abs(c - q.c) - q.half - 0.5));
   const topAt = (c, breath) => bed.under.reduce((top, q) => Math.max(top, lerp(flat(), over(q, c) + breath, q.k)), flat());
   function blanket(now) {
-    const { from, to } = bed.blanket, low = bed.bare ? -bed.hangs : RAIL[1] - 1, breath = bed.calm ? breathing(bed, now) : 0, { of, stripe } = bed.cloth;
-    const main = ownColor(me, 'main'), cloth = clothColor(me, of), line = stripe && clothColor(me, stripe);       // (all in one color, another one is only a veil over it)
+    const { from, to } = bed.blanket, low = bed.bare ? -bed.hangs : RAIL[1] - 1, breath = bed.calm ? breathing(bed, now) : 0, main = ownColor(me, 'main'), bright = ownColor(me, 'bright');       // (all in one color, the bright one is only a veil over it)
     // Turned down along its upper edge.
     const strip = (a, b, top) => {
-      paint(main, a, low, b - a, top - low); paint(cloth, a, low, b - a, top - low);
-      paint(SHADE, a, low, b - a, 1);
-      if (line) { paint(main, a, top - 3, b - a, 1); paint(line, a, top - 3, b - a, 1); paint(SHINE, a, top - 1, b - a, 1); }
-      else { paint(HEM_DARK, a, top - 3, b - a, 1); paint(HEM, a, top - 2, b - a, 2); }
+      paint(main, a, low, b - a, top - low); paint(bright, a, low, b - a, top - low);
+      paint('rgba(40, 20, 20, 0.22)', a, low, b - a, 1);
+      paint(HEM_DARK, a, top - 3, b - a, 1); paint(HEM, a, top - 2, b - a, 2);
     };
     // One strip for as long as it's as high.
     for (let a = from; a < to - 0.01;) {

@@ -43,6 +43,7 @@ import { createPageWorld } from './page-world.js';
 import { reading, runningScript } from './dom.js';
 import { createStill } from './still.js';
 import { createBuilds } from './builds.js';
+import { createOrders } from './orders.js';
 
 export const VERSION = '0.1.0';
 const MOTIONS = ['moving', 'still', 'hidden'];
@@ -216,7 +217,6 @@ function install() {
     // until the visitor picks Moving in the sheet; that choice, like Still and Hidden, lasts the visit.
     let motion = MOTIONS.includes(visit.get('motion')) ? visit.get('motion') : reduced ? 'still' : 'moving';
     let regions = [], sheet = null, menu = null, sheetWanted = false, gone = false, focus;
-    const orders = Object.create(null);              // companion -> the latest setOnScreen() for it
     const holds = new Set(), builds = createBuilds();
     // The overlay takes the runtime's own (with the parts of each that take clicks), but of nobody who is in the way of a
     // control; the page hears of the boxes of all.
@@ -279,8 +279,8 @@ function install() {
       options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
-    undo.push(() => runtime.destroy(), () => { for (const order of Object.values(orders)) order.cancel?.(); },
-      () => { gone = true; sheet?.destroy(); });
+    const orders = createOrders(runtime);
+    undo.push(() => runtime.destroy(), orders.stop, () => { gone = true; sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
     // The snow is the page's (Companions.snow): no menu offers any, nor what they do in it.
     const { list: showsOf } = runtime.showMe;
@@ -581,10 +581,8 @@ function install() {
     // Settings, as the runtime keeps them (runtime/README.md), plus the Pause choice as `motion`.
     // With { place: { on, x, rest } } it is put at that very point, or not at all: a promise of whether it is (directed.js).
     setOnScreen(id, on, { place } = {}) {
-      const page = need(), { orders } = page;
-      orders[id]?.cancel?.();
-      const order = orders[id] = {};                          // (the latest call for a companion wins)
-      return on && place ? directed('putAt', id, place, () => page === current && orders[id] === order, order)
+      const page = need(), order = page.orders.next(id);
+      return on && place ? directed('putAt', id, place, () => page === current && order.newest(), order)
         : page.runtime.setOnScreen(id, on);
     },
     // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.

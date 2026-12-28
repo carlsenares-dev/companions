@@ -9,7 +9,7 @@ import { cleanDesign } from '../engine/design-check.js';
 import { arrive, hopTo, travelTo } from '../engine/travel.js';
 import { defeat, duel } from '../engine/fights.js';
 import { duelOn } from '../engine/duel.js';
-import { FLOOR, discoverLedges } from '../engine/world.js';
+import { FLOOR } from '../engine/world.js';
 import { ability } from '../engine/abilities.js';
 import { can, canByDefault, ownTravel } from '../engine/catalog.js';
 import { play as playWithPointer, pointerInput } from '../engine/pointer.js';
@@ -369,46 +369,6 @@ test('Show me faces a pointer over an unreachable window and plays in place', as
     assert.ok(await until(() => !showing(), 210));
     await step(30);
     assert.ok((await done).played);
-  } finally { await live.stop(); }
-});
-
-test('Show me plays in place for a pointer that rests below its feet, where it cannot come', async () => {
-  const bit = design('bit'), surfaces = [{ id: 'high', kind: 'edge', x1: 120, x2: 1050, y: 180 }];
-  const live = await startLive({ options: { companions: ['bit'], alive: false }, designs: { bit }, surfaces });
-  try {
-    const { runtime, all: { bit: me }, step, until } = live, file = fileOf(bit, 'pointer', { view: 'side' });
-    runtime.setOwn('bit', { animations: [file] });
-    runtime.setCompanion('bit', { plays: { pointer: file.play.id } });
-    await step(5);
-    const ledge = discoverLedges().find(l => l.id === 'high'), showing = () => !!me.pose.variant?.startsWith(file.play.id);
-    // Up there, asked with the pointer so far from its feet. ended() waits for the answer.
-    const ask = async (x, y) => {
-      arrive(me, { ledge, dx: 500, rest: 'stand' });
-      await step(1);
-      pointerInput({ type: 'move', x: me.x + x, y: me.y + y });
-      let answer = null;
-      runtime.showMe.play('bit', 'pointer').then(a => { answer = a; });
-      return async () => { assert.ok(await until(() => answer, 900), 'it comes to an end'); return answer; };
-    };
-    let ended = await ask(-20, 300);
-    const { x, y } = me;
-    assert.ok(await until(showing, 30), 'with the pointer far below its feet it plays');
-    await step(100);
-    assert.ok(showing());
-    assert.deepEqual([me.x, me.y, me.face], [x, y, -1]);
-    assert.ok(await until(() => !showing(), 210));
-    assert.ok((await ended()).played);
-
-    ended = await ask(-20, 4);
-    assert.ok(!await until(showing, 30), 'the pointer right at its feet is too close');
-    await ended();
-
-    ended = await ask(200, -20);
-    assert.ok(await until(showing, 300), 'it goes to a pointer up there and plays');
-    assert.notEqual(me.x, x);
-    pointerInput({ type: 'move', x: me.x, y: me.y + 300 });
-    assert.ok(await until(() => !showing(), 3), 'once it has come to the pointer it is over when that goes away, below the edge too');
-    await ended();
   } finally { await live.stop(); }
 });
 

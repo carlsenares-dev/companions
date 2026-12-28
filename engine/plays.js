@@ -303,7 +303,7 @@ async function pointerIn(play, g, { shown }, fault) {
     if (!allowed() || !q || !room || unseen(me)) return false;
     const wide = Math.max(halfWidth(me), reachOf(me) * me.s);
     return me.x - wide >= room.x1 && me.x + wide <= room.x2 && heightOf(me) <= (room.room ?? Infinity)
-      && (Math.abs(q.x - me.x) + 1 >= wide + clearOf(me) || (!reached && (q.y < me.y - heightOf(me) - clearOf(me) || q.y > me.y + clearOf(me))));
+      && (Math.abs(q.x - me.x) + 1 >= wide + clearOf(me) || (!reached && q.y < me.y - heightOf(me) - clearOf(me)));
   };
   if (!clear()) return true;
   eyesOn(me, p);

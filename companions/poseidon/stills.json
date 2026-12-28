@@ -1,7 +1,7 @@
 {
   "near": {"at":0,"of":"2bcbc6a5"},
   "nap": {"at":1,"of":"6df7ecc2"},
-  "waterspout": {"at":2,"of":"e12aa6d8"},
+  "waterspout": {"at":2,"of":"5062ddbf"},
   "seachariot": {"at":3,"of":"de790db8"},
   "surf": {"at":4,"of":"a4a6fd86"},
   "dolphin": {"at":5,"of":"ebde0436"},
@@ -17,7 +17,7 @@
   "attack.sealord.charybdis": {"at":15,"of":"da74f5b3"},
   "attack.sealord.seacall": {"at":16,"of":"54e327bc"},
   "fight.duel": {"at":17,"of":"93d4ff3f"},
-  "fight.ultra": {"at":18,"of":"aeac80e8"},
+  "fight.ultra": {"at":18,"of":"087b0a5d"},
   "lounge": {"at":19,"of":"fd4ed53d"},
   "lean": {"at":20,"of":"93d4ff3f"},
   "text": {"at":21,"of":"03204c10"},

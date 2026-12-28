@@ -1,5 +1,4 @@
-// The settings sheet of a website above a phone's keyboard (dress in web/sheet-head.js). Without a browser; with one it's part 89 of
-// site/check.mjs.
+// The settings sheet of a website above a phone's keyboard (dress in web/sheet-head.js), without a browser.
 import { openPage, send } from './lib/pretend-page.mjs';     // (first: the menu wants a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';

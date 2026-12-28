@@ -1,4 +1,4 @@
-// page-frame: 117 checks, on the preview
+// page-frame: 118 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): what stands around every page. The three hard cases first: a slider that
 // is pulled while something changes, an editor that is opened and left, a list that changes under the pointer. Each window is a preview of
 // its own in a frame (menu-window.js); example-page.js stands in the place of a companion's page, so that nothing here depends on what is
@@ -338,7 +338,16 @@ await part('the lock, and where the host goes', async () => {
   check('a companion it doesn’t know is said to be unknown', String(me.panel.choose('nobody-here')), me.panel.choose('nobody-here') === false && me.head() === 'Bit');
   me.panel.openApp(); await pause(40);
   check('it can open Settings', me.head(), me.head() === STRINGS['frame.settings']);
-  me.panel.hide(); const hidden = !me.seen(me.one('.list')); me.panel.show(); await pause(40);
+  const used = () => JSON.parse(me.runtime.getPreference('panel.used', '[]')), before = used();
+  const id = me.runtime.getCompanions().find(one => !before.includes(one)), checked = () => me.on(`onscreen:${id}`)?.getAttribute('aria-checked');
+  me.panel.hide();
+  const hidden = !me.seen(me.one('.list'));
+  me.runtime.setOptions({ companions: ['bit', id] }); await pause(40);
+  const on = checked();
+  me.runtime.setOptions({ companions: ['bit'] }); await pause(40);
+  const off = checked(), remembered = used().includes(id);
+  check('the hidden list follows who comes and goes and remembers who was there', [on, off, remembered], on === 'true' && off === 'false' && remembered);
+  me.panel.show(); await pause(40);
   check('and hide the menu and show it again', String(hidden), hidden && me.seen(me.one('.list')));
 });
 

@@ -15,7 +15,7 @@ import { shows, look } from '../engine/lost.js';
 import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
+import { duelOn, duelApart } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
@@ -390,7 +390,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // began. Asked twice (the group's end, then the Show me's), it's stopping already.
     function goOn(me) {
       if (!me.idle && runs.get(me).stopping === me.gen) return;
-      releaseDuelFeet(me);
       const pt = me.anchor && spotPoint(me, me.anchor);
       const feet = me.y - me.jump, below = under(me, { feet });
       const up = !me.anchor && !me.atHome && !me.riding && below.g.y - feet > 2;
@@ -596,24 +595,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         g.me.running = Promise.race([g.me.running, finished]);
       }
     }
-    // All gods share one count. Another screen may have finished a fight since this one began.
-    function godWins() {
-      const value = store.get('gods.wins');
-      return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
-    }
-    const startDuel = (A, B) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
-      shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
-      wins: godWins(),
-      canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me),
-      runHelper: (me, action) => run(me, async g => {
-        try { await action(g); }
-        finally { if (me.gen === g.n && !destroyed && cast.includes(me)) goOn(me); }
-      }),
-      onGodResult(won) {
-        const before = godWins();
-        store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
-      },
-    }));
+    const startDuel = (A, B) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB));
     const turnEvil = me => run(me, async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
     // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
     // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
@@ -640,7 +622,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
       for (const me of cast) {
         if (players.includes(me) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
-          || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
+          || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, g => goes(g));
       }
     };
@@ -672,7 +654,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false } = {}) => {
-      const ok = o => reachable(o) && !unseen(o) && !dueling(o) && !strikes.reacts(o)
+      const duel = duelOn(), ok = o => reachable(o) && !unseen(o) && !duel?.fighters.includes(o) && !strikes.reacts(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
       return recruit(me, others, script, alone);
@@ -1278,7 +1260,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
-        me.placedIn = me.gen;                                  // (when it comes back it has a new place: putSince in core.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me);
         endGroup(me);
@@ -1693,9 +1674,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!cast.includes(me)) updateOnScreen(me, true, { quiet: true });
       if (!cast.includes(me)) return null;                     // it failed too often
       gesture.take(); leavesAll(me);
-      me.anchor = me.dest = me.along = me.landing = null; me.moving = false; me.jump = me.bob = 0;   // (nor is it on its way anywhere any more)
-      restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
-      me.placedIn = me.gen;                                    // (it goes on from here, whatever it did until now: putSince in core.js)
+      me.anchor = null; restoreSize(me); me.x = x; me.y = y + (me.shape.bh + me.shape.leg) * me.s;
       return me;
     }
     // Off screen at once without a trace (handed to another runtime).

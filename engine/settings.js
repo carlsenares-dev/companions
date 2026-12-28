@@ -72,9 +72,8 @@ const ownSwitch = (design, id) => id.startsWith(design.id + '.') && isOwnSkin(id
 const waiting = (design, id) => id.startsWith('attack.') && !ability(attackStyle(design));
 const knownSwitch = (design, id, on) => typeof on === 'boolean' && (!hasSwitch(id) || ownSwitch(design, id) || (!waiting(design, id) && possible(design, id)));
 // Of its actions and single attacks: only what differs from the defaults, so a later change of a default still reaches it. (Off is
-// kept anyway for what can be switched for everyone, and on for an attack that came later: catalog.js.)
-const cameLater = (design, id) => attackMoves(design).some(one => one.id === id && one.move.later);
-const keptSwitch = (design, id, on) => knownSwitch(design, id, on) && (on !== canByDefault(design, id) || (on ? cameLater(design, id) : !!eventOf(id)));
+// kept anyway for what can be switched for everyone.)
+const keptSwitch = (design, id, on) => knownSwitch(design, id, on) && (on !== canByDefault(design, id) || (!on && !!eventOf(id)));
 const knownPlay = (moment, id) => MOMENTS.includes(moment) && isOwnSkin(id);
 
 // What there is of what was chosen: { skin, chute, outfit, pattern }.
