@@ -39,7 +39,7 @@ const alike = (a, b) => a?.toLowerCase() === b?.toLowerCase();
 
 export function createSkinWork({ design: ours, skin, from, id = newMadeId(), name = '' }, { kept, changed, release }) {
   // (Of a block, Clawd's body, it's the drawing that is on the grid: engine/block.js.)
-  const design = asDrawing(ours), mine = skin?.id ?? id, coloring = openColoring(design, { skin, from, id: mine, name: name || UNNAMED, byStep: true }), figures = createFigures(design, mine);
+  const design = asDrawing(ours), mine = skin?.id ?? id, coloring = openColoring(design, { skin, from, id: mine, name: name || UNNAMED, byStep: true }), figures = createFigures(design, mine, coloring.hasIris);
   const all = posesOf(design, coloring.drawings()), first = coloring.worn(), things = colorThings(design, first, mine);
   const views = VIEWS.filter(view => (view === 'front' || coloring.drawings().some(({ key }) => key === view)) && figures.at(view, first));
   let view = 'front', open = null, mirror = true;              // open: the other pose on the grid, { id, i }: which of its pictures
@@ -136,9 +136,12 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
   function paint(squares, color) {
     const hit = squares.map(indexAt).filter(isOwn);
     if (color !== null) { if (hit.length) paintNow(hit, color); return; }
+    erase(hit, pressed);
+  }
+  function erase(hit, square) {
     const painted = hit.filter(paintedAt);
     if (painted.length) paintNow(painted, null);
-    else if (pressed) { const thing = aimAt(pressed, 'part'); if (thing?.letters) { coloring.choose(thing.letters, null); keep(); } }
+    else if (square) { const thing = aimAt(square, 'part'); if (thing?.letters) { coloring.choose(thing.letters, null); keep(); } }
   }
   function fill(square, color) {
     const colors = colorsOf(), { w } = figure(), area = new Set();
@@ -150,7 +153,8 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
       }
       for (const one of found) area.add(one);
     }
-    if (area.size) paintNow([...area], color);
+    if (!area.size) return;
+    if (color === null) erase([...area], square); else paintNow([...area], color);
   }
   function colorAll({ letters, squares, paint: isPaint }, color) {
     if (isPaint) paintAt(squares, color); else coloring.choose(letters, color);
@@ -177,9 +181,10 @@ export function createSkinWork({ design: ours, skin, from, id = newMadeId(), nam
     if (open?.kind !== 'color' || !open.letter || !hand.isAnother(open)) return null;
     if (!open.trial) {
       const { worn, drawings } = workedOut(now()), swap = colors => Object.fromEntries(Object.entries(colors ?? {}).map(([one, color]) => [one, alike(color, open.was) ? open.to : color]));
-      const colors = swap(worn.colors), eyes = swap(worn.eyes);
-      for (const letter of open.letters ??= lettersIn(open.was)) if (['white', 'iris', 'lid'].includes(letter)) eyes[letter] = open.to; else colors[letter] = open.to;
-      open.trial = { ...stateOf(now().name), worn: { ...worn, colors, ...(Object.keys(eyes).length && { eyes }), ...(worn.ink && { ink: { ...worn.ink, colors: swap(worn.ink.colors) } }) }, drawings, skin: null, problem: null };
+      const letters = open.letters ??= lettersIn(open.was), colors = swap(worn.colors);
+      const changed = coloring.trialEyes(Object.fromEntries(letters.map(letter => [letter, open.to])));
+      for (const letter of letters) if (letter !== 'eye' && !changed.eyes?.[letter]) colors[letter] = open.to;
+      open.trial = { ...stateOf(now().name), worn: { ...worn, colors, ...changed, ...(worn.ink && { ink: { ...worn.ink, colors: swap(worn.ink.colors) } }) }, drawings, skin: null, problem: null };
     }
     return open.trial;
   }

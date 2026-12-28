@@ -35,7 +35,9 @@ function test(name, options, run) {
 
 // ---------- what a person does ----------
 const node = key => `document.querySelector('[data-focus="${key}"]')`;
-const click = (win, key) => win.evaluate(`${node(key)}.click()`);
+// (What only one that somebody made has is on its card, a kind of its own in the list on its page: that is opened first.)
+const openCard = `${node('kind:made')}?.click();`;
+const click = (win, key) => win.evaluate(`${/^made:(eyes|arms|save|delete)/.test(key) ? openCard : ''} ${node(key)}.click()`);
 // The file of a skin, in the page: `files` is what is dragged or chosen.
 const withFile = async (skin, name) => `const files = new DataTransfer();
   files.items.add(new File([Uint8Array.from(atob('${Buffer.from(await encodePng(TEST_SKINS[skin].draw())).toString('base64')}'), ch => ch.charCodeAt(0))], '${name}', { type: 'image/png' }));`;
@@ -46,11 +48,13 @@ const drop = async (win, skin, name) => win.evaluate(`(() => {
 const otherFile = async (win, skin) => win.evaluate(`(() => {
   ${await withFile(skin, 'other.png')}
   const input = document.querySelector('input[data-files="other"]');
+  ${openCard}
   ${node('made:other')}.click();
   input.files = files.files;
   input.dispatchEvent(new Event('change', { bubbles: true }));
 })()`);
 const type = (win, text, keep = true) => win.evaluate(`(() => {
+  ${openCard}
   const field = ${node('made:name')};
   field.focus(); field.value = ${JSON.stringify(text)};
   field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -330,6 +334,8 @@ test('what every skin has, its moves and its armor, is on the overlay too, and s
     })()`), { armor: [], moves: [] }, `${what}: nothing of it is missing`);
   };
   await click(settings, `roster:${id}`);
+  await settings.until(`!!${node('kind:clothes')}`, 'its clothes in the menu');
+  await click(settings, 'kind:clothes');
   await settings.until(`!!${node('clothes:moonarmor')}`, 'its armor in the menu');
   await click(settings, 'clothes:moonarmor');
   await click(settings, 'tab:moves');
@@ -490,7 +496,7 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   const page = async () => {
     app.settings = app.windows.settings ?? await app.openSettings();
     await click(app.settings, `roster:${id}`);
-    await app.settings.until(`!!${node('made:name')}`, 'its page');
+    await app.settings.until(`!!${node('kind:made')}`, 'its page');
     return app.settings;
   };
   // A name that is typed, not kept yet.
@@ -581,7 +587,7 @@ test('saved as a file: to the letter, and nothing waits while the system asks wh
   const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit', id] });
   const { settings } = app;
   await click(settings, `roster:${id}`);
-  await settings.until(`!!${node('made:save')}`, 'its page');
+  await settings.until(`!!${node('kind:made')}`, 'its page');
   await click(settings, 'made:save');
   await settings.until(`document.body.textContent.includes(${JSON.stringify(STRINGS['made.fileSaved'])})`, 'it says so');
   assert.deepEqual(app.savedAs, [app.kept.files.get(id)]);

@@ -53,6 +53,28 @@ test('legs seen from the side can have drawings of their own: one for all, or a 
   }
 });
 
+test('legsTurn turns every block leg by just that much, however it stands or walks, and nothing else of anybody', async () => {
+  const { readFileSync } = await import('node:fs'), read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
+  const ways = [{ legs: 'stand' }, { legs: 'walk', stride: 1 }, { legs: 'walkA' }, { legs: 'walkB' }, { legs: 'kick' }, { legs: 'spread' }, { legs: 'none' }, { legs: 'stand', sit: true }, { legs: 'walk', stride: 1, sit: true }];
+  const isLeg = l => (l.limb || l.of)?.kind === 'leg', same = (a, b, what) => assert.equal(JSON.stringify(a), JSON.stringify(b), what);
+  let turned = 0;
+  for (const id of read('index.json')) {
+    const d = read(`${id}/design.json`), { body } = d;
+    for (const [shape, view, face] of [['normal', 'front', 1], ['side', 'side', 1], ['side', 'side', -1]]) for (const way of ways) {
+      const at = more => draw(d, { armL: 'side', armR: 'side', view, face, ...way, ...more }, shape).layers, before = at({}), turn = at({ legsTurn: 0.3 }), what = `${id}, ${view} ${face}, ${JSON.stringify(way)}`;
+      same(at({ legsTurn: 0 }), before, what);
+      const splayed = (view === 'side' && body.side ? body.side : body.legs)?.splay;
+      if (body.legs?.style !== 'block' || splayed) { same(turn, before, what); continue; }
+      same(turn.filter(l => !isLeg(l)), before.filter(l => !isLeg(l)), what);
+      // (Turned to the left a leg turns the other way on the screen; one on the pixel grid is told as it was before that: exactCells.)
+      const angles = layers => layers.filter(isLeg).map(l => (l.of ? l.of.angle : face * l.limb.angle)), is = angles(turn);
+      angles(before).forEach((angle, i) => { assert.ok(Math.abs(is[i] - angle - 0.3) < 1e-9, `${what}: ${angle}, ${is[i]}`); turned++; });
+      assert.equal(is.length, way.legs === 'none' ? 0 : before.filter(isLeg).length, what);
+    }
+  }
+  assert.ok(turned > 500, `only ${turned} legs`);
+});
+
 test('the fields the website\'s script can\'t draw are found wherever a design can have them', () => {
   const hanging = { parts: [] }, fit = '"fit": "careful"', hangs = '"hanging"';
   assert.deepEqual(carefulFields(design()), []);

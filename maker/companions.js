@@ -31,7 +31,7 @@ import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
 import { choicesOf } from './choices.js';
-import { begun } from './source.js';
+import { begun, withSkins } from './source.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -333,20 +333,19 @@ export function createMade({ runtime, host }) {
     : add(id, cleanName(name ?? '') || freeName(t('made.myDrawing')), { design, source: begins ? begun(source) : source, notes: null })));
   // For one that is a drawing already, if what is kept `fits`, a function of the source that is there and the one that would take its
   // place; else refused with "changed". name null: the one it has. A drawing never brings skins: it gets those that are in the file at
-  // that moment (maker/skins-in-drawing.js), and only when it says so its own besides (own: a list of them). `source` in the answer is
-  // what was kept. What its drawing can't give again stays, and the change goes on as a new one. "only-there" says so, and names
-  // a skin or an animation that would be lost. When nothing else is new in it, it gets the name and stays as it is.
-  async function changeDrawn(id, { design, source, name = null, own = null, enablePointer }, fits) {
+  // that moment (maker/skins-in-drawing.js). `source` in the answer is what was kept. What its drawing can't give again stays, and the
+  // change goes on as a new one. "only-there" says so, and names a skin or an animation that would be lost. When nothing else is new in
+  // it, it gets the name and stays as it is.
+  async function changeDrawn(id, { design, source, name = null, enablePointer }, fits) {
     let before, next = null, picked = false;
     const choices = isMadeId(source.picks?.pointer) && choicesOf(runtime);
     const number = choices && choices.press(id);
     const done = await again(id, async now => {
       if (!isDrawn(now.design) || !now.source) return refuse('changed');
-      const { canRebuild, drawnWith, joined } = await import('./plans/with-skins.js');
+      const { canRebuild, drawnWith } = await import('./plans/with-skins.js');
       before = now.source;
-      const skins = joined(before.skins ?? [], own ?? []);
-      next = skins && drawnWith({ design, source }, skins);
-      if (!next || !fits(now.source, next.source)) return refuse('changed');
+      next = drawnWith({ design, source }, before.skins);
+      if (!fits(now.source, next.source)) return refuse('changed');
       const pointer = next.source.picks.pointer;
       picked = isMadeId(pointer) && (enablePointer ?? pointer !== now.source.picks.pointer);
       const called = cleanName(name ?? '') || now.design.name, only = onlyIn(now);
@@ -355,11 +354,13 @@ export function createMade({ runtime, host }) {
       next = now;
       return { name: called, design: now.design, source: now.source, built: now.built };
     }, { most: OFTEN });
-    const stillHere = () => same(files.kept(id)?.source, next.source);
-    if (done.id && stillHere()) followColors(id, before, next.source);
+    // (Somebody can have changed it again by now. Another skin is nothing to its colors, and the switch is only about the animation that was
+    // picked for the pointer: as long as that one is, the wish counts until the switch is on, or somebody has chosen something else since.)
+    const now = () => files.kept(id)?.source ?? {}, isPicked = () => now().picks?.pointer === next.source.picks.pointer;
+    if (done.id && same(withSkins(now(), []), withSkins(next.source, []))) followColors(id, before, next.source);
     if (done.id && picked) {
-      const how = await choices.choose(id, number, () => stillHere() ? [['does:pointer', true]] : []);
-      if (how?.['does:pointer'] === 'refused') return { ...done, source: next.source, ...refuse('not-picked', 'failed', 'made.play.no.') };
+      const how = await choices.choose(id, number, () => isPicked() ? [['does:pointer', true]] : []);
+      if (isPicked() && !['saved', 'later'].includes(how?.['does:pointer'])) return { ...done, source: next.source, ...refuse('not-picked', 'failed', 'made.play.no.') };
     }
     return done.id ? { ...done, source: next.source } : done;
   }
@@ -395,10 +396,11 @@ export function createMade({ runtime, host }) {
     const { canRebuild, reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned(file, next), source: next, built: canRebuild(file) || built, sure: true };
   }, { most: OFTEN });
-  // { name, source, locked } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
+  // { name, source, locked, kept } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
+  // kept: { into, rev }, the file all of this is in, and the number that one has. (A host can say whether it still has it: runtime/README.md.)
   function drawing(id) {
     const now = files.kept(id);
-    return now && { name: now.design.name, source: isDrawn(now.design) ? now.source : null, locked: now.locked };
+    return now && { name: now.design.name, source: isDrawn(now.design) ? now.source : null, locked: now.locked, kept: { into: id, rev: now.rev } };
   }
 
   // ---------- files from somebody ----------
@@ -486,7 +488,7 @@ export function createMade({ runtime, host }) {
       // (As with a companion: without room for its way back it goes only when somebody says so.)
       return { ...refuse('not-deleted'), forGood: () => inTurn(row.id, async () => {
         if (!stillHere(row)) return refuse('changed');
-        try { await host.removeForGood([], { id: row.id, rev: row.rev }); } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
+        try { await host.removeForGood([], { id: row.id, rev: row.rev }, () => stillHere(row)); } catch (error) { return refuse(codeOf(error), 'not-deleted'); }
         await files.settled(row.id);
         return { id: row.id, permanent: true };
       }) };

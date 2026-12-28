@@ -742,7 +742,9 @@ export function itemArt(design, name, mirrored = false) {
 
 // Block legs hang from the hips. Walking in profile swings them back and forth with the stride
 // (p.stride); the old walkA/walkB steps tilt them a little; spread turns them apart, a kick
-// swings them in turn, and sitting lets them hang over the edge.
+// swings them in turn, and sitting lets them hang over the edge. pose.legsTurn (radians) turns all of them on
+// top of that, as pose.tail does a tail: legs that stay upright under a body bent forward. (Not splayed ones,
+// and not legs that aren't blocks.)
 //
 // Splayed legs (a crab's, "splay": { "hip": row, "reach": [...] }) come out of the body at the
 // hip row and reach out and down to the ground, each as long as its reach says, its foot on the
@@ -763,6 +765,7 @@ function legLimbs(p, { cols, bottom, leg, now, side, w, foot, footRows, splay, a
     else if (mode === 'walkB') angle = i % 2 ? -amp : amp;
     else if (mode === 'kick') angle = (i + kick) % 2 ? 0.5 : -0.5;
     else if (mode === 'spread') angle = i < half ? 0.3 : -0.3;
+    if (!splay) angle += p.legsTurn || 0;
     if (splay) {
       const reach = splay.reach[i % splay.reach.length];
       n = Math.abs(reach); pivotY = splay.hipY + splay.down;

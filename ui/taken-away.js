@@ -80,7 +80,7 @@ export function createTakenAway(ctx) {
   function goesWithUndo(one, { name, from, text, back, isAway }) {
     let isLost = false;
     leaves(one, from, text, back, isAway);
-    return { name, untouched: () => ctx.hasPage(one.for) && !isLost && isAway(),
+    return { name, of: `${one.for} ${ctx.button}`, untouched: () => ctx.hasPage(one.for) && !isLost && isAway(),
       async back() { const how = await bringBack(one, from, back, isAway); isLost = how === 'lost'; return !isLost && how; } };
   }
   const withUndo = job => once((...args) => { const work = job(...args); ctx.did?.(work); return work; });

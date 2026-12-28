@@ -1,6 +1,6 @@
 // Settings (ui/menu/pages/settings.js) with the rows a host has (ui/menu/host-rows.js), and the page of who opens the menu when clicked
-// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/new-settings.js
-// and new-clicks.js.   node --test tools/menu-settings.test.mjs
+// (ui/menu/pages/clicks.js). The pages are read as the plain trees they are; what only a browser knows is tools/webkit/page-settings.js
+// and page-clicks.js.   node --test tools/menu-settings.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -71,6 +71,38 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
 
+test('the preview remembers each level of Choose apps through Undo', async () => {
+  const { menuHost } = await import('../preview/menu-host.js');
+  const { on, press, does, row } = begin({ rows: menuHost({}).settings });
+  assert.ok(on('windows'));
+  press('apps');
+  const levels = ['pages', 'app:Browser', 'window:Browser', 'inside', 'windows'];
+  assert.equal(textOf(row('app:Browser')), 'Inside Browser');
+  for (const name of levels) {
+    await press(name);
+    await settled();
+    assert.equal(on(name)['aria-checked'], 'false', name);
+  }
+  assert.equal(on('apps'), undefined);
+  for (const name of levels.reverse()) {
+    await does.undo();
+    assert.equal(on(name)['aria-checked'], 'true', name);
+  }
+});
+
+test('the preview’s closed line names each app whose windows are off or, while they go inside apps, what is in them', async () => {
+  const { menuHost } = await import('../preview/menu-host.js'), { press, row } = begin({ rows: menuHost({}).settings });
+  async function off(name) {                                   // what the line says once this is switched off in it, too
+    press('apps'); await press(name); await settled(); press('apps');
+    return textOf(row('apps'));
+  }
+  assert.equal(textOf(row('apps')), 'Choose apps Not in Mail');
+  assert.equal(await off('app:Browser'), 'Choose apps Not in Browser and Mail');
+  assert.equal(await off('window:Browser'), 'Choose apps Not in Browser and Mail');
+  await press('inside'); await settled();
+  assert.equal(textOf(row('apps')), 'Choose apps Not in Browser');
+});
+
 test('every group and every row can be found by its key, and a row in a list also by the line that opens it', () => {
   const list = key => () => [{ key, label: key, on: true, set() {} }], { row, press } = begin({ rows: { app: list('a'), computer: list('b'), walk: () => [{ key: 'apps', label: 'Apps', rows: list('c') }], about: list('d') } });
   for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where they walk'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
@@ -93,7 +125,12 @@ test('light, dark, or as the computer has it; what an older menu saved about col
   choose('look:theme', 'Dark');
   assert.deepEqual([store.get('panel.theme'), store.get('panel.colors')], ['dark', 'blue']);
   await does.undo();
-  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Look']);
+  assert.deepEqual([does.look.theme, at.said.at(-1)], ['system', 'Undone: Appearance']);
+});
+
+test('no row or group of the settings is called nearly the same as the tab with a companion’s looks', () => {
+  const near = text => text.toLowerCase().replace(/s$/, ''), its = near(STRINGS.looks);
+  assert.deepEqual(Object.entries(STRINGS).filter(([key, text]) => key.startsWith('settings.') && typeof text === 'string' && near(text) === its), []);
 });
 
 test('the color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
@@ -205,7 +242,7 @@ test('a line that opens: closed it says how things stand; in it are check marks,
   assert.deepEqual([textOf(row('apps')), on('apps')['aria-expanded'], keys().filter(key => names.includes(key)).length], ['Choose apps Not in app 3', 'false', 0]);
   press('apps');
   assert.deepEqual([place.isOpen('apps'), textOf(row('apps')), keys().filter(key => names.includes(key))], [true, 'Choose apps', names]);
-  assert.deepEqual([on('app 3').role, on('app 3')['aria-checked'], on('pages').role, row('pages').props.class, row('some').props.class], ['checkbox', 'false', 'checkbox', 'line inner deep', 'line inner deep']);
+  assert.deepEqual([on('app 3').role, on('app 3')['aria-checked'], on('pages').role, row('pages').props.class, row('some').props.class], ['checkbox', 'false', 'checkbox', 'line inner deep', 'line inner deeper']);
   assert.ok([...inside(row('app 5'))].some(node => node.kept === icon), 'its own picture is put in its place');
   press('app 3');
   await settled();
@@ -423,4 +460,18 @@ test('the rows ask for the same row again each time, and nothing where a host ha
   const { does } = begin();
   assert.deepEqual(hostRows(does, undefined), []);
   assert.deepEqual(hostRows(does, () => null), []);
+});
+
+const file = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+test('it is the address the app and the website’s script name', () => {
+  assert.ok(file('desktop/src-tauri/Cargo.toml').includes(`\nhomepage = "${SOURCE_URL}"\n`));
+  assert.ok(file('web/build.mjs').includes(`source: ${SOURCE_URL} |`));
+});
+
+test('the menu reads the shared look without consulting or rewriting retired preferences', () => {
+  const saved = new Map(Object.entries({ 'panel.colors': 'neutral', 'panel.theme': 'dark', 'panel.density': 'compact', 'panel.columns': '1', 'panel.list': 'grid', 'panel.filter': 'on', 'panel.tab': 'moves' }));
+  const asked = [];
+  const look = readLook({ getPreference(key, fallback) { asked.push(key); return saved.get(key) ?? fallback; } });
+  assert.deepEqual(look, { theme: 'dark', density: 'compact', color: 'sky', dots: 'dots', moves: 'tiles' });
+  assert.deepEqual(asked.filter(key => saved.has(key)).sort(), ['panel.density', 'panel.theme']);
 });

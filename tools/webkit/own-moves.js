@@ -304,7 +304,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       wider.replaceSync(WIDER);
       for (const [theme, dir, sizes, letters] of [['light', 'ltr', all], ['dark', 'rtl', all], ['light', 'ltr', small, 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const name = `${size.join('x')} ${letters ?? theme}`; let me = null;
         try {
           me = open(source, { size }); await ready(me); await me.moves();
@@ -329,7 +329,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider);
-      applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
       check('their animations: in every size the way to one and the first of the open row are seen, nothing is cut off or covered', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 25) });
     },
 
@@ -381,7 +381,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       let part = start; for (const [n, as] of [[1, 'sleep'], [2, 'idle'], [3, 'idle']]) part = given(part, animated(part, as, n, plain));
       for (const [theme, dir, letters] of [['light', 'ltr'], ['dark', 'rtl'], ['light', 'ltr', 'wide letters']]) for (const size of sizes) {
         document.adoptedStyleSheets = [...document.adoptedStyleSheets.filter(sheet => sheet !== wider), ...(letters ? [wider] : [])];
-        applyTheme(place, { theme, colors: 'blue', density: 'comfortable' }); place.dir = dir;
+        wear(place, { theme, color: 'sky', density: 'comfortable' }); place.dir = dir;
         const name = `${size.join('x')} ${letters ?? theme}`, small = size[0] < 700; let me = null;
         try {
           me = open(part, { size, used: part }); await ready(me); await me.color(RED);
@@ -408,7 +408,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
           await me.key('z', undo); await me.key('z', undo); await until(() => !me.one(offer), 'nothing to say'); looks('undone');
         } catch (e) { bad.push(`${name}: ${e.message}`); } finally { me?.close(); }
       }
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); applyTheme(place, { theme: 'light', colors: 'blue', density: 'comfortable' }); place.dir = 'ltr';
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== wider); wear(place, { theme: 'light', color: 'sky', density: 'comfortable' }); place.dir = 'ltr';
       check('in every size the line comes and goes without moving anything, all of it can be read, and where the preview is small it is one row', !bad.length, { n: bad.length, bad: Object.entries(Object.groupBy([...new Set(bad)], one => one.replace(/^.*?: /, '').replace(/-?\d+/g, '#'))).map(([, all]) => `${all.length} times, ${all[0]}`).slice(0, 12) });
     },
 

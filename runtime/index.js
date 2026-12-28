@@ -19,8 +19,9 @@ import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
-import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wornOf } from '../engine/settings.js';
+import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wearChosen, wornOf } from '../engine/settings.js';
 import { choice, screenSize } from '../engine/setting-values.js';
+import { CHUTE_PATTERNS } from '../engine/props.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
 import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
@@ -147,7 +148,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Page looks are only a starting point, including for companions brought later. Only a
       // visitor's changes (setCompanion) save them; old individual choices still win too.
       const page = looks.get(id) || {}, defaults = { size: page.size,
-        parachute: { color: page.parachute?.color, pattern: page.parachute?.pattern }, outfit: {} };
+        parachute: { color: page.parachute?.color, pattern: choice(CHUTE_PATTERNS, page.parachute?.pattern) }, outfit: {} };
       if (page.skin !== undefined) {
         if (skinsFor(base).includes(page.skin) || isOwnSkin(page.skin)) defaults.skin = page.skin;   // (a person's own may come later)
         else console.warn(`Companions: looks.${id}.skin "${page.skin}" is unknown; ignored.`);
@@ -303,7 +304,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       me.carrier = null;
       me.moving = me.steady = false; me.dest = me.along = me.landing = null; me.held = false; me.sleeping = me.wakeRequest = false; me.dancing = false; me.aside = false;
       clearProps(me); me.chair = me.bed = me.speaker = me.stand = null;
-      acts.restoreHead(me);
+      wearChosen(me);
     }
 
     // On somebody's head or back (ontop.js) it is only while a meeting has it there.
@@ -1195,7 +1196,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // anyone having taken them off (kept): the ones that failed, a companion nobody here knows (it may
     // be back at the next start) and one that hasn't loaded. They leave the list when a person takes
     // them off, never by a save.
-    const kept = new Set();
+    // The host puts these on screen with their files. Keep their order and opening spots.
+    const waitingForFiles = new Set(options.waiting), kept = new Set();
     let savedList = [];
     // Newcomers stand in the order they were asked for together (at the start, setOptions), whichever of
     // them had loaded first; one put on by itself comes last.
@@ -1234,6 +1236,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // when the host chose who starts (options.companions).
     function unsave(id) {
       kept.delete(id);
+      waitingForFiles.delete(id);                              // brought back, it comes like any other, and is saved
       savedList = savedList.filter(o => o !== id);
       const stored = storedList();
       if (stored?.includes(id)) store.set('onScreen', JSON.stringify(stored.filter(o => o !== id)));
@@ -1258,6 +1261,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         return;
       }
       if (on === cast.includes(me)) return;
+      const openingNow = on && waitingForFiles.delete(me.design.id);
       if (on) leavesAll(me);
       if (on && visit) visitors.add(me);
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
@@ -1281,7 +1285,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         cast.push(me); me.atHome = false;                      // the host command places it
       } else {
         placeIn(cast, me, c => c.design.id);
-        const initial = initializing ? options.initialSpots?.[me.design.id] : null;
+        const initial = initializing || openingNow ? options.initialSpots?.[me.design.id] : null;
         const opening = initial ? openingFor(me, initial) : null;
         me.anchor = null; me.atHome = false;
         const before = me.gen;
@@ -1307,7 +1311,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (failed) return;
       kept.delete(me.design.id);
-      if (!initializing && !removed) saveOnScreen(me.design.id);
+      if (!initializing && !openingNow && !removed) saveOnScreen(me.design.id);
       emit('change', { type: 'onScreen', id: me.design.id, on });
     }
 
@@ -1388,7 +1392,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // comes, whenever that is. (One somebody made has both in its own design.)
     function setOwn(id, own) {
       checkLive();
-      ownFiles.set(id, own);
+      return ownFiles.set(id, own);
     }
     // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
     // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
@@ -1505,8 +1509,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // What was chosen; `worn` only when it wears something else, because a skin somebody made isn't here.
     function getCompanion(id) {
-      const me = companion(id), worn = wornOf(me), other = worn.skin !== me.chosen.skin || worn.chute !== me.chosen.chute;
-      return { ...settingsOf(me), ...(other && { worn }) };
+      const me = companion(id), { skin, chute } = wornOf(me), other = skin !== me.chosen.skin || chute !== me.chosen.chute;
+      return { ...settingsOf(me), ...(other && { worn: { skin, chute } }) };
     }
     const screenActivity = value => choice(ACTIVITY, value, 'normal');
     const storedEvents = text => cleanEvents(readRecord(text));
@@ -1590,7 +1594,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     else if (saved?.length && !saved.some(id => known.has(id))) saved = null;
     if (!Array.isArray(saved)) saved = Object.keys(all).slice(0, 1);
     asked = saved;
-    for (const id of savedList) if (!known.has(id) || (saved.includes(id) && !withMoves.has(id))) kept.add(id);
+    for (const id of savedList) if (!known.has(id) || (saved.includes(id) && (!withMoves.has(id) || waitingForFiles.has(id)))) kept.add(id);
+    if (waitingForFiles.size) saved = saved.filter(id => !waitingForFiles.has(id));
     for (const id of saved) if (withMoves.has(id)) updateOnScreen(all[id], true);
     initializing = false;
     // Saved ones the host didn't bring yet come once they have loaded.

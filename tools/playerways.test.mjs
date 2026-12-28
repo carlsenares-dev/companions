@@ -1,5 +1,5 @@
 // The player skins' rarer ways to travel (engine/abilities/playertree.js, playerfirework.js,
-// playerbubble.js), on a pretend clock:
+// playerbubble.js) and the calm one of building their own (playerbridge.js), on a pretend clock:
 // they find out first whether there's room, arrive exactly where they were going, and leave nothing
 // behind, wherever they're cut short. node --test tools/playerways.test.mjs
 
@@ -20,6 +20,7 @@ const { props, drawStage, drawStageFront } = await import('../engine/stage.js');
 const { treeSpot, timber, default: tree } = await import('../engine/abilities/playertree.js');
 const { rocketSpot, blastOff, default: firework } = await import('../engine/abilities/playerfirework.js');
 const { bubbleSpot, floatDown } = await import('../engine/abilities/playerbubble.js');
+const { cross } = await import('../engine/abilities/playerbridge.js');
 
 // ---------- a pretend clock and screen ----------
 let now = 1000, frames = [], waiting = [];
@@ -72,9 +73,9 @@ async function play(me, spot, go, { cut = Infinity, meanwhile = nothing } = {}) 
   return now - t0;
 }
 function clean(me, when) {
-  const { legs, armL, armR, eyes, stride } = me.pose;
-  assert.deepEqual({ rot: me.rot, jump: me.jump, bob: me.bob, around: me.rotAround, view: me.target.view, legs, armL, armR, eyes, stride: stride || 0 },
-    { rot: 0, jump: 0, bob: 0, around: 'feet', view: 'front', legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', stride: 0 }, when);
+  const { legs, legsTurn, armL, armR, eyes, stride } = me.pose;
+  assert.deepEqual({ rot: me.rot, jump: me.jump, bob: me.bob, around: me.rotAround, view: me.target.view, legs, legsTurn, armL, armR, eyes, stride: stride || 0 },
+    { rot: 0, jump: 0, bob: 0, around: 'feet', view: 'front', legs: 'stand', legsTurn: 0, armL: 'side', armR: 'side', eyes: 'center', stride: 0 }, when);
   assert.deepEqual([...props].filter(p => p.owner === me).map(p => p.kind), [], `${when}: nothing of its own left`);
 }
 async function gone(me, when) {
@@ -179,4 +180,47 @@ test('the soap bubble: only where there is room for it', () => {
   // Dropped, it stands on nothing: that's for the paddling pool.
   const falling = onWindow();
   assert.equal(bubbleSpot(falling.me, falling.spot, undefined), null, 'falling');
+});
+
+// ---------- its own bridge, the calm way ----------
+const overGap = (gap = 42) => {
+  const world = desktop({ id: 'a', x1: 20, x2: 80, rise: 80 }, { id: 'b', x1: 80 + gap, x2: 280, rise: 80 });
+  return { world, me: someoneAt(world.spot('a', 60)), spot: world.spot('b', 100 + gap), moves: 'b' };
+};
+const calmly = (spot, g, from) => cross(spot, g, from, { calm: true });
+travels('the bridge, calm', overGap, calmly);
+travels('the bridge, calm, from below', () => {
+  const world = desktop({ id: 'a', x1: 100, x2: 200, rise: 26 });
+  return { world, me: someoneAt(world.spot('floor', 66)), spot: world.spot('a', 120), moves: 'a' };
+}, calmly);
+
+test('the bridge, calm: crouched on upright legs and slow all the way, never on the run, and it never slips', async () => {
+  // How it is out there, over a gap wide enough to slip in: as fast as it gets (its pixels a second), and how often it
+  // faces the front, turns its legs, or hangs over nothing.
+  const { random } = Math;
+  const out = async go => {
+    const { me, spot } = overGap(90), seen = { fastest: 0, front: 0, crouched: 0, steps: 0, tilted: 0 };
+    let x = null;
+    await play(me, spot, go, { meanwhile: () => {
+      // (Its feet: bent forward, its hips aren't over them.)
+      const feet = me.x + me.shape.leg * Math.sin(me.rot) * -S, there = me.x > 84 * S && me.x < 155 * S && !me.jump;
+      if (there && x !== null) {
+        seen.steps++; seen.fastest = Math.max(seen.fastest, Math.abs(feet - x) / S * 60);
+        if (me.view === 'front') seen.front++;
+        if (me.pose.legsTurn) seen.crouched++;
+        if (Math.abs(me.rot * me.face + me.pose.legsTurn) > 1e-9) seen.tilted++;
+      }
+      x = there ? feet : null;
+    } });
+    assert.ok(there(me, spot) < 0.6);
+    return { ...seen, slipped: !!me.slipped };
+  };
+  try {
+    Math.random = () => 0.01;                                // (the luck with which it slips wherever it can)
+    const calm = await out(calmly), plain = await out((spot, g, from) => cross(spot, g, from));
+    assert.ok(calm.steps > 200 && calm.crouched === calm.steps, `crouched in ${calm.crouched} of ${calm.steps} pictures`);
+    assert.deepEqual([calm.front, calm.tilted, calm.slipped], [0, 0, false]);
+    assert.ok(calm.fastest < 26, `${calm.fastest} a second`);
+    assert.ok(plain.slipped && plain.front && !plain.crouched && plain.fastest > 40, 'the usual one runs, waves and slips');
+  } finally { Math.random = random; }
 });

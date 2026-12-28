@@ -33,7 +33,7 @@ const CASES = [
   ['hades', 'fight.ultra', 'window', [900, 3500, 6600, 7600, 9000, 10800], 1, 'the window goes under both of them, also while the other is under it'],
   ['hades', 'fight.ultra', 'removed', [3500, 7600, 9000], 1, 'he is taken off while the other is under the ground'],
   ['hades', 'fight.ultra', 'partner', [3500, 7600, 9000, 10800], 1, 'the other is taken off from down there'],
-  ['hades', 'fight.ultra', 'friend', [3500, 6600, 9000, 10800], 1, 'the other is picked up'],
+  ['hades', 'fight.ultra', 'friend', [3500, 6100, 6250, 9000, 10800], 1, 'the other is picked up as the fingers close and after coming back up'],
   ['hades', 'fight.ultra', 'friendclicked', [6600, 7600, 9000], 1, 'the other is called away, out of the hand and out of the ground'],
   ['aphrodite', 'fight.ultra', 'picked', [1700, 3900, 6850, 9060], 1, 'she is picked up during the kiss, chase or recovery'],
   ['aphrodite', 'fight.ultra', 'window', [1940, 4630, 7570], 1, 'the window under her closes'],

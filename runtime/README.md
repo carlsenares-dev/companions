@@ -8,7 +8,7 @@ repository over HTTP and import the ES modules; fetching design JSON does not wo
 import { createRuntime } from './runtime/index.js';
 import { createBrowserInput } from './runtime/input.js';
 import { loadDesigns } from './engine/designs.js';
-import { mountSettings } from './ui/panel.js';
+import { mountSettings } from './ui/menu.js';
 
 const runtime = await createRuntime({
   canvas,
@@ -268,11 +268,13 @@ different origins. The preview listens on its scene, so empty areas still reach 
   game. A Show me still plays on it. It applies at once: it stops where it is.
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
-  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. Any
-  other unknown key is the default.
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. A hat,
+  clothes or a parachute's pattern that isn't here (a newer version's) stays chosen and saved the same way:
+  nothing is on its head or its body, and the parachute is `plain`. Any other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
-  yet): what was chosen. It has `worn: { skin, chute }`, what the companion wears, only when one of
-  the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
+  yet): what was chosen, whatever the companion has on for a while (the nightcap of a nap, a hat it has
+  stolen). It has `worn: { skin, chute }`, what it wears of these, only when one of the two differs from
+  what was chosen. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
   (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
 - `forNow(id, { activity, does })` has a companion go by another behavior level, by other switches or both for a while, as
@@ -327,10 +329,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
-  `panel.theme` (`system`, `light`, `dark`) and `panel.density` (`comfortable`, `compact`); of the new menu
+  `panel.theme` (`system`, `light`, `dark`), `panel.density` (`comfortable`, `compact`),
   `panel.color` (`sky`, `lilac`, `mint`, `rose`, `peach`), `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
-  `ui/menu/README.md` says when they are written); of the one before `panel.colors` (`blue`, `neutral`), `panel.list`
-  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen) and `panel.columns` (`2`, `1`).
+  `ui/menu/README.md` says when they are written). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
 
 ### Companions that come and go
 
@@ -567,10 +568,15 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so it isn't one of the
-  deleted: `deleted()` doesn't have it, and it takes the place of none that is there. (The app keeps the last one of an id all the same,
-  should its companion have changed meanwhile; the preview doesn't.)
-- `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
+- `remove(id, on, used)`: it needn't be among the deleted ones. `used` is `{ into, rev }` when all of it is in another file by now
+  ("Use it" made its companion or its skin of it): the id of that file and the number it had when the page saw that. The page can be behind,
+  so the host looks whether that file is still there with this number, in the same moment in which it takes the draft away: nobody can change
+  either in between. If it isn't, nothing is taken away, and it's refused with `changed`, with the draft as it is in `now`. Its number
+  says then that it was the other file; `maker/drafts.js` asks again only once it knows a newer number of that one. `used` is `true` when nothing
+  was left in the draft. In both cases `deleted()` never lists it. Both hosts still have the last one of an id for a while, and bring
+  it back for its number (`restore(id, on)`, in the app with its `which`); in the preview it's the first to go when there is no room.
+- `deleted()` is the same. The menu leaves out one that says nothing its companion or its skin doesn't say: the drawing, the name, and that
+  the pointer switch is to be turned on.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host
@@ -732,6 +738,12 @@ can cancel safely. The engine handles visibility, walls, falling and routes; dis
 host's responsibility. The preview provider supplies its search bars, toolbars and text lines,
 including the extra geometry for rounded inside edges (`kind: 'pill'`). The website's provider
 is `web/page-world.js`: discovery on any page, scrolling, clipping and page occlusion.
+
+A host can withdraw support without closing a window. Keep the occluder with its ID, bounds and
+stacking order and set `walkable: false`. Omit all its surfaces (including split edges and places by
+hand) and undersides in the same snapshot on every monitor. The flag also takes away its walls,
+even for a companion already leaning or climbing. The window still hides what is behind it. To
+restore it, omit the flag and provide its places again.
 
 A surface can also say what fits on it (each optional; without them nothing changes):
 `room` is the free height above it in pixels, and a companion only takes the surface when its
@@ -1494,123 +1506,15 @@ much comes down and where, and the other `tools/weather-*.test.mjs` one part eac
 
 ## The settings menu
 
-There are two, and a host names the one it shows in the line that imports it: `ui/menu-new.js` is the new one, `ui/menu-old.js` the one
-before. Each gives its `mountSettings(options)`, and brings nothing of the other. The new one is described in
-[`ui/menu/README.md`](../ui/menu/README.md), with what a host can give it. `root`, `runtime`, `nonce`, `themeRoot`, `notices`, `showMe`, `putOnScreen`,
-`rows`, `openSource`, `made`, `drawing`, `apps`, `appIcons` and `dropOn` are the same for both, so a host can hand over what either of them
-wants. This is the one before:
+Import `mountSettings` from `ui/menu.js`. Give it `{ root, runtime }` and any host options. The root can be an element or
+a ShadowRoot. [The menu](../ui/menu/README.md) describes the pages, the host’s rows, the big picture and the editors.
 
-`mountSettings(options)` (`ui/panel.js`) is the whole menu: the top bar (everyone's
-size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
-and description, On screen, size and behavior, looks, and every action as a switch with its Show me
-buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
-settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
-`companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
-parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
-its styles and colors, `strings.js` and `content.js` its texts, `size.js` the steps of everyone's size). Its options, all but `root` and
-`runtime` optional:
-
-- `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
-- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
-  or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
-- `putOnScreen(id, on)`: puts one of the app's own companions on screen or takes it off (a promise); by
-  default the runtime does. For a host whose companions live in other pages (the desktop app). The person's
-  own go through `made`.
-- `notices()`: what the host has to say about the whole menu, `[{ text, close() }]`, above the page. Without
-  `close` a notice has no OK and stays for as long as the host lists it. The host calls `refresh()` when
-  they change.
-- `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
-  every companion's page under On screen (`label` a string or a function, so it follows the
-  language): the desktop app's "Clicking it opens the settings".
-- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
-  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
-- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
-  card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
-  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
-  The desktop app's are where companions go, starting with the system and its licenses.
-- `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
-  buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
-  `games`, `dance`): the preview's chat with Clawd.
-- `brand` (true): the app's name and Bit in the top bar; `pause` (true): Alive and Pause there.
-  The website's sheet has both in its own head instead.
-- `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
-  class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
-  dialog, the desktop window's page.
-- `made`: the person's own companions, from `createMade({ runtime, host })` (`maker/companions.js`). The list
-  gets "Make your own" under App settings, with a page that takes the file of a player skin, and the page of
-  each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
-  the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
-  preview gives the whole page). A picture that is dropped while the editor asks what it will be is begun with there, unless it's
-  a player skin; on the editor's page for a picture, every picture that is dropped is for that page. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
-  `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
-- `drawing`, beside `made`: `{ menu, drafts, open, check, build, copy }`, with which a person can color a companion in the menu:
-  `menu` is `createDrawingMenu` (`ui/drawing.js`: the host brings it, so that a page without the editor doesn't load it), `drafts` from `createDrafts` (`maker/drafts.js`), `open` is `createEditor` (`maker/editor/editor.js`), `check`
-  `checkDesign` (`maker/stage-check.js`) and `build` `maker/plans/free.js`'s, for the pictures of those that aren't
-  finished. `copy: { of, offered }` (`maker/copy.js`'s `copyOf`, `canCopy` in `maker/editor/from-companion.js`) puts a button at the end of
-  the page of each of ours, which begins a new one with a copy of it; without it that button isn't there. "Make your own" gets a card for it, the page of each one that was colored an Edit, and the list the ones
-  that aren't finished. The editor stands over the list and the page, below the top bar, and is left with Back or
-  Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
-  stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
-  and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
-  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
-  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
-  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
-  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
-  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
-  `animations: { menu, animations, open }` is for a person's own animations, which only the new menu (`ui/menu/`) shows, on the tab Moves of each of ours:
-  `menu` is `createOwnMoves` (`ui/menu/own-moves.js`), `animations` from `createAnimations` (`maker/own-animations.js`), and `open` is `createPlayEditor`
-  (`maker/editor/play-editor.js`).
-- `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
-  card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
-  or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:
-  `list()` gives `[{ id, name, category }]` by name, `picture(id, size)` an app's icon at that many pixels a side, up to 256, as
-  `{ width, height, data }` (it rejects when there is none), and `named(fileName)` the app of the list that a dropped file stands for, or
-  null: one that is dropped alone opens its three. `appIcons` is `{ menu, read }`: `createIconsMenu` (`ui/app-icons.js`: the host brings it, like
-  `ui/drawing.js`) and `readIcon` (`maker/app-icon/reader.js`). The page asks for the list each time it's opened, for the
-  small icons when they come into view, and waits for nothing forever. It keeps and logs neither names nor icons; only
-  the companion that was made has the app's name. Such a companion isn't saved as a file (`maker/README.md`). The desktop app gives both (`desktop/app/installed.js`).
-- `nonce`: for the `<style>` element, below.
-
-It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
-or a person chooses another.
-
-A change of many switches at once (a group's All on and All off, Reset what it does) offers Undo
-beside its button for ten seconds or until the next change (`ui/undo.js`). It writes nothing when
-another tab of the site has changed that companion since.
-
-It returns `show()`, `hide()` (shown again it's the menu, also when somebody was coloring), `destroy()`,
-`choose(id)` (that companion's page), `openApp(section)`
-(the App settings page, scrolled to that card), `openMake()` (the page "Make your own", as a click on it in the
-list; without `made` nothing happens), `openMake({ draw: true })` (on into the editor with a new companion, as a click on
-"Start coloring" there; whatever is open is left as with any other way out, and without `drawing` it stays on the page), `refresh()` (draws again; for a host whose own
-parts changed), `takeFiles(files)` (as if they had been dropped on it: for files that came before it was
-there), `stopped(id, { last })` (one of them stopped with an error in another page of the host: its page says
-so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
-`finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
-stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
-never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
-nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
-resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
-is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
-on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
-once, and redraws in the new language when the `language` option changes.
-
-Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
-with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
-actions, skins, outfits, patterns, levels and sizes under the keys `ui/content.js` lists. A
-language's table is `i18n/<code>.json`. Pictures are drawn by the engine as they come into view.
-
-In a ShadowRoot or directly in the document the styles go in a constructable stylesheet, which a
-strict Content-Security-Policy allows (`ui/styles.js`); in a root that isn't in a document yet they
-go in a `<style>` element (`mountSettings({ ..., nonce })` gives it a nonce). Its markup has no
-inline style attributes; colors and sizes it sets from code go through the element's `style`
-object, which a strict policy allows.
 
 ## Checks
 
 ```sh
 node tools/gallery.mjs --check            # once node tools/gallery.mjs has drawn gallery/
-node tools/livecheck.mjs 20000 contract   # and contract old: with the settings menu before the new one
+node tools/livecheck.mjs 20000 contract
 node tools/livecheck.mjs 180000 natural
 node tools/livecheck.mjs 240000 exercise
 ```
@@ -1623,10 +1527,8 @@ restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox 
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs its scripts inside it. By itself it checks the new menu: a script for each of its pages (`tools/webkit/new-….js`), and
-`colors`, `made`, `drawing`, `skins`, `apps` and `texts` of those below. With `--menu old` it's the menu before: `scroll` fails when a redraw moves the list, the page or a
-row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
+websites), and runs a script for each page (`tools/webkit/page-….js`). `lost` checks that pictures come back after the process
+that draws them ends. `work` fails when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
 change the color of just what was clicked, with the mouse, by touch and with the keyboard (`menu-colors.js`), `made`, on the preview, when a skin's
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
@@ -1639,9 +1541,8 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`texts.js`, for both menus). The new menu's (`window-texts.js`) also finds out from the
-files of the app's window which texts they can show, and fails for one that nobody looked at. In the menu before (`menu-texts.js`) coloring
-a companion, with its drafts and the editor, is looked at in each language that has the texts for it. The page draws those scroll bars
+lies over something, breaks, or isn't translated (`texts.js`). `window-texts.js` also finds out from the
+files of the app's window which texts they can show, and fails for one that nobody looked at. The page draws those scroll bars
 itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,

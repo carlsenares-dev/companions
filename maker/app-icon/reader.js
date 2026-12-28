@@ -6,9 +6,10 @@
 //   reading.close()                                                           // nobody wants the answer any more: it doesn't come
 //
 // answer({ characters: [{ design, source }] }) or answer({ problem }), once and never before readIcon returns: marked.js says what
-// is in it. "slow" is one more problem: there was no answer within 10 seconds. What went wrong in there (faults) isn't for the
-// page: it's logged here, since nobody would hear of it in the worker. An answer that is neither (nobody has seen one: the worker is
-// ours) is "failed", so the page can use what it gets.
+// is in it. "slow" is one more problem: there was no answer within 10 seconds, or the page would have to do it and the picture is
+// more than 512 pixels wide or high (an app's icon has 256 at most). What went wrong in there (faults) isn't for the page: it's
+// logged here, since nobody would hear of it in the worker. An answer that is neither (nobody has seen one: the worker is ours) is
+// "failed", so the page can use what it gets.
 import { createReader } from '../picture-reader.js';
 import { createMarker } from './marked.js';
 

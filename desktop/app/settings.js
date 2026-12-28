@@ -7,13 +7,13 @@
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
 // window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
-// (desktop icons, the taskbar's search box, inside apps and each app companions have been in, with
-// its icon; an app that shows web content with its page's switch and what
-// reading it costs; on macOS also the row for the Accessibility permission, access.js, alone until
-// it is given, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
+// (desktop icons, the taskbar's search box, windows and the inside of apps, with
+// each app's icon; an app that shows web content with its page's switch and what
+// reading it costs; on macOS also the row for the Accessibility permission, access.js,
+// which a companion's offer opens the window at), "Extra sharp" (while a screen has the
 // pixels for it), starting with the system, and (where
 // the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
-// Licenses, which shows LICENSES.txt. The menu there was before (which-menu.js) has them from old-menu.js.
+// Licenses, which shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
 // (made-host.js): files dropped anywhere on the window go to the menu (drops.js). Whoever is on screen is
@@ -57,14 +57,13 @@ import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { hiding, menuRows } from './menu-rows.js';
-import { createStore, KEYS, appKey, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
+import { createStore, KEYS, appKey, PLACES, WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
 import { tracked, unnamed } from './tracked.js';
-import { MENU } from './which-menu.js';
+import { mountSettings, groundsOf } from '../ui/menu.js';
 import { followLook } from './window-look.js';
 
-const { isNew, mountSettings, groundsOf } = await import(`../ui/menu-${MENU}.js`), old = isNew ? null : await import('./old-menu.js');
 const { invoke, Channel } = window.__TAURI__.core;
 
 // Changes can come while the page is still starting: they wait, in order.
@@ -93,7 +92,7 @@ function inOrder(key, request) {
 
 // ---------- the menu and its runtime ----------
 const store = createStore({ values: config.store, send: (key, value) => invoke('store_set', { key, value }), report,
-  hasPause: !isNew, clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
+  clickOpensByDefault: config.clickOpensByDefault, overFullScreenDefault: config.overFullScreenDefault ?? false,
   pagesOn: config.pagesOn });
 const designs = await loadEveryone();
 const runtime = await createRuntime({
@@ -185,9 +184,6 @@ function menuNotices() {
   if (write.failed && !notices.get('closing')?.text().includes(warning)) rows.push({ text: warning, close: null });
   return rows;
 }
-// (Hidden: the menu has its own words for it, and a button that shows them again. The one before it had neither.)
-const pausedNotice = on => (on && old ? { text: () => t(config.dock ? 'pausedMac' : 'pausedWindows'), stays: true } : null);
-if (config.paused && old) notices.set('paused', pausedNotice(true));
 function say(about, notice) {
   if (notice) notices.set(about, notice); else if (!notices.delete(about)) return;
   panel.refresh();
@@ -241,9 +237,8 @@ async function loadIcon(app, size, key, letter) {
 }
 
 // macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
-// permission (null elsewhere: none needed), the desktop's widgets without it. So until it is given the
-// section is their switch and the permission's row ("Allow…"), since the others would find nothing; then
-// all switches and the apps show, and the row stays below them, saying On.
+// permission (null elsewhere: none needed), the desktop's widgets and ordinary windows without it.
+// The permission row stays below the switches when it is given, saying On.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
@@ -298,15 +293,14 @@ let fineScreen = config.fineScreen;
 const hosts = { text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
   version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
-const settings = menuRows(hosts), before = old?.oldParts({ ...hosts, runtime, redraw: () => panel.refresh(), licenses: () => showLicenses().catch(report) });
+const settings = menuRows(hosts);
 const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
 function screensChanged(on) {
   if (on === fineScreen) return;
   fineScreen = on;
-  before?.screensChanged();
   panel.refresh();
 }
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true, switches: before?.switches, appSections: before?.appSections,
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: menuNotices });
@@ -364,14 +358,14 @@ async function showOne(id) {
   panel.choose(id);
 }
 
-// A click on a companion's offer opened this window: Settings at that row (in the menu before, its section), pointed out.
+// A click on a companion's offer opened this window: Settings at that row, pointed out.
 function reveal(part) {
   if (part !== ACCESS || !access) return;
-  panel.openApp(old ? 'places' : ACCESS);
+  panel.openApp(ACCESS);
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {
@@ -380,7 +374,7 @@ onEvent = event => {
     } else if (event.type === 'settingsWrite') written(event);
     else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
-    else if (event.type === 'paused') { everyone.heard(event.on); say('paused', pausedNotice(event.on)); panel.refresh(); }
+    else if (event.type === 'paused') { everyone.heard(event.on); panel.refresh(); }
     else if (event.type === 'fineScreen') screensChanged(event.on);
     else if (event.type === 'closing') closing.close(event.ticket, event.wait).catch(report);
     else if (event.type === 'startWithWindows') { startOn = event.on; startBlocked = event.blocked; panel.refresh(); }
