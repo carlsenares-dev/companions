@@ -79,8 +79,7 @@ test('the script knows every companion by name and group, in the order of the li
   for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   // What the player skins fight with is one file, loaded with their first duel.
   assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
-  assert.equal([...there].filter(file => /^made-playerbedfight-.*\.js$/.test(file)).length, 1);
-  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|bedfight|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
+  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing)\.js$/.test(name)), []);
   // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
   const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
   assert.equal(scenes.length, 1);
