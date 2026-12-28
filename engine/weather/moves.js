@@ -233,7 +233,7 @@ function placeInSnow(me) {
 async function firstSnow(g, wide) {
   const { me } = g, { settles } = SNOW_WEATHER.playing;
   if (me.anchor?.rest === 'lean') standHere(me);             // (one that leans plays on its feet anyway: it gets up to wait)
-  const near = () => standsInIt(me) && (snowFor(me) || !snowFor(me, 0, undefined, canCome)), lies = () => near() && (!wide || allAlong(me, wide * me.s));
+  const near = () => standsInIt(me) && (snowFor(me) || !snowFor(me, 0, undefined, canCome)), lies = () => near();
   if (lies()) return;
   let came = false;
   for (const since = clockNow(); uprightOn(me) && canCome(baseOf(me.anchor), me.x) && clockNow() - since < settles;) {

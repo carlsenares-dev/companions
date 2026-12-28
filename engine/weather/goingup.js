@@ -266,7 +266,7 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
       if (clockNow() >= until) break;
       const bare = one => !standsInIt(one) || !snowFor(one, Math.sign((one === me ? friend : me).x - one.x));
       // (Asked for in every round: it goes on as it is, and comes anew where it is gone, as on a screen of another size.)
-      if (man) hooks.weather.snowsOn(gs[0], spots.site); else for (const g of gs) if (bare(g.me)) hooks.weather.snowsOn(g);
+      if (brought) ; else if (man) hooks.weather.snowsOn(gs[0], spots.site); else for (const g of gs) if (bare(g.me)) hooks.weather.snowsOn(g);
       brought = true;
       for (const { me: one } of gs) if (first) eyesOn(one, first); else one.pose.eyes = 'up';
       await Promise.all(gs.map(g => wait(own.looks / 3, g)));
