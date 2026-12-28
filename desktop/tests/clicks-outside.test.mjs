@@ -174,6 +174,15 @@ test('desktop and website click hosts in headless Chrome', { timeout: 50000 }, a
     t.diagnostic(`desktop reports over ${still.frames} resting frames: ${still.reports}, over ${moving.frames} moving frames: ${moving.reports}`);
     assert.equal(still.different, 1, 'a resting companion has nothing new to say');
     assert.ok(still.reports >= 19 && still.reports <= 35, `${still.reports} times in 20 seconds that it still stands`);
+    // The timer queue keeps running, but no more display frames arrive.
+    const stopped = await p.evaluate(`(async () => {
+      requestAnimationFrame = () => 0;
+      await advance(5);
+      const before = sent().length;
+      await advance(150);
+      return sent().length - before;
+    })()`);
+    assert.equal(stopped, 0, 'no renewal in five seconds without drawing');
   });
 
   await t.test('the desktop bridge keeps capture after the parts have moved', async t => {

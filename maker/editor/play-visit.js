@@ -93,6 +93,7 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
 
   return {
     open, isOpen: () => !!visit,
+    loss() { const why = visit?.draft.problem(); return why ? t(WORDS[why] ?? 'play.fault') : null; },
     now() { const mine = visit; mine?.editor?.now(); return mine && { source: mine.draft.now(), name: mine.name }; },
     using: () => visit?.editor?.using() ?? null,
     // (While the companion can't have it, or it can't be shown, that is what the bar says, whatever became of a draft from before.)

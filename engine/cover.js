@@ -19,7 +19,7 @@ import { clockNow } from './clock.js';
 import { baseOf, bodyAt, bodyHere, cast, spotPoint, spotScale } from './companion.js';
 import { bigAttack } from './duel.js';
 import { hooks } from './hooks.js';
-import { FLOOR, attacksInFront, ceiling, layered, standing, viewport, windowList, zOfLedge } from './world.js';
+import { FLOOR, attacksInFront, ceiling, layered, standing, viewport, windowList, windowOf, zOfLedge } from './world.js';
 
 const NONE = [];
 
@@ -60,7 +60,7 @@ function surfaceOf(me, way) {
   if (me.anchor && !me.moving) { const base = baseOf(me.anchor); return !base.geom() ? null : base.kind === 'chair' || base.kind === 'bed' ? FLOOR : base; }
   return [me.along, way.on, me.dest ? null : way.from].find(l => feetOn(me, l)) ?? null;      // (from: back on it from a move of its own by hand)
 }
-const known = l => l === FLOOR || windowList().some(w => w.id === l.ownerId);
+const known = l => l === FLOOR || windowOf(l.ownerId);
 const inFrontOf = l => (known(l) ? windowList().filter(w => w.z > zOfLedge(l) && w.cuts !== false).map(w => w.id) : NONE);
 // Those of these windows it still is behind on its way from there: not one that was closed, nor one that its own was put in front of.
 function stillBehind(me, ids, from) {

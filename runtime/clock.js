@@ -18,9 +18,15 @@ export function createClock({ now = () => performance.now(),
     pending = requestFrame(() => {
       pending = null;
       const due = [...timers].filter(([, t]) => t.at <= time()).sort((a, b) => a[1].at - b[1].at || a[0] - b[0]);
-      for (const [id, t] of due) { timers.delete(id); call(t.cb); }
-      const batch = [...callbacks.values()]; callbacks.clear();
-      for (const cb of batch) call(cb, time());
+      for (const [id, t] of due) {
+        if (paused) return;
+        if (timers.delete(id)) call(t.cb);
+      }
+      const batch = [...callbacks];
+      for (const [id, cb] of batch) {
+        if (paused) return;
+        if (callbacks.delete(id)) call(cb, time());
+      }
       schedule();
     });
   }

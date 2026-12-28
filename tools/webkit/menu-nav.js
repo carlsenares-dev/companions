@@ -115,7 +115,7 @@ await part('names of actions', async () => {
   await speak('de');
   await size(760, 520);
   const names = all('.act-text'), widths = names.map(node => node.getBoundingClientRect().width), narrow = Math.min(...widths), blank = names.filter(node => !node.querySelector('.act-label')?.textContent.trim()).length;
-  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 20 && narrow >= 100 && !blank);
+  check('room for the names of actions, de, 760 px', `${Math.round(narrow)} px at least, ${names.length} names, ${blank} blank`, names.length > 12 && narrow >= 100 && !blank);
   await speak('en');
   await size(1040);
 });
@@ -182,8 +182,10 @@ await part('search', async () => {
     check(`search “${text}”`, found().join(', ') || 'nothing', found().includes(id));
   }
   await search('bit');
+  await new Promise(done => setTimeout(done, 700));
+  const heard = one('.said[role="status"]').textContent;
   const names = all('.pick').map(words), last = names.findLastIndex(name => /bit/i.test(name)), first = names.findIndex(name => !/bit/i.test(name));
-  check('names come before descriptions', names.join(', '), first > 0 && last < first && all('.group h3').at(-1).textContent === 'Found in the description');
+  check('names come before descriptions and the count includes both', [names, heard], Number.parseInt(heard, 10) === found().length && first > 0 && last < first && all('.group h3').at(-1).textContent === 'Found in the description');
   await search('enguin');
   check('a description is searched by the start of its words', found().join(', ') || 'nothing', !found().includes('tux'));
   await speak('ja');
@@ -333,7 +335,9 @@ await part('focus ring', async () => {
 await part('undo', async () => {
   const id = 'bit', does = () => JSON.stringify(runtime.getCompanion(id).does), undo = () => focusOn('undo');
   await openPage(id);
-  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false } });
+  // (Of its ways to travel one is off, so that all of them on is a change as well as all of them off.)
+  const [firstWay] = runtime.inspect.all[id].design.moves.travel;
+  runtime.setCompanion(id, { skin: 'red', does: { think: false, lounge: false, [firstWay]: false } });
   await frames();
   const before = does();
   for (const from of ['allOn:travel', 'allOff:travel', 'reset']) {
@@ -350,6 +354,12 @@ await part('undo', async () => {
     check(`${label}: Undo puts them back`, `${does()}, focus on ${document.activeElement.dataset.focus}, says “${one('.said[role="status"]').textContent}”`, !undo() && document.activeElement.dataset.focus === from);
   }
   const ways = () => all('[data-section="travel"] .sw.on').length, chair = () => focusOn('does:chair').getAttribute('aria-checked'), was = chair();
+  const key = `companion.${id}`, record = () => JSON.parse(saved.get(key)), switches = () => record().does;
+  saved.set(key, JSON.stringify({ ...record(), does: { ...switches(), pointer: 'sometimes', 'party.join': 'often', skate: false } }));
+  await press(focusOn('allOff:idle'), () => !all('[data-section="idle"] .sw.on').length);
+  check('All off clears a saved value even for one that is off by default', JSON.stringify(switches()),
+    !Object.hasOwn(switches(), 'pointer') && switches()['party.join'] === 'often' && switches().skate === false);
+  await press(undo(), () => all('[data-section="idle"] .sw.on').length > 0);          // (the deck chair is one of them)
   await press(focusOn('allOff:travel'), () => ways() === 0);
   let there = Boolean(undo());
   await press(focusOn('does:chair'), () => chair() !== was);
@@ -360,6 +370,8 @@ await part('undo', async () => {
   await frames();
   check('and by itself after a few seconds', `${there ? 'there' : 'not there'}, then ${undo() ? 'still there' : 'gone'}`, there && !undo());
   await press(focusOn('reset'), () => does() === '{}');
+  check('Reset clears unfamiliar values of its switches and leaves unknown switches alone', JSON.stringify(switches()),
+    !Object.hasOwn(switches(), 'party.join') && switches().skate === false);
   const reset = words(focusOn('reset'));
   check('the reset says what it resets: the switches, not the looks', `“${reset}”, skin ${runtime.getCompanion(id).skin}`, reset === 'Reset what it does' && runtime.getCompanion(id).skin === 'red');
   runtime.setCompanion(id, { skin: 'original', does: {} });

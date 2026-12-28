@@ -1,5 +1,5 @@
 // The card "Weather" in App settings: whether it snows now and then, how often, how fast the snow piles up, a shower or a lot of snow right now, whether the snow comes to
-// lie at the bottom of the screen, too, and whether there are snowballs to throw. A host puts it among its parts of App settings (panel.js: appSections) when its runtime has weather:
+// lie at the bottom of the screen, too, whether it also falls in front of full-screen windows, and whether there are snowballs to throw. A host puts it among its parts of App settings (panel.js: appSections) when its runtime has weather:
 //
 //   ...(runtime.hasWeather ? [weatherSection({ runtime })] : []),
 //
@@ -13,7 +13,7 @@ const OFTEN = ['rarely', 'sometimes', 'often'], PILES = ['slowly', 'fast'];
 export const weatherSection = ({ runtime }) => ({ key: 'weather', icon: 'weather', title: () => t('weather.title'), short: () => t('weather.title'), build: () => weather(runtime) });
 
 function weather(runtime) {
-  const { weather: { kind, often, piles, balls, bottom }, companions, alive } = runtime.getOptions(), on = kind === 'snow';
+  const { weather: { kind, often, piles, balls, bottom, overFull }, companions, alive } = runtime.getOptions(), on = kind === 'snow';
   const set = change => runtime.setOptions({ weather: change });
   const row = (label, ...body) => h('div', { class: 'look-row' }, h('div', { class: 'look-label' }, h('span', {}, label)), h('div', { class: 'look-body' }, ...body));
   // (It snows around companions: with nobody there to see, a press would do nothing.)
@@ -31,6 +31,7 @@ function weather(runtime) {
         h('div', { class: 'look-does' }, button('weather.now', 'weather.start', () => runtime.commands.startShower()), button('weather.more', 'weather.more', () => runtime.commands.moreSnow()), button('weather.stop', 'weather.stop', () => runtime.commands.stopSnow(), t('weather.stopAbout'))),
         ...(somebody ? [hint(t('weather.moreAbout')), balls && hint(t('weather.rub')), hint(t('weather.power'))] : [hint(t('weather.nobody'))])),
       h('div', { class: 'weather-more' }, turned(bottom, 'weather.bottom', bottom ? 'weather.bottomOn' : 'weather.bottomOff', 'weather.bottom', wanted => set({ bottom: wanted })), hint(t('weather.bottomAbout'))),
+      h('div', { class: 'weather-more' }, turned(overFull, 'weather.overFull', 'weather.overFullAbout', 'weather.overFull', wanted => set({ overFull: wanted })), hint(t('weather.overFullAbout'))),
       h('div', { class: 'weather-more' }, turned(balls, 'weather.balls', balls ? 'weather.ballsOn' : 'weather.ballsOff', 'weather.balls', wanted => set({ balls: wanted })), hint(t('weather.ballsAbout'))),
     ] : []),
   ];

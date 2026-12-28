@@ -9,7 +9,6 @@
 // Its body never changes, because saved companions have it: a different figure gets a plan of its own.
 // `body` lists all of its measures; a saved design has to have exactly these (checkPlayer in made-file.js).
 
-import { ACTIONS } from './catalog.js';
 
 // The palette letters a plan's own things are drawn in: U+0240 to U+024F, which no drawing uses.
 const letter = i => String.fromCharCode(0x240 + i);
@@ -30,9 +29,10 @@ export const PLANS = {
       moves: {
         walk: 'profile', attack: 'playerfight', weapon: 'sword', sleep: 'playerfort',
         travel: ['playerbridge', 'playersave', 'playertree', 'playerfirework', 'playerbubble'],   // (playersave first of those that go down: one that's dropped lands in its pool)
-        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playerkitchen'],
+        idle: ['playerbows', 'playerlikeness', 'playerpockets', 'playerswap', 'playerbed', 'playerhide', 'playerpillows', 'playerrace', 'playergiant', 'playerarmor', 'playercake'],
       },
-      fight: { ultra: 'playergiant' },
+      // (Its giant wins whenever it comes: so it isn't a last stand as often as others are, and it takes a hit less in every other duel.)
+      fight: { ultra: 'playergiantfight', stands: 0.1, hits: [1, 2] },
       outfits: ['head', 'body'],
       clothes: { moonarmor: 'Moon armor', lionarmor: 'Lion armor', thornarmor: 'Thorn armor' },
       // What it builds with, one of these (drawn in abilities/playerblocks.js); the first when nobody chose.
@@ -59,8 +59,5 @@ export function applyPlan(design) {
   if (body.paint) body.paint = body.paint.filter(k => !letters.includes(k));
   else body.keep = [...new Set([...(body.keep || []), ...letters])];
   body.palette = { ...body.palette, ...plan.palette };
-  // A companion's own ways to travel switch the general ones off (catalog.js). With a plan they stay
-  // as they are for everyone, also when the plan gets ways of its own.
-  const does = Object.fromEntries(ACTIONS.filter(a => a.general).map(a => [a.id, a.on ?? true]));
-  return { ...own, does, ...structuredClone(plan.adds) };
+  return { ...own, ...structuredClone(plan.adds) };
 }

@@ -11,7 +11,7 @@ import { snowsUntil, snowToStop } from '../engine/weather/showers.js';
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
-const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', kind: 'weather' };
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', overFull: 'weather.overFull', kind: 'weather' };
 const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
@@ -44,6 +44,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     piles: WEATHER_PILES.includes(saved.piles) ? saved.piles : 'slowly',
     balls: balls(),
     bottom: String(saved.bottom) === 'true',
+    overFull: String(saved.overFull) === 'true',
   });
   // For a Show me there is weather as long as that lasts, whatever is chosen: nothing of it is saved, and options() stays what a person chose.
   let shows = 0, since = null;               // how many want that now, and when it began to snow for them (null: as chosen)

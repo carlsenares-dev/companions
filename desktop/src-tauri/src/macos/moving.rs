@@ -21,7 +21,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2::MainThreadMarker;
@@ -43,8 +43,9 @@ use crate::updater::main_thread_answers;
 /// Set (`true`) once the person said "Not Now".
 pub const ASKED: &str = "desktop.moveAsked";
 
-/// The copy in Applications has started when its companions are up and it has gone on running this long.
+/// Give the app at least this long to settle, and leave time for the helper's one-minute fallback.
 const STARTED: Duration = Duration::from_secs(3);
+const WAIT_FOR_PAGE: Duration = Duration::from_secs(50);
 
 /// Asks, when this copy should (see the top of this file), and moves the app if the person
 /// wants. True when it is moving: the caller quits the app right away (the copy in Applications
@@ -150,16 +151,24 @@ pub fn arrived(app: &AppHandle, dir: &Path) {
     let (app, dir) = (app.clone(), dir.to_path_buf());
     // (Without the thread the note stays, and the old copy comes back.)
     let _ = std::thread::Builder::new().name("companions-moved".into()).spawn(move || {
+        let deadline = Instant::now() + WAIT_FOR_PAGE;
         std::thread::sleep(STARTED);
-        // The app's main thread still does its work.
-        if !main_thread_answers(|answer| app.run_on_main_thread(answer)) {
+        let overlays = app.state::<Overlays>();
+        while !overlays.ready_after_move() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        if Instant::now() >= deadline || !main_thread_answers(|answer| app.run_on_main_thread(answer)) {
             return;
         }
-        let log = app.state::<Overlays>().logger();
+        let log = overlays.logger();
         // First the note: if this is cut off, there is a copy too many and not one too few.
-        if !Handover::end(&dir) {
-            log(json!({ "kind": "move", "event": "arrived", "problem": "the note about the move can't be removed" }));
-            return;
+        match note.confirm(&dir, Instant::now() < deadline && overlays.ready_after_move()) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(e) => {
+                log(json!({ "kind": "move", "event": "arrived", "problem": e.to_string() }));
+                return;
+            }
         }
         let bins = note.bins();
         let problem = if bins { Mac.bin(&note.from).err() } else { None };
@@ -253,6 +262,20 @@ fn tell(mtm: MainThreadMarker, message: &Message) -> bool {
     alert.addButtonWithTitle(&NSString::from_str(&message.ok));
     alert.runModal();
     false
+}
+
+pub fn tell_update_failed(app: &AppHandle, version: &str) {
+    let language = Language::now(&app.state::<Settings>());
+    let message = Message {
+        title: language.say(texts::UPDATE_FAILED, &[("version", version)]),
+        text: String::new(),
+        ok: language.say(texts::OK, &[]),
+    };
+    let _ = app.run_on_main_thread(move || {
+        if let Some(mtm) = MainThreadMarker::new() {
+            in_front(mtm, || tell(mtm, &message));
+        }
+    });
 }
 
 /// Whether `volume` is a mounted disk image (`hdiutil info` lists its mount point).
