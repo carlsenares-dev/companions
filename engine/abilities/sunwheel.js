@@ -1,14 +1,14 @@
 // Apollo whistles the sun down. The rim turns around a face that stays perfectly still.
 // Whoever it is for may get away while it is almost there (miss.js): then it rolls over the bare ground and out, and evening falls at once.
 import { env, animate, clamp, easeOut, easeInOut, lerp, hash } from '../core.js';
-import { cast, setShape, spotPoint, handPoint, drawCompanion } from '../companion.js';
+import { setShape, spotPoint, handPoint, drawCompanion, putAt, rigOf, hoverBob, sunkBy } from '../companion.js';
 import { floorY } from '../world.js';
 import { props } from '../stage.js';
 import { NOTES } from '../props.js';
 import { keeps } from '../lost.js';
 import { blendHex } from '../color.js';
 import { sunOf } from './sunlight.js';
-import { emptyPlace, animateUntil } from './miss.js';
+import { emptyPlace, animateUntil, lastSeen } from './miss.js';
 
 const PI = Math.PI, HIT = 6350, SET = 8400, END = 9730;
 const ROLLS = 5080, MISSED = 1160, OUT = 0.62;    // ms: from when on it rolls at them; how long the rest takes once its foe has got away, and the sun's part of that
@@ -307,14 +307,24 @@ function ride(me, scene, home) {
 
 function shades(c, o, now, t) {
   const { foe, picture, at } = o, k = part(t, at + 350, at + 2150);
-  if (!picture || !o.here() || !k || k === 1) return;
-  const who = foe.alpha < 0.5 ? picture : foe;
+  if (!picture || !k || k === 1) return;
+  const seen = o.seen();
+  if (!seen.here) return;
+  const who = seen.alpha < 0.5 ? picture : foe, fade = 1 - smooth(k, 0.79, 1);
   c.save();
   if (who === picture) {
-    picture.alpha = 1 - smooth(k, 0.79, 1);
+    picture.alpha = fade;
     drawCompanion(picture, now);
   }
-  const s = who.s, x = who.x, y = who.y - who.jump - s * (who.shape.leg + who.shape.bh * 0.6 + 8 * (1 - easeOut(part(k, 0, 0.25))));
+  // Turn about the same point as the head, even in the middle of a somersault.
+  const body = who === picture ? picture : seen;
+  const feet = body.y - body.jump + who.bob + hoverBob(who, now) + sunkBy(who);
+  const { x, y: base, pivot } = putAt(who, who.rig ?? rigOf(who, now), body.x, feet);
+  if (Math.abs(who.rot) >= 0.001) {
+    c.translate(x, pivot); c.rotate(who.rot); c.translate(-x, -pivot);
+  }
+  c.globalAlpha = fade;
+  const s = body.s, y = base - s * (body.shape.leg + body.shape.bh * 0.6 + 8 * (1 - easeOut(part(k, 0, 0.25))));
   box(c, '#F6A42F', x - 6 * s, y - 2 * s, s * 12, s);
   box(c, '#171334', x - 6 * s, y - s, s * 12, s);
   for (const i of [-1, 1]) {
@@ -369,7 +379,7 @@ function parade(me, dir, list) {
       for (const h of pack) horse(c, art, p, h);
       for (const o of list) {
         const k = part(t, o.at, o.at + 810);
-        if (o.picture && o.here() && k > 0 && k < 1) burst(c, p, o.x, o.y, k, unit() * (list.length === 1 ? 1.55 : 0.96), rays);
+        if (o.picture && k > 0 && k < 1 && o.seen().here) burst(c, p, o.x, o.y, k, unit() * (list.length === 1 ? 1.55 : 0.96), rays);
       }
       scene.heat = list.reduce((heat, o) => Math.max(heat, arc(part(t, o.at - 90, o.at + 510))), 0);
       scene.crossing = list.length && t >= list[0].at - 115 && t < list.at(-1).at + 360;
@@ -393,7 +403,7 @@ function parade(me, dir, list) {
       }
       for (const o of list) {
         const k = part(t, o.at, o.at + 740);
-        if (o.picture && o.here() && k > 0 && k < 1) burst(c, p, o.x, o.y, k, unit() * 0.39, rays);
+        if (o.picture && k > 0 && k < 1 && o.seen().here) burst(c, p, o.x, o.y, k, unit() * 0.39, rays);
       }
       const k = part(t, 8170, 8750);
       if (k > 0 && k < 1) star(c, me.x + dir * (4 + 8 * k) * me.s, me.y - (8 + 6 * arc(k)) * me.s, Math.ceil(me.s * (1 - k)), p.o);
@@ -404,13 +414,13 @@ function parade(me, dir, list) {
 }
 
 function saved(me) {
-  const { x, y, jump, moving, rot, view, face, target, nextMorph, anchor } = me;
+  const { jump, moving, rot, view, face, target, nextMorph, anchor } = me;
   const shape = { ...me.shape }, pose = { ...me.pose };
   return (inFlight = false) => {
     const home = anchor && anchor === me.anchor && spotPoint(me, anchor);
     Object.assign(me, { rot, view, face, target, nextMorph, shape });
     Object.assign(me.pose, pose);
-    if (!inFlight) Object.assign(me, { jump, moving }, home || { x, y });
+    if (!inFlight) Object.assign(me, { jump, moving }, home);
     // On removal the group can already have released him. Leave the fall to the duel or the new run.
     else if (!me.fall && !me.held && me.anchor) {
       Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
@@ -421,15 +431,18 @@ function saved(me) {
 // Which way it rolls at the end, 1 to the right: toward the nearer edge.
 const rolls = foe => (foe?.x ?? env.W) >= env.W / 2 ? 1 : -1;
 // How long before it is right over whoever is alone there (ms) it's so near that one has to leap off, to be up there before its rim is under one's feet.
-const nears = foe => clamp((1.6 * 0.305 * unit() + 14 * env.S) / Math.abs(foe.x - across(0.28, rolls(foe))) * (HIT - ROLLS), UP, HIT - ROLLS);
+function nears(foe) {
+  const gap = Math.abs(foe.x - across(0.28, rolls(foe)));
+  // In awe it can back nine pixels towards the wheel. If the rim can already reach it
+  // at the end of the turn, rise during the turn, while the wheel is still further out.
+  if (gap <= 0.218 * unit() + 9 * env.S + foe.shape.bw * foe.s / 2) return HIT - ROLLS + UP;
+  return clamp((1.6 * 0.305 * unit() + 14 * env.S) / gap * (HIT - ROLLS), UP, HIT - ROLLS);
+}
 
 async function ultra(g, targets, strike, slips = () => null) {
   const me = g.me, home = { x: me.x, y: me.y }, restore = saved(me);
   const dir = rolls(targets[0]);
-  const list = targets.map(foe => {
-    const { gen, x, y } = foe;
-    return { foe, x, y, here: () => cast.includes(foe) && foe.gen === gen && !foe.held };
-  }).sort((a, b) => dir * (a.x - b.x));
+  const list = targets.map(foe => ({ foe, x: foe.x, y: foe.y, seen: lastSeen(foe) })).sort((a, b) => dir * (a.x - b.x));
   if (!list.length) return;
   list.forEach((o, i) => { o.at = HIT + (i / Math.max(1, list.length - 1) - (list.length > 1 ? 0.36 : 0)) * 1370; });
   const scene = parade(me, dir, list);
@@ -438,11 +451,12 @@ async function ultra(g, targets, strike, slips = () => null) {
   try {
     const [only] = list;
     let asked = list.length > 1;                    // (it asks where it is for one alone)
-    const last = nears(only) + 130;
+    const last = nears(only.foe) + 130;
     const step = t => {
       scene.t = t;
-      for (const o of list) if (!o.done && !o.empty && o.here()) {
-        o.x = o.foe.x; o.y = o.foe.y - o.foe.jump;
+      for (const o of list) if (!o.done && !o.empty) {
+        const { x, y, jump } = o.seen();
+        o.x = x; o.y = y - jump;
       }
       // Even at a slow frame rate show the contact before rolling on to the next ledge.
       const contact = list.find(o => !o.done && t >= o.at);
@@ -455,8 +469,9 @@ async function ultra(g, targets, strike, slips = () => null) {
         const { foe } = o;
         o.done = true;
         if (o.empty) continue;
-        const picture = { ...foe, pose: { ...foe.pose, eyes: 'closed' }, hit: null, shape: { ...foe.shape }, rot: 0, jump: 0, tint: () => '#994230' };
-        if (strike(foe) && o.here()) o.picture = picture;
+        if (strike(foe) && o.seen().here) {
+          o.picture = { ...foe, pose: { ...foe.pose, eyes: 'closed' }, hit: null, shape: { ...foe.shape }, rot: 0, jump: 0, tint: () => '#994230' };
+        }
       }
     };
     await animateUntil(END, g, k => {
