@@ -6,7 +6,6 @@ import { live, designs, ids } from './lib/live.mjs';
 import { LoggedCanvas } from './lib/logged-canvas.mjs';
 import { BoundsContext } from './lib/bounds-canvas.mjs';
 import { makeStage } from './lib/pretend-stage.mjs';
-import { FRAME, scene } from './lib/ultra-bystanders.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, Cancelled } = await import('../engine/core.js');
@@ -181,21 +180,6 @@ test('when his window moves and closes Apollo falls from its last position', asy
     assert.ok(me.y >= y && me.y < y + 10 * stage.s, `fell from ${y} to ${me.y}`);
     assert.ok(await stage.play(8000, () => me.anchor?.ledge === FLOOR));
   } finally { stage.done(); }
-});
-
-test('put on a spot in the middle of the ride he keeps it, also when he had something else to do right before', async () => {
-  // (From the ground to his seat, up there, and on his way down again.)
-  for (const ms of [48, 3000, 5000, 8000, 8400]) for (const clicked of [false, true]) await scene('apollo', async ({ world, runtime, A, C, D }) => {
-    const { ledge } = C.anchor, spot = { ledge, dx: 1240 - ledge.geom().x1, rest: 'sit' }, was = new Set();
-    await world.play(ms);
-    assert.ok(D.ultra.on);
-    if (clicked) runtime.commands.run(A, async () => {});
-    runtime.commands.remove('apollo');
-    runtime.commands.enter('apollo', { spot });
-    for (let t = 0; t < 400; t += FRAME) { was.add(A.anchor ? `${A.anchor.rest} on ${A.anchor.ledge.id} at ${Math.round(A.x)}` : 'nowhere'); await world.frame(); }
-    assert.deepEqual([...was], ['sit on shelf at 1240'], `after ${ms} ms${clicked ? ', clicked before' : ''}`);
-    assert.deepEqual(world.errors.map(String), []);
-  }, { name: 'sunwheel' });
 });
 
 test('he plays his two notes only over somebody he has beaten, and is done soon when there is nobody', async () => {

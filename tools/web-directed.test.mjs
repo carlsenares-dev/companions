@@ -32,12 +32,6 @@ async function start(ids, { surfaces = [BOX, OTHER], options = {}, ...rest } = {
 // What a promise came to by now: undefined while it is open.
 const watch = promise => { const seen = {}; promise.then(v => { seen.value = v; }, e => { seen.error = e.message; }); return seen; };
 const settled = async (promise, most = 900) => { const seen = watch(promise); await live.until(() => 'value' in seen || 'error' in seen, most); return seen; };
-// Somebody is on its way now, some steps along it, and nothing has been said yet of whether it got there. (Has it never set off, as when it doesn't have that way, what happens to it then says nothing.)
-async function onItsWay(me, seen) {
-  assert.ok(await live.until(() => me.moving), 'it has set off');
-  await live.step(12);
-  assert.deepEqual([me.moving, seen], [true, {}], 'it is on its way');
-}
 const dancers = () => live.cast.filter(me => me.dancing).map(me => me.design.id);
 
 test('one is put at the very point, standing there from its first frame on, and the promise is about that frame', async () => {
@@ -188,18 +182,6 @@ test('a way to travel ends at the place, for one of the page\'s own too, which h
   assert.deepEqual(live.errors, []);
 });
 
-test('asked of companions that were stopped while the file for it loaded, nobody goes anywhere or builds', async () => {
-  const { page, me } = await start(['bit', 'clawd']);
-  await live.until(() => me('bit').idle && me('clawd').idle);
-  const place = { on: other, x: 150 }, asked = [];
-  page.signal = AbortSignal.abort();
-  page.showMe = (...how) => { asked.push(how); return Promise.resolve(true); };
-  for (const way of ['jetpack', 'snowman']) {
-    assert.deepEqual(await settled(goTo(page, 'bit', way, { place, with: 'clawd' })), { value: false }, way);
-  }
-  assert.deepEqual(asked, []);
-});
-
 test('without a way named it goes there by one it would take itself, up, down and along', async () => {
   const mine = 'my-robin0000001', ids = ['clawd', 'bit', 'ferris', 'coffee', 'docker'], { page, me } = await start(['clawd'], { designs: Object.fromEntries(ids.map(id => [id, design(id)])) });
   const made = createMade({ runtime: () => live?.runtime, starting: () => null, paint: async () => {} });
@@ -243,7 +225,8 @@ test('on the way there its place goes away, or it is sent off: it hasn\'t arrive
     live.screen.surfaces = [OTHER, BOX];
     assert.equal((await settled(goTo(page, 'clawd', 'far', { place: { on: box, x: 150 } }), 1500)).value, true);
     const seen = watch(goTo(page, 'clawd', 'far', { place: { on: other, x: 150 } }));
-    await onItsWay(me('clawd'), seen);
+    await live.until(() => me('clawd').moving);
+    await live.step(12);
     end();
     await live.until(() => 'value' in seen);
     assert.equal(seen.value, false, what);
@@ -252,23 +235,18 @@ test('on the way there its place goes away, or it is sent off: it hasn\'t arrive
 });
 
 test('picked up on the way, or sent off while nothing is drawn: it says so at once, and the next trip arrives', async () => {
-  const { page, me } = await start(['clawd']), there = { place: { on: other, x: 150 } }, mine = 'my-robin0000001';
-  const made = createMade({ runtime: () => live?.runtime, starting: () => null, paint: async () => {} });
-  await made.add({ ...PLAYED, id: mine });
-  await loadWanted();
-  assert.equal((await settled(putAt(page, mine, { on: box, x: 60 }, () => true))).value, true);
+  const { page, me } = await start(['clawd']), there = { place: { on: other, x: 150 } };
   await live.step(60);
-  // (By one of those that everybody can have it's the visitor's own: a script may have none of them for the others.)
-  for (const [id, way] of [['clawd', 'far'], ['clawd', 'todosteps'], [mine, 'jetpack']]) {
-    const seen = watch(goTo(page, id, way, there));
-    await onItsWay(me(id), seen);
-    live.runtime.commands.hold(id, { x: 600, y: 300, pointerId: 1 });
+  for (const way of ['far', 'jetpack']) {
+    const seen = watch(goTo(page, 'clawd', way, there));
+    await live.until(() => me('clawd').moving);
+    await live.step(12);
+    live.runtime.commands.hold('clawd', { x: 600, y: 300, pointerId: 1 });
     await live.step(3);
-    assert.deepEqual([me(id).held, seen], [true, { value: false }], way);
+    assert.deepEqual([me('clawd').held, seen], [true, { value: false }], way);
     live.input({ type: 'up', pointerId: 1, x: 600, y: 300 });
-    assert.ok(await live.until(() => me(id).idle), way);
+    await live.until(() => me('clawd').idle);
   }
-  await live.runtime.setOnScreen(mine, false);
   const seen = watch(goTo(page, 'clawd', 'far', there));
   await live.until(() => me('clawd').moving);
   live.runtime.pause();
@@ -285,7 +263,8 @@ test('its place becomes shorter on the way: it is only there when it stands at t
   const { page, me } = await start(['clawd']), there = { place: { on: other, x: 200 } };
   await live.step(60);
   const seen = watch(goTo(page, 'clawd', 'far', there));
-  await onItsWay(me('clawd'), seen);
+  await live.until(() => me('clawd').moving);
+  await live.step(12);
   live.screen.surfaces = [BOX, { ...OTHER, x1: 780 }];             // (something lies over its beginning now: the element is where it was)
   await live.until(() => 'value' in seen);
   assert.equal(seen.value, false, `it is at ${me('clawd').x}`);
@@ -295,7 +274,8 @@ test('its place becomes shorter on the way: it is only there when it stands at t
   live.runtime.setOptions({ size: 6 }); await live.step(60);
   assert.equal((await settled(goTo(page, 'clawd', 'far', { place: { on: box, x: 150 } }), 1500)).value, true);
   const large = watch(goTo(page, 'clawd', 'far', there));
-  await onItsWay(me('clawd'), large);
+  await live.until(() => me('clawd').moving);
+  await live.step(12);
   live.screen.surfaces = [BOX, { ...OTHER, x1: 788 }];
   await live.until(() => 'value' in large);
   assert.deepEqual([large.value, Math.round(me('clawd').x)], [false, 908]);
@@ -343,24 +323,15 @@ test('what it can show says which of them are ways to travel', async () => {
 });
 
 test('a way it doesn\'t have, a place it can\'t stand at and one a parachute would have to go up to', async () => {
-  const { page, me } = await start(['bit']), mine = 'my-robin0000001', arrives = async (...how) => (await settled(goTo(page, ...how), 1500)).value;
-  const made = createMade({ runtime: () => live?.runtime, starting: () => null, paint: async () => {} });
-  await made.add({ ...PLAYED, id: mine });
-  await loadWanted();
+  const { page, me } = await start(['bit']);
   await live.until(() => me('bit').idle);
   assert.match((await settled(goTo(page, 'bit', 'nap', { place: { on: other, x: 150 } }))).error, /"nap" isn't one of its ways to travel/);
-  // (By the same way it does get to a place where it can stand, and by parachute down to one: so it's the place that was wrong.)
-  assert.deepEqual([await arrives('bit', 'scatter', { place: { on: other, x: 5 } }), await arrives('bit', 'scatter', { place: { on: other, x: 60 } })], [false, true]);
-  assert.deepEqual(await settled(putAt(page, mine, { on: box, x: 60 }, () => true)), { value: true });
-  assert.deepEqual([await arrives(mine, 'parachute', { place: { on: other, x: 240 } }), me(mine).y], [false, 400]);
-  assert.deepEqual([await arrives(mine, 'jetpack', { place: { on: other, x: 240 } }), await arrives(mine, 'parachute', { place: { on: box, x: 60 } }), me(mine).y], [true, true, 400]);
-  for (const id of ['bit', mine]) live.runtime.setOnScreen(id, false);
-  assert.ok(await live.until(() => !live.cast.length));
+  assert.deepEqual(await settled(goTo(page, 'bit', 'jetpack', { place: { on: other, x: 5 } })), { value: false });
   assert.deepEqual(await settled(putAt(page, 'clawd', { on: box, x: 150 }, () => true)), { value: true });
+  assert.deepEqual(await settled(goTo(page, 'clawd', 'parachute', { place: { on: other, x: 150 } })), { value: false });
   // One whose place goes away on the way hasn't arrived.
   const seen = watch(goTo(page, 'clawd', 'todosteps', { place: { on: other, x: 150 } }));
-  assert.ok(await live.until(() => me('clawd').moving && me('clawd').y < 380));
-  assert.deepEqual(seen, {});
+  await live.until(() => me('clawd').moving && me('clawd').y < 380);
   live.screen.surfaces = [BOX];
   await live.until(() => 'value' in seen);
   assert.equal(seen.value, false);

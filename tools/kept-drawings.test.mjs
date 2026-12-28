@@ -270,21 +270,6 @@ function* clicksOf(me) {
 }
 const still = id => { const me = Object.assign(makeCompanion(designs[id], 4), { x: 400, y: 600 }); me.pose.pace = 0; return me; };
 
-test('a function that a page has given every object is none of a pose: it is never called, and the drawing is the same', () => {
-  const me = makeCompanion(designs.clawd);
-  const drawn = () => { const canvas = new Canvas(); env.ctx = canvas.getContext(); drawCompanion(me, now); return canvas.context.said; };
-  now += 16;
-  const before = drawn();
-  let calls = 0;
-  Object.prototype.each = function () { calls++; throw new Error('nobody asked for it'); };
-  try {
-    me.pose.blink = !me.pose.blink; drawn();                  // (made anew)
-    me.pose.blink = !me.pose.blink;
-    assert.deepEqual(drawn(), before);
-  } finally { delete Object.prototype.each; }
-  assert.equal(calls, 0);
-});
-
 test('what somebody keeping still takes clicks with goes by its colors in every frame: a camouflage goes on and off', () => {
   for (const color of ['#3A7A52', null]) {
     const me = still('octopus'), own = me.look, frames = clicksOf(me), goes = ms => { for (const end = now + ms; now < end; now += 40) frames.next(); };

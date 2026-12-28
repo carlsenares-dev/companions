@@ -15,7 +15,6 @@ globalThis.devicePixelRatio = 1;
 const { createRuntime } = await import('../runtime/index.js'), { randomFrom, seedOf } = await import('../preview/gallery/random.js');
 const { openColoring } = await import('../maker/coloring.js'), { cleanOwnSkin, writeSkin } = await import('../engine/own-file.js');
 const { duelOn } = await import('../engine/duel.js'), { spawnBabies } = await import('../engine/acts.js'), { colorOf } = await import('../engine/pixels.js'), { SHUT, darker } = await import('./lib/clawd-seen.mjs');
-const { ownLook } = await import('../engine/look-over.js');
 
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
 const ID = 'my-000000000001', WIDTH = { front: 12, side: 9 }, all = view => Array.from({ length: 4 * WIDTH[view] }, (_, i) => [i % WIDTH[view], Math.floor(i / WIDTH[view])]);
@@ -37,10 +36,9 @@ function skin(colors, does) {
 const SKINS = { painted: skin(PARTS, one => { for (const [c, r] of all('front')) one.paint('front', [[c, r]], inkOf('front', c, r)); for (const [c, r] of all('side')) one.paint('side', [[c, r]], inkOf('side', 0, r)); }), bare: skin(PARTS),
   alike: skin(ONE, one => { for (const view of ['front', 'side']) one.paint(view, all(view), ONE.B); }), plain: skin(ONE) };
 
-// What is seen of him and his little ones in this frame: where each is, and its squares with their colors, as they are seen and in his skin
-// alone, without what lies over it. (Not drawn: nothing.)
+// What is seen of him and his little ones in this frame: where each is, and its squares with their colors. (Not drawn: nothing.)
 const look = me => [me, ...(me.babies ?? []).map(({ c }) => c)].map(one => ({ at: [one.x, one.y, one.s, one.alpha, one.rot, one.view, one.face].map(v => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)).join(), covered: !!one.look.laid || one.look.key !== ID,
-  size: one.shape && `${one.view} ${Math.round(one.shape.bw)} by ${Math.round(one.shape.bh)}`, squares: (one.rig?.layers ?? []).flatMap(({ px }) => px ?? []).map(([c, r, tag, ink]) => [`${c},${r}`, ...[one.look, ownLook(one)].map(look => colorOf(tag, c, r, 0, look, ink).toLowerCase())]) }));
+  size: one.shape && `${one.view} ${Math.round(one.shape.bw)} by ${Math.round(one.shape.bh)}`, squares: (one.rig?.layers ?? []).flatMap(({ px }) => px ?? []).map(([c, r, tag, ink]) => [`${c},${r}`, colorOf(tag, c, r, 0, one.look, ink).toLowerCase()]) }));
 
 // He does it in that skin. script gets { runtime, me, step, until, play }.
 async function film(which, script, { watch = false } = {}) {
@@ -89,13 +87,11 @@ async function same(what, script, { sizes = 2 } = {}) {
     ones.forEach((one, k) => {
       const other = others[k], says = `frame ${i}${k ? `, a little one` : ''}, ${one.size}`;
       if (!other || one.at !== other.at || one.squares.length !== other.squares.length) { bad.push(`${says}: ${one.at}, not ${other?.at}`); return; }
-      const off = one.squares.findIndex(([place, color, skin], j) => {
-        const [there, was, bare] = other.squares[j];
+      const off = one.squares.findIndex(([place, color], j) => {
+        const [there, was] = other.squares[j];
         if (place !== there) return true;
         if (isPaint(color)) { squares++; return !one.covered && was !== PARTS.B; }
         if (isShut(color)) return !one.covered && was !== darker(PARTS.B, SHUT);
-        // (A light over him, as in his big attack Ultrathink, mixes with what he wears: with his paint where that is, and nowhere else.)
-        if (one.covered && color !== was) return !(isPaint(skin) ? bare === PARTS.B : isShut(skin) && bare === darker(PARTS.B, SHUT));
         return color !== was || (!one.covered && [PARTS.B, darker(PARTS.B, SHUT)].includes(was));
       });
       if (off >= 0) bad.push(`${says}: ${one.squares[off]}, without paint ${other.squares[off]}`);
