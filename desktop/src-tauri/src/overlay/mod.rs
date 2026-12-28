@@ -1250,7 +1250,7 @@ impl Overlays {
     /// what they allow. Set at start, before the watcher, and whenever one of them changes. `rules` reads what is saved now. Two
     /// changes at once take turns at that: else the first one's rules could be put in place last, and stay.
     pub fn set_places(&self, rules: impl FnOnce() -> SpotRules) {
-        drop(self.turn.lock().unwrap_or_else(|e| e.into_inner()));
+        let _turn = self.turn.lock().unwrap_or_else(|e| e.into_inner());
         let rules = rules();
         let logged = json!({
             "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,

@@ -69,7 +69,7 @@ use super::programs;
 use super::spots::{
     backoff, choose, join_page, page_step, window_spots, Allowance, AppsControl, Cadence, Find, Measure, PageStep, Part, Scroll, SpotRules, READS,
 };
-use super::tab::Tab;
+use super::tab::{Tab, Why};
 use super::windows::DpiScope;
 use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
@@ -852,22 +852,23 @@ impl Looker {
             page.tab.retitled(now);
         }
         // The document of a page behind may go on answering as if it still showed.
-        if !rests && page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
-            page.tab.unsure(now);
+        if page.asked.is_some_and(|t| now.saturating_duration_since(t) >= UNASKED * self.control.pace().factor()) {
+            page.tab.unsure();
         }
         let (t0, mut calls) = (Instant::now(), 0);
-        let gone = page.tab.gone(self.control.pace().factor(), now, |was| {
+        let gone = page.tab.gone(self.control.pace().factor(), now, |was, why| {
             if rests {
-                return Ok(false); // nobody may ask now, and it may be another one
+                return Ok(why != Why::Title); // nobody may ask now, and with another title it may be another one
             }
             calls = 2;
             match self.pages.document(hwnd(id)) {
-                Ok(there) => Ok(there.is_some_and(|(_, is)| is == *was)),
+                Ok(Some((_, is))) => Ok(is == *was),
                 Err(e) if timed_out(&e) => Err(e),
-                Err(_) => Ok(false),
+                // (None for a moment, and nothing says that the page changed: it is read now and then, which tells whether it is gone.)
+                Ok(None) | Err(_) => Ok(why == Why::Now),
             }
         });
-        if calls > 0 {
+        if calls > 0 || rests {
             page.asked = Some(now);
         }
         let failed = gone.is_err();

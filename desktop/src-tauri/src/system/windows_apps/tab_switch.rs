@@ -62,8 +62,9 @@ struct Browser {
     element: IUIAutomationElement,
     /// Which of the pages is in front.
     front: Cell<usize>,
-    /// It doesn't answer in time.
+    /// It doesn't answer in time, or has no page for a moment.
     stuck: Cell<bool>,
+    none: Cell<bool>,
     /// How often it was asked for its page, and how often one was read.
     asked: Cell<usize>,
     reads: Cell<usize>,
@@ -100,7 +101,7 @@ impl Pages for Browser {
         if self.stuck.get() {
             return Err(Error::from_hresult(HRESULT(UIA_E_TIMEOUT as i32)));
         }
-        Ok(Some((self.element.clone(), ids(self.front.get())[0])))
+        Ok((!self.none.get()).then(|| (self.element.clone(), ids(self.front.get())[0])))
     }
 
     unsafe fn read(&self, _: &IUIAutomationElement, _: &Rect, _: &mut Sizes) -> Result<Option<Read>> {
@@ -130,7 +131,7 @@ fn browser() -> (Rc<Browser>, Looker, Snapshot) {
         let element = uia.automation.GetRootElement().expect("the desktop");
         (uia, element)
     };
-    let made = Rc::new(Browser { element, front: Cell::new(0), stuck: Cell::new(false), asked: Cell::new(0), reads: Cell::new(0) });
+    let made = Rc::new(Browser { element, front: Cell::new(0), stuck: Cell::new(false), none: Cell::new(false), asked: Cell::new(0), reads: Cell::new(0) });
     let mut looker = Looker::new(uia, AppParts { desktop: false, taskbar: false, ..AppParts::ALL }, AppsControl::default());
     looker.pages = Rc::clone(&made) as Rc<dyn Pages>;
     // (No process has this number.)
@@ -186,6 +187,28 @@ fn a_page_that_changes_without_another_title_is_noticed_after_a_while() {
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![], (3, 1)));
     later(&mut looker, Duration::from_secs(2));
     assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![300], (4, 2)));
+}
+
+#[test]
+fn without_another_title_a_page_keeps_its_places_while_nobody_can_say_what_the_window_shows() {
+    let (made, mut looker, snap) = browser();
+    let seen = |looker: &mut Looker, alone: bool| {
+        let seen = looker.seen.get_mut(&5).unwrap();
+        seen.rest_until = alone.then(|| Instant::now() + Duration::from_secs(60));
+        seen.page.as_mut().unwrap().asked = Some(Instant::now() - UNASKED);
+    };
+    // Its tree has no page for a moment.
+    made.none.set(true);
+    seen(&mut looker, false);
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)));
+    // After another title that counts.
+    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![], (3, 1)));
+    // While the window is left alone nobody is asked.
+    let (made, mut looker, snap) = browser();
+    assert_eq!((pass(&mut looker, &snap, true), made.calls()), (vec![400], (2, 1)));
+    seen(&mut looker, true);
+    std::thread::sleep(Duration::from_millis(850));
+    assert_eq!((pass(&mut looker, &snap, false), made.calls()), (vec![400], (2, 1)));
 }
 
 #[test]

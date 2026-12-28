@@ -191,14 +191,23 @@ end run
 
 // Mounts a disk image where nobody sees it, runs `what` with its folder, and takes it out again.
 function mounted(image, how, what, { run, wait }) {
+  const told = (plist) => JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist }));
   const plist = again(() => run('hdiutil', ['attach', '-mountrandom', '/Volumes', how, '-noverify', '-noautoopen', '-nobrowse', '-plist', image]), wait);
-  const entities = JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist }))['system-entities'];
+  const entities = told(plist)['system-entities'];
   const { 'mount-point': folder } = entities.find((entity) => entity['mount-point']) ?? {};
   if (!folder) throw new Error(`${basename(image)} could not be opened`);
+  // The whole disk: a try that came too early can have taken out its volume and nothing more, or all of it after all.
+  const [disk] = entities.map((entity) => entity['dev-entry']).filter(Boolean).sort((a, b) => a.length - b.length);
+  const isIn = () => told(run('hdiutil', ['info', '-plist'])).images.some((one) => one['system-entities'].some((entity) => entity['dev-entry'] === disk));
+  let tried = false;
   try {
     return what(folder);
   } finally {
-    again(() => run('hdiutil', ['detach', folder]), wait);
+    again(() => {
+      if (tried && !isIn()) return;
+      tried = true;
+      run('hdiutil', ['detach', disk]);
+    }, wait);
   }
 }
 

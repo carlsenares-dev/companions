@@ -406,7 +406,7 @@ pub const MAX_DESKTOP_ICONS: usize = 200;
 /// stays as a place by hand, and of those the first so many are kept. What nobody is sure of is
 /// counted as what it is otherwise, and one that is gone but for whoever is on it isn't counted
 /// (`Hold`). `bodies`: where companions are. Which lines are kept is another choice whenever there are more of them, as while a long
-/// text is read bit by bit, and that takes none from under anybody. Keeps the given order otherwise.
+/// text is read bit by bit: one that isn't any more stays for whoever is on it. Keeps the given order otherwise.
 pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<Spot> {
     let mut groups: HashMap<(On, u8), Vec<usize>> = HashMap::new();
     for (i, s) in spots.iter().enumerate() {
@@ -427,10 +427,13 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
         };
         if members.len() > cap {
             members = match kind {
-                // (Beside the ten and not in place of one of them, or the others would change with everybody who sits down.)
                 SpotKind::Line => {
-                    let mut lines = spread(&members, cap);
-                    lines.extend(members.iter().filter(|i| super::covered::sat_on(&spots[**i], bodies).next().is_some() && false));
+                    let lines = spread(&members, cap);
+                    for i in members.into_iter().filter(|i| !lines.contains(i)) {
+                        if bodies.iter().any(|b| is_near(&spots[i], b)) {
+                            spots[i].hold = Hold::Leaving;
+                        }
+                    }
                     lines
                 }
                 _ if on == On::Desktop => members[..cap].to_vec(),
@@ -465,6 +468,13 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
         }
     }
     spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
+}
+
+/// Whether somebody there may be on this line. While its window is dragged the line is a few pictures ahead of them, so that is more
+/// than touching it.
+fn is_near(line: &Spot, body: &Rect) -> bool {
+    let by = 2 * body.height();
+    body.left - by < line.x2 && body.right + by > line.x1 && body.top - by < line.y && body.bottom + by >= line.y
 }
 
 fn kind_key(kind: SpotKind) -> u8 {
@@ -2032,17 +2042,19 @@ mod tests {
         let lines = ids('l');
         assert_eq!(lines.len(), MAX_LINES);
         assert_eq!((lines[0].as_str(), lines[9].as_str()), ("l0", "l22"));
-        // Whoever sits at one that isn't among them keeps it, and the others are the same.
+        // One that isn't among them stays for whoever sits at it, also while its window is dragged away from under them, and nobody else
+        // goes there. The others are the same.
         let mut with = spots.clone();
         for (k, line) in with.iter_mut().filter(|s| s.kind == SpotKind::Line).enumerate() {
             line.y = 1000 + 100 * k as i32;
         }
         let at = with.iter().find(|s| s.id == "l1").unwrap();
-        let body = Rect::new(at.x1, at.y - 40, at.x1 + 40, at.y);
-        let kept = choose(with, &SpotRules::default(), &[body]);
-        let now: Vec<_> = kept.iter().filter(|s| s.kind == SpotKind::Line).map(|s| s.id.clone()).collect();
-        assert_eq!((now[1].as_str(), now.len()), ("l1", MAX_LINES + 1));
-        assert_eq!(now.into_iter().filter(|id| id != "l1").collect::<Vec<_>>(), lines);
+        for behind in [0, 40, -40] {
+            let body = Rect::new(at.x1, at.y - 40 - behind, at.x1 + 40, at.y - behind);
+            let kept: Vec<_> = choose(with.clone(), &SpotRules::default(), &[body]).into_iter().filter(|s| s.kind == SpotKind::Line).collect();
+            assert!(kept.iter().any(|s| s.id == "l1" && s.hold == Hold::Leaving && !s.free()), "{behind} behind");
+            assert_eq!(kept.into_iter().filter(Spot::free).map(|s| s.id).collect::<Vec<_>>(), lines);
+        }
         // The desktop's icons: all of them, up to two hundred.
         let icons = ids('i');
         assert_eq!((icons.len(), icons[0].as_str(), icons[199].as_str()), (MAX_DESKTOP_ICONS, "i0", "i199"));
