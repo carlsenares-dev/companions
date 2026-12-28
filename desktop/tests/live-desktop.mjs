@@ -29,7 +29,7 @@ const IN_SNOW = { bit: 300, robot: 800 }, R = 12;
 // A skin's file, and what comes of it.
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 // One made in the editor, by what it does now and then: that is part of its looks.
-const THIRD = 'my-000000000003', SECOND = 'my-000000000002', DRAWING = 'the second one, unfinished', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
+const THIRD = 'my-000000000003', SECOND = 'my-000000000002', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
 
 export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 0, versions = {} } = {}) {
   let version = {};                                               // (of the app that runs)
@@ -807,10 +807,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
         if (what === 'start') shown.idle = BY_ITSELF;
-        if (what === 'move') {
-          Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
-          if (!is('a drawing is not kept while it is unfinished')) at(800, () => disk.drafts.set(DRAWING, JSON.stringify({ name: null, source: { id: SECOND, idle: shown.idle } })));
-        }
+        if (what === 'move') Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
         if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
         // A skin somebody colors, with what is colored of it and not kept yet.
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
@@ -826,7 +823,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
-          if (!is('a used drawing stays among the unfinished ones')) at(40, () => disk.drafts.delete(DRAWING));
           at(80, () => { Object.assign(shown, { view: 'one', id: SECOND, row: null }); comes(SECOND, is('the screen has the old one') && picked(BY_ITSELF)); });
         }
         // (A small menu under it: off, and how often it snows.)

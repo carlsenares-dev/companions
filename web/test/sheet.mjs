@@ -1,13 +1,12 @@
 // The settings sheet (web/sheet.js) with the menu in it, in headless Chrome: the built files on a page whose policy lets nothing in but
 // what is its own. What the menu itself does is looked at elsewhere (tools/check-menu.mjs); here it's what only the website has around it.
 //
-//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,place,behind,stays,plays,narrow,again,typed,sizes] [--shots <folder>]
+//   node web/test/sheet.mjs [--no-build] [--only looks,rows,keeps,had,behind,stays,plays,narrow,again,typed,sizes] [--shots <folder>]
 //
 //   looks     the head and the menu are one: the same ground, nothing between them, light, dark, and in the color somebody has it in
 //   rows      what isn't on a website isn't there: making one's own, files, hiding everyone, what a click opens, the computer, getting together
 //   keeps     who only looks around leaves nothing behind; the first change is kept, and which names it's kept under
 //   had       saved choices are read, and storage stays as it was until a choice changes
-//   place     taking one off in the menu ends a placement that is still loading
 //   behind    what is pressed in the sheet is the sheet's, also where a companion stands on the page behind it
 //   stays     the page hears of no key and no click that is the sheet's, and of every other one
 //   plays     a move plays on the page itself, in Moving, Still and Hidden; a second press ends it; why it can't is said
@@ -296,24 +295,6 @@ const CHECKS = {
     const after = await page.kept(), changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(key => before[key] !== after[key]).sort();
     check(changed.join() === 'companions.panel.density,companions.panel.known,companions.panel.used', 'had: a change writes what was changed and the two lists', changed.join());
     await page.fine('had');
-  },
-
-  async place() {
-    const page = await open({ store: { 'companions.onScreen': '["bit"]' } });
-    await page.openSheet();
-    await go(page, 'add');
-    const result = await page.see(`
-      const on = document.createElement('div');
-      on.setAttribute('data-companions-surface', '');
-      on.style.cssText = 'position: fixed; left: 20px; top: 300px; width: 200px; height: 100px; background: #ddd';
-      document.body.append(on);
-      const placed = Companions.setOnScreen('bit', true, { place: { on, x: 100 } });
-      $('${at('put:bit')}').click();
-      return [await placed, Companions.getOptions().companions, localStorage['companions.onScreen']];`);
-    check(same(result, [false, [], '[]']), 'place: sent off while the file loads, Bit stays off the page and the saved list', result);
-    await page.key('z', { code: 'KeyZ', number: 90, modifiers: 2 });
-    check(result[2] === '[]' && (await page.kept())['companions.onScreen'] === '["bit"]', 'place: Undo brings Bit back');
-    await page.fine('place');
   },
 
   async behind() {

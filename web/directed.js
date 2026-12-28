@@ -54,7 +54,7 @@ export async function putAt(page, id, place, newest, order = {}) {
   const me = runtime.inspect.all[id];
   if (!me || !newest() || cast.includes(me)) return false;
   const entered = spotAt(page, me, there);
-  if (!entered || !runtime.commands.enter(id, { spot: entered }) || !newest()) return false;
+  if (!entered || !runtime.commands.enter(id, { spot: entered })) return false;
   // A paused page may change completely before the next frame. Withdraw the entry before it
   // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
   return new Promise((resolve, reject) => {
@@ -75,7 +75,9 @@ export async function putAt(page, id, place, newest, order = {}) {
       } catch (e) { done(false, e); }
     }
     order.cancel = () => done(false);
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
+    // (Sent off before that, in Hidden or a pause: whoever has it come back since wants it wherever it is then.)
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel),
+      runtime.on('change', c => { if ((c.type === 'onScreen' || c.type === 'visit') && c.id === id && !c.on) done(false); })];
   });
 }
 
@@ -88,18 +90,12 @@ const isAt = (page, me, { el, x }) => page.world.startIds(el).includes(me.anchor
 // arrived; false as soon as it won't: its place is gone, it was picked up or sent off, or something newer was asked of it.
 // `was`: whether it was on the page when this was asked for, before anything loaded (one sent off since stays away).
 export async function goTo(page, id, way, request, was = false) {
-  const { signal, runtime } = page;
-  if (signal?.aborted) return false;
-  if (way === 'snowman') {
-    const job = page.builds.begin('build', request.tell);
-    if (!job) return false;
-    try { return await build(page, job, request, id); }
-    finally { if (!job.scene) job.end(); }
-  }
-  const { place, ...options } = request, there = wanted(place);
+  const signal = way === 'snowman' ? page.builds.signal : page.signal;
+  const { place, ...options } = request, { runtime } = page, there = wanted(place);
+  if (way === 'snowman') return twoBuild(page, signal, id, there, options);
   if (!await waitForFile(runtime.ready([id]).then(() => true), signal)) return false;
   const me = runtime.inspect.all[id];
-  if (signal?.aborted || !me || (was && !cast.includes(me))) return false;
+  if (!me || (was && !cast.includes(me))) return false;
   const isAny = way === 'far';
   if (!isAny && !Object.hasOwn(WAYS, way) && !ownTravel(me.design).includes(way)) throw new Error(`"${way}" isn't one of its ways to travel: only those go to a place.`);
   let arrived = false, isOver = false;
@@ -124,82 +120,29 @@ export async function goTo(page, id, way, request, was = false) {
 // Two who are here build one at that very point, with the engine's own way of doing it and a little snow that comes for it (engine/weather/scene.js, a file of its own: only a page
 // that asks loads it). True once it stands there, whole; false when it doesn't come to that, or the file can't be had: nobody is taken away from the visitor's hand, a nap or a duel for it.
 const loadScene = signal => waitForFile(import('../engine/weather/scene.js').catch(() => null), signal), SIZES = ['big', 'small', 'tiny'];
-export const bringSnowman = async page => !!await loadScene(page.signal);
-
-export async function build(page, job, { place, with: friend, size = null, heap, after = null, foot }, id) {
-  const there = wanted(place), mark = foot && wanted(foot, 'foot');
+async function twoBuild(page, signal, id, place, { with: friend, size = null, heap, after = null, foot }) {
   if (size !== null && !SIZES.includes(size)) throw new Error(`size is one of ${SIZES.join(', ')}.`);
   if (after !== null && !(Number.isFinite(after) && after >= 0)) throw new Error('after is a number of milliseconds, 0 or more.');
-  const { runtime, builds } = page, { signal, tell } = job;
-  const live = () => !signal.aborted && page.motion !== 'hidden';
-  if (!live()) return false;
-  const part = await loadScene(signal), old = builds.placed?.scene;
-  if (!part || !live()) return false;
-  // A hill alone can go straight away when the page already paints another over it.
-  if (old?.leaving) {
-    if (heap?.lies && !old.now().men.length) old.ends();
-    else await waitForFile(old.gone, signal, 0);
-  }
-  if (!live()) return false;
-  const moves = page.motion === 'moving';
-  const scene = begins(page, part, [id, friend], there, mark, { size, heap, after });
-  if (!scene) return false;
-  if (!live()) { scene.ends(); return false; }
-  job.scene = scene;
-  job.remove = async () => {
-    if (job.drawn && page.motion === 'moving') scene.takeAway(); else scene.ends();
-    if (!scene.isOnStage()) {
-      release();
-      runtime.commands.redraw();                // the last picture can stay up through a pause
+  const mark = foot && wanted(foot, 'foot'), { runtime, builds } = page, isHidden = () => page.motion === 'hidden';
+  // (They can be stopped, and others started, while something is waited for. And in Hidden no frame comes in which it could go on or sink: what isn't done, or goes already, is over at once.
+  // So it is in Still, where nobody goes anywhere, unless it began there: `moves`.)
+  let isDone = false, scene = null, moves = false;
+  const isOver = () => isHidden() || (moves && page.motion === 'still');
+  const offs = [runtime.on('destroy', () => { builds.stop(); scene?.ends(); }), page.on('change', () => { if (isOver() && (!isDone || scene.leaving)) scene?.ends(); })];
+  const over = () => { if (builds.scene === scene) builds.scene = null; for (const off of offs) off(); };
+  try {
+    const part = await loadScene(signal), old = builds.scene, goesOn = () => part && !signal.aborted && !isHidden();
+    // (One that goes already is waited for. Is it only snow, and the next hill lies there from the start, it goes at once: nobody sees that.)
+    if (goesOn() && old?.leaving) {
+      if (heap?.lies && !old.now().men.length) old.ends();
+      else await waitForFile(old.gone, signal, 0);            // sinking waits for resume
     }
-    await scene.gone;
-    return true;
-  };
-  builds.placed = job;
-
-  // The scene can finish inside a draw which the runtime has to discard.
-  // Wait for both its own answer and a successful drawing of this very man.
-  let finished = false, seen = false, stands = false, resolve;
-  const answer = new Promise(done => { resolve = done; });
-  function confirm() {
-    if (!stands && seen && finished && live() && !scene.leaving && scene.isOnStage()) {
-      stands = job.drawn = true;
-      resolve(true);
-      tell?.('stands');
-    }
-  }
-  const offs = [
-    runtime.on('destroy', () => { builds.stop(); scene.ends(); }),
-    page.on('change', () => {
-      if ((page.motion === 'hidden' || (moves && page.motion === 'still')) && (!stands || scene.leaving)) scene.ends();
-    }),
-    runtime.on('drawn', () => {
-      if (!scene.isOnStage() || scene.leaving) return;
-      const { heap, men } = scene.now();
-      if (stands && !men.some(man => !man.headless)) return scene.ends();
-      if (!live()) return;
-      if (!job.drawn && heap.strip?.bare === false) { job.drawn = true; tell?.('hill'); }
-      seen = men.some(man => !man.site && !man.headless);
-      confirm();
-    }),
-  ];
-  signal.onabort = () => resolve(false);
-  scene.built.then(is => {
-    if (!is) { job.end(); resolve(false); }
-    else { finished = true; confirm(); }
-  });
-  function release() {
-    if (builds.placed === job) builds.placed = null;
-    job.end();
-  }
-  scene.gone.then(() => {
-    signal.onabort = null;
-    release();
-    for (const off of offs) off();
-    resolve(false);
-    if (stands) tell?.('lost');
-  });
-  return answer;
+    if (goesOn()) { moves = page.motion === 'moving'; scene = begins(page, part, [id, friend], place, mark, { size, heap, after }); }
+    if (scene && signal.aborted) scene.ends();
+    else if (scene) builds.scene = scene;
+  } finally { if (scene) scene.gone.then(over); else over(); }
+  scene?.built.then(is => { isDone = is; });
+  return scene?.built ?? false;
 }
 function begins(page, part, ids, { el, x }, mark, options) {
   const who = ids.map(one => cast.find(me => me.design.id === one));
@@ -218,9 +161,13 @@ function begins(page, part, ids, { el, x }, mark, options) {
 const boxOf = el => Element.prototype.getBoundingClientRect.call(el);
 const isShown = el => el.isConnected && (el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true);
 const canCome = me => me?.alpha > 0 && !me.held && !me.sleeping && !me.atHome && !me.riding && !me.evil && !duelOn()?.fighters.includes(me);
-// Remove only the scene captured at the time of the request.
-export async function snowman(page) {
-  return page.builds.stop('build')?.remove() ?? true;
+// The one that stands there, or is being built, goes: true once there is none. With none there it brings what the next one needs. (One that belongs to others, started since, isn't this page's to take away.)
+export async function snowman(page, one = page.builds.stop()) {
+  if (!one) return !!await loadScene(page.signal);
+  if (page.motion === 'moving') one.takeAway(); else one.ends();
+  if (!one.isOnStage()) page.runtime.commands.redraw();   // the last picture can stay up through a pause
+  await one.gone;
+  return true;
 }
 
 // ---------- a party ----------

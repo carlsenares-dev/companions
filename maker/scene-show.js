@@ -51,7 +51,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   let wanted = null;                                           // what the menu wants to see: { scene, cast: [{ id, settings }], front, size, hidden }
   let up = null, now = null;                                   // which of those was put up last, and what is there: the same, and beam
   let turn = 0;                                                // counts whatever ends a move
-  let resting = false, needsFit = false, calm = false, playing = false, gone = false;
+  let resting = false, calm = false, playing = false, gone = false;
   let round = 0;                                               // whose turn it is in a line
   let shade = '#A9B4C2';
   const slots = new Map();                                     // id -> where it belongs: { at: 0..1 along the floor or its shelf, row: 0 (the floor), 1, … }
@@ -487,14 +487,11 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   // With less motion set in the system what their drawings do by themselves is held, until a move is asked for.
   function hold() { const on = calm && !playing; holdIdle(on); holdSkins(on); }
 
-  const scene = {
+  return {
     design, show, wear, play, halt,
     // The picture has another size. (While a move plays nobody is put back in place: that would end it.)
     refit() {
       if (!runtime || !now?.cast.length) return;
-      const { width, height } = view();
-      if (resting || !width || !height) { needsFit = true; return; }
-      needsFit = false;
       fit();
       if (!playing && ['close', 'line'].includes(now.scene)) for (const me of cast()) settleDown(me);
     },
@@ -508,12 +505,11 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
       if (resting) {
         stopLoadingFriends();
         if (!playing) cast().forEach(plain);
-      } else if (needsFit) scene.refit();
+      }
       run();
     },
     reducedMotion(on) { calm = !!on; hold(); },
     runtime: () => runtime,                                    // (for tests)
     async destroy() { gone = true; turn++; stopLoadingFriends(); await runtime?.destroy(); },
   };
-  return scene;
 }

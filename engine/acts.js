@@ -503,12 +503,12 @@ export function attackOf(me) {
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
-// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+// say ("pest", or "near" and "far"), and never the same twice running where there are two that go for a pest.
 const FAR = 20;                  // far: more than so many of its pixels away
 export const oneOf = moves => async (g, mite) => {
-  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, weigh = m => m.pest ?? (far ? m.far : m.near) ?? 1;
   standHere(me);                 // (up off an edge it sat on)
-  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  const m = weighted(moves.filter(m => m.id !== me.lastMove), weigh) ?? weighted(moves, weigh) ?? pick(moves);
   me.lastMove = m.id;
   await m.move.attack(g, mite);
 };

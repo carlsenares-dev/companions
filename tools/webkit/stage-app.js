@@ -1,9 +1,6 @@
 // Put before everything else in the preview's frame by tools/check-stage.mjs: the functions the desktop app
 // puts into its pages, defined the way it defines them (Tauri 2.12), and a look at what the frame does.
 window.seen = { reached: [], blocked: [], frames: 0 };
-const intervals = window.seen.intervals = new Set(), every = window.setInterval, stopEvery = window.clearInterval;
-window.setInterval = (...args) => { const id = every(...args); intervals.add(id); return id; };
-window.clearInterval = id => { intervals.delete(id); stopEvery(id); };
 window.__TAURI__ = { core: { invoke: () => seen.reached.push('__TAURI__') } };
 Object.defineProperty(window, 'isTauri', { value: true });
 Object.defineProperty(window, 'ipc', { value: Object.freeze({ postMessage: () => seen.reached.push('ipc') }) });

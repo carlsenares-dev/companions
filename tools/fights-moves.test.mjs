@@ -58,7 +58,9 @@ test('the time every attack takes is known, so that it can be answered', async (
 test('nobody waits long for the first blow of an attack, and none goes on long after it', () => {
   const list = Object.entries(TIMES);
   assert.deepEqual(list.filter(([, [first]]) => first > 2900).map(([name, [first]]) => `${name}: ${first} ms`), []);
-  assert.deepEqual(list.filter(([, [first, all]]) => all - first > 2800).map(([name, [first, all]]) => `${name}: ${all - first} ms after it`), []);
+  // (The box: cushion by cushion round the other one, and then it sits down on it. The mace: up to three landings, and the other one can answer each.)
+  const longer = { 'playerfight.box': 4300, 'playerfight.mace': 3900 };
+  assert.deepEqual(list.filter(([name, [first, all]]) => all - first > (longer[name] ?? 2800)).map(([name, [first, all]]) => `${name}: ${all - first} ms after it`), []);
 });
 
 // An attack of this one on Clawd, by itself: `each` hears of it every frame. (x: where Clawd stands; this one stands at 700.)

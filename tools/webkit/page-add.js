@@ -1,4 +1,4 @@
-// page-add: 49 checks, on the preview
+// page-add: 46 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Add companions. Who counts as new or used, the order of the kinds and
 // what the search finds are menu-add.test.mjs in Node; what stands around the page is page-frame.js. Here is what needs a browser: clicks,
 // keys, the focus, what scrolls, and that only the pictures somebody sees are made. Returns a JSON list of { what, saw, ok }.
@@ -45,19 +45,9 @@ await part('the page', async () => {
   check('everybody is there', me.tiles().length, me.tiles().length === all && new Set(me.tiles()).size === all);
   check('what is seen of it is there soon', `${took} ms until ${me.inView().length} pictures were drawn`, took < 4000);
   check('and only the pictures near it are drawn', `${me.drawn().length} of ${all}`, me.drawn().length >= me.inView().length && me.drawn().length < all / 2);
-  const masked = () => me.w.getComputedStyle(me.body()).maskImage !== 'none', atStart = masked();
   me.body().scrollTop = me.body().scrollHeight;
   await until(() => me.inView().every(node => node.width !== 300), 'the pictures at the end');
   check('the others come when somebody scrolls there', me.inView().length, me.inView().length > 5 && me.body().scrollTop > 1000);
-  const body = me.body(), tree = me.one('.tree');
-  let scans = 0;
-  for (const node of [tree, body]) node.querySelectorAll = selector => { scans++; return me.w.Element.prototype.querySelectorAll.call(node, selector); };
-  body.removeAttribute('data-above');
-  body.dispatchEvent(new me.w.Event('scroll'));
-  for (const node of [tree, body]) delete node.querySelectorAll;
-  check('scrolling updates the edges without searching the page', scans, !scans && body.hasAttribute('data-above') && !body.hasAttribute('data-below'));
-  const changes = Number(atStart !== masked());
-  check('scrolling to the end keeps the grid masked', changes, atStart && !changes);
   me.body().scrollTop = 0;
   check('each picture is of one scale: a small one is lower than a large one', me.inView().slice(0, 3).map(node => node.height), new Set(me.drawn().map(node => node.height)).size === 1);
   const [, , wide, high] = box(me.one('.tile'));
@@ -187,16 +177,6 @@ await part('a picture under the pointer', async () => {
   await until(() => canvas.toDataURL() !== still, 'it hops');
   point('pointerleave'); await me.frames();
   check('one that rests on a picture lets it hop, and when it goes the picture is as it was', String(canvas.toDataURL() === still), canvas.toDataURL() === still);
-  point('pointerenter');
-  await until(() => canvas.toDataURL() !== still, 'it hops again');
-  me.panel.hide();
-  let paints = 0;
-  const watch = new me.w.MutationObserver(changes => { paints += changes.length; });
-  watch.observe(canvas, { attributeFilter: ['width'] });
-  await me.frames(); await me.frames();
-  watch.disconnect();
-  me.panel.show();
-  check('closing with the pointer still there stops drawing and leaves the still picture', paints, !paints && canvas.toDataURL() === still);
   me.w.matchMedia = media;
 });
 

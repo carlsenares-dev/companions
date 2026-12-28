@@ -40,22 +40,17 @@ export function withCompanion({ host, made, ask, live }) {
   }
 
   async function remove(id, files, finish) {
-    const marked = [];
     let answer;
     try {
       for (const file of files) {
-        const one = { file, rev: (await mark(file, true)).rev };
-        marked.push(one);
-        one.gone = await ask(drafts.remove(file.id, one.rev, false, true));
+        const marked = await mark(file, true);
+        await ask(drafts.remove(file.id, marked.rev, false, true));
       }
       answer = await finish();
     } catch (error) { answer = error?.noRoom ? { ...refuse('not-deleted'), noRoom: true } : refuse(error?.code, 'not-deleted'); }
-    // We know exactly what went this time, even when Recently deleted can't list it all.
-    if (answer.refused && made.isMade(id)) {
-      for (const { file, rev, gone } of marked) try {
-        const on = gone ? (await ask(drafts.restore(file.id, gone.rev, gone.which, id))).rev : rev;
-        await mark({ ...file, rev: on }, false);
-      } catch { answer.draft = refuse('not-restored').refused; }
+    if (answer.refused) {
+      const draft = await recover(id);
+      if (draft) return { ...answer, draft };
     }
     return answer;
   }
