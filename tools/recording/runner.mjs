@@ -16,7 +16,7 @@ const spec = scenes[scene], maximum = Number(seconds) * fps;
 const canvas = new Canvas(), moves = [], random = [], stored = [], sounds = [], inputLog = [], errors = [];
 const sight = observers(canvas, moves);
 const records = watchRecords(root);
-installLoader(root, path && { path, file });
+installLoader(root, path && { path, file }, process.env.RECORD_WEB_RECORDS === '1');
 const app = path => import(new URL(path, root).href);
 const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 

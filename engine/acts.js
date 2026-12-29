@@ -4,8 +4,8 @@
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { admit, during, cleans } from './records.js';
-import { modeOf } from './modes.js';
-import { losesRoll } from './mode-rules.js';
+import { modeOf, modesAvailable } from './modes.js';
+import { losesRoll, quietOne } from './mode-rules.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
 import { arrive, baseOf, roomIn, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
@@ -766,7 +766,7 @@ const sleepAfter = () => (hooks.weather?.falling() ? SLEEP_AFTER_IN_SNOW : SLEEP
 async function dwell(ms, g, state) {
   const me = g.me, start = clockNow();
   while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !me.aside && !restless(me) && !(state.idleFor() >= sleepAfter() && can(me, 'nap'))) {
-    const r = Math.random(), a = me.anchor, level = activityOf(me), old = !modeOf(me);
+    const r = Math.random(), a = me.anchor, level = activityOf(me), old = !modesAvailable || !modeOf(me);
     if (r < 0.25) await during(g, 'look', lookAround);
     else if ((r < 0.36 && a?.rest === 'sit' && a.ledge.kind !== 'text' && can(me, 'lounge')) || ((old || r >= 0.36) && r < 0.46 && a?.rest === 'lounge')) {
       during(g, 'lounge', () => { a.rest = a.rest === 'sit' ? 'lounge' : 'sit'; applyRest(me, a); });
@@ -794,20 +794,16 @@ async function dwell(ms, g, state) {
 // One of its own things to do (an ability, like a capybara grazing), if it has any: first one that has something to
 // finish (`due(me)`: the armor a player skin has worn long enough), else any of them.
 const ownWays = me => ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
-const quietOne = (me, ways) => {
-  const choices = ways.map(id => admit(me, { id, turn: true })).filter(d => d?.size === 'small');
-  return choices.length ? pick(choices) : admit(me, 'look');
-};
 async function somethingOfItsOwn(g, small = false) {
   const { me } = g, ways = ownWays(me);
   let decision;
-  if (small || modeOf(me) === 'ambient') decision = quietOne(me, ways);
+  if (modesAvailable && (small || modeOf(me) === 'ambient')) decision = quietOne(me, ways, admit);
   else {
     if (!ways.length) return;
     const id = ways.find(id => ability(id).due?.(me)) ?? pick(ways);
     decision = admit(me, { id, turn: true });
     if (!decision) return;
-    if (losesRoll(decision)) decision = quietOne(me, ways);
+    if (modesAvailable && losesRoll(decision)) decision = quietOne(me, ways, admit);
   }
   const { id } = decision.what;
   if (id === 'look') return during(g, decision, lookAround);
@@ -857,7 +853,7 @@ export async function aliveLoop(g, state) {
     const decision = admit(me, { id: name ?? id, turn: ['weather', 'babies', 'pests'].includes(id) }, others);
     if (!decision) { after = 1; continue; }
     draw.noSite?.();
-    if (losesRoll(decision, paired)) { await somethingOfItsOwn(g, true); after = 1; continue; }
+    if (modesAvailable && losesRoll(decision, paired)) { await somethingOfItsOwn(g, true); after = 1; continue; }
     me.idle = false;
     if ((act === aBug || act === aGlitch) && !pestsReady()) { due ??= act; after = 1; continue; }
     if (waited) due = null;

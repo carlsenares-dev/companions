@@ -1,13 +1,11 @@
 // A run can live through many actions. Derived tokens use the same companion and generation.
 import { clockNow } from './clock.js';
-import { louder, screenMode, unpaced } from './modes.js';
-import { modeRefusal, sizeWith, takesTurn } from './mode-rules.js';
+import { screenMode } from './modes.js';
+import { louder, modeRefusal, sizeWith, takesTurn } from './mode-rules.js';
+import { number } from './record-settling.js';
+export { cleans, settling } from './record-settling.js';
 
-// Cleanup is safe until the replacement has actually begun settling.
-const settled = new WeakMap();
-export function settling(g) { settled.set(g.me, g.n); }
-const number = g => g.began ?? g.n;
-export const cleans = g => !(settled.get(g.me) > number(g));
+const unpaced = new Set(['nap', 'bed', 'down', 'shuffle', 'near', 'far', 'travel', 'leave']);
 
 const active = new WeakMap(), makers = new WeakMap();
 export function puppetOf(me, g) { makers.set(me, g); }
