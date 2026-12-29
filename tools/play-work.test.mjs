@@ -323,7 +323,7 @@ test('white is white all the while, also where the companion has it only in its 
   work.choose(WHITE); duck.press([1, 0]); assert.deepEqual([work.colorAt([1, 0]), sleeping(duck, [1, 0]), letter([1, 0]) === its()], [WHITE, WHITE, false]);
   assert.notEqual(sleeping(duck, eye), WHITE, 'its eye shuts');
   // Filled, and with both halves at once.
-  work.tool('fill'); duck.press([11, 0]); assert.equal(sleeping(duck, [11, 0]), WHITE); work.undo(); work.tool('pencil'); work.mirror(); duck.press([0, 1]); assert.deepEqual([[0, 1], [work.size()[0] - 1, 1]].map(at => sleeping(duck, at)), [WHITE, WHITE]); work.mirror();
+  work.tool('fill'); duck.press([11, 0]); assert.equal(sleeping(duck, [11, 0]), WHITE); work.undo(); work.tool('pencil'); work.mirror(); duck.press([0, 1]); assert.deepEqual([[0, 1], [11, 1]].map(at => sleeping(duck, at)), [WHITE, WHITE]); work.mirror();
   // Picked up from the eye it's that eye's, until another color is chosen or mixed, or the pick is taken back.
   const next = (does, at) => { does(); work.tool('pencil'); duck.press(at); return letter(at) === its(); }, pick = () => work.pick(eye);
   assert.equal(next(pick, [2, 0]), true); assert.notEqual(sleeping(duck, [2, 0]), WHITE);
@@ -332,7 +332,7 @@ test('white is white all the while, also where the companion has it only in its 
   assert.equal(next(() => { work.choose(WHITE); work.tool('picker'); work.down(spot(eye)); work.takeBack(); }, [9, 0]), false);
   // A square that is white already stays what it was, and the eye moved as a piece is still the eye.
   assert.equal(next(() => work.choose(WHITE), eye), true); assert.equal(duck.sound(), null);
-  work.tool('select'); duck.press([0, 0], [work.size()[0] - 1, eye[1] + 1]); work.copy(); const was = duck.rows()[eye[1]]; work.show(1); work.paste(); work.end(); assert.equal(duck.rows()[eye[1]], was);
+  work.tool('select'); duck.press([0, 0], [11, 5]); work.copy(); const was = duck.rows()[eye[1]]; work.show(1); work.paste(); work.end(); assert.equal(duck.rows()[eye[1]], was);
 });
 
 test('the white that was picked up from an eye is a white like any other once nothing is left of that eye', () => {
@@ -395,71 +395,13 @@ test('a piece that needed room, put down and taken back with Undo: the grid has 
 });
 
 // ---------- the moments ----------
-test('the editor opens both fight templates on their chosen hit and keeps that picture through edits', () => {
-  for (const [way, expected] of [['bump', 2], ['hop', 5]]) {
-    const { work, out } = open('bit', { as: 'fight' });
-    work.look('side');
-    assert.ok(work.ways().some(({ id }) => id === way));
-    work.begin(way);
-    assert.equal(out().play.hit, expected);
-    work.add();
-    assert.equal(out().play.hit, expected + 1);
-    work.hit(1);
-    work.shift(1, 0);
-    work.moment('attack');
-    assert.equal(out().play.hit, 0);
-  }
-});
-
-for (const as of ['fight', 'attack']) test(`${as}: the hit follows its picture, even when it was the last one in the file`, () => {
-  const { work, out } = open('bit', { as });
-  work.begin('still');
-  assert.equal(out().play.hit, 0);
-  work.add(); work.add();
-  assert.equal(work.row().hit, 2);
-  work.show(1); work.hit();
-  assert.equal(out().play.hit, 1);
-  work.shift(1, 2);
-  assert.equal(out().play.hit, 2);
-  const next = open('bit', out()).work;
-  next.add(2);
-  assert.equal(next.row().hit, 2);
-  next.remove(2);
-  assert.equal(next.result().out.play.hit, 2);
-  next.remove(2);
-  assert.equal(next.row().hit, 1);
-  next.undo(); next.moment('dance');
-  assert.ok(!('hit' in next.result().out.play));
-  next.moment(as); next.hit(-1); next.hit(3);
-  assert.equal(next.result().out.play.hit, 2);
-  next.time(750);
-  assert.equal(next.result().late, false);
-  next.time(751, 0);
-  assert.equal(next.result().late, as === 'fight');           // (a bug doesn't get out of the way)
-  next.hit(1);
-  assert.equal(next.result().late, false);
-});
-
-test('a fight counts the way back and is absent on a companion that never duels', () => {
-  const { work } = open('made', { as: 'fight' });
-  work.begin('still'); work.add(); work.add(); work.hit(0);
-  work.time(1000); work.thereAndBack(true);
-  assert.equal(work.clock().round, 4000);
-  work.time(1001, 1);
-  assert.ok(work.clock().round <= 4000 && work.result().less.includes('ms'));
-  const bit = load('bit'), quiet = open({ design: { ...bit, moves: { ...bit.moves, no: ['fight.duel'] } } }, { as: 'fight' }).work;
-  assert.ok(!quiet.moments().some(one => one.as === 'fight'));
-  quiet.begin('still'); quiet.moment('fight');
-  assert.notEqual(quiet.result().out.play.as, 'fight');
-});
-
 const usual = { bit: 'side', medusa: 'side', snail: 'side' };
 test('what is offered, and from where: walking from the side, flying as its first way does', () => {
   const at = (name, as) => { const { work } = open(name); work.moment(as); return [work.state().view, work.views()]; };
-  assert.deepEqual(open('bit').work.moments(), ['idle', 'dance', 'walk', 'hop', 'travel', 'pointer', 'sleep', 'fight', 'attack', 'win', 'lose'].map(as => ({ as, why: null })));
-  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'dance', 'fly', 'pointer', 'sleep', 'fight', 'attack', 'win', 'lose']);
+  assert.deepEqual(open('bit').work.moments(), ['idle', 'dance', 'walk', 'hop', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose'].map(as => ({ as, why: null })));
+  assert.deepEqual(open('jellyfish').work.moments().map(({ as }) => as), ['idle', 'dance', 'fly', 'pointer', 'sleep', 'attack', 'win', 'lose']);
   // (It stands on the ground and never walks: a walk would be seen here and nowhere else.)
-  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'dance', 'travel', 'pointer', 'sleep', 'fight', 'attack', 'win', 'lose']);
+  assert.deepEqual(open({ design: load('corner') }).work.moments().map(({ as }) => as), ['idle', 'dance', 'travel', 'pointer', 'sleep', 'attack', 'win', 'lose']);
   for (const name of Object.keys(usual)) assert.deepEqual(at(name, 'walk'), ['side', ['front', 'side']], name);
   assert.deepEqual([at('jellyfish', 'fly'), at('bit', 'sleep'), at('jellyfish', 'walk')], [['front', ['front', 'side']], ['front', ['front', 'side']], ['front', ['front', 'side']]]);
   // (The two keep their places whatever is chosen: only the one it begins with differs.) A bee is seen from the side only as it flies.
@@ -471,26 +413,11 @@ test('what is offered, and from where: walking from the side, flying as its firs
   const { work } = open('bit', { as: 'walk' });
   work.look('front'); assert.equal(work.state().view, 'front'); assert.ok(work.ways().every(({ play }) => play.view === 'front'));
   work.moment('idle'); work.look('side'); work.begin('hop'); assert.equal(work.now().view, 'side');
-  const drawn = open('bit').work;
-  assert.deepEqual(drawn.free().map(({ id, view, play }) => [id, view, play.view]), [['still', 'front', 'front'], ['still', 'side', 'side']]);
-  drawn.begin('still', 'side'); assert.deepEqual([drawn.now().view, drawn.now().pictures.length], ['side', 1]);
-  const walks = open('bit').work; walks.moment('walk'); assert.equal(walks.free()[0].view, walks.state().view, 'the usual one is the first');
-});
-
-test('the templates are always from where there are some, and the choice between the sides is there only where both have some', () => {
-  const at = (name, as, view) => { const { work } = open(name); work.moment(as); if (view) work.look(view); const it = work.templates(); return [it.ways.map(({ id }) => id), it.views, it.view]; };
-  // (Legs are seen to walk from the side alone.) Whoever looked from the front before still sees it, and it can be begun from there.
-  for (const view of [null, 'front', 'side']) assert.deepEqual(at({ design: load('hamster') }, 'walk', view), [['step'], ['side'], 'side'], String(view));
-  const { work } = open({ design: load('hamster') }); work.look('front'); work.moment('walk');
-  const [{ id, play }] = work.templates().ways; work.begin(id, play.view);
-  assert.deepEqual([work.now().view, work.now().pictures.length > 1], ['side', true]);
-  assert.deepEqual(at('bit', 'walk'), [[], [], null], 'none can be seen on Bit');
-  for (const view of ['front', 'side']) assert.deepEqual(at('bit', 'sleep', view), [['breathe'], ['front', 'side'], view]);
 });
 
 test('Clawd, whose body is a block, has the same beginnings, and what comes out is the block with the pictures laid in', () => {
   const design = load('clawd');
-  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(11).fill(null)]);
+  assert.deepEqual([open({ design }).work.views(), open({ design }).work.moments().map(({ why }) => why)], [['front', 'side'], Array(10).fill(null)]);
   for (const view of ['front', 'side']) {
     const { work } = open({ design });
     work.look(view);
@@ -506,27 +433,24 @@ test('Clawd, whose body is a block, has the same beginnings, and what comes out 
   }
 });
 
-test('there is room around it, five rows on top and three columns at each side', () => {
+test('as it stands, to be moved by hand: with room around it, four rows on top and two columns at each side', () => {
   for (const [name, as, view] of [['bit', 'idle'], ['bit', 'walk', 'side'], ['ghost', 'sleep'], ['medusa', 'attack', 'side'], ['snail', 'idle', 'side']]) {
     const one = open(name, { as }), { work } = one; if (view) work.look(view);
     const { play: { pictures: [{ art }] } } = work.ways().find(({ id }) => id === 'still'), [w, h] = [art[0].length, art.length];
     work.begin('still');
-    assert.deepEqual([work.size(), work.state().view], [[w + 6, h + 5], view ?? 'front'], `${name} ${as}`);
-    for (const rows of one.arts()) assert.deepEqual(rows, [...Array(5).fill('.'.repeat(w + 6)), ...art.map(row => `...${row}...`)], 'and it stands on the ground, in the middle');
+    assert.deepEqual([work.size(), work.state().view], [[w + 4, h + 4], view ?? 'front'], `${name} ${as}`);
+    for (const rows of one.arts()) assert.deepEqual(rows, [...Array(4).fill('.'.repeat(w + 4)), ...art.map(row => `..${row}..`)], 'and it stands on the ground, in the middle');
     // All of it goes up, and its head is still whole.
-    work.tool('select'); work.down([0.5, 5.5]); work.move([[w + 5.5, h + 4.5]]); work.up(); for (let i = 0; i < 5; i++) work.nudge([0, -1]); work.confirm([0, 0]);
-    assert.deepEqual(one.rows(), [...art.map(row => `...${row}...`), ...Array(5).fill('.'.repeat(w + 6))]);
+    work.tool('select'); work.down([0.5, 4.5]); work.move([[w + 3.5, h + 3.5]]); work.up(); for (let i = 0; i < 4; i++) work.nudge([0, -1]); work.confirm([0, 0]);
+    assert.deepEqual(one.rows(), [...art.map(row => `..${row}..`), ...Array(4).fill('.'.repeat(w + 4))]);
     one.sound();
-    work.more('top'); assert.deepEqual(work.size(), [w + 6, h + 6], 'and there can be more');
-    // Those that move already have it, too.
-    const [first] = work.ways(), [w1, h1] = [first.play.pictures[0].art[0].length, first.play.pictures[0].art.length], other = open(name, { as }).work; if (view) other.look(view);
-    other.begin(first.id); assert.deepEqual(other.size(), [w1 + 6, h1 + 5], `${name} ${first.id}`);
+    work.more('top'); assert.deepEqual(work.size(), [w + 4, h + 5], 'and there can be more');
   }
   // Flying they have the size of its drawing.
   const fly = open('jellyfish', { as: 'fly' }).work, { art } = CAST.jellyfish.design.body; fly.begin('still'); assert.deepEqual(fly.size(), [art[0].length, art.length]);
   // Never larger than a picture can be, and as wide in odd or even.
   const large = (w, h) => { const rows = Array.from({ length: h }, () => 'B'.repeat(w)), { design } = build(drawing(rows, { eyes: marked([4, 4, 5, 5], [w - 6, 4, w - 5, 5]) })), { work } = open({ design: { ...design, id: 'my-0000000000ab' } }); work.begin('still'); return work.size(); };
-  const [w, h] = large(40, 40); assert.deepEqual([w, h], [46, 45]);
+  const [w, h] = large(40, 40); assert.deepEqual([w, h], [44, 44]);
   assert.deepEqual([large(46, 46), large(45, 48), large(48, 47)], [[48, 48], [47, 48], [48, 48]]);
 });
 
@@ -739,7 +663,7 @@ test('one that doesn’t fit beside the others is there all the same, by itself:
   const hop = open('medusa', { id: OTHER }); hop.work.begin('hop'); const its = hop.out(), theirs = new Set(its.play.pictures.map(({ art }) => art.join())).size;
   const one = open('medusa', { others: { plays: [its.play], colors: its.colors, follows: its.follows } }), { work } = one, ids = () => work.result().design?.plays.map(({ id }) => id) ?? work.result().problem;
   // Eleven pictures, and all of them the same one: that counts once.
-  work.begin('still'); work.choose(RED); for (let i = 1; i < 11; i++) work.add();
+  work.begin('still'); work.mirror(); work.choose(RED); for (let i = 1; i < 11; i++) work.add();
   const change = i => { work.show(i); one.press(one.find('.', i)); };
   for (let n = 2; n <= 10 - theirs; n++) change(n);
   assert.deepEqual([ids(), work.room()], [[OTHER, ID], 0], 'as many as there are places beside the other one');
@@ -764,7 +688,7 @@ test('more room: a row on top or a column on both sides of all pictures, with th
 
 test('the hat goes along with a picture that is changed, and stays where somebody put it', () => {
   const one = open('bit'), { work } = one, heads = () => one.out().play.pictures.map(({ head }) => head);
-  work.begin('still'); const [at] = heads(), figure = standingFigure(CAST.bit.design, 'front'), on = headOn(figure, CAST.bit.design, 'front'); assert.deepEqual(at, { cols: on.cols.map(c => c + 3), top: on.top + 5 });
+  work.begin('still'); const [at] = heads(), figure = standingFigure(CAST.bit.design, 'front'), on = headOn(figure, CAST.bit.design, 'front'); assert.deepEqual(at, { cols: on.cols.map(c => c + 2), top: on.top + 4 });
   assert.deepEqual(work.marks(), []); work.more('top'); work.more('top'); work.hat(true);
   // All of it two rows up, as a piece: the hat goes up with it.
   work.tool('select'); const [w, h] = work.size(); work.down([0.5, 0.5]); work.move([[w - 0.5, h - 0.5]]); work.up(); work.nudge([0, -1]); work.nudge([0, -1]); work.confirm(null);
@@ -895,16 +819,10 @@ test('a left side of its own shows them mirrored: that is said from the side', (
   work.anew('side'); work.begin('hop'); assert.equal(work.result().mirrored, true);
 });
 
-test('symmetry starts off for a new or reopened animation and a switch holds for the visit', () => {
-  const design = load('robot'), one = open({ design }), { work } = one;
-  work.begin('hop'); assert.deepEqual([work.state().mirror, work.state().mirrors], [false, true]);
-  const reopened = open({ design }, one.out()).work;
-  assert.deepEqual([reopened.state().mirror, reopened.state().mirrors], [false, true]);
-  work.mirror(); work.show(2); assert.equal(work.state().mirror, true);
-  work.anew(); work.begin('wave'); assert.equal(work.state().mirror, true);
+test('both sides at once where every picture has two halves, as long as nobody says so', () => {
+  const { work } = open({ design: load('robot') }); work.begin('hop'); assert.deepEqual([work.state().mirror, work.state().mirrors], [true, true]);
+  work.anew(); work.begin('wave'); assert.equal(work.state().mirror, false); work.mirror(); assert.equal(work.state().mirror, true);
   work.anew('side'); work.begin('hop'); assert.deepEqual([work.state().mirror, work.state().mirrors], [false, false]);
-  work.undo(); assert.equal(work.state().mirror, true);
-  work.mirror(); work.undo(); assert.equal(work.state().mirror, false);
 });
 
 // ---------- anything at all ----------

@@ -7,19 +7,20 @@
 // first time.
 import { makeCompanion } from '../engine/companion.js';
 import { t } from './strings.js';
-import { wordsFor } from './made-words.js';
 import { companionName } from './content.js';
 import { lazyPicture } from './portrait.js';
 
 const midnight = time => new Date(time).setHours(0, 0, 0, 0);
 
-// ctx: { made, runtime, partFor(kind) gives the part of the menu for things of that kind (skins-menu.js, own-moves.js) or null, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
+// ctx: { made, runtime, skins() gives skins-menu.js or null, moves() own-moves.js or null, redraw(), during(job) counts what is under way, focus(key, …), say(text) for screen readers,
 //   tell(text) says it above the menu, sees(page) as in made.js,
 //   isBack(row, answer, isHere): one is back; true when that led to its page, or was said. isHere: whether somebody still sees the
 //   page where they asked. If not, no page is opened and the keyboard stays where it is }.
 export function createDeleted(ctx) {
   const { made, runtime, redraw, during } = ctx;
-  const partOf = ({ kind }) => ctx.partFor?.(kind) ?? null;
+  // What there is besides companions: its part of the menu, how one without a name is called, and what is said of it.
+  const KINDS = { 'companion-skin': { part: () => ctx.skins?.() ?? null, unnamed: 'made.mySkin', whose: 'editor.skin.title' }, 'companion-animation': { part: () => ctx.moves?.() ?? null, unnamed: 'made.myAnimation', whose: 'editor.play.title' } };
+  const partOf = ({ kind }) => KINDS[kind]?.part() ?? null;
   // rows: as made.deleted gives them. In one that something was said of: failed (that), and over (it isn't in the list
   // any more: only the words are left in its place, until the list is asked for again).
   let list = null, asked = 0;
@@ -30,7 +31,7 @@ export function createDeleted(ctx) {
     const its = rev === null ? draft?.which : which;
     return `back:${whose ? `${whose}:` : ''}${id}${rev === null ? ':drawing' : ''}${its == null ? '' : `:${its}`}`;
   }
-  const nameOf = row => row.name ?? t(wordsFor(row.kind).unnamed);
+  const nameOf = row => row.name ?? t(KINDS[row.kind]?.unnamed ?? 'made.myDrawing');
   const hasPage = row => !!partOf(row)?.canShow(row);
   const isSeen = row => !row.kind || hasPage(row) || (row.rev !== null && row.source && !row.isInDrawing);
 
@@ -89,7 +90,7 @@ export function createDeleted(ctx) {
   //   about         what it is and since when, a list of a few words each
   //   failed        why it isn't back, or null. isOver: only those words are left of it
   //   isBusy, picture(), bringBack()
-  const whose = row => wordsFor(row.kind).whose && hasPage(row) ? t(wordsFor(row.kind).whose, { name: companionName(runtime.inspect.all[row.for].design) }) : t(wordsFor(row.kind).called);
+  const whose = row => hasPage(row) ? t(KINDS[row.kind].whose, { name: companionName(runtime.inspect.all[row.for].design) }) : t(row.kind === 'companion-skin' ? 'skin' : 'make.animation');
   const rowOf = (row, coloring, size) => ({ key: keyOf(row), focus: focusOf(row), name: nameOf(row), label: t('made.bin.backOne', { name: nameOf(row) }), failed: row.failed ?? null, isOver: !!row.over, isBusy: !!row.isBusy,
     about: [row.kind ? whose(row) : null, row.rev === null ? t('made.unfinished') : null, when(row.at)].filter(Boolean),
     picture: () => pictureOf(row, coloring, size), bringBack: () => bringBack(row) });

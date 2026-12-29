@@ -27,7 +27,6 @@
 // Beside the grid is one of two tabs: "body" (all of the above) and "moves", with a row for each moment, one of them open
 // (`moment`). They change only what stands there: the grid is for coloring with both.
 import { cleanName } from '../../engine/made-file.js';
-import { same } from '../../engine/made-source.js';
 import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
 import { hasRoom } from '../room.js';
@@ -38,7 +37,7 @@ import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMov
 import { keyOf, picked, placesOf } from './moves.js';
 import { ownPicked } from './own-moves.js';
 import { emptied, flipped, isMoved, laid, moved, pieceAt, pieceOf, placeFor, unchangedMove } from './selection.js';
-import { areaAt, boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, mirrorColumn, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
+import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
 const MOST = 64;                                               // colors a drawing can have
 const isFar = by => by.some(v => v !== 0);
@@ -59,37 +58,9 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   let eyed = null;                                             // the step that gave it its eyes, for the preview to blink once
   let plays = null;                                            // { key, about, id }: the move somebody is to see of the step they just made, once; none after an Undo or a Redo. id: of an animation of their own
 
-  const drawn = () => viewOf(now().source, view), size = () => { const { art } = toolView() ?? now().source.front; return [art[0].length, art.length]; };
+  const drawn = () => viewOf(now().source, view), size = () => { const { art } = drawn() ?? now().source.front; return [art[0].length, art.length]; };
   const sides = new WeakMap();                                 // a source -> the side that is made from its front, to draw on
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
-  const suggestions = new WeakMap();
-  function toEdit() {
-    const of = now().source;
-    if (view !== 'side' || drawn()) return of;
-    if (!suggestions.has(of)) suggestions.set(of, withSide(of, startingSide()));
-    return suggestions.get(of);
-  }
-  const toolView = () => viewOf(toEdit(), view);
-  const pickedColor = square => colorAt(toEdit(), view, square);
-  // The suggestion is only kept along with a change. Letters in the same color can differ without changing any square.
-  function sideInColors({ side: { art, ...parts }, colors }) {
-    return { ...parts, art: art.map(row => [...row].map(ch => colors[ch]?.toLowerCase() ?? null)) };
-  }
-  function afterEdit(of, paper, next) {
-    if (!next || of === paper) return next;
-    return next === paper || same(sideInColors(paper), sideInColors(next)) ? of : next;
-  }
-  function paint(squares, color) {
-    const of = now().source, paper = toEdit();
-    const changed = paper === of ? squares : squares.filter(square => (colorAt(paper, view, square)?.toLowerCase() ?? null) !== (color?.toLowerCase() ?? null));
-    keep(afterEdit(of, paper, painted(paper, view, changed, color)));
-  }
-  function fill([c, r], color) {
-    const of = now().source, paper = toEdit();
-    if (paper === of) { keep(filled(of, view, [c, r], color, mirror[view])); return; }
-    const { art } = paper.side;
-    paint([...areaAt(art, [c, r]), ...(mirror[view] ? areaAt(art, [mirrorColumn(c, art[0].length), r]) : [])], color);
-  }
 
   // (False when the files have no room for it.)
   function keep(what, called = now().name, begun = null, enable = false) {
@@ -102,11 +73,11 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     return true;
   }
   // A step that turns the front's mirror along with it: Undo and Redo of that step turn it too.
-  function turn(to, next, also, called) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next, called)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  function turn(to, next, also) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
   // A step that has another selection or shows another view with it (`also`). Without room for it those stay as they are, too.
-  function keepWith(also, next, called) { const was = [selection, view]; also(); const fits = keep(next, called); if (!fits) [selection, view] = was; return fits; }
+  function keepWith(also, next) { const was = [selection, view]; also(); const fits = keep(next); if (!fits) [selection, view] = was; return fits; }
   // Back to coloring. True when marks were open.
-  function leaveMarks() { const was = about || aim; isOther = false; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
+  function leaveMarks() { const was = about || aim; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
 
   // ---------- what is open ----------
   // What becomes of each when it ends.
@@ -156,12 +127,12 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     },
     mark(open, place) { if (open.from) { const half = open.id.startsWith('turn') ? 2 : 1; drag(now().source, [0, 1].map(i => Math.round((place[i] - open.from[i]) * half))); } },
   };
-  // question: { about: 'edge', edge, n, lost, cut } or { about: 'side' }, with what `yes` does.
+  // question: { about: 'edge', edge, n, lost, cut }, { about: 'side' } or { about: 'eye', boxes }, with what `yes` does.
   // message: { at: 'top' | 'colors' | 'locked' | 'marks' | 'moves', key, vars }.
   const hand = createHand({
     tool: 'pencil', paints: ['pencil', 'fill'], color: colorsIn(source)[0]?.[1].toLowerCase() ?? STARTER[0],
-    size: () => toolView() && size(), mirrored: () => mirror[view], colorAt: pickedColor, hasRoom: one => hasRoomFor(toEdit(), one), own: () => colorsIn((trial() ?? now()).source),
-    paint, fill, rename: text => keep(now().source, cleanName(text)),
+    size: () => drawn() && size(), mirrored: () => mirror[view], colorAt: square => colorAt(now().source, view, square), hasRoom: one => hasRoomFor(now().source, one), own: () => colorsIn((trial() ?? now()).source),
+    paint: (squares, color) => keep(painted(now().source, view, squares, color)), fill: (square, color) => keep(filled(now().source, view, square, color, mirror[view])), rename: text => keep(now().source, cleanName(text)),
     recolor: ({ letter, to, of, which }) => keep(of ? tinted(now().source, view, of, to, which) : recolored(now().source, letter, to)),
     canUndo, coloring: leaveMarks, takes, goes: GOES, ends: ENDS, back: BACK,
   }, { changed, release });
@@ -171,7 +142,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   // A press for something else than coloring: an eye, a rectangle around a part, a selection. copies: whether what is dragged is a copy,
   // and what is selected stays.
   function takes(place, copies) {
-    if (!toolView()) return false;
+    if (!drawn()) return false;
     if (mark === 'head') { mark = null; changed('picture'); }  // (the hat's line stays there, but isn't what the arrows move any more)
     if (aim === 'eye') return true;                            // (the grid says which square was clicked: tap)
     if (aim === 'frame') { hand.begin({ kind: 'box', of: about, corner: place, box: null, keys: false }); mark = null; return true; }
@@ -207,21 +178,15 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     const { open } = hand, pair = inPairs(open.id), next = open.way ? markSized(from, view, open.id, open.way, by, pair) : markMoved(from, view, open.id, by, pair);
     if (next !== open.next) hand.goesOn('picture', () => { open.next = next; });
   }
-  // A click while its eyes are asked for: a press that begins on an eye and ends on it too (last: where it ended). It's kept at once,
-  // with a frame around it to change. Where in front only one was found (the other one looks different, or each is done alone), the next click
-  // takes the other one; on something else it's over, for one that has a single eye (`isOther`).
-  let isOther = false;
+  // A click while its eyes are asked for: a press that begins on an eye and ends on it too (last: where it ended).
+  const taken = got => { aim = mark = null; keepMarks(eyeTaken(now().source, view, got), 'eyes'); };
   function eye(square, last = square) {
     if (aim !== 'eye' || !drawn()) return;
     const { art } = drawn(), found = couldBeEye(art, square) ? eyeAt(art, square) : null, got = found && isInside(middle(last), found.box) ? found : null;
     // (One side alone: only the one that was clicked.)
     const eyes = got && view === 'front' && !mirror.front ? { ...got, twin: null } : got;
-    if (!eyes && isOther && marksOf(now().source, view, 'eyes').length) { aim = null; isOther = false; return; }
-    if (!eyes) { say({ at: 'marks', key: couldHaveEyes(art) ? 'noEye' : 'noEyeYet' }); return; }
-    aim = mark = null;
-    keepMarks(eyeTaken(now().source, view, eyes), 'eyes');
-    isOther = view === 'front' && marksOf(now().source, view, 'eyes').length === 1;
-    if (isOther) aim = 'eye';
+    if (!eyes) say({ at: 'marks', key: couldHaveEyes(art) ? 'noEye' : 'noEyeYet' }); else if (eyes.sure) taken(eyes);
+    else ask({ about: 'eye', boxes: [eyes.box, eyes.twin].filter(Boolean), does: () => taken(eyes) });
   }
   // A ready mouth: it's colored on the drawing and framed, in one step.
   function mouth(kind) {
@@ -233,15 +198,11 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
 
   // ---------- a selection ----------
   // of: the drawing under it. made: what putting it down gives, for each place it has been to: the grid shows that, and that is kept.
-  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, paper: toEdit(), made: new Map(), ...more }); }
+  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, made: new Map(), ...more }); }
   // (null when its colors have no room there)
-  function putDownAt({ box, by: far, piece, pasted, of, paper, made }, by = far) {
+  function putDownAt({ box, by: far, piece, pasted, of, made }, by = far) {
     if (!pasted && !isFar(by)) return of;
-    if (!made.has(by.join())) {
-      const next = piece ? laid(paper, view, piece, cornerOf({ box, by })) : moved(paper, view, box, by);
-      const edited = afterEdit(of, paper, next);
-      made.set(by.join(), edited === of ? of : edited && settled(edited));
-    }
+    if (!made.has(by.join())) { const next = piece ? laid(of, view, piece, cornerOf({ box, by })) : moved(of, view, box, by); made.set(by.join(), next === of ? of : next && settled(next)); }
     return made.get(by.join());
   }
   // What the grid shows: the newest step, or with what is open now.
@@ -277,7 +238,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   function confirm(square) {
     const { open, tool } = hand;
     if (open?.kind === 'mark' || open?.kind === 'box') { end(); return true; }
-    if (!toolView()) return false;
+    if (!drawn()) return false;
     if (mark && !square) { act(() => { mark = null; }); return true; }   // (it's kept, and let go of)
     if (aim === 'frame' && square) { const corner = middle(square), of = about; act(() => { hand.begin({ kind: 'box', of, corner, box: boxBetween(corner, corner, size()), keys: true }); mark = null; }); return true; }
     if (about || tool !== 'select') return false;
@@ -300,14 +261,11 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   // (null when nothing is colored there)
   function lifted() {
     const one = wentFar();
-    if (!one) return pieceOf(toEdit(), view, selection);
-    const piece = one.piece ?? pieceOf(one.paper, view, one.box);
+    if (!one) return pieceOf(now().source, view, selection);
+    const piece = one.piece ?? pieceOf(one.of, view, one.box);
     return piece && pieceAt(piece, cornerOf(one), size());
   }
-  function leftBehind() {
-    const one = wentFar(), of = one?.of ?? now().source, paper = one?.paper ?? toEdit();
-    return one?.piece ? of : afterEdit(of, paper, emptied(paper, view, one?.box ?? selection));
-  }
+  function leftBehind() { const one = wentFar(); return !one ? emptied(now().source, view, selection) : one.piece ? one.of : emptied(one.of, view, one.box); }
   function empty() { act(() => { if (selection) keep(leftBehind()); }); }
   // Into the editor's own clipboard, never the system's.
   function copy(cuts = false) {
@@ -346,38 +304,35 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   function withoutSide(does) { const { side } = now().source; if (side?.from === 'drawn' && (/[^.]/.test(side.art.join('')) || PARTS.some(part => side[part].how === 'added'))) ask({ about: 'side', does }); else does(); }
   // A side of its own with nothing on it, as large as the one that is shown.
   const FOUND = { how: 'auto', boxes: [] }, emptySide = () => ({ art: (madeSide() ?? now().source.front).art.map(row => '.'.repeat(row.length)), ...Object.fromEntries(PARTS.map(part => [part, FOUND])) });
-  const startingSide = () => built(now()).notes?.includes('side-gone') ? emptySide() : madeSide();
-  const withSide = (of, side) => side ? setSide(of, { from: 'drawn', ...side }) : of;
   const DOES = {
     ...hand.does,
     undo() { if (unchangedMove(hand.ended, now().source)) selection = hand.ended.had; else if (history.can().undo) { const back = turned.get(now()); jump(history.undo); if (back) mirror.front = back.from; } },
     redo() { if (history.can().redo) { jump(history.redo); const again = turned.get(now()); if (again) mirror.front = again.to; } },
     look(next) { selection = aim = mark = null; view = next; },
     // (Once somebody has switched it themselves, no Undo or Redo of an earlier step does.)
-    mirror() { if (!toolView()) { locked(); return; } mirror[view] = !mirror[view]; if (view === 'front') turned = new WeakMap(); },
+    mirror() { if (!drawn()) { locked(); return; } mirror[view] = !mirror[view]; if (view === 'front') turned = new WeakMap(); },
     chooser(from, isNew = false) {
       // (One that isn't in the drawing yet becomes another one that isn't: that needs room too.)
       const colors = colorsIn(now().source), isMore = isNew || !colors.some(([, one]) => one.toLowerCase() === from.toLowerCase());
       if (isMore && colors.length >= MOST) { leaveMarks(); say({ at: 'colors', key: 'tooMany' }); } else hand.does.chooser(from, isNew);
     },
-    flip(way) { if (selection) { const of = now().source, paper = toEdit(); keep(afterEdit(of, paper, flipped(paper, view, selection, way))); } },
+    flip(way) { if (selection) keep(flipped(now().source, view, selection, way)); },
     unselect() { selection = null; },
     // What was copied floats over the drawing until it's put down, also in another view or another drawing.
     paste() {
       const { piece } = clipboard;
       if (!piece) return;
-      if (!toolView()) { locked(); return; }
+      if (!drawn()) { locked(); return; }
       take('select');
       const [c, r] = placeFor(piece, size()), box = [c, r, c + piece.size[0] - 1, r + piece.size[1] - 1];
-      if (lay(toEdit(), view, piece, [c, r])) float(box, { piece, pasted: true, had: null });
+      if (lay(now().source, view, piece, [c, r])) float(box, { piece, pasted: true, had: null });
       else say({ at: 'top', key: 'tooManyPasted' });
       selection = null;
     },
     shift(by) {
-      const drawing = toolView();
-      if (!drawing) return;
-      const of = now().source, paper = toEdit(), next = shifted(paper, view, by);
-      if (next === paper && PARTS.some(part => drawing[part].how === 'added')) say({ at: 'top', key: 'readyHolds' }); else keep(afterEdit(of, paper, next));
+      if (!drawn()) return;
+      const next = shifted(now().source, view, by);
+      if (next === now().source && PARTS.some(part => drawn()[part].how === 'added')) say({ at: 'top', key: 'readyHolds' }); else keep(next);
     },
     // One line of squares more (1) or less (-1) at an edge. Before colored ones go it says how many, and asks.
     edge(edge, way) {
@@ -398,8 +353,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       const of = now().source;
       if (from === of.side?.from) return;
       if (from !== 'drawn') { withoutSide(() => keepWith(() => { selection = null; }, setSide(now().source, { from }))); return; }
-      const made = isNew ? emptySide() : startingSide();
-      if (made) keepWith(() => { selection = null; }, withSide(of, made)); else locked();
+      const made = isNew ? emptySide() : madeSide() ?? (built(now()).notes?.includes('side-gone') ? emptySide() : null);
+      if (made) keepWith(() => { selection = null; }, setSide(of, { from: 'drawn', ...made })); else locked();
     },
     yes() { hand.asked?.does(); },
     no() {},
@@ -413,14 +368,14 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       const first = { eyes: 'eye', mouth: 'frame' }[part];
       if (first && !marksOf(now().source, view, part).length && partIn(drawn(), part).how !== 'none') aim = first;
     },
-    aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; isOther = false; },
+    aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; },
     tap: eye,
     hold(id) { if (id === null || marks().some(one => one.id === id)) mark = id; },
     ready(kind) { if (!drawn() || !about) return; aim = mark = null; if (about === 'mouth') { mouth(kind); return; } const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; if (keepMarks(added(now().source, view, about, kind), about) && stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
     // The color of the ready ones.
     tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const which = armTinted(), was = colorOf(value, which ?? 0); hand.change(was, { of: about, which, two: which === null && was !== colorOf(value, 1) }); },
     none(part = about) { if (!drawn() || !part) return; aim = mark = null; keep(without(now().source, view, part)); },
-    find() { if (!drawn() || !about) return; mark = null; isOther = false; if (about === 'eyes') aim = 'eye'; else { aim = null; keep(lookedFor(now().source, view, about)); } },
+    find() { if (!drawn() || !about) return; mark = null; if (about === 'eyes') aim = 'eye'; else { aim = null; keep(lookedFor(now().source, view, about)); } },
     away(id = mark) { if (!id || !drawn()) return; keep(markGone(now().source, view, id, inPairs(id))); mark = null; },
     hat(on) { hat = !!on; if (mark === 'head') mark = null; },
     // Its moves (moves.js). A click on one is one step, and the preview plays it, also when it has that one already.
@@ -450,8 +405,6 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       moment = play.as;
       if (says) say({ at: 'moves', key: says }); else if (used) plays = { key: keyOf(play.as, id), about: now(), id };
     },
-    // Another beginning in the place of all there is, chosen at the first question that somebody went back to. It's one step: Undo has the rest.
-    anew(source, called) { leaveMarks(); tab = 'body'; moment = null; turn(!source.faces, source, () => { selection = null; view = 'front'; }, called); },
     // What was colored goes into them, too. (Asked only here, once what was open is a step: that has to go in as well.)
     carry() { carry(source => keep(source)); },
     // To one of them, in its row. (One for a moment it hasn't any more stands under the rows.)
@@ -465,7 +418,6 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     ...hand.work(DOES),
     down, up, nudge, confirm, reach, empty, copy,
     now, pointer, can: () => ({ undo: canUndo(), redo: history.can().redo }), drawn, size, selected, trial, madeSide,
-    suggestion: () => drawn() ? null : toolView(), colorAt: pickedColor, canEdit: () => !!toolView(),
     canPaste: () => !!clipboard.piece,
     // What the grid shows: the squares of a view, with what is open in them. held: a stroke, over them.
     picture() {

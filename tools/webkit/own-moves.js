@@ -21,7 +21,7 @@ import { SIZES, WIDER, look } from './look.js';
 
 const RED = '#e5484d', LIME = '#00ff01', undo = { metaKey: true }, redo = { metaKey: true, shiftKey: true }, WAIT = 25000;
 
-export function ownParts({ open: openAny, check, until: soon, frame, pause, place, figure, ready, seen, rgb }) {
+export function ownParts({ open: openAny, check, until: soon, frame, pause, place, figure, ready }) {
   const at = name => `[data-focus="${name}"]`, own = (id, what = '') => at(`own:${what && `${what}:`}${id}`);
   // (A slow computer takes long for what a fast one does at once.)
   const until = async (done, what) => { if (!await soon(done, WAIT)) throw new Error(`never: ${what}`); return true; };
@@ -47,19 +47,17 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       },
       async moves() { await me.click(at('tab:moves')); await until(() => me.one(at('moment:sleep')), 'the rows'); },
       // On the screen of an animation, until its first picture is on the grid.
-      async begins(way = 'still') { await until(() => me.one(at(`begin:${way}`)), 'the beginnings'); await me.click(at(`begin:${way}`)); await until(() => me.one('.ed-picture') && !me.one('.ed-play-start'), 'its pictures'); },
+      async begins(way = 'still') { await until(() => me.one(at(`begin:${way}`)), 'the beginnings'); const had = me.told.length; await me.click(at(`begin:${way}`)); await until(() => me.told.length > had, 'the draft of its pictures'); },
       // Colors the first square of the picture on the grid that shows something.
       async dab(hex) {
-        const [wide, high] = me.paper().getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number), had = me.told.length;
-        const matches = (c, r) => { const got = seen(me, [c, r]); return got && got !== rgb(hex); };
-        const cols = Array.from({ length: wide }, (_, c) => c), r = Array.from({ length: high }, (_, r) => r).find(r => cols.some(c => matches(c, r))), c = cols.find(c => matches(c, r));
+        const id = me.plays().at(-1).id, { colors } = me.now().source, i = me.all('.ed-picture').findIndex(el => el.getAttribute('aria-pressed') === 'true'), { art } = me.plays().find(one => one.id === id).pictures[i];
+        const r = art.findIndex(row => [...row].some(ch => ch !== '.' && colors[ch].slice(0, 7).toLowerCase() !== hex)), c = [...art[r]].findIndex(ch => ch !== '.' && colors[ch].slice(0, 7).toLowerCase() !== hex), had = me.told.length;
         await me.color(hex); await me.stroke([[c, r]]); await until(() => me.told.length > had, 'the draft of a stroke');
       },
       // A click on its name. (In the middle of it are its two buttons.)
       pick: id => me.click(`${own(id)} b`),
       async use() { await until(() => me.can(at('use')), '“Use it”'); await me.click(at('use')); await until(() => !me.visits(), 'the companion'); await frame(); },
-      // (Over the pictures of one that was begun here come its beginnings first.)
-      async back() { await me.click(at('back')); if (me.one('.ed-play-start')) await me.click(at('back')); await until(() => !me.visits(), 'the companion'); await frame(); },
+      async back() { await me.click(at('back')); await until(() => !me.visits(), 'the companion'); await frame(); },
     });
   }
   // What the small picture of one of theirs shows: its pixels, and the colors that are in it.
@@ -88,7 +86,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       await me.click(at('own:make')); await until(() => me.one(at('when:sleep')), 'the moments');
       await me.click(at('when:sleep')); await me.begins(); await me.dab(RED);
       const drafted = me.told.at(-1).source, [{ id }] = drafted.plays;
-      check('the first edit drafts the companion with the animation, unpicked', me.told.length === 1 && drafted.plays.length === 1 && drafted.plays[0].as === 'sleep' && !drafted.picks.sleep, { told: me.told.length, picks: drafted.picks });
+      check('each step is a draft of the companion with it, not picked yet', me.told.length === 2 && drafted.plays.length === 1 && drafted.plays[0].as === 'sleep' && !drafted.picks.sleep && me.told.every(({ name }) => name === me.told[0].name), { told: me.told.length, picks: drafted.picks });
       await me.back();
       const face = me.one(own(id));
       check('Back: it’s in the row of its moment with its name and its picture, the keyboard on it, and it isn’t on', !!face && me.focus() === `own:${id}` && me.one(at('moment:sleep')).getAttribute('aria-expanded') === 'true' && face.textContent === 'My animation 1' && face.getAttribute('aria-pressed') === 'false' && face.querySelector('canvas').width > 20 && !me.picks().sleep, { on: me.focus(), row: face?.textContent });
@@ -106,7 +104,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       // Changed and used.
       const was = me.told.length; me.asked.length = 0;
       await me.click(own(id, 'change')); await until(() => me.visits() && me.all('.ed-picture').length, 'its pictures');
-      check('Change opens it where it was', !me.one('.ed-play-start') && me.one('.ed-name').value === 'My animation 1' && me.one('.ed-when .ed-for b')?.textContent === 'When it sleeps');
+      check('Change opens it where it was', !me.one('.ed-play-start') && me.one('.ed-name').value === 'My animation 1' && me.one(at('when:sleep')).getAttribute('aria-checked') === 'true');
       const field = me.one('.ed-name'); field.focus(); field.value = 'Snore'; field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await frame();
       await me.dab('#3db4f5'); await me.use();
       check('“Use it”: it’s back with it on, and it plays', me.picks().sleep === id && me.focus() === `own:${id}` && await until(() => me.says('sleep') === 'Snore', 'its name in the row') && await until(() => me.asked.includes('nap'), 'the preview to be asked') && await me.does(id), { picks: me.picks(), says: me.says('sleep'), asked: me.asked });
@@ -122,8 +120,8 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('Undo brings it back, and it’s on again', me.picks().sleep === id && await until(() => me.one(own(id))?.classList.contains('on'), 'it to be on'));
 
       // Now and then: beside the others.
-      await me.click(at('moment:idle')); await me.click(at('own:make:idle')); await until(() => me.one('.ed-begin'), 'the beginnings');
-      const chosen = me.one('.ed-for b')?.textContent === 'Now and then', called = me.one('.ed-name').value; me.asked.length = 0;
+      await me.click(at('moment:idle')); await me.click(at('own:make:idle')); await until(() => me.one(at('when:idle')), 'the moments');
+      const chosen = me.one(at('when:idle')).getAttribute('aria-checked') === 'true', called = me.one('.ed-name').value; me.asked.length = 0;
       await me.begins(); await me.dab(RED); await me.use();
       const second = me.plays().at(-1), three = me.picks().idle;
       check('from a row it’s for that moment, and used it joins what the companion does now and then', chosen && second.as === 'idle' && three.length === 4 && three.at(-1) === second.id && await until(() => /^My animation 1 \+ 3 more$/.test(me.says('idle')), 'the row') && called === 'My animation 1', { picks: three, says: me.says('idle'), called });
@@ -183,14 +181,12 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         check(`${name}: opened there is only the way to a new one`, me.can(at('own:make:dance')) && !me.one('.ed-known.open .ed-tiles') && !me.one('.ed-known.open .ed-tile'));
         await me.click(at('own:make:dance')); await until(() => me.one('.ed-begin'), 'the beginnings');
         // Nothing of a name is cut off, none lies over another one, and all are in their card.
-        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 11 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
-        const chosen = () => me.all('.ed-moments [aria-checked="true"]').map(el => el.textContent).join(), its = me.one('.ed-for b')?.textContent, few = !me.one('.ed-moments');
-        await me.click(at('when:change'));
-        check(`${name}: its screen is for dances then, says so in one line, and has the others behind its button`, its === dance && few && chosen() === dance && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:hop,when:travel,when:pointer,when:sleep,when:fight,when:attack,when:win,when:lose' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
+        const fit = () => { const all = me.all('.ed-moments [role="radio"]'), boxes = all.map(el => el.getBoundingClientRect()), room = me.one('.ed-moments').parentElement.getBoundingClientRect(); return all.length === 10 && all.every((el, i) => el.scrollWidth <= el.clientWidth + 1 && boxes[i].left >= room.left - .5 && boxes[i].right <= room.right + .5 && boxes.every((b, k) => k === i || b.right <= boxes[i].left + .5 || b.left >= boxes[i].right - .5 || b.bottom <= boxes[i].top + .5 || b.top >= boxes[i].bottom - .5)); };
+        const chosen = () => me.all('.ed-moments [aria-checked="true"]').map(el => el.textContent).join();
+        check(`${name}: its screen is for dances then, says when that is, and has them beside now and then`, chosen() === dance && me.one('.ed-hint').textContent.startsWith('It does this at parties, to the beat.') && me.all('.ed-moments [role="radio"]').map(el => el.dataset.focus).join() === 'when:idle,when:dance,when:walk,when:hop,when:travel,when:pointer,when:sleep,when:attack,when:win,when:lose' && fit(), { chosen: chosen(), hint: me.one('.ed-hint').textContent });
         await me.begins('hop'); await me.dab(RED);
-        const [{ id }] = me.plays(), said = me.one('.ed-when .ed-for b')?.textContent === dance && !me.one('.ed-moments');
-        await me.click(at('when:change'));
-        check(`${name}: beside the pictures it says so in one line, too, with the others behind its button, in six rows, and the preview dances`, said && chosen() === dance && fit() && new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size === 6 && !me.one('.ed-times') && await me.does(id));
+        const [{ id }] = me.plays();
+        check(`${name}: beside the pictures the moments are all there, too, in five rows of two, and the preview dances`, chosen() === dance && fit() && new Set(me.all('.ed-when [role="radio"]').map(el => el.offsetTop)).size === 5 && !me.one('.ed-times') && await me.does(id));
         me.asked.length = 0; await me.use();
         const face = () => me.one(own(id)), isOn = () => until(() => face().classList.contains('on'), 'it to be on');
         check(`${name}: used, it is on, with a switch like those for now and then, and the row says so`, me.picks().dance?.join() === id && me.plays()[0].as === 'dance' && !('times' in me.plays()[0]) && await isOn() && !!face().querySelector(':scope > i') && face().getAttribute('aria-pressed') === 'true' && me.says('dance') === 'My animation 1', { picks: me.picks(), says: me.says('dance') });
@@ -199,7 +195,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         check(`${name}: a click takes it off, plays nothing, and it stays there`, !me.picks().dance && !me.asked.length && me.plays().length === 1 && me.says('dance') === 'As it does by itself', { picks: me.picks(), asked: me.asked });
         await me.pick(id); await isOn();
         await me.click(own(id, 'change')); await until(() => me.visits() && me.all('.ed-picture').length, 'its pictures');
-        const opened = me.one('.ed-when .ed-for b')?.textContent; await me.dab(ORANGE); await me.back();
+        const opened = chosen(); await me.dab(ORANGE); await me.back();
         check(`${name}: opened again and changed it is still a dance, and still on`, opened === dance && me.plays()[0].as === 'dance' && me.picks().dance?.join() === id && has(me, 0, ORANGE), { opened, as: me.plays()[0].as, picks: me.picks() });
         // One from the button on top, chosen there.
         await me.click(at('own:make')); await until(() => me.one(at('when:dance')), 'the moments'); await me.click(at('when:dance')); await me.begins(); await me.dab(RED); await me.use();
@@ -213,7 +209,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       // What the host was told last is what it has, whichever way somebody goes.
       const last = me => me.told.at(-1).source, count = me => last(me).plays?.length ?? 0;
       const me = open(figure()); await ready(me); await me.moves();
-      await me.click(at('own:make')); await me.begins(); await me.dab('#3db4f5'); await me.color(RED);
+      await me.click(at('own:make')); await me.begins(); await me.color(RED);
       check('the bar says that the draft is kept, on this screen too', await until(() => me.bar() === 'Draft kept', 'the draft'));
       me.send('pointerdown', [8, 8]); const now = me.editor.now();
       check('asked for what there is, it’s with the stroke that is still held', now.source.plays.length === 1 && now.source === last(me) && me.visits());
@@ -222,7 +218,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
 
       // A host that can't keep it.
       let answer = async () => false; const other = open(figure(), { host: (...what) => answer(...what) }); await ready(other); await other.moves();
-      await other.click(at('own:make')); await other.begins(); await other.dab('#3db4f5'); await until(() => other.bar() === 'Not kept', 'the host to refuse');
+      await other.click(at('own:make')); await other.begins(); await until(() => other.bar() === 'Not kept', 'the host to refuse');
       other.editor.kept(true); check('refused, the bar says so, and that it’s kept once the host managed it later', other.bar() === 'Draft kept');
       answer = async () => { throw new Error('No room on this computer'); }; await other.dab(RED);
       check('with the host’s own words for it', await until(() => other.bar() === 'Not kept: No room on this computer', 'the words'));
@@ -230,7 +226,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('back, the host is told once more, and the companion’s bar has its answer', other.told.length > told && count(other) === 1 && await until(() => other.bar() === 'Draft kept', 'the draft'), { told: other.told.length - told });
       // Everything taken back there: the very drawing from the beginning, and no step.
       const before = other.now().source, id = before.plays[0].id; await other.click(own(id, 'change')); await until(() => other.all('.ed-picture').length, 'its pictures'); await other.dab('#3db4f5'); await other.key('z', undo); const drafts = other.told.length; await other.back();
-      check('changed and taken back is no step, and Back sends no extra draft', other.now().source === before && other.told.length === drafts && last(other) === before, { same: other.now().source === before, told: other.told.length - drafts });
+      check('changed and taken back is no step, and the host hears of the companion as it is', other.now().source === before && other.told.length === drafts + 1 && last(other) === before, { same: other.now().source === before, told: other.told.length - drafts });
       other.close();
 
       // While the companion's own "Use it" is under way.
@@ -261,11 +257,11 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
 
       // A companion whose file is full already.
       const { source: filled } = heaviest(), heavy = open(filled), tooMuch = /^Not kept: There’s no room left for that\./; await ready(heavy); await heavy.moves();
-      await heavy.click(at('own:make')); await heavy.begins(); await heavy.dab(RED); await until(() => tooMuch.test(heavy.bar()), 'the words');
-      const stays = []; for (const goes of [() => heavy.click(at('back')), () => heavy.key('Escape')]) { await goes(); await goes(); stays.push(heavy.visits()); await heavy.click(at('begin:stay')); }
+      await heavy.click(at('own:make')); await heavy.begins(); await until(() => tooMuch.test(heavy.bar()), 'the words');
+      const stays = []; await heavy.click(at('back')); stays.push(heavy.visits()); await heavy.key('Escape'); stays.push(heavy.visits());
       await until(() => heavy.can(at('use')), '“Use it”'); await heavy.click(at('use')); await until(() => !heavy.editor.using(), 'it to be over'); stays.push(heavy.visits());
       check('with no room in the file the bar and window hear it, Back, Escape and “Use it” stay, and the host has it all the same', stays.join() === 'true,true,true' && tooMuch.test(heavy.bar()) && heavy.bar().includes(heavy.editor.loss()) && count(heavy) === filled.plays.length + 1, { stays, bar: heavy.bar(), plays: count(heavy) });
-      await heavy.key('z', undo); await heavy.key('z', undo); await until(() => heavy.one('.ed-play-start'), 'the beginnings'); await heavy.key('Escape');
+      await heavy.key('z', undo); await until(() => heavy.one('.ed-play-start'), 'the beginnings'); await heavy.key('Escape');
       check('taken back it’s the way out again, and nothing is different', !heavy.visits() && heavy.now().source === filled && last(heavy) === filled);
       heavy.close();
 
@@ -293,7 +289,7 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('Escape from there: on that animation again', !me.visits() && me.focus() === `own:${two}`, { on: me.focus() });
       await press(`own:delete:${two}`); check('deleted, the keyboard goes to its neighbor', me.focus() === `own:${one}`, { on: me.focus() });
       await press('own:make:sleep'); await until(() => me.focus()?.startsWith('begin:'), 'the beginnings');
-      const chosen = me.one('.ed-play-start .ed-for b')?.textContent === 'When it sleeps'; me.on().click(); await until(() => me.told.at(-1).source.plays?.length === 2, 'its pictures'); await until(() => me.can(at('use')), '“Use it”');
+      const chosen = me.one(at('when:sleep')).getAttribute('aria-checked') === 'true'; me.on().click(); await until(() => me.told.at(-1).source.plays?.length === 2, 'its pictures'); await until(() => me.can(at('use')), '“Use it”');
       await press('use'); await until(() => !me.visits(), 'the companion');
       check('a new one, all of it with keys', chosen && me.plays().length === 2 && me.focus() === `own:${me.plays().at(-1).id}` && me.picks().sleep === me.plays().at(-1).id, { on: me.focus() });
       const unnamed = me.all('button, input').filter(el => el.getBoundingClientRect().width && !(el.getAttribute('aria-label') || el.title || el.textContent.trim() || el.closest('label')?.textContent.trim()));
@@ -436,7 +432,6 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       for (const way of ['use', 'back']) {
         const one = open(source, { host() { if (one.top() && !one.visits()) one.close(); } }); await ready(one); await one.moves(); await one.click(at('own:make')); await one.begins();
         if (way === 'use') await until(() => one.can(at('use')), '“Use it”');
-        else { await one.dab(RED); await one.click(at('back')); }      // (to its beginnings first)
         one.one(at(way)).click(); await one.editor.using()?.catch(error => wrong.push(`it was refused: ${error.message}`)); await frame();
         if (place.childElementCount || one.told.at(-1).source.plays.length !== 2) wrong.push(`${way}: ${place.childElementCount} left, ${one.told.at(-1).source.plays.length} animations`);
       }

@@ -4,24 +4,23 @@
 // element it is given, so it can move as a whole; its look is in settings.css, its texts in the
 // menu's strings (ui/strings.js, menu.access.*), which the window passes in as text(key).
 //
-// Beside its title stands how it is: "Not allowed", or "Allowed" with the menu's check mark.
-// Not given: what it is for and what is looked at, in one plain sentence, and "Allow…", which asks macOS (its own dialog
+// Not given: what it is, in one plain sentence, and "Allow…", which asks macOS (its own dialog
 // the first time, else System Settings at the list). After that, until it is given: where to
 // switch it on, and a button that opens System Settings there. Where the list may have an entry that
 // is switched on and doesn't count (the permission was given before, macOS showed no dialog, or the
-// button is pressed again and it still isn't there), it also says what to do about that. Given: only that it is, and a button
-// to change it there. It follows the permission live: the app is asked about once a second while the window is open, and at once when
+// button is pressed again and it still isn't there), it also says what to do about that. Given: "On", and a link to change it there. It follows the
+// permission live: the app is asked about once a second while the window is open, and at once when
 // the window comes back to the front (from System Settings); `changed(given)` hears each change (and
 // the state at the start), so the section can follow.
 
 export const PART = 'accessibility';   // the part a companion's offer opens the window at
 
-// What the row shows (the keys of its texts, null for none): given or not, whether its button was pressed since it was
+// What the row shows (the keys of its texts): given or not, whether its button was pressed since it was
 // last given while this window is open, and whether the list may have an entry that doesn't count
 // (`listed`). `open`: its button opens System Settings right away (else it asks macOS first, which
 // puts Companions on the list where it isn't).
 export function view(given, asked, listed) {
-  if (given) return { on: true, text: null, button: 'change', quiet: true, open: true };
+  if (given) return { on: true, text: 'given', button: 'change', quiet: true, open: true };
   if (listed) return { on: false, text: 'again', button: 'open', quiet: false, open: asked };
   if (asked) return { on: false, text: 'asked', button: 'open', quiet: false, open: true };
   return { on: false, text: 'ask', button: 'allow', quiet: false, open: false };
@@ -30,14 +29,13 @@ export function view(given, asked, listed) {
 const EVERY = 1000;      // ms between asks while the window is open
 const POINT_OUT = 2400;  // ms the row is pointed out for
 
-// A permission's row in the element it is given: its title and whether it is given, a sentence, and one button.
-// `text(key)`: its texts in the current language, `sign`: the inside of the menu's check mark. (The row for the pictures on the
-// desktop, pictures.js, is one too.)
-export function drawRow(root, text, sign) {
+// A permission's row in the element it is given: its title and what it says of it, "On" once it is given, and one button.
+// `text(key)`: its texts in the current language. (The row for the pictures on the desktop, pictures.js, is one too.)
+export function drawRow(root, text) {
   root.innerHTML = `
     <div class="access-row">
       <div class="access-text">
-        <div class="access-title"><span data-ui="title"></span><span data-ui="state" class="access-state"><svg viewBox="0 0 16 16" aria-hidden="true">${sign}</svg><span data-ui="is"></span></span></div>
+        <div class="access-title"><span data-ui="title"></span><span data-ui="on" class="access-on" hidden></span></div>
         <p class="hint" data-ui="text"></p>
       </div>
       <button type="button" class="small" data-ui="button"></button>
@@ -49,10 +47,9 @@ export function drawRow(root, text, sign) {
     // `v`: see view. Without a button there is nothing to do now.
     show(v) {
       part('title').textContent = text('title');
-      part('is').textContent = text(v.on ? 'on' : 'off');
-      part('state').classList.toggle('on', v.on);
-      part('text').textContent = v.text ? text(v.text) : '';
-      part('text').hidden = !v.text;
+      part('on').textContent = text('on');
+      part('on').hidden = !v.on;
+      part('text').textContent = text(v.text);
       button.hidden = !v.button;
       if (v.button) button.textContent = text(v.button);
       button.classList.toggle('quiet', v.quiet);
@@ -63,10 +60,10 @@ export function drawRow(root, text, sign) {
 // `given`: whether the permission is given now, `before`: whether it ever was; `state()` asks the app
 // again (a promise of a boolean), `ask(open)` asks for the permission, or with `open` opens System
 // Settings there (a promise: whether macOS showed its dialog, null when it wasn't asked).
-// `text(key)`: a text of the row in the current language (title, on, off, ask, asked, again, allow,
-// open, change), `sign`: see drawRow.
-export function mountAccess(root, { given, before = false, state, ask, text, sign, changed = () => {}, report = console.error }) {
-  const { row, button, show: draw } = drawRow(root, text, sign);
+// `text(key)`: a text of the row in the current language (title, on, ask, asked, again, given, allow,
+// open, change).
+export function mountAccess(root, { given, before = false, state, ask, text, changed = () => {}, report = console.error }) {
+  const { row, button, show: draw } = drawRow(root, text);
   let asked = false, listed = before, told = null;
 
   function show(now) {

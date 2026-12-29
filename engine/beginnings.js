@@ -21,8 +21,7 @@
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
 //            it flies in is the right one
 //
-//   hop      idle, dance, pointer, win, fight, attack    down, up into the air and down again (the landing hits)
-//   bump     fight, attack       where the view can mirror: back and down, forward to hit, then back to standing
+//   hop      idle, dance         down, up into the air and down again
 //   breathe  idle, dance, sleep, fly    two pictures, the second a row lower
 //   wave     idle, dance         the arm furthest to the right goes up and waves twice
 //   step     walk                from the side: its legs go forward and back in turn. With two legs or more to be seen
@@ -50,27 +49,24 @@
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
 import { asDrawing } from './block.js';
-import { eyeSize } from './careful.js';
 import { possible, walks, walkStyle } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
 import { LONGEST } from './play-moments.js';
-import { mirrors, roundMs as roundOfSteps } from './play-pictures.js';
+import { roundMs as roundOfSteps } from './play-pictures.js';
 import { withPlaces } from './play-paint.js';
 import { buildCompanion } from './rig.js';
 import { lookFor } from './skins.js';
-import { eyePlaces, figureOf, standingFigure } from './standing.js';
+import { figureOf, standingFigure } from './standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const PAIRED = ['walk', 'fly'];                                // (they want two pictures)
-const REACH = 3;                                              // squares, as far aside as lay-plays.js looks for eyes
 const WAYS = {                                                 // (as: the first it has is the one it's for when nobody says which)
-  bump: { as: ['fight', 'attack'], make: bump },
-  hop: { as: ['idle', 'dance', 'pointer', 'win', 'fight', 'attack'], make: hop },
+  hop: { as: ['idle', 'dance', 'pointer', 'win'], make: hop },
   breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
   wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
   step: { as: ['walk'], make: step },
-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], make: still },
+  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], make: still },
 };
 export function hasMoment(as, design, floats) {
   if (as === 'walk') return !floats && walks(design);
@@ -78,7 +74,7 @@ export function hasMoment(as, design, floats) {
   if (as === 'hop') return !floats && walks(design) && walkStyle(design) !== 'fly';
   if (as === 'travel') return !floats;
   if (as === 'pointer') return possible(design, 'pointer');
-  if (['win', 'lose', 'fight'].includes(as)) return possible(design, 'fight.duel');
+  if (as === 'win' || as === 'lose') return possible(design, 'fight.duel');
   return true;
 }
 
@@ -93,18 +89,18 @@ export function begin(id, figure, { design, view, floats = false, as } = {}) {
   const it = laidOut(figure, design, view);
   if (!it || it.squares.size < LEAST) return null;
   // Each way gives its pictures with the most movement first, then with less.
-  for (const { shows, back, hit } of way.make(it, moment)) {
-    const arts = shows.every(([shown, , dc]) => isWhole(it, shown, dc)) && inOneFrame(it, shows.map(([shown, , dc]) => withOpenEyes(it, shown, dc)), moment);
+  for (const { shows, back } of way.make(it, moment)) {
+    const arts = shows.every(([shown]) => isWhole(it, shown)) && inOneFrame(it, shows.map(([shown]) => withOpenEyes(it, shown)), moment);
     if (!arts) continue;
     const pictures = arts.map((art, i) => ({ art, ms: shows[i][1] }));
-    return { as: moment, view, ...(back && { back }), ...numberOf(moment, pictures, back, hit), pictures };
+    return { as: moment, view, ...(back && { back }), ...numberOf(moment, pictures, back), pictures };
   }
   return null;
 }
 
 // ---------- which square is which ----------
-// Each: { by, squares, colors, others }.
-//   by       [columns, rows] its eyes moved from where they are at rest
+// Each: { down, squares, colors, others }.
+//   down     how many rows its eyes are further down than at rest (above 0) or further up
 //   squares  a Map, its values { c, r, ch, tag, place }, counted as at rest. place: the square of a drawing it shows, { key, r, c }
 //            (withPlaces), none for a limb without a drawing
 //   colors   letter (ch) -> the color it has in the picture, "#rrggbb" in small letters
@@ -115,12 +111,11 @@ export function* readyPictures(design, view, { colors } = {}) {
   const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(design), view), seen = new Set();
   if (!it) return;
   const solid = Object.fromEntries(Object.entries(figure.colors).map(([ch, color]) => [ch, color.slice(0, 7).toLowerCase()]));
-  for (const make of [still, hop, step, wave, bump]) for (const { shows } of make(it)) for (const [shown, , dc] of shows) {
-    if (seen.has(shown)) continue;
-    const by = eyesIn(it, shown, dc);
-    if (!by) continue;
+  for (const make of [still, hop, step, wave]) for (const { shows } of make(it)) for (const [shown] of shows) {
+    const down = eyesIn(it, shown);
+    if (seen.has(shown) || down === undefined) continue;
     seen.add(shown);
-    yield { by, squares: openEyesAt(it, shown, by), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one, dc)) };
+    yield { down, squares: withOpenEyes(it, shown), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one)) };
   }
 }
 
@@ -195,41 +190,14 @@ function nearest(color, colors) {
 }
 
 // ---------- the ways ----------
-// Each yields { shows: [[picture, ms, columns (0 by default)], ...], back, hit }, the pictures as Maps.
-function shifted(shown, dr, dc = 0) {
-  const out = new Map();
-  for (const q of shown.values()) {
-    const c = q.c + dc, r = q.r + dr;
-    out.set(squareOf(c, r), { ...q, c, r });
-  }
-  return out;
-}
-
-function* bump(it) {
-  if (!mirrors(it, it.design)) return;
-  const { body } = asDrawing(it.design);
-  if (body.fit === 'careful') {
-    // At rest the rig clips eyes at the edge. A wider frame would bring the clipped pixels into view.
-    const art = mainOf(it.design, it.view), def = { ...body.eyes, ...(it.view === 'side' && body.side.eye) };
-    const [wide] = eyeSize(def);
-    if (eyePlaces(body, it.view).some(([c]) => c < 0 || c + wide > art[0].length)) return;
-  }
-  const down = lowered(it) || it.squares, windup = shifted(down, 0, -1), near = shifted(it.squares, 0, 1);
-  if (alike.has(down)) alike.set(windup, () => alike.get(down)().map(one => shifted(one, 0, -1)));
-  const stand = [it.squares, 180];
-  for (let far = REACH; far > 0; far--) {
-    const dart = far === 1 ? near : shifted(it.squares, 0, far);
-    const recover = far === 1 ? [it.squares, 100] : [near, 100, 1];
-    yield { shows: [stand, [windup, 160, -1], [dart, 100, far], recover, stand], hit: 2 };
-  }
-}
+// Each yields { shows: [[picture, ms], ...], back }, the pictures as Maps.
+function shifted(shown, by) { const out = new Map(); for (const q of shown.values()) out.set(squareOf(q.c, q.r + by), { ...q, r: q.r + by }); return out; }
 
 function* hop(it) {
   const down = lowered(it), air = { 1: shifted(it.squares, -1), 2: shifted(it.squares, -2) };
   for (const high of [2, 1]) {
     const jump = [[air[1], 80], [air[high], 130], [air[1], 80]];
-    const shows = down ? [[it.squares, 180], [down, 110], ...jump, [down, 90]] : [[it.squares, 220], ...jump, [it.squares, 160]];
-    yield { shows, hit: shows.length - 1 };
+    yield { shows: down ? [[it.squares, 180], [down, 110], ...jump, [down, 90]] : [[it.squares, 220], ...jump, [it.squares, 160]] };
   }
 }
 
@@ -340,24 +308,14 @@ const alike = new WeakMap(), OTHERS = 5;
 
 // ---------- whether a picture is sound ----------
 // Nothing came off, and its eyes are all there, moved alike and as far as the engine looks for them (lay-plays.js).
-const isWhole = (it, shown, dc) => shown.size >= LEAST && piecesIn(shown) <= it.loose && !!eyesIn(it, shown, dc);
-// The template knows how far it moved sideways. Look for its eyes in that column, as far as the engine can find them.
-function eyesIn({ eyes }, shown, dc = 0) {
-  if (Math.abs(dc) > REACH) return;
-  const dr = [0, 1, -1, -2].find(dr => eyes.every(q => shown.get(squareOf(q.c + dc, q.r + dr))?.ch === q.ch));
-  if (dr !== undefined) return [dc, dr];
-}
+const isWhole = (it, shown) => shown.size >= LEAST && piecesIn(shown) <= it.loose && eyesIn(it, shown) !== undefined;
+// How many rows further down its eyes are than at rest, or undefined when they aren't there whole.
+const eyesIn = ({ eyes }, shown) => [0, 1, -1, -2].find(by => eyes.every(q => shown.get(squareOf(q.c, q.r + by))?.ch === q.ch));
 // The engine blinks in a picture by drawing the eyes itself, and it draws them over all of it. An eye an arm lies over
 // couldn't be drawn like that, and it would stare in all of the pictures: so there the eye lies over the arm.
-function withOpenEyes(it, shown, dc) {
-  return it.covered.length ? openEyesAt(it, shown, eyesIn(it, shown, dc)) : shown;
-}
-function openEyesAt(it, shown, [dc, dr]) {
-  if (!it.covered.length) return shown;
-  return new Map([...shown, ...it.covered.map(q => {
-    const c = q.c + dc, r = q.r + dr;
-    return [squareOf(c, r), { ...q, c, r }];
-  })]);
+function withOpenEyes(it, shown) {
+  const by = eyesIn(it, shown);
+  return it.covered.length ? new Map([...shown, ...it.covered.map(q => [squareOf(q.c, q.r + by), { ...q, r: q.r + by }])]) : shown;
 }
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]], BESIDE = AROUND.filter(([c, r]) => !c || !r);
 // Its squares by the pieces they hang together in, also at a corner.
@@ -417,11 +375,11 @@ const roundMs = (pictures, back) => roundOfSteps({ steps: pictures.map(({ ms }) 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // The number that goes with a moment: as many rounds as fill about two seconds, one and a half squares for each picture
-// that shows in a round, the template's hit picture or the last picture by default. (Flying, sleeping and dancing have none.)
-function numberOf(as, pictures, back, hit = pictures.length - 1) {
+// that shows in a round, the last picture as the one that hits. (Flying, sleeping and dancing have none.)
+function numberOf(as, pictures, back) {
   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
-  return as === 'attack' || as === 'fight' ? { hit } : {};
+  return as === 'attack' ? { hit: pictures.length - 1 } : {};
 }
 
 // as: another moment it's for now (without it, the one it has). set: which of its numbers a person chose ("times",

@@ -1,5 +1,6 @@
 // The styles of the two other ways to begin (from-companion.js, from-picture.js) and of their tiles under the first question.
 // As in styles.js every rule is inside the editor, and it lays itself out by the editor's own size.
+import { checks } from './styles.js';
 
 const rules = String.raw`
 /* the tiles under the first question */
@@ -80,7 +81,7 @@ const rules = String.raw`
 & .ed-view { container-type: size; min-height: 0; position: relative; display: grid; place-items: center; margin: 0 6px; }
 /* (as large as fits, in its own shape) */
 & .ed-crop, & .ed-view > .spr { width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); max-width: none; max-height: none; }
-& .ed-view > .spr, & .ed-crop { background: var(--stage); }
+& .ed-view > .spr, & .ed-crop { background: ${checks('var(--checks)', 'var(--squares)')} 0 0 / 16px 16px; }
 & .ed-view > .spr { transition: opacity var(--quick); }
 & .ed-view > .spr.ed-old { opacity: .5; }
 & .ed-view > [hidden] { display: none; }
@@ -127,27 +128,23 @@ const rules = String.raw`
   & .ed-slide { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
   & .ed-slide input { grid-area: 2 / 1 / 3 / 3; }
 }
-/* the first question in a lower window: smaller */
-@container editor (max-height: 730px) {
-  & .ed-start .card:not(.ed-way) { gap: 12px; padding: 14px 18px 18px; }
-  & .ed-empty .ed-shape { padding-top: 10px; gap: 6px; }
-  & .ed-empty .ed-shape-pic { height: 64px; } & .ed-blank { width: 64px; height: 64px; }
+/* the first question where all of it doesn't fit under one another: what it can begin with stands beside the kinds of body */
+@container editor (min-width: 700px) and (max-height: 640px) {
+  & .ed-start .card:not(.ed-way) { width: min(820px, 100%); grid-template-columns: 190px minmax(0, 1fr); gap: 12px 18px; padding: 14px 18px 18px; }
+  & .ed-start .card:not(.ed-way) > h1 { grid-column: 1 / -1; font-size: var(--text-short); }
+  & .card:not(.ed-way) > .ed-kinds { grid-row: 2 / span 2; grid-template-columns: none; gap: 8px; }
+  & .card:not(.ed-way) .ed-kind { grid-template-columns: 56px 1fr; align-content: center; align-items: center; padding: 8px 10px; }
+  & .card:not(.ed-way) .ed-kind-pic { height: 48px; }
+  & .card:not(.ed-way) .ed-kind-words { justify-items: start; justify-self: start; text-align: start; }
 }
-@container editor (min-width: 700px) and (max-height: 730px) { & .ed-shapes .ed-shape-pic { height: 60px; } }
-/* and in a low one: the empty square with its words and sizes beside it, then the button for the templates */
-@container editor (min-width: 700px) and (max-height: 610px) {
-  & .ed-start .card:not(.ed-way) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); }
-  & .ed-start .card:not(.ed-way) > * { grid-column: 1 / -1; }
-  & .ed-start .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
-  & .ed-start .card > .ed-templates { grid-column: 3; align-self: center; }
-  & .ed-empty .ed-shape { width: auto; grid-auto-flow: column; align-items: center; gap: 12px; padding: 6px 8px; }
-  & .ed-empty .ed-shape-pic { width: auto; min-width: 0; }
+@container editor (min-width: 700px) and (max-width: 899px) and (max-height: 640px) {
+  & .ed-start .card:not(.ed-way) { grid-template-columns: 170px minmax(0, 1fr); gap: 10px 14px; padding: 12px 14px 14px; }
+  & .ed-shapes { gap: 8px; } & .ed-shape { min-width: 70px; } & .ed-shape .ed-shape-pic { height: 66px; } & .ed-empty .ed-shape-pic { height: 40px; } & .ed-blank { width: 40px; height: 40px; }
 }
 @container editor (min-width: 700px) and (max-height: 455px) {
-  & .ed-start .card:not(.ed-way) { padding: 8px 14px 10px; gap: 8px; }
+  & .ed-start .card:not(.ed-way) { padding: 8px 14px 10px; gap: 6px 14px; }
   & .card:not(.ed-way) > .ed-with { gap: 6px; }
   & .card:not(.ed-way) .ed-shape { padding-block: 6px; }
-  & .ed-empty .ed-shape-pic { height: 40px; } & .ed-blank { width: 40px; height: 40px; }
   & .ed-from { padding: 6px 12px; }
 }
 /* a page of its own in a low window: smaller pictures, and what is under them in a column beside them */

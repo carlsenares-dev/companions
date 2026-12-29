@@ -385,7 +385,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
-          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on && !c.away, to: c.to ?? null, idle: Boolean(c.on), shown: !c.away, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
           ...(c.looks && { looks: c.looks }) };
       }) });
     }
@@ -405,28 +405,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
             c.dx = spot(c.id) ?? 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
             Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
             where();
-            keepsFree();
           }
           then();
         });
-      });
-    }
-    // Text kept free: a moment after something changed, whoever is over a window goes to the nearest place on the floor that is over none.
-    // Without one it is out of sight until there is.
-    function keepsFree() {
-      if (settings?.['desktop.places.keepFree'] !== 'true') return;
-      const isOver = x => world.occluders.some(o => Math.min(x + 20, o.r) > Math.max(x - 20, o.l) && o.b > FLOOR.y - TALL + 3 && o.t < FLOOR.y - 3);
-      at(600, () => {
-        for (const c of cast) {
-          const lies = c.on ? c.on === 'floor' && isOver(c.x) : Boolean(c.away);
-          if (!lies || c.held || (c.on && is('they stay over a window'))) continue;
-          const free = is('they find no room where there is some') ? [] : Array.from({ length: W / 20 - 3 }, (_, i) => 40 + 20 * i).filter(x => !isOver(x)).sort((a, b) => Math.abs(a - c.x) - Math.abs(b - c.x));
-          if (!free.length && is('the last ones stay all the same')) continue;
-          if (!free.length) { if (is('one without a place is taken off the screen')) cast.splice(cast.indexOf(c), 1); else Object.assign(c, { on: null, to: null, away: true, trip: c.trip + 1 }); where(); if (is('they come and go')) at(2000, () => { Object.assign(c, { on: 'floor', away: false }); where(); }); continue; }
-          if (c.away && is('nobody comes back')) continue;
-          Object.assign(c, { on: 'floor', to: null, away: false, x: free[0], dx: free[0], y: FLOOR.y, trip: c.trip + 1 });
-          where();
-        }
       });
     }
     // The lines of a text at whose end there is room (every fourth is longer than the others): new names after each scroll.
@@ -459,7 +440,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (s) { if (!is('left behind') && !(grabbed && is('they come along only once the window is let go'))) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
-      keepsFree();
       dark = Boolean(own) && (dark || (is('never drawn again') && !inView()));
       if (inView() && !dark) for (const fn of pictures.splice(0)) at(16, fn);
     };
@@ -607,7 +587,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (!(is('some moves are not heard') && pointer.x % 3 === 0)) heard('pointer', [pointer.x, pointer.y]);
       const c = cast.find(o => o.id === inHand.id);
       if (c && !c.held && Math.hypot(pointer.x - inHand.from.x, pointer.y - inHand.from.y) > 5 && !is('a drag leaves it behind')) Object.assign(c, { held: true, on: null, to: null, trip: c.trip + 1 });
-      if (c?.held) { Object.assign(c, { x: pointer.x, y: pointer.y + (SHAPES[c.id]?.tall ?? TALL) }); where(); }
+      if (c?.held) { Object.assign(c, { x: pointer.x, y: pointer.y + SHAPES[c.id].tall }); where(); }
       decide();
     };
     // Whether the overlay gets it: true, false, or 'both'.
@@ -787,12 +767,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       },
       press({ on }) {
         const [what, which] = on.split(':'), missing = () => { throw new Error(`there is no ${on}`); };
-        // (Back out of a drawing leads over the pages with the questions it began with, which lie over the menu until the last is left.)
-        if (shown.asks) {
-          if (on !== 'back') throw new Error(`${on} is out of reach, behind div.ed-start`);
-          if (!is('the editor is never left')) shown.asks--;
-          return;
-        }
         if (what === 'roster') {
           // (Whoever leaves the page has typed the name.)
           if (shown.typed && which !== shown.id) {
@@ -802,9 +776,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
         if (what === 'kind') shown.looks = which;
-        if (['made:save', 'made:delete', 'made:arms'].includes(`${what}:${which}`) && shown.looks !== 'made') missing();
-        if (on === 'made:arms:wide' && !is('what is chosen of a skin is not kept')) keep(shown.id, { ...disk.made.get(shown.id), arms: 'wide' });
-        if (on === 'made:save' && !disk.made.get(shown.id)?.arms) missing();          // (a skin nobody changed: its file is there already)
+        if (['made:save', 'made:delete'].includes(on) && shown.looks !== 'made') missing();
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (['everyone', 'add'].includes(on)) shown.view = on;
@@ -834,12 +806,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           at(80, () => { Object.assign(shown, { view: 'one', id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
-        if (what === 'start') Object.assign(shown, { idle: BY_ITSELF, draws: true });
+        if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') {
           Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
           if (!is('a drawing is not kept while it is unfinished')) at(800, () => disk.drafts.set(DRAWING, JSON.stringify({ name: null, source: { id: SECOND, idle: shown.idle } })));
         }
-        if (on === 'back') { if (shown.draws) Object.assign(shown, { draws: false, asks: 2 }); shown.row = null; if (shown.skin) keepSkin(); }
+        if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
         // A skin somebody colors, with what is colored of it and not kept yet.
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
@@ -851,7 +823,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (which === 'discard') disk.drafts.delete(file); else shown.skin = { file, id, name, color: 'red', text: colored };
         }
         if (on === 'use') {
-          shown.draws = false;
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));

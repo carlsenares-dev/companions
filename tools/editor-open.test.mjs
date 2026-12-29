@@ -76,7 +76,7 @@ const DO = {
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
   tab: work => work.tab('moves'), moment: work => work.moment('sleep'), animate: work => work.animate('sleep', 'dig'), needs: work => work.needs('arms'),
   animateOwn: work => work.animateOwn(playId(1)), removeOwn: work => work.removeOwn(playId(2)), visited: work => work.visited({ source: { ...START, plays: START.plays.slice(1) }, id: playId(2), used: true }),
-  carry: work => work.carry(), see: work => work.see(playId(1)), anew: work => work.anew({ ...START, picks: {} }, 'Cleo'),
+  carry: work => work.carry(), see: work => work.see(playId(1)),
 };
 const OUTSIDE = {
   'Use it, Back, now() and destroy()': work => work.end(), 'a lost window or a finger elsewhere': work => work.leave(),
@@ -243,8 +243,7 @@ test('taking back also calls off a finger that has opened nothing yet', () => {
 
 test('a press that may not color anything opens nothing, and what is opened with the keys meanwhile goes on', () => {
   const { work, steps } = somebody();
-  work.anew(drawing(['.B......', '........', '........', '........'], { colors: { B: BLUE } }), 'Bo');
-  work.look('side');                                         // The front has too little for a suggestion.
+  work.look('side'); work.side('front'); work.yes();           // (made from the front: nobody can color it)
   steps.length = 0;
   assert.equal(work.down(at(3, 3)), null);
   assert.deepEqual([work.isOpen(), work.state().message], [false, { at: 'locked' }]);

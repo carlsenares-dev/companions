@@ -1,4 +1,4 @@
-// page-own-moves: 45 checks, on the preview
+// page-own-moves: 44 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
 // editor and what the browser keeps. What each button does, on both hosts and whatever is refused, is tools/menu-own-moves.test.mjs. Here is
 // what only an engine can say: a click where the button is, the keyboard, what plays in the big picture, and the layout. Returns a JSON
@@ -57,15 +57,15 @@ const cleared = () => { for (const key of Object.keys(localStorage)) if (/my-|co
 let me = await open('bit'), walk = null;
 await part('a new one', async () => {
   const titles = me.all('.page section').map(node => node.dataset.part);
-  check('each group that can have some has a way to a new one', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
+  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
   const dance = me.on('moves:new:dances').closest('section').querySelector('h2'), title = dance.textContent, words = me.d.createRange();
   dance.textContent = 'ダンス';
   words.selectNodeContents(dance);
-  check('a longer title has room, too', box(dance), words.getClientRects().length === 1 && isIn(words.getBoundingClientRect(), box(dance)));
+  check('a group with only New has room for its title', box(dance), words.getClientRects().length === 1 && isIn(words.getBoundingClientRect(), box(dance)));
   dance.textContent = title;
-  const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['moves.walk']).querySelector('.movetile')), its = box(add);
+  const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['editor.walk']).querySelector('.movetile')), its = box(add);
   check('it stands beside the others, and is narrower', [its, beside], Math.abs(its.top - beside.top) < 1 && its.left >= beside.right && its.width < beside.width);
-  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['moves.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
+  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['editor.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
   const label = add.querySelector('span:not(.ic)');
   label.textContent = 'Nouveaux';
   check('a longer word fits on New beside the move', box(add), isIn(box(label), box(add)) && box(add).top === beside.top);
@@ -74,12 +74,12 @@ await part('a new one', async () => {
   await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');
   check('the editor opens in the place of the page', me.focus(), !!me.editor() && !me.seen(me.on('tab:moves')) && me.focus().startsWith('begin:'));
-  await me.click(me.one('.ed-begin'));                                 // (drawing it from the first side: Bit has no template for a walk)
+  await me.click(me.one('.ed-begin'));
   await me.kept(); await me.canUse();
   await me.click('use'); await me.gone();
   walk = me.ids()[0];
   await until(() => me.on(`own:${walk}`), 'its tile'); await pause(60);
-  check('used it has a tile in its group, and the companion does it now', me.group(STRINGS['moves.walk']).textContent, me.group(STRINGS['moves.walk']).contains(me.tile(walk)) && me.isOn(walk) && !me.isOn('walk') && me.runtime.getCompanion('bit').plays.walk === walk);
+  check('used it has a tile in its group, and the companion does it now', me.group(STRINGS['editor.walk']).textContent, me.group(STRINGS['editor.walk']).contains(me.tile(walk)) && me.isOn(walk) && !me.isOn('walk') && me.runtime.getCompanion('bit').plays.walk === walk);
   check('the keyboard is on it', me.focus(), me.focus() === `own:${walk}`);
   check('and it was said', me.said(), me.said().includes(text('moves.own.plays', { name: 'Bit', animation: me.list().animations[0].name })));
 });
@@ -126,7 +126,7 @@ await part('choosing a walk', async () => {
       }
     }
     group.removeAttribute('dir');
-    check(`${way}: one stop for walks, arrows choose and wrap in both directions`, wrong, !wrong.length && radios.length === 3 && group.getAttribute('aria-label') === STRINGS['moves.walk']);
+    check(`${way}: one stop for walks, arrows choose and wrap in both directions`, wrong, !wrong.length && radios.length === 3 && group.getAttribute('aria-label') === STRINGS['editor.walk']);
   }
 });
 
@@ -190,18 +190,10 @@ await part('deleted, and back', async () => {
 });
 
 await part('left in the middle', async () => {
-  async function begin() {
-    await me.click('moves:new:free');
-    await me.click(me.one('.pop button'));
-    await until(() => me.one('.ed-begin'), 'the editor');
-    await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])')); await pause(40);
-  }
-  await begin();
-  await me.panel.finish(); me.close(); me = await open('bit');
-  check('a window that closes with an untouched template leaves no draft', me.list().drafts.length, me.list().drafts.length === 0);
-  await begin();
-  await me.click('row:add');
-  await me.kept();
+  await me.click('moves:new:free');
+  await me.click(me.one('.pop button'));
+  await until(() => me.one('.ed-begin'), 'the editor');
+  await me.click(me.one('.ed-begin')); await pause(40);
   const id = me.ids().find(one => one !== walk && !me.list().animations.some(({ id: its }) => its === one));
   await me.panel.finish();                                             // (what the app does before its window closes)
   me.close();
@@ -342,7 +334,7 @@ await part('the pictures of one in a narrow window, in other languages', async (
     me.runtime.setOptions({ language: lang }); await until(() => menu(me).lang === lang, lang); await me.moves();
     me.on('moves:new:free').scrollIntoView({ block: 'nearest' }); await pause(60);
     await me.click('moves:new:free'); await me.click(me.one('.pop button'));
-    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])'));
+    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin'));
     await until(() => me.all('.ed-picture').length > 1, 'its pictures'); await pause(60);
     const row = me.one('.ed-pictures'), line = me.one('.ed-row-line'), cards = me.all('.ed-picture');
     seen[lang] = `${cards.length} pictures, ${row.scrollWidth} in ${row.clientWidth}, ${line.offsetHeight} high over them`;
@@ -351,7 +343,7 @@ await part('the pictures of one in a narrow window, in other languages', async (
       const [number, stays] = [...card.querySelectorAll('b, small')].map(wordsIn);
       if (!isIn(number, box(card)) || !isIn(stays, box(card)) || (number.right > stays.left && number.bottom > stays.top + 1)) wrong.push(`${lang}: ${card.textContent}`);
     }
-    await me.click('back'); await me.click('back'); await me.gone();   // (over what it can begin with)
+    await me.click('back'); await me.gone();
   }
   check('all six stand side by side, their words are in them, and what is over them takes one line', wrong.length ? { wrong, seen } : seen, !wrong.length);
   me.runtime.setOptions({ language: 'en' });

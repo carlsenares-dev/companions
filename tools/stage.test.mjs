@@ -550,21 +550,3 @@ test('with less motion set in the system it stands until it is asked for somethi
   show.tour(true);
   assert.ok(await until(() => me().x !== x));
 });
-
-test('the frame takes a checked set of blocks before the first move and replaces it live', async t => {
-  const { block } = JSON.parse((await import('node:fs')).readFileSync(new URL('./blocks/stripe.json', import.meta.url)));
-  const { kindOf } = await import('../engine/abilities/playerblocks.js');
-  const { put, shown, show, me } = await open(t);
-  const builder = (await import('./skin/test-design.mjs')).testDesign('gardener'), choice = 'block:' + block.id;
-  const give = blocks => show.wear({ block: choice, blocks });
-  give([block]);
-  await shown(put(builder));
-  const kind = () => kindOf(me());
-  assert.deepEqual(kind(), block);
-  give([null, { ...block, rows: block.rows.slice(1) }]);
-  assert.equal(kind(), 'own');
-  give([block]);
-  assert.deepEqual(kind(), block);
-  give([]);
-  assert.equal(kind(), 'own');
-});
