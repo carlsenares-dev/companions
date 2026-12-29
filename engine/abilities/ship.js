@@ -18,7 +18,7 @@ import { cast, pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
-import { PARTY_COLORS } from '../props.js';
+import { PARTY_COLORS } from '../game-art.js';
 import * as fx from '../particles.js';
 import { eyeRows, grab, peeking, put, sizeOf, throwOut } from './caught.js';
 import { groundOf } from './weapons.js';

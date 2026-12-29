@@ -19,10 +19,24 @@ export function totals() {
 export function add(to, from) {
   for (const [k, value] of Object.entries(from)) {
     if (typeof value === 'object') add(to[k] ??= {}, value);
-    else if (['longest', 'distance', 'longestOdds'].includes(k)) to[k] = Math.max(to[k], value);
+    else if (['longest', 'distance', 'longestOdds'].includes(k)) to[k] = Math.max(to[k] ?? 0, value);
     else to[k] = (to[k] ?? 0) + value;
   }
   return to;
+}
+// A due clock keeps ticking. Discount only the part of this frame
+// inside the gap when the file and a cast were otherwise ready.
+export function gameTime(sample, timer, dt, gapLeft, ready) {
+  const wait = Math.max(0, timer.elapsed - timer.interval);
+  const due = Math.min(dt, wait);
+  sample.eligible += dt;
+  sample.longest = Math.max(sample.longest, wait);
+  sample.due += due;
+  const held = due + Math.min(0, gapLeft);
+  if (held > 0 && ready()) sample.held += held;
+}
+export function expectedGames({ eligible, held, mean }, first = mean) {
+  return Math.max(0, 1 + ((eligible - held) / 60000 - first) / mean);
 }
 export const sum = group => Object.values(group).reduce((a, b) => a + b, 0);
 const format = n => Number(n.toFixed(2));

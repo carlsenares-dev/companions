@@ -3,12 +3,19 @@
 
 import { env } from './core.js';
 import { blit } from './pixels.js';
-import { chairPixels, castlePixels, bedBackPixels, blanketPixels, FILE } from './props.js';
+import { chairPixels, castlePixels, bedBackPixels, blanketPixels } from './props.js';
 import { home, castleLeft, castleScale, floorY } from './world.js';
 import { placesHeld } from './edges.js';
 import { cut, thingBehind } from './cover.js';
 
-export const props = new Set();
+import { screenMode } from './modes.js';
+
+export const props = new class extends Set {
+  add(p, by = p.owner) {
+    screenMode.events?.put(p, by);
+    return super.add(p);
+  }
+}();
 placesHeld.push(() => props);
 // The one being drawn just now, null outside of it: when a drawing throws, the runtime takes away
 // that one and its owner.
@@ -54,11 +61,6 @@ function drawBack(p, now) {
   if (p.kind === 'chair' || p.kind === 'bed') {
     // It unfolds from the floor up: rows above `reveal` aren't drawn yet.
     blit((p.kind === 'bed' ? BED : CHAIR).filter(([, r]) => r >= -p.reveal), p.x, p.y, p.s, now, null);
-  } else if (p.kind === 'file') {                      // a thrown file, spinning
-    ctx.save();
-    ctx.translate(Math.round(p.x), Math.round(p.y)); ctx.rotate(p.rot || 0);
-    blit(FILE, -1.5 * p.s, -0.5 * p.s, p.s, now, null);
-    ctx.restore();
   } else if (p.draw) {                  // something that draws itself (a pest, an ability's things)
     p.draw(now);
   }

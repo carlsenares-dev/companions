@@ -126,7 +126,7 @@ const MENU_WITHOUT = {
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 
 addPart('colors', `export * from './${PAINT}';`);
-addPart('modes', "export { naps, modeWait, quietOne, rhythm, losesRoll } from './engine/mode-rules.js'; export * as records from './engine/records.js'; export { trips } from './engine/mode-trips.js';");
+addPart('modes', "export { createEvents } from './runtime/mode-events.js'; export { naps, modeWait, quietOne, rhythm, losesRoll } from './engine/mode-rules.js'; export * as records from './engine/records.js'; export { trips } from './engine/mode-trips.js';");
 // The settings sheet and its menu (web/menu.js loads it).
 addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint from './${PAINT}';`);
 // The fights, what companions play together, and what plays a Show me: a part of their own each (the runtime asks for it when a
@@ -178,7 +178,7 @@ const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'imp
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
-    b.onResolve({ filter: /[\\/]mode-(rules|trips)\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
+    b.onResolve({ filter: /[\\/]mode-(rules|trips|events)\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
     b.onResolve({ filter: /[\\/]records\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, 'engine/records.js') ? { path: path.join(WEB, 'records-later.js') } : null));
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
@@ -283,10 +283,6 @@ const partsPlugin = {
     // What the player skins fight with, loaded with the first duel one of them is in.
     build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
       contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
-    // And their duel with two beds.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerbedfight-source\.js$/ }, a => ({
-      contents: "export const bringBeds = () => import('./playerbedfight.js').then(m => m.bedfight);", loader: 'js', resolveDir: path.dirname(a.path),
     }));
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));

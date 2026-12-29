@@ -8,5 +8,4 @@ import { loadPart } from './designs.js';
 const pests = comesLater(() => loadPart('pests'), 'no bugs');
 export const bringPests = pests.bring, pestsReady = pests.ready;
 // (Nobody asks for one before they are here.)
-export const spawnPest = (...where) => pests.code.spawnPest(...where);
-export const pestAppears = (...one) => pests.code.pestAppears(...one);
+export const meetPest = (...args) => pests.code.meetPest(...args);

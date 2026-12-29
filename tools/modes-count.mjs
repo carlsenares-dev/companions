@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { observe, audio, displays, flash, sound } from './lib/mode-watch.mjs';
 import { observeTrips } from './lib/trip-watch.mjs';
-import { add, totals, print, sourceOf } from './lib/mode-table.mjs';
+import { add, totals, print, sourceOf, gameTime, expectedGames } from './lib/mode-table.mjs';
 
 const observer = {};
 const travel = {};
@@ -22,6 +22,7 @@ const { clockNow } = await import('../engine/clock.js');
 const { goHome, comeOut } = await import('../engine/acts.js');
 designs['skin-gardener'] = testDesign('gardener');
 const casts = {
+  games: 'clawd explorer ares cat recycle-bin fox bit pig terminal baku clock gopher',
   desk: 'clawd bit chrome ares terminal clock baku pig panda red-panda gopher kitsune',
   friends: 'cat fox duo dog hannah hamster snail cassette lag bastet bit clawd',
   winter: 'skin-gardener bit cat clawd fox clock baku terminal panda red-panda dino hermit-crab',
@@ -129,7 +130,36 @@ async function run(cast, seed) {
     }
   }
 
+  const games = {};
+  if (cast === 'games') for (const kind of ['party', 'duel', 'ball', 'evil']) {
+    const interval = MODES[mode][kind];
+    if (!interval) continue;
+    const mean = Array.isArray(interval) ? (interval[0] + interval[1]) / 2 : interval;
+    games[kind] = { eligible: 0, due: 0, held: 0, tries: 0, starts: 0, noRoom: 0, longest: 0, expected: 0, mean };
+  }
   Object.assign(observer, {
+    tick(timer, dt, gapLeft, ready) {
+      const sample = games[timer.kind];
+      if (!sample) return;
+      shadow = true;
+      try { gameTime(sample, timer, dt, gapLeft, ready); }
+      finally { shadow = false; }
+    },
+    attempt(timer) {
+      const sample = games[timer.kind];
+      if (sample) sample.tries++;
+    },
+    spend(timer, visible, ended, opening) {
+      if (!opening && timer.elapsed < timer.interval) fault('early ' + timer.kind);
+      const sample = games[timer.kind];
+      if (!sample) return;
+      if (!visible) { sample.noRoom++; return; }
+      sample.starts++;
+      if (!Number.isFinite(ended)) return;
+      const gap = timer.last - ended;
+      if (gap < (mode === 'wild' ? 45000 : 300000)) fault('short gap before ' + timer.kind);
+      sample.gap = Math.min(sample.gap ?? Infinity, gap);
+    },
     answer(reason) { if (!shadow && reason) row.no[reason]++; return reason; },
     // The clock, fidgets, pauses and interruptions give the actual number
     // of chances. Integrate over *all* legal choices before seeing the draw.
@@ -257,7 +287,7 @@ async function run(cast, seed) {
   const restore = displays(inspect.props, observer.display);
   Date.now = () => 1800000000000 + w.now;
   const returning = new Map();
-  let next = 18000, release = Infinity, wake = 0;
+  let next = cast === 'games' ? Infinity : 18000, release = Infinity, wake = 0;
   try {
     assert.equal(modeOf(), mode);
     if (cast === 'winter') w.runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: Date.now(), bottom: true } });
@@ -335,7 +365,15 @@ async function run(cast, seed) {
   print(label, row);
   for (const [key, count] of signals) console.log('SIGNAL', label, key, count);
   console.log('actions by final size and participants', [...names].map(([key, k]) => key + '=' + k).join(' '));
-  console.log('MODE ' + JSON.stringify({ mode, n, cast, seed, row, people }));
+  for (const [kind, sample] of Object.entries(games)) {
+    const first = kind === 'party' && MODES[mode].first || sample.mean;
+    sample.expected = expectedGames(sample, first);
+    delete sample.mean;
+    console.log('CLOCK', label, kind, 'eligible min', sample.eligible / 60000, 'tries', sample.tries,
+      'visible', sample.starts, 'no room', sample.noRoom, 'due ms', sample.due, 'gap alone ms', sample.held,
+      'max wait ms', sample.longest, 'min gap ms', sample.gap);
+  }
+  console.log('MODE ' + JSON.stringify({ mode, n, cast, seed, row, people, games }));
   if (row.errors) process.exitCode = 1;
   return row;
 }

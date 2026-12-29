@@ -49,14 +49,20 @@ export function refusal(me, what, others = nobody, outer = doing(me)) {
 export const why = (me, what, others, outer) => !refusal(me, what, others, outer);
 
 export function admit(me, what, others = nobody, outer = doing(me)) {
-  if (what.members) return what;        // already decided, before the first change
+  if (what.members) {
+    const { owner } = what;
+    if (owner?.event && (owner.event.over || owner.over)) return null;
+    if (!what.asked && what.revision !== screenMode.events?.revision)
+      return admit(me, { ...what.what, by: what.by }, what.members.slice(1), owner ?? outer);
+    return what;
+  }
   what = asAction(what);
   const by = what.by ?? outer?.by ?? me, asked = what.asked ?? outer?.asked ?? false;
   if (!why(me, { ...what, by, asked }, others, outer)) return null;
   const members = [me, ...others];
   const paced = screenMode.mode && !always.has(what.id) && !unpaced.has(what.id);
   const size = paced ? sizeWith(me, what, others, outer) : what.size;
-  return { what, by, asked, size, members, turn: paced ? takesTurn(what) : what.turn, owner: outer?.turn?.owner };
+  return { what, by, asked, size, members, revision: screenMode.events?.revision, turn: paced ? takesTurn(what) : what.turn, owner: outer?.turn?.owner };
 }
 
 function raise(owner, size) {
@@ -86,7 +92,10 @@ export function effect(me, what, others) {
 function finish(r, cutShort = false) {
   if (r.over) return;
   r.over = true;
-  if (r.turn?.owner === r) r.turn.owner = null;
+  if (r.turn?.owner === r) {
+    r.event?.releaseTurn(r);
+    r.turn.owner = null;
+  }
   for (const me of r.runs.keys()) {
     const current = active.get(me);
     if (current !== r) {
@@ -138,11 +147,13 @@ export function open(gs, decision, continued) {
   if (number(gs[0]) !== me.gen) return;
   const { what, by, asked, size } = decision;
   const r = continued ?? {
-    id: what.id, kind: what.kind, wake: what.wake, by, asked, since: clockNow(), size,
+    id: what.id, revision: decision.revision, kind: what.kind, wake: what.wake, by, asked, since: clockNow(), size,
     runs: new Map(), asker: me, outer, turn: outer?.turn, over: false,
   };
+  if (screenMode.mode && decision.owner?.event) r.turn = decision.owner.turn;
   if (!r.turn && decision.turn) r.turn = { owner: r };
   if (screenMode.mode) {
+    if (!continued) screenMode.events?.opened(r, gs, decision);
     r.snow = what.snow;
     raise(r, size);
     raise(r.turn?.owner, size);
@@ -164,10 +175,11 @@ export function close(r, g) {
 
 // Observe settlement without interposing another promise between script and caller.
 export function during(g, what, script, others) {
+  if (screenMode.mode && g.n !== g.me.gen) return;
   const decision = admit(g.me, what, others);
   if (!decision) return;
   const r = open([g], decision);
-  if (!r) return script(g);
+  if (!r) return screenMode.mode ? undefined : script(g);
   const end = () => close(r, g);
   try {
     const result = script(g);
