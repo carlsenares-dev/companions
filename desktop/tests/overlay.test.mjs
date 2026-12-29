@@ -334,14 +334,6 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     });
   }
 
-  await t.test('Show me hears what it is to be in the snow, and nothing else is played for it', async () => {
-    const p = await overlay(['bit']);
-    await p.send({ type: 'showMe', ticket: 1, id: 'bit', key: 'weather', with: null, what: 'fight', elsewhere: [] });
-    await p.until(`bridge.calls.some(c => c.command === 'shown')`);
-    assert.deepEqual(await p.evaluate(`bridge.calls.find(c => c.command === 'shown').args`), { ticket: 1, played: false, reason: 'partner' }, 'nobody is there to fight with');
-    await p.clean();
-  });
-
   await t.test('a partner moved here by the host is a member; elsewhere companions do not visit', async () => {
     const p = await overlay(['robot']);
     await p.send({ type: 'appear', id: 'bit' });

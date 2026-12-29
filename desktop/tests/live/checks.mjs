@@ -13,7 +13,7 @@ import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, n
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -1239,6 +1239,74 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       }
       return `${mb(had)}, gone ${took()}`;
     });
+  });
+
+  // ---------- text kept free ----------
+  // With "Keep text free" nobody stays over a window. (What the test's own windows hold the app can't know, so all of each counts as text.
+  // On the upper edge of one they may stand: their body is over the desktop there.)
+  await run('free', PLAYERS, { ...both, settings: { ...STILL, 'desktop.places.keepFree': 'true' } }, async () => {
+    const WITHIN = 20000, WATCHED = 5000, DEEP = 3;      // (px: so far a body may be over the window, for rounding and for feet on its edge)
+    let w = null;
+    const isOver = ({ body: a }, b = inWorld(w.key)) => Boolean(a && b) && Math.min(a.r, b.r) - Math.max(a.l, b.l) > DEEP && Math.min(a.b, b.b) - Math.max(a.t, b.t) > DEEP;
+    const boxOf = ({ l, t, r, b }) => [l, t, r, b].map(u).join();
+    const covers = id => { const c = here(id), problem = notResting(c, where()); return problem ?? (isOver(c) ? `on ${c.on} its body (${boxOf(c.body)}) is over the window (${boxOf(inWorld(w.key))})` : null); };
+    const opens = async frame => {
+      w = behind = await windows.open(frame);
+      await until("the app's world has the test's window", () => (inWorld(w.key) ? null : `${w.key} is not in it`), 5000);
+      mark = app.log.read();
+    };
+    // They find a place that covers nothing, and keep it.
+    async function findPlaces(ids = PLAYERS) {
+      for (const id of ids) await until(`${id} covers nothing of the window`, () => (here(id) ? covers(id) : 'the log says nothing new'), WITHIN);
+      for (const end = now() + WATCHED; now() < end; await sleep(250)) for (const id of ids) { app.log.read(); const c = here(id); if (settled(c) && isOver(c)) throw new Error(`${id} had left, and is over the window again: ${covers(id)}`); }
+      return ids.map(id => `${id} on ${here(id).on} at ${u(here(id).x)}`).join(', ');
+    }
+
+    try {
+      const left = await check('when a window opens behind somebody at rest, everyone goes where they cover nothing of it', async () => {
+        for (const id of PLAYERS) await home(id);
+        const { bounds, unit } = page(), width = u(work.width / 3), top = u(work.y + work.height * 0.4), middle = bounds.left + here(ONE).x * unit;
+        const frame = { x: u(Math.min(Math.max(middle - width / 2, work.x), work.x + work.width - width)), y: top, width, height: work.y + work.height - top };
+        if (!isOver(here(ONE), toPage(frame, page()))) throw new NotTested(`${ONE} at ${boxOf(here(ONE).body)} would cover nothing of a window at ${say(frame)}`);
+        await opens(frame);
+        return findPlaces();
+      });
+      await check('sent somewhere else, nobody comes to rest over it', async () => {
+        if (!left) throw new NotTested('they did not leave it in the first place');
+        const at = [];
+        for (let times = 0; times < 3; times++) { await show(TWO, 'far'); await until(`${TWO} covers nothing of the window`, () => covers(TWO), WITHIN); at.push(here(TWO).on); }
+        return `it went to ${at.join(', ')}`;
+      });
+      await check('put down over it by hand, one goes to a place beside it by itself', async () => {
+        if (!left) throw new NotTested('they did not leave it in the first place');
+        before ??= await windows.pointer();
+        await home(ONE);
+        const { bounds, unit } = page(), { body } = here(ONE), from = onDesktop({ x: (body.l + body.r) / 2, y: (body.t + body.b) / 2 }), { frame } = w, to = { x: u(frame.x + frame.width / 2), y: u(frame.y + frame.height / 2) };
+        const who = await press(from, { above: true });
+        let problem = null;
+        try {
+          await point(to, from);
+          await until('it goes with the pointer', () => { const c = here(ONE); return !c?.held ? 'nobody holds it' : Math.abs(bounds.left + c.x * unit - to.x) > 30 ? `it is at x ${c.x}` : null; }, 5000);
+        } catch (e) { if (e instanceof NotTested) throw e; problem = e.message; } finally { await button(false); }
+        const got = await who({ dragged: true });
+        if (problem || got.ids[0] !== ONE) throw new Error(`${problem ? `${problem}. ` : ''}The press ${got.text}`);
+        return findPlaces([ONE]);
+      });
+      await leavePointer();
+
+      const away = await check('with a window over the whole screen there is no place: they go out of sight, stay there and are not gone', async () => {
+        await opens({ x: work.x, y: work.y, width: work.width, height: work.height });
+        const seen = id => { const c = here(id); return !c ? 'the log says nothing of it' : c.shown ? covers(id) ?? `it stands on ${c.on}` : null; };
+        for (const id of PLAYERS) await until(`${id} is out of sight`, () => seen(id), WITHIN);
+        for (const end = now() + WATCHED; now() < end; await sleep(250)) for (const id of PLAYERS) { app.log.read(); if (seen(id)) throw new Error(`${id} was out of sight and came again: ${seen(id)}`); }
+      });
+      await check('when the window closes they are back by themselves', async () => {
+        if (!away) throw new NotTested('they did not go out of sight');
+        mark = app.log.read();
+        await windows.closeAll();
+        for (const id of PLAYERS) await until(`${id} is back`, () => (where() ? notResting(here(id), where()) : 'the log says nothing new'), WITHIN);
+      });
+    } finally { await leavePointer(); }
   });
 
   // ---------- what the app is to macOS ----------

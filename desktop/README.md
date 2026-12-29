@@ -475,7 +475,7 @@ Known limits of what is kept:
   On the MacBook measured below, Bit alone loads in 6 ms and its overlay renderer uses 71.9 MB RSS.
 - **Show me** (the menu's buttons: `runtime/README.md`). The settings window's runtime never runs
   (nothing is drawn there), so a Show me plays on an overlay: the menu's host hook is
-  `showMe(id, key, { with, what })` → `invoke('show_me', { id, key, with, what })`, a promise of
+  `showMe(id, key, { with })` → `invoke('show_me', { id, key, with })`, a promise of
   `{ played, reason }` once it is over (`panel.rs` `show_me`, which waits for the overlay's answer,
   at most six minutes). The hook passes the partner the settings window's runtime picks when the
   menu names none, `with: options.with ?? runtime.showMe.partner(id, key)`, so the app can bring
