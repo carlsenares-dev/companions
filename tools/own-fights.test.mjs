@@ -281,6 +281,44 @@ for (const [kind, [a, b]] of Object.entries(KINDS)) test(`${kind}: a drawn one c
   assert.ok(hit > 0);
 });
 
+// Only a bit in the middle of it, two squares each way.
+const tiny = rows => { const c = rows[0].length >> 1, r = rows.length >> 1; return rows.map((row, i) => [...row].map((ch, j) => ((i === r || i === r - 1) && (j === c || j === c - 1) ? (ch === '.' ? row.replace(/\./g, '')[0] ?? ch : ch) : '.')).join('')); };
+test('a picture that reaches less far than its body: it goes in until that one touches, and back again, a bit in every frame', async () => {
+  for (const foe of ['dino', 'snowman', 'cerberus']) for (const right of [true, false]) for (const [hit, times] of [[0, [240]], [1, [200, 120, 200]]]) {
+    const world = await desk(['bit', foe], { bit: [{ art: tiny, times, hit }] }), said = `${foe} ${right ? 'to the right' : 'to the left'}, ${times}`;
+    try {
+      let near = null, last = null, most = 0, S = null;
+      const A = world.me('bit'), look = () => { if (last !== null) most = Math.max(most, Math.abs(A.x - last) / env.S); last = A.x; };
+      const each = (_, A, B) => {
+        S ??= duelOn()?.f.get(A)?.attack ?? null;
+        if (S && near === null && S.firstAt !== undefined) near = air(A, B, world.now);
+        if (S) look();
+      };
+      assert.equal(await once(world, 'bit', foe, { right, each }), 1, said);
+      assert.ok(near <= 3, `${said}: ${near} pixels of air as it hits`);
+      for (let i = 0; i < 40; i++) { await world.frame(); look(); }
+      assert.ok(most < 6, `${said}: ${most} pixels in one frame`);
+      assert.ok(isOff(A), said);
+    } finally { await world.close(); }
+  }
+});
+test('one that goes over the other one as it is drawn hits nobody, and its Show me has played all the same', async () => {
+  const world = await desk(['bit', 'terminal'], { bit: [{ art: (rows, i) => (i === 1 ? rows.map((row, r) => (r ? row.replace(/[^.]/g, '.') : row.replace(/\./g, () => rows[rows.length >> 1].replace(/\./g, '')[0]))) : rows) }] });
+  try {
+    const [A, B] = ['bit', 'terminal'].map(world.me);
+    world.place('bit', 'left', 330); world.place('terminal', 'left', 500);
+    await world.play(100);
+    let answer = null, D = null, seen = false;
+    const look = A.design.plays[0].steps[1][0];
+    world.runtime.showMe.play('bit', world.name('bit')).then(got => { answer = got; });
+    await world.until(() => { D ??= duelOn(); seen ||= A.pose.variant === look; return answer; }, 20000);
+    assert.deepEqual([answer.played, seen, D.hits], [true, true, 0]);
+    await world.play(1500);
+    assert.ok([A, B].every(isOff));
+    assert.deepEqual(world.errors.map(String), []);
+  } finally { await world.close(); }
+});
+
 // ---------- one that throws ----------
 // From now on whoever asks this one for its pictures hears an error.
 const breaks = play => Object.defineProperty(play, 'steps', { configurable: true, enumerable: false, get() { throw new Error('a broken animation'); } });

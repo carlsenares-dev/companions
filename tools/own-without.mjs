@@ -3,8 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 const PLAYS = 'engine/plays.js', FIGHTS = 'engine/fights.js', SHOW = 'runtime/showme.js', PLAYER = 'runtime/showme-play.js', OWN = 'tools/own-fights.test.mjs', BLOWS = 'tools/fights-blows.test.mjs', LATER = 'tools/showme-later.test.mjs';
 const PARTS = [
-  ['a pixel or two above or below', PLAYS, '[0, 1, -1, TOUCHES, -TOUCHES].some(', '[0].some(', OWN, 'one that hovers is hit'],
+  ['a pixel or two above or below', PLAYS, '(k.way ? [0] : [0, 1, -1, TOUCHES, -TOUCHES]).some(', '[0].some(', OWN, 'one that hovers is hit'],
   ['only so far it catches up', PLAYS, 'const CATCHES = 3;', 'const CATCHES = 300;', OWN, 'the blow is judged by that picture'],
+  ['closer than its body has room', PLAYS, 'left = CATCHES + Math.max(0, inside, ...', 'left = CATCHES + Math.max(0, ...', OWN, 'a picture that reaches less far than its body'],
+  ['and back again', PLAYS, 'if (over > 0) k.go(', 'if (over > 1e9) k.go(', OWN, 'a picture that reaches less far than its body'],
+  ['one that gets out of its way, exactly', PLAYS, '(k.way ? [0] : [0, 1, -1, TOUCHES, -TOUCHES]).some(', '[0, 1, -1, TOUCHES, -TOUCHES].some(', 'tools/own-fights-outside-playing.test.mjs', 'several attacks uses its new attack'],
+  ['closer until it touches exactly', PLAYS, '&& (near() || !touches(k))) return;', '&& !touches(k)) return;', 'tools/own-fights-outside-playing.test.mjs', 'uses its new attack regularly'],
+  ['shown, though it hits nobody', PLAYER, "&& rests('nothing')) return;", "&& move.drawn) { couldnt(me, 'nothing'); return; }", OWN, 'one that goes over the other one as it is drawn'],
   ['only those for a fight are asked', PLAYS, '(me.design.plays ?? []).filter(({ as }) => as === \'fight\').flatMap(play => {', 'playsOf(me).filter(({ as }) => as === \'fight\').flatMap(play => {', OWN, 'none of a duel’s business'],
   ['each one asked by itself', PLAYS, 'if (!fault(me, play, error)) throw error; return []; }', 'throw error; }', OWN, 'of two for a fight the one that is broken rests'],
   ['a torn picture is whose it is', 'engine/bodies.js', 'catch { return { rows, cols }; }', 'catch (error) { throw error; }', OWN, 'a picture of the other one that can’t be drawn'],

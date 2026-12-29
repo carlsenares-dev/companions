@@ -308,7 +308,7 @@ diff --git a/engine/plays.js b/engine/plays.js
  import { buildCompanion } from './rig.js';
  export { playNow, playOf, roomOf } from './play-pictures.js';
  
-@@ -188,6 +191,143 @@ export const attackIn = play => async (g, mite) => {
+@@ -188,6 +191,158 @@ export const attackIn = play => async (g, mite) => {
  const TURNS = 160;
  const attackTime = (me, play) => [TURNS + startOf(play, play.hit), 2 * TURNS + roundMs(play)];
  
@@ -316,15 +316,15 @@ diff --git a/engine/plays.js b/engine/plays.js
 +// One for a fight is a blow of a duel (ready and strike, as blows.js has them), so whatever a duel does about a blow holds for it too: the
 +// other one sees it coming, gets out of its way or doesn't, and it is broken off when that one is gone. It draws itself together, goes over
 +// until the picture that hits touches the other one, and shows its pictures at their own pace. The blow is judged by that picture: it lands
-+// where that is at the other one as both are drawn then, else it goes past in front of it. A picture that reaches less far than its body
-+// does as it stands there (a jump on the spot) counts with that, so it lands from right beside the other one.
++// where that is at the other one as both are drawn then, else it goes past in front of it. For a picture that reaches less far than its body
++// does as it stands there (a jump on the spot) it goes in so much closer while that one shows, and back again after the blow.
 +const WIND = 300;               // how long it draws itself together, ms
 +const LONG = 1200, LONGER = 2400;   // a blow that comes later than this after the first picture costs the other one more, and is easier to get away from: most from LONGER on
 +const HEAVY = 1.5, SLOW = 0.25; // ... so much more, and so many of those that would have hit don't
 +const BESIDE = 1, INTO = 1;     // how near they get (pixels at screen size): two that fight are kept so far apart (bodies.js), and the picture that hits goes so far into the other one
 +const TOUCHES = 2;              // ... and how much air there may be between them at a blow that lands, to the side, above or below: one that hovers goes up and down meanwhile
 +const SHORT = { back: 3, hop: 2, block: 12 };   // ... and how much is left to one that gets out of its way so, or it would look like a blow that landed (as with the plain ones: blows.js)
-+const CATCHES_UP = 100, CATCH = 0.2;   // pictures that reach further before that one hold it off: then it goes on up to the other so long (ms), so fast (pixels a ms),
++const CATCHES_UP = 100, CATCH = 0.2;   // pictures that reach further before that one hold it off, and so does its body: then it goes on up to the other so long (ms), at least so fast (pixels a ms),
 +const CATCHES = 3;              // ... as far as they held it off, and so much more. Whoever is further off by then isn't hit
 +
 +// How much air there is between it and the other one as it stands there, and with that picture on (pixels at screen size, Infinity where one is
@@ -343,7 +343,10 @@ diff --git a/engine/plays.js b/engine/plays.js
 +}
 +
 +function blowOf(play, until) {
-+  const near = k => [0, 1, -1, TOUCHES, -TOUCHES].some(up => Math.min(...airWith(k, play, play.hit, up)) <= TOUCHES);
++  // How much air there is between that picture and the other one, and whether it touches it: also from just above or below, whatever else of it is beside that one.
++  // (One that is about to get out of its way is hit only by what is right at it.)
++  const airNow = (k, up) => airWith(k, play, play.hit, up)[1];
++  const touches = k => (k.way ? [0] : [0, 1, -1, TOUCHES, -TOUCHES]).some(up => airNow(k, up) <= TOUCHES);
 +  // How far it has to go until that picture is at the other one: never further than right beside it.
 +  const toGo = k => {
 +    const [stands, shows] = airWith(k, play, play.hit), left = Math.min(stands - BESIDE, shows + INTO);
@@ -370,23 +373,35 @@ diff --git a/engine/plays.js b/engine/plays.js
 +      if (!plays(me, play)) return;
 +      await over(k, toGo, ms - until);
 +      if (!plays(me, play)) return;
-+      const design = me.look.design || me.design, from = beginsAt(me, play), by = until + Math.min(play.steps[play.hit][1], CATCHES_UP);
-+      let struck = false, last = clockNow(), left = CATCHES + Math.max(0, ...play.steps.slice(0, play.hit).map((_, i) => BESIDE - airWith(k, play, i)[1]));
++      const design = me.look.design || me.design, from = beginsAt(me, play), long = play.steps[play.hit][1], within = Math.min(long, CATCHES_UP);
++      const [stands, shows] = airWith(k, play, play.hit), inside = Number.isFinite(shows - stands) ? shows - stands : 0;
++      let struck = false, first = true, went = 0, last = clockNow(), left = CATCHES + Math.max(0, inside, ...play.steps.slice(0, play.hit).map((_, i) => BESIDE - airWith(k, play, i)[1]));
++      const fast = Math.max(CATCH, 1.5 * left / within);
 +      const blow = now => {
 +        const passed = clockNow() - last;
 +        last = clockNow();
-+        if (struck) return;
-+        if (!k.way && S.mode === 'on' && now < by && left > 0 && !near(k)) {
-+          const dx = clamp(toGo(k), 0, Math.min(CATCH * passed, left));
-+          left -= dx;
-+          k.go(dir * dx);
-+          if (!near(k)) return;
++        if (struck) {
++          // (Back to where its body has room, by the time that picture is over.)
++          const over = went ? BESIDE - airWith(k, play, play.hit)[0] : 0;
++          if (over > 0) k.go(-dir * Math.min(over, passed * Math.max(CATCH, over / Math.max(passed, until + long - now))));
++          return;
 +        }
++        // (Up to it as long as it can get there: at least once, however long a frame is.)
++        const early = now < until + within, may = !k.way && S.mode === 'on', near = () => air > TOUCHES && air - left <= TOUCHES;
++        let air = airNow(k);
++        if (may && (early || first) && near()) {
++          const dx = Math.min(air + INTO, fast * passed, left);
++          left -= dx; went += dx;
++          k.go(dir * dx);
++          air = airNow(k);
++        }
++        first = false;
++        if (may && early && (near() || !touches(k))) return;
 +        struck = true;
 +        const { out, up } = tipOf(play, design, play.hit, dir > 0 || mirrors(play, design)), { foe } = k, y = me.y - up * me.s;
 +        // (Where the picture touches it, it lands, however high up that one is. How near and how low one has to be for any other blow up close
 +        // is asked of those with S.close alone: standIn in fights.js.)
-+        if (S.mode === 'on' && near(k)) Object.assign(S, { close: false, at: { x: foe.x - dir * foe.shape.bw / 2 * foe.s, y: clamp(y, foe.y - foe.jump - heightOf(foe), foe.y - foe.jump - foe.s) } });
++        if (S.mode === 'on' && touches(k)) Object.assign(S, { close: false, at: { x: foe.x - dir * foe.shape.bw / 2 * foe.s, y: clamp(y, foe.y - foe.jump - heightOf(foe), foe.y - foe.jump - foe.s) } });
 +        else S.freeze({ x: me.x + dir * out * me.s, y });
 +        S.hit = 1;
 +      };
@@ -452,7 +467,7 @@ diff --git a/engine/plays.js b/engine/plays.js
  // ---------- dancing ----------
  // Asked for every frame of the dance, since the beat waits for nobody: true while this move is on, false once it's over or the
  // animation doesn't play any more, and then no picture of it is on. beat: { n, f, ms }, its number, how far into it (0..1) and how
-@@ -390,7 +530,8 @@ export async function flying(me, trip) {
+@@ -390,7 +545,8 @@ export async function flying(me, trip) {
  // middle of its feet. plain: the pose it stands in (reachOf in companion.js).
  function edgesSeen(me, plain) {
    const { look } = me, design = look.design || me.design;
@@ -462,7 +477,7 @@ diff --git a/engine/plays.js b/engine/plays.js
      const edges = { left: 0, right: 0, up: 0 };
      play.steps.forEach(([variant], i) => {
        if (play.steps.findIndex(([look]) => look === variant) < i) return;
-@@ -416,11 +557,11 @@ export function withPlays(design) {
+@@ -416,11 +572,11 @@ export function withPlays(design) {
      const move = play.as === 'travel' ? {
        travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
        goes: (me, spot, from) => travelFits(me, name, spot, from),
@@ -593,12 +608,12 @@ diff --git a/runtime/showme-play.js b/runtime/showme-play.js
 +    return move?.partner ? move : null;
 +  };
    async function onAnother(gA, gB, move) {
-+    const rests = () => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, 'skin'); return it; };
++    const rests = (why = 'skin') => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, why); return it; };
 +    if (rests()) return;
      const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
      // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
      const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
-@@ -236,8 +243,9 @@ export function createPlayer(rt) {
+@@ -236,8 +243,10 @@ export function createPlayer(rt) {
      const there = () => isCurrent(gA) && isCurrent(gB);
      if (!there() || !me.anchor || !o.anchor) return;
      if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
@@ -606,11 +621,12 @@ diff --git a/runtime/showme-play.js b/runtime/showme-play.js
 -    if (there()) await attackOnce(gA, gB, { move: move.id, after: 700 });
 +    if (rests()) return;                                       // (it can be gone by now, or for another moment, or the skin another)
 +    if (move.show) await move.show(gA, gB, attackOnce); else if (!move.drawn) await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-+    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && move.drawn) { couldnt(me, 'nothing'); return; }
++    // (Gone in the middle, a drawn one has come to nothing. One that is there and hits nobody, since it goes over that one, has been shown.)
++    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && rests('nothing')) return;
      if (there()) await acts.happyHop(gA);
    }
    // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
-@@ -300,8 +308,8 @@ export function createPlayer(rt) {
+@@ -300,8 +309,8 @@ export function createPlayer(rt) {
            await rt.together.code.danceAlong(g, partyOn());
          });
        default: {
@@ -621,7 +637,7 @@ diff --git a/runtime/showme-play.js b/runtime/showme-play.js
          const step = own || stepOf(me, key);
          // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
          const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
-@@ -351,7 +359,7 @@ export function createPlayer(rt) {
+@@ -351,7 +360,7 @@ export function createPlayer(rt) {
      const members = new Set([me, partner].filter(Boolean));
      if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
      // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)

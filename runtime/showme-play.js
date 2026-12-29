@@ -228,7 +228,7 @@ export function createPlayer(rt) {
     return move?.partner ? move : null;
   };
   async function onAnother(gA, gB, move) {
-    const rests = () => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, 'skin'); return it; };
+    const rests = (why = 'skin') => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, why); return it; };
     if (rests()) return;
     const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
     // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
@@ -245,7 +245,8 @@ export function createPlayer(rt) {
     if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
     if (rests()) return;                                       // (it can be gone by now, or for another moment, or the skin another)
     if (move.show) await move.show(gA, gB, attackOnce); else if (!move.drawn) await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && move.drawn) { couldnt(me, 'nothing'); return; }
+    // (Gone in the middle, a drawn one has come to nothing. One that is there and hits nobody, since it goes over that one, has been shown.)
+    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && rests('nothing')) return;
     if (there()) await acts.happyHop(gA);
   }
   // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
