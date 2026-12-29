@@ -14,7 +14,7 @@ const { everyone } = await import('../ui/menu/pages/everyone.js'), { clicks } = 
 const { looks } = await import('../ui/menu/pages/looks.js'), { moves } = await import('../ui/menu/pages/moves.js'), { add } = await import('../ui/menu/pages/add.js');
 
 const MINE = 'my-000000000001', pair = ['bit', 'clawd'];
-const event = { stopPropagation() {}, currentTarget: { closest: () => null } };
+const event = { stopPropagation() {}, currentTarget: { closest: () => null, parentElement: { lastElementChild: null } } };
 
 function controls(tree, found = {}) {
   if (Array.isArray(tree)) for (const child of tree) controls(child, found);

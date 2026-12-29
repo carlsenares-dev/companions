@@ -300,6 +300,16 @@ pub struct Slide {
     pub out: i32,
 }
 
+/// The window that fills a monitor in full screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FullScreenOwner {
+    /// `Monitor::id`.
+    pub monitor: String,
+    /// `AppWindow::id`. It can be none of `Snapshot::windows`: a game above the ordinary windows (macOS), a pop-up (Windows).
+    pub window: u64,
+    pub pid: u32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -316,10 +326,12 @@ pub struct Snapshot {
     /// Monitors with a full-screen window (even behind small windows), or every monitor in
     /// Windows presentation mode. The overlays follow the user's full-screen setting.
     pub fullscreen: Vec<String>,
-    /// Native full-screen windows, including those below a menu bar.
+    /// Whose window each of those is, also behind small windows or without the focus, and one below a menu bar. A monitor whose
+    /// window nobody can name (presentation mode) isn't here.
     #[serde(skip)]
-    pub fullscreen_owners: Vec<(String, u64)>,
+    pub fullscreen_owners: Vec<FullScreenOwner>,
     /// The program of each window, by the window's id, in their order: of those whose program is known, and never of our own (`programs.rs`).
+    /// After them that of a window in full screen that is none of `windows` (`FullScreenOwner::window`).
     #[serde(skip)]
     pub programs: Vec<(u64, Arc<Program>)>,
     /// The windows nobody may use (`programs.rs`): they hide what is behind them, and nothing else.
@@ -385,6 +397,13 @@ impl Snapshot {
     pub fn full_screen_in_use(&self) -> Option<u64> {
         let front = self.windows.iter().find(|w| Some(w.id) == self.foreground)?;
         self.monitors.iter().any(|m| self.fullscreen.contains(&m.id) && front.bounds.contains(&m.bounds)).then_some(front.id)
+    }
+
+    /// The program that fills this monitor in full screen (`fullscreen_owners`), wherever the focus is; `None` when nothing does or
+    /// nobody knows whose window it is.
+    pub fn filled_by(&self, monitor: &str) -> Option<Arc<Program>> {
+        let owner = self.fullscreen_owners.iter().find(|o| o.monitor == monitor)?;
+        self.programs.iter().find(|(id, _)| *id == owner.window).map(|(_, program)| Arc::clone(program))
     }
 }
 
@@ -844,7 +863,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             surfaces.extend(Surface::edge(format!("{key}:top"), key.clone(), ends, width, y(w.bounds.top), EDGE_WEIGHT));
         }
         let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
-        let fullscreen = snapshot.fullscreen_owners.iter().any(|(screen, id)| screen == &m.id && *id == w.id);
+        let fullscreen = snapshot.fullscreen_owners.iter().any(|o| o.monitor == m.id && o.window == w.id);
         occluders.push(Occluder { id: key, fullscreen, walkable: barred(w.id).then_some(false), z: w.z, l, t, r, b });
     }
     // Taskbars hide things. The top of a bottom one is the floor, or, on one that hides itself, a surface

@@ -4,6 +4,7 @@
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
 import { wornOf } from '../../engine/settings.js';
+import { beginsSnow, isAlways, snowsAlways } from '../../engine/weather-options.js';
 import { companionName } from '../content.js';
 import { t } from '../strings.js';
 import { readLook, saveLook } from '../theme.js';
@@ -69,11 +70,16 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     },
     // Something of all of them: setAll({ size: 4 }, 'Size'). Of the weather only what is named changes.
     setAll(partial, what, { pull = null } = {}) {
-      // Switching snow on starts a shower. Its time belongs to that press, a later Stop doesn't.
-      const weather = partial.weather?.kind === 'snow' && runtime.getOptions().weather.kind === 'off' ? { ...partial.weather, started: true } : partial.weather;
+      // Switching snow on starts a shower, and so does snow without a break. Its time belongs to that press, a later Stop doesn't.
+      const weather = partial.weather && beginsSnow(runtime.getOptions().weather, partial.weather) ? { ...partial.weather, started: true } : partial.weather;
+      // Where somebody has stopped the snow since it last began, snow without a break comes back stopped, with that time: without one it would begin anew.
+      function write(value) {
+        const now = runtime.getOptions().weather, often = value.weather?.often;
+        return runtime.setOptions(isAlways(often) && !snowsAlways({ ...now, often }) ? { ...value, weather: { started: now.started, ...value.weather } } : value);
+      }
       // (No level chosen is something of its own: Undo leads back to that.)
-      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(all.weather, weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
-      changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write: value => runtime.setOptions(value), pull }, () => runtime.setOptions(partial));
+      const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(runtime.inspect.weatherChoice(), weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
+      changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write, pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').
     setLook(key, value, what) {
@@ -95,18 +101,26 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     },
     // Everyone goes for a while, or comes back.
     hide: () => turn('hidden', t(everyone.hidden() ? 'frame.show' : 'frame.hide'), () => everyone.hidden(), on => everyone.hide(on), !everyone.hidden()),
-    // A switch in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when it's gone.
-    setRow(now, on) {
-      const { key, label, temporary, saved, also = [] } = now();
-      return turn(`row ${key}`, label, () => now()?.on, to => now().set(to), on, temporary,
+    // A switch or a choice in one of the host's rows (README.md: What a host has). now(): that row as it is at this moment, or nothing when
+    // it's gone. to: on or off, or what is chosen.
+    setRow(now, to) {
+      const { key, label, temporary, saved, also = [] } = now(), is = row => (row?.options ? row.now : row?.on);
+      return turn(`row ${key}`, label, () => is(now()), next => now().set(next), to, temporary,
         saved && { also: also.map(other => `row ${other}`), read: () => now()?.saved(), write: was => now().restore(was) });
     },
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
+    // For an Undo that stands beside one setting of a companion (its colors: 'paint') and takes back only that. It's the same step as the one Undo
+    // has, so whichever is pressed, it goes back once. What went back is seen there; only what didn't is said.
+    canUndoOf: (id, setting) => history.canUndo(`${id} ${setting}`),
+    async undoOf(id, setting) {
+      if (await history.undo(`${id} ${setting}`) === false) say(t('made.no.failed'));
+      redraw();
+    },
   };
-  // Something at the host that is on or off. all: { also, read, write } when it stands for more than that, which goes back as a whole.
-  async function turn(key, name, now, set, on, temporary = false, all = null) {
+  // Something at the host that is on or off, or one of a few. all: { also, read, write } when it stands for more than that, which goes back as a whole.
+  async function turn(key, name, now, set, next, temporary = false, all = null) {
     const by = (sets, reads) => async next => {
       try {
         const answer = await sets(next);
@@ -114,7 +128,7 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
       } catch (error) { console.error(error); return false; }
     };
     const to = by(set, now), { also = [], read = now, write = set } = all ?? {};
-    if (!await history.change(name, { keys: [key, ...also], temporary, read, write: by(write, read) }, () => to(on))) say(t('made.no.failed'));
+    if (!await history.change(name, { keys: [key, ...also], temporary, read, write: by(write, read) }, () => to(next))) say(t('made.no.failed'));
     redraw();
   }
   async function step(how, done, nothing) {

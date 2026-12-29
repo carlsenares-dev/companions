@@ -49,6 +49,21 @@ pub struct Native {
     shown: Arc<AtomicBool>,
 }
 
+#[cfg(test)]
+impl Native {
+    /// One for tests, without a window: whenever something would be done with that, `there` is whether it would be on screen then.
+    pub fn pretend(there: Arc<AtomicBool>) -> Native {
+        let shown = Arc::new(AtomicBool::new(true));
+        let wish = shown.clone();
+        Native {
+            hwnd: 0,
+            input: Input::new(0),
+            on_main: Arc::new(move |_job: Box<dyn FnOnce() + Send>| there.store(wish.load(Ordering::SeqCst), Ordering::SeqCst)),
+            shown,
+        }
+    }
+}
+
 /// Runs a job on the window's thread, unless the window is gone by then: its monitor can be, and an old HWND may even
 /// belong to someone else. (Not the window itself: whoever drops one needs all of Tauri, down to the message boxes of the
 /// newer comctl32.dll, which only the app's manifest brings. The tests' program has none, and Windows wouldn't start it.)
@@ -513,14 +528,16 @@ pub fn thread_cpu_ms() -> f64 {
     (ticks(kernel) + ticks(user)) as f64 / 10_000.0
 }
 
-pub fn describe(native: &Native) -> Value {
-    let hwnd = native.hwnd();
+/// For the log (null for a window that is gone).
+pub fn describe(window: &WebviewWindow) -> Value {
+    let Ok(hwnd) = window.hwnd() else { return Value::Null };
+    let hwnd = HWND(hwnd.0);
     let mut client = RECT::default();
     unsafe {
         let _ = GetClientRect(hwnd, &mut client);
     }
     json!({
-        "hwnd": native.hwnd,
+        "hwnd": hwnd.0 as isize,
         "window": window_rect(hwnd),
         "client": [client.right - client.left, client.bottom - client.top],
         "dpi": unsafe { GetDpiForWindow(hwnd) },

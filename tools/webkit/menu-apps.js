@@ -298,7 +298,6 @@ await part('what doesn’t work', async () => {
   field.files = files.files;
   field.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => one('.companion-maker .ed-way-picture'), 'the editor with the picture');
-  await click('start:back');
   await click('back');
   await until(() => !one('.companion-maker'), 'the way back');
   check('the picture opens in the editor, and Back leads here again', focus(), !!on('apps:again') && focus() === 'apps:picture');

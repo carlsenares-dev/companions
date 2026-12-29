@@ -38,11 +38,11 @@ let me = await open('bit');
 await part('as tiles, without pictures', async () => {
   check('it opens, with its name', me.title(), me.title() === 'Bit' && me.on('tab:moves').getAttribute('aria-selected') === 'true' && !!me.one('.list .lit [data-item="bit"], .list .lit[data-item="bit"]'));
   const titles = me.all('.moves-of').map(node => node.dataset.part);
-  check('its groups stand in their order', titles, titles.join() === ['editor.walk', 'editor.sleep', 'moves.travel', 'moves.free', 'editor.when.dance', 'moves.attacks', 'moves.basics'].map(key => STRINGS[key]).join());
+  check('its groups stand in their order', titles, titles.join() === ['moves.walk', 'editor.sleep', 'moves.travel', 'moves.free', 'editor.when.dance', 'moves.attacks', 'moves.basics'].map(key => STRINGS[key]).join());
   check('without pictures a tile has its sign and its name', me.shows().length, me.shows().length > 8 && !me.one('.still') && !me.one('.film') && me.shows().every(node => node.querySelector('.ic') && node.querySelector('.name').textContent.trim()));
   check('and nothing around its check mark', me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter, me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter === 'none');
   check('its file of pictures is asked for once', me.asked, me.asked.join() === 'bit');
-  check('the basics are closed, and say what is on in them', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent.length > STRINGS['moves.basics'].length + 10);
+  check('the basics are closed, with nothing but their name', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent === STRINGS['moves.basics']);
   const head = me.on('moves:basics');
   await me.click('moves:basics'); await pause(60);
   check('a click opens them in view, and the keyboard stays where it was', me.focus(), me.on('moves:basics') === head && me.d.activeElement === head && head.getAttribute('aria-expanded') === 'true' && isIn(box(me.tile('lounge')), box(me.body())) && isIn(box(head), box(me.body())));

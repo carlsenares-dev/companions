@@ -1,4 +1,4 @@
-// page-settings: 45 checks, on the preview
+// page-settings: 46 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Settings, with the rows the preview has and with a host's of every kind.
 // What is in it and what a press does are tools/menu-settings.test.mjs; here is what only a browser knows. What stands around it is
 // page-frame.js. Returns a JSON list of { what, saw, ok }.
@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'full', 'attacks', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves:tiles', 'look:moves:groups', 'look:dots:dots', 'look:dots:pictures', 'clicks', 'login', 'attacks', 'full', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -36,17 +36,22 @@ await part('switches', async () => {
   check('“Compact list” makes the rows of the side bar lower at once, and Undo higher again', [many, me.one('.list').classList.contains('many')], many && !me.one('.list').classList.contains('many'));
 });
 
-await part('windows and their contents', async () => {
+await part('one choice for each app', async () => {
   await me.click('apps');
-  const outside = 'window:Browser', inside = 'app:Browser', node = me.on(outside);
-  const starts = [outside, inside, 'pages'].map(name => box(row(me, name).querySelector('.name'))[0]);
-  check('one check for the window, another for the inside, further in, and the browser’s one for its pages further in than that', starts,
-    node.getAttribute('role') === 'checkbox' && me.on(inside).getAttribute('aria-label') === 'Inside Browser' && starts[1] > starts[0] && starts[2] - starts[1] === starts[1] - starts[0]);
+  const app = 'window:Browser', node = me.on(app), starts = [app, 'pages'].map(name => box(row(me, name).querySelector('.name'))[0]);
+  check('a button that says what is chosen, and further in the browser’s switch for its pages', [node.getAttribute('aria-label'), starts],
+    node.getAttribute('aria-label') === 'Browser: Everywhere' && node.getAttribute('aria-haspopup') === 'menu' && starts[1] > starts[0]);
+  await me.click('window:Notes'); await pause(60);
+  const items = me.all('.pop button'), [left, top, wide, high] = box(me.one('.pop'));
+  check('what there is to choose, the cost beside the first, in a menu that lies inside the window', [items.map(one => one.textContent), left, top, wide, high],
+    items.map(one => [...one.children].slice(1).map(part => part.textContent).join('|')).join() === `Everywhere|${STRINGS.costPage},Only its windows,Never` && left >= 0 && top >= 0 && left + wide <= me.w.innerWidth && top + high <= me.w.innerHeight);
+  await me.click('window:Notes'); await pause(60);
   await me.click('pages'); await pause(60);
-  await me.click(outside); await pause(60);
-  check('the window keeps the focus and its contents go away', [me.focus(), keys(me)], me.focus() === outside && me.on(outside) === node && !me.on(inside) && !me.on('pages'));
+  await me.click(app); await pause(60);
+  me.all('.pop button')[2].click(); await pause(60);
+  check('the row keeps the focus, says it, and its pages go away', [me.focus(), node.textContent, keys(me)], me.focus() === app && me.on(app) === node && node.textContent === 'Never' && !me.on('pages'));
   undo(me); await pause(60);
-  check('keyboard Undo brings them back with the page choice intact', keys(me), me.on('pages')?.getAttribute('aria-checked') === 'false');
+  check('keyboard Undo brings them back with the choice for its pages intact', keys(me), node.textContent === 'Everywhere' && me.on('pages')?.getAttribute('aria-checked') === 'false');
   await me.click('apps');
 });
 
@@ -96,7 +101,7 @@ await part('the color', async () => {
   await until(() => frame()?.documentElement.style.getPropertyValue('--stage'), 'the picture has its colors');
   await theme(1); await me.click('look:color');
   const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
-  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
+  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.set)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
   me.key('Escape'); await pause(40);
   const light = [], dark = [], missing = [];
   async function ring(name, mode) {
@@ -249,18 +254,20 @@ await part('two menus in one document', async () => {
     })));
   const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
+  await me.made.change(id, { arms: 'wide' });                 // (one that nobody changed has no file to save)
   for (const { panel, root } of menus) {
     panel.choose(id);
-    await until(() => root.querySelector('[data-focus="kind:made"]'), 'the kinds of its looks');
-    root.querySelector('[data-focus="kind:made"]').click();
-    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its card');
+    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its eyes');
     root.querySelector('[data-focus="made:eyes"][aria-expanded="false"]')?.click();
   }
   await until(() => menus.every(({ root }) => root.querySelector('.eyes-face')), 'both faces');
-  const hints = menus.flatMap(({ root }) => ['made:save', 'made:face'].map(key => {
+  const hintOf = key => menus.map(({ root }) => {
     const id = root.querySelector(`[data-focus="${key}"]`).getAttribute('aria-describedby');
     return root.contains(d.getElementById(id)) ? id : null;
-  }));
+  }), hints = hintOf('made:face');
+  for (const { root } of menus) root.querySelector('[data-focus="kind:made"]').click();
+  await until(() => menus.every(({ root }) => root.querySelector('[data-focus="made:save"]')), 'both cards');
+  hints.push(...hintOf('made:save'));
   check('Save and the eyes have their hints in their own menu', hints, hints.every(Boolean) && new Set(hints).size === 4);
   for (const { panel } of menus) panel.destroy();
   me.close();
