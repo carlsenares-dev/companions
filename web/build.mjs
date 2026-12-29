@@ -31,7 +31,7 @@ import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
-const BUDGET = 125 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
+const BUDGET = 124 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
 // Keep this fixed: adding companions must eventually require a size review.
@@ -75,14 +75,14 @@ const LEFT_OUT = {
   // The weather, and things to grab, hits on a companion and when the person last worked, which only the weather asks for: until a page
   // wants its snow (web/snow-later.js).
   ...Object.fromEntries(Object.entries(SNOW_LATER).map(([file, made]) => [file, `export { ${made} } from './snow-later.js';`])),
-  // Windows whose top edge goes past the top of the screen, bars that slide in, and edges in more than one piece: a page's surfaces have none of it.
+  // Windows whose top edge goes past the top of the screen, and edges in pieces and bars that slide in: a page's surfaces have none of it.
   'runtime/over-top': 'export const createOverTop = () => ({ watch() {}, remember() {}, level: (me, y) => y, placeOn: () => null, async rideUp() {} });',
   'runtime/shake': WITHOUT_SHAKE,
   // No transfers between monitors. Exact placements enter at their spot. A visiting companion's
   // walk off the side belongs to the Show me player (COPIED).
   'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
-  'engine/edges': "export * from './cut-edges.js';",
+  'engine/edges': 'export const placesHeld = { push() {} }, newWorld = () => {}, piecesUnder = ledge => [ledge], alongEdge = ledge => ledge, comesAndGoes = () => false;',
   // (Of the weather's choices only which plays a Show me can ask for. The menu and the snow have a copy of the real ones: COPIED.)
   'engine/weather-options': `export const WEATHER_PLAYS = ${JSON.stringify(WEATHER_PLAYS)};`,
   // Where a bubble goes that has to be read: only the snowball's (as any other bubble then: engine/speech.js).

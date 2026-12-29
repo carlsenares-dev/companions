@@ -661,9 +661,6 @@ Known limits:
   Four hidden elements, scripts or line breaks count as one. In a long list of rows they can
   start near the screen, assuming the rows go from top to bottom. When the walk skips rows
   or runs out of room, they stay off the bottom edge and avoid flying through unverified space.
-- Of an edge with something over the middle of it only the longer free piece is used: whoever is on the other one takes
-  another place. One who walks along an edge while a menu opens over it finishes that walk, also over the menu. Snow under
-  something that opens over an edge is gone when that closes, and comes again as it snows.
 - A control smaller than 16 pixels, or one a companion covers by less than that, can take a few seconds to be
   noticed, and a thinner strip may never be: until they walk on, clicks there go to the companion. Give
   controls near their places at least 16 pixels.

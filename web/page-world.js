@@ -437,7 +437,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
       // under a thin padding, a field), and on a control or in a link they would take its clicks: there they only stand.
       const tight = span && ((o.type !== 'media' && innerTop(o) < LEGS * s) || (o.linked ??= !!dom.closest(o.el, CONTROL))
         || near(span.a, r.top, span.b, r.top + LEGS * s).some(c => c.item !== o.index && related(o, c) && c.t < r.top + LEGS * s && c.b > r.top && c.l < span.b && c.r > span.a));
-      if (span) add(o, o, { id: `${o.id}:top`, kind: 'edge', weight: o.edge.weight, x1: span.a, x2: span.b, from: span.from, y: r.top, room: span.room, ...(tight && { sit: false }) },
+      if (span) add(o, o, { id: `${o.id}:top`, kind: 'edge', weight: o.edge.weight, x1: span.a, x2: span.b, y: r.top, room: span.room, ...(tight && { sit: false }) },
         (span.a + span.b) / 2, r.top + 2);
       if (o.type === 'search') pill(o, r);
     }
@@ -467,7 +467,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         const q = lines[0], top = b.ink == null ? q.t : r.top + b.ink;
         const y = Math.floor(top) - Math.ceil(FEET * Math.min(b.scale, S + 2)) - 1;
         const span = free(b, q.l, q.r, y, s, 0, c => c.item === b.index || b.anc.has(c.item) || within(c, b));
-        if (span) add(b, b.owner, { id: `${b.id}:h`, kind: 'edge', weight: b.nav ? 1.4 : 2.2, x1: span.a, x2: span.b, from: span.from, y, scale: b.scale, room: span.room, sit: false, inside: true },
+        if (span) add(b, b.owner, { id: `${b.id}:h`, kind: 'edge', weight: b.nav ? 1.4 : 2.2, x1: span.a, x2: span.b, y, scale: b.scale, room: span.room, sit: false, inside: true },
           Math.min(q.r - 2, (span.a + span.b) / 2), (q.t + q.b) / 2);
       }
       const weight = b.heading ? 1.4 : 1;
@@ -538,7 +538,7 @@ export function createPageWorld({ root = document, exclude = [], overlay, focus,
         if (y >= view.t + TALL_BODY * S && y <= floor.y) continue;
         if (item.clips.some(el => { const q = rectOf(el); return y < q.top || y > q.bottom; })) continue;
         const pill = surface.pill;
-        surfaces.push({ ...surface, x1: surface.x1 + dx, x2: surface.x2 + dx, from: surface.from == null ? undefined : surface.from + dx, y, riding: true,
+        surfaces.push({ ...surface, x1: surface.x1 + dx, x2: surface.x2 + dx, y, riding: true,
           ...(pill && { pill: { l: pill.l + dx, r: pill.r + dx, t: pill.t + dy, b: pill.b + dy } }) });
       }
     }
@@ -780,13 +780,11 @@ export function cutsNear(cuts, { width, height }) {
 }
 
 // The part of [x1, x2] where a small body standing at y covers nothing, and how much room there is
-// above it (`room`, so the engine only lets companions that fit stand there). Of what other things
-// leave free it is the longest piece, and `from` says where it would begin without them: whoever is
-// further along stays where it is when a menu opens over the beginning. One that moves on its own (a
-// fixed bar, another scroll box) and comes over the beginning and the middle leaves nothing: then
-// whoever is there waits under it (`covered`), and the screen's left edge leaves nothing either.
-// Against those, and the top of the screen, even a tall companion must fit, so riding upwards it
-// drops off in time.
+// above it (`room`, so the engine only lets companions that fit stand there). Things that move with
+// the surface (the same scroll box) trim either end; things that move on their own (fixed bars,
+// other scroll boxes, the screen's edges) only trim the far end, so what a companion stands on never
+// slides under it: when they reach its start, the surface is left out instead. Against those, and
+// the top of the screen, even a tall companion must fit, so riding upwards it drops off in time.
 export function freeSpan(near, clip, floor, item, x1, x2, y, s, legs, skip, ownLines = []) {
   const low = y - MIN_BODY * s, tall = y - TALL_BODY * s, bottom = y + legs;
   if (x2 - x1 < 18 * s || !clip || tall < clip.t || y > clip.b || y > floor.y) return null;
@@ -803,14 +801,19 @@ export function freeSpan(near, clip, floor, item, x1, x2, y, s, legs, skip, ownL
   };
   for (const q of ownLines) sort(q, true);
   for (const c of near(x1, y - ROOM_CAP * s, x2, Math.max(bottom, y + 1))) if (!skip(c)) sort(c, c.ctx === item.ctx);
-  const longest = until => { let best = [0, 0]; for (const p of pieces) if (p[0] <= until && p[1] - p[0] > best[1] - best[0]) best = p; return best; };
-  let [a, b] = longest(Infinity);
+  let best = null;
+  for (const p of pieces) if (!best || p[1] - p[0] > best[1] - best[0]) best = p;
+  if (!best) return null;
+  let [a, b] = best;
   if (a < clip.l) return null;
-  pieces = [[a, b = Math.min(b, clip.r)]];
-  for (const q of moving) pieces = without(pieces, q.l, q.r);
-  [a, b] = longest((a + b) / 2);
+  b = Math.min(b, clip.r);
+  for (const c of moving) {
+    if (c.r <= a || c.l >= b) continue;
+    if (c.l <= a) return null;
+    b = c.l;
+  }
   if (b - a < 18 * s) return null;
   let room = Math.min(y - clip.t, y - frame, ROOM_CAP * s);
   for (const q of above) if (q.r > a && q.l < b) room = Math.min(room, y - q.b);
-  return { a, b, room: Math.floor(room), ...(a > x1 && { from: x1 }) };
+  return { a, b, room: Math.floor(room) };
 }

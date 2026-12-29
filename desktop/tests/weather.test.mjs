@@ -14,9 +14,11 @@ const browser = await launchBrowser();
 test.after(() => browser.close());
 
 // The app with Bit on one monitor and Clippy on the other, both resting.
-async function start(t, text, store = {}, more = {}) {
+// `gates`: what the app keeps its pages waiting for from the start (fake-app.mjs).
+async function start(t, text, store = {}, more = {}, gates = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
   const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { ...store }, cast: ['bit', 'clippy'] }, ...more });
+  Object.assign(app.gates, gates);
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -206,11 +208,14 @@ test('thrown on one monitor, the hint is due on none; one that can not be saved 
 
 test("the app's own hint goes first: until it was said, or can not be said any more", { timeout: 120000 }, async t => {
   for (const cut of [false, true]) {
-    const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' }, { hint: { click: 'Click me!', tray: 'Up there!' } });
+    // (It is said once the app has answered, a few seconds after the start: that waits here until all is looked at, however slow the computer is.)
+    let answers;
+    const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' }, { hint: { click: 'Click me!', tray: 'Up there!' } }, { first_start: new Promise(done => { answers = done; }) });
     for (const win of [here, there]) await level(win, 'active');
     // (cut: something else begins for that companion in the moment it's asked to say it)
     if (cut) await here.evaluate(`(() => { const { commands } = __companions.runtime, { run } = commands; commands.run = (me, action) => { commands.run = run; run(me, action); queueMicrotask(() => run(me, async () => {})); }; })()`);
     assert.deepEqual([await ask(here, 'hintDue'), await ask(there, 'hintDue')], [false, true]);
+    answers();
     const said = () => app.logged.some(e => e.kind === 'hint');
     for (const end = Date.now() + 8000; !said() && Date.now() < end;) await sleep(20);
     assert.ok(said());
