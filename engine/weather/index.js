@@ -3,7 +3,7 @@
 // the snowball for the person (ball.js, offers.js, and the ones they make themselves, press.js and rub.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), who may throw
 // one back (throwback.js), what they throw at the pointer (teasing.js) and at each other (throws.js), and tells the companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on
 // the ones that come anyway.
-import { easeInOut, env, hash, isCurrent, lerp, pick } from '../core.js';
+import { easeInOut, env, hash, isCurrent, lerp, pick, admit, effect } from '../core.js';
 import { can } from '../catalog.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
@@ -17,7 +17,7 @@ import { fighters, fightsBegun } from '../abilities/snowballfight.js';
 import { unseen as isCovered } from '../cover.js';
 import { ownTimes } from '../weather-options.js';
 import { isHidden, whileSeen } from './hidden.js';
-import { countedSince, showerAt, snowedBetween, snowsLong, strengthAt } from './showers.js';
+import { countedSince, nextSnow, showerAt, snowedBetween, snowsLong, strengthAt } from './showers.js';
 import { createField, advance, atLeast, clear, forget, grow, setBottom, setOverFull, sync, goneOver, hangs, moves, land, heapOn, columnAt, depthAt, seenAt, tallAt, mayLieAt, shelteredAt, shakenOff, take, put } from './field.js';
 import { slides } from './ends.js';
 import { mayComeAt } from './lent.js';
@@ -161,7 +161,7 @@ export function createWeather(host) {
     if (field) { setBottom(field, !!chosen.bottom); setOverFull(field, !!chosen.overFull); }
     if (on()) stoppedAt = 0;
     else {
-      shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
+      blocked = false; shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
       men.endsAside(); company.stops();
       if (was) lost = wallNow();                           // (some of it goes from now on, also when it is on again before anybody saw that)
       if (quick) { quick = null; field.at = wallNow(); }   // (what hasn't settled by now never fell)
@@ -171,12 +171,24 @@ export function createWeather(host) {
   }
 
   // Which shower is on. (Looked for again only when the one there was is over or the choice changed: nothing is made in a frame for it.)
+  let blocked = false;
   function look() {
     if (!on() || (shower && !changed && wall >= shower.start && wall < shower.end)) return;
     const next = showerAt(wall, chosen.often, chosen.started, chosen.ended), before = field?.at ?? 0;
     // (One that was asked for can have begun a while ago: this page only hears of it now.)
     const less = lost !== null && (!shower || wall - lost < clearing.heaps), late = next && (less || (anew && next.start === chosen.started)) && (!shower || began - next.start >= steps.gap);
-    if (next && (!shower || next.start > shower.end || late)) began = next.start;
+    const begins = next && (!shower || next.start > shower.end || late);
+    // A page may sleep through the whole shower. Its heaps need the
+    // same permission as the flakes, even when there are none left.
+    const from = field ? Math.max(before, shower?.end ?? before) : begun();
+    const replay = !next && wall - from >= steps.gap && nextSnow(from, wall, chosen.often, chosen.started, chosen.ended) < wall;
+    const asked = wanted || (isAsked() && (!next || next.start === chosen.started));
+    if ((begins || replay) && !effect(null, { id: 'shower', asked })) {
+      blocked = true;
+      return false;
+    }
+    blocked = false;
+    if (begins) began = next.start;
     const { started } = chosen, missed = anew && isAsked() && wall >= started + kind.showers.asked;
     shower = next; changed = anew = false;
     // All that fell in it until now comes on top of what lies here.
@@ -213,10 +225,10 @@ export function createWeather(host) {
     const gap = wasAt !== null && wall - wasAt >= steps.gap;
     let opens = false;                                     // (a page that begins with this step: all there is lies there at once)
     if (!field || field.S !== env.S || field.W !== env.W || field.H !== env.H) {
+      if (on() && look() === false) return;
       caps.clear(); company.clear(); men.clear(); stacks?.clear(); building.clear();
       if (!on()) { field = flakes = null; left = false; more.end(); above.end(); endClumps(clumps); return; }   // (nothing there to clear away)
       // (In the middle of a shower what fell since it began lies there already, on the windows as they are.)
-      look();
       field = fieldFrom(begun()); quick = lost = null; opens = true;
       helpings.stops();
       flakes = null;
@@ -225,7 +237,7 @@ export function createWeather(host) {
     const flaky = calm?.matches ? calmer : kind;
     if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
     if (gap) { endFlakes(flakes); more.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
-    look();
+    if (!opens && look() === false) return;
     const turn = shower ? countedSince(wall, began, chosen.often) : counted;
     if (turn !== counted) { counted = turn; fightsNow(); }
     if (wanted && shower && wall - field.at >= steps.gap) settles(wall);
@@ -265,7 +277,9 @@ export function createWeather(host) {
     if (on()) company.step(at, field, still, gap);
     fall(still, dt);
     if (above.has(field)) above.step(field, dt, now, world.ceiling() ?? 0, on(), jumps);
-    if (shower && sighted !== counted && seen()) { sighted = counted; since = wall; if (woke !== began) { woke = began; wake(); } }
+    if (shower && sighted !== counted && seen()) {
+      if (woke === began || wake() !== false) { sighted = counted; since = wall; woke = began; }
+    }
     pace.start = start;
   }
 
@@ -282,6 +296,7 @@ export function createWeather(host) {
   // Whoever touches the snow finds it as it is at that moment. (In a step that is the step's.)
   function upToNow() { upTo(wallNow()); }
   function upTo(at) {
+    if (blocked) return;
     if (quick) settle(at);
     else if (at !== field.at) advance(field, at, chosen.often, chosen.started, timesOf(chosen), chosen.ended);
   }
@@ -376,41 +391,51 @@ export function createWeather(host) {
   function wake() {
     if (idle() >= notices.there) return;
     const asleep = cast().filter(me => me.napping && me.sleeping);
-    if (asleep.length) pick(asleep).wakeRequest = true;
+    if (asleep.length) {
+      const choices = asleep.map(me => admit(me, 'firstFlakes', [], null)).filter(Boolean);
+      if (!choices.length) return false;
+      const decision = pick(choices), me = decision.members[0];
+      if (effect(me, decision)) me.wakeRequest = true;
+    }
   }
   // A snowball for the person, one at their pointer or at somebody else, or once in a snowfall a flake for itself: a script for this companion (for its run token); else null.
   // (Nothing for one that windows cover, and over as soon as they do: hidden.js.)
+  // Ask in priority order, before a notice can consume its clock.
+  const plays = { offer: offers, stack: stacks, company, tease: teasing, throw: throws };
   function notice(me) {
-    const script = isCovered(me) ? null : noticed(me);
-    return script && whileSeen(script);
-  }
-  function noticed(me) {
-    const offer = balls() && field && offers.notice(me);
-    if (offer) return offer;
-    const gift = balls() && field && stacks.notice(me);
-    if (gift) return gift;
-    const visits = on() && field && company.notice(me);
-    if (visits) return visits;
-    const teases = balls() && field && teasing.notice(me, counted, playful);
-    if (teases) return teases;
-    const at = balls() && field && throws.notice(me, began);
-    if (at) return at;
+    if (isCovered(me)) return null;
+    if (field && on()) for (const id in plays) {
+      if (id !== 'company' && !balls()) continue;
+      const what = { id, turn: true };
+      let decision;
+      const accept = other => !!(decision = admit(me, what, other ? [other] : []));
+      const play = plays[id].notice(me, id === 'throw' ? began : counted, playful, accept);
+      if (decision === null) return false;
+      if (play && (decision || accept())) return Object.assign(whileSeen(play), { id, decision });
+      if (play) return false;
+    }
     if (!shower || !seen() || caught.get(me) === counted || !can(me, 'weather')) return null;
     const into = wall - since;
     if (into < hash(numberOf(me), Math.floor(counted / 1000), 4) * notices.within || into >= notices.until) return null;
+    const decision = admit(me, { id: 'flake', turn: true });
+    if (!decision) return false;
     caught.set(me, counted);
-    const catches = g => catchFlake(g, report);
-    return catches;
+    return Object.assign(whileSeen(g => catchFlake(g, report)), { id: 'flake', decision });
   }
 
   // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
-  function things(me) {
+  function things(me, draw) {
     const share = isCovered(me) ? 0 : playful();
     if (!share) return [];
     let man = false;                                       // whether it could build a snowman just there
     const here = thingsInSnow(me, share, mayFight(), (...its) => { const script = builds(...its); man = !!script; return script; });
     // (2: what somebody else is there for, too.)
-    return [...here, ...goingUp.things(me, share, { friend: here.some(([, , , after]) => after === 2), man })].map(([id, likely, script, after]) => [id, likely, whileSeen(script), after]);
+    here.push(...goingUp.things(me, share, { friend: here.some(([, , , after]) => after === 2), man }, draw));
+    for (const play of here) {
+      play[2] = whileSeen(play[2]);
+      play[4] ??= 'up';
+    }
+    return here;
   }
   // How likely anybody plays in it now, of about 100 for all the rest.
   const playful = () => (shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started, chosen.ended).last !== null ? playing.lying : 0);

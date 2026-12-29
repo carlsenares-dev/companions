@@ -48,7 +48,7 @@ function joined(group, its, { design }) {
     return !usual && row.isSwitch && attacks.some(one => one.isDone) && row.id !== 'fight.duel' ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
   });
   const extra = !usual && attacks.length
-    ? [...theirs.filter(row => row.as === 'fight'), { id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack' && row.as !== 'fight')] : theirs;
+    ? [{ id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack')] : theirs;
   return { ...group, rows: [...rows, ...extra], lines, make, available, full };
 }
 

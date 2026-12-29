@@ -15,7 +15,6 @@ import { createRuntime } from '../runtime/index.js';
 import { ability } from '../engine/abilities.js';
 import { loadDesigns } from '../engine/designs.js';
 import { STILL } from '../engine/activity.js';
-import { ownFight } from '../engine/catalog.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
@@ -250,7 +249,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     letGo();
     let result;
     try {
-      const partner = PARTNERS[key] ?? (ownFight(me().design).includes(key) ? PARTNERS['fight.duel'] : null), friend = partner ?? ability(key)?.partners?.[0];
+      const partner = PARTNERS[key], friend = partner ?? ability(key)?.partners?.[0];
       if (friend) await invite(friend).catch(e => { if (partner) throw e; console.error(e); });   // (its own thing it does alone then)
       if (mine !== ticket) { if (!gone) answer(false, 'replaced'); return; }   // (something else was asked for while the friend came)
       for (let tries = 0; ; tries++) {

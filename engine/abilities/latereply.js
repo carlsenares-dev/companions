@@ -11,7 +11,7 @@
 
 import { whileHere } from './recipient.js';
 import { clockNow, later } from '../clock.js';
-import { wait, rand, chance, isCurrent } from '../core.js';
+import { effect, wait, rand, chance, isCurrent } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -37,7 +37,7 @@ function answerLater(me) {
   (function soon() {
     if (!here()) return;                      // (gone from the screen: so is what it had to say)
     if (clockNow() < due) { later(soon, Math.min(500, due - clockNow() + 1)); return; }
-    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held) return;
+    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held || !effect(me, 'lateReply')) return;
     const t0 = clockNow(), bubble = bubbleOf(me, text);
     Object.defineProperty(bubble, 'alpha', { get: () => { const t = clockNow() - t0; return Math.max(0, Math.min(1, t / 140, (SHOWN - t) / 160)); } });
     props.add(bubble);

@@ -15,7 +15,7 @@
 // it sleeps a good while, then gets up and goes about its day.
 
 import { clockNow } from '../clock.js';
-import { wait, rand, tick, isCurrent, Cancelled } from '../core.js';
+import { during, wait, rand, tick, isCurrent, Cancelled } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { BANG } from '../props.js';
 import * as fx from '../particles.js';
@@ -109,10 +109,11 @@ async function routine(g, shown) {
   await sitUp(g);
   await watch(g, shown ? 500 : rand(900, 1700), shown);
   if (cat) {
-    await wash(g, shown ? 1 : 2);
+    await during(g, 'nekowash', () => wash(g, shown ? 1 : 2));
     await watch(g, rand(300, 700), shown);
-    await scratch(g, shown ? 800 : rand(1000, 1600));
-    await yawn(g);
+    const ms = shown ? 800 : rand(1000, 1600);
+    await during(g, 'nekoscratch', () => scratch(g, ms));
+    await during(g, 'nekoyawn', yawn);
     await curl(g);
   } else await nodOff(g, shown);
   const until = clockNow() + (shown ? 2500 : rand(...LONG_NAP) * 1000);

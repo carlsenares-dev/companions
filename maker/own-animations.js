@@ -10,8 +10,9 @@
 // kept-things.js, which does all of this for skins and animations alike. In here is what only an animation has.
 //
 // ---------- when it plays ----------
-// In engine/play-moments.js each moment in PICKED has one animation (null for what the companion does by itself).
-// In SWITCHED each animation has its own switch, on at the start. All are choices (choices.js): what somebody chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
+// There are six moments (`as`, engine/play-moments.js): "walk", "fly", "sleep" and "attack" have one each, which is picked (null: what the
+// companion does by itself), and those for now and then ("idle") and the dances ("dance") have a switch each, on at the start. All of that
+// are choices (choices.js): what somebody chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
 // The moment of an animation can change in the editor. "Use it" picks it for the new one then, and where it was picked before the companion does
 // what it does by itself again. All of that is one choice.
 // One that is picked and deleted stays picked, so it plays again as soon as it's back. The same with a switch that is off. Only a trip whose
