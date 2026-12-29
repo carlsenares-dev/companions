@@ -44,32 +44,6 @@ test('a choice for one moment leaves the others, the skin and every switch as th
   assert.deepEqual(now().plays, { walk: B });
 });
 
-// Everything somebody can have chosen for one, also a hat that isn't here.
-const ALL = { skin: 'gold', paint: { arms: 'red' }, outfit: { body: 'cape', head: 'halo' }, size: 1, activity: 'calm', parachute: { color: 'red', pattern: 'dots' }, plays: { sleep: A }, does: { jetpack: false } };
-const DANCE = C, EACH = [
-  ['skin', A, { skin: A }],
-  ['chute', A, { parachute: { color: A } }],
-  ['walk', B, { plays: { sleep: A, walk: B } }],
-  [switchOf('bit', DANCE), false, { does: { jetpack: false, [`bit.${DANCE}`]: false } }],
-  ['does:pointer', true, { does: { jetpack: false, pointer: true } }],
-];
-for (const [slot, value, wrote] of EACH) test(`${slot}: exactly that is written, and exactly that goes back when it is refused`, async () => {
-  for (const isTaken of [true, false]) {
-    const { choices, runtime, saves } = chosenIn({ quick: false, before: ALL }), was = choices.valueOf('bit', slot);
-    const chosen = choices.choose('bit', slot === 'chute' ? null : choices.press('bit'), [[slot, value]]);
-    await settle();
-    assert.deepEqual(saves.map(({ next }) => next), [wrote]);
-    assert.equal(choices.valueOf('bit', slot), value);
-    saves[0].done(isTaken);
-    assert.deepEqual(await chosen, { [slot]: isTaken ? 'saved' : 'refused' });
-    if (!isTaken) { assert.equal(saves.length, 2); saves[1].done(true); }
-    const now = runtime.getCompanion('bit'), whole = { ...ALL, ...(isTaken && wrote) };
-    // (The chute's color alone is written: the real runtime keeps the pattern beside it.)
-    assert.deepEqual({ ...now, parachute: { ...ALL.parachute, ...now.parachute } }, { ...whole, parachute: { ...ALL.parachute, ...whole.parachute } });
-    assert.equal(choices.valueOf('bit', slot), isTaken ? value : was);
-  }
-});
-
 test('a refused walk takes back only the walk, not the skin that was saved while it waited', async () => {
   const { choices, now, saves } = chosenIn({ quick: false });
   const skin = choices.choose('bit', choices.press('bit'), [['skin', A]]), walk = choices.choose('bit', choices.press('bit'), [['walk', B]]);

@@ -6,8 +6,7 @@ export const settings = {
   'settings.about': 'About',
   'settings.theme': 'Appearance',                       // how the menu looks: light or dark (not “Look”: a companion’s page has the tab “Looks”)
   'settings.sameTheme': 'Same as computer',              // light or dark, and the language
-  'settings.accent': 'Accent color',                    // the one color of the menu, for what is chosen and on: these five
-  'settings.sky': 'Blue',
+  'settings.sky': 'Sky',                                // what color the menu has: these five
   'settings.lilac': 'Lilac',
   'settings.mint': 'Mint',
   'settings.rose': 'Rose',

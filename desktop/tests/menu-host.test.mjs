@@ -419,19 +419,19 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
 
 // ---------- the window around it ----------
 test('the window around the menu has the look somebody chose before, and takes each one that is chosen, or taken back', { timeout: 120000 }, async t => {
-  const { app, hand, asked } = await start(t, { store: { 'panel.theme': 'dark', 'panel.color': 'peach' } }), look = theme => ({ theme, light: COLORS.sky.light.ground, dark: COLORS.sky.dark.ground });
+  const { app, hand, asked } = await start(t, { store: { 'panel.theme': 'dark', 'panel.color': 'peach' } }), look = (theme, color) => ({ theme, light: COLORS[color].light.ground, dark: COLORS[color].dark.ground });
   const takes = (n, is, what) => soon(() => asked('settings_look').length === n, what).then(() => assert.deepEqual(asked('settings_look').at(-1), is, what));
-  await takes(1, look('dark'), 'as it opens');
+  await takes(1, look('dark', 'peach'), 'as it opens');
   await hand.press('appentry', 'look:color', '.pop button:nth-of-type(3)');
-  // (The color is only the menu’s accent: the ground stays, and there is nothing to tell.)
+  await takes(2, look('dark', 'mint'), 'another color');
   await hand.press('look:theme', '.pop button:nth-of-type(1)');
-  await takes(2, look(null), 'light or dark as the computer is');
+  await takes(3, look(null, 'mint'), 'light or dark as the computer is');
   await hand.press('look:density');
   await hand.turned('look:density', true);
   await hand.undo();
   await hand.turned('look:density', false);
   await hand.undo();
-  await takes(3, look('dark'), 'taken back; nothing was asked for the list');
+  await takes(4, look('dark', 'mint'), 'taken back; nothing was asked for the list');
   assert.deepEqual(app.errors, []);
 });
 

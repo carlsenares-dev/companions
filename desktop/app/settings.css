@@ -1,18 +1,18 @@
 /* The settings window's page. The menu (ui/menu/) fills it and puts its look on <html> too
    (ui/menu/css/look.js), so the page and what the app itself draws take the same colors and sizes:
-   var(--sheet), var(--field), var(--space-3) … The colors before the menu is there match its ground. */
+   var(--sheet), var(--field), var(--space-3) … The colors before the menu is there match its first one. */
 html, body {
   margin: 0;
   height: 100%;
 }
 
 html {
-  background: #F1F1F3;
+  background: #EAF3FB;
 }
 
 @media (prefers-color-scheme: dark) {
   html {
-    background: #262628;
+    background: #1A2632;
   }
 }
 

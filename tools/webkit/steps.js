@@ -11,22 +11,13 @@ export const focusOn = key => one(`[data-focus="${CSS.escape(key)}"]`);
 // Its name for people: its label or text, that of the picture in it, or that of the <label> around it.
 export const words = node => (node.getAttribute('aria-label') || node.textContent).trim()
   || (node.querySelector('[aria-label]')?.getAttribute('aria-label') ?? node.closest('label')?.textContent ?? '').trim();
-// What a click on its middle meets instead of it, in words for whoever reads the check, or null: it gets to it. One that is scrolled
-// out of view would first be scrolled to, which a script does itself where it matters: there only that it takes clicks at all.
-export function missed(node) {
+// Whether a click on its middle gets to it. One that is scrolled out of view would first be scrolled
+// to, which a script does itself where it matters: there only that it takes clicks at all.
+export function hit(node) {
   const r = node.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
-  if (node === at || node.contains(at)) return null;
-  const pane = node.closest('.pop, .them, .scroll'), its = pane?.getBoundingClientRect();
-  if (its && (y < its.top || y > its.bottom || x < its.left || x > its.right) && getComputedStyle(node).pointerEvents !== 'none') return null;
-  const place = n => Math.round(n * 10) / 10, held = pane ? `, in ${nameOf(pane)} from ${place(its.top)} to ${place(its.bottom)}, scrolled to ${place(pane.scrollTop)} of ${pane.scrollHeight - pane.clientHeight}` : '';
-  return `at ${place(x)}, ${place(y)} lies ${at ? chainOf(at) : 'nothing'}; it is ${place(r.width)} x ${place(r.height)} px from ${place(r.left)}, ${place(r.top)}${held}`;
-}
-// An element as a style sheet would name it, and with the ones around it.
-const nameOf = node => node.localName + [...node.classList].map(name => `.${name}`).join('') + (node.dataset?.focus ? `[data-focus="${node.dataset.focus}"]` : '');
-function chainOf(node) {
-  const chain = [];
-  for (let up = node; up && chain.length < 4; up = up.parentElement) chain.push(nameOf(up));
-  return chain.join(' in ');
+  if (node === at || node.contains(at)) return true;
+  const pane = node.closest('.pop, .them, .scroll')?.getBoundingClientRect();
+  return Boolean(pane) && (y < pane.top || y > pane.bottom || x < pane.left || x > pane.right) && getComputedStyle(node).pointerEvents !== 'none';
 }
 // The companions the list shows, by id.
 export const found = () => all('.tile-pick').map(b => b.dataset.focus.split(':')[1]);
@@ -39,8 +30,7 @@ export async function press(button, done) {
   sure(button, 'the button to press is missing');
   const label = words(button);
   sure(label, 'the button to press has no name');
-  const instead = missed(button);
-  sure(!instead, `a click on “${label}” misses it: ${instead}`);
+  sure(hit(button), `a click on “${label}” misses it`);
   sure(!done(), `“${label}” has nothing to do: it is so already`);
   button.focus({ preventScroll: true });
   button.click();

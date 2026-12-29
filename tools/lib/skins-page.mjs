@@ -1,9 +1,8 @@
-// The Skin section of Looks, or with { looks: 'hat' } the one of the hats, with the menu’s visits and an editor that does what it’s told.
+// The Skin section of Looks, with the menu’s visits and an editor that does what it’s told.
 //
-//   const page = skinsPage(t, { runtime, made, drafts, skins, hats });      // of a window (skin-windows.mjs), or pretendSkins(), which has no hats
+//   const page = skinsPage(t, { runtime, made, drafts, skins });      // of a window (skin-windows.mjs), or pretendSkins()
 //   await page.click('skins:make');            page.editor.color(skin, 'Sunset');   await page.editor.use();
 //   page.tiles()   ['Sunset', 'Fern (on)', …]    page.lines()   [{ text, buttons }]    page.words()   what stands above the menu
-//   page.hats      the menu's part for hats (ui/hats-menu.js)
 //   page.focus()   the key of what has the keyboard      page.log   what the editor and the page were told, in order
 //   await page.back(), page.again()      the menu's own Undo and Redo (ui/menu/history.js): what each says it took back
 import { click, openPage, press, send } from './pretend-page.mjs';  // (first: it sets up a page without a browser)
@@ -13,7 +12,6 @@ import { applySettings } from '../../engine/settings.js';
 import { effective } from '../../runtime/own.js';
 import { createDrawingMenu } from '../../ui/drawing.js';
 import { looks as tab } from '../../ui/menu/pages/looks.js';
-import { createHatsMenu } from '../../ui/hats-menu.js';
 import { createSkinsMenu } from '../../ui/skins-menu.js';
 import { draw } from '../../ui/menu/tree.js';
 import { createPlace } from '../../ui/menu/place.js';
@@ -23,18 +21,18 @@ import { createHistory } from '../../ui/menu/history.js';
 export const settle = async (turns = 14) => { while (turns--) await new Promise(done => setImmediate(done)); };
 
 // An editor: what is on its grid, with a stroke that can still be held.
-function editorOf(el, given, log, what = 'skin') {
-  let now = { [what]: given[what] ?? null, name: given.name }, held = null, using = null;
-  const put = (colored, name = now.name, why) => { now = { [what]: colored, name }; return given.onChange(colored, name, why); };
+function editorOf(el, given, log) {
+  let now = { skin: given.skin ?? null, name: given.name }, held = null, using = null;
+  const put = (skin, name = now.name, why) => { now = { skin, name }; return given.onChange(skin, name, why); };
   const end = () => { if (held) { const stroke = held; held = null; put(...stroke); } };
   return {
     given, now() { end(); log.push('now'); return now; }, using: () => using, kept: value => log.push(`bar ${value}`), focus() { log.push('grid'); el.focus(); }, destroy: () => log.push('destroy'),
-    color: put, hold(...stroke) { held = stroke; }, goBack: () => given.onBack(), use(about = now) { return given.onDone(about); },
+    color: put, hold(...stroke) { held = stroke; }, back: () => given.onBack(), use(about = now) { return given.onDone(about); },
     checking(work) { using = work.finally(() => { using = null; }); },
   };
 }
 
-export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 'bit', looks: kind = 'skin' } = {}) {
+export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' } = {}) {
   const { body } = openPage(), log = [], history = createHistory(), container = document.createElement('div'), row = document.createElement('div');
   let instead = [], isLost = false, queued = false, isOver = false;
   body.append(container); container.append(row);
@@ -57,15 +55,15 @@ export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 
     queued = true;
     queueMicrotask(() => { queued = false; if (!isOver) render(); });
   }
-  function section(ownSkins, ownHats = null) {
+  function section(ownSkins) {
     const place = createPlace();
-    place.go('one', { id: its.chosen, looks: kind });
-    return [tab(place, { runtime: seen, around: { ownSkins, ownHats }, has: {}, look: { dots: 'dots' }, room: () => Infinity, isWide: () => true,
-      isPlaying: () => false, along() {}, tryOn() {}, canUndoOf: () => false, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
+    place.go('one', { id: its.chosen });
+    return [tab(place, { runtime: seen, around: { ownSkins }, has: {}, look: { dots: 'dots' }, room: () => Infinity, isWide: () => true,
+      isPlaying: () => false, along() {}, tryOn() {}, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
   }
   function render() {
     const at = document.activeElement, focusKey = row.contains(at) ? at.dataset.focus : null, had = row.contains(at) || isLost, me = all[its.chosen];
-    draw(row, me ? section(menu, hatsMenu) : []);
+    draw(row, me ? section(menu) : []);
     if (visits.isOpen) return;
     const next = find(focusKey) ?? (had ? instead.map(find).find(Boolean) : null);
     if (next) next.focus();
@@ -79,15 +77,14 @@ export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 
     closed(el, hadFocus) { el.remove(); isLost ||= hadFocus || document.activeElement === document.body; log.push('closed'); } });
   const { visits } = drawing;
   const menu = createSkinsMenu({ ...shared, skins, visits, check() {}, open(el, given) { if (its.broken) throw new Error('no editor'); its.place = el; return (its.editor = editorOf(el, given, log)); } });
-  const hatsMenu = hats ? createHatsMenu({ ...shared, hats, visits, check() {}, sees: () => !visits.isOpen, open(el, given) { its.place = el; return (its.editor = editorOf(el, given, log, 'hat')); } }) : null;
   render();
-  t.after(() => { isOver = true; drawing.destroy(); menu.destroy(); hatsMenu?.destroy(); undo.destroy(); });
+  t.after(() => { isOver = true; drawing.destroy(); menu.destroy(); undo.destroy(); });
   const say = one => one.textContent.trim();
   return Object.assign(its, {
-    menu, hats: hatsMenu, drawing, visits, undo, all, find, row, without() { const el = document.createElement('div'); draw(el, section(null)); return el; }, container, redraw: queue, settle, isOpen: () => visits.isOpen,
+    menu, drawing, visits, undo, all, find, row, without() { const el = document.createElement('div'); draw(el, section(null)); return el; }, container, redraw: queue, settle, isOpen: () => visits.isOpen,
     label: () => row.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')?.split(':')[0] ?? 'Original',
     words: () => visits.notices().map(({ text }) => text), heard: () => container.querySelector('.said').textContent, focus: () => document.activeElement.dataset?.focus ?? null,
-    tiles: () => row.querySelectorAll(kind === 'hat' ? '[data-focus^="hat:my-"]' : '[data-focus^="own:my-"]').map(one => `${say(one)}${one.querySelector('.stillmark') ? ' (unfinished)' : ''}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`),
+    tiles: () => row.querySelectorAll('[data-focus^="own:my-"]').map(one => `${say(one)}${one.querySelector('.stillmark') ? ' (unfinished)' : ''}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`),
     lines: () => row.querySelectorAll('.draft').map(one => ({ text: [...one.querySelector('.draft-name').childNodes].map(say).join(' | '), buttons: one.querySelectorAll('button').map(say) })),
     make: () => ({ off: find('skins:make').hasAttribute('aria-disabled'), why: find('skins:make').hasAttribute('aria-disabled') ? find('skins:make').getAttribute('title') : '' }),
     // A click, or the same button with the keyboard; and all that comes of it at once.

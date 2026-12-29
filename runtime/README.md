@@ -258,14 +258,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
   (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
   arms with `arms`, and both hands with `hands`.
-  `squares` in it is what was said of single squares, over that: `{ front: '3x2:…' }`, a grid as large
-  as the drawing with that key (`engine/ink.js`), `+` takes the color, `-` stays, `.` goes by its letter, written
-  short by `packed(['...', '.+-'])` (`engine/paint-squares.js`, which also puts them on the drawing's other looks, sizes and
-  idle steps). A version without it leaves it in the storage.
   `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
-  which belong together to a person's eye and where they are, `placesOn(design)` there which square of which
-  drawing that is, `seenOn(design)` (`ui/recolor.js`) which of them each square of its pictures shows, and
-  `engine/paint.js` has the rules.
+  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
+  them each square of its pictures shows, and `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
@@ -279,8 +274,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   game. A Show me still plays on it. It applies at once: it stops where it is.
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
-  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. So it is with a hat
-  somebody made (`setHats`, below): one that isn't here stays chosen, and nothing of it is on its head meanwhile. A hat of ours,
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. A hat,
   clothes or a parachute's pattern that isn't here (a newer version's) stays chosen and saved the same way:
   nothing is on its head or its body, and the parachute is `plain`. Any other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
@@ -324,8 +318,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
-  `added`, `replaced` or `removed`; Companions that come and go, below), `own` (`{ id, again, gone, rests }`:
-  Skins and animations somebody made, below) or `hats` (Hats somebody made, below) changes. `showMe` supplies
+  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone, rests }`:
+  Skins and animations somebody made, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
@@ -407,17 +401,6 @@ animations in its design it takes none here.
 `runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
 keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
 has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
-
-### Hats somebody made
-
-`setHats(hats, placeOf)` gives the runtime all the hats a person made, in the place of those before: `hatOf`'s (`engine/own-file.js`), each with
-`for`, which is `EVERYONE` (`engine/made-name.js`) or the id of the one companion that can wear it. It's one list for everybody, and nothing of
-it is in a design. Whoever has chosen one of them wears it from here on as it is now, and does without one that isn't there any more or is for
-somebody else; `change` `{ type: 'hats' }` follows, after which a menu asks again what there is (`wardrobe` in `engine/outfits.js`).
-What is chosen, saved and compared is always the plain id, `my-…`. What a companion has on (`outfit.head` of the runtime's own companion) is that id
-with a number for each time the hat has changed, `my-…:3`, so that whatever is kept by a hat's name is drawn and measured anew; `hatHere(design, id)` gives it.
-`placeOf` is `engine/hat-place.js`'s: where each sits on each head (without it, in the middle).
-Like `setOwn` it isn't in the website's script. `runtime/made.js` calls it at the start and after each change; before there is a hat it isn't asked for.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -535,13 +518,12 @@ gives numbers under one lock. Files changed from outside count from the next sta
 `rev` if the host notices.
 
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
-animation for one of ours, or a hat), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
+animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
 the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
 animations are kept at hand, by the companion they are for. All skins and animations of one companion go to
-`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. All hats go to
-`setHats` together. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
-100 skins, 50 animations and 100 hats (`MOST_OF`).
+100 skins and 50 animations (`MOST_OF`).
 
 The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
 `write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
@@ -559,7 +541,7 @@ it never rejects) and `stop()`.
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same. The hats lie under `EVERYONE`, whomever each is for: `of(EVERYONE)` is `{ hats }`.
+lies under that one's id all the same.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also
@@ -1305,17 +1287,10 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
 
 `setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom, overFull } })` changes any of these, and `getOptions().weather` gives them:
 
-- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`, by chance; `'always'`, without a break; or own times, `'<every>/<lasts>'` in whole
-  minutes (`'30/5'`: every 30 minutes for 5). The names are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default (`runtime.inspect.weatherChoice()` has it as it is saved,
-  for whoever puts it back later).
-  Own times: `every` is 10 to 720, `lasts` 1 to `every`, written without leading zeros; `ownTimes(often)` reads them (`{ every, lasts }`, or null for anything else), `oftenFor({ every, lasts })` writes them (null where they aren't allowed),
-  `OWN_TIMES` has the limits, and `knowsOften(often)` says whether a word is any of all these. The clock is cut into stretches of `every` minutes, counted from 1970, and in each it snows once, somewhere in it, for exactly `lasts`.
-  Where that is all of it, `'30/30'`, it is `'always'` in everything (`isAlways`).
-  Always, it snows from `started` on (0: since ever), and there is no end to it. Choosing it while it doesn't snow without a break sets `started`, like switching snow on: to now, or where it snows already to when that snowfall began, so that this goes on.
-  In what goes on for longer than a shower by chance does (7 minutes) there is a big snowfall now and then, for some minutes, and what there is only so often in a snowfall, such as fights, a snowman or the first snowball,
-  there is again every full hour.
+- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
+  are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
 - `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
-  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off, or while it snows always.
+  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
   `startShower({ ago: 150000 })` sets it to so many ms ago (four minutes at most, a shower takes five), and what fell since then is seen settling within two
   seconds, on top of what lies there; its flakes are all over the page within a fifth of a second, as many as in the middle of a shower. Only this page shows that, and only now: wherever else a `started` comes from (the first options, `setOptions`, another
   page), all the snow of that shower lies there at once, as it does here with less motion or an idle held still. A page that begins after it, or slept until then, has its snow as well, for as long as that lies.
@@ -1323,11 +1298,11 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
   within the same two seconds, whoever asked for it.
 - `ended`: when snow was last stopped, also on the wall clock, 0 for never. `runtime.commands.stopSnow()` clears falling and lying snow as when switched off and returns `true`.
   It returns `false` when weather is off, nobody is on the page, or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
-  Showers that began at or before `ended` are skipped in full, including ones that came by themselves: by own times the next stretch has its own again, and always, it stays dry until a shower or more snow is asked for or somebody chooses how often. A new shower can be asked for at once, at least 1 ms after the stop.
+  Showers that began at or before `ended` are skipped in full, including ones that came by themselves. A new shower can be asked for at once, at least 1 ms after the stop.
   `weather.started` holds both as `<started>:<ended>` after a stop. A single time still saves as before, and the saved form can be passed as `started`.
   Changing the start alone keeps the stop. A stop more than a second ahead of the clock is ignored.
 - `more`: how many helpings of snow the shower at `started` has on top of what falls in it, from 0 to as many as somebody asks for (`engine/weather/helpings.js`). One is as much as falls in two minutes, however fast it piles up.
-  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. Where it snows always they are for that, however long ago it began. There always is one more: it says `false` only
+  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. There always is one more: it says `false` only
   while it's off. It is a number and no wish, so that a page that hears of it twice, late or not of every press has as many as the others: each page adds what it hasn't laid yet, and that settles within two
   seconds, everywhere it is open (`level()` is `'active'` for as long). A page that begins later, or slept, has all of them there at once, however many. They bring no more fights or snowmen.
   For them the hills get higher than for what falls by itself, up to about half as high again, and the nearer an edge is to that, the less of it stays. So that each press can be seen all the same, it snows thicker for some seconds on a page that is open (no thicker than in a
@@ -1474,7 +1449,7 @@ prints without being asked (`engine/weather/prints.js`): small dents that fill u
 trodden on, some of it always stays. The lying snow is one smooth line with a soft edge at every size (`engine/weather/heaps.js` says how high it is where, `snowpaint.js` paints it), white where the light falls and bluer the deeper down; the companions, the snowmen and the balls in it stay pixel drawings, and what the snow covers of them is cut off along such a line, too. `drawnAt` and whatever else says how high it is drawn give fractions of a unit. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
 
 How much snow comes down says the clock alone (`advance` in `engine/weather/field.js`): so many lots a second, each with a moment of its own, so that every page
-comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100. By own times it can snow again before the last of it has melted: a page that slept for more than an hour, or opens then, goes back an hour, and has as many hills as the others, but not all in the same place. And one that opens within the hour after somebody chose such times has the snow of the showers there would have been before that.) Where a lot lies say the flakes: each tells the field where it came down.
+comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100.) Where a lot lies say the flakes: each tells the field where it came down.
 Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
 what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. When one window goes, its snow falls; when several go at once, or one goes as another comes that covers the whole page (`coversAll` in `engine/world.js`: a film, a talk, one that is zoomed), nothing falls and nobody below is buried. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
@@ -1537,7 +1512,7 @@ An error in `start` or `restore` is the module's: the weather is over, the compa
 On a website it comes only when the page asks for it, with `Companions.snow()` (`web/README.md`, Snow): the script has a stand-in for `runtime/weather.js` (`web/snow-later.js`)
 and loads the real one, and what only the weather needs, the first time.
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-times.test.mjs` the clock of snow without a break and at own times, `tools/weather-always.test.mjs` what lies there then over days, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `tools/snow-from-outside*.test.mjs` and `tools/snow-more-from-outside.test.mjs` hold what a person would see against what is said here, whatever the code is like (they share `tools/lib/snow-outside.mjs`); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
 
 ## The settings menu
@@ -1560,6 +1535,10 @@ and fail for page errors or missing companions. The contract check uses a minima
 controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
 saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
+
+`node tools/hour.mjs` counts what happens in an hour on somebody's screen, without a browser and on a pretend clock: how often each does something
+of its own, trips, parties, duels, and how long nothing goes on. `--level all`, `--with clawd,bit`, `--person idle` and `--minutes 600` ask for other
+hours; its first lines say the rest. An hour with four companions takes about 20 seconds.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most

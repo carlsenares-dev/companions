@@ -203,7 +203,7 @@ const besides = (a, b) => a.map((row, r) => [...row, ...b[r]]);
 // and 1 to 3 high, at the same distance from the middle, that stand out from the plain skin beside
 // and below them and look like each other. The best pair wins if it stands out enough; else there are
 // no eyes to find (a visor, a creature). A patch is the left one, { c, r, w, h } (column, row, width,
-// height on the 8 x 8 face); the right one is its mirror image, unless a person chose another place for it (`other`: eyesOf).
+// height on the 8 x 8 face); the right one is its mirror image.
 //
 // How sure it is, `sure`, by the best pair's score: "found" from SURE on; "none" up to CLOSE (nothing on the
 // face stands out as a pair); "unsure" between, when a person should look: a pair that stands out only a
@@ -245,37 +245,32 @@ export function findEyes(face) {
   return { patch: { c, r, w, h }, sure: best.score >= SURE ? 'found' : 'unsure' };
 }
 // The skin's color around a patch: beside it and below it.
-function skinAround(face, patch) {
-  const near = [], both = bothEyes(patch);
-  for (let y = Math.min(...both.map(({ r }) => r)); y <= Math.min(7, Math.max(...both.map(({ r, h }) => r + h))); y++) for (let x = 1; x < 7; x++) {
-    if (!both.some(({ c, r, w, h }) => x >= c && x < c + w && y >= r && y < r + h)) near.push(face[y][x].color);
+function skinAround(face, { c, r, w, h }) {
+  const near = [];
+  for (let y = r; y <= Math.min(7, r + h); y++) for (let x = 1; x < 7; x++) {
+    const eye = [x, 7 - x].some(i => i >= c && i < c + w) && y < r + h;
+    if (!eye) near.push(face[y][x].color);
   }
   return near.length ? common(near) : face[7][3].color;
 }
 
-// The eyes as the person says: a patch, "none", or "auto" to look for them. The patch has the right eye in `other`, { c, r, w, h } in the
-// right half, only when it isn't the left one mirrored. (A version that is older doesn't know that: it shows the companion and leaves its file alone.)
+// The eyes as the person says: a patch, "none", or "auto" to look for them.
 function eyesOf(face, eyes) {
   if (eyes === 'auto') return findEyes(face);
   if (eyes === 'none') return { patch: null, sure: 'none' };
-  const { c, r, w, h, other } = eyes || {}, isEye = one => [one.c, one.r, one.w, one.h].every(Number.isInteger) && one.c >= 0 && one.r >= 0 && one.w >= 1 && one.w <= 3 && one.h >= 1 && one.h <= 4 && one.c + one.w <= 4 && one.r + one.h <= 8;
-  if (!isEye({ c, r, w, h }) || (other !== undefined && !isEye(mirrorOf(other ?? {})))) {
-    throw new RangeError('eyes: "auto", "none", or the left eye as { c, r, w, h } in the left half of the 8 x 8 face, at most 3 wide and 4 high, with the right one as `other` in the right half when it is another');
+  const { c, r, w, h } = eyes || {};
+  if (![c, r, w, h].every(Number.isInteger) || c < 0 || r < 0 || w < 1 || w > 3 || h < 1 || h > 4 || c + w > 4 || r + h > 8) {
+    throw new RangeError('eyes: "auto", "none", or the left eye as { c, r, w, h } in the left half of the 8 x 8 face, at most 3 wide and 4 high');
   }
-  const left = { c, r, w, h }, isAlike = !other || ['c', 'r', 'w', 'h'].every(key => mirrorOf(other)[key] === left[key]);
-  return { patch: isAlike ? left : { ...left, other: { c: other.c, r: other.r, w: other.w, h: other.h } }, sure: 'found' };
+  return { patch: { c, r, w, h }, sure: 'found' };
 }
-const mirrorOf = ({ c, r, w, h }) => ({ c: 8 - c - w, r, w, h });
-// Both eyes of a patch, the left one first, each where it is on the face; and as they are on the face mirrored.
-export const bothEyes = ({ other, ...left }) => [left, other ?? mirrorOf(left)];
-export const eyesMirrored = patch => bothEyes(patch).map(mirrorOf).reverse();
 
 // ---------- the figure ----------
-// normal: a picture normalize() gave. eyes: "auto" (look for them), "none", or a patch { c, r, w, h } (eyesOf).
+// normal: a picture normalize() gave. eyes: "auto" (look for them), "none", or a patch { c, r, w, h }.
 // arms: "auto" (worked out from the file), "wide" (4 pixels in the file) or "slim" (3). Returns
 //
 //   { arms: "wide" or "slim", old,            the old layout, without left limbs of its own
-//     eyes: { patch or null, sure },          see findEyes() and eyesOf()
+//     eyes: { patch or null, sure },          see findEyes()
 //     tone,                                   the color of its skin
 //     front: { head, body, armR, armL, legR, legL },     as seen from the front (armR is on the left)
 //     right: { face, head, body, arm, leg },             its right side, and its front face

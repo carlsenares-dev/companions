@@ -48,7 +48,7 @@ import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { LETTER } from './block-shape.js';
 import { hash, rand } from './core.js';
 import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
-import { HERE, chosenPalette, clearEyes, inSquares, namesOf } from './paint.js';
+import { HERE, chosenPalette, clearEyes, namesOf } from './paint.js';
 import * as fx from './particles.js';
 import { LIMB_LETTERS, PICTURE_LETTERS } from './plays-here.js';
 
@@ -263,18 +263,10 @@ let made = 0;
 function chosenLook(design, key, paint) {
   if (!chosenLooks.has(design)) chosenLooks.set(design, new Map());
   const kept = chosenLooks.get(design), choice = key + JSON.stringify(paint);
-  const look = kept.get(choice) ?? Object.assign(lookIn(design, key, paint), { id: `${key}+${++made}`, paint });
+  const look = kept.get(choice) ?? Object.assign(makeLook(design, key, paint), { id: `${key}+${++made}`, paint });
   kept.delete(choice); kept.set(choice, look);
   if (kept.size > KEPT) kept.delete(kept.keys().next().value);
   return look;
-}
-// The choice by its colors, and over that what was said of single squares: one that takes the color has the one it would have if all of the
-// drawing did.
-function lookIn(design, key, { squares, ...paint }) {
-  const look = makeLook(design, key, Object.keys(paint).length ? paint : null);
-  if (!squares) return look;
-  const all = Object.fromEntries([...namesOf(design, paletteOf(design).colors).values()].map(name => [name, true]));
-  return inSquares(design, look, squares, { takes: lookFor(design, key, all), stays: lookFor(design) });
 }
 
 // A look with glowing eyes, for a companion that turned evil (fights.js): red, unless its design
