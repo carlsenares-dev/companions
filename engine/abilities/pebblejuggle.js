@@ -3,7 +3,7 @@
 // over its head. Now and then that one comes down on its head instead (bonk, a star, a blink) and
 // it catches it on the bounce. Then it tucks the pebble back under its arm.
 
-import { may, wait, animate, rand, chance, easeInOut } from '../core.js';
+import { wait, rand, chance } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -13,39 +13,10 @@ import { headTop } from './ontop.js';
 // Under its arm: its side, a little below its paws.
 const armpit = (me, side) => { const q = pawsOf(me); return { x: me.x + side * (me.shape.bw / 2) * me.s, y: q.y + me.s }; };
 
-// Out comes its pebble for three low passes, a quiet hold and a tuck under its arm.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, variant } = p, { target, view, face } = me;
-  if (!me.anchor) return;
-  const shape = { ...me.shape };
-  setShape(me, 'normal', 'front');
-  const side = k => () => armpit(me, k), paw = k => () => pawsOf(me, k);
-  let peb;
-  try {
-    await wait(650, g);
-    p.variant = 'juggle';
-    peb = thing(me, 'pebble');
-    peb.alpha = 0;
-    Object.assign(peb, side(-1)(), { held: false });
-    await animate(750, g, t => { Object.assign(peb, side(-1)()); peb.alpha = easeInOut(t); });
-    await arc(g, peb, side(-1), paw(0), 850, 0.5, true);
-    for (let k = 0; k < 3; k++) await arc(g, peb, paw(k % 2), paw((k + 1) % 2), 1250, 2.2, true);
-    p.eyes = 'closed';
-    await animate(1800, g, () => { Object.assign(peb, paw(1)()); });
-    await arc(g, peb, paw(1), side(1), 1050, 1, true);
-    await animate(750, g, t => { Object.assign(peb, side(1)()); peb.alpha = 1 - easeInOut(t); });
-  } finally {
-    if (peb) props.delete(peb);
-    Object.assign(me, { target, shape, view, face });
-    Object.assign(p, { eyes, variant });
-  }
-}
-
 export default {
   label: 'Juggles',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');
     snapShape(me);

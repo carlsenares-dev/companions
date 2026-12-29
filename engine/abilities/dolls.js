@@ -66,7 +66,7 @@ const hollow = i => { const { w, low } = DOLLS[i], half = Math.floor(w / 2) - (i
 
 const latest = new WeakMap();             // companion -> its dolls now (a move cut short lets go of older ones a moment later)
 
-export function dollsOf(me, smooth = false) {
+export function dollsOf(me) {
   // It itself is still there (it can be clicked, and speaks), only not seen while its dolls are. A light on it from
   // elsewhere (a blow in a duel) falls on them.
   let light = null;
@@ -94,7 +94,7 @@ export function dollsOf(me, smooth = false) {
       for (let k = i + 1; k < list.length; k++) if (list[k].behind === i || (open && k === i + 1 && list[k].home)) draw(k);
       put(art.low, q, p);
       if (open && i === 0 && set.apart) return;
-      put(art.up, q, p, smooth ? q.lid : Math.round(q.lid));
+      put(art.up, q, p, Math.round(q.lid));
     };
     // (The one that's on another's head after it.)
     for (const i of [0, 1, 2, 3]) if (!list[i].home && list[i].behind === null) draw(i);
@@ -157,7 +157,7 @@ export function dollsOf(me, smooth = false) {
   set.allIn = (t = 0) => [3, 2, 1].flatMap(i => set.in(i, t + (3 - i) * 640));
 
   set.screen = screen;
-  set.done = () => { props.delete(set); if (latest.get(me) === set) latest.delete(me); if (me.tint === unseen) me.tint = smooth ? light : null; };
+  set.done = () => { props.delete(set); if (latest.get(me) === set) latest.delete(me); if (me.tint === unseen) me.tint = null; };
   latest.set(me, set);
   props.add(set);
   hide();

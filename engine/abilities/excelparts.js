@@ -29,14 +29,14 @@ export function selection(ctx, { l, t, r, b }, u, color = GREEN, handle = true) 
 }
 
 // A tiny sheet above it, never stuck to the person's document. Its content callback uses cells.
-export function worksheet(me, { w = 34, h = 22, draw = () => {}, at = null, pixel = null } = {}) {
+export function worksheet(me, { w = 34, h = 22, draw = () => {}, at = null } = {}) {
   const sheet = { kind: 'excelSheet', owner: me, open: 0, alpha: 1, w, h,
     drawFront(now) {
       if (sheet.open <= 0) return;
       const ctx = env.ctx, u = unitOf(me.s), q = at?.() || { x: me.x, y: (me.bbox?.t ?? me.y - 12 * me.s) - me.s };
       ctx.save(); ctx.globalAlpha *= sheet.alpha;
       ctx.translate(Math.round(q.x), Math.round(q.y));
-      const k = popIn(sheet.open) * (pixel === null ? 1 : pixel * me.s / u); ctx.scale(k, k);
+      const k = popIn(sheet.open); ctx.scale(k, k);
       ctx.translate(-Math.floor(w / 2) * u, -h * u);
       const box = (x, y, bw, bh, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x * u), Math.round(y * u), Math.round(bw * u), Math.round(bh * u)); };
       box(0, 0, w, h, '#F9FFFB'); box(0, 0, w, 2, colorOf(me, 'B', now));

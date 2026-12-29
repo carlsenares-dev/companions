@@ -8,7 +8,7 @@
 // where its top is). lookingFor() is the scene with both run tokens, its own first.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, chance, isCurrent, still, easeInOut } from '../core.js';
+import { wait, animate, chance, isCurrent, still } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -129,44 +129,10 @@ export async function lookingFor([g, gF]) {
   }
 }
 
-// Pip peeks through the gap under her lid, then ducks back inside.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes } = p, { target } = me;
-  if (!me.anchor) return;
-  let set = null;
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'closed';
-    await wait(750, g);
-    set = dollsOf(me, true);
-    const [big] = set.list, pip = set.list[PIP];
-    big.eyes = 'closed';
-    Object.assign(pip, { home: false, behind: 0, y: 0 });
-    await animate(1600, g, t => {
-      big.lid = 6 * easeInOut(t);
-      pip.y = -7 * easeInOut(t);
-    });
-    for (const look of ['left', 'right', 'center']) {
-      pip.eyes = look;
-      await wait(950, g);
-    }
-    await animate(1600, g, t => {
-      const left = 1 - easeInOut(t);
-      big.lid = 6 * left;
-      pip.y = -7 * left;
-    });
-  } finally {
-    set?.done();
-    p.eyes = eyes;
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Finds Pip',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

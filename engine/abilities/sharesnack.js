@@ -7,6 +7,8 @@
 // Playing together needs the host's hooks.playWith (runtime/index.js), and only what every companion
 // has (where it is, walking, turning, a squash), so either friend can start it.
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { rand, chance, wait, animate } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
@@ -29,11 +31,12 @@ export default {
   label: 'Shares snack',
   size: [null, 'medium'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
+  roomForPair: meeting,
   partners: ['hamster', 'hedgehog'],
   async idle(g) {
     const me = g.me, friend = cast.find(o => o.design.id === FRIEND[me.design.id] && free(me, o));
     const due = !me.idle || clockNow() - (me.snackedAt ?? -Infinity) > EVERY;   // (asked to, a Show me: always)
-    if (friend && due && hooks.playWith?.(me, [friend], ([gA, gB]) => share(gA, gB))) { me.snackedAt = friend.snackedAt = clockNow(); return; }   // together from here
+    if (friend && due && (!modeOf(me) || meeting(me, friend)) && hooks.playWith?.(me, [friend], ([gA, gB]) => share(gA, gB))) { me.snackedAt = friend.snackedAt = clockNow(); return; }   // together from here
     // Not around (or not hungry yet): a look about for it.
     standHere(me);
     await lookAround(g);
@@ -53,17 +56,26 @@ async function nibble(g, snack, face) {
   await shove(g, x0, 160);
 }
 
-// A comes and stays; B comes over beside it. (Exported for the gallery's strip of it.)
-export async function share(gA, gB) {
-  const A = gA.me, B = gB.me, s = A.s;
-  standHere(A); standHere(B);
+function meeting(A, B) {
+  const s = A.s;
+  if (!A.anchor) return;
   const base = baseOf(A.anchor), q = base.geom();
   if (!q || !fits(B, base)) return;
   // Nose to nose, room for the apple between them.
   const gap = (A.shapes.side.bw + B.shapes.side.bw) / 2 + 7, hi = (base === FLOOR ? castleLeft() : q.x2) - 10 * s, lo = q.x1 + 10 * s;
   const from = Math.sign(B.x - A.x) || 1, side = [from, -from].find(k => A.x + k * gap * s >= lo && A.x + k * gap * s <= hi);
   if (!side) return;
-  hooks.makeRoom?.([A, B, { x: A.x + side * gap * s, y: A.y }], 14 * s);
+  return canMakeRoom([A, B, { x: A.x + side * gap * s, y: A.y }], 14 * s) ? { base, q, side, gap } : null;
+}
+
+// A comes and stays; B comes over beside it. (Exported for the gallery's strip of it.)
+export async function share(gA, gB) {
+  const A = gA.me, B = gB.me, s = A.s;
+  standHere(A); standHere(B);
+  const place = meeting(A, B);
+  if (!place) return;
+  const { base, q, side, gap } = place;
+  if (hooks.makeRoom?.([A, B, { x: A.x + side * gap * s, y: A.y }], 14 * s) === false) return;
   A.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo({ ledge: base, dx: A.x + side * gap * s - q.x1, rest: 'stand' }, gB);
   if (!B.anchor || baseOf(B.anchor).id !== base.id) return;      // (it couldn't get there)

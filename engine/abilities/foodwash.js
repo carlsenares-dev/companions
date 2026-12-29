@@ -3,7 +3,7 @@
 // rubs it in the water, drops flying, then holds it up dripping and shiny (a twinkle), turns to you
 // and munches it bite by bite down to the core. The pond drains away again.
 
-import { may, env, wait, animate, lerp, clamp, chance, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, chance, easeOut } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
 import { standHere, lookAround } from '../acts.js';
 import { props } from '../stage.js';
@@ -22,68 +22,10 @@ const DIP = 0.55;                // its arm out and down into the water (radians
 const UP = 2.3;                  // ...and held up high
 const HOLD = -1.15;              // both hands at its chest, holding it (seen from the front)
 
-// It turns the apple between its paws, rubs it clean, inspects it and eats it.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, variant, armsFront, armL, armR } = p, { target, view, face } = me;
-  if (!me.anchor) return;
-  const shape = { ...me.shape };
-  setShape(me, 'normal', 'front');
-  const food = { kind: 'apple', owner: me, alpha: 0, bites: 0, turn: 0, lift: 0, drawFront(now) {
-    const s = me.s, at = pawsOf(me), ctx = env.ctx;
-    ctx.save();
-    ctx.translate(at.x, Math.min(at.y + (1 - food.lift) * s, me.y)); ctx.rotate(food.turn);
-    ctx.scale(1 - Math.abs(food.turn) * 0.45, 1);
-    blit(APPLE[food.bites], 0, 0, s, now, null);
-    ctx.restore();
-  } };
-  props.add(food);
-  try {
-    p.eyes = 'down';
-    await wait(650, g);
-    p.armsFront = true;
-    await animate(950, g, t => {
-      const q = easeInOut(t);
-      food.alpha = q; food.turn = 0.24 * q;
-      p.armL = p.armR = HOLD * q;
-    });
-    for (const turn of [-0.28, 0.28, -0.24]) {
-      const from = food.turn;
-      await animate(1000, g, t => {
-        food.turn = lerp(from, turn, easeInOut(t));
-        p.armL = HOLD + food.turn; p.armR = HOLD - food.turn;
-      });
-    }
-    for (const side of [-1, 1]) {
-      const from = food.turn;
-      p.eyes = side < 0 ? 'left' : 'right';
-      await animate(750, g, t => { food.turn = lerp(from, side * 0.35, easeInOut(t)); });
-      await wait(500, g);
-    }
-    await animate(800, g, t => { food.turn = 0.35 * (1 - easeInOut(t)); food.lift = 1.65 * easeInOut(t); });
-    p.eyes = 'closed';
-    for (let b = 1; b < APPLE.length; b++) {
-      p.variant = 'munch';
-      await wait(430, g);
-      food.bites = b; p.variant = null;
-      await wait(420, g);
-    }
-    await animate(900, g, t => {
-      const q = 1 - easeInOut(t);
-      food.alpha = q; food.lift = 1.65 * q;
-      p.armL = p.armR = HOLD * q;
-    });
-  } finally {
-    props.delete(food);
-    Object.assign(me, { target, shape, view, face });
-    Object.assign(p, { eyes, variant, armsFront, armL, armR });
-  }
-}
-
 export default {
   label: 'Washes food',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const first = chance(0.5) ? 1 : -1;

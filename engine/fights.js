@@ -58,6 +58,7 @@
 // The website loads this file only when there's something to fight (runtime/fights.js), so nothing here is kept between
 // fights: who duels is in duel.js, who is evil on the companion itself (me.evil).
 
+import { bystander } from './records.js';
 import { clockNow } from './clock.js';
 import { duelBegins, duelEnds } from './duel.js';
 import helpers from './fight-help-source.js';
@@ -278,7 +279,7 @@ function standIn(D, A, B) {
     if ((mode === 'on' && there()) || mode === 'held') landed(D, A, B, S, fresh);
     else { const was = S.connected; freeze(); if (fresh && !was) { S.missed = true; S.misses++; whoosh(at.x, at.y, B.s, dir()); } return; }
     // Finished off without a blow of its own (no killMite): it's been taken away for a moment.
-    if (final) queueMicrotask(() => { if (S.struck) return; if (mode === 'on') grab(); B.alpha = 0; fx.puff(B.x, B.y - height(B) / 2, B.s); });
+    if (final) queueMicrotask(() => { if (S.struck || D.cancelled) return; if (mode === 'on') grab(); B.alpha = 0; fx.puff(B.x, B.y - height(B) / 2, B.s); });
   };
   const S = {
     kind: 'standIn', misses: 0, close: rangeOf(A) === 'near', get foe() { return mode === 'off' ? ghost : B; }, from: A, type: 'companion', ...BUG_SIZE, colors, home: B.anchor ? { ...B.anchor } : null, t0: now,
@@ -404,6 +405,7 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   // Cut short, a fighter falls from where it was last seen, whatever its move has put back by then: up in the air, or carried off.
   // (Picked up, it waits there for the hand, which has it by its top from then on: dragged in acts.js.)
+  if (gA.event) gA.event.duel = D;
   D.release = me => {
     const f = D.f.get(me);
     if (!f || f.feet === Infinity || (me.held && me.rotAround === 'top') || me.atHome || me.fall || me.alpha < 0.5 || putSince(D.raw.get(me))) return;
@@ -489,7 +491,7 @@ async function fightOut(D) {
     } catch (e) {
       if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
     } finally { D.undo?.(); }
-    await finish(D);
+    if (!D.cancelled) await finish(D);
   } finally { D.over = true; duelEnds(D); }
 }
 
@@ -1093,7 +1095,7 @@ const mayUnleash = (D, f) => !D.favor && !D.ultra && f.ultra && !ability(f.ultra
 // With `slips` the other gets out of its way when the ability asks, and it hits nobody (gods-finish.js).
 async function unleash(D, g, pair, slips) {
   D.undo?.(true);
-  const me = g.me, foe = foeOf(D, me), all = D.support && !D.gods && !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
+  const me = g.me, foe = foeOf(D, me), all = D.support && !D.gods && !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5 && bystander(o, 'pose')) : [];
   const helper = D.help?.me;
   const runs = new Map(all.filter(o => o !== helper).map(o => [o, D.watchRuns.get(o)]));
   if (!pair && helping(D) && D.favor.winner === me) runs.set(D.help.me, D.help.g);
@@ -1105,7 +1107,7 @@ async function unleash(D, g, pair, slips) {
   const strike = target => {
     if (slips || !U.on || !D.live() || !isCurrent(g) || stopped() || !pending.delete(target) || !cast.includes(target) || target.held) return false;
     if (target !== foe && (!isCurrent(runs.get(target)) || target.gen !== U.spectators.get(target).gen ||
-        (target !== helper && D.watchRuns.get(target) !== runs.get(target)))) return false;
+        (target !== helper && (!bystander(target, 'pose') || D.watchRuns.get(target) !== runs.get(target))))) return false;
     if (!pair && target === foe && (D.support?.savesAphrodite(D, foe) || D.saves?.(foe))) return false;
     U.struck.add(target);
     if (target !== foe && target !== helper) (D.watchHits ??= new Map()).set(runs.get(target), U);
@@ -1791,6 +1793,7 @@ async function finish(D) {
       settled = false;
     }
   }
+  if (D.cancelled) return;
   const here = D.fighters.filter(me => isCurrent(D.raw.get(me)));
   if (here.length < 2 || !settled) {
     D.result = { off: true };
@@ -2051,6 +2054,7 @@ async function befriend(g, D) {
 // they need (outOfTheWay), cheers now and then, and cheers for the winner at the end.
 // Struck by an ultra, it's beaten like a fighter.
 export async function watch(g, D) {
+  if (!bystander(g.me, 'pose')) return;
   const me = g.me, p = me.pose, struck = () => D.watchHits?.get(g);
   // (A big attack is aimed at it, from before it begins until everybody is down again: it looks on, and does nothing of its own.)
   const kept = () => g.reserved && !g.reserved.released;
@@ -2129,7 +2133,7 @@ export async function turnEvil(g, ms = rand(55000, 85000)) {
     });
   } finally { me.rot = 0; }
   if (!isCurrent(g)) return;
-  me.evil = { until: clockNow() + ms, chased: new Set(), calmDown };
+  me.evil = { event: g.event, until: clockNow() + ms, chased: new Set(), calmDown };
   p.eyes = 'center';
   fx.burst(me.x, me.y - height(me) * 0.7, s, ['#FF2A2A', '#FF8A8A', '#8E1B2C'], 14, 9, 0, 500);
   pulse(me, 'stretch');

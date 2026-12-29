@@ -14,8 +14,7 @@
 // sign.
 
 import { clockNow } from '../clock.js';
-import { may, env, tick, wait, animate, rand, chance, lerp, hash, easeInOut } from '../core.js';
-import { blendHex } from '../color.js';
+import { may, env, tick, wait, animate, rand, chance, lerp, hash } from '../core.js';
 import { cast, pulse } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
@@ -164,11 +163,7 @@ export async function twoOfIt(gQ, gF = null) {
   standHere(me);
   if (!me.anchor) return;
   const spot = twinSpot(me);
-  if (!spot || !may(gQ, 'big')) {
-    if (may(gQ, 'medium', F ? [F] : [])) await snapInto(gQ);
-    else if (!F) await quiet(gQ);
-    return;
-  }
+  if (!spot || !may(gQ, 'big')) { await snapInto(gQ); return; }                 // no room for two: it only flickers into one
   const base = baseOf(spot), at = () => (base.geom()?.x1 ?? 0) + spot.dx, s = me.s;
   const twin = { alpha: 0, eyes: 'center', blink: false };
   let copies = null;
@@ -232,41 +227,10 @@ export async function twoOfIt(gQ, gF = null) {
   }
 }
 
-// Its shimmer washes from one color to another and rests there with its eyes shut.
-async function quiet(g) {
-  const me = g.me, tint = me.tint, eyes = me.pose.eyes;
-  if (!me.anchor) return;
-  const wash = (k, strength = 1) => {
-    const look = me.evil ? evilLook(me.design, me.look) : me.look, now = clockNow(), colors = new Map();
-    for (const ramp of [FILL, SHADE]) {
-      const row = [...ramp].map(c => look.color('@' + c, 0, 0, now));
-      const color = blendHex(row[0], row[4], k);
-      for (const c of row) colors.set(c, blendHex(c, color, strength));
-    }
-    me.tint = c => {
-      const color = colors.get(c) ?? c;
-      return tint ? tint(color) : color;
-    };
-  };
-  try {
-    await animate(1250, g, t => wash(0, easeInOut(t)));
-    await wait(650, g);
-    await animate(1450, g, t => wash(0.55 * easeInOut(t)));
-    await animate(1600, g, t => wash(lerp(0.55, 1, easeInOut(t))));
-    me.pose.eyes = 'closed';
-    await wait(1550, g);
-    await animate(1250, g, t => wash(1, 1 - easeInOut(t)));
-  } finally {
-    me.tint = tint;
-    me.pose.eyes = eyes;
-  }
-}
-
 export default {
   label: 'In two places',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

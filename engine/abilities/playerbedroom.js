@@ -5,6 +5,7 @@
 //   lane     between the two (pixels at screen size): at least, and at the most
 //   tall     (me) => so many of its pixels over the ground, for the highest of what they do there        stands   as high it is most of the time
 
+import { canMakeRoom } from '../records.js';
 import { bodyAt, cast, heightOf, spotPoint, spotScale, takesPlace } from '../companion.js';
 import { env, clamp } from '../core.js';
 import { chooseSpot } from '../acts.js';
@@ -57,18 +58,21 @@ function placeOn(D, base, [L, R], size, alone) {
 // asked: somebody wants to see it now. Then the floor will do as well, when there is no room where they are. sizes: those it can have, the first that there is room for.
 export function placeFor(D, sizes, asked) {
   const pair = [...D.fighters].sort((a, b) => a.x - b.x), bases = [...pair.map(me => baseOf(me.anchor)), ...(asked ? [FLOOR] : [])].filter((b, i, all) => all.findIndex(o => o.id === b.id) === i);
-  for (const size of sizes) for (const alone of [true, false]) for (const base of bases) { const place = placeOn(D, base, pair, size, alone); if (place) return place; }
+  for (const size of sizes) for (const alone of [true, false]) for (const base of bases) { const place = placeOn(D, base, pair, size, alone); if (place && canMakeRoom(footprint(D, boxOf(place)), 12 * env.S)) return place; }
   return null;
 }
 // Where it is on the screen now: { l, r, y }.
 export const boxOf = ({ base, from, to }) => { const q = base.geom(); return q && { l: q.x1 + from, r: q.x1 + to, y: q.y, q }; };
 export const inTheWay = (D, place) => { const o = boxOf(place); return !!o && others(D, o.l, o.r, o.y, place.tall).length > 0; };
+function footprint(D, o) {
+  const n = Math.ceil((o.r - o.l) / (12 * env.S));
+  return [...D.fighters, ...Array.from({ length: n }, (_, i) => ({ x: o.l + (i + 0.5) * (o.r - o.l) / n, y: o.y }))];
+}
 // Whoever stands there is asked to go: out at its nearer end, or somewhere else altogether.
 export function asksAway(D, place) {
   const o = boxOf(place), U = env.S;
   if (!o) return;
-  const n = Math.ceil((o.r - o.l) / (12 * U)), points = Array.from({ length: n }, (_, i) => ({ x: o.l + (i + 0.5) * (o.r - o.l) / n, y: o.y }));
-  hooks.makeRoom?.([...D.fighters, ...points], 12 * U, async g => {
+  return hooks.makeRoom?.(footprint(D, o), 12 * U, async g => {
     for (let k = 0; k < 12; k++) {
       const spot = chooseSpot(g.me, k ? {} : { near: { x: g.me.x < (o.l + o.r) / 2 ? o.l - 14 * U : o.r + 14 * U, y: o.y } }), pt = spot && spotPoint(g.me, spot);
       if (pt && (Math.abs(pt.y - o.y) > place.tall || pt.x < o.l - 10 * U || pt.x > o.r + 10 * U)) { g.me.hurry = true; try { await travelTo(spot, g); } finally { g.me.hurry = false; } return; }

@@ -18,7 +18,6 @@ const { props, drawStage, drawStageFront } = await import('../../engine/stage.js
 const fx = await import('../../engine/particles.js');
 const { ability, loadAbilities } = await import('../../engine/abilities.js');
 const { lookFor, skinEffects } = await import('../../engine/skins.js');
-const { setMode } = await import('../../engine/modes.js');
 
 export { ability, loadAbilities };
 
@@ -45,9 +44,7 @@ export class RecordingClock {
 // Every body/prop counts, at every frame including the build-up and the jump's peak.
 // Only engine/particles.js is excluded. We still draw it into a separate context: its cleanup
 // and random-number consumption must happen exactly as they do in the live renderer.
-// mode: the screen's (engine/modes.js). seen: asked on every frame with how long it has been going (ms) and the boxes of what is drawn, without and with only the particles.
-// cut: after how long (ms) it is cut short, as when somebody picks its companion up. left: asked at the end, with what is still on the stage.
-export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original', form = null, rest = 'stand', mode = null, seen = null, cut = Infinity, left = null } = {}) {
+export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original', form = null, rest = 'stand' } = {}) {
   const realRandom = Math.random;
   const clock = new RecordingClock(seedOf(`${design.id}:${id}:${seed}`));
   useClock(clock);
@@ -64,8 +61,6 @@ export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original
   me.look = lookFor(design, skin); me.pose.form = form; me.idle = true;
   arrive(me, { ledge, dx: origin-ledge.geom().x1, rest }); snapShape(me);
   cast.splice(0, cast.length, me);
-  setMode(mode, cast);
-  const from = clock.now();
   const ctx = new BoundsCanvas().getContext('2d'), particles = new BoundsCanvas().getContext('2d');
   const bounds = [0, 0, 0]; // up, left, right, from the original spot's feet
   const draw = () => {
@@ -78,7 +73,6 @@ export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original
       bounds[2] = Math.max(bounds[2], (r-origin)/s);
     }
     particles.reset(); env.ctx = particles; fx.draw(clock.now()); env.ctx = ctx;
-    seen?.(clock.now() - from, [ctx.bounds, particles.bounds].map(([l, t, r]) => [(l - origin) / s, (ground - t) / s, (r - origin) / s]), me);
   };
   draw(); // Several abilities need the initial bbox/rig/hand positions.
   let done = false, failed;
@@ -86,7 +80,7 @@ export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original
   const run = ability(id).idle(g).catch(e => { if (!(e instanceof Cancelled)) failed = e; }).finally(() => { done = true; });
   try {
     let end = Infinity;
-    while (clock.now() < Math.min(end, from + cut)) {
+    while (clock.now() < end) {
       await clock.step();
       morph(me, clock.now());
       if (me.anchor && !me.moving) {
@@ -101,10 +95,9 @@ export async function recordIdle(design, id, { seed = 0, s = 4, skin = 'original
     }
   } finally {
     me.gen++; await clock.step(); await run;
-    left?.(me, [...props]);
     Date.now = realDateNow;
     Math.random = realRandom;
-    useClock(null); setMode(null);
+    useClock(null);
     props.clear(); fx.clear();
   }
   return bounds;

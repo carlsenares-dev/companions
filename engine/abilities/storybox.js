@@ -13,7 +13,7 @@
 // every run token (his first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, lerp, pick, chance, easeOut, easeInOut, may } from '../core.js';
+import { env, tick, wait, animate, lerp, pick, chance, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -139,7 +139,7 @@ export const TALES = [['sky', 'python', 'hornets', 'leopard', 'open'], ['pot', '
 
 // The box, its lid open by `lid` (0..1), with its light and the picture that's up ({ art, k: how far
 // it has risen, alpha }).
-function boxProp(me, at, little = false) {
+function boxProp(me, at) {
   const o = { kind: 'storybox', owner: me, lid: 0, size: 0, shown: null };
   const block = (p, s, c, r, w, h, color) => { env.ctx.fillStyle = color; env.ctx.fillRect(Math.round(p.x + c * s), Math.round(p.y + r * s), w * s, h * s); };
   o.draw = now => {
@@ -148,14 +148,14 @@ function boxProp(me, at, little = false) {
     const y = { x: p.x, y: p.y - (1 - o.size) * 6 * s }, a = ctx.globalAlpha;
     if (o.lid > 0) {                                                    // the light that comes out of it
       ctx.fillStyle = '#FFE9A8';
-      for (let i = 0; i < (little ? 2 : 4); i++) {
-        ctx.globalAlpha = a * o.lid * (0.2 - i * 0.04) * (little ? 1 : 0.85 + 0.15 * Math.sin(now / 260 + i));
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = a * o.lid * (0.2 - i * 0.04) * (0.85 + 0.15 * Math.sin(now / 260 + i));
         const w = (3.5 + i * 1.6) * s, h = (7 + i * 4) * s;
         ctx.beginPath(); ctx.moveTo(y.x - 3 * s, y.y - 5 * s); ctx.lineTo(y.x - w, y.y - 5 * s - h); ctx.lineTo(y.x + w, y.y - 5 * s - h); ctx.lineTo(y.x + 3 * s, y.y - 5 * s); ctx.fill();
       }
       ctx.globalAlpha = a;
     }
-    const lift = little ? o.lid * 2 : Math.round(o.lid * 2);
+    const lift = Math.round(o.lid * 2);
     if (lift) block(y, s, -4, -5 - lift, 8, lift, '#FFF6D0');                                         // the light in it
     block(y, s, -5, -6 - lift, 10, 1, '#D9971C'); block(y, s, -4, -7 - lift, 8, 1, '#FFD766');        // its lid, up on its light
     block(y, s, -5, -5, 10, 5, '#F4B92C');
@@ -165,16 +165,11 @@ function boxProp(me, at, little = false) {
   o.drawFront = now => {
     const p = at(), s = me.s, ctx = env.ctx, q = o.shown;
     if (!p || !q || q.alpha <= 0) return;
-    const a = ctx.globalAlpha, bob = little ? 0 : Math.sin(now / 420) * 0.6;
+    const a = ctx.globalAlpha, bob = Math.sin(now / 420) * 0.6;
     ctx.globalAlpha = a * q.alpha;
     blit(q.art, Math.round(p.x), Math.round(p.y - (lerp(4, OVER, q.k) + bob) * s), Math.max(1, Math.round(s * lerp(0.4, 1, q.k))), now);
     ctx.globalAlpha = a;
   };
-  if (little) {
-    const box = o.draw, picture = o.drawFront;
-    delete o.draw;
-    o.drawFront = now => { box(now); picture(now); };
-  }
   props.add(o);
   return o;
 }
@@ -259,36 +254,10 @@ export async function story([g, ...friends], tale = pick(TALES), place = null) {
   await wait(250, g);
 }
 
-// The lid lifts a little and he watches one picture glow above the box.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target } = me, { eyes } = p;
-  const dir = me.x < env.W / 2 ? 1 : -1;
-  const box = boxProp(me, () => ({ x: me.x + 10 * dir * me.s, y: me.y }), true);
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = dir > 0 ? 'right' : 'left';
-    box.alpha = 0;
-    await animate(1100, g, t => { box.size = box.alpha = easeInOut(t); });
-    await animate(1200, g, t => { box.lid = 0.5 * easeInOut(t); });
-    box.shown = { art: PICTURES.pot, k: 0.5, alpha: 0 };
-    await animate(1500, g, t => { box.shown.alpha = easeInOut(t); });
-    await wait(2600, g);
-    await animate(1500, g, t => { box.shown.alpha = 1 - easeInOut(t); });
-    box.shown = null;
-    await animate(1200, g, t => { box.lid = 0.5 * (1 - easeInOut(t)); });
-    await animate(1100, g, t => { box.size = box.alpha = 1 - easeInOut(t); });
-  } finally {
-    props.delete(box);
-    p.eyes = eyes; me.target = target;
-  }
-}
-
 export default {
   label: 'Tells stories',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, room = me.anchor && baseOf(me.anchor).kind !== 'text' ? roomBeside(me, BOX, { gap: 5 }) : null;
     if (!room || (me.anchor && room.ledge.geom()?.room != null && room.ledge.geom().room < (OVER + 14) * me.s)) return;
     const due = !g.together && clockNow() - (me.storyAt ?? -Infinity) > AGAIN * gatherings().wait && (!me.idle || chance(0.7));

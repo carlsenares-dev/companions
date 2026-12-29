@@ -11,6 +11,7 @@
 // (his first), for the gallery. With nobody free to play, he calls his rhyme to nobody in
 // particular, dashes off a little way and back, and giggles.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, tick, clamp, rand, chance, pick } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
@@ -44,6 +45,8 @@ export function stretchFor(players, len = LENGTH) {
     if (hi - lo < L) continue;
     const near = players.find(o => baseOf(o.anchor).id === ledge.id)?.x ?? (lo + hi) / 2;
     const dir = near - lo > hi - near ? -1 : 1, x0 = clamp(near, dir > 0 ? lo : lo + L, dir > 0 ? hi - L : hi);
+    const points = [0, AHEAD * s, L / 3, 2 * L / 3, L].map(d => ({ x: x0 + dir * d, y: q.y }));
+    if (!canMakeRoom([players[1], players[0]], 14 * s, points)) continue;
     if ([x0, x0 + dir * L / 2, x0 + dir * L].every(x => visibleOn(ledge, x, q.y, s))) return { ledge, x0, dir, len: L };
   }
   return null;
@@ -123,7 +126,7 @@ export async function chase(gG, gF) {
   await Promise.all([travelTo(at(x0), gF), travelTo(at(x0 + dir * AHEAD * s), gG)]);
   if (!on(G) || !on(F)) return;
   const y = ledge.geom()?.y ?? G.y;
-  hooks.makeRoom?.([G, F, ...[1, 2, 3].map(k => ({ x: x0 + dir * k * len / 3, y }))], 14 * s);
+  if (hooks.makeRoom?.([G, F, ...[1, 2, 3].map(k => ({ x: x0 + dir * k * len / 3, y }))], 14 * s) === false) return;
   // The rhyme, and the friend's had enough.
   F.pose.eyes = dir > 0 ? 'right' : 'left';
   await teaseSaying(gG, F, RHYME[0], 1900);

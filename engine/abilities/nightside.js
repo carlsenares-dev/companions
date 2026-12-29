@@ -4,12 +4,11 @@
 //
 // Only the drawing between the fox's fire is painted over (globeProp), square by square, as the ball it is.
 
-import { may, env, wait, animate, tick, easeInOut, clamp } from '../core.js';
-import { pointOf, pulse, setShape } from '../companion.js';
+import { env, wait, animate, tick, easeInOut } from '../core.js';
+import { pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
-import { blendHex } from '../color.js';
 import { inkAt } from '../ink.js';
 import * as fx from '../particles.js';
 
@@ -23,36 +22,15 @@ const eyeAt = (a, x) => { const from = Math.asin((x - 0.5) / R), mid = Math.asin
 
 // The world as it is turned `turn` (radians), in front of the one in its drawing. open: how the sleeping one's left eye
 // is (true: it looks).
-function globeProp(me, steady = false) {
+function globeProp(me) {
   const { art, eyes, arms } = me.design.body, row = eyes.at[0][1], xs = eyes.at.map(([c]) => c - MID);
   const cells = art.flatMap((line, r) => [...line].flatMap((k, c) => (NIGHT[k] ? [[c, r, k]] : [])));
   const globe = { kind: 'globe', owner: me, turn: 0, open: false, drawFront(now) {
     const { body: worn } = me.look.design || me.design;
     const ctx = env.ctx, s = me.s, o = pointOf(me, [0, 0]), X = Math.round(o.x - s / 2), Y = Math.round(o.y - s / 2), low = (me.outfit?.body ?? 'none') !== 'none' ? arms.row : Infinity;
-    const starlight = steady ? easeInOut(clamp(1 - Math.abs(around(globe.turn - Math.PI)) / 1.15, 0, 1)) : 0;
     for (const [c, r, k] of cells) {
       if (r >= low) continue;                                                     // (what it wears is in front of that)
       const a = around(Math.asin((c - MID) / R) - globe.turn), day = Math.abs(a) < Math.PI / 2, b = day ? a : around(a - Math.PI);
-      if (steady) {
-        const night = around(a - Math.PI), dusk = clamp((Math.abs(a) - Math.PI / 2 + 0.5), 0, 1);
-        const ink = inkAt(worn, 'front', c, r);
-        let light = me.look.color('@' + k, c, r, now, ink), dark = NIGHT[k];
-        const alpha = light.slice(7);
-        const land = Math.max(0, ...LAND.map(([at, y]) => y === r ? 1 - Math.abs(around(a - at)) / 0.7 : 0));
-        if (land > 0) light = blendHex(light, me.look.color('@V', c, r, now), 0.65 * land);
-        if (starlight && STARS.some(([at, y]) => y === r && Math.abs(Math.asin((c - MID) / R) - at) < 0.16)) {
-          dark = blendHex(dark, STAR[0], 0.8 * starlight);
-        }
-        const face = (angle, color, shut) => {
-          if (r !== row && r !== row + 1) return color;
-          const eye = xs.findIndex(x => eyeAt(angle, x) >= 0);
-          if (eye < 0 || (shut && r === row)) return color;
-          return shut ? SHUT : r === row + 1 && eyeAt(angle, xs[eye]) === (eye ? 0 : 1) ? '#1A1A1A' : '#FFFFFF';
-        };
-        ctx.fillStyle = blendHex(face(a, light, false), face(night, dark, true), dusk) + alpha;
-        ctx.fillRect(X + c * s, Y + r * s, s, s);
-        continue;
-      }
       let color = day ? me.look.color('@' + k, c, r, now, inkAt(worn, 'front', c, r)) : NIGHT[k];
       if (Math.abs(Math.abs(a) - Math.PI / 2) < 0.13) color = DAWN;
       const side = xs.findIndex(x => eyeAt(b, x) >= 0), col = side < 0 ? -1 : eyeAt(b, xs[side]);
@@ -70,32 +48,10 @@ function globeProp(me, steady = false) {
   return globe;
 }
 
-// The night side rolls into view, dozes, and rolls on into daylight.
-async function quiet(g) {
-  const me = g.me, { target } = me;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  let globe = null;
-  try {
-    await wait(650, g);
-    globe = globeProp(me, true);
-    globe.alpha = 0;
-    await animate(950, g, t => { globe.alpha = easeInOut(t); });
-    await animate(3650, g, t => { globe.turn = Math.PI * easeInOut(t); });
-    await wait(2000, g);
-    await animate(3650, g, t => { globe.turn = Math.PI * (1 + easeInOut(t)); });
-    await animate(950, g, t => { globe.alpha = 1 - easeInOut(t); });
-  } finally {
-    if (globe) props.delete(globe);
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Spins globe',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

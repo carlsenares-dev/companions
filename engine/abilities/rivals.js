@@ -9,6 +9,8 @@
 // Playing with Ares needs the host's hooks.playWith (runtime/index.js), and only what every
 // companion has (where it is, walking, a pose, its right arm): it works whatever Ares carries.
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, clamp, chance, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
@@ -70,17 +72,25 @@ function clang(A, B, big = false, def = null) {
   if (big) fx.star(x + 3 * s, y + 2 * s, 320);
 }
 
+function meeting(A, B) {
+  const s = A.s;
+  const base = A.anchor && baseOf(A.anchor), q = base?.geom();
+  if (!q || !fits(B, base)) return null;
+  const from = Math.sign(B.x - A.x) || 1, room = k => A.x + k * GAP * s > q.x1 + 9 * s && A.x + k * GAP * s < q.x2 - 9 * s;
+  const side = [from, -from].find(room);
+  if (!side) return null;
+  return canMakeRoom([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s) ? { base, side } : null;
+}
+
 // Ares comes over to face her on her surface: which side of her he's on, or 0. (Medusa has Athena
 // come over the same way: reflection.js.)
 export async function faceOff(gA, gB) {
   const A = gA.me, B = gB.me, s = A.s;
   standHere(A); standHere(B);
-  const base = A.anchor && baseOf(A.anchor), q = base?.geom();
-  if (!q || !fits(B, base)) return 0;
-  const from = Math.sign(B.x - A.x) || 1, room = k => A.x + k * GAP * s > q.x1 + 9 * s && A.x + k * GAP * s < q.x2 - 9 * s;
-  const side = [from, -from].find(room);
-  if (!side) return 0;
-  hooks.makeRoom?.([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s);
+  const place = meeting(A, B);
+  if (!place) return 0;
+  const { base, side } = place;
+  if (hooks.makeRoom?.([A, B, { x: A.x + side * GAP * s, y: A.y }], 14 * s) === false) return 0;
   A.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(at(base, A.x + side * GAP * s), gB);
   if (!B.anchor || baseOf(B.anchor).id !== base.id) return 0;
@@ -174,7 +184,7 @@ export default {
     if (!me.anchor || me.anchor.rest === 'lean') return;
     // (On her own, not too often; asked to, any time.)
     const due = !me.idle || clockNow() - (me.sparredAt ?? -Infinity) > AGAIN;
-    if (ares && due && hooks.playWith?.(me, [ares], ([gA, gB]) => (chance(0.7) ? spar(gA, gB) : glare(gA, gB)))) { me.sparredAt = clockNow(); return; }   // together from here
+    if (ares && due && (!modeOf(me) || meeting(me, ares)) && hooks.playWith?.(me, [ares], ([gA, gB]) => (chance(0.7) ? spar(gA, gB) : glare(gA, gB)))) { me.sparredAt = clockNow(); return; }   // together from here
     standHere(me);
     await drill(g);
   },
