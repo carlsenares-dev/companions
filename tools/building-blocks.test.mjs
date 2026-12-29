@@ -5,7 +5,8 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { scene, time, pass, interrupt } from './lib/playerstage.mjs';
 import { bringBlocks } from '../engine/own-blocks.js';
-import { blockChoice, blockKey } from '../engine/building.js';
+import { blockKey } from '../engine/building.js';
+import { blockChoice } from '../engine/made-name.js';
 import { blockOf } from '../engine/own-file.js';
 
 const { kindOf, drawBlock, blockWork } = await import('../engine/abilities/playerblocks.js');

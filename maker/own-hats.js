@@ -17,12 +17,12 @@
 // next `use` tries that again, until the hat is opened anew.) A change, another `for`, Delete and a copy leave it alone: a hat that is gone is off all
 // heads and stays chosen, so it's on them again once it's back (engine/outfits.js).
 import { EVERYONE, hatWork, newMadeId, numbered } from '../engine/made-file.js';
-import { rowsOfHat } from '../engine/outfits.js';
 import { writeHat } from '../engine/own-file.js';
 import { isOwnSkin as isOwn } from '../engine/settings.js';
 import { bindMade } from '../runtime/made.js';
 import { loadSettings } from '../runtime/storage.js';
 import { t } from '../ui/strings.js';
+import { rowsOfHat } from './hat-rows.js';
 import { keepThings, ourPlace, refuseWith } from './kept-things.js';
 
 const FIRST = 'clawd';                                         // over whose head one is drawn when nobody says so, or that one is gone

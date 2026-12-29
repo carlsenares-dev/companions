@@ -57,14 +57,6 @@ function drawnBy(hat, placeOf = () => () => 0) {
     return b.top - rows.length;
   } };
 }
-// One of ours as somebody would have drawn it: { colors, rows }, as it's worn.
-export function rowsOfHat(name) {
-  const squares = new Map(), letters = new Map(), high = hatHeight(name);
-  HATS[name]({ top: 0, L0: -4, R0: 3, put(c, r, color) { if (!letters.has(color)) letters.set(color, String.fromCharCode(97 + letters.size)); squares.set(`${c} ${r}`, [c, letters.get(color)]); } }, {});
-  const half = Math.max(...[...squares.values()].map(([c]) => Math.max(-c, c + 1)));
-  return { colors: Object.fromEntries([...letters].map(([color, letter]) => [letter, color])),
-    rows: Array.from({ length: high }, (_, r) => Array.from({ length: 2 * half }, (_, c) => squares.get(`${c - half} ${-1 - r}`)?.[1] ?? '.').join('')) };
-}
 // What a hat that was chosen is called where this design wears it, or 'none' when it can't: it isn't here, or it's for another companion.
 export function hatHere(design, name) {
   if (Object.hasOwn(OUTFITS.head, name)) return name;

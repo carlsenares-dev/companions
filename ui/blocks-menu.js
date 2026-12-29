@@ -1,5 +1,5 @@
 // Blocks on Looks and in Make your own. The choice itself goes through the usual Looks setting.
-import { blockChoice, blockId } from '../engine/building.js';
+import { blockChoice, blockId } from '../engine/made-name.js';
 import { keeps } from '../engine/lost.js';
 import { EVERYONE } from '../engine/made-name.js';
 import { blockPicture } from './blocks.js';

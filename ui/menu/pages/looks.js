@@ -3,7 +3,7 @@
 // looks-size.js, and what a person made themselves, skins and the companion, in looks-yours.js.
 //
 // Which kind is open is part of where somebody is (`looks` in ../place.js). A search, an Undo or a link that leads to one sets that, too.
-import { blockChoice } from '../../../engine/building.js';
+import { blockChoice } from '../../../engine/made-name.js';
 import { can, possible } from '../../../engine/catalog.js';
 import { OUTFITS, wardrobe } from '../../../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../../../engine/props.js';

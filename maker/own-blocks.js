@@ -1,5 +1,5 @@
 // Blocks belong to everyone. Deleting a file never changes who chose it.
-import { blockId } from '../engine/building.js';
+import { blockId } from '../engine/made-name.js';
 import { EVERYONE, numbered } from '../engine/made-name.js';
 import { writeBlock } from '../engine/own-file.js';
 import { bindMade, MOST_OF } from '../runtime/made.js';

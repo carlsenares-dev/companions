@@ -32,6 +32,10 @@ function byChance(length) {
 // A new id: "my-" and 12 of them.
 export const newMadeId = () => `my-${byChance(12)}`;
 
+// A block of somebody's own is chosen by its id with a word before it: our kinds of blocks are chosen by their names.
+export const blockChoice = id => 'block:' + id;
+export const blockId = choice => (typeof choice === 'string' && choice.startsWith('block:') && isMadeId(choice.slice(6)) ? choice.slice(6) : null);
+
 // ---------- the name of a color ----------
 // What a color of a drawing is called beside its letter ("names" in made-source.js). A letter is given again once nothing has it any
 // more, a name never is: 6 of them, so that the same letter gets the same one twice in two thousand million times.

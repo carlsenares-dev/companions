@@ -32,6 +32,7 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `own-skins.js` | `createSkins`: somebody's own skins for a companion that is there already: colored, kept, put on, changed and deleted |
 | `own-animations.js` | `createAnimations`: the same for somebody's own animations: made, kept, picked for a moment or switched on, changed and deleted |
 | `own-hats.js` | `createHats`: the hats somebody makes, one list for everybody: drawn, kept, put on, copied, changed and deleted |
+| `hat-rows.js` | `rowsOfHat`: one of our hats as somebody would have drawn it, for a copy of it |
 | `carry-plays.js` | `openCarry`: what somebody colors on the companion once it has animations, carried into their pictures (below) |
 | `kept-things.js` | what is the same for all that somebody makes for such a companion: files, unfinished changes, names and every Undo |
 | `choices.js` | what is chosen of it: put on, picked or switched on, saved, and taken back when it couldn't be saved |
