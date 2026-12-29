@@ -2,12 +2,11 @@
 // striped tail sticks out, wiggling, pollen flying. Up she comes yellow all over. She looks about,
 // rather pleased; her nose tickles... Achoo! And off it all flies.
 
-import { may, env, wait, animate, rand, pick, easeInOut, easeOut } from '../core.js';
-import { setShape, pulse, pointOf } from '../companion.js';
+import { wait, animate, rand, pick, easeInOut, easeOut } from '../core.js';
+import { setShape, pulse } from '../companion.js';
 import { standHere, lookAround } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
@@ -16,64 +15,10 @@ import { bloomProp, blossomOf, PETALS } from './beebloom.js';
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 const UP = 16, IN = 8;               // how high she hovers over the flower, and how high she is in it (her pixels)
 
-// A little flower rises to her face, and she comes back out with a dusting on her nose.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, pace } = p, { target, view, face, steady, rot, rotAround } = me;
-  const edge = me.anchor && baseOf(me.anchor);
-  if (!edge?.geom()) {
-    try { await lookAround(g); } finally { p.eyes = eyes; }
-    return;
-  }
-  const shape = { ...me.shape };
-  setShape(me, 'normal', 'front');
-  const side = me.x > env.W / 2 ? -1 : 1;
-  const flower = bloomProp(me, {
-    at: () => ({ x: me.x + side * 2.8 * me.s, y: me.y }),
-    tall: 10, front: true, scale: 0.65
-  });
-  const art = me.design.body.variants.pollen.art;
-  const nose = [6, 7].flatMap(r => [...art[r]].flatMap((c, i) => c === 'D' && i >= 4 && i <= 10 ? [[i, r]] : []));
-  const draw = flower.drawFront;
-  let dust = 0;
-  flower.drawFront = now => {
-    const ctx = env.ctx, s = me.s;
-    if (dust) {
-      ctx.save();
-      ctx.globalAlpha *= dust;
-      ctx.translate(Math.round(me.x), Math.round(me.y)); ctx.rotate(me.rot);
-      for (const cell of nose) {
-        const q = pointOf(me, cell);
-        blit([[0, 0, me.look.color('@D', ...cell, now)]], q.x - me.x - s / 2, q.y - me.y - s / 2, s, now, null);
-      }
-      ctx.restore();
-    }
-    draw(now);
-  };
-  me.steady = true; me.rotAround = 'feet'; p.pace = 0;
-  try {
-    p.eyes = 'down';
-    await animate(1400, g, t => { flower.grown = easeInOut(t); });
-    p.eyes = 'closed';
-    await animate(1200, g, t => { me.rot = rot + side * 0.34 * easeInOut(t); });
-    await animate(1500, g, t => { dust = 0.8 * easeInOut(t); });
-    await animate(1200, g, t => { me.rot = rot + side * 0.34 * (1 - easeInOut(t)); });
-    await wait(950, g);
-    await animate(1650, g, t => {
-      const q = 1 - easeInOut(t);
-      dust = 0.8 * q; flower.grown = q;
-    });
-  } finally {
-    props.delete(flower);
-    Object.assign(p, { eyes, pace });
-    Object.assign(me, { target, shape, view, face, steady, rot, rotAround });
-  }
-}
-
 export default {
   label: 'Flower dive',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), q = base?.geom();

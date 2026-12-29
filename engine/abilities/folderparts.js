@@ -7,7 +7,7 @@ import { env, wait, animate, rand } from '../core.js';
 import { pulse, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
-import { FILE } from '../props.js';
+import { FILE } from '../game-art.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { footing } from './footing.js';
@@ -45,8 +45,8 @@ export function insideProp(me, paint) {
 }
 
 // ---------- opening and shutting ----------
-export function openUp(me, spring = true) { me.pose.variant = 'open'; if (spring) pulse(me, 'stretch'); }
-export function shut(me, spring = true) { me.pose.variant = null; if (spring) pulse(me, 'squash'); }
+export function openUp(me) { me.pose.variant = 'open'; pulse(me, 'stretch'); }
+export function shut(me) { me.pose.variant = null; pulse(me, 'squash'); }
 
 // Digging about in it for ms, both arms in: papers fly now and then.
 export async function dig(g, ms) {

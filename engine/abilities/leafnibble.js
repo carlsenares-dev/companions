@@ -9,14 +9,13 @@
 // Its design's looks "sit" (on its bottom, soles to you) and "chew" (the same, its mouth full).
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, rand, pick, easeOut } from '../core.js';
 import { cast, setShape, pointOf, pulse } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
-import { cellPoint } from './heads.js';
 import { free, sameSurface } from './company.js';
 
 const AGAIN = 4 * 60000;         // Domino gets a stalk at most once in this long (ms), at normal activity
@@ -27,35 +26,24 @@ const TALL = 11;                 // the stalk, its pixels
 const LEAVES = [[10, 1], [9, -1], [7, 1], [6, -1], [4, 1]];
 
 // The sprig, its lower end at (0, 0), with its first `gone` leaves off it and `eaten` of its stalk from the top.
-function sprig(gone, eaten, firstLeaf = 1) {
+function sprig(gone, eaten) {
   const px = [];
   for (let k = 0; k < TALL - eaten; k++) px.push([0, -k, k % 4 === 3 ? GREEN.joint : GREEN.stalk]);
-  LEAVES.slice(gone).forEach(([k, side], i) => {
-    for (const [c, r, t] of [[1, 0, 'leaf'], [2, 0, 'leaf'], [2, -1, 'light'], [3, 0, 'leaf'], [3, -1, 'light'], [4, 1, 'leaf'], [4, 0, 'leaf']]) px.push(firstLeaf === 1 || i ? [side * c, -k + r, GREEN[t]] : [side * c, -k + r, GREEN[t], firstLeaf]);
+  LEAVES.slice(gone).forEach(([k, side]) => {
+    for (const [c, r, t] of [[1, 0, 'leaf'], [2, 0, 'leaf'], [2, -1, 'light'], [3, 0, 'leaf'], [3, -1, 'light'], [4, 1, 'leaf'], [4, 0, 'leaf']]) px.push([side * c, -k + r, GREEN[t]]);
   });
   return px;
 }
 
 // The sprig as a prop: held at at(), a point read as it's drawn, turned by `turn`.
-function sprigProp(me, at, scale = 1) {
+function sprigProp(me, at) {
   const o = { kind: 'sprig', owner: me, gone: 0, eaten: 0, at, turn: 0, up: 0, alpha: 1, drawFront(now) {
     const q = o.at(), ctx = env.ctx;
     ctx.save();
     ctx.translate(Math.round(q.x), Math.round(q.y + (1 - o.up) * 8 * me.s)); ctx.rotate(o.turn);
-    if (scale === 1) blit(sprig(o.gone, o.eaten), -me.s / 2, 0, me.s, now, null);
-    else {
-      ctx.scale(scale, scale);
-      const px = sprig(o.gone, o.eaten, o.leaf);
-      blit(px.filter(q => q.length === 3), -me.s / 2, 0, me.s, now, null);
-      const leaf = px.filter(q => q.length === 4);
-      if (leaf.length) {
-        ctx.globalAlpha *= o.leaf;
-        blit(leaf.map(([c, r, color]) => [c, r, color]), -me.s / 2, 0, me.s, now, null);
-      }
-    }
+    blit(sprig(o.gone, o.eaten), -me.s / 2, 0, me.s, now, null);
     ctx.restore();
   } };
-  if (scale !== 1) o.leaf = 1;
   props.add(o);
   return o;
 }
@@ -65,12 +53,11 @@ function crumbs(x, y, s) {
 }
 
 // Down onto its bottom, facing you, in a look ("sit") without legs of its own.
-export function sitDown(me, dust = true) {
+export function sitDown(me) {
   Object.assign(me.pose, { variant: 'sit', legs: 'none', eyes: 'center' });
-  const shape = { ...me.shapes.normal, bh: me.design.body.variants.sit.art.length, leg: 0 };
-  if (dust) me.shape = shape;
-  me.target = { ...shape, view: 'front', face: me.face };
-  if (dust) fx.burst(me.x, me.y, me.s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 280);
+  me.shape = { ...me.shapes.normal, bh: me.design.body.variants.sit.art.length, leg: 0 };
+  me.target = { ...me.shape, view: 'front', face: me.face };
+  fx.burst(me.x, me.y, me.s, ['#E9E2D8', '#D8CFC2'], 6, 5, 0, 280);
 }
 function getUp(me) {
   Object.assign(me.pose, { variant: null, legs: 'stand', armL: 'side', armR: 'side', armsFront: false, eyes: 'center' });
@@ -180,61 +167,11 @@ export async function sharing(g, gF) {
   }
 }
 
-// It sits with a sprig, nibbles all five leaves and tucks the stalk away.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { variant, eyes, legs, armR, armsFront } = p, { target, view, face } = me;
-  if (!me.anchor) return;
-  const shape = { ...me.shape };
-  setShape(me, 'normal', 'front');
-  let o;
-  try {
-    await wait(700, g);
-    sitDown(me, false);
-    const mouth = () => cellPoint(me, me.design.body.mouths[0]);
-    const scale = 0.55;
-    let dx = 4, dy = 1;
-    o = sprigProp(me, () => { const q = mouth(); return { x: q.x + dx * me.s, y: q.y + dy * me.s }; }, scale);
-    o.alpha = 0;
-    o.up = 1;
-    p.eyes = 'right'; p.armsFront = true;
-    await animate(1000, g, t => {
-      const q = easeInOut(t);
-      o.alpha = q; dy = lerp(3, 1, q); p.armR = -0.65 * q;
-    });
-    for (const [k, side] of LEAVES) {
-      const from = { x: dx, y: dy, turn: o.turn }, angle = side > 0 ? -1.05 : -1.65;
-      const x = scale * (-k * Math.sin(angle) - side * 2 * Math.cos(angle));
-      const y = scale * (k * Math.cos(angle) - side * 2 * Math.sin(angle));
-      await animate(800, g, t => {
-        const q = easeInOut(t);
-        dx = lerp(from.x, x, q); dy = lerp(from.y, y, q); o.turn = lerp(from.turn, angle, q);
-      });
-      p.variant = 'chew'; p.eyes = 'closed';
-      await animate(700, g, t => { o.leaf = 1 - easeInOut(t); });
-      o.gone++; o.leaf = 1; p.variant = 'sit'; p.eyes = 'right';
-      await wait(300, g);
-    }
-    const from = { x: dx, y: dy, turn: o.turn };
-    await animate(1350, g, t => {
-      const q = easeInOut(t);
-      dx = lerp(from.x, 3, q); dy = lerp(from.y, 3, q); o.turn = lerp(from.turn, 0.2, q);
-      p.armR = -0.65 * (1 - q); o.alpha = 1 - q;
-    });
-    p.eyes = 'closed';
-    await wait(450, g);
-  } finally {
-    if (o) props.delete(o);
-    Object.assign(p, { variant, eyes, legs, armR, armsFront });
-    Object.assign(me, { target, shape, view, face });
-  }
-}
-
 export default {
   label: 'Eats leaves',
-  size: ['small', 'medium'],
+  size: 'medium',
   partners: ['panda'],
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, due = !me.idle || clockNow() - (me.sharedAt ?? -Infinity) > AGAIN * gatherings().wait;
     standHere(me);
     if (!me.anchor) return;

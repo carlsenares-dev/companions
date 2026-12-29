@@ -6,7 +6,7 @@
 // own first.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, lerp, chance, easeInOut, isCurrent } from '../core.js';
+import { wait, animate, lerp, chance, easeInOut, isCurrent } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { baseOf, travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -140,39 +140,10 @@ export async function fall([g, ...gs]) {
   }
 }
 
-// He rocks on a short seat, holds at the edge and lifts a hand to his brow.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  const high = 3, wall = wallProp(me, () => me, high);
-  const sit = t => { wall.up = t; me.jump = Math.round(high * t) * me.s; };
-  try {
-    p.eyes = 'down';
-    await animate(1250, g, t => { sit(easeInOut(t)); p.sit = me.jump >= 2 * me.s; });
-    p.eyes = 'center';
-    await rocks(g, -0.14, 1800);
-    p.eyes = 'right';
-    await animate(1450, g, t => { me.rot = 0.27 * easeInOut(t); });
-    p.variant = 'oh';
-    await wait(1250, g);
-    await animate(1500, g, t => { me.rot = 0.27 * (1 - easeInOut(t)); });
-    Object.assign(p, { eyes: 'closed', variant: 'proud' });
-    await animate(1700, g, t => { p.armR = 3.65 * Math.sin(Math.PI * t) ** 2; });
-    p.eyes = 'center';
-    await animate(1300, g, t => { sit(1 - easeInOut(t)); p.sit = me.jump >= 2 * me.s; });
-  } finally {
-    props.delete(wall);
-    composed(me);
-  }
-}
-
 export default {
   label: 'Never falls',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

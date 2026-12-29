@@ -96,20 +96,17 @@ async function meteor(g, dir) {
 
 // ---------- ice ----------
 const ICE = ['#EAF9FF', '#C4ECFF', '#8FD0F5', '#6FB6E8'];
-function iceProp(me, thin = false) {
-  const unit = me.s, pad = thin ? 1 : 2;
+async function frozen(g, dir) {
+  const me = g.me, s = me.s, p = me.pose;
   const ice = { kind: 'ice', owner: me, up: 0, crack: 0, drawFront(now) {
-    const b = me.bbox, ctx = env.ctx, s = thin ? me.s : unit;
+    const b = me.bbox, ctx = env.ctx;
     if (!b || ice.up <= 0) return;
     // A block round all of it, in its own pixels, clear in the middle and white at the edges, with a shine.
-    const l = b.l - pad * s, w = Math.round((b.r - b.l) / s) + 2 * pad, h = Math.round((b.b - b.t) / s) + (thin ? 1 : 3), tall = Math.round(h * ice.up), y = b.b;
+    const l = b.l - 2 * s, w = Math.round((b.r - b.l) / s) + 4, h = Math.round((b.b - b.t) / s) + 3, tall = Math.round(h * ice.up), y = b.b;
     const box = (c, r, cw, ch, color, a) => { const z = Math.min(tall, r + ch); if (z <= r) return; ctx.globalAlpha = a; ctx.fillStyle = color; ctx.fillRect(Math.round(l + c * s), Math.round(y - z * s), cw * s, (z - r) * s); };
     ctx.save();
-    const edge = thin ? '#4189BC' : ICE[3];
-    box(1, 0, w - 2, h, thin ? ICE[2] : ICE[1], thin ? 0.6 : 0.5);
-    box(0, 1, 1, h - 2, thin ? edge : ICE[2], 0.75); box(w - 1, 1, 1, h - 2, edge, 0.75);
-    box(1, h - 1, w - 2, 1, thin ? ICE[3] : ICE[0], 0.95); box(1, 0, w - 2, 1, edge, 0.6);
-    if (thin) { ctx.restore(); return; }
+    box(1, 0, w - 2, h, ICE[1], 0.5); box(0, 1, 1, h - 2, ICE[2], 0.75); box(w - 1, 1, 1, h - 2, ICE[3], 0.75);
+    box(1, h - 1, w - 2, 1, ICE[0], 0.95); box(1, 0, w - 2, 1, ICE[3], 0.6);
     for (const [c, r, n] of [[3, h - 4, 2], [4, h - 5, 2], [5, h - 6, 1], [w - 6, 4, 2], [w - 5, 5, 2]]) box(c, r, n, 1, '#FFFFFF', 0.85);
     // The crack: down through the middle, then its arms.
     const line = [[0, 0], [1, 1], [0, 2], [1, 3], [2, 4], [1, 5], [0, 6], [1, 7], [2, 7], [3, 8], [-1, 4], [-2, 5], [-3, 5], [-4, 6], [0, 8], [-1, 9], [0, 10], [4, 9], [5, 9], [0, 11], [1, 12]];
@@ -117,31 +114,6 @@ function iceProp(me, thin = false) {
     ctx.restore();
   } };
   props.add(ice);
-  return ice;
-}
-
-// A thin coat of frost creeps up, it blinks, and the frost melts away.
-async function frost(g) {
-  const me = g.me, p = me.pose, ice = iceProp(me, true);
-  const { target } = me, { eyes } = p;
-  setShape(me, 'normal');
-  try {
-    await animate(3000, g, t => { ice.up = t; });
-    await wait(1100, g);
-    await blink(g, 440);
-    await wait(1000, g);
-    await animate(3000, g, t => { ice.up = 1 - t; });
-    await wait(600, g);
-  } finally {
-    props.delete(ice);
-    me.target = target;
-    p.eyes = eyes;
-  }
-}
-
-async function frozen(g, dir) {
-  const me = g.me, s = me.s, p = me.pose;
-  const ice = iceProp(me);
   // It freezes in the middle of a step.
   p.legs = 'walkA';
   await animate(900, g, t => {
@@ -271,14 +243,12 @@ export async function trial(g, name) {
 
 export default {
   label: 'Nothing hurts',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    const big = may(g, 'big');
-    if (!big && !may(g, 'medium')) return frost(g);
-    me.lastTrial = big ? pick(Object.keys(TRIALS).filter(k => k !== me.lastTrial)) : 'frozen';
+    me.lastTrial = may(g, 'big') ? pick(Object.keys(TRIALS).filter(k => k !== me.lastTrial)) : 'frozen';
     await trial(g, me.lastTrial);
   },
 };

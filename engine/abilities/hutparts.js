@@ -5,10 +5,9 @@
 // somewhere else), draws it sitting as the front look "roost" and from behind as "back", and paints
 // the window's light with the letters G, g and H (bright, warm, flaring).
 
-import { env, animate, tick, rand, pick, easeOut } from '../core.js';
+import { animate, tick, rand, pick, easeOut } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
-import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { cellPoint } from './heads.js';
 
@@ -23,19 +22,7 @@ export function chimneyOf(me) {
 }
 
 // A puff out of its chimney: n bits of smoke, `power` how hard they come.
-export function puff(me, { n = 3, colors = SMOKE, power = 1, drift = 0 } = {}) {
-  if (drift) {
-    const smoke = { kind: 'smoke', owner: me, alpha: 0, up: 0, drawFront() {
-      const q = chimneyOf(me), s = me.s, ctx = env.ctx;
-      const x = Math.round(q.x) + drift * Math.round(smoke.up / 3) * s, y = Math.round(q.y) - (2 + Math.round(smoke.up)) * s;
-      ctx.fillStyle = colors[0];
-      ctx.fillRect(x - s, y, 2 * s, s);
-      ctx.fillStyle = colors[1];
-      ctx.fillRect(x - s, y + s, 2 * s, s);
-    } };
-    props.add(smoke);
-    return smoke;
-  }
+export function puff(me, { n = 3, colors = SMOKE, power = 1 } = {}) {
   const q = chimneyOf(me), s = me.s;
   for (let k = 0; k < n; k++) {
     fx.emit({ kind: 'square', x: q.x + rand(-0.8, 0.8) * s, y: q.y - rand(0, 1) * s, vx: rand(-2, 2) * power * s, vy: -rand(5, 9) * power * s,

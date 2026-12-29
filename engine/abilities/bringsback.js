@@ -6,12 +6,11 @@
 // over the rim.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, tick, clamp, easeInOut, easeOut } from '../core.js';
-import { pulse, setShape } from '../companion.js';
+import { wait, animate, tick, clamp, easeInOut, easeOut } from '../core.js';
+import { pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
-import { inkAt } from '../ink.js';
 import * as fx from '../particles.js';
 import { CRUMPLE, PAPER_BITS } from './burp.js';
 import { itsTurn } from './nowandthen.js';
@@ -19,60 +18,10 @@ import { roomBeside } from './roombeside.js';
 import { DODO, NOTE, SOCK, inside, rim, thing, toss } from './binparts.js';
 import { asLongAs, unmoved } from './footing.js';
 
-// The lid goes up a little, on the head of the dodo in there. It peeks left and right and sinks back in.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const { eyes, variant, patch } = p;
-  const worn = me.look.design?.body;
-  const body = worn?.variants?.open ? worn : me.design.body;
-  const lidRow = body.variants.open.art[1];
-  const lidArt = [...lidRow].flatMap((ch, c) => ch === '.' ? [] : [[c - 6, -1, '@' + ch, inkAt(body, 'front.open', c, 1)]]);
-  let up = 0;
-  const lid = thing(me, lidArt, me.x, me.y, { front: false, at: () => {
-    const q = rim(me);
-    return { x: q.x, y: q.y - Math.max(1, Math.round(up)) * me.s };
-  } });
-  lid.alpha = 0;
-  const head = DODO.up.filter(([c]) => c >= 0);                 // (its tail would stick out beside the basket)
-  const views = [-1, 1].map(dir => {
-    const bird = thing(me, head, me.x, me.y, { front: false, at: () => {
-      const q = rim(me), s = me.s;
-      return { x: q.x - dir * 3 * s, y: q.y + (16 - Math.round(up)) * s };
-    } });
-    bird.dir = dir;
-    bird.clip = inside(me);
-    bird.alpha = dir === -1 ? 1 : 0;
-    return bird;
-  });
-  const rise = t => { up = 6 * easeInOut(t); };
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'up';
-    await wait(650, g);
-    lid.alpha = 1;
-    p.variant = 'open'; p.patch = { col: 0, row: 1, rows: [body.variants.open.art[0]] };
-    await animate(1600, g, rise);
-    await wait(1700, g);
-    await animate(400, g, t => { up = 6 - 3 * Math.sin(Math.PI * t); if (t > 0.5) { views[0].alpha = 0; views[1].alpha = 1; } });   // it ducks and turns
-    await wait(2100, g);
-    await animate(1550, g, t => rise(1 - t));
-    lid.alpha = 0;
-    Object.assign(p, { variant, patch, eyes: 'closed' });
-    await wait(650, g);
-  } finally {
-    props.delete(lid);
-    for (const bird of views) props.delete(bird);
-    Object.assign(p, { eyes, variant, patch });
-  }
-}
-
 export default {
   label: 'Finds dodo',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || !itsTurn(me, 'bringsback', 4, 9)) return;
     const room = roomBeside(me, 19, { gap: 3, prefer: me.face || 1 }), side = room ? room.side : 1;

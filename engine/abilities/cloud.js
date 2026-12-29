@@ -41,27 +41,17 @@ const RAIN = '#8FB4F0';
 // frame), and `flicker` (a chance each frame) how often lightning lights it up from inside. Its
 // fields can be changed as it goes. Drawn in front of everyone, or behind with front: false (a
 // cloud to sit on, under its rider).
-export function cloud(me, { x = 0, y = 0, w = 24, h = 7, colors = STORM_CLOUD, rain = 0, flicker = 0, grow = 1, front = true, ground = null, at = null, churn = 1, drizzle = null } = {}) {
+export function cloud(me, { x = 0, y = 0, w = 24, h = 7, colors = STORM_CLOUD, rain = 0, flicker = 0, grow = 1, front = true, ground = null } = {}) {
   const seed = rand(0, 100), drops = Array.from({ length: 14 }, () => ({ at: rand(-0.42, 0.42), ph: rand(0, 1), speed: rand(0.9, 1.15) }));
   let litUntil = 0;
   const prop = { kind: 'cloud', owner: me, x, y, w, h, colors, rain, flicker, grow, alpha: 1, s: me.s };
   const draw = now => {
     if (prop.grow <= 0.02) return;
-    if (at) Object.assign(prop, at());
     const s = prop.s, cw = Math.max(3, prop.w * prop.grow), ch = Math.max(2, prop.h * prop.grow);
     if (prop.flicker && now > litUntil && Math.random() < prop.flicker) litUntil = now + rand(50, 110);
     const lit = now < litUntil;
     // The rain under it first: streaks falling from its underside to the ground.
-    if (drizzle) {
-      const ctx = env.ctx, alpha = ctx.globalAlpha;
-      ctx.fillStyle = RAIN;
-      for (const { at, k } of drizzle()) {
-        if (k <= 0 || k >= 1) continue;
-        ctx.globalAlpha = alpha * Math.min(1, 3 * k, 3 * (1 - k));
-        ctx.fillRect(Math.round(prop.x + at * cw * s - s / 2), prop.y + (0.5 + 3.5 * k) * s, s, s);
-      }
-      ctx.globalAlpha = alpha;
-    } else if (prop.rain > 0) {
+    if (prop.rain > 0) {
       const ctx = env.ctx, a = ctx.globalAlpha, bottom = prop.y, end = ground ? ground() : bottom + 40 * s, fall = Math.max(s, end - bottom);
       ctx.fillStyle = RAIN;
       drops.forEach((d, i) => {
@@ -72,7 +62,7 @@ export function cloud(me, { x = 0, y = 0, w = 24, h = 7, colors = STORM_CLOUD, r
       });
       ctx.globalAlpha = a;
     }
-    blit(cloudPx(cw, ch, seed, lit ? LIT : prop.colors, now, churn), prop.x - s / 2, prop.y - s / 2, s, now, null);
+    blit(cloudPx(cw, ch, seed, lit ? LIT : prop.colors, now), prop.x - s / 2, prop.y - s / 2, s, now, null);
   };
   if (front) prop.drawFront = draw; else prop.draw = draw;
   props.add(prop);

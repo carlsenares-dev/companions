@@ -25,20 +25,7 @@ export function noseOf(me) {
 export const facing = me => (me.view === 'side' ? me.face : 0);
 
 // Little wisps of smoke curling up from (x, y).
-export function wisp(me, { x, y } = noseOf(me), n = 2, colors = SMOKE, slow = false) {
-  if (slow) {
-    // Keep the squares together in one curl, still following its nose.
-    const smoke = { kind: 'wisp', owner: me, alpha: 0, rise: 0, drawFront() {
-      const q = noseOf(me), s = me.s;
-      for (let i = 0; i < n; i++) {
-        const up = Math.round(smoke.rise) + i, dx = Math.round(Math.sin(up * 0.9) + up / 4);
-        env.ctx.fillStyle = colors[i % colors.length];
-        env.ctx.fillRect(Math.round(q.x - s / 2) + dx * s, Math.round(q.y - s / 2) - up * s, s, s);
-      }
-    } };
-    props.add(smoke);
-    return smoke;
-  }
+export function wisp(me, { x, y } = noseOf(me), n = 2, colors = SMOKE) {
   const s = me.s, dir = facing(me);
   for (let i = 0; i < n; i++) {
     fx.emit({ kind: 'square', x: x + rand(-0.5, 0.5) * s, y, vx: (dir * rand(1, 3) + rand(-1.5, 1.5)) * s, vy: -rand(4, 8) * s,

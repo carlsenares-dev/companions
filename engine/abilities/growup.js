@@ -4,7 +4,7 @@
 // off, the hat pops into the air, and it giggles and blows a string of bubbles instead.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, rand, easeOut } from '../core.js';
+import { wait, animate, rand, easeOut } from '../core.js';
 import { setShape, pointOf, pulse } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
@@ -17,40 +17,10 @@ import { headTop } from './ontop.js';
 const HAT = sprite(['..HHHHH..', '.HHhHHHH.', '.HHhHHHH.', '.RRRRRRR.', 'HHHHHHHHH'].join('\n'), { H: '#3A3346', h: '#5C5370', R: '#C93A55' }, -4, -5);
 const TACHE = sprite(['M.......M', 'MMMM.MMMM', '.MMMMMMM.'].join('\n'), { M: '#5A3A2E' }, -4, -1);
 
-// The bowler settles on its head and it stands very straight to look both ways.
-async function dressUp(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const { target } = me, { eyes } = p, shape = { ...me.shape };
-  setShape(me, 'normal');
-  const hat = { kind: 'grownup', owner: me, alpha: 0, drawFront(now) {
-    const top = headTop(me), s = me.s;
-    const x = Math.round((top.x - me.x) / s - 0.5), y = Math.round((top.y - me.y) / s) + 1;
-    blit(HAT, me.x + x * s, me.y + (y - Math.round(3 * (1 - hat.alpha))) * s, s, now, null);
-  } };
-  props.add(hat);
-  try {
-    p.eyes = 'up';
-    await animate(1600, g, t => { hat.alpha = t; });
-    setShape(me, 'tall');
-    p.eyes = 'center'; await wait(1100, g);
-    p.eyes = 'left'; await wait(1400, g);
-    p.eyes = 'right'; await wait(1400, g);
-    p.eyes = 'center'; await wait(900, g);
-    setShape(me, 'normal');
-    await animate(1600, g, t => { hat.alpha = 1 - t; });
-  } finally {
-    props.delete(hat);
-    Object.assign(me, { target, shape });
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Acts grown-up',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return dressUp(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     setShape(me, 'normal', 'front');

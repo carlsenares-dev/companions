@@ -4,49 +4,18 @@
 // to itself with a happy hop. The colors are the shared skins, on its own drawing; a look chosen in
 // the settings meanwhile is kept.
 
-import { may, wait, animate, easeInOut, rand, pick } from '../core.js';
-import { blendHex, opaque } from '../color.js';
-import { inSkin, layOver, takeOff, withLayer } from '../look-over.js';
+import { wait, animate, rand, pick } from '../core.js';
+import { inSkin, layOver, takeOff } from '../look-over.js';
 import * as fx from '../particles.js';
 import { squish, wobble } from './bounce.js';
 
 const STEPS = ['red', 'green', 'blue'];
 const SPARKLE = ['#FF5B5B', '#4CD964', '#4DA3FF', '#FFFFFF'];
 
-// Red, green, and blue wash slowly over its drawing before its own colors come back.
-async function quiet(g) {
-  const me = g.me, p = me.pose, pace = p.pace, steady = me.steady;
-  const skins = STEPS.map(inSkin);
-  let step = 0, k = 0;
-  const wash = { make(under, design) {
-    const looks = [under, ...skins.map(skin => withLayer(under, skin, design)), under];
-    return Object.assign(Object.create(under), { moves: true, color(...args) {
-      const a = looks[step].color(...args), b = looks[step + 1].color(...args);
-      if (k === 0 || a === b) return a;
-      if (k === 1) return b;
-      const alpha = Math.round(opaque(a) + (opaque(b) - opaque(a)) * k);
-      return blendHex(a, b, k) + (alpha === 255 ? '' : alpha.toString(16).padStart(2, '0'));
-    } });
-  } };
-  try {
-    p.pace = 0; me.steady = true;
-    layOver(me, wash);
-    for (let i = 0; i <= STEPS.length; i++) {
-      step = i; k = 0;
-      await animate(1300, g, t => { k = easeInOut(t); });
-      if (i < STEPS.length) await wait(1000, g);
-    }
-  } finally {
-    takeOff(me, wash);
-    p.pace = pace; me.steady = steady;
-  }
-}
-
 export default {
   label: 'Changes color',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, back = () => { if (color) takeOff(me, color); };
     let color = null;                                        // the one it has on
     try {

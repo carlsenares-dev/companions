@@ -4,7 +4,7 @@
 // gone, and after the third there's nothing left but a smile. Oh, that's good.
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, lerp, rand, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, rand, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { standHere } from '../acts.js';
@@ -17,27 +17,18 @@ const AIR = ['#CFE6F7', '#E6F2FB', '#B9D9F0'];
 
 // The air it breathes: a soft round of it behind it, `r` of its pixels across the middle, growing
 // as it breathes in.
-const AROUND = '#A9CBEA';     // and of a small quiet breath, seen on white, too
-function airProp(me, smooth = false) {
+function airProp(me) {
   const air = { kind: 'air', owner: me, r: 0, alpha: 0, draw() {
     if (air.alpha <= 0) return;
-    const ctx = env.ctx, s = me.s, y0 = me.y - (me.shapes.normal.bh / 2 + me.shapes.normal.leg) * s, r = smooth ? 9 : Math.round(air.r);
-    if (smooth) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, env.W, me.y); ctx.clip();
-      ctx.translate(me.x, y0); ctx.scale(air.r / r, air.r / r);
-    }
+    const ctx = env.ctx, s = me.s, y0 = me.y - (me.shapes.normal.bh / 2 + me.shapes.normal.leg) * s, r = Math.round(air.r);
     ctx.globalAlpha *= air.alpha;
-    ctx.fillStyle = smooth ? AROUND : AIR[0];
+    ctx.fillStyle = AIR[0];
     for (let k = -r; k <= r; k++) {
       const half = Math.round(Math.sqrt(Math.max(0, (r + 0.4) ** 2 - k * k)));
-      if (smooth) ctx.fillRect((-half - 0.5) * s, (k - 0.5) * s, (2 * half + 1) * s, s);
-      else if (y0 + k * s < me.y) ctx.fillRect(Math.round(me.x - half * s), Math.round(y0 + k * s), (2 * half + 1) * s, s);
+      if (y0 + k * s < me.y) ctx.fillRect(Math.round(me.x - half * s), Math.round(y0 + k * s), (2 * half + 1) * s, s);
     }
     ctx.globalAlpha /= air.alpha;
-    if (smooth) ctx.restore();
   } };
-  if (smooth) air.layer = -1;
   props.add(air);
   return air;
 }
@@ -80,38 +71,10 @@ async function breathe(g, air, left) {
   });
 }
 
-// Three slow breaths lift its arms and open a small circle of air.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, armL, armR } = p;
-  if (!me.anchor) return;
-  const air = airProp(me, true);
-  try {
-    for (let k = 0; k < 3; k++) {
-      p.eyes = 'center';
-      await animate(1300, g, t => {
-        const q = easeInOut(t);
-        air.r = lerp(6, 9, q); air.alpha = 0.55 * q;
-        p.armL = p.armR = -0.32 * q;
-      });
-      p.eyes = 'closed';
-      await animate(1550, g, t => {
-        const q = 1 - easeInOut(t);
-        air.r = lerp(6, 9, q); air.alpha = 0.55 * q;
-        p.armL = p.armR = -0.32 * q;
-      });
-      await wait(250, g);
-    }
-  } finally {
-    props.delete(air);
-    Object.assign(p, { eyes, armL, armR });
-  }
-}
-
 export default {
   label: 'Deep breath',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, w = worriesOf(me);
     if (!me.anchor || (me.idle && clockNow() - (w.breathed ?? -Infinity) < AGAIN)) return;
     standHere(me);

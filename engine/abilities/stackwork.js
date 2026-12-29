@@ -4,7 +4,7 @@
 // more thing, an egg, goes on top, very, very carefully. The pile leans. The pile falls. And there it stands
 // with the egg on its head, and beams: all of that has to be tidied up now.
 
-import { wait, animate, clamp, lerp, isCurrent, pick, may, env, easeInOut } from '../core.js';
+import { wait, animate, clamp, lerp, isCurrent, pick } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -12,7 +12,6 @@ import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
-import { roomBeside } from './roombeside.js';
 import { clatter } from './toolpieces.js';
 
 const COLORS = { W: '#A8703C', w: '#7C4F28', V: '#C98F55', M: '#8F98A6', m: '#5E6675', H: '#E8C24F', h: '#C49A2E', r: '#B5492F', C: '#F4C542', c: '#D79B22', o: '#B97F15', B: '#C07A3A', b: '#94572A', L: '#E9B870', S: '#D9C7A2', s: '#B49E74', k: '#7E6A48', G: '#F7D23E', E: '#F3CFA6', e: '#D6A373' };
@@ -31,56 +30,10 @@ const PILE = [
 const EGG = sprite(['.EE.', 'EEEe', 'EEEe', '.ee.'].join('\n'), COLORS, -2, -4);
 const LEAN = [0, 1, 0, -1, 0];             // how crooked it stacks
 
-// Out of the bucket come a chest, hay and bread, then back they go in reverse order.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target } = me, { eyes, armL, armR } = p;
-  const room = roomBeside(me, 10, { gap: 0, height: 16 });
-  const dir = room?.side ?? (me.x < env.W / 2 ? 1 : -1), arm = dir > 0 ? 'armR' : 'armL';
-  const list = [], scale = 0.7;
-  const heap = { kind: 'pile', owner: me, drawFront(now) {
-    const { ctx } = env, { s } = me;
-    for (const q of list) {
-      ctx.globalAlpha = q.alpha;
-      blit(q.px, me.x + q.x * s, me.y - q.up * s, scale * s, now, null);
-    }
-  } };
-  const carry = (q, back) => animate(1800, g, t => {
-    const k = back ? 1 - t : t, over = easeInOut(Math.min(1, k / 0.7));
-    q.x = dir * (room ? 12 : 7) * over;
-    q.up = lerp(14, q.base, easeInOut(Math.max(0, (k - 0.4) / 0.6)));
-    q.alpha = easeInOut(Math.min(1, k / 0.4));
-    p[arm] = 1.65 * Math.sin(Math.PI * k);
-  });
-  try {
-    setShape(me, 'normal', 'front');
-    props.add(heap);
-    p.eyes = dir > 0 ? 'right' : 'left';
-    let base = 0;
-    for (const thing of [PILE[0], PILE[1], PILE[3]]) {
-      const q = { px: thing.px, base, x: 0, up: 14, alpha: 0 };
-      list.push(q);
-      await carry(q, false);
-      base += thing.h * scale;
-      await wait(300, g);
-    }
-    await wait(1700, g);
-    while (list.length) {
-      await carry(list.at(-1), true);
-      list.pop();
-    }
-  } finally {
-    props.delete(heap);
-    Object.assign(p, { eyes, armL, armR });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Stacks things',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

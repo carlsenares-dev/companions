@@ -5,7 +5,7 @@
 // goes by pointer.js's rules: only while the pointer is calm, and over at once when the person works.
 
 import { clockNow } from '../clock.js';
-import { may, easeInOut, tick, wait, animate, lerp, chance, isCurrent, Cancelled } from '../core.js';
+import { tick, wait, animate, lerp, chance, isCurrent, Cancelled } from '../core.js';
 import { setShape, spotPoint, handPoint, heightOf, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
@@ -15,7 +15,7 @@ import { say, saying } from '../speech.js';
 import { pointerAt, restingFor, target, spotBeside, chase, halfWidth, clearOf, calm, eyesOn, stoppable } from '../pointer.js';
 import { coinPx } from './goldcoin.js';
 import { ting } from './gilded.js';
-import { costume, intoBush, outOfBush, crouches, rises, sneaks, roomTo, leaves } from './robinparts.js';
+import { intoBush, outOfBush, crouches, rises, sneaks, roomTo, leaves } from './robinparts.js';
 
 const LOOKS = 380;               // ms after the pointer has moved that it still looks at him
 const PATIENCE = 2600;           // ms he is a bush at most, whatever the pointer does
@@ -136,37 +136,9 @@ async function play(g, { shown }) {
   } finally { if (isCurrent(g)) shows(me); }
 }
 
-// Leaves settle around him, his eyes look both ways, and the leaves sink.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  const bush = costume(me, 4, true, 0);
-  try {
-    await animate(1800, g, t => { bush.up = Math.round(4 * (1 - easeInOut(t))); bush.alpha = t; });
-    p.variant = 'bush';
-    bush.alpha = 0;
-    for (const eyes of ['left', 'right']) {
-      p.eyes = eyes;
-      await wait(1450, g);
-    }
-    p.eyes = 'center';
-    p.variant = null;
-    bush.alpha = 1;
-    await animate(2100, g, t => {
-      bush.up = -Math.round(2 * easeInOut(t));
-      bush.alpha = 1 - t;
-    });
-  } finally {
-    props.delete(bush);
-    shows(me);
-  }
-}
-
 export default {
   label: 'Is a bush',
-  size: 'small',
-  idle: g => may(g, 'medium') ? creeps(g) : quiet(g),
+  size: 'medium',
+  idle: creeps,
   pointer: { size: 'medium', again: [50, 140], play },
 };

@@ -8,8 +8,8 @@
 // without it, it gets mail itself.
 
 import { laterIn, standingBy } from './recipient.js';
-import { may, tick, wait, animate, lerp, clamp, chance, easeInOut } from '../core.js';
-import { cast, setShape, pulse, pointOf } from '../companion.js';
+import { tick, wait, animate, lerp, clamp, chance } from '../core.js';
+import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
 import { hooks } from '../hooks.js';
@@ -46,11 +46,10 @@ WWWWWWW
 };
 
 // The letter, drawn in front of everyone at (x, y) in the look it has, `k` its pixel size.
-function letterProp(me, x, y, scale = null) {
+function letterProp(me, x, y) {
   const letter = { kind: 'letter', owner: me, x, y, look: 'sealed', face: 1, alpha: 1, drawFront(now) {
-    const k = scale === null ? Math.max(1, Math.round(me.s * 0.6)) : scale * me.s, art = LETTER[letter.look];
-    const q = letter.at ? letter.at() : letter;
-    blit(letter.face < 0 ? mirror(art) : art, q.x - k / 2, q.y - k / 2, k, now, null);
+    const k = Math.max(1, Math.round(me.s * 0.6)), art = LETTER[letter.look];
+    blit(letter.face < 0 ? mirror(art) : art, letter.x - k / 2, letter.y - k / 2, k, now, null);
   } };
   props.add(letter);
   return letter;
@@ -191,49 +190,14 @@ async function getMail(g) {
   }
 }
 
-// It draws a letter out of its flap, reads it, and slips it back inside.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { variant, eyes } = p, { target } = me;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  let out = 0, letter = null;
-  try {
-    await wait(650, g);
-    p.variant = 'open';
-    p.eyes = 'up';
-    await wait(700, g);
-    letter = letterProp(me, me.x, me.y, 0.7);
-    letter.look = 'open';
-    letter.alpha = 0;
-    letter.at = () => {
-      const q = pointOf(me, [6.5, 3]);
-      return { x: q.x, y: lerp(q.y, topOf(me) - 4.5 * me.s, out) };
-    };
-    await animate(1700, g, t => { letter.alpha = out = easeInOut(t); });
-    for (const look of ['left', 'right', 'up', 'left', 'right']) {
-      p.eyes = look;
-      await wait(680, g);
-    }
-    await animate(1700, g, t => { letter.alpha = out = 1 - easeInOut(t); });
-    p.variant = variant;
-    p.eyes = 'closed';
-    await wait(650, g);
-  } finally {
-    if (letter) props.delete(letter);
-    Object.assign(p, { variant, eyes });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Brings letters',
-  size: ['small', 'medium'],
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     const friends = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.length && may(g, 'medium', [friends[0]]) && hooks.playWith?.(me, [friends[0]], deliver)) return;   // the delivery takes over from here
-    if (!may(g, 'big')) return quiet(g);
+    if (friends.length && hooks.playWith?.(me, [friends[0]], deliver)) return;   // the delivery takes over from here
     standHere(me);
     await getMail(g);
   },

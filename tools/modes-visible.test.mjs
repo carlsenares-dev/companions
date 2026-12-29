@@ -4,7 +4,7 @@
 import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allAbilities, SIZES } from './lib/sizes.mjs';
+import { allAbilities } from './lib/sizes.mjs';
 import { branches } from './lib/mode-branches.mjs';
 import { observe, audio, displays, flash, sound } from './lib/mode-watch.mjs';
 
@@ -98,18 +98,16 @@ function evidence(s) {
   return { who: [...s.people], count: s.people.size, props: [...s.props], sounds: s.sounds, flashes: s.flashes,
     px: Math.round(s.extent), otherPx: Math.round(s.other), ms: 50 * s.frames, poses: s.poses.size };
 }
-const APART = { sharedbuds: 800 };  // alone, it needs its friend too far off to go to
 for (const [quiet, louder, names] of branches) for (const id of names.split(' ')) test('both ways of ' + id, async () => {
   // For a random branch (the burnt marshmallow, for example) keep the
   // same seed on both sides. A run that never asked proves nothing.
   for (let seed = 0; seed < 24; seed++) {
-    const low = await show(id, quiet === 'small' ? 'ambient' : 'relaxed', seed, undefined, undefined, APART[id]);
-    const asked = s => s.questions.find(([size]) => size === louder);     // (it can have asked for a smaller one before)
-    if (!asked(low)) continue;
-    const high = await show(id, 'wild', seed, undefined, undefined, APART[id]);
-    if (!asked(high)) continue;
-    assert.deepEqual(asked(low), [louder, false]);
-    assert.deepEqual(asked(high), [louder, true]);
+    const low = await show(id, quiet === 'small' ? 'ambient' : 'relaxed', seed);
+    if (!low.questions.length) continue;
+    const high = await show(id, 'wild', seed);
+    if (!high.questions.length) continue;
+    assert.deepEqual(low.questions[0], [louder, false]);
+    assert.deepEqual(high.questions[0], [louder, true]);
     assert.equal(low.size, quiet);
     assert.equal(high.size, louder);
     const a = evidence(low), b = evidence(high);
@@ -143,10 +141,7 @@ for (const id of ['paintover', 'regrow', 'knit', 'ship', 'pingpong']) test(id + 
 
 // A named partner matters for some meetings. For others, try more than
 // one distance and body shape. Don't count merely selecting a candidate.
-const companion = { bellyrub: 'cerberus', rainshower: 'baby-dragon', heel: 'cerberus', gatherflowers: 'hades', rivals: 'ares', reflection: 'athena' };
-const ALONE = { letters: 'big' };   // it asks for the way with a friend first, so its list below has that one
-// Alone in Wild, one that also has a quieter way shows its loudest: `shrugoff` alone, say, is big there.
-const loudest = (id, size) => branches.reduce((most, [, louder, names]) => names.split(' ').includes(id) && SIZES.indexOf(louder) > SIZES.indexOf(most) ? louder : most, size);
+const companion = { bellyrub: 'cerberus', heel: 'cerberus', gatherflowers: 'hades', rivals: 'ares', reflection: 'athena' };
 for (const [id, move] of await allAbilities()) {
   if (!move.idle || !Array.isArray(move.size) || !move.size.every(Boolean)) continue;
   if (['paintover', 'knit', 'regrow'].includes(id)) continue; // checked on the recipient above
@@ -158,16 +153,16 @@ for (const [id, move] of await allAbilities()) {
     const alone = await show(id, 'wild', 0, who === 'bit' ? 'clawd' : 'bit', 'ambient');
     assert.deepEqual([...alone.people], [who]);
     const [solo, pair] = move.size;
-    assert.equal(alone.record.size, ALONE[id] ?? loudest(id, solo));
+    assert.equal(alone.record.size, solo);
     for (let k = 0; k < 12; k++) {
       const guest = partners[k % partners.length];
       const both = await show(id, 'wild', k, guest, 'wild', [190, 130, 280, 100][k % 4]);
       if (!both.people.has(guest)) continue;
       assert.deepEqual([...both.people], [who, guest]);
-      assert.equal(both.record.size, solo === 'big' ? solo : branches.find(([size, , names]) => size === pair && names.split(' ').includes(id))?.[1] ?? pair);
+      assert.equal(both.record.size, solo === 'big' ? solo : pair);
       console.log(id, k, JSON.stringify([evidence(alone), evidence(both)]));
       assert.ok(Number.isFinite(both.extent + both.other + alone.extent));
-      if (alone.record.size === 'small') assert.equal(alone.sounds + alone.flashes, 0);
+      if (solo === 'small') assert.equal(alone.sounds + alone.flashes, 0);
       return;
     }
     assert.fail(id + ' did not reach a meeting with ' + partners.join(', '));

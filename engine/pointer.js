@@ -176,16 +176,19 @@ export function calls(me, now = clockNow()) {
 export async function play(g, { shown = false } = {}) {
   const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, 'pointer'), own = ownPlay(me);
   let again = AGAIN;
+  const began = g.n;
   me.playingPointer = true;
   try {
     if (picked && await player.pointerIn(picked, g, { shown })) return;
     again = own?.again || AGAIN;
     await (own ? own.play(g, { shown }) : playAlong(g, { shown }));
   } finally {
-    me.playingPointer = false;
-    const [lo, hi] = again;
-    me.pointerAgain = clockNow() + rand(lo, hi) * 1000 * activityOf(me).rest;
-    me.hurry = false;
+    if (!(me.pointerCut >= began)) {
+      me.playingPointer = false;
+      const [lo, hi] = again;
+      me.pointerAgain = clockNow() + rand(lo, hi) * 1000 * activityOf(me).rest;
+      me.hurry = false;
+    }
   }
 }
 

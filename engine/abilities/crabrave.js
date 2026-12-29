@@ -4,9 +4,9 @@
 // arms), so they pump from there.
 
 import { clockNow } from '../clock.js';
-import { may, tick, wait, clamp, animate, easeInOut, lerp } from '../core.js';
-import { standHere } from '../acts.js';
-import { NOTES, PARTY_COLORS } from '../props.js';
+import { tick, wait, clamp } from '../core.js';
+import { PARTY_COLORS } from '../game-art.js';
+import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 
 const BEAT = 330;                // ms per beat (about 180 BPM: a rave)
@@ -14,38 +14,10 @@ const BEATS = 16;
 const PUMP = 0.95;               // how far each claw drops on its beat (radians)
 const SHUFFLE = 2;               // how far it shuffles to each side (its pixels)
 
-// Eyes shut, it sways and lifts one claw at a time to its own beat.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const rest = typeof me.design.body.arms?.rest === 'number' ? me.design.body.arms.rest : Math.PI;
-  const low = rest - 0.64;
-  const claws = a => { p.armL = p.armR = a; };
-  try {
-    await animate(800, g, t => { claws(lerp(rest, low, easeInOut(t))); });
-    p.eyes = 'closed';
-    for (let k = 0; k < 6; k++) {
-      const arm = k % 2 ? 'armR' : 'armL';
-      await animate(1600, g, t => {
-        const lift = Math.sin(Math.PI * t) ** 2;
-        p[arm] = lerp(low, rest, lift);
-        me.rot = (k % 2 ? 1 : -1) * 0.09 * lift;
-        me.jump = Math.abs(me.rot) * 11 * me.s;
-      });
-    }
-    await animate(900, g, t => { claws(lerp(low, rest, easeInOut(t))); });
-  } finally {
-    Object.assign(me, { rot: 0, jump: 0 });
-    Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
-  }
-}
-
 export default {
   label: 'Crab dance',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, a = me.anchor;
     if (a?.rest !== 'stand' || a.dx === undefined) return;
     const arms = me.design.body.arms, rest = typeof arms?.rest === 'number' ? arms.rest : Math.PI;

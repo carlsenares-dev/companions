@@ -7,7 +7,7 @@
 // token, its own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, easeOut, isCurrent, may, env } from '../core.js';
+import { wait, animate, easeOut, isCurrent } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -124,34 +124,10 @@ async function alone(g) {
   }
 }
 
-// A single feeler sways beside him, strokes his shoulder and slips away.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target } = me, { eyes } = p;
-  const d = me.x < env.W / 2 ? 1 : -1;
-  const f = feeler(me, () => ({ x: me.x + d * 8 * me.s, y: me.y }), { front: true, bend: d * 0.15, curl: 0 });
-  try {
-    setShape(me, 'normal', 'front');
-    await tipTo(g, f, d, 10, 1900);
-    p.eyes = d > 0 ? 'right' : 'left';
-    await tipTo(g, f, -d, 11, 1200);
-    await tipTo(g, f, d, 10, 1200);
-    await tipTo(g, f, -4 * d, 7, 1600);
-    p.eyes = 'closed';
-    await wait(750, g);
-    await tipTo(g, f, -3 * d, 4, 1900);
-    await tipTo(g, f, 0, -2, 1700);
-  } finally {
-    props.delete(f);
-    p.eyes = eyes; me.target = target;
-  }
-}
-
 export default {
   label: 'Shoulder tap',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

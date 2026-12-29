@@ -4,15 +4,13 @@
 // The sun goes down, red, and it lies there content. Evening is its time.
 
 import { clockNow } from '../clock.js';
-import { env, may, wait, animate, lerp, isCurrent, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, isCurrent, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
-import { blendHex } from '../color.js';
-import { darkOf, sized } from './shadowcast.js';
-import { drawCopy } from './onecopy.js';
+import { sized } from './shadowcast.js';
 
 const DAY = 7600;                // ms
 const LONG = 38, NOON = 11;      // how long it gets and how short, its pixels
@@ -32,43 +30,10 @@ function drawSun(x, y, s, low, now, k) {
   ctx.globalAlpha = a;
 }
 
-// A short shadow sweeps from one side to the other while Dusk watches.
-async function quiet(g) {
-  const me = g.me, p = me.pose, eyes = p.eyes;
-  standHere(me);
-  if (!me.anchor) return;
-  let angle = 0;
-  const shape = { bw: 12, bh: 3, leg: 0 };
-  const shadow = { kind: 'shadow', owner: me, alpha: 0, draw(now) {
-    const s = me.s, base = darkOf(me, now), ink = blendHex(base, '#675B85', 0.65);
-    const look = { ...me.look, extra: null, color: tag => tag === '@S' || tag === '@d' ? ink : blendHex(ink, '#887BA4', 0.3) };
-    const x = me.x + Math.round(11 * Math.cos(angle)) * s, y = me.y - Math.round(3 * Math.sin(angle)) * s;
-    drawCopy({ ...me, look, evil: null, view: 'front', outfit: { head: 'none', body: 'none' } }, now,
-      { x, y, shape, pose: { eyes: 'closed', blink: false, glasses: false, variant: null } });
-  } };
-  props.add(shadow);
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'right';
-    await animate(1000, g, t => { shadow.alpha = 0.85 * easeInOut(t); });
-    await wait(1250, g);
-    await animate(4900, g, t => {
-      angle = Math.PI * easeInOut(t);
-      p.eyes = t < 0.38 ? 'right' : t > 0.62 ? 'left' : 'down';
-    });
-    await wait(1500, g);
-    await animate(1000, g, t => { shadow.alpha = 0.85 * (1 - easeInOut(t)); });
-  } finally {
-    props.delete(shadow);
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Day goes by',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, { bw, bh } = me.shapes.normal;
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), geo = base?.geom();

@@ -6,7 +6,7 @@
 // ("paws" in a variant: lying on its back, its paws on its chest; [[col, row], [col, row]] for
 // each paw on its own, apart).
 
-import { lerp, animate, easeInOut } from '../core.js';
+import { lerp, animate } from '../core.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -48,12 +48,12 @@ export function thing(me, look = 'pebble') {
 
 // It flies from a to b (screen points, or functions giving them live) in an arc `height` of its
 // pixels high, over ms.
-export async function arc(g, o, a, b, ms, height = 10, gentle = false) {
+export async function arc(g, o, a, b, ms, height = 10) {
   const s = g.me.s, at = p => (typeof p === 'function' ? p() : p);
   o.held = false;
   await animate(ms, g, t => {
-    const p = at(a), q = at(b), u = gentle ? easeInOut(t) : t;
-    o.x = lerp(p.x, q.x, u); o.y = lerp(p.y, q.y, u) - 4 * height * s * u * (1 - u);
+    const p = at(a), q = at(b);
+    o.x = lerp(p.x, q.x, t); o.y = lerp(p.y, q.y, t) - 4 * height * s * t * (1 - t);
   });
 }
 

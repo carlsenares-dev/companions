@@ -22,7 +22,6 @@ import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { findWay, getAway } from '../../engine/getaway.js';
 import { travelTo, arrive, fallDown, fallOn, generalWay, walkOn } from '../../engine/travel.js';
-import { setMode } from '../../engine/modes.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { fighters } from '../../engine/abilities/snowballfight.js';
@@ -217,8 +216,8 @@ import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
-  ROPE } from '../../engine/props.js';
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, HEART, ZED, BANG, NOTES, ROPE } from '../../engine/props.js';
+import { FILE, PARTY_COLORS } from '../../engine/game-art.js';
 import { HOOK_GUN, HOOK, wormholePixels } from '../../engine/way-art.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
@@ -1782,7 +1781,7 @@ let begins = 0;
 
 // Runs one recording from the start. onFrame(elapsed, draw) is called on every frame; draw(ctx)
 // paints the moment. A row can bring others along (row.with: [{ design, start }], put down at
-// their own starts): strip.run gets their run tokens too, run(g, world, others). strip.mode: the screen's mode while it plays (modes.js). Every frame is drawn (into a scratch canvas when nobody keeps it), because
+// their own starts): strip.run gets their run tokens too, run(g, world, others). Every frame is drawn (into a scratch canvas when nobody keeps it), because
 // drawing records where the companion's hands are, which some actions use.
 const scratch = document.createElement('canvas').getContext('2d');
 async function play(strip, row, onFrame) {
@@ -1802,7 +1801,6 @@ async function play(strip, row, onFrame) {
   const others = (row.with || []).map(o => { const c = makeCompanion(o.design, world.S); putDown(c, o.start); return c; });
   const everyone = [...others, me];
   cast.splice(0, cast.length, ...everyone);           // they're the ones on screen (so they see each other)
-  setMode(strip.mode, cast);
   const g = startRun(me), t0 = clock.now();
   begins = 0;
   world.begins = () => { begins = clock.now() - t0; };
@@ -2053,37 +2051,7 @@ const bedNight = (g, ms, then = () => {}) => {
   let slept = 0;
   return acts.nap(g, { wakeUp: () => { if (!slept) { slept = clock.now(); then(); } return clock.now() - slept > ms; } }, { minMs: 0 });
 };
-// What they do of their own in a calm mode, where the same thing goes on more quietly (`may` in records.js): [the companion, its ability].
-const QUIET = [
-  ['apps', 'Quiet moments: apps', [['unread', 'deepbreath'], ['packet', 'pingpong'], ['almost', 'timeleft'], ['chrome', 'toomanytabs'], ['explorer', 'bottomless'], ['discord', 'ping'], ['firefox', 'nightside'],
-    ['mail', 'letters'], ['excel', 'excelsum'], ['docker', 'spout'], ['obsidian', 'twinkle']]],
-  ['animals', 'Quiet moments: animals', [['raccoon', 'foodwash'], ['otter', 'pebblejuggle'], ['red-panda', 'leafnibble'], ['frog', 'throatballoon'], ['bee', 'flowerdust'], ['pigeon', 'cooing'], ['duck', 'debug'],
-    ['white-rabbit', 'bylate'], ['snake', 'tailbite'], ['blue-jackal', 'touchup'], ['snail', 'rainshower'], ['jellyfish', 'twinkle']]],
-  ['figures', 'Quiet moments: figures', [['krampus', 'chainrattle'], ['jack-o-lantern', 'gutter'], ['pinocchio', 'fibs'], ['dracula', 'noglass'], ['red-hood', 'baddisguise'], ['cthulhu', 'oldonetap'],
-    ['scream', 'silentscream'], ['zeus', 'cloudthrone'], ['poseidon', 'fountain'], ['anansi', 'storybox'], ['kratt', 'stackwork'], ['matryoshka', 'findpip']]],
-  ['things', 'Quiet moments: things', [['spark', 'twinkle'], ['usb', 'plugin'], ['qubit', 'superposition'], ['rgb', 'colormix'], ['clock', 'windup'], ['cactus', 'rainshower'], ['kasa-obake', 'rainshower'],
-    ['yoyo', 'upanddown'], ['odd-sock', 'loosethread']]],
-  ['more', 'Quiet moments: more of them', [['glyph', 'moodletters'], ['glyph', 'hideintext'], ['corner', 'cornerdrift'], ['terminal', 'cursorloose'], ['pig', 'truffles'], ['hermit-crab', 'househunt'], ['axolotl', 'regrow'], ['baby-dragon', 'marshmallow'], ['zombie', 'loosearm'], ['spider', 'knit'], ['cassette', 'rewind'], ['recycle-bin', 'burp'], ['paint', 'paintover'], ['duo', 'nudge']]],
-  ['others', 'Quiet moments: and others', [['gopher', 'afteryou'], ['dino', 'dinogame'], ['hannah', 'leadtohoney'], ['nutcracker', 'mouseking'], ['mona-lisa', 'monamissing'], ['nota-bot', 'notagrid'], ['nota-bot', 'notaword'], ['hermes', 'cattletrick'], ['bastet', 'catcourt'], ['kitsune', 'inarishrine'], ['ratatoskr', 'worldtree'], ['heinzel', 'unseenwork']]],
-  ['second-apps', 'Quiet moments: a second one, apps and things',
-    [['lag', 'catchup'], ['loose-shadow', 'sundial'], ['clawd', 'noodling'], ['terminal', 'pipeworks'], ['coffee', 'aroma'],
-    ['floppy', 'clickclack'], ['clippy', 'bendwire'], ['recycle-bin', 'bringsback'], ['spotify', 'sharedbuds'], ['vscode', 'straighten'],
-    ['mine', 'fiftyfifty'], ['chicken-hut', 'witchbrew'], ['bit', 'colorcycle'], ['camelia', 'colorcycle'], ['lucky-cat', 'kobancall']]],
-  ['second-animals', 'Quiet moments: a second one, animals',
-    [['hamster', 'sharesnack'], ['hedgehog', 'sharesnack'], ['panda', 'topple'], ['pig', 'mudbath'], ['sheep', 'staticwool'],
-    ['chicken', 'proudegg'], ['tardigrade', 'shrugoff'], ['axolotl', 'growup'], ['baby-dragon', 'firesneeze'], ['easter-bunny', 'paintegg'],
-    ['dino', 'nightfall'], ['dino', 'dinogame'], ['kappa', 'bowback'], ['ahuizotl', 'pooldip'], ['baku', 'dreameat'], ['pegasus', 'stargaze']]],
-  ['second-figures', 'Quiet moments: a second one, figures',
-    [['elf', 'workshop'], ['snowman', 'snowfall'], ['gingerbread', 'catchme'], ['gopher', 'popup'], ['lisp-alien', 'flagwave'],
-    ['humpty-dumpty', 'greatfall'], ['sherlock', 'threepipes'], ['frankenstein', 'wrongstitch'], ['robin-hood', 'robinbush'], ['hades', 'wisp'],
-    ['artemis', 'moonrise'], ['cupid', 'hugmother'], ['jiangshi', 'paperslip'], ['ferris', 'crabrave'], ['hannah', 'leadtohoney']]],
-];
-const quietStrips = QUIET.map(([id, title, list]) => ({ S: 4, w: 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
-  cast: [...new Set(list.map(([who]) => who))], about: 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.',
-  rows: ds => list.map(([who, thing]) => ({ design: ds[who], label: ds[who].name, setup: me => { me.stripMove = thing; } })), run: g => ability(g.me.stripMove).idle(g) }));
-
 const STRIPS = [
-  ...quietStrips,
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
     about: 'A red badge pops up on its corner and counts up, faster and faster, till it shakes it off. And it jiggles, as icons do while they are arranged, doesn\'t like the cross at all, and pokes it away.',

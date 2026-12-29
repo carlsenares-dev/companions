@@ -3,7 +3,7 @@
 // head to begin with, thinks, and shakes it down to where it belongs. Clack. It won't do that again. Click.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, lerp, isCurrent } from '../core.js';
+import { wait, animate, lerp, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -30,30 +30,10 @@ export function loose(me) {
 }
 const home = me => ({ x: me.x + HOME[0] * me.s, y: me.y - me.jump + HOME[1] * me.s });
 
-// Its shutter opens and shuts twice, one column at a time.
-async function quiet(g) {
-  const me = g.me, p = me.pose, eyes = p.eyes, variant = p.variant;
-  standHere(me);
-  if (!me.anchor) return;
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'down';
-    await wait(700, g);
-    for (let i = 0; i < 2; i++) {
-      for (const n of [1, 2, 3]) { shutter(me, n); await wait(n === 3 ? 2050 : 650, g); }
-      p.eyes = 'closed';
-      for (const n of [2, 1, 0]) { shutter(me, n); await wait(650, g); }
-    }
-  } finally {
-    Object.assign(p, { eyes, variant });
-  }
-}
-
 export default {
   label: "Click, clack",
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

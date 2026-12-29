@@ -9,9 +9,8 @@
 // skin chosen meanwhile simply ends it.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, rand, hash } from '../core.js';
-import { standHere, groundLift, setShape } from '../companion.js';
-import { blendHex } from '../color.js';
+import { wait, animate, rand, hash } from '../core.js';
+import { setShape } from '../companion.js';
 import { lookFor } from '../skins.js';
 import { layOver, liesOn, takeOff } from '../look-over.js';
 import { blit } from '../pixels.js';
@@ -43,54 +42,10 @@ function sky(me) {
   return o;
 }
 
-// Night steals over it as it tips its nose up to a single crescent, then daylight returns.
-async function moonlight(g) {
-  const me = g.me, p = me.pose;
-  let dusk = 0;
-  const night = { make(own, design) {
-    if (own.design?.body && own.design.body.art !== design.body.art) return null;
-    const other = lookFor(design, own.key === 'night' ? 'original' : 'night');
-    const look = Object.create(own);
-    look.color = (tag, c, r, now, ink) => {
-      const color = own.color(tag, c, r, now, ink);
-      if (tag[0] !== '@' || !(tag.slice(1) in design.body.palette) || color.length !== 7) return color;
-      return blendHex(color, other.color(tag, c, r, now, ink), dusk);
-    };
-    return look;
-  } };
-  const crescent = MOON_PX.map(([c, r]) => [c, r, r < 0 ? '#DE982B' : '#B76B22']);
-  const moon = { kind: 'nightsky', owner: me, alpha: 0, draw(now) {
-    const s = me.s, up = 19 + Math.round(3 * dusk) + Math.max(0, -15 - (me.rig?.seatTop ?? 0));
-    blit(crescent, me.x + me.face * 4 * s, me.y - up * s, s, now, null);
-  } };
-  const turn = t => {
-    dusk = moon.alpha = t;
-    me.rot = -me.face * 0.2 * t;
-    me.jump = groundLift(me, me.rot) * me.s;
-  };
-  standHere(me);
-  const { target, rot, rotAround, jump } = me, { eyes } = p;
-  setShape(me, 'normal');
-  me.rotAround = 'center';
-  layOver(me, night);
-  props.add(moon);
-  try {
-    p.eyes = 'up';
-    await animate(2800, g, turn);
-    await wait(3400, g);
-    await animate(2800, g, t => turn(1 - t));
-  } finally {
-    props.delete(moon); takeOff(me, night);
-    Object.assign(me, { target, rot, rotAround, jump });
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Night falls',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return moonlight(g);
     const me = g.me;
     let k = 0;
     // Drawn in the other colors where the change has reached (each pixel at a moment of its own);

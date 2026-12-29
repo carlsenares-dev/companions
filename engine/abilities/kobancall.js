@@ -1,5 +1,5 @@
 // The first two coins are small change. The third is worth stepping back for.
-import { clockNow, may, animate, easeInOut, easeOut, lerp, wait } from '../core.js';
+import { clockNow, animate, easeOut, lerp, wait } from '../core.js';
 import { cast, onScreen, setShape, spotPoint } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -8,7 +8,6 @@ import { baseOf, travelTo } from '../travel.js';
 import { restingX } from './anybody.js';
 import { beside, free, sameSurface } from './company.js';
 import { footing, placeOn } from './footing.js';
-import { endsOf } from './endsof.js';
 import { glints, ting } from './gilded.js';
 import { beckon, coin, curl, paw } from './kobanbeckon.js';
 
@@ -90,37 +89,11 @@ export async function welcome([g, guest]) {
   }
 }
 
-// With its eyes shut it beckons four times, and a single coin lies at its feet.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, patch, armL, armR } = p;
-  standHere(me);
-  if (!me.anchor) return;
-  const q = endsOf(me), dir = q && me.x - q.x1 > q.x2 - me.x ? -1 : 1;
-  const token = coin(me, true), art = (me.look.design || me.design).body.art;
-  token.flat = true;
-  token.at = () => ({ x: Math.round(me.x) + dir * 8 * me.s, y: Math.round(me.y) - 2 * me.s });
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'closed';
-    p.patch = { col: 0, row: 4, rows: [art[4].replaceAll('L', 'W'), art[5].replaceAll('LNL', 'LLW')] };
-    for (let i = 0; i < 4; i++) {
-      if (i === 2) await animate(950, g, t => { token.alpha = easeInOut(t); });
-      await beckon(g, 3.8);
-    }
-    await wait(950, g);
-    await animate(1200, g, t => { token.alpha = 1 - easeInOut(t); });
-  } finally {
-    props.delete(token);
-    Object.assign(p, { eyes, patch, armL, armR });
-  }
-}
-
 export default {
   label: 'Windfall',
-  size: ['small', 'medium'],
+  size: 'medium',
   partners: ['midas'],
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, now = clockNow();
     const due = !me.idle || now - (me.metAt ?? -Infinity) > 7 * 60000 * gatherings().wait;
     const guest = due && cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < 70 * me.s)

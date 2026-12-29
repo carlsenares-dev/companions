@@ -4,51 +4,16 @@
 // flame catches with a whoosh and flares up bright, sparks flying, and it's burning as before:
 // relieved, a happy hop.
 
-import { may, wait, animate, easeInOut } from '../core.js';
-import { blendHex } from '../color.js';
-import { layOver, takeOff } from '../look-over.js';
+import { wait } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { light, sputter, smoke, flare } from './candlelight.js';
 import { shiver } from './scared.js';
 
-// The light drains from its face, it tips up toward its stem, and the candle warms again.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, swap, variant } = p, { target, rot } = me;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  let dim = 0;
-  const glow = { make(under) {
-    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
-      const color = under.color(tag, c, r, now, ink);
-      return tag === '@Y' ? blendHex(color, under.color('@k', c, r, now), dim) + color.slice(7) : color;
-    } });
-  } };
-  const candle = light(me, 'steady');
-  try {
-    layOver(me, glow);
-    await animate(2900, g, t => { dim = 0.9 * easeInOut(t); });
-    p.eyes = 'up';
-    p.variant = 'oh';
-    await animate(900, g, t => { me.rot = rot - me.face * 0.08 * easeInOut(t); });
-    await wait(1150, g);
-    await animate(2900, g, t => {
-      dim = 0.9 * (1 - easeInOut(t));
-      me.rot = rot - me.face * 0.08 * (1 - easeInOut(t));
-    });
-  } finally {
-    candle.done();
-    takeOff(me, glow);
-    Object.assign(p, { eyes, swap, variant });
-    Object.assign(me, { target, rot });
-  }
-}
-
 export default {
   label: 'Weak candle',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     setShape(me, 'normal', 'front');

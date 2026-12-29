@@ -9,14 +9,14 @@
 // eyes, a turn at its feet). bout() is the scene with every run token, his own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, chance, lerp, isCurrent, easeOut, easeInOut } from '../core.js';
-import { cast, pulse, setShape } from '../companion.js';
+import { wait, animate, chance, lerp, isCurrent, easeOut, easeInOut } from '../core.js';
+import { cast, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
-import { blit, mirror, sprite } from '../pixels.js';
+import { blit, sprite } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
@@ -200,49 +200,10 @@ async function wagtail(g) {
 }
 export const bout = tokens => (tokens.length > 1 ? sumo(tokens) : wagtail(tokens[0]));
 
-// He bows just far enough to keep the water in, and the wagtail answers twice.
-async function courtesy(g) {
-  const me = g.me, p = me.pose, side = me.x < env.W / 2 ? 1 : -1;
-  standHere(me);
-  const { target, view, face } = me, { eyes, nod } = p, shape = { ...me.shape };
-  setShape(me, 'side', 'side', side);
-  const facing = px => side > 0 ? px : mirror(px);
-  const up = facing(BIRDS.up), down = facing(BIRDS.bow);
-  const bird = { kind: 'wagtail', owner: me, alpha: 0, nod: 0, drawFront(now) {
-    const x = me.x + side * 11 * me.s, ctx = env.ctx;
-    ctx.globalAlpha = bird.alpha * (1 - bird.nod);
-    blit(up, x, me.y, me.s, now, null);
-    ctx.globalAlpha = bird.alpha * bird.nod;
-    blit(down, x, me.y, me.s, now, null);
-  } };
-  props.add(bird);
-  try {
-    p.eyes = 'down';
-    await animate(1200, g, t => { bird.alpha = t; });
-    for (let i = 0; i < 2; i++) {
-      p.eyes = 'closed';
-      await animate(2300, g, t => { p.nod = 0.37 * Math.sin(Math.PI * t) ** 2; });
-      p.nod = 0; p.eyes = 'down';
-      await animate(900, g, t => { bird.nod = t; });
-      await wait(700, g);
-      await animate(900, g, t => { bird.nod = 1 - t; });
-      await wait(500, g);
-    }
-    await animate(1200, g, t => { bird.alpha = 1 - t; });
-    me.target = target;
-    await wait(400, g);
-  } finally {
-    props.delete(bird);
-    Object.assign(me, { target, view, face, shape });
-    Object.assign(p, { eyes, nod });
-  }
-}
-
 export default {
   label: 'Bows back',
-  size: ['small', 'big'],
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return courtesy(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
