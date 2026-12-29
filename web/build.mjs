@@ -280,10 +280,6 @@ const partsPlugin = {
     build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
       contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
     }));
-    // And their duel with two beds.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerbedfight-source\.js$/ }, a => ({
-      contents: "export const bringBeds = () => import('./playerbedfight.js').then(m => m.bedfight);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));

@@ -15,8 +15,6 @@ import { isAway } from '../runtime/keep-free.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
-import { buildingBlock } from '../engine/building.js';
-import { colorId } from '../engine/skins.js';
 import { speak } from '../engine/speech.js';
 import { redraws as effects } from '../engine/particles.js';
 import { cutOff, unseen } from '../engine/cover.js';
@@ -584,15 +582,7 @@ onHostEvent = event => {
 if (debug) {
   const reporter = createReporter({ cast: () => runtime.inspect.cast, send: debug,
     view: () => ({ width: current.viewport.width, height: current.viewport.height, paused }),
-    about: ({ design, outfit, look, block }) => {
-      const hat = outfit.head.split(':', 1)[0], builtWith = buildingBlock(block);
-      return {
-        ...(isMadeId(design.id) && { looks: looksOf(design, writeMade) }),
-        ...(isMadeId(hat) && { hat }),
-        ...(colorId(look.key) && look.skinColor && { skinColor: look.skinColor }),
-        ...(builtWith?.id && { block: builtWith.id }),
-      };
-    } });
+    about: ({ design }) => (isMadeId(design.id) ? { looks: looksOf(design, writeMade) } : null) });
   const balls = createBallReporter({ ball: () => hooks.weather?.ball?.(), unit: () => env.S, send: debug });
   if (!timing) runtime.on('frame', () => { reporter.frame(performance.now()); balls.frame(performance.now()); });
   setInterval(() => reporter.beat(performance.now()), 1000);

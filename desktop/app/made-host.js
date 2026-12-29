@@ -44,6 +44,9 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
   const listeners = new Set(), draftListeners = new Set();
   const { inLine, settled } = createLines(), ofDrafts = createLines();
   let screenRev = made.rev, showing = [];
+  // A subscriber starting after recovery must see the drafts that came back.
+  // Keep the initial list number until all earlier events have arrived.
+  const current = new Map(drafts.files.map(file => [file.id, file]));
 
   function onScreen({ rev, companions }) {
     if (rev <= screenRev) return;
@@ -63,7 +66,7 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
   return {
     list: async () => made,
     save: (id, text, on) => inLine(id, async () => ({ ...await ask('made_save', { id, text, on }), text })),   // (the app doesn't send the text back)
-    remove: (id, on) => inLine(id, () => ask('made_delete', { id, on })),
+    remove: (id, on, used, together) => inLine(id, () => ask('made_delete', { id, on, ...(together && { together }) })),
     restore: (id, on, which) => inLine(id, () => ask('made_restore', { id, on, ...(which != null && { which }) })),
     setOnScreen: (id, on) => inLine(id, async () => {
       try { onScreen(await ask('set_on_screen', { id, on })); } catch (error) {
@@ -81,14 +84,15 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     hear(event) {
       if (event.type === 'cast') { onScreen(event); return; }
       const { id, rev, text = null } = event;                // (one that is gone has no text)
+      if (event.type.startsWith('draft') && rev > (current.get(id)?.rev ?? drafts.rev)) current.set(id, { id, rev, text });
       for (const fn of [...(event.type.startsWith('draft') ? draftListeners : listeners)]) fn({ id, rev, text });
     },
     drafts: {
-      list: async () => ({ ...drafts, problems: draftProblems }),
+      list: async () => ({ ...drafts, files: [...current.values()].filter(file => file.text !== null), problems: draftProblems }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
       // on null: any that was told. used: { into, rev }, the file it was used in; the app looks whether that is still so. Or true.
       remove: (id, on = null, used = false) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on, ...(used && { used: true, ...(used.into && { into: used.into, intoRev: used.rev }) }) })),
-      restore: (id, on, which) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }), ...(which != null && { which }) })),
+      restore: (id, on, which, owner) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(owner && { owner }), ...(on !== undefined && { on }), ...(which != null && { which }) })),
       deleted: () => invoke('draft_deleted'),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },
     },

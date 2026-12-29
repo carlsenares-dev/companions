@@ -22,8 +22,8 @@
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, EVERYONE, inOrder, isMadeId, wordOf } from './made-name.js';
-import { cleanSource, MOST, same } from './made-source.js';
-import { cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
+import { cleanSource, MOST, picksOf as drawingPicks, same } from './made-source.js';
+import { LIMBS, followsOf as linksOf, namesOf, cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
 
@@ -546,13 +546,17 @@ const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
 export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
+// Version two protects a drawing's two marks and a separate animation's
+// record of a press. Version one keeps its original meaning and bytes.
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, source, withCompanion = false, wentAlong = false, enablePointer = false, fromPicture = false }) {
+export function writeDraft({ name = null, was = null, body, acts, touched = false, source, withCompanion = false, wentAlong = false, enablePointer = false, fromPicture = false }) {
   if (withCompanion) source = { ...source, withCompanion: true };
   if (wentAlong) source = { ...source, wentAlong: true };
   if (enablePointer) source = { ...source, enablePointer: true };
   if (fromPicture) source = { ...source, fromPicture: true };
-  return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
+  if (body) return JSON.stringify({ format: DRAFT, version: 2, name, ...(was && { was }), body, acts, touched, source: inOrder(source) });
+  const version = source?.plan === 'animation' && source.by === 2 ? 2 : DRAFT_VERSION;
+  return JSON.stringify({ format: DRAFT, version, name, was, source: inOrder(source) });
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
@@ -567,7 +571,9 @@ export function readDraft(text) {
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
-  if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
+  const separate = file.version === 2 && file.source?.plan === 'animation' && file.source.by === 2;
+  const marked = file.version === 2 && file.source?.plan === 'free' && isMark(file.body) && isMark(file.acts) && typeof file.touched === 'boolean';
+  if (!marked && !separate && file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
   if (!isObject(file.source)) return { problem: 'damaged' };
   // Only for the trip to Recently deleted. It isn't part of what somebody colored.
   const withCompanion = file.source.withCompanion === true;
@@ -580,10 +586,11 @@ export function readDraft(text) {
   // Only the unfinished drawing needs to remember how it began.
   const fromPicture = !kind && file.source.fromPicture === true;
   if (fromPicture) delete file.source.fromPicture;
-  const { name = null, was = null } = file, source = (its ? its.workIn : cleanSource)(file.source);
-  const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
-    && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }), ...(fromPicture && { fromPicture }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
+  const { name = null, was = marked ? file.body : null } = file, source = separate ? drawingAnimation(file.source) : (its ? its.workIn : cleanSource)(file.source);
+  const record = marked && { body: file.body, acts: file.acts, touched: file.touched };
+  const whole = hasOnly(file, ['format', 'version', 'source'], marked ? ['name', 'was', 'body', 'acts', 'touched'] : ['name', 'was']) && same(source, file.source)
+    && (name === null || (name !== '' && cleanName(name) === name)) && ((!marked && was === null) || isMark(was));
+  return whole ? { ...kind, ...record, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }), ...(fromPicture && { fromPicture }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;
@@ -602,6 +609,31 @@ function animationSource({ by, id, ...file }) {
   return got && got.play.id === id ? animationWork(got) : null;
 }
 export function animationWork({ for: whose, colors, follows, on, play }) { return { plan: 'animation', by: ANIMATION_WORK_BY, for: whose, id: play.id, colors, follows, on, play }; }
+// In a separate animation draft for a drawn companion a press describes the
+// actual letters and choices to check after the write, even after a restart.
+export function validAnimationPicture({ play, colors, names, follows, limbs }) {
+  const clean = solidsOf(colors, isPaint), checked = cleanPlay(play, clean);
+  return checked && !checked.left && same(clean, colors) && same(names, namesOf(names, ch => Object.hasOwn(clean, ch)) ?? {})
+    && same(follows, linksOf(follows, clean, { ...clean, ...Object.fromEntries(LIMBS.map(k => [k, true])) }))
+    && isObject(limbs) && Object.entries(limbs).every(([k, v]) => LIMBS.includes(k) && hasOnly(v, ['mark', 'how', 'color'])
+      && isMark(v.mark) && typeof v.how === 'string' && (v.color === null || isSolid(v.color)));
+}
+function drawingAnimation(source) {
+  const picture = ['play', 'colors', 'names', 'follows', 'limbs'];
+  const { id, start, choices, pointer, pending } = source;
+  if (!hasOnly(source, ['plan', 'by', 'for', 'id', 'start', 'choices', 'pointer', ...picture], ['pending', 'deleted'])
+      || (source.deleted !== undefined && (source.deleted !== true || start === null))
+      || !isMadeId(source.for) || !validAnimationPicture(source) || source.play.id !== id || !(start === null || isMark(start))
+      || !same(choices, drawingPicks(choices)) || typeof pointer !== 'boolean') return null;
+  if (pending !== undefined) {
+    if (!hasOnly(pending, ['press', 'input', 'result', 'slots', 'picks', 'pointer', 'enable'])
+        || !isMark(pending.input) || !isMadeId(pending.press) || !hasOnly(pending.result, picture) || !validAnimationPicture(pending.result)
+        || !Array.isArray(pending.slots) || !pending.slots.every(as => PICKED.includes(as) || SWITCHED.includes(as))
+        || !same(pending.picks, drawingPicks(pending.picks)) || !pending.slots.includes(pending.result.play.as)
+        || !(pending.pointer === null || typeof pending.pointer === 'boolean') || typeof pending.enable !== 'boolean') return null;
+  }
+  return source;
+}
 // And for a hat.
 const HAT_WORK_BY = 1;
 function hatSource({ by, for: whose, id, hat: json, over, start, mirror }) {

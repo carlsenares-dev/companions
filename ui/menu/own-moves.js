@@ -64,12 +64,12 @@ export function createOwnMoves(ctx) {
     open(v, { others, onChange, onDone, ...on }) {
       let told = null;
       return ctx.open(v.el, { ...v.opensWith, check: ctx.check, atHand: others, ...on, onChange(out, ...more) { told = out; return onChange(out, ...more); },
-        onDone: ({ name, ...out }) => onDone({ out: told && told.play === out.play ? told : out, name }) });
+        onDone: ({ name, ...out }, isCurrent) => onDone({ out: told && told.play === out.play ? told : out, name }, isCurrent) });
     },
-    keep: (v, ...step) => animations.keep(v.for, v.id, ...step),
+    keep: (v, ...step) => animations.keep(v.for, v.visit ?? v.id, ...step),
     use(v, { out, name }) {
       const before = out.play?.as === 'pointer' && selection(v.for, 'pointer');
-      const saving = animations.use(v.for, v.id, { ...out, name });
+      const saving = animations.use(v.for, v.visit ?? v.id, { ...out, name });
       v.pointer = !!before;
       if (before) ctx.did?.(saving.then(answer => {
         if (!answer.refused) return picked(v.for, 'pointer', name || nameOf(v), before, answer.id);
@@ -95,7 +95,7 @@ export function createOwnMoves(ctx) {
     lost(v, { why, refused }) {
       if (refused?.code === 'gone') return t('moves.own.lost', { name: itsName(v.for), animation: nameOf(v) });
       if (refused) return `${nameOf(v)}: ${refused.text}`;
-      return why && why !== 'none' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
+      return why && why !== 'none' && why !== 'opening' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
     },
   });
 
@@ -108,7 +108,7 @@ export function createOwnMoves(ctx) {
     if (opening === now) opening = null;
     if (!found) return;
     const { editor, id } = found, its = { for: one.for, id }, whose = itsName(one.for);   // (from here on it's known, also when the companion goes)
-    mine.begin({ ...its, as: one.as, from: key, opensWith: editor, answer: null, label: one.id ? t('made.coloring', { name: nameOf({ ...its, name: editor.name }) }) : t('editor.play.title', { name: whose }) });
+    mine.begin({ ...its, visit: found.visit, as: one.as, from: key, opensWith: editor, answer: null, label: one.id ? t('made.coloring', { name: nameOf({ ...its, name: editor.name }) }) : t('editor.play.title', { name: whose }) });
   }
   const change = (one, key) => open(one, key, { animation: one.id });
 
@@ -313,9 +313,9 @@ export function createOwnMoves(ctx) {
     });
   }
 
-  const off = animations.on((whose, answer) => {
+  const off = animations.on((whose, answer, visit) => {
     if (!answer && (visits.isOpen || !all[whose])) return;     // (nothing behind an editor needs drawing, and not every id is a companion's)
-    if (!mine.heard({ ...answer, for: whose })) redraw();
+    if (!mine.heard({ ...answer, visit, for: whose })) redraw();
   });
   // Another page is open now, or something else was chosen: what was said is over. (Unfinished changes that aren't back still aren't.)
   function left() {

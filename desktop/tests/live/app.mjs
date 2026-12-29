@@ -28,13 +28,7 @@ export function programOf(app) {
   return path.join(bundle, 'Contents/MacOS', value('CFBundleExecutable'));
 }
 
-function jsonFilesIn(folder) {
-  if (!fs.existsSync(folder)) return [];
-  return fs.readdirSync(folder).filter(name => name.endsWith('.json')).flatMap(name => {
-    try { return [{ id: name.slice(0, -'.json'.length), text: fs.readFileSync(path.join(folder, name), 'utf8') }]; }
-    catch (e) { if (e.code !== 'ENOENT') throw e; return []; }   // (the app can delete it after the directory was read)
-  });
-}
+const draftsIn = folder => (fs.existsSync(folder) ? fs.readdirSync(folder).filter(name => name.endsWith('.json')).map(name => ({ id: name.slice(0, -'.json'.length), text: fs.readFileSync(path.join(folder, name), 'utf8') })) : []);
 function block(folder, pid, on) {
   if (on) fs.mkdirSync(folder, { recursive: true });
   for (let n = 1; n <= 100; n++) {
@@ -72,11 +66,10 @@ export function startApp({ program, folder, settings = null, made = [], env = {}
     settings: () => JSON.parse(fs.readFileSync(path.join(config, 'settings.json'), 'utf8')).values,
     // The companions somebody made whose files are there (cast.mjs).
     made: () => madeIn(path.join(config, 'made')),
-    keptFiles: () => jsonFilesIn(path.join(config, 'made')),
     // The file of one of them, to the byte (places.mjs). Null when it has none.
     text: id => bytesOf(path.join(config, 'made', `${id}.json`)),
-    // What is colored but not used yet: its draft files.
-    drafts: () => jsonFilesIn(path.join(config, 'made', 'drafts')),
+    // What is colored but not used yet, companions and skins: their files.
+    drafts: () => draftsIn(path.join(config, 'made', 'drafts')),
     // Until it's taken back the app can save no companion, or nothing that is colored but not used yet: something is where
     // it writes their files first (temporary_files in src-tauri/src/settings.rs).
     refuseCompanions: on => block(path.join(config, 'made'), child.pid, on),

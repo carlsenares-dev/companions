@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
-import { gripOn } from '../maker/editor/canvas.js';
+import { gripOn, wayRound } from '../maker/editor/canvas.js';
+import { added } from '../maker/editor/marks.js';
 import * as S from '../maker/editor/selection.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
@@ -52,6 +53,46 @@ test('the eraser empties, and what isn\'t used any more isn\'t among the colors'
   assert.deepEqual(T.colorsIn(two).map(([, color]) => color), [RED, BLUE]);
   assert.deepEqual(T.colorsIn(one).map(([, color]) => color), [RED]);
   assert.deepEqual(drawn(one), ['####', '....', '....', '....']);
+});
+
+test('a missing suggestion stays locked and a side with nothing left starts empty', () => {
+  const blank = empty(8, 8), work = createWork({ source: blank });
+  work.look('side'); work.press([2, 2]);
+  assert.equal(work.canEdit(), false);
+  assert.equal(work.now().source, blank);
+  const front = drawing(['........', '........', '..BBBB..', '..BBBB..', '..BBBB..', '..BBBB..', '........', '........'], { mouth: [2, 2, 5, 5], side: { from: 'plain' } });
+  assert.ok(build(front).notes.includes('side-gone'));
+  const plain = createWork({ source: front });
+  plain.look('side');
+  assert.ok(plain.suggestion().art.every(row => /^\.+$/.test(row)));
+  plain.tool('eraser'); plain.press([0, 0]); assert.equal(plain.now().source, front);
+  plain.tool('pencil'); plain.choose(RED); plain.press([0, 0]);
+  assert.equal(plain.now().source.side.from, 'drawn');
+  assert.equal(plain.now().source.side.art.join('').replaceAll('.', '').length, 1);
+  plain.undo(); assert.equal(plain.now().source, front);
+});
+
+test('the suggested side shows the same ready eyes and arms before and after the first stroke', () => {
+  const body = drawing(['..........', ...Array(8).fill('.BBBBBBBB.'), '..........']);
+  const source = added(added(body, 'front', 'eyes', 'round'), 'front', 'arms', 'block');
+  const work = createWork({ source });
+  work.look('side');
+  const squares = () => {
+    const { art, colors, ready } = work.picture(), pixels = (art ?? work.suggestion().art).map(row => [...row].map(ch => colors[ch] ?? null));
+    for (const [c, r, color] of ready) if (pixels[r]?.[c] !== undefined) pixels[r][c] = color;
+    return pixels;
+  };
+  const before = squares();
+  work.side('drawn');
+  const ready = work.picture().ready;
+  assert.equal(work.now().source.side.eyes.how, 'added');
+  assert.equal(work.now().source.side.arms.how, 'added');
+  assert.ok(ready.length > 0);
+  assert.deepEqual(squares(), before);
+  work.undo();
+  work.choose(RED); work.press([0, 0]);
+  before[0][0] = RED;
+  assert.deepEqual(squares(), before);
 });
 
 // ---------- mirroring ----------
@@ -315,4 +356,11 @@ test('it says that its eyes blink only when something does', () => {
   assert.deepEqual(said('front', { eyes: marked([1, 1, 1, 3], [3, 4, 3, 5]) }), ['note.eyes-still', true], 'one of them does');
   const aside = (front, side) => ['front', 'side'].map(view => said(view, { eyes: front, side: { art: body, eyes: side } })[0]);
   assert.deepEqual([aside(on, beside), aside(beside, on), aside(beside, beside)], [['note.eyes-still', 'note.eyes-bare'], ['note.eyes-bare', 'note.eyes-still'], ['note.eyes-bare', 'note.eyes-bare']]);
+});
+
+test('the outline of a picture has every edge between something and nothing once, straight ones in one piece', () => {
+  assert.equal(wayRound(['..', '..']), '');
+  assert.equal(wayRound(['AB', 'BA']), 'M0 0h2M0 2h2M0 0v2M2 0v2', 'also at the edge of the paper, and whatever the colors are');
+  assert.equal(wayRound(['....', '.AA.', '.A..', '....']), 'M1 1h2M2 2h1M1 3h1M1 1v2M2 2v1M3 1v1');
+  assert.equal(wayRound(['AAA', 'A.A', 'AAA']), 'M0 0h3M1 1h1M1 2h1M0 3h3M0 0v3M1 1v1M2 1v1M3 0v3', 'a hole has one, too');
 });

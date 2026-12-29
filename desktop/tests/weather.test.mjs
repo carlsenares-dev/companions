@@ -138,19 +138,13 @@ test('while windows move, the frames come at the fast rate if snow can be seen, 
   for (const [heaps, more] of [[0, false], [1, true]]) {
     await plan(win, `plan.counts = () => ({ heaps: ${heaps} });`);
     const before = await quick();
-    // (With snow to be seen it moves until enough of them came: a busy computer draws only a few in the same time.)
-    let at = 300 + 200 * heaps, came = 0;
-    const moves = async times => { for (let i = 0; i < times; i++) { at = at >= 780 ? at - 400 : at + 10; win.send({ type: 'world', world: world(at) }); await sleep(16); } };
-    for (const end = Date.now() + 5000; ;) {
-      await moves(12);
-      await sleep(250);
-      came = await quick() - before;
-      if (!more || came >= 5 || Date.now() > end) break;
-    }
+    for (let i = 1; i <= 12; i++) { win.send({ type: 'world', world: world(300 + 10 * i + 200 * heaps) }); await sleep(16); }
+    await sleep(250);
+    const came = await quick() - before;
     assert.ok(more ? came >= 5 : came === 0, `${came} at the fast rate with ${heaps} to be seen`);
     // One that is told again as it is, with a line of text in it say, is no move.
     const then = await quick();
-    win.send({ type: 'world', world: world(at) });
+    win.send({ type: 'world', world: world(300 + 120 + 200 * heaps) });
     await sleep(200);
     assert.equal(await quick() - then, 0);
   }
