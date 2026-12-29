@@ -8,7 +8,6 @@
 // Not an ability itself: playersave.js (dropped) and playerbridge.js (off its own bridge) fall like
 // this. It works for any companion with block arms.
 
-import { bystander } from '../records.js';
 import { clockNow, later } from '../clock.js';
 import { env, animate, tick, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
@@ -56,7 +55,7 @@ const NEAR = [9, 46], STAYS = 1700, CHEERS = 620;
 export async function duckOff(g, duck) {
   if (!duck) return;
   const me = g.me, s = me.s, apart = o => Math.abs(o.x - me.x) / s;
-  const friend = cast.filter(o => free(me, o) && bystander(o, 'pose') && Math.abs(o.y - me.y) < 3 * s && apart(o) > NEAR[0] && apart(o) < NEAR[1]).sort((a, b) => apart(a) - apart(b))[0];
+  const friend = cast.filter(o => free(me, o) && Math.abs(o.y - me.y) < 3 * s && apart(o) > NEAR[0] && apart(o) < NEAR[1]).sort((a, b) => apart(a) - apart(b))[0];
   const side = friend ? Math.sign(friend.x - me.x) : duck.face, q = duck.at(), x = q.x, y = q.y;
   duck.at = () => q; duck.face = side;
   me.pose.eyes = side > 0 ? 'right' : 'left';
@@ -64,7 +63,7 @@ export async function duckOff(g, duck) {
     if (friend) {
       const head = onHead(friend), here = recipient(friend);
       await animate(430, g, t => { const to = head(); q.x = lerp(x, to.x, t); q.y = lerp(y, to.y, t); duck.hop = 4 * 11 * t * (1 - t); duck.rot = side * t * Math.PI * 2; });
-      if (!here() || !free(me, friend) || !bystander(friend, 'pose')) return;
+      if (!here() || !free(me, friend)) return;
       Object.assign(duck, { owner: null, me: friend, at: head, hop: 0, rot: 0, on: friend, until: clockNow() + STAYS });
       delight(friend, -side);
       await animate(CHEERS + 250, g, () => {});
@@ -80,12 +79,12 @@ export async function duckOff(g, duck) {
 // It ducks under it, looks at whoever brought it, and cheers; if it starts something of its own
 // meanwhile, that comes first.
 function delight(o, side) {
-  const p = o.pose, here = recipient(o), still = () => here() && !o.moving && !o.held, allowed = () => still() && bystander(o, 'pose');
+  const p = o.pose, here = recipient(o), still = () => here() && !o.moving && !o.held;
   let raised = false;
   pulse(o, 'squash');
   const restore = glance(o, side > 0 ? 'right' : 'left');
-  later(() => { if (allowed() && p.armL === 'side' && p.armR === 'side') { raised = true; Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
-  later(() => { if (allowed()) pulse(o, 'stretch'); }, 430);
+  later(() => { if (still() && p.armL === 'side' && p.armR === 'side') { raised = true; Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
+  later(() => { if (still()) pulse(o, 'stretch'); }, 430);
   later(() => {
     restore();
     if (raised && still()) for (const arm of ['armL', 'armR']) if (p[arm] === 'up') p[arm] = 'side';

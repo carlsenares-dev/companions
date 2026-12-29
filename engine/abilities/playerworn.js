@@ -211,6 +211,6 @@ export function comesOff(me, set, id, { vx = rand(-26, 26), vy = -rand(30, 58), 
     if (gone >= 1) { fx.puff(q.x, q.y, s); props.delete(q); return; }
     drawPiece(hold, set, piece, q.x, q.y, { rot: q.rot, alpha: gone > 0 ? 1 - gone : 1, side, show, colors });
   };
-  props.add(q, me);
+  props.add(q);
   return q;
 }

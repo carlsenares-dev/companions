@@ -278,6 +278,7 @@ function install() {
       // (Presses on the companions' own targets and the snow's, not on all of the overlay: the settings are in it, too, and what is pressed there is
       // theirs, also where a companion stands on the page behind them.)
       input: createBrowserInput({ target: overlay.targets }),
+      // Forward mode for startup tests.
       options: { ...chosen, mode: options.mode, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
@@ -407,7 +408,6 @@ function install() {
     undo.push(
       shows(() => { if (overlay.portrait) overlay.portrait.width = overlay.portrait.width; paintOpener(); }),   // (set up anew: lost.js)
       runtime.on('click', detail => emit('click', detail)),
-      runtime.on('mode', mode => emit('mode', mode)),
       runtime.on('change', change => {
         if (cast.length && holds.has('empty')) pauseFor('empty', false);
         // The runtime keeps the levels and who's on screen; the size is kept here.
@@ -571,7 +571,6 @@ function install() {
   const api = {
     version: VERSION,
     start: options => start(options), destroy,
-    setMode: (mode, how) => need().runtime.commands.setMode(mode, how),
     // The page's own pause (a video playing, say): everything holds still until resume().
     pause() { current?.pauseFor('page', true); },
     resume() { current?.pauseFor('page', false); },

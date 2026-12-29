@@ -125,12 +125,12 @@ test('the script knows every companion by name and group, in the order of the li
   // The script and the mode part use the same screen and cast.
   for (const file of ['engine/modes.js', 'web/records-later.js', 'web/modes-later.js'])
     assert.ok(sources.some(name => name.endsWith(file)), file);
-  const modeCode = names => names.filter(name => /\/(?:engine\/(?:mode-rules|mode-trips|records)|runtime\/mode-(?:events|change|director))\.js$/.test(name));
+  const modeCode = names => names.filter(name => /\/engine\/(mode-rules|mode-trips|records)\.js$/.test(name));
   assert.deepEqual(modeCode(sources), []);
   for (const file of [...there].filter(file => file.endsWith('.js.map'))) {
     const part = JSON.parse(await readFile(path.join(folder, 'companions', file), 'utf8'));
     assert.deepEqual(modeCode(part.sources).map(name => path.basename(name)).sort(),
-      file === FILES.modes + '.map' ? ['mode-change.js', 'mode-director.js', 'mode-events.js', 'mode-rules.js', 'mode-trips.js', 'records.js'] : [], file);
+      file === FILES.modes + '.map' ? ['mode-rules.js', 'mode-trips.js', 'records.js'] : [], file);
   }
   assert.match(text, /"engine\/modes.js":\{[^}]*screenMode:/);
   // What the player skins fight with is one file, loaded with their first duel.

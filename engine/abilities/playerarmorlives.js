@@ -121,7 +121,7 @@ function roars(me, ms = 900) {
     }
     ctx.globalAlpha = a;
   } };
-  props.add(q, me);
+  props.add(q);
   lionOf(me).roar = clockNow() + ms;
   startle(me, 110);
   return q;
@@ -274,7 +274,7 @@ function flowerAt(me, dx, stays) {
     if (open) px.push([0, -n - 3, color], [-1, -n - 2, color], [1, -n - 2, color], [0, -n - 1, color], [0, -n - 2, '#FFE27A']); else if (up > 0.6) px.push([0, -n - 1, color]);
     blit(px, Math.round(q.x - s / 2), Math.round(q.y), s, now, null);
   } };
-  props.add(q, me);
+  props.add(q);
 }
 
 // All along: a flower where it has stood for a good while.

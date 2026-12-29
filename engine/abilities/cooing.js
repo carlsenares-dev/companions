@@ -8,11 +8,16 @@
 // squash). courting is the meeting with both run tokens (hers first).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, rand, chance, isCurrent, easeInOut } from '../core.js';
+import { may, wait, animate, rand, chance, isCurrent, easeInOut, clamp } from '../core.js';
 import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
+import { blendHex } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
+import { NOTES } from '../props.js';
+import { blit } from '../pixels.js';
+import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, beside, besideBy, sameSurface } from './company.js';
@@ -132,10 +137,48 @@ async function toYou(g) {
   await wait(500, g);
 }
 
+// Two little bows, a coo, and a light passing down her neck.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { nod } = p, { target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'side', 'side');
+  let glow = 0;
+  const neck = { g: 0, G: 0.15, p: 0.3, P: 0.45 };
+  const sheen = { make(under) {
+    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+      const color = under.color(tag, c, r, now, ink), delay = neck[tag.slice(1)];
+      if (tag[0] !== '@' || delay === undefined) return color;
+      const t = clamp((glow - delay) / 0.55, 0, 1);
+      return blendHex(color, under.color('@' + RAINBOW[2], c, r, now), 0.45 * Math.sin(Math.PI * t) ** 2) + color.slice(7);
+    } });
+  } };
+  const color = me.look.color('@p', 0, 0, clockNow()), art = NOTES[0].map(([c, r]) => [c, r, color]);
+  const note = { kind: 'sprite', owner: me, alpha: 0, drawFront(now) {
+    if (!me.bbox || note.alpha <= 0) return;
+    blit(art, me.x + (me.face > 0 ? 4 : -9) * me.s, me.y - (me.shapes.side.bh + me.shapes.side.leg + 7) * me.s, me.s, now, null);
+  } };
+  try {
+    await wait(650, g);
+    layOver(me, sheen);
+    props.add(note);
+    await animate(5400, g, t => {
+      glow = t;
+      p.nod = 0.48 * Math.sin(2 * Math.PI * t) ** 2;
+      note.alpha = Math.sin(Math.PI * clamp((t - 0.13) / 0.34, 0, 1)) ** 2;
+    });
+  } finally {
+    props.delete(note);
+    takeOff(me, sheen);
+    p.nod = nod;
+    me.target = target;
+  }
+}
+
 export default {
   label: 'Pigeon dance',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

@@ -5,7 +5,7 @@
 // Oh well. It dances to it. And opens one more tab.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, isCurrent, easeOut } from '../core.js';
+import { may, env, wait, animate, clamp, isCurrent, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -47,10 +47,43 @@ function tabRow(me) {
   return row;
 }
 
+// A music tab opens, bobs with it for a while, and closes.
+async function quiet(g) {
+  const me = g.me, p = me.pose, eyes = p.eyes, bob = me.bob;
+  if (!me.anchor) return;
+  const tab = { kind: 'tabRow', owner: me, k: 0, bob: 0, drawFront() {
+    const b = me.bbox;
+    if (!b || !tab.k) return;
+    const s = me.s, ctx = env.ctx, w = WIDE * 0.55 * s, u = 0.55 * s;
+    const x = (b.l + b.r) / 2, y = Math.max(TAB * u, b.t - s - tab.bob * s);
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(tab.k, 1);
+    ctx.globalAlpha *= tab.k;
+    drawTab(ctx, { x: -w / 2, y: 0, w, u, icon: MUSIC, open: true, cross: false });
+    ctx.restore();
+  } };
+  props.add(tab);
+  try {
+    p.eyes = 'up';
+    await animate(1250, g, t => { tab.k = easeInOut(t); });
+    p.eyes = 'closed';
+    await animate(4500, g, t => {
+      tab.bob = 0.55 * Math.sin(3 * Math.PI * t) ** 2;
+      me.bob = bob - 0.45 * me.s * Math.sin(3 * Math.PI * t) ** 2;
+    });
+    p.eyes = 'up';
+    await animate(1200, g, t => { tab.k = 1 - easeInOut(t); });
+  } finally {
+    props.delete(tab);
+    me.bob = bob; p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Too many tabs',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     setShape(me, 'normal', 'front');

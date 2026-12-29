@@ -70,7 +70,7 @@ function dropped(me, { x, y }, angle, colors, { vx, vy, spin, spills }) {
     if (gone >= 1) { fx.star(cup.x, cup.y, 280); props.delete(cup); return; }
     drawCup(look, cup.x, cup.y, cup.rot, s * (gone > 0 ? 1 - gone : 1), colors, { full: spills && !cup.lies ? 0.8 : 0 });
   }, last: born };
-  props.add(cup, me);
+  props.add(cup);
 }
 
 // ---------- the sip ----------
@@ -110,7 +110,7 @@ export function drink({ D, me, f, foe, o, tell, late }, kind) {
       // (Cut short: down it falls, and all that was in it is on the ground. Not where somebody has put it since, nor when it is off the screen.)
       const hand = handPoint(me, 'R'), angle = pointing(me, held.tilt);
       props.delete(held);
-      if (!D.cancelled && me.alpha >= 0.5 && !putSince(g)) dropped(me, hand, angle, colors, drunk ? { vx: -dir * 26, vy: -62, spin: -dir * 11 } : { vx: dir * 6, vy: -14, spin: dir * 7, spills: true });
+      if (me.alpha >= 0.5 && !putSince(g)) dropped(me, hand, angle, colors, drunk ? { vx: -dir * 26, vy: -62, spin: -dir * 11 } : { vx: dir * 6, vy: -14, spin: dir * 7, spills: true });
       me.rot = 0;
       if (!drunk) { state = 'over'; tell.spilt = true; }
     }
