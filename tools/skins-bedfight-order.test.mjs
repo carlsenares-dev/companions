@@ -216,7 +216,17 @@ test('coming up out of its cover right where the other one stands: that one is p
     beats(D, right);
     await world.until(() => right.state === 'out' && right.me.alpha === 1 && right.me.sink > 0.5, 5000);
     D.ground.puts(left.me, right.me.x + dx * right.s); Object.assign(left.b, { vx: 0, vy: 0, air: false, stun: 0 });
+    // See the impulse itself, before the duel separates the two bodies.
+    // Ordinary separation alone can give the same distance a moment later.
+    let pushed = false;
+    const b = left.b;
+    let speed = b.vx;
+    Object.defineProperty(b, 'vx', { configurable: true, get: () => speed, set(v) {
+      if (right.me.sink && Math.abs(v) === 66) pushed = true;
+      speed = v;
+    } });
     await world.play(260);
+    assert.ok(pushed, 'the rising body gives a push');
     assert.ok(Math.abs(left.me.x - right.me.x) > 6.5 * right.s, `${dx}: ${Math.abs(left.me.x - right.me.x) / right.s} apart`);
   });
 });
@@ -255,7 +265,7 @@ test('whoever has just lost its bed goes for the other one at once, up on its co
 
 test('straight for the bed: past the other one, before anybody has been beaten', async () => {
   let past = 0;
-  for (let k = 0; k < 4; k++) await fight(`rush ${k}`, { rush: 1, has: [0, 0, 0] }, async run => {
+  for (let k = 0; k < 4; k++) await fight(`rush ${k}`, { rush: 1, brings: [] }, async run => {
     const { world, D } = run;
     await world.until(() => all(D, 'rush').length || D.result, 12000);
     const [{ t, who }] = all(D, 'rush');

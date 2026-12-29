@@ -14,7 +14,7 @@ for (const design of [gardener, knight]) designs[design.id] = design;
 await loadAbilities(designs);
 DRAWN.beds = true;
 
-const KINDS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning'], ours = () => [...props].filter(p => KINDS.includes(p.kind)).map(p => p.kind);
+const KINDS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning', 'print', 'spilt', 'line', 'needle', 'foothold'], ours = () => [...props].filter(p => KINDS.includes(p.kind)).map(p => p.kind);
 const SCREEN = { size: 4, width: 1600, height: 900, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1300, y: 500 }, { id: 'other', kind: 'edge', x1: 80, x2: 280, y: 650 }] };
 const told = (D, what) => D.beds.told.some(q => q.what === what);
 // Blows of the other one for all it has left.
@@ -36,6 +36,20 @@ const STAGES = {
   'a cord burns': { beaten: true, brings: 'dynamite', when: ({ D }) => D.beds.live()?.down },
   'a fire ball on its way': { beaten: true, brings: 'fireball', when: ({ D }) => D.beds.live()?.kind === 'fireball' },
   'in a great leap': { beaten: true, brings: 'jump', when: ({ D, left }) => left.b.flung && D.ground.feet(left.me) > 20 * left.s },
+  'the bottle in hand': { brings: 'speed', prepare: ({ D }) => beats(D, D.beds.sides.find(q => q.has.food).foe), when: ({ D }) => D.beds.live()?.kind === 'speed' },
+  'running with a trail': { brings: 'speed', prepare: ({ D }) => beats(D, D.beds.sides.find(q => q.has.food).foe), when: ({ D }) => D.beds.sides.some(q => q.trail) },
+  'jumping onto the cover': { brings: 'leap', when: ({ D }) => D.beds.live()?.by.b.flung },
+  'only footprints': { brings: 'unseen', when: ({ D }) => D.beds.sides.some(q => q.me.veil) },
+  'a bite': { brings: 'fruit', prepare: ({ D }) => { D.beds.sides.find(q => q.has.food).f.hp = 1; }, when: it => {
+    if (it.D.beds.live()?.kind !== 'fruit') return false;
+    it.bite ??= it.world.now;
+    return it.world.now - it.bite > 540;
+  } },
+  'an arrow in flight': { brings: 'bow', when: ({ D }) => D.beds.live()?.flying },
+  'a taut line': { brings: 'rod', when: ({ D }) => D.beds.live()?.caught },
+  'past the lip': { brings: 'fall', window: true, when: ({ D }) => D.beds.live()?.out && D.beds.live().on.b.off },
+  'standing below': { brings: 'save', window: true, when: ({ D }) => told(D, 'caught edge') },
+  'climbing back': { brings: 'save', window: true, when: ({ D }) => D.beds.live()?.blocks?.length === 3 },
   // (Neither runs out of hits or of balls before one of them is hit.)
   'in flames': { fighting: true, brings: 'fireball', most: 50000, when: ({ left, right }) => [left, right].some(q => { q.has.fireball ||= 1; if (q.state === 'up') q.f.hp = 3; return q.fire && q.b.on; }) },
   'won, on its bed': { lost: true, when: ({ D, left }) => D.result?.winner === left.me && left.me.jump > 7 * left.s },
@@ -78,8 +92,9 @@ const WAYS = {
 
 for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage nothing is left of it, and both are in one piece`, async () => {
   for (const [k, [stage, at]] of Object.entries(STAGES).entries()) {
-    const where = `${way}, ${stage}`, on = how.window || k % 2 ? 'window' : 'floor', world = await live([gardener.id, knight.id, ...(how.with ?? [])], { ...SCREEN, seed: where, options: { gatherings: 'never' } }), usual = RULES.last, rules = structuredClone(RULES);
+    const where = `${way}, ${stage}`, on = how.window || at.window || k % 2 ? 'window' : 'floor', world = await live([gardener.id, knight.id, ...(how.with ?? [])], { ...SCREEN, seed: where, options: { gatherings: 'never' } }), usual = RULES.last, rules = structuredClone(RULES);
     try {
+      RULES.brings = [];
       if (at.brings) Object.assign(RULES, { brings: [at.brings], kinds: ['stone', 'wool'], answers: [0, 0, 0] });
       const pair = [gardener.id, knight.id].map(world.me);
       world.place(gardener.id, on, 550); world.place(knight.id, on, 1050); how.with?.forEach(id => world.place(id, 'other', 180));
@@ -88,10 +103,11 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
       let D = null;
       await world.until(() => (D ??= duelOn()) && D.beds?.sides, 9000);
       const [left, right] = D.beds.sides, it = { world, D, left, right, k };
-      if (at.fighting || at.beaten || at.lost || at.time) {
+      if (at.fighting || at.beaten || at.lost || at.time || at.brings) {
         await world.until(() => D.endAt < Infinity, 15000);
         if (at.fighting) await world.play(900);
-        if (at.fighting !== true) await world.until(() => [left, right].every(q => q.state === 'up' && q.me.anchor && !q.b.air), 9000);
+        if (at.beaten || at.lost || at.time) await world.until(() => [left, right].every(q => q.state === 'up' && q.me.anchor && !q.b.air), 9000);
+        at.prepare?.(it);
         if (at.open) opened(D, right);
         if (at.lost) right.cover.breaks(world.now);
         if (at.beaten && at.brings) left.has[at.brings === 'dynamite' ? 'dynamite' : 'fireball'] ||= 1;
@@ -103,7 +119,7 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
       // (Somebody who isn't to be seen just now can't be picked up: then the other one.)
       const who = how.held && (pair[k % 2].alpha < 0.5 || !pair[k % 2].bbox) ? pair[1 - k % 2] : pair[k % 2];
       await how.does({ ...it, who, other: pair.find(me => me !== who) });
-      if (how.goes) await world.until(() => !duelOn(), 70000).catch(e => { throw new Error(`${where}: ${e.message} ${JSON.stringify([left, right].map(q => [q.state, q.f.doing, q.me.x, q.b]))}`); });
+      if (how.goes) await world.until(() => !duelOn(), 70000).catch(e => { throw new Error(`${where}: ${e.message} ${JSON.stringify([left, right].map(q => [q.state, q.f.doing, q.me.x, q.b.air, q.b.off]))}`); });
       await world.play(6000);
       await world.until(() => pair.every(me => me.idle || (how.gone && me === who)), 30000);
       await world.play(2500);
@@ -111,6 +127,7 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
       assert.deepEqual(ours(), [], where);
       for (const me of pair) {
         if (how.gone && me === who) continue;
+        assert.ok(!me.veil, where);
         assert.deepEqual({ alpha: me.alpha, rot: Math.round(1000 * me.rot), tint: me.tint ?? null, jump: Math.round(me.jump), sink: me.sink, stands: !!me.anchor }, { alpha: 1, rot: 0, tint: null, jump: 0, sink: 0, stands: true }, `${where}: ${me.design.id}`);
         assert.ok(me.x > 0 && me.x < world.screen.width, `${where}: ${me.design.id} at ${me.x}`);
       }
@@ -120,21 +137,26 @@ for (const [way, how] of Object.entries(WAYS)) test(`${way}: at every stage noth
 });
 
 test('the whole page gone in the middle of it: no errors, and the next one begins as ever', async () => {
-  for (const [stage, at] of Object.entries(STAGES).filter(([, at]) => at.beaten)) {
+  for (const [stage, at] of Object.entries(STAGES).filter(([, at]) => at.beaten || at.brings && !at.fighting)) {
     const world = await live([gardener.id, knight.id], { ...SCREEN, seed: `gone:${stage}`, options: { gatherings: 'never' } }), rules = structuredClone(RULES);
     try {
+      RULES.brings = [];
       if (at.brings) Object.assign(RULES, { brings: [at.brings], kinds: ['stone', 'wool'], answers: [0, 0, 0] });
-      world.place(gardener.id, 'floor', 550); world.place(knight.id, 'floor', 1050);
+      const on = at.window ? 'window' : 'floor';
+      world.place(gardener.id, on, 550); world.place(knight.id, on, 1050);
       await world.play(200);
       world.runtime.commands.startDuel(world.me(gardener.id), world.me(knight.id));
       let D = null;
       await world.until(() => (D ??= duelOn()) && D.endAt < Infinity, 20000);
       const [left, right] = D.beds.sides;
-      await world.until(() => right.me.anchor && !right.b.air, 9000);
-      if (at.open) opened(D, right);
-      if (at.brings) left.has[at.brings === 'dynamite' ? 'dynamite' : 'fireball'] ||= 1;
-      beats(D, right);
       const it = { world, D, left, right };
+      at.prepare?.(it);
+      if (at.beaten) {
+        await world.until(() => right.me.anchor && !right.b.air, 9000);
+        if (at.open) opened(D, right);
+        if (at.brings) left.has[at.brings === 'dynamite' ? 'dynamite' : 'fireball'] ||= 1;
+        beats(D, right);
+      }
       await world.until(() => { if (at.again && right.state === 'up' && right.me.alpha === 1 && !told(D, 'broken')) beats(D, right); return at.when(it); }, 15000);
     } finally { Object.assign(RULES, rules); await world.close(); }
     assert.deepEqual(world.errors.map(String), [], stage);

@@ -12,13 +12,17 @@ import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { makeDynamite } from './playerbeddynamite.js';
+import { makeShots } from './playerbedshots.js';
+import { makeEdge } from './playerbededge.js';
+import { makeDrinks } from './playerbeddrink.js';
 import { makeFire } from './playerbedfire.js';
 import { FIRE, drawBlast } from './playerbaseparts.js';
 import { FALLS } from './playerbedfeet.js';
 import { BLOCK } from './playercover.js';
 import { pound, press } from './playersewing.js';
 
-const PARTS = [makeDynamite, makeFire];
+const FOOD = ['speed', 'leap', 'unseen', 'fruit'];
+const PARTS = [makeDynamite, makeFire, makeDrinks, makeShots, makeEdge];
 const SMOKE = ['#6E6470', '#A79FA8', '#D8D2D6'], BURSTS = 480;     // ms that something bursts
 
 export function makeKit(F) {
@@ -37,6 +41,21 @@ export function makeKit(F) {
     if ((asks || more < 0.5) && can.length > 1) first.foe.has.dynamite = 1; else if (first && more > 0.6) first.has.dynamite = 2;
   }
   if (some.fireball) for (let k = 0, i = Math.floor(drawn(35) * 2), n = asks ? 2 * (asked('fireball') + asked('jump')) : 1 + Math.floor(3 * drawn(34)); k < n; k++) pair[(i + k) % 2].has.fireball++;
+
+  // One pocket each for something to eat or drink. Deal from opposite ends of
+  // the same draw so a pair with both explosives gets at least one other thing.
+  const roll = drawn(37), short = !some.fireball || !some.dynamite;
+  const eats = RULES.supplies > 0 && (short || roll < RULES.supplies), shoots = RULES.shots > 0 && (short || roll >= 1 - RULES.shots);
+  const first = drawn(38) < 0.5 ? pair[0] : pair[1], i = Math.floor(drawn(39) * FOOD.length);
+  const food = asks ? FOOD.filter(asked) : eats ? [FOOD[i]] : [];
+  if (!asks && eats && (drawn(28) < 0.22 || !some.fireball && !some.dynamite)) food.push(FOOD[(i + 1 + Math.floor(3 * drawn(29))) % FOOD.length]);
+  const shots = asks ? ['bow', 'rod'].filter(asked) : shoots ? [drawn(26) < 0.5 ? 'bow' : 'rod'] : [];
+  for (const [j, q] of [first, first.foe].entries()) {
+    q.has.food = food[j] ?? null;
+    q.has.bow = shots[1 - j] === 'bow' ? 2 + Number(drawn(27) < 0.5) : 0;
+    q.has.rod = Number(shots[1 - j] === 'rod');
+    if (q.has.bow === 3 && !asks) { q.reserve = true; q.has.bow--; }
+  }
 
   const wanted = q => q.has.dynamite > 0 && (due('dynamite') || due('blastjump')) || q.has.fireball > 0 && due('jump');
   const kit = {
@@ -100,7 +119,10 @@ export function makeKit(F) {
       tell('hurt', q, { how, n, left: f.hp });
       if (how !== 'burnt') F.thrownOut(q);
       Object.assign(q, { row: 0, hitAt: now, next: Math.max(q.next, now + rand(300, 900)) });
-      if (q.state !== 'down') feet.thrown(q, vx, vy, still, turns);
+      if (q.state !== 'down') {
+        feet.thrown(q, vx, vy, still, turns);
+        if (how === 'blast' || how === 'ball') kit.spills(q);
+      }
       return true;
     },
 
@@ -114,7 +136,7 @@ export function makeKit(F) {
     // Whether it is up on the other one's cover.
     isOn: ({ me, foe }) => ground.feet(me) > 0.9 * BLOCK * foe.s && Math.abs(me.x - F.bedAt(foe)) < F.half * foe.s,
     // On its way there, and down on its feet (down: what comes with that), low, and up again. True: it is there.
-    async rides(g, q, down = () => {}) {
+    async rides(g, q, down = () => {}, colors = null) {
       const { me, b } = q, way = Math.sign(b.vx) || 1, s = me.s, o = q.foe.me;
       const { goal } = kit, fast = 1.5 * Math.abs(b.vx), G = FALLS * env.S;
       let puffs = 0;
@@ -130,7 +152,7 @@ export function makeKit(F) {
           me.pose.eyes = up ? 'wide' : 'down'; me.pose.armL = 'up';
           feet.aims(q, up ? 2.6 : 1.7, up ? 0.2 : 1.1);
           b.lean = way * (up ? -0.2 : 0.14);
-          if (b.vy > -40 && clockNow() > puffs) { puffs = clockNow() + 30; fx.emit({ kind: 'square', x: me.x - way * rand(0, 4) * s, y: me.y - me.jump + rand(-1, 2) * s, vx: -way * rand(2, 8) * s, vy: rand(2, 12) * s, life: rand(300, 620), size: rand(1.4, 2.8), color: Math.random() < 0.35 ? FIRE[2] : SMOKE[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 }); }
+          if (b.vy > -40 && clockNow() > puffs) { puffs = clockNow() + 30; fx.emit({ kind: 'square', x: me.x - way * rand(0, 4) * s, y: me.y - me.jump + rand(-1, 2) * s, vx: -way * rand(2, 8) * s, vy: rand(2, 12) * s, life: rand(300, 620), size: rand(1.4, 2.8), color: colors ? colors[Math.floor(rand(0, 2))] : Math.random() < 0.35 ? FIRE[2] : SMOKE[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 }); }
           await tick(g);
         }
         if (b.air || !me.anchor) return false;

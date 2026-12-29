@@ -35,15 +35,15 @@ export function makeGround(D, base) {
       const x = q.x1 + p.at;
       p.solid ??= [...p.it.columns.flatMap(at => Array.from({ length: p.it.room + 1 }, (_, up) => up).filter(up => p.it.solid(at, up)).map(up => [(at - 1) * BLOCK, at * BLOCK, up * BLOCK, (up + 1) * BLOCK])),
         ...(p.it.bed ? [[-BED.long / 2, BED.long / 2, 0, BED.high]] : [])];
-      return p.solid.map(([l, r, b, t]) => ({ l: x + l * p.s, r: x + r * p.s, b: b * p.s, t: t * p.s, of: p }));
+      return p.solid.map(([l, r, b, t]) => ({ l: x + l * p.s, r: x + r * p.s, b: (b + p.lift) * p.s, t: (t + p.lift) * p.s, of: p }));
     });
   }
   // A stack of blocks on it, the middle of it `at` screen pixels from where the surface begins, s screen pixels to one of its own: a cover, or anything else with
   // columns (numbers from left to right; column 1 begins in the middle), room (how high it can be: up 0 to room) and solid(at, up); its frame(now) comes with every
   // keeps. Gives what takes it away again.
   // When something of it has changed: changed().
-  function adds(it, { at, s }) {
-    const p = { it, at, s, solid: null, rows: [] }, n = ++count, heights = [...(it.bed !== undefined ? [BED.high] : []), ...Array.from({ length: it.room + 1 }, (_, up) => (up + 1) * BLOCK)];
+  function adds(it, { at, s, lift = 0 }) {
+    const p = { it, at, s, lift, solid: null, rows: [] }, n = ++count, heights = [...(it.bed !== undefined ? [BED.high] : []), ...Array.from({ length: it.room + 1 }, (_, up) => (up + 1) * BLOCK + lift)];
     // (A ledge for each height, as wide as all of it: where somebody can stand on it says holds.)
     for (const high of heights) {
       const row = { id: `${base.id}:${n}:${high}`, ownerId: base.ownerId, kind: 'edge', geom() {
@@ -226,6 +226,7 @@ export function makeGround(D, base) {
     Object.assign(me, { x: to.x, y: q.y - to.up, jump: 0, bob: 0, anchor: null, dest: null, moving: true });
     was.set(me, { dx: me.x - q.x1, up: to.up, jump: 0 });
     if (to.on) {
+      b.off = false;
       const ledge = to.on.of ? rowOf(to.on) : base;
       arrive(me, spotOn(ledge, to.x));
       return { ledge, x: to.x, high: to.up };

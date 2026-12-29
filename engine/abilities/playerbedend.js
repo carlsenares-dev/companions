@@ -15,7 +15,7 @@ import { FALLS as FLIES, READY, SPEED } from './playerbedfeet.js';
 import { dust } from './playerbox.js';
 
 const DOWN = ['#FFFFFF', '#E9E4DA'], BREAKS = 650, ALL = 4500, GOLD = ['#FFE680', '#FFC93C', '#FFF6CF', '#FFFFFF'];
-const PACKS = 20, KEEPS = 6000;  // ms from one block of a cover to the next as it is packed up; and that the winner's bed is there for it to jump on, at the most
+const PACKS = 14, KEEPS = 3200;  // ms from one block of a cover to the next as it is packed up; and that the winner's bed is there for it to jump on, at the most
 const FALLS = 230, RISES = 330;  // ms from the blow until it is gone, and that it takes to come up out of its cover
 
 export function makeEnds(F) {
@@ -56,7 +56,7 @@ export function makeEnds(F) {
       const long = Math.max(120, all - (clockNow() - t0) - RISES);
       await animate(long, g, t => { const e = smooth(t), to = at(); spark.x = it.x = lerp(from.x, to.x, e); spark.y = it.y = lerp(from.y, to.y, e * e) - 4 * 9 * env.S * e * (1 - e); });
     } finally { props.delete(it); }
-    const here = () => Object.assign(b, { on: true, vx: 0, vy: 0, go: 0, air: false, stun: 0, still: 0 });
+    const here = () => Object.assign(b, { on: true, vx: 0, vy: 0, go: 0, air: false, off: false, stun: 0, still: 0 });
     const gone = () => { me.sink = 0; F.beaten(q); ground.puts(me, top(q).x); here(); };
     if (!stands(q)) { gone(); return; }
     // Up through the top of it, on the side it goes off from; a little to the side where the other one is up there.
@@ -136,20 +136,24 @@ export function makeEnds(F) {
   // The last blow, up on a cover: off that it goes, over and over, down to the ground in front of it, and there it sits. (On the ground that is the duel's,
   // from the moment it is down there: until then its own feet move it, and both of them at once would send it up and up.)
   async function tumbles(g, q) {
-    const { me, b, f } = q, way = under(me).dir, high = ground.feet(me) / env.S;
+    const { me, b, f } = q, high = ground.feet(me) / env.S;
     if (!b.on) return;
-    if (high < 5) { b.vy = Math.min(b.vy, 0); await feet.lands(g, q); b.on = false; return; }
+    if (high < 5) {
+      b.vy = Math.min(b.vy, 0);
+      await feet.lands(g, q);
+      if (ground.feet(me) < env.S) { b.on = false; return; }
+    }
     resetPose(me);
     Object.assign(me.pose, { eyes: 'closed', armL: 'up', armR: 'up' });
     // (As far as it takes to come down on the ground: past all that is built there, and past the other one.)
     const S = env.S, half = 5 * me.s, secs = (vy, from) => (vy + Math.sqrt(vy * vy + 2 * FLIES * from)) / FLIES;
     const bare = x => !ground.top(x - half).high && !ground.top(x + half).high && Math.abs(q.foe.me.x - x) > 11 * me.s;
-    const far = up => [70, 80, 90, 100, 110, 120, 130, 60, 50, 40].find(v => { const x = me.x + way * v * secs(95, up) * S; return bare(x) && bare(x + way * 7 * S); }) ?? 70;
+    const far = (way, up) => [70, 80, 90, 100, 110, 120, 130, 60, 50, 40].find(v => { const x = me.x + way * v * secs(95, up) * S; return bare(x) && bare(x + way * 7 * S); }) ?? 70;
     // (A big one with a turn, and a small one. Another big one only where it still is up on something then.)
     for (let k = 0; k < 4; k++) {
-      const up = ground.feet(me) / S, big = !k || up > 1, vy = big ? 95 : 45, turns = k ? 0 : 1;
+      const way = under(me).dir, up = ground.feet(me) / S, big = !k || up > 1, vy = big ? 95 : 45, turns = k ? 0 : 1;
       if (k > 1 && !big) break;
-      feet.thrown(q, way * (big ? far(up) : 32), vy, turns ? 60 : 0);
+      feet.thrown(q, way * (big ? far(way, up) : 32), vy, turns ? 60 : 0);
       const long = 1000 * secs(vy, up), t0 = b.still;
       Object.assign(b, { rolls: true, up: true, stun: t0 + long + 60 });
       if (turns) me.rotAround = 'center';
@@ -218,10 +222,12 @@ export function makeEnds(F) {
       press(me, 2); await wait(55, g); snapNormal(me);
       fx.burst(me.x, me.y - 24 * s, s, GOLD, 8, 11, 26, 650);
       fx.star(me.x + rand(-9, 9) * s, me.y - rand(22, 29) * s, 480);
-      await hop(g, x, top, 380, 9);
+      await hop(g, x, top, 215, 6);
     }
     Object.assign(me.pose, { eyes: 'center', armL: 'side', armR: 'side', legs: 'stand' });
-    await hop(g, () => x() + q.dir * 14 * s, 0, 260, 4);
+    q.met = true;
+    await thanks(g, q);
+    await hop(g, () => x() + q.dir * 14 * s, 0, 195, 4);
     me.jump = 0; me.pose.legs = 'stand';
   }
   const snapNormal = me => { setShape(me, 'normal', me.view, me.face); if (me.view === 'side') setShape(me, 'side', 'side', me.face); snapShape(me); };
@@ -229,8 +235,7 @@ export function makeEnds(F) {
   async function thanks(g, q) {
     const { me } = q;
     D.support.face(me, q.foe.me);
-    await wait(q === F.pair[0] ? 40 : 130, g);
-    for (let k = 0; k < 5; k++) { press(me, 3); await wait(75, g); snapNormal(me); await wait(75, g); }
+    for (let k = 0; k < 4; k++) { press(me, 3); await wait(75, g); snapNormal(me); await wait(75, g); }
   }
   // What each of them does when it is decided. The one that was beaten sits there until the other one comes.
   async function joy(g) {
@@ -240,7 +245,7 @@ export function makeEnds(F) {
       sits(me); me.pose.eyes = 'closed';
       let star = 0;
       const t0 = clockNow();
-      await animate(9000, stoppable(g, () => o.met || !there()), t => { if (t * 9000 > star * 85) { const a = star++ * 1.1; fx.star(me.x + Math.cos(a) * 6 * me.s, me.y - 17 * me.s + Math.sin(a) * 1.5 * me.s, 250); } }).catch(e => { if (!(e instanceof Cancelled)) throw e; });
+      await animate(3000, stoppable(g, () => o.met || !there()), t => { if (t * 3000 > star * 85) { const a = star++ * 1.1; fx.star(me.x + Math.cos(a) * 6 * me.s, me.y - 17 * me.s + Math.sin(a) * 1.5 * me.s, 250); } }).catch(e => { if (!(e instanceof Cancelled)) throw e; });
       await tick(g);
       getsUp(me);
       if (!there()) return;
@@ -250,17 +255,17 @@ export function makeEnds(F) {
       return;
     }
     if (won && stands(q)) {
-      try { await wait(260, g); if (Math.abs(o.me.x - bedAt(q)) > 20 * q.s) await jumpsOnIt(g, q); else await happyHop(g, 2); } finally { if (q.packs) q.packs.free = true; }
-    } else if (won) await happyHop(g, 2);
-    else if (result.winner) { me.pose.eyes = 'down'; await wait(700, g); me.pose.eyes = 'center'; }
+      try {
+        await wait(170, g);
+        await jumpsOnIt(g, q);
+      } finally { if (q.packs) q.packs.free = true; }
+      return;
+    }
+    if (won) await happyHop(g, 2);
+    else if (!result.winner) await walks(g, () => (bedAt(q) + bedAt(o)) / 2 - q.dir * 8 * env.S, 1.5);
     if (!there()) return;
-    // Over to the other one, and thanks.
-    const goes = won || !result.winner, x = () => o.me.x - (Math.sign(o.me.x - me.x) || 1) * (result.winner ? 15 : 7.5) * env.S;
-    if (goes && result.winner) await walks(g, x, 1.2); else if (goes) { const mid = (bedAt(F.pair[0]) + bedAt(F.pair[1])) / 2; await walks(g, () => mid - q.dir * 8 * env.S, 1.2); }
     q.met = true;
-    for (const t0 = clockNow(); !won && !o.met && there() && clockNow() - t0 < 6000;) await tick(g);
-    if (!there()) return;
-    if (won) await wait(140, g);
+    if (!won) await wait(140, g);
     await thanks(g, q);
   }
 

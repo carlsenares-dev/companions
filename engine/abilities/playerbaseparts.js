@@ -420,11 +420,11 @@ const BOTTLE = [
   '.gLLLLdg.',
   '..ggggg..',
 ];
-export function drawBottle(who, x, y, s, kind, { angle = 0, full = 1, size = 1 } = {}) {
+export function drawBottle(who, x, y, s, kind, { angle = 0, full = 1, size = 1, open = false } = {}) {
   const { colors: [main, light, dark], sign } = DRINKS[kind], more = angle ? 0.04 : 0;
   paint(x, y, angle, s * size, box => {
     box(-2.5, -1.5, 5, 6, 'rgba(225,245,250,0.28)'); box(-3.5, 0, 7, 4.5, 'rgba(225,245,250,0.28)');
-    const rows = BOTTLE.map((row, r) => (r > 5 && r < 6 + 4 * (1 - full) ? row.replace(/[iLd]/g, '.') : row));
+    const rows = BOTTLE.map((row, r) => (open && r < 2 ? '.........' : r > 5 && r < 6 + 4 * (1 - full) ? row.replace(/[iLd]/g, '.') : row));
     put(box, rows, { c: '#C99461', C: '#8F6238', t: ownColor(who, 'main'), T: ownColor(who, 'bright'), g: '#BFE3EC', L: main, i: light, d: dark }, -4.5, -5.5, more);
     if (full > 0.5) put(box, sign, { w: '#FFFFFF' }, -2.5, 1.5, more);
     box(-2.4, -0.6, 1, 1, 'rgba(255,255,255,0.9)');

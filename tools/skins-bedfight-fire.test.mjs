@@ -252,7 +252,7 @@ test('blocks that a fire ball has lit burn whoever touches them, but not the one
 });
 
 test('where the way along the ground is open nobody leaps up there, and whoever wanted to get up there without a step left goes along the ground', async () => {
-  for (let k = 0; k < 3; k++) await fight(`open ${k}`, { has: [0, 0, 1], leaps: 1, rush: 0, kinds: ['glass', 'stone'] }, async run => {
+  for (let k = 0; k < 3; k++) await fight(`open ${k}`, { supplies: 0, shots: 0, has: [0, 0, 1], leaps: 1, rush: 0, kinds: ['glass', 'stone'] }, async run => {
     const { world, D, left, right } = run;
     await ready(run);
     left.has.fireball = 1;
@@ -418,7 +418,7 @@ test('a hit while it is putting dynamite down puts that off, and whoever sees it
   });
   // (lets: 1, it doesn't see it in time.)
   const goes = [0, 0], lies = [0, 0];
-  for (const lets of [0, 1]) for (let k = 0; k < 4; k++) await fight(`goes for it ${k}`, { has: [0, 1, 0], puts: 1, lets, rides: 0, rush: 1, kinds: ['wool', 'hotdog'] }, async run => {
+  for (const lets of [0, 1]) for (let k = 0; k < 4; k++) await fight(`goes for it ${k}`, { supplies: 0, shots: 0, has: [0, 1, 0], puts: 1, lets, rides: 0, rush: 1, kinds: ['wool', 'hotdog'] }, async run => {
     const { world, D, left, right } = run;
     await world.until(() => all(D, 'rush').length || D.result, 12000);
     const W = D.beds.war(), q = W?.by;

@@ -1,6 +1,6 @@
 // Duels of two player skins with their beds (engine/abilities/playerbedfight.js), without drawing them, and what can be counted in them: how
 // long, how often one comes back, who wins, on which side, and with its bed gone first. The same numbers give the same fights.
-//   node tools/fights/count.mjs --beds 200 [--from 0] [--on window] [--rules hits=3,raids.0=5000] [--brings dynamite,jump] [--kinds wool,stone] [--say 3] [--tries 1] [--watched bit]
+//   node tools/fights/count.mjs --beds 200 [--from 0] [--on window] [--rules hits=3,raids.0=5000] [--brings dynamite,jump] [--kinds wool,stone] [--ends arrow] [--say 3] [--tries 1] [--watched bit]
 // Every second one is the same two the other way round. say: so many of them are told step by step. tries: how the tries at a bed went. watched: with that one there, too, anywhere on
 // the same ground, which watches: does it stay out of the way?
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
@@ -19,7 +19,7 @@ export async function bedFight({ live, duelOn, props, overlap }, a, b, seed, { o
     if (watched) world.place(watched, on === 'floor' ? 'floor' : 'top', on === 'floor' ? 200 + 1500 * rnd() : 470 + 980 * rnd());
     await world.play(200);
     const had = props.size, pair = [a, b].map(world.me), t0 = world.now, was = pair.map(() => ({ x: 0, up: 0, arm: 0, n: 0, in: 0, holds: 0, lost: 0, went: false }));
-    let D = null, n = 0, both = 0, lap = 0, before = t0;
+    let D = null, n = 0, both = 0, lap = 0, before = t0, decided = null, seen = 0;
     world.runtime.on('drawn', now => {
       const sides = D?.beds?.sides, fights = sides && !D.result && D.endAt < Infinity && !D.decided && !D.stop;
       // Once it is decided: so high over the ground one of them gets, its pixels.
@@ -30,11 +30,11 @@ export async function bedFight({ live, duelOn, props, overlap }, a, b, seed, { o
         const { ground } = D.beds, boxes = ground.boxes(), breath = pair.some(me => /holds|goes to its bed/.test(D.f.get(me).doing));
         // Two blocks side by side with a slit in between that is too narrow for anybody.
         if (n % 6 === 0 && boxes.some(a => boxes.some(b => Math.abs(b.b - a.b) < 1 && b.l - a.r > 0.1 && b.l - a.r < 1.5 * size))) r.slits++;
-        // Whoever stands still for longer than a second, with nothing going on in its hand either; and both of them.
+        // Whoever stands still for longer than half a second, with nothing going on in its hand either; and both of them.
         const still = pair.map((me, i) => {
           const q = was[i], up = me.y - me.jump, arm = typeof me.pose.armR === 'number' ? me.pose.armR : 0, is = !breath && me.alpha >= 0.5 && Math.abs(me.x - q.x) < 0.1 * me.s && Math.abs(up - q.up) < 0.1 * me.s;
           q.n = is && Math.abs(arm - q.arm) < 0.01 ? q.n + 1 : 0;
-          if (q.n === 60) r.still.push([Math.round(now - t0), me.design.id.slice(5), D.f.get(me).doing]);
+          if (q.n === 31) r.still.push([Math.round(now - t0), me.design.id.slice(5), D.f.get(me).doing]);
           Object.assign(q, { x: me.x, up, arm });
           // How deep it is in a block, without its arms: the smaller way out of it, its pixels. (Some frames of that are a cover that has just been put up beside it.)
           const w = me.shapes.normal.bw / 2 * me.s, low = ground.feet(me), tall = (me.shapes.normal.bh + me.shapes.normal.leg) * me.s;
@@ -80,13 +80,16 @@ export async function bedFight({ live, duelOn, props, overlap }, a, b, seed, { o
       await world.frame();
       n++;
       D ??= duelOn();
+      const told = D?.beds?.told;
+      while (told && seen < told.length) if (told[seen++].what === 'ends') decided = world.now;
       await each?.({ world, D, pair, t: world.now - t0 });
       // (With somebody else there they live on: then until both have something else to do than this duel.)
       if (D && !duelOn() && pair.every(me => me.idle || (watched && D.raw.get(me).n !== me.gen))) break;
-      if (world.now - t0 > 90000) { r.end = 'never'; r.stuck = `${duelOn() ? 'in it' : 'over'}: ${pair.map(me => `${me.idle ? 'idle' : 'busy'} ${D?.f.get(me)?.doing} at ${Math.round(me.x)},${Math.round(me.jump)} ${me.anchor?.rest ?? '-'}`).join(' | ')} ${JSON.stringify(Object.keys(D?.result ?? {}))} ${JSON.stringify(D?.beds?.sides?.map(q => [q.state, q.b, Math.round(D.ground?.feet(q.me) ?? 0)]))}`; break; }
+      if (world.now - t0 > 90000) { r.end = 'never'; r.stuck = `${duelOn() ? 'in it' : 'over'}: ${pair.map(me => `${me.idle ? 'idle' : 'busy'} ${D?.f.get(me)?.doing} at ${Math.round(me.x)},${Math.round(me.jump)} ${me.anchor?.rest ?? '-'}`).join(' | ')} ${JSON.stringify(Object.keys(D?.result ?? {}))} ${JSON.stringify(D?.beds?.sides?.map(q => [q.state, q.b.air, q.b.off, Math.round(D.ground?.feet(q.me) ?? 0)]))}`; break; }
     }
     r.ms = Math.round(world.now - t0);
     const told = D?.beds?.told ?? [];
+    r.afterMS = Math.round(world.now - (decided ?? world.now));
     Object.assign(r, { begun: told.length > 0, told, met: !!D?.beds?.sides?.every(q => q.met) });
     r.end ??= Object.keys(D.result ?? { none: 1 })[0]; r.winner = D.result?.winner?.design.id ?? null; r.side = r.winner && (r.winner === a ? 'left' : 'right');
     await world.play(4500);                                      // (what is left of it goes after a while)
@@ -111,7 +114,13 @@ export function read({ told }) {
   const by = how => broken.filter(q => q.way?.includes(how)).length, blasts = all('blast');
   // The longest time in which nothing came of anything, once they fight: ms, since when, and between what.
   const from = told.findLastIndex(q => q.what === 'built'), to = told.findIndex(q => q.what === 'ends'), quiet = told.slice(from, to < 0 ? undefined : to + 1).reduce((most, q, i, list) => (i && q.t - list[i - 1].t > most[0] ? [q.t - list[i - 1].t, list[i - 1].t, `${list[i - 1].what} > ${q.what}`] : most), [0, 0, '']);
-  return { quiet, sticks: all('dynamite').length, balls: all('fire ball').length + all('leaps').length, leaps: all('leaps').length, leapt: all('leapt').length, above: all('leaps').filter(q => q.over).length, rode: all('rode the blast').length, landed: [...all('leapt'), ...all('rode the blast')].filter(q => q.on).length, hides: all('hides').length, burns: all('burns').length, burnt: all('burnt out').length,
+  const drinks = all('drinks'), bites = all('bites'), shots = all('shot'), over = all('over edge');
+  const kinds = new Set([...drinks, ...bites, ...shots].map(q => q.name ?? q.kind));
+  if (all('dynamite').length) kinds.add('dynamite');
+  if (all('fire ball').length || all('leaps').length) kinds.add('fireball');
+  return { quiet, kinds: kinds.size, drinks: drinks.length, drank: all('drank').length, bites: bites.length, ate: all('ate').length,
+    arrows: shots.filter(q => q.kind === 'bow').length, hooks: shots.filter(q => q.kind === 'rod').length, pierced: all('pierced').length, hooked: all('hooked').length,
+    falls: over.length, saved: all('saved').length, fell: all('fell').length, sticks: all('dynamite').length, balls: all('fire ball').length + all('leaps').length, leaps: all('leaps').length, leapt: all('leapt').length, above: all('leaps').filter(q => q.over).length, rode: all('rode the blast').length, landed: [...all('leapt'), ...all('rode the blast')].filter(q => q.on).length, hides: all('hides').length, burns: all('burns').length, burnt: all('burnt out').length,
     blown: by('blown'), fired: by('burnt'), broken: broken.length, opened: broken.filter(q => q.way?.some(how => how === 'blown' || how === 'burnt')).length, blasts: blasts.length, caught: blasts.flatMap(q => q.hit).length, hitBy: all('hit by the ball').length, back: all('knocked back').length, hopped: all('over the ball').length, rushes: all('rush').length, putOff: all('put off').length, own: all('blast').filter(q => q.hit.some(([id]) => id === q.who)).length, atCover: all('ball at a cover').length, first3: Math.min(...['dynamite', 'fire ball', 'leaps'].flatMap(what => all(what)).map(q => q.t), Infinity),
     rushed: all('rush').some(q => all('raid').some(p => p.who === q.who && p.t > q.t && p.t < q.t + 6000)),
     returns: all('back').length, first: broken[0]?.t ?? null, second: broken[1]?.t ?? null, lost: broken[0]?.who ?? null, hits: hits.length, far: hits.filter(q => q.gap > q.most + 1).length, misses: all('misses').length,
@@ -127,6 +136,10 @@ export function tellBeds(all) {
   console.log(`  each has ${['raids', 'out', 'screens', 'overs', 'filled', 'hits', 'misses'].map(key => `${key} ${mean(r => r[key])}`).join(', ')}; hits from afar ${pct(sum(r => r.far), sum(r => r.hits))}; tries at what takes long ${hard.length}, thrown out ${pct(hard.filter(Boolean).length, hard.length)}`);
   console.log(`  still for long ${sum(r => r.still.length)} times in ${begun.filter(r => r.still.length).length}, in a block ${sum(r => r.stuckIn.length)} times in ${begun.filter(r => r.stuckIn.length).length}, over each other in ${pct(all.reduce((n, r) => n + r.over, 0), all.reduce((n, r) => n + r.frames, 0))} of the pictures, by a fifth or more in ${pct(all.reduce((n, r) => n + r.deep, 0), all.reduce((n, r) => n + r.frames, 0))}`);
   const has = f => pct(begun.filter(f).length, begun.length), cord = sum(r => r.cord) || 1;
+  console.log(`  drinks or fruit in ${has(r => r.drinks || r.bites)}, finished ${sum(r => r.drank)} of ${sum(r => r.drinks)} drinks and ${sum(r => r.ate)} of ${sum(r => r.bites)} fruit (${pct(sum(r => r.ate), sum(r => r.bites))}), different things used ${by(r => r.kinds)}`);
+  console.log(`  bow or rod in ${has(r => r.arrows || r.hooks)}, hits with ${sum(r => r.pierced)} of ${sum(r => r.arrows)} arrows and ${sum(r => r.hooked)} of ${sum(r => r.hooks)} hooks, over the edge in ${has(r => r.falls)}, saved ${sum(r => r.saved)} of ${sum(r => r.falls)} (${pct(sum(r => r.saved), sum(r => r.falls))}), lost ${sum(r => r.fell)}`);
+  console.log(`  clock in ${has(r => r.how === 'time')}, more than 60 s in ${has(r => r.ms > 60000)}, after last blow ${spread(begun.map(r => r.afterMS))} s, more than 4 s in ${has(r => r.afterMS > 4000)}, at most ${Math.max(0, ...begun.map(r => r.afterMS))} ms, out of reach ${sum(r => r.far)}`);
+  for (const r of begun.filter(r => r.afterMS > 4000 || r.falls !== r.fell + r.saved || r.how === 'time').slice(0, 12)) console.log(`end ${r.seed} ${r.how} ${r.last} + ${r.afterMS} ms ${r.falls} over / ${r.fell} lost / ${r.saved} saved`);
   console.log(`  dynamite in ${has(r => r.sticks)}, fire balls in ${has(r => r.balls)}, both in ${has(r => r.sticks && r.balls)}, neither in ${has(r => !r.sticks && !r.balls)}, the first of it after ${spread(begun.filter(r => r.first3 < Infinity).map(r => r.first3))} s; a leap with one in ${has(r => r.leaps)} (there ${sum(r => r.leapt)} of ${sum(r => r.leaps)}; over the other one ${sum(r => r.above)}; up on its cover then, with those who rode on dynamite, ${sum(r => r.landed)} of ${sum(r => r.leapt + r.rode)})`);
   console.log(`  dynamite: ${sum(r => r.sticks)}, gone off ${sum(r => r.blasts)}, somebody caught ${sum(r => r.caught)}, ridden ${sum(r => r.rode)}, hidden from ${sum(r => r.hides)}, put off ${sum(r => r.putOff)}, whoever put it there caught ${sum(r => r.own)}; as a cord burns both stand still ${(sum(r => r.watched) / 1000).toFixed(1)} s of ${(cord / 1000).toFixed(0)} s, whoever put it there ${(sum(r => r.waits) / 1000).toFixed(1)} s`);
   console.log(`  fire balls: ${sum(r => r.balls)}, at a cover ${sum(r => r.atCover)}, somebody hit ${sum(r => r.hitBy)}, knocked back ${sum(r => r.back)}, hopped over ${sum(r => r.hopped)}; somebody burnt ${sum(r => r.burns)} times; of ${sum(r => r.broken)} beds dynamite had opened the way to ${pct(sum(r => r.blown), sum(r => r.broken))}, fire to ${pct(sum(r => r.fired), sum(r => r.broken))}, one of them to ${pct(sum(r => r.opened), sum(r => r.broken))}`);
@@ -153,7 +166,7 @@ export default async function beds({ option, arg }) {
   DRAWN.beds = true;
   for (const rule of arg('rules')?.split(',') ?? []) { const [name, value] = rule.split('='), [key, i] = name.split('.'); if (!(key in RULES)) throw new Error(`No such rule: ${key}`); if (i === undefined) RULES[key] = Number(value); else RULES[key][i] = Number(value); }
   // (Only one thing of it, and covers of these kinds.)
-  for (const key of ['brings', 'kinds']) if (arg(key) !== undefined) RULES[key] = arg(key).split(',').filter(what => what !== 'none');
+  for (const key of ['brings', 'kinds', 'ends']) if (arg(key) !== undefined) RULES[key] = arg(key).split(',').filter(what => what !== 'none');
   for (let k = from; k < from + n; k++) {
     if (Date.now() - began > option('minutes', 9) * 60000) { console.log(`Out of time after ${all.length} of ${n}`); break; }
     const pair = [skins[(k >> 1) % skins.length].id, skins[((k >> 1) + 1 + Math.floor((k >> 1) / skins.length) % (skins.length - 1)) % skins.length].id], [a, b] = k % 2 ? [...pair].reverse() : pair;

@@ -61,16 +61,19 @@ import { press } from './playersewing.js';
 //   answers  how often one hops over a fire ball, knocks it back, and has a block in its way; else it is hit
 // For whoever wants to see one thing of it: kinds, of what the two covers are (COVERS in playercover.js), ends, how it may end (ENDS), and brings, which of these
 // there are, for certain and in the first half of it, and nothing else: 'dynamite', 'blastjump' (one jumps with it), 'fireball', 'jump' (the leap with
-// one). null: as it comes. Read once, as a duel begins.
+// one), 'speed', 'leap' (drink), 'unseen', 'fruit', 'bow', 'rod', 'fall' or 'save' (a window with space below).
+// supplies: share that bring a drink or fruit. shots: share with bow or rod. The two draws overlap where both are needed.
+// null: as it comes. Read once, as a duel begins.
 export const RULES = {
   hits: 3,
   rows: [0.5, 0.35], rest: [1500, 3200], revenge: [900, 2000], wary: [0.75, 0.5, 0.9],
   first: [12000, 14000], second: [500, 2000], dares: 0.85, tries: 2, sees: [500, 900], again: 500, tires: [12000, 22000], safe: 1.6, alone: 0.75, harder: 1.4, fills: 2, rush: 0.25, breath: 500, hands: 1800,
   early: 12500, hurry: 40000, last: 55000, back: [1500, 2500],
-  has: [0.66, 0.16, 0.16], puts: 0.85, throws: 0.66, lets: 0.33, rides: 0.16, late: 0.2, leaps: 0.42, answers: [0.24, 0.36, 0.12],
+  has: [0.82, 0.09, 0.09], puts: 0.85, throws: 0.66, lets: 0.33, rides: 0.16, late: 0.2, leaps: 0.42, answers: [0.24, 0.36, 0.12],
+  supplies: 0.64, shots: 0.48, falls: 0.36, saves: 1 / 3,
   kinds: null, ends: null, brings: null,
 };
-const ENDS = ['row', 'top', 'run', 'caught', 'blast', 'ball'];     // cuts in a row, down off a cover, caught as it runs away, or at the other one's bed; dynamite, a fire ball
+export const ENDS = ['row', 'top', 'run', 'caught', 'blast', 'ball', 'arrow', 'edge'];     // cuts in a row, down off a cover, caught as it runs away, or at the other one's bed; dynamite, a fire ball
 let ended = null;                // (how the last one here ended)
 const BEAT = 92;                 // ms from one block to the next as they build
 const ASKS = 500;                // ms between two looks at who else is in the way
@@ -116,7 +119,7 @@ function begin(D, place, t0) {
   clothsFor(left.me, right.me).forEach(({ of: part }, i) => { pair[i].cloth = part === 'white' ? '#F6F0E6' : part === 'dark' ? '#474C63' : ownColor(pair[i].me, part); });
   // (Of two kinds, from the duel's own numbers.)
   const drawn = n => hash(...pair.map(q => Math.floor(q.f.sway * 1e6)), n), ways = RULES.ends && [...RULES.ends];
-  const dice = Math.floor(drawn(7) * 20), kinds = RULES.kinds ?? [COVERS[dice % 5], COVERS[(dice + 1 + Math.floor(dice / 5)) % 5]];
+  const dice = Math.floor(drawn(7) * 20), kinds = RULES.kinds ? [...RULES.kinds] : [COVERS[dice % 5], COVERS[(dice + 1 + Math.floor(dice / 5)) % 5]];
   for (const { me, f } of pair) {
     Object.assign(f, { ultra: null, stands: false, hp: RULES.hits, max: RULES.hits, kit: { ...f.kit, may: () => false, guards: () => false } });
     me.rotAround = 'feet';
@@ -258,6 +261,7 @@ function begin(D, place, t0) {
     down(q);
     F.ends('bed', q.foe);
   }
+  F.requested = ways?.length === 1 ? ways[0] : null;
   F.before = () => (ways ? null : ended);
   F.left = () => ways ?? ENDS.filter(how => how !== ended);
   // How it ended, for the next one: not the same way twice running.
@@ -282,7 +286,7 @@ function begin(D, place, t0) {
     if (W && (!stands(W.on) || W.by.state !== 'up')) { F.war = null; tell('has tried', W.by, { done: !stands(W.on), hits: W.hp, way: W.c0 === null ? 'side' : 'top', kind: W.on.cover.kind, ms: now - W.t, left: F.raid.work(W.on, W.c) }); }
     for (const q of pair) if (q.cover && !stands(q) && !q.lost) { q.lost = true; gone++; next = now + lerp(...RULES.second, Math.random()); }
     if (F.war || decided()) return;
-    const goes = rushes && now > rushAt && rushes.state === 'up' && rushes.foe.state === 'up' && stands(rushes.foe) ? rushes : null, likes = q => (q.foe.state === 'out' ? 100 : now > next ? 1 + q.f.hp : 0);
+    const goes = F.kit.rush?.() ?? (rushes && now > rushAt && rushes.state === 'up' && rushes.foe.state === 'up' && stands(rushes.foe) ? rushes : null), likes = q => (q.foe.state === 'out' ? 100 : now > next ? 1 + q.f.hp : 0);
     const [a, b] = [left, right].map(q => (stands(q.foe) && q.state === 'up' && likes(q) ? likes(q) + F.kit.eager(q) + Math.random() : 0));
     if (!goes && Math.max(a, b) < 1) return;
     const by = goes ?? (a > b ? left : right), c = goes ? null : F.raid.plans(by);

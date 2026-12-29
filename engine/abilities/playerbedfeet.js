@@ -30,11 +30,20 @@ export function makeFeet(D, ground, pair, bedAt) {
 
   // ---------- its body ----------
   // Nobody gets behind a bed: from its middle on it's the back of the cover.
-  const ends = () => pair.map(bedAt).sort((a, b) => a - b);
+  const ends = q => {
+    const [l, r] = pair.map(bedAt), edge = q.b.edge;
+    if (q.b.offTop && q.b.air) {
+      const o = ground.base.geom(), extra = 20 * q.s;
+      if (o) return q.b.offTop < 0 ? [Math.max(o.x1 + 5 * q.s, l - extra), r] : [l, Math.min(o.x2 - 5 * q.s, r + extra)];
+    }
+    if (!edge) return [l, r];
+    const x = edge.x() + edge.dir * (edge.out ? 11 : -5) * q.s;
+    return edge.dir > 0 ? [l, x] : [x, r];
+  };
   function frame(q, now, dt) {
     const { me, b } = q, U = env.S;
     if (!b.on || me.held || me.atHome || q.f.heldBy || now < b.still || !dt) return;
-    const stunned = now < b.stun, go = stunned ? 0 : b.go * b.quick, [lo, hi] = ends();
+    const stunned = now < b.stun, go = stunned ? 0 : b.go * b.quick, [lo, hi] = ends(q);
     if (crowded(q)) { const out = outOf(q); if (q.f.act) q.f.act.cut = true; leaves(q, 40); Object.assign(b, { vx: 66 * out, go: 0, stun: now + 170 }); }
     if (!me.anchor && !b.air) Object.assign(b, { air: true, vy: 0 });      // (what it stood on has gone)
     if (b.air) {
@@ -56,13 +65,13 @@ export function makeFeet(D, ground, pair, bedAt) {
       me.pose.legs = me.view === 'side' ? 'walk' : 'spread';
       if (down) {
         // (It goes on with what it was at.)
-        Object.assign(b, { air: false, vy: 0, side: 0, slips: 0, sits: null, flung: false });
+        Object.assign(b, { air: false, offTop: 0, vy: 0, side: 0, slips: 0, sits: null, flung: false });
         upright(q);
         me.target = target;
         Object.assign(me.pose, { legs: 'stand', eyes, armL, armR: q.arm[0] });
         if (stunned) { b.vx *= 0.35; b.stun = Math.min(b.stun, now + 60); }
         if (fast < -70) { pulse(me, me.view === 'side' ? 'sideSquash' : 'squash'); dust(me, () => me, 0, 2); }
-      } else if (b.off) {
+      } else if (b.off && !b.edge) {
         // (What it was up over has come up past it, a window that was moved: there it stands on it again.)
         upright(q);
         Object.assign(b, { off: false, air: false, vx: 0, vy: 0, stun: 0, side: 0, slips: 0, sits: null, flung: false });
@@ -78,6 +87,15 @@ export function makeFeet(D, ground, pair, bedAt) {
         const x = me.x + way * 1.5 * U, up = ground.top(x).high - ground.feet(me), own = ground.has(me.anchor.ledge) && me.anchor.ledge.geom();
         if (own && up < -U) leaves(q, 0); else if (own && up < U && (x < own.x1 || x > own.x2)) leaves(q, 25); else { b.blocked = now; b.vx = 0; }
       }
+    }
+    // Pinned between a step and the other body, spring out of the
+    // shuffle instead of repeatedly trying the same blocked step.
+    const moves = Math.abs(me.x - b.wasX) > 0.6 * U || !Number.isFinite(b.wasX);
+    if (moves || b.air || stunned || q.f.doing !== 'dances') { b.wasX = me.x; b.since = now; }
+    else if (now - b.since > 280) {
+      const way = Math.sign(me.x - q.foe.me.x) || q.dir;
+      const up = rise(q, way);
+      jumps(q, { blocks: up ? OVER : 0.55, vx: (up && !canHop(up) ? -way : way) * 55 });
     }
     // (Whatever it had to do with its hand is over: it holds what it has in it as it always does.)
     if (q.held && now - q.aimed > 40 && me.alpha > 0) { const k = Math.min(1, 14 * dt), was = q.aimed; aims(q, lerp(q.arm[0], READY[0], k), lerp(q.arm[1], READY[1], k)); q.aimed = was; }

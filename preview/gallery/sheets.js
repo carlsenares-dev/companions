@@ -2413,6 +2413,33 @@ const STRIPS = [
     about: 'A fire ball at its own feet, and up it goes, in one great leap over the middle and down on the other one\'s cover.',
     rows: () => [bedRow('gardener', 'keeper', 'From its\nown feet', { nth: 7, from: 'ready', until: 'leapt', after: 900, rules: { brings: ['jump'], kinds: ['stone', 'wool'] }, ready: (D, [p, q], blow) => { p.has.fireball = 1; blow(q); } }),
       bedRow('courier', 'knight', 'The other one\nlooks after it', { from: 'leaps', until: 'leapt', after: 1200, rules: { brings: ['jump'], kinds: ['hotdog', 'glass'] } })] },
+  { ...BEDFIGHT, id: 'player-beds-drinks', title: 'Player skins: on the way in', frames: 18,
+    about: 'One races the light back to the bed, one springs straight to the roof, one slips by while the guard cuts at its footprints.',
+    rows: () => ['speed', 'leap', 'unseen'].map((name, i) => bedRow(['gardener', 'keeper', 'knight'][i], 'courier', ['Speed', 'Up high', 'Unseen'][i], { from: 'drinks', until: 'arrived', after: 650, rules: { brings: [name], kinds: ['wool', 'stone'] }, ready: (D, [p, q], blow) => { p.has.food = name; q.has.food = null; if (!i) blow(q); } })) },
+  { ...BEDFIGHT, id: 'player-beds-fruit', title: 'Player skins: one hit left', frames: 12,
+    about: 'A golden pear buys one hit back if there is time to finish it.',
+    rows: () => [true, false].map(safe => bedRow('keeper', 'gardener', safe ? 'One more' : 'Too slow', { from: 'bites', until: safe ? 'ate' : 'dropped', after: 650, rules: { brings: safe ? ['fruit'] : [], kinds: ['stone', 'wool'] }, ready: (D, [p, q]) => { p.f.hp = 1; p.has.food = 'fruit'; q.has.food = null; } })) },
+  { ...BEDFIGHT, id: 'player-beds-shots', title: 'Player skins: arrows and hooks', frames: 16, wrap: 4,
+    about: 'A needle sends one flying. A hook catches the other and pulls it into reach.',
+    rows: () => ['bow', 'rod'].map((name, i) => bedRow('courier', 'keeper', i ? 'Reeled in' : 'Off the top', { from: 'aims', until: i ? 'hooked' : 'pierced', after: 760, rules: { brings: [name], kinds: ['wool', 'stone'] }, ready: (D, [p, q]) => {
+      p.has[name] = 2; q.has[name] = 0;
+      p.next = q.next = clock.now() + 2000;
+      if (q.f.act) q.f.act.cut = true;
+      const x = D.beds.place.base.geom().x1 + q.at;
+      if (i) {
+        for (const b of q.cover.blocks) b.there = false;
+        D.ground.changed();
+      }
+      D.ground.puts(q.me, x - q.s);
+      for (const who of [p, q]) Object.assign(who.b, { vx: 0, vy: 0, air: false, go: 0 });
+      D.ground.puts(p.me, x - (i ? 63 : 86) * p.s);
+    } })) },
+  { ...BEDFIGHT, id: 'player-beds-edge', title: 'Player skins: over the edge', w: 240, h: 150, frames: 24, wrap: 4, start: ['dragged:top', 100], drags: { window: [30, 210, 66, 4], way: () => 0 },
+    about: 'A cut at the lip of a window. One falls and comes back out of its bed. The other catches itself on wool and climbs back.',
+    rows: () => ['fall', 'save'].map((name, i) => bedRow(i ? 'keeper' : 'gardener', 'courier', i ? 'Just in time' : 'Too late', { from: 'over edge', until: i ? 'saved' : 'fell', after: i ? 400 : 1700, rules: { brings: [name], kinds: ['wool', 'stone'] } }, 140, 'dragged:top')) },
+  { ...BEDFIGHT, id: 'player-beds-last', title: 'Player skins: with no bed left', w: 240, h: 140, frames: 24, wrap: 4, start: ['dragged:top', 100], drags: { window: [30, 210, 66, 4], way: () => 0 },
+    about: 'Caught by an arrow on the run, too close to its own dynamite, or sent right off the window.',
+    rows: () => ['arrow', 'blast', 'edge'].map((how, i) => bedRow('keeper', 'courier', ['On the run', 'Its own fuse', 'No way back'][i], { from: i === 2 ? 'backs away' : 'ready', until: 'ends', after: 850, rules: { kinds: ['wool', 'stone'], ends: [how] }, ready: (D, [, q]) => { q.cover.breaks(clock.now()); q.f.hp = 1; } }, 140, 'dragged:top')) },
   { ...COVER, id: 'player-covers', title: 'Player skins: the covers round their beds',
     about: 'Each kind there is: built from the back to the front in quick beats, worked on and let go of (whole again at once), two blocks taken out on the way in, and those filled with wool. Then dynamite at its foot, which wool and planks don\'t stand, but stone, glass and obsidian do, and fire, which takes a few blocks of wool or planks and lets others burn for a while.',
     rows: () => [...COVERS.map(kind => coverRow({ wool: 'Wool', hotdog: 'Planks\nunder wool', stone: 'Stone\nunder wool', glass: 'Stone\nunder glass', obsidian: 'Obsidian\nunder wool' }[kind], { kind, script: coverLife })), coverRow('With little\nroom', { kind: 'hotdog', room: 1, script: coverLife }, 80)] },

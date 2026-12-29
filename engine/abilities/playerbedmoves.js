@@ -43,6 +43,7 @@ export function makeMoves(F) {
     const o = q.foe;
     q.row = 0;
     for (let i = 0; i < cuts; i++) {
+      if (i && o.f.hp === 1 && o.has.food === 'fruit' && kit.due('fruit')) return;
       if (i && !stands(o) && o.f.hp === 1 && !F.left().includes('row')) return;
       // (Up to it: no closer than the sword needs. From on top of something one jumps down on it instead.)
       const t0 = clockNow();
@@ -131,9 +132,30 @@ export function makeMoves(F) {
   function plans(q, k) {
     const o = q.foe, last = !stands(o) && k.there && k.theirs === 1;
     if (stands(o) || !k.there) { q.plan = null; return; }
-    if (q.plan === 'top' && k.far > 7) q.plan = 'run';                    // (too far off for that)
-    if (q.plan === 'run' || q.plan === 'top') { if (last && k.now - q.planned > (q.plan === 'top' ? 3500 : 6500)) Object.assign(q, { plan: q.plan === 'run' ? 'any' : 'run', planned: k.now }); return; }
-    const can = F.left().filter(how => ['row', 'top', 'run'].includes(how) && (last ? how !== 'row' : how === 'row') && (how !== 'run' || k.hits > 1));
+    // Save an arrow for a runner, or drive it towards a real edge. The
+    // other choices are made afresh only after this opening closes.
+    if (last && !q.finish && !['arrow', 'edge', 'blast', 'ball'].includes(o.plan)) {
+      const ends = F.left(), forced = F.requested;
+      const shot = ends.includes('arrow') && (forced || q.has.bow || q.reserve);
+      const edge = ends.includes('edge') && kit.edge(o) && (forced || F.drawn(56) < 0.19);
+      const blast = ends.includes('blast') && (forced || o.has.dynamite && F.drawn(57) < 0.6);
+      q.finish = forced || (edge ? 'edge' : blast ? 'blast' : shot ? 'arrow' : 'cut');
+      if (['arrow', 'edge', 'blast', 'ball'].includes(q.finish)) {
+        Object.assign(q, { plan: q.finish, planned: k.now });
+        if (o.f.act && !feet.falls(o) && !o.cutting && !kit.live) o.f.act.cut = true;
+      }
+    }
+    if (['arrow', 'edge', 'blast', 'ball'].includes(q.plan)) {
+      if (k.now - q.planned < (F.requested ? 10000 : 3700)) return;
+      q.plan = null;
+    }
+    if (last && F.requested === 'top' && q.planned === -Infinity) {
+      // A broken step. Spring from the next intact one instead.
+      q.plan = null;
+    }
+    if (q.plan === 'top' && k.far > 7 && !F.requested) q.plan = 'run';                    // (too far off for that)
+    if (q.plan === 'run' || q.plan === 'top') { if (last && !F.requested && k.now - q.planned > (q.plan === 'top' ? 3500 : 6500)) Object.assign(q, { plan: q.plan === 'run' ? 'any' : 'run', planned: k.now }); return; }
+    const can = F.left().filter(how => ['row', 'top', 'run'].includes(how) && (last ? how !== 'row' : how === 'row') && (how !== 'run' || k.hits > 1 || F.requested === 'run'));
     if (last ? q.plan !== 'any' : q.plan !== 'row') Object.assign(q, { plan: can.length ? can[Math.floor(rand(0, can.length))] : null, planned: k.now });
   }
   // Away from the other one, as far as it goes.
@@ -150,6 +172,7 @@ export function makeMoves(F) {
     // (The other one is in its way: then it's done another way.)
     if (!await runs(g, q, x, { near: 3, ms: 2200 }) && clockNow() - q.stuck < 50) q.planned = -Infinity;
     await feet.lands(g, q);
+    if (ground.feet(me) < 8 * q.s) q.planned = -Infinity;
   }
   // (Whoever stands with its back to the wall hits, tired or not.)
   const tired = (q, k) => k.now < q.next && !(k.cornered && k.far < 2.6) || kit.star === q.foe || q.plan === 'run' && !q.foe.flees && k.theirs === 1 || q.plan === 'top';
@@ -162,13 +185,41 @@ export function makeMoves(F) {
     if (inReach(q, 6)) q.allIn = 0;
   }
 
+  const ranged = q => q.plan === 'arrow' || q.plan === 'ball';
+  async function runsForCover(g, q) {
+    const away = -dirTo(q);
+    q.flees = true;
+    try {
+      await runs(g, q, () => q.me.x + away * 28 * env.S, { ms: 680, fast: 0.8, until: () => !ranged(q.foe) });
+    } finally { q.flees = false; q.fled = clockNow(); }
+  }
+  async function aimsAhead(g, q) {
+    const o = q.foe;
+    if (raid.wallTo(q)) return raid.through(g, q);
+    const far = () => Math.abs(q.me.x - o.me.x) / env.S;
+    if (far() < 23 || !o.flees) {
+      await runs(g, q, () => q.me.x - dirTo(q) * 25 * env.S, { back: true, ms: 230, until: () => o.flees && far() > 28 });
+      if (!o.flees) return;
+    }
+    if (kit.live || !sword.up(o)) return;
+    if (q.plan === 'ball') { q.has.fireball ||= 1; await kit.atIt(g, q); }
+    else {
+      if (q.reserve) { q.has.bow++; q.reserve = false; }
+      await kit.shoots(g, q, 'bow', true);
+      if (!F.requested && !q.has.bow) q.plan = null;
+    }
+  }
+
   // ---------- what there is to choose from ----------
   // [its name, how much it would like to be next, what it does]
   const ROWS = [
+    ...kit.urgent,
     ['is thrown', (q, k) => (feet.falls(q) ? Infinity : 0), g => feet.lands(g, F.of(g.me))],
     ['holds its breath', (q, k) => (k.now < F.breath ? Infinity : 0), (g, q) => F.holdsBreath(g, q)],
     ['hops out of it', (q, k) => (q.hop ? Infinity : 0), (g, q) => hopsOut(g, q)],
     // ----- what else they have with them (playerbedkit.js) -----
+    ['runs for cover', (q, k) => ranged(k.o) && k.hits === 1 && !k.bed && (!kit.live || kit.live.by === k.o) ? Infinity : 0, runsForCover],
+    ['aims ahead', (q, k) => ranged(q) && k.there && !kit.live && !kit.rider && k.theirs === 1 ? Infinity : 0, aimsAhead],
     ...kit.rows,
     // (Whoever is about to put dynamite there, or can't get out of there as long as it has somebody at it.)
     ['goes for whoever does that', (q, k) => (k.there && k.far < 8 && !k.walled && kit.wants(q) ? 80 : 0), (g, q) => goesAt(g, q, { cuts: kit.hot(q) || kit.hot(q.foe) ? 2 : 1, ms: 1100 })],

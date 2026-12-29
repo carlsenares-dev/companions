@@ -71,6 +71,41 @@ export function makeDynamite(F, kit) {
     return can.length ? weighted(can, ([, w]) => w)[0] : 'stays';
   }
 
+  // One hit left. Drop the last bundle at the pursuer's feet, sprint
+  // away, turn too soon and try to slip through for a cut on the last flash.
+  async function risks(g, q) {
+    const { me, foe: o } = q, dir = Math.sign(o.me.x - me.x) || q.dir;
+    const hand = kit.live = { kind: 'in hand', by: q };
+    try {
+      feet.face(me, o.me);
+      feet.grabs(q, STICK);
+      await animate(PUTS, g, t => {
+        q.b.lean = dir * 0.22 * t;
+        feet.aims(q, 2.4 - 1.7 * t, t);
+      });
+      if (kit.live !== hand || F.decided()) return;
+      const x = me.x + dir * 5 * q.s;
+      const at = (x - bedAt(o)) / (BLOCK * o.s) + 0.5;
+      q.has.dynamite ||= 1;
+      const it = tosses(q, o, { at, up: ground.top(x).high / (BLOCK * o.s), near: 2 });
+      it.plans.set(o, 'out');
+      feet.grabs(q, 'sword');
+      await feet.runs(g, q, () => spot(it).x - dir * 39 * q.s, { ms: 730, back: true, until: () => it !== kit.live });
+      while (it === kit.live) {
+        const d = (spot(it).x - me.x) / q.s;
+        feet.face(me, o.me);
+        q.b.go = Math.sign(d) * (Math.abs(d) > 10 ? SPEED : 22);
+        q.b.lean = dir * 0.16;
+        feet.aims(q, 1.35 + Math.sin(it.beat / 4) * 0.6, 0.6);
+        await tick(g);
+      }
+    } finally {
+      if (kit.live === hand) kit.live = null;
+      feet.grabs(q, 'sword');
+      q.b.go = q.b.lean = 0;
+    }
+  }
+
   // ---------- put down ----------
   // It goes in a small arc from its hand to its place.
   function tosses(q, o, place) {
@@ -236,7 +271,7 @@ export function makeDynamite(F, kit) {
       const { me } = q, way = Math.sign(me.x - x) || o.dir, k = 1 - far / THROWS;
       if (rides && it.with === q || safe || far > THROWS) continue;
       const n = far <= TWICE ? 2 : far <= ONCE ? 1 : 0, low = me.y - me.jump;
-      if (kit.hurts(q, n, { x: me.x - way * 3 * me.s, y: low - 6 * me.s }, 'blast', [way * (52 + 62 * k), (72 + 74 * k) * (ground.feet(me) > BLOCK * s ? 0.75 : 1) * (rides ? 0.8 : 1)], { own: q === by, turns: n ? way : 0, still: rides ? 130 : 30 })) hit.push([q.me.design.id, n]);
+      if (kit.hurts(q, n, { x: me.x - way * 3 * me.s, y: low - 6 * me.s }, 'blast', [way * (52 + 62 * k), (72 + 74 * k) * (ground.feet(me) > BLOCK * s ? 0.75 : 1) * (rides ? 0.8 : 1)], { own: q === by, last: q === by, turns: n ? way : 0, still: rides ? 130 : 30 })) hit.push([q.me.design.id, n]);
     }
     tell('blast', by, { gone: gone.length, hit, kind: o.cover.kind });
     kit.done('dynamite');
@@ -268,9 +303,10 @@ export function makeDynamite(F, kit) {
     wants(q) { const it = mineIs(), now = clockNow(); return !!putting && putting.by === q.foe && putting.stops && now >= putting.seen || !!it?.down && it.plans.get(q) === 'stays' && left(it) > STAYS; },
     calm() { const it = mineIs(); putting = null; if (it) { const { x, y } = spot(it); kit.drops(it.prop); kit.smokes(x, y, it.on.s, 4, 8); } },
     rows: [
+      ['risks the fuse', (q, k) => k.o.plan === 'blast' && !k.bed && k.hits === 1 && !kit.live && !kit.rider && k.there && !k.walled ? Infinity : 0, risks],
       ['stays up there', q => (upOn(q) && !feet.falls(q) ? 350 : 0), keepsUp],
       ['gets out of there', (q, k) => (danger(q, k.now) && !feet.falls(q) ? 400 : 0), getsOut],
-      ['puts dynamite there', (q, k) => { const due = kit.due('dynamite') || kit.due('blastjump'); return (k.now > q.putAt || !k.there) && k.raids && k.theirBed && F.war.dynamite && q.has.dynamite && !kit.live && k.now >= F.breath && (due || k.goal < 10) && !inWay(q) && !k.walled && (due || !(k.there && k.now < F.war.sword)) ? (due ? Infinity : 500) : 0; }, puts],
+      ['puts dynamite there', (q, k) => { const due = kit.due('dynamite') || kit.due('blastjump'); return (k.now > q.putAt || !k.there) && k.raids && k.theirBed && F.war.dynamite && q.has.dynamite && !kit.live && !kit.rider && k.now >= F.breath && (due || k.goal < 10) && !inWay(q) && !k.walled && (due || !(k.there && k.now < F.war.sword)) ? (due ? Infinity : 500) : 0; }, puts],
       ['waits for the bang', (q, k) => (mineIs()?.by === q && !k.there ? 350 : 0), (g, q) => { const it = mineIs(); return it ? drifts(g, q, it) : null; }],
     ],
   };

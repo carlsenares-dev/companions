@@ -13,7 +13,7 @@ await loadAbilities(designs);
 DRAWN.beds = true;
 
 export const FLOOR = { surfaces: [], size: 4, width: 1600, height: 900 }, WINDOW = { ...FLOOR, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1300, y: 500 }] };
-const KINDS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning'];
+const KINDS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning', 'print', 'spilt', 'line', 'needle', 'foothold'];
 export const ours = () => [...props].filter(p => KINDS.includes(p.kind)).map(p => p.kind);
 export const all = (D, what) => D.beds.told.filter(q => q.what === what);
 
