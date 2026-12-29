@@ -4,7 +4,6 @@
 // way, and a pill pops up over it with how long that took, "pong 23 ms": the further the friend, the
 // longer. With nobody about it pings itself (localhost): out and straight back, "pong 1 ms".
 
-import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, env, wait, animate, stoppable, lerp, rand, clamp } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
@@ -41,10 +40,10 @@ export default {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const friend = cast.filter(o => standingBy(me, o) && bystander(o, 'look')).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
       .find(o => may(g, 'medium', [o]));
     const present = friend && recipient(friend);
-    const trip = friend ? stoppable(g, () => !present() || !bystander(friend, 'look')) : g;
+    const trip = friend ? stoppable(g, () => !present()) : g;
     let restoreEyes;
     const ink = [me.look.color('@O', 0, 0, clockNow()), '#FFFFFF'];
     const tiny = { kind: 'ping', owner: me, x: 0, y: 0, on: false, drawFront(now) {

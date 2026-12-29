@@ -219,7 +219,7 @@ function crash(me, x, y, far, ground) {
   props.add(prop);
 }
 // Feathers out of (x, y), that take their time to come down. (With nobody left on the screen that ends sooner: playergiantbody.js.)
-function feathers(me, x, y, u, n, way = 0) {
+function feathers(x, y, u, n, way = 0) {
   const t0 = clockNow(), list = [], prop = { kind: 'feathers', owner: null, aboveFloor: true, drawFront(now) {
     const { ctx } = env, a = ctx.globalAlpha, ends = cast.length ? Infinity : prop.ends ??= now + 400;
     for (const f of list) {
@@ -235,7 +235,7 @@ function feathers(me, x, y, u, n, way = 0) {
     const a = rand(-1.5, 1.5) + 0.7 * way, v = rand(12, 74) * u;
     list.push({ x: x + Math.sin(a) * v * 0.4, y: y - Math.cos(a) * v * 0.55, vx: Math.sin(a) * v * 0.45, vy: rand(-6, 9) * u, g: rand(4, 12) * u, life: rand(900, 1900), scale: Math.max(1, Math.round(u * rand(0.4, 0.8))) });
   }
-  props.add(prop, me);
+  props.add(prop);
 }
 // Something heavy came down there: dust to both sides.
 function dusty(x, y, u, wide, n) {
@@ -465,7 +465,6 @@ function prey(foe, S, made, by, duel) {
     F.struck = true;                                          // (nothing more to do with it)
   };
   F.letsGo = () => {
-    if (duel?.cancelled) return;
     if (p.stride === F.stride) p.stride = 0;                   // (also when it falls by now, a fall doesn't put that back; but not once it walks by itself)
     if (!F.mine) return;
     if (foe.jump) Object.assign(foe, { y: foe.y - foe.jump, jump: 0, anchor: null });      // (in the middle of a hop)
@@ -509,7 +508,7 @@ async function alone(g, foes, strike, S, made, duel) {
       crash(me, x, o.y, 78 * u, true);
       M.giant.sheds('arm' + M.N, 1, dir * 30, -90);
       M.giant.spills(x, o.y - 5 * u, 16, 200 * u / me.s, 0.7 * dir);
-      feathers(me, x, o.y, u, 34, 0.3 * dir);
+      feathers(x, o.y, u, 34, 0.3 * dir);
     } else F.opens(t);
     for (const one of others) M.giant.fling(one, 300, 5, { x, y: o.y - 10 * u }, strike.its);
     if (M.mine) pulse(me, 'squash');
@@ -599,7 +598,7 @@ async function both(g, foes, strike, S, [madeA, madeB], duel) {
     crash(me, p.x, p.y, 34 * u, false);
     // It goes right through, and comes out on the other side: up it whirls, higher than the head.
     const o = A.giant.fist('arm' + A.F);
-    if (o) { crash(me, o.x + dir * 12 * u, o.y - 8 * u, 26 * u, false); feathers(me, o.x, o.y, u, 14, -dir); A.giant.spills(o.x, o.y, 5, 110 * u / me.s, -dir); }
+    if (o) { crash(me, o.x + dir * 12 * u, o.y - 8 * u, 26 * u, false); feathers(o.x, o.y, u, 14, -dir); A.giant.spills(o.x, o.y, 5, 110 * u / me.s, -dir); }
     A.giant.loses('arm' + A.F, -dir * 62 * u / me.s, -205 * u / me.s, -dir * 9);
     A.giant.spills(p.x, p.y, 4, 90 * u / me.s, -dir);
     A.thump(t, 0.7, 40);
@@ -619,7 +618,7 @@ async function both(g, foes, strike, S, [madeA, madeB], duel) {
     B.frees = keeps(foe, me, duel);
     crash(me, p.x, p.y, 78 * u, false);
     A.giant.spills(p.x, p.y, 8, 120 * u / me.s, 0.5 * dir);
-    feathers(me, p.x, p.y, u, 26, 0.4 * dir);
+    feathers(p.x, p.y, u, 26, 0.4 * dir);
     A.thumps.push([t, 0.05]);
     const c = B.giant.crown();
     B.rides = false; shot = { x: c.x, y: c.y, t };
@@ -628,7 +627,7 @@ async function both(g, foes, strike, S, [madeA, madeB], duel) {
     const o = B.ground(), c = B.giant.crown();
     crash(foe, c.x, c.y + 60 * u, 60 * u, false);
     B.giant.spills(c.x, c.y + 40 * u, 16, 190 * u / foe.s, 0.6 * dir);
-    feathers(me, c.x, c.y + 50 * u, u, 26, 0.3 * dir);
+    feathers(c.x, c.y + 50 * u, u, 26, 0.3 * dir);
     B.giant.crumble(dir * HEAP.x, () => endsOf(ledge) ?? [o.x - 1e4, o.x + 1e4], HEAP.wide, HEAP.high, HEAP.seat * foe.s / u);
     B.giant.fluff(900, 2900);
   };
@@ -689,7 +688,7 @@ async function both(g, foes, strike, S, [madeA, madeB], duel) {
     if (B.mine) { B.stands(o.x); foe.pose.eyes = 'closed'; pulse(foe, 'squash'); }
     B.frees?.();
     for (const d of [-1, 1]) B.giant.spills(o.x + d * 16 * u, o.y - 12 * u, 3, 95 * u / foe.s, 1.4 * d);
-    feathers(me, o.x, o.y - 8 * u, u, 16);
+    feathers(o.x, o.y - 8 * u, u, 16);
     landed = foe.anchor ?? {};
   }
   // Down the arm that is held out: onto the shoulder, along it, and off.

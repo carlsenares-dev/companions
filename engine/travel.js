@@ -45,9 +45,9 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
 // Return the original promise directly everywhere else.
 export function travelTo(spot, g, how, ownHop = false, purpose) {
-  return trips?.quiet(g.me) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
+  return trips?.quiet(g.me) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop);
 }
-async function journey(spot, g, how, ownHop, checked, purpose) {
+async function journey(spot, g, how, ownHop, checked) {
   still(g);
   const me = g.me;
   if (spot) spot = checked ? trips.place(me, spot) : allowed(me, spot);
@@ -86,7 +86,6 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
   trip.what.id = way.route ? 'route' : way;
   const record = open([g], trip);
-  trips?.note(record, way, spot, from, checked, purpose);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
@@ -105,17 +104,15 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
     }
     else {
       if (record) record.id = 'hop';
-      trips?.note(record, 'hop', spot, from, checked, purpose);
       ok = await hopToSpot(spot, g, ownHop) !== false || !checked;
     }
-    if (!record?.trip) close(record, g);
-    if (!ok) { if (!checked) await fallDown(g); return; }
-    // A spot below its surface (inside the search bar) takes a last small hop down.
-    const pt = spotPoint(me, spot);
-    if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
-    if (checked) return trips.land(g, spot);
-    arrive(me, spot);
   } finally { close(record, g); }
+  if (!ok) { if (!checked) await fallDown(g); return; }
+  // A spot below its surface (inside the search bar) takes a last small hop down.
+  const pt = spotPoint(me, spot);
+  if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
+  if (checked) return trips.land(g, spot);
+  arrive(me, spot);
 }
 
 // The spot of one that flies off it for something up in the air and comes back later, as its `dest` meanwhile: it lands

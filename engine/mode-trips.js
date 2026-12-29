@@ -2,7 +2,7 @@
 // anchor. Once a trip starts, losing the goal ends the run even for scripts
 // that catch the cancellation and wait only on the other participants.
 import { Cancelled, still, isCurrent, env, clockNow, tick } from './core.js';
-import { modeOf, screenMode } from './modes.js';
+import { modeOf } from './modes.js';
 import { sizeOf, MODES, louder } from './mode-rules.js';
 import { doing } from './records.js';
 import { ability } from './abilities.js';
@@ -28,6 +28,7 @@ const place = (me, spot) => allowed(me, newName(spot), newName);
 
 const active = new WeakMap();
 const calmly = me => MODES[modeOf(me)]?.largest === 'small';
+const blocksAside = me => calmly(me) && !doing(me)?.asked;
 function recolor(me) {
   const trip = active.get(me);
   if (!trip || !calmly(me)) return true;
@@ -54,7 +55,7 @@ function context(g, how, purpose, furniture, outer) {
 
 // Predict the hop out of a search bar without standing up. A route includes
 // every approach, including a hopper's small steps between two landings.
-function path(me, spot, from, after, exit, measuring = false) {
+function path(me, spot, from, after, exit) {
   const goal = spotPoint(me, spot), start = from && baseOf(newName(from)), target = baseOf(spot);
   if (!goal) return null;
   const a = start?.geom(), b = target.geom();
@@ -66,9 +67,9 @@ function path(me, spot, from, after, exit, measuring = false) {
   const x = after ? me.x : exit?.x ?? me.x, y = after ? me.y : exit?.y ?? me.y;
   const dy = goal.y - y, direct = Math.hypot(goal.x - x, dy);
   const style = walkStyle(me.design), same = start?.id === target.id;
-  const route = !measuring && !same && a && !['chair', 'caret'].includes(start.kind) && planRoute(start, target, env.S, 4, hopStop(me));
+  const route = !same && a && !['chair', 'caret'].includes(start.kind) && planRoute(start, target, env.S, 4, hopStop(me));
   const short = direct < 26 * me.s && dy > -12 * me.s;
-  const own = !measuring && readyTravel(me.design).find(id => can(me, id) && ability(id)?.travel);
+  const own = readyTravel(me.design).find(id => can(me, id) && ability(id)?.travel);
   const ground = same ? 'walk' : route ? { route } : short ? 'hop' : null;
   function measure(way) {
     const name = way.route ? 'route' : way;
@@ -226,25 +227,9 @@ function plan(check, spot, from, after = false) {
   return true;
 }
 
-// The running trip keeps the actual departure, even where nothing limits
-// the choice. Measuring an already selected way never draws another.
-function note(record, way, spot, from, check, purpose) {
-  if (!record || !modeOf(record.asker)) return;
-  const me = record.asker;
-  const choice = check?.choice?.way === way ? check.choice : path(me, spot, from, false, null, true)?.measure(way);
-  if (!choice) return;
-  record.trip = { ...choice, rescue: check?.rescue || purpose === 'quiet' };
-  const events = screenMode.events;
-  if (events && record.revision !== events.revision && !events.beforeWay(record)) throw new Cancelled();
-}
-
 function substitute(g, way, spot) {
   const check = active.get(g.me);
-  const r = doing(g.me);
-  if (!check || check.unlimited || !isCurrent(check.g)) {
-    if (r?.trip && isCurrent(g)) note(r, way, spot, null, check);
-    return way;
-  }
+  if (!check || check.unlimited || !isCurrent(check.g)) return way;
   const p = path(g.me, spot, null);
   if (!p) throw new Cancelled();
   const options = available(p, check.rescue).map(([id]) => id);
@@ -253,7 +238,6 @@ function substitute(g, way, spot) {
     const choice = p.measure(id);
     if (!fits(check, choice) || check.life && !choice.near && !check.far) continue;
     check.choice = choice;
-    if (r?.trip) note(r, id, spot, null, check);
     return id;
   }
   throw new Cancelled();
@@ -319,8 +303,7 @@ function off(me) {
 }
 function floorTime(me, now) {
   const minutes = MODES[modeOf(me)]?.back;
-  if (me.atHome) { floors.delete(me); return; }
-  if (!minutes) { off(me); return; }
+  if (!minutes || me.atHome) { floors.delete(me); return; }
   const base = me.anchor && baseOf(me.anchor);
   if (base && base !== FLOOR && !['bed', 'chair'].includes(base.kind)) { floors.delete(me); return; }
   const time = floors.get(me) ?? { age: 0, retry: 0, last: now };
@@ -367,5 +350,5 @@ function bumble(me, distance) {
   return calmly(me) && (active.get(me)?.choice?.near ?? nearby(points(distance)));
 }
 
-export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
+export const trips = { quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, blocksAside, rescue, compare,
   floorTime, off, due, back };

@@ -6,7 +6,6 @@
 //
 // patHeads is for the other way round too (Cerberus bringing it something: fetch.js).
 
-import { canMakeRoom } from '../records.js';
 import { wait, animate, lerp, clamp, easeOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
@@ -85,10 +84,10 @@ export default {
     const me = g.me, s = me.s, p = me.pose, real = freeCerberus(me), side = sideFor(me, real ? Math.sign(real.x - me.x) || -1 : -1);
     if (!side || me.anchor?.rest === 'lean') return;
     // The real one comes when it's free; the rest of this goes on both their run tokens.
-    if (real && canMakeRoom([me, real, { x: me.x + side * BESIDE * me.s, y: me.y }], 16 * me.s) && hooks.playWith?.(me, [real], ([gH, gC]) => comeToHeel(gH, gC, side))) return;
+    if (real && hooks.playWith?.(me, [real], ([gH, gC]) => comeToHeel(gH, gC, side))) return;
     if (cast.some(o => o.design.id === 'cerberus' && o.alpha > 0.5)) return;   // (it's here, but busy: no second one)
-    if (hooks.makeRoom?.([me, { x: me.x + side * BESIDE * s, y: me.y }], 16 * s) === false) return;
     standHere(me);
+    hooks.makeRoom?.([me, { x: me.x + side * BESIDE * s, y: me.y }], 16 * s);
     setShape(me, 'normal', 'front');
     const stuck = await plantSpear(g, -side * 8);
     let pup = null;
@@ -119,7 +118,7 @@ function callOut(H) {
 async function comeToHeel(gH, gC, side) {
   const H = gH.me, C = gC.me, s = H.s;
   standHere(H); standHere(C);
-  if (hooks.makeRoom?.([H, C, { x: H.x + side * BESIDE * s, y: H.y }], 16 * s) === false) return;   // (anyone standing where it'll sit moves aside)
+  hooks.makeRoom?.([H, C, { x: H.x + side * BESIDE * s, y: H.y }], 16 * s);   // (anyone standing where it'll sit moves aside)
   setShape(H, 'normal', 'front');
   const stuck = await plantSpear(gH, -side * 8);
   try {

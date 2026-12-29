@@ -20,7 +20,7 @@ export default {
   label: 'Paper bite',
   async attack(g, mite) {
     const me = g.me, p = me.pose, s = me.s, side = Math.sign(mite.x - me.x) || 1, was = shapeOf(me);
-    const open = { x: 9 * s + (mite.foe ? 3 : 0) * s };          // how far off it the jaws stop
+    const open = { x: 9 * s + (mite.foe && mite.way !== 'back' ? 3 : 0) * s };   // how far off it the jaws stop
     try {
       p.eyes = side > 0 ? 'right' : 'left';
       await foldTeller(g, 'snap', { ms: mite.foe ? 60 : 100 });
