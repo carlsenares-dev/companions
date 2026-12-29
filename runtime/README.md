@@ -418,17 +418,22 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 - `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- Those for now and then, dances, ways to go far and attacks for a duel are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle`,
+  `moves.dance`, `moves.travel` and `moves.fight`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
   `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
+- One for a fight (`fight`) is an attack of a duel. Its number `hit` says which picture hits. The companion goes over until that picture touches
+  the other one, and the blow lands only where it does, on one up in the air too, which costs what a big blow costs, and half as much again when the hit comes more than
+  1.2 seconds after the first picture (those are easier to get away from, too). It takes turns with the other attacks, comes early in a duel, and is
+  at most half of what the companion begins (`fightMove` in `engine/plays.js`). One that shoots uses it on whoever has come close. A companion that
+  never fights a duel has none. Show me has each on its own, by its name in `does`, on another companion: it hits once, and nobody wins.
 - When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
-  the order idle, dance and travel, followed by those that are off.
+  the order idle, dance, travel and fight, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -455,7 +460,7 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
 the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
-hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
+hop, travel, pointer, win, lose and fight use version 1 while no released app reads animations without those moments. If one does,
 files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
@@ -1225,7 +1230,8 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't, or a duel while two others are in one: a big attack
   and an attack on another companion count as duels),
-  `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
+  `elsewhere` (it is on another screen), `unknown` (a key it doesn't have, or an attack somebody drew that is gone, or for another
+  moment, once what plays it has loaded), `nothing` (the move was
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or during loading
   someone gave either companion a command, picked it up or took it off, even briefly) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or the host couldn't bring
