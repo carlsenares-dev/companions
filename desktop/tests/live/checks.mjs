@@ -435,10 +435,12 @@ export async function liveTest({ system, cast, skin, other, pictureFile, install
       await openSettings();
       for (const one of [skin, other]) two.push(await dropSkin(one));
       for (const id of two) await until(`${id} is there`, () => notResting(here(id), where()), 60000);
+      const on = two.map(id => here(id).on).join(', ');
       await closeSettings();
-      return two.map(id => here(id).on).join(', ');
+      return on;
     })) return;
     for (const time of [1, 2]) await check(`asked to, they fight for their beds to the end (${time})`, async () => {
+      for (const id of two) await until(`${id} rests`, () => notResting(here(id), where()), 60000);
       const from = app.log.read(), key = 'fight.beds', start = here(two[0]);
       await ask('the fight for the beds', { do: 'showMe', id: two[0], key }, at => { const r = showMeResult(app.log.since(at), two[0], key); return r.answered ? { at: at + r.answeredAt } : null; }, 240000);
       const r = showMeResult(app.log.since(from), two[0], key, start), problem = notPlayed(r, key, 8000);
