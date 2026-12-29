@@ -151,6 +151,5 @@ export async function hitchhike(g, way = SNAIL) {
 
 export default {
   label: 'Rides on friend',
-  size: [null, 'medium'],
   idle: g => hitchhike(g),
 };

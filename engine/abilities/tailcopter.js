@@ -17,7 +17,6 @@ const HANG = 0.42;               // how far its nose hangs down (radians)
 
 export default {
   label: 'Tail flight',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);

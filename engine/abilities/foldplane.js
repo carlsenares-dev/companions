@@ -26,7 +26,6 @@ const crease = (me, s) => fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', me.look.ma
 
 export default {
   label: 'Paper plane',
-  size: 'medium',
   // over: how far above the higher end it glides, its pixels (the sticky note flying up to just under
   // something: 0); by default as high as the trip asks for.
   async travel(spot, g, from, { over } = {}) {

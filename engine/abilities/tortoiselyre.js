@@ -11,7 +11,6 @@ import { starlightOf } from './starlight.js';
 
 export default {
   label: 'Plays lyre',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, light = starlightOf(me);
     standHere(me); setShape(me, 'normal', 'front');

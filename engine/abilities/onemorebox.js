@@ -41,7 +41,6 @@ function stack(me, tower, lean) {
 
 export default {
   label: 'One more box',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || !me.design.body.variants?.bare) return;

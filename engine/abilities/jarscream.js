@@ -154,7 +154,6 @@ function between(me, o) {
 
 export default {
   label: 'Screams in jar',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

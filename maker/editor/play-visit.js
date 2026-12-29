@@ -7,7 +7,6 @@
 //   visits.open(id, as, from)       to the one with that id, or to a new one (null), for the moment `as` if there is one already.
 //                                   from: the key (data-focus) of what was pressed
 //   visits.now()                    the companion with the animation in it, all that is on the grid included. null: nobody is there
-//   visits.goBack()                 one screen back, as with its Back: true, also when it can't be now
 //   visits.using(), visits.kept(value), visits.focus(), visits.destroy()      as in editor.js, for as long as somebody is there
 //
 // tr to clipboard: as in editor.js. element: the companion's editor. Besides:
@@ -26,6 +25,7 @@ import { playToOpen } from '../source.js';
 import { nextName } from './own-moves.js';
 import { createPlayDraft } from './play-draft.js';
 import { createPlayEditor } from './play-editor.js';
+import { GO_BACK } from './start.js';
 
 const WORDS = { colors: 'own.colors', file: 'own.file' };      // why the companion can't have it as it is
 
@@ -47,6 +47,9 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
       e.preventDefault();
       goBack(mine);
     });
+    // Escape where nothing of the editor has the keyboard, while it is asked how it begins: as if it had. (It's told to that page alone, and
+    // it doesn't travel up.)
+    place.addEventListener(GO_BACK, e => { e.preventDefault(); e.target.dispatchEvent(new e.target.ownerDocument.defaultView.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }, true);
     visit = mine;
     element.before(place);
     element.hidden = true; hide(true);
@@ -78,7 +81,7 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
   }
   // (While "Use it" is under way it goes back by itself in a moment, and with everything there is.)
   function goBack(mine) {
-    if (mine.editor.using() || mine.editor.back()) return;
+    if (mine.editor.using()) return;
     mine.editor.now();
     if (visit !== mine) return;                                // (whoever was told of the last stroke closed it all)
     if (!mine.draft.problem()) through(mine, mine.draft.back());
@@ -89,7 +92,7 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
   }
 
   return {
-    open, isOpen: () => !!visit, goBack() { goBack(visit); return true; },
+    open, isOpen: () => !!visit,
     loss() { const why = visit?.draft.problem(); return why ? t(WORDS[why] ?? 'play.fault') : null; },
     now() { const mine = visit; mine?.editor?.now(); return mine && { source: mine.draft.now(), name: mine.name }; },
     using: () => visit?.editor?.using() ?? null,

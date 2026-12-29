@@ -5,7 +5,7 @@
 // if he had never held a broom in his life. (Shown on request, he's caught in the end.)
 
 import { clockNow } from '../clock.js';
-import { may, tick, wait, animate, lerp, rand, chance, isCurrent, Cancelled } from '../core.js';
+import { tick, wait, animate, lerp, rand, chance, isCurrent, Cancelled } from '../core.js';
 import { setShape, handPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -141,12 +141,11 @@ async function hammer(g, tools, caught = 0) {
 
 export default {
   label: 'Secret work',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, shown = !me.idle;
     standHere(me);
     if (!me.anchor) return;
-    if ((!shown && !unseen(QUIET)) || !may(g, 'medium')) { await whistle(g); return; }
+    if (!shown && !unseen(QUIET)) { await whistle(g); return; }
     const t0 = clockNow(), tools = { art: null, side: 1 }, base = baseOf(me.anchor);
     // His work, over as soon as somebody looks.
     const gg = stoppable(g, () => !shown && seenSince(t0));

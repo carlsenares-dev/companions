@@ -76,7 +76,6 @@ const topOf = me => me.y - me.jump + me.bob - (me.shape.bh + me.shape.leg) * me.
 
 export default {
   label: 'Full head',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, u = () => tinyUnit(me);
     standHere(me);

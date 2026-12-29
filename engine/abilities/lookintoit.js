@@ -98,7 +98,6 @@ export async function watching([g, ...friends]) {
 
 export default {
   label: 'Makes sleepy',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

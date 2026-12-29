@@ -57,7 +57,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     struck(me);
     if (how === 'yes' && big) return goesOver(me, mark, ball);
     if (how === 'yes' && size >= middle && size < large) { const way = catches(me, mark, ball, size); if (way) return way; }
-    if (how === 'yes') takes(me, mark, away(me, ball), size >= middle, ball);
+    if (how === 'yes') takes(me, mark, away(me, ball), size >= middle, ball.thrown);
     return big ? 'through' : 'stop';
   }
   // Another companion's. `ball.back(g)`: what it does about that at last, in place of throwing one at the pointer.
@@ -67,7 +67,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     lately.set(me, clockNow());
     stick(me, ball.x, ball.y, size);
     struck(me);
-    takes(me, { times: [], back: ball.back }, away(me, ball), size >= middle, ball);
+    takes(me, { times: [], back: ball.back }, away(me, ball), size >= middle, ball.thrown);
     return 'stop';
   }
   const isFirm = me => stands(me) && !onSomebody(me) && !keepsStill(me);
@@ -90,7 +90,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   function goesOver(me, mark, ball) {
     const dir = away(me, ball), firm = isFirm(me), held = firm && idleIsHeld();
     if (firm && !held && getsIn(me, mark, dir, ball, rides, true)) return 'over';
-    const falls = takes(me, mark, dir, true, ball);
+    const falls = takes(me, mark, dir, true, ball.thrown);
     return held ? 'stop' : falls ? 'over' : 'through';
   }
   // Its seat is this one's from now on, and free again when that is over, in whatever way. (The run that was there before has yet to end.)
@@ -119,17 +119,17 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     return { ducks, back: last && whileSeen(last) };
   }
   // What it does about it: the first line that fits. Whether it was bowled over.
-  function takes(me, mark, dir, hard, ball) {
+  function takes(me, mark, dir, hard, thrown) {
     if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest = true; return false; }     // (as a click does)
     if (flies(me) && !hard) return false;
     const loose = me.sleeping || hangs(me) || flies(me);                                  // (these fall whether they are at Still or not)
     const reaction = hard && (loose || !keepsStill(me)) ? bowled : hangs(me) ? swings : flinches;
-    return react(me, reaction, { by: ball.from, dir, ...afterwards(mark, ball.thrown) }) && reaction === bowled;
+    return react(me, reaction, { dir, ...afterwards(mark, thrown) }) && reaction === bowled;
   }
   // The way there for both: a reaction(g, { kind, contact, off, ...more }) of reactions.js, ride.js or stuck.js. `ends`: also to be put back when it's over.
-  function react(me, reaction, { by, ...more } = {}, ends = null) {
+  function react(me, reaction, more = {}, ends = null) {
     const mark = markOf(me);
-    return strike(me, { by, keep: 'hanging', restore() { mark.ducks = false; ends?.(); },
+    return strike(me, { keep: 'hanging', restore() { mark.ducks = false; ends?.(); },
       start: (g, contact) => reaction(g, { kind, contact, off: ms => mark.snow?.off(ms), ...more }) });
   }
 

@@ -42,7 +42,6 @@ function above(me) {
 
 export default {
   label: 'Hangs down',
-  size: 'medium',
   hangs: true,                                  // (the gallery gives it something to hang from)
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;

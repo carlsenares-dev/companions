@@ -8,7 +8,7 @@
 //
 // Everybody does that with what it has: with the arm that holds the ball, or, without hands or as small as the ball, with a kick. The ball is the one that was held out, as large, and in the same place in the frame before and after:
 // ball.js gives it away (`gives`), and from then on it is one of this run's own, that nobody can take. Whatever interrupts this, it bursts where it is, and always it gives back just the snow it was made of. The numbers are `endings` in snow.js.
-import { admit, env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled } from '../core.js';
+import { env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled } from '../core.js';
 import { baseOf, cast, handPoint, idleIsHeld, pulse, setShape } from '../companion.js';
 import { armsKind } from '../arms.js';
 import { can } from '../catalog.js';
@@ -116,7 +116,7 @@ export function createEndings({ kind, throws, builds, on = () => true, less = ()
   // ---------- at somebody ----------
   async function atSomebody(it) {
     const { g, whole, me, yard, ball, side, low } = it, o = throws.goalFor(me, ball, it);
-    if (!o || !admit(me, 'throw', [o])) return false;
+    if (!o) return false;
     await idea(it, () => eyesOn(me, middleOf(o)));
     const dir = low ? side : Math.sign(o.x - me.x) || side, across = dir !== side;
     const goes = await throws.passes(whole, g, yard, ball, o, {
@@ -148,7 +148,7 @@ export function createEndings({ kind, throws, builds, on = () => true, less = ()
   const clearOf = ({ me }) => (x1, x2) => { const q = pointerAt(), far = kind.up.beside * env.S, high = kind.up.tall * env.S; return !q || q.x < x1 - far || q.x > x2 + far || q.y < me.y - high - far || q.y > me.y + far; };
   async function asSnowman(it) {
     const { g, whole, me, side } = it, far = clearOf(it);
-    if (friendFor(me) || !builds(me, far) || !admit(me, 'snowman')) return false;
+    if (friendFor(me) || !builds(me, far)) return false;
     await idea(it, () => { me.pose.eyes = side > 0 ? 'right' : 'left'; });
     await patsIn(it);
     seen.snowman++;
@@ -205,7 +205,7 @@ export function createEndings({ kind, throws, builds, on = () => true, less = ()
     return true;
   }
   async function onItself(it) {
-    if (!roomOver(it) || !admit(it.me, 'snowball')) return false;
+    if (!roomOver(it)) return false;
     const { g, whole, me, yard, ball, side, low, R } = it, p = me.pose;
     await idea(it, () => { p.eyes = 'up'; });
     // (The pointer comes into its way: it falls apart there.)

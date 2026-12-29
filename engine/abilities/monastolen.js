@@ -135,6 +135,5 @@ export async function steal([g, gF]) {
 
 export default {
   label: 'Gets stolen',
-  size: ['small', 'medium'],
   idle: g => withFriend(g, steal),
 };

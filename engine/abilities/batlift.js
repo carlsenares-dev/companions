@@ -56,7 +56,6 @@ const grips = me => [() => handPoint(me, 'L'), () => handPoint(me, 'R'), () => b
 
 export default {
   label: 'Flies with bats',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

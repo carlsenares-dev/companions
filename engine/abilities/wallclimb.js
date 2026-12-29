@@ -4,7 +4,6 @@
 // some snails really do. The climb itself is climb.js's, at a snail's pace: only up a
 // real window side that shows. Where there's none, it rides its leaf on the breeze (leafboat.js).
 
-import { may } from '../core.js';
 import climb from './climb.js';
 import leafboat from './leafboat.js';
 import { can } from '../catalog.js';
@@ -27,14 +26,12 @@ function onWall(me) {
 
 export default {
   label: 'Climbs walls',
-  size: 'medium',
   goes: climb.goes,
   async travel(spot, g, from) {
     const me = g.me;
     if (!spotPoint(me, spot)) return;
     try {
       await climb.travel(spot, g, from, { speed: SPEED, drop: DROP, silk: SILK, shade: SHADE,
-        quiet: () => !may(g, 'big'),
         otherwise: can(me, 'leafboat') ? leafboat.travel : undefined,
         onFrame: (where, ledge) => {
           me.pose.variant = rippleLook(me);

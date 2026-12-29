@@ -23,7 +23,6 @@ const sparkles = (me, n, x = me.x, y = me.y) => {
 
 export default {
   label: 'Rainbow slide',
-  size: 'big',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;

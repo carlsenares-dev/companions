@@ -252,7 +252,6 @@ const mate = me => cast.filter(o => free(me, o) && o.shapes.normal.bw <= 16 && o
 
 export default {
   label: 'Boat trip',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

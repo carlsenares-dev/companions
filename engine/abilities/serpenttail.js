@@ -5,7 +5,7 @@
 // For a companion with three heads (heads.js: Cerberus) and a tail in two pieces in its side view
 // (the serpent's head on its "tip").
 
-import { during, wait, animate, chance, rand } from '../core.js';
+import { wait, animate, chance, rand } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { BANG } from '../props.js';
 import * as fx from '../particles.js';
@@ -26,7 +26,6 @@ function tailEnd(me) {
 
 export default {
   label: 'Fights tail',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, face = chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand' || !me.design.body.side?.tail) return;
@@ -58,6 +57,6 @@ export default {
       p.tail = 0;
     }
     // And after it, round and round.
-    await during(g, 'tailchase', () => tailchase.idle(g));
+    await tailchase.idle(g);
   },
 };

@@ -173,7 +173,6 @@ async function goldenRose(g) {
 
 export default {
   label: 'Golden friend',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     if (me.anchor?.rest === 'lean') return;

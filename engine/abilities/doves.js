@@ -65,7 +65,6 @@ export const skyBy = (me, side) => ({ x: me.x + side * rand(60, 85) * me.s, y: M
 
 export default {
   label: 'White doves',
-  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

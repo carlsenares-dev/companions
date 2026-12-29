@@ -15,7 +15,6 @@ const armpit = (me, side) => { const q = pawsOf(me); return { x: me.x + side * (
 
 export default {
   label: 'Juggles',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

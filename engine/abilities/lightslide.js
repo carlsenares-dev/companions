@@ -166,7 +166,6 @@ async function slide(spot, g) {
 
 export default {
   label: 'Light slide',
-  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, start = from || (me.anchor ? baseOf(me.anchor) : null);

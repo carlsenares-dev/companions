@@ -12,7 +12,6 @@ const LOOPS = [8, 4];                // half as high as the loop is that gets he
 
 export default {
   label: 'Bee flight',
-  size: 'big',
   // (For whoever has to know how much room she needs besides: engine/weather/builders.js.)
   loops: LOOPS,
   async travel(spot, g) {

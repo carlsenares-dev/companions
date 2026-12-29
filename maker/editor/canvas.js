@@ -9,6 +9,7 @@
 //   grid.hold(squares, color)       these are shown over it until show() is called: a stroke that isn't kept yet
 //   grid.pen({ color, tip, mirror })  what a press would do, shown under the pointer (color null: it empties; tip 0: nothing)
 //   grid.select(box)                a frame around a box, or none (null)
+//   grid.outline(list)              frames on parts of the drawing: [{ box, name }]
 //   grid.marks(list, chosen)        what can be taken hold of on it, chosen: the id of the one that is: marks.js has what is in the
 //                                   list, here each has a `label` for screen readers, the first of a kind its `name`, and one
 //                                   that can be taken away what its × is called (`away`). title: what the pointer over it shows,
@@ -91,9 +92,9 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
   const tell = (name, ...args) => on[name]?.(...args);
   const canvas = h('canvas', { class: 'ed-squares', 'aria-hidden': 'true' }), pen = canvas.getContext('2d');
   const middle = h('div', { class: 'ed-middle', hidden: true }), hovers = [0, 1].map(() => h('div', { class: 'ed-hover', hidden: true }));
-  const frame = h('div', { class: 'ed-frame', hidden: true }), cursor = h('div', { class: 'ed-cursor', hidden: true });
+  const frame = h('div', { class: 'ed-frame', hidden: true }), cursor = h('div', { class: 'ed-cursor', hidden: true }), parts = h('div', { class: 'ed-parts' });
   // (The grid takes keys of its own, and says itself what is under them.)
-  const paper = h('div', { class: 'ed-paper', dir: 'ltr', tabindex: '0', role: 'application', 'data-focus': 'grid' }, canvas, middle, frame, ...hovers, cursor);
+  const paper = h('div', { class: 'ed-paper', dir: 'ltr', tabindex: '0', role: 'application', 'data-focus': 'grid' }, canvas, middle, parts, frame, ...hovers, cursor);
   const said = h('div', { class: 'ed-said', role: 'status' }), over = h('div', { class: 'ed-over' }), heldMarks = h('div', { class: 'ed-marks' }), how = h('span', { id: `ed-grid-${++grids}`, hidden: true }, keys), place = h('div', { class: 'ed-place' }, paper, over, said, how);
   over.append(heldMarks);
   parent.append(place);
@@ -188,7 +189,7 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     for (const [side, n] of [['left', c0], ['top', r0], ['width', c1 - c0 + 1], ['height', r1 - r0 + 1]]) el.style[side] = `${n * sq}px`;
     el.hidden = false;
   }
-  let selected = null, marks = [], chosen = null;
+  let selected = null, outlines = [], marks = [], chosen = null;
   // Each mark is one element for as long as it's there, so that the keyboard stays on it while it's moved.
   const markEls = new Map();                                   // id -> its element
   const cross = h('button', { type: 'button', class: 'ed-mark-x', tabindex: '-1', hidden: true, onclick: () => tell('away', chosen) }, icon('close'));
@@ -234,6 +235,7 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     middle.hidden = !brush.mirror || drawing?.tools === false;
     middle.style.left = `${width * sq / 2}px`;
     if (selected) put(frame, selected); else frame.hidden = true;
+    parts.replaceChildren(...outlines.map(({ box, name }) => { const el = h('div', { class: 'ed-part', 'data-part': name }); put(el, box); return el; }));
     placeMarks();
     if (!cursor.hidden) put(cursor, [...at, ...at]);
     hover();
@@ -390,6 +392,7 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
     say(text) { said.textContent = text; },
     pen(next) { brush = { ...brush, ...next }; placeAll(); },
     select(box) { selected = box; placeAll(); },
+    outline(list) { outlines = list; placeAll(); },
     marks(list, one = null) { marks = list; chosen = one; placeMarks(); hover(); },
     tapping(isOn) { taps = isOn; explain(); placeAll(); },
     busy: () => !!press,

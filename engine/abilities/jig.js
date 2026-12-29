@@ -35,7 +35,6 @@ async function step(g, tune, legs, stride = 0, h = 2) {
 
 export default {
   label: 'Irish dance',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1, tune = { next: 0 };
     if (!me.anchor || me.anchor.rest === 'lean') return;

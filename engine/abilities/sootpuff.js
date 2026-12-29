@@ -21,7 +21,6 @@ function cloud(me, x, y, n = 24) {
 
 export default {
   label: 'Soot cloud',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -76,7 +76,6 @@ export async function waveTo(gA, gB) {
 
 export default {
   label: 'High five',
-  size: [null, 'medium'],
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
   partners: [FRIEND],
   async idle(g) {

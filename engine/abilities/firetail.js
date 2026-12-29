@@ -19,7 +19,6 @@ const smoke = (me, n = 1) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'squa
 
 export default {
   label: 'Fire tail',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

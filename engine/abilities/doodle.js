@@ -67,7 +67,6 @@ export const fadeInk = (g, ink, ms = 700) => animate(ms, g, t => { ink.alpha = 1
 
 export default {
   label: 'Draws',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

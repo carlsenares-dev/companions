@@ -133,7 +133,7 @@ for (const what of ['fight', 'snowman']) for (const kind of Object.keys(WOULD)) 
   const free = await others(kind), from = desk.world.now;
   await free.do('before'); assert.ok(desk.world.now - from < BEGINS, `after ${desk.world.now - from} ms`);
   const { its } = await others(kind);
-  bare(); playing.settles = BEGINS + 4 * SECOND;            // (they wait as long as any of the others needs to begin)
+  bare();
   const show = shows('bit', { with: 'tux', what }), start = desk.world.now;
   await desk.play(100);
   const was = count(), two = [desk.me('bit'), desk.me('tux')];

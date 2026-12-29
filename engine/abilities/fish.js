@@ -18,7 +18,6 @@ const DROPS = ['#BFE3FF', '#FFFFFF', '#8FC8F2'];
 
 export default {
   label: 'Catches fish',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, mouth = me.design.body.side?.mouths?.[0];
     const geo = me.anchor?.rest === 'stand' ? baseOf(me.anchor).geom() : null;

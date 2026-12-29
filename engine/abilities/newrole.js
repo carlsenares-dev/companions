@@ -231,7 +231,6 @@ async function alone(g) {
 
 export default {
   label: 'New role',
-  size: ['medium', 'big'],
   async idle(g) {
     const me = g.me;
     standHere(me);

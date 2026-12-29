@@ -84,11 +84,11 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
   }
 
   // failed(error) hears what goes wrong in `start` or `restore`: that's theirs, not the companion's.
-  function strike(me, { start, restore, keep, by }, failed) {
+  function strike(me, { start, restore, keep }, failed) {
     if (hittable(me) !== 'yes') return false;
     // (Hit again while it hangs and reacts: what it looks like then is the first reaction's.)
     const contact = contactOf(me), before = open.get(me)?.find(r => r.look)?.look, its = { restore, failed, look: null };
-    run(me, { id: 'hit', by }, async g => {
+    run(me, async g => {
       const look = its.look = keep === 'hanging' && hangs(me) ? before ?? lookOf(me) : null;
       try { await start(g, contact); }
       catch (e) { if (e instanceof Cancelled || !isCurrent(g)) throw e; failed(e); }

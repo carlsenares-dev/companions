@@ -91,7 +91,6 @@ export async function entangled(gQ, gB) {
 
 export default {
   label: 'Linked to Bit',
-  size: [null, 'big'],
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

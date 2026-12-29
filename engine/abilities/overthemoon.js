@@ -22,7 +22,6 @@ const hang = t => t + 0.09 * Math.sin(2 * Math.PI * t);
 
 export default {
   label: 'Moon jump',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

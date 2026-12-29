@@ -256,7 +256,6 @@ export async function story([g, ...friends], tale = pick(TALES), place = null) {
 
 export default {
   label: 'Tells stories',
-  size: 'medium',
   async idle(g) {
     const me = g.me, room = me.anchor && baseOf(me.anchor).kind !== 'text' ? roomBeside(me, BOX, { gap: 5 }) : null;
     if (!room || (me.anchor && room.ledge.geom()?.room != null && room.ledge.geom().room < (OVER + 14) * me.s)) return;

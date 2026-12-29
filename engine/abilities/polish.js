@@ -13,7 +13,6 @@ const SHINE = ['#FFFFFF', '#FFF6D6'];
 
 export default {
   label: 'Shines shield',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'normal', 'front');

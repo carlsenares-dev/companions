@@ -59,7 +59,6 @@ function mark(me, b, art) {
 
 export default {
   label: 'Does lesson',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

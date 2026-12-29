@@ -116,7 +116,6 @@ const noseOrTop = me => (me.design.body.nose ? noseOf(me) : { x: me.x, y: me.bbo
 
 export default {
   label: 'Melts snow',
-  snowSize: 'medium',
   async snow(g) {
     const { me } = g, p = me.pose, snow = isHot(me) && snowUnder(g), way = WAYS[me.design.id];
     if (!snow || !way) return false;

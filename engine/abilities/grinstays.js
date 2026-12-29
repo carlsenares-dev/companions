@@ -17,7 +17,6 @@ async function comeBack(g, it, order, ms = 230) {
 
 export default {
   label: 'Grin stays',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
