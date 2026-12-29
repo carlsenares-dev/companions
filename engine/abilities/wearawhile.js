@@ -1,6 +1,7 @@
 // Something given to a friend to wear on its head for a while (the spider's woolly hat, the axolotl's
 // old gill as a flower). Not an ability itself.
 
+import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env } from '../core.js';
 import { cast } from '../companion.js';
@@ -25,7 +26,7 @@ export function crownOf(o) {
 // it always may).
 export function friendToDress(me, near) {
   if (me.idle && clockNow() - (me.gaveAt ?? -Infinity) <= AGAIN * gatherings().wait) return null;
-  return cast.filter(o => free(me, o) && !keepsStill(o) && sameSurface(me, o) && Math.abs(o.x - me.x) < near * me.s && bare(o))
+  return cast.filter(o => free(me, o) && bystander(o, 'pose') && !keepsStill(o) && sameSurface(me, o) && Math.abs(o.x - me.x) < near * me.s && bare(o))
     .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] || null;
 }
 const worn = new WeakMap();      // companion -> what it wears for now
@@ -39,7 +40,7 @@ export const headFree = o => o.wornForNow?.head === undefined;
 // head for `ms`, whatever it does; it's out of sight while it sleeps, tumbles about, has a hat on or looks like somebody else. `look` colors its
 // '@' letters (the giver's).
 export function wearAWhile(me, friend, px, ms, look = null, here = whileHere(friend)) {
-  if (!here() || !bare(friend)) return false;
+  if (!here() || !bare(friend) || !bystander(friend, 'pose')) return false;
   me.gaveAt = clockNow();
   const until = clockNow() + ms, cols = px.map(q => q[0]), middle = (Math.min(...cols) + Math.max(...cols) + 1) / 2;
   // (Nobody's own: a companion's things go with its next action, and this stays on through them all.)

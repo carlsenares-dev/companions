@@ -17,7 +17,7 @@ import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { arc } from './pebble.js';
 import { EMPTY } from './weapons.js';
 import { sackPoint, presentProp, presentAt } from './sack.js';
@@ -133,7 +133,10 @@ async function lookOut(g) {
   }
 }
 
+const roomForPair = (me, santa) => canMeet(me, santa, Math.ceil((me.shapes.side.bw + santa.shapes.normal.bw) / 2) + 8);
+
 export default {
+  roomForPair,
   label: 'Helps Santa',
   size: [null, 'medium'],
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
@@ -142,7 +145,7 @@ export default {
     const me = g.me, now = clockNow();
     if (!me.evil && (!me.idle || now > (me.helpAt || 0))) {   // (asked to, a Show me: always)
       const santa = cast.find(o => o.design.id === 'santa' && !o.evil && free(me, o));
-      if (santa && hooks.playWith?.(me, [santa], ([gE, gS]) => fillSack(gE, gS))) { me.helpAt = now + AGAIN; return; }
+      if (santa && roomForPair(me, santa) && hooks.playWith?.(me, [santa], ([gE, gS]) => fillSack(gE, gS))) { me.helpAt = now + AGAIN; return; }
     }
     await lookOut(g);
   },

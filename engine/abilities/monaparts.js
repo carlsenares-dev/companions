@@ -148,14 +148,14 @@ const NEAR = 120;                // how far away it may be (her pixels)
 
 // scene([g, gF]) with a friend on the same surface, now and then (less often, or never, as the screen's pace for getting together
 // says; asked to, a Show me, whenever one is about), else scene([g]).
-export async function withFriend(g, scene) {
+export async function withFriend(g, scene, fits = () => true) {
   const { me } = g;
   standHere(me);
   if (!me.anchor) return;
   const due = !me.idle || clockNow() - (me.metAt ?? -Infinity) > AGAIN * gatherings().wait;
   if (due && chance(me.idle ? 0.6 : 1)) {
     const far = o => Math.abs(o.x - me.x), friend = cast.filter(o => free(me, o) && sameSurface(me, o) && far(o) < NEAR * me.s).sort((a, b) => far(a) - far(b))[0];
-    if (friend && hooks.playWith?.(me, [friend], scene)) { me.metAt = clockNow(); return; }      // together from here
+    if (friend && fits(me, friend) && hooks.playWith?.(me, [friend], scene)) { me.metAt = clockNow(); return; }      // together from here
   }
   await scene([g]);
 }

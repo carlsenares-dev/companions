@@ -1,8 +1,10 @@
 // A run can live through many actions. Derived tokens use the same companion and generation.
 import { clockNow } from './clock.js';
+import { Cancelled } from './core.js';
 import { screenMode } from './modes.js';
-import { louder, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
+import { louder, losesRoll, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
 import { number } from './record-settling.js';
+export { bystander, canMakeRoom } from './bystander.js';
 export { cleans, settling } from './record-settling.js';
 
 const unpaced = new Set(['nap', 'bed', 'down', 'shuffle', 'near', 'far', 'travel', 'leave']);
@@ -49,14 +51,20 @@ export function refusal(me, what, others = nobody, outer = doing(me)) {
 export const why = (me, what, others, outer) => !refusal(me, what, others, outer);
 
 export function admit(me, what, others = nobody, outer = doing(me)) {
-  if (what.members) return what;        // already decided, before the first change
+  if (what.members) {
+    const { owner } = what;
+    if (owner?.event && (owner.event.over || owner.over)) return null;
+    if (!what.asked && what.revision !== screenMode.events?.revision)
+      return admit(me, { ...what.what, by: what.by }, what.members.slice(1), owner ?? outer);
+    return what;
+  }
   what = asAction(what);
   const by = what.by ?? outer?.by ?? me, asked = what.asked ?? outer?.asked ?? false;
   if (!why(me, { ...what, by, asked }, others, outer)) return null;
   const members = [me, ...others];
   const paced = screenMode.mode && !always.has(what.id) && !unpaced.has(what.id);
   const size = paced ? sizeWith(me, what, others, outer) : what.size;
-  return { what, by, asked, size, members, turn: paced ? takesTurn(what) : what.turn, owner: outer?.turn?.owner };
+  return { what, by, asked, size, members, revision: screenMode.events?.revision, turn: paced ? takesTurn(what) : what.turn, owner: outer?.turn?.owner };
 }
 
 function raise(owner, size) {
@@ -69,7 +77,10 @@ export function may(g, size, others = []) {
   const r = doing(g.me);
   if (g.n !== g.me.gen || !r) return false;
   const yes = admit(g.me, { id: r.id, size, raise: true, snow: r.snow, turn: !!r.turn }, others, r);
-  if (!yes) return false;
+  const solo = !others.length && r.runs.size === 1 && !(r.turn?.owner?.runs.size > 1);
+  const roll = solo && r.size === 'small' && size === 'medium';
+  const allowed = !!yes && (!roll || (r.mediumAllowed ??= !losesRoll(yes)));
+  if (!allowed) return false;
   raise(r, yes.size);
   raise(yes.owner, yes.size);
   return true;
@@ -86,7 +97,10 @@ export function effect(me, what, others) {
 function finish(r, cutShort = false) {
   if (r.over) return;
   r.over = true;
-  if (r.turn?.owner === r) r.turn.owner = null;
+  if (r.turn?.owner === r) {
+    r.event?.releaseTurn(r);
+    r.turn.owner = null;
+  }
   for (const me of r.runs.keys()) {
     const current = active.get(me);
     if (current !== r) {
@@ -138,11 +152,13 @@ export function open(gs, decision, continued) {
   if (number(gs[0]) !== me.gen) return;
   const { what, by, asked, size } = decision;
   const r = continued ?? {
-    id: what.id, kind: what.kind, wake: what.wake, by, asked, since: clockNow(), size,
+    id: what.id, revision: decision.revision, kind: what.kind, wake: what.wake, by, asked, since: clockNow(), size,
     runs: new Map(), asker: me, outer, turn: outer?.turn, over: false,
   };
+  if (screenMode.mode && decision.owner?.event) r.turn = decision.owner.turn;
   if (!r.turn && decision.turn) r.turn = { owner: r };
   if (screenMode.mode) {
+    if (!continued) screenMode.events?.opened(r, gs, decision);
     r.snow = what.snow;
     raise(r, size);
     raise(r.turn?.owner, size);
@@ -162,12 +178,21 @@ export function close(r, g) {
   if (r && r.runs.get(g.me) === number(g) && g.me.gen === number(g)) finish(r);
 }
 
+// As with a cancelled tick, only awaiting the move ends the caller.
+// A synchronous move can also be started without awaiting it.
+function cancelledMove() {
+  const stopped = Promise.reject(new Cancelled());
+  stopped.catch(() => {});
+  return stopped;
+}
+
 // Observe settlement without interposing another promise between script and caller.
 export function during(g, what, script, others) {
+  if (screenMode.mode && g.n !== g.me.gen) return cancelledMove();
   const decision = admit(g.me, what, others);
   if (!decision) return;
   const r = open([g], decision);
-  if (!r) return script(g);
+  if (!r) return screenMode.mode ? cancelledMove() : script(g);
   const end = () => close(r, g);
   try {
     const result = script(g);

@@ -6,7 +6,6 @@
 // its tail lies (TIP of its pixels behind its middle).
 
 import { wait, animate, easeOut } from '../core.js';
-import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -24,7 +23,6 @@ export default {
     const coming = miteTo(g, mite, me.x + dir * TIP * s, 480);
     coming.catch(() => {});
     try {
-      flurry(g, mite, 340);
       for (let k = 0; k < 2; k++) {
         const last = k === 1;
         // Up goes her tail...

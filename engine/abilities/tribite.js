@@ -5,7 +5,6 @@
 // For a companion with three heads (heads.js: Cerberus).
 
 import { wait, animate, lerp, rand, easeOut, easeInOut } from '../core.js';
-import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -40,7 +39,6 @@ export default {
         Object.assign(me.pose, { legs: 'stand', stride: 0 });
       }
       // In turn: the near head, the middle one, and the far one from above.
-      flurry(g, mite, 300);
       for (const [k, i] of [2, 1, 0].entries()) {
         const last = k === 2, lean = [0.04, 0.08, 0.14][k];
         st[i].open = 2;

@@ -18,6 +18,7 @@
 // what every companion has. game() and together() are the game alone and with a friend (both run
 // tokens, Dino's first), for the gallery to show.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, tick, wait, animate, rand, chance, isCurrent } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
@@ -292,7 +293,7 @@ export default {
     const friends = !due || g.together || !base || !trackFor(me, base, true) ? []
       : cast.filter(o => free(me, o) && !APART.includes(o.design.id) && fits(o, base))
         .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.some(o => hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
+    if (friends.some(o => roomToPlay(me, o, trackFor(me, base, true)) && hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
       me.dinoGameAt = clockNow();
       return;                                              // the game takes over from here
     }
@@ -307,6 +308,11 @@ export async function game(g, { crash = chance(1 / 3) } = {}) {
   await play(g, track, { crash });
 }
 
+function roomToPlay(D, C, track) {
+  const s = D.s, spot = D.x - track.dir * FRIEND * s;
+  return canMakeRoom([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
+}
+
 // The game with a friend: it comes and stands behind Dino, and they play (mode: the friend
 // 'press'es space for it or 'cheer's it on).
 export async function together(gD, gC, { mode = chance(0.6) ? 'press' : 'cheer', crash = chance(0.4) } = {}) {
@@ -315,7 +321,7 @@ export async function together(gD, gC, { mode = chance(0.6) ? 'press' : 'cheer',
   const base = D.anchor && baseOf(D.anchor), track = trackFor(D, base, true);
   if (!track || !fits(C, base)) return;
   const spot = D.x - track.dir * FRIEND * s;
-  hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
+  if (hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s) === false) return;
   D.pose.eyes = 'center';
   await travelTo(at(base, spot), gC);
   if (!C.anchor || baseOf(C.anchor).id !== base.id) return;    // it couldn't get there

@@ -3,7 +3,11 @@ import { clockNow } from './clock.js';
 import { env, density, hash } from './core.js';
 import { blit, bounds, linePx, sprite } from './pixels.js';
 import { handPoint } from './companion.js';
-import { ROPE, discPixels } from './props.js';
+import { ROPE, itemAt } from './props.js';
+
+// The disc in flight, spinning: face on, then edge on.
+const discPixels = now => (Math.floor(now / 70) % 2 ? [[0, -1, '#5FD8F5'], [0, 0, '#FFFFFF'], [0, 1, '#2E86E8']]
+  : itemAt('disc', [-1, 0], 1));
 
 // ---------- the grappling hook ----------
 // A little black gun pointing right, its grip in the hand at (0, 0). The rope comes out of the

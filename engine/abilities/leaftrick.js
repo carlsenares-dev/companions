@@ -18,7 +18,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import { free } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { drawCopy } from './superposition.js';
 import { smoke } from './shapeshift.js';
 import { hatBack, hatOff } from './hatoff.js';
@@ -211,7 +211,8 @@ export default {
     // Not too often on a friend (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || now - (me.trickedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = due ? cast.filter(o => free(me, o)) : [];
-    if (friends.length && hooks.playWith?.(me, [pick(friends)], ([gK, gF]) => trick(gK, gF))) { me.trickedAt = now; return; }   // together from here
+    const friend = friends.length && pick(friends);
+    if (friend && canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 6) && hooks.playWith?.(me, [friend], ([gK, gF]) => trick(gK, gF))) { me.trickedAt = now; return; }   // together from here
     await bush(g);
   },
 };

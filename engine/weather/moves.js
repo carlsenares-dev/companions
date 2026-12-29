@@ -14,7 +14,7 @@
 
 import { ability } from '../abilities.js';
 import { clockNow } from '../clock.js';
-import { during, env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
+import { doing, during, env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
 import { cast, handPoint, setShape, pulse, standHere } from '../companion.js';
 import { keepsStill } from '../activity.js';
 import { modeOf } from '../modes.js';
@@ -175,7 +175,13 @@ const apart = me => hooks.weather?.apart?.(me) ?? false, across = (me, o) => hoo
 export const friendFor = me => (apart(me) ? undefined : rival(me, o => can(o, 'weather') && (hooks.joins?.(o, me) ?? true) && inIt(me, o) && !apart(o) && !across(me, o)));
 // Begins it, for somebody who has a friend already (the Snowman), if both play in the snow and stand in it like that. Whether it did.
 export const bothHaveSnow = (me, o) => snowFor(me, Math.sign(o.x - me.x)) && snowFor(o, Math.sign(me.x - o.x));
-export const fights = (me, friend) => can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && fight(me, friend, { game: snowFight });
+export function fights(me, friend) {
+  const began = can(me, 'weather') && can(friend, 'weather') && standsInIt(me) && inIt(me, friend) && bothHaveSnow(me, friend) && fight(me, friend, { game: snowFight });
+  // Only this version of the Snowman's game depends on the weather.
+  const play = began && modeOf(me) && doing(me);
+  if (play?.id === 'snowballfight') play.snow = true;
+  return began;
+}
 
 // When each may do something in the snow by itself again: now and then, not all the time while it lies there. (After a fight a little sooner. The page has its next one after the shorter of the two at the earliest.)
 const again = new WeakMap();

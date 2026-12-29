@@ -4,7 +4,6 @@
 // ground), and that finishes it.
 
 import { wait, animate, clamp } from '../core.js';
-import { flurry } from './knockback.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -40,7 +39,6 @@ export default {
       setShape(me, 'side', 'side', dir);
       p.eyes = dir > 0 ? 'right' : 'left';
       await wait(150, g);
-      flurry(g, mite, 220);
       // The slap: its flipper goes back, and forward onto it.
       await animate(180, g, t => { p.armR = BACK * t; });
       await animate(90, g, t => { p.armR = BACK + (SLAP - BACK) * t * t; });

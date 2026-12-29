@@ -5,7 +5,6 @@
 // duel each is a blow; the bin is bigger then, and the other sits in it, the lid on its head, and pops out again.
 
 import { wait, animate, lerp, clamp, weighted } from '../core.js';
-import { flurry } from './knockback.js';
 import { recipient } from './recipient.js';
 import { cast, pulse } from '../companion.js';
 import { props } from '../stage.js';
@@ -52,7 +51,6 @@ async function doubleClick(g, mite) {
   await close(g, mite);
   try {
     await aim(g, mite);
-    flurry(g, mite, 150, 0.75);
     for (let k = 0; k < 2; k++) {
       pulse(me, 'squash');
       const at = middle(mite);
