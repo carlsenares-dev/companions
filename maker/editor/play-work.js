@@ -64,8 +64,8 @@
 //   ways()               [{ id, play, colors }], the beginnings there are for the moment and view that are chosen, the last one "still"
 //                        ("As it stands"). play has the pictures. []: none can be made of this companion (there is no drawing of it)
 //   begin(id)            its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
-//                        They have room around it, to move all of it: empty rows on top and a few columns at both sides (not for
-//                        flying: those have a size)
+//                        "still" has room around it, to move all of it: empty rows on top and a few columns at both sides (not
+//                        for flying: those have a size)
 //   anew(view), stay()   somebody wants to begin again (view: from there), or not after all. Nothing goes before begin()
 //   look(view)           another view, while somebody chooses
 //   moment(as)           while somebody chooses: what is offered. Else the pictures are for that moment from now on. Changed
@@ -156,7 +156,7 @@ const MOMENTS = ['idle', 'dance', 'walk', 'fly', 'hop', 'travel', 'pointer', 'sl
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
 const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
 const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
-const FREE = { top: 5, sides: [3, 2, 1, 0] };                  // the room around what it begins with: rows, and columns at each side, as many of them as there can be
+const FREE = { top: 4, sides: [2, 1, 0] };                     // the room around it when it's moved by hand: rows, and columns at each side, as many of them as there can be
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const solid = color => color.slice(0, 7).toLowerCase();
@@ -732,7 +732,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
       const as = begins() ? asked.as : now().as, view = begins() ? chosenView() : now().view, { figure } = standing(view), made = figure && beginWith(way, figure, { design, view, floats: hovers, as });
       if (!made) return;
       // (Of what is shared only what nobody else has said yet is new.)
-      const next = { ...now(), as, view, back: !!made.back, pictures: made.pictures.map(({ art, ms }) => picture(as === 'fly' ? art : withFree(art), ms, { set: false, finds: true })), halves: haveHalves(made.pictures, figure), colors: inFile ? { ...figure.colors } : { ...givenColors, ...only(figure.colors, ch => !Object.hasOwn(givenColors, ch)) },
+      const next = { ...now(), as, view, back: !!made.back, pictures: made.pictures.map(({ art, ms }) => picture(way === 'still' && as !== 'fly' ? withFree(art) : art, ms, { set: false, finds: true })), halves: haveHalves(made.pictures, figure), colors: inFile ? { ...figure.colors } : { ...givenColors, ...only(figure.colors, ch => !Object.hasOwn(givenColors, ch)) },
         follows: { ...figure.follows, ...(inFile ? {} : follows) }, on: null, begun: true, set: {}, size: null, rise: 0, was: Object.fromEntries(Object.keys(figure.colors).map(ch => [ch, ch])) };
       select.drop(); mark = null;
       keep(next, 0);

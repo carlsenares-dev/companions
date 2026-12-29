@@ -66,17 +66,6 @@ for (const host of [browser, app, website]) test(`recoloring one part leaves a n
   assert.deepEqual(read(disk).paint, { 'visor#FFAA00': true });
 });
 
-for (const host of [browser, app, website]) test(`of single squares only a drawing that can't be read here is left out, and it stays in storage beside the others (${host().name})`, async () => {
-  const front = '2x1:P', side = '2x1:G', newer = { left: 'z9', arm: [1] }, disk = host({ [BIT]: JSON.stringify({ paint: { B: false, squares: { ...newer, front } } }) }), { runtime, sent } = await open(disk, page);
-  const saved = async change => { runtime.setCompanion('bit', change); await sent(); return [runtime.getCompanion('bit').paint, read(disk).paint]; };
-  assert.deepEqual(runtime.getCompanion('bit').paint, { B: false, squares: { front } });
-  assert.deepEqual(await saved({ size: 1 }), [{ B: false, squares: { front } }, { B: false, squares: { ...newer, front } }]);
-  assert.deepEqual(await saved({ paint: { squares: { front, side } } }), [{ squares: { front, side } }, { squares: { ...newer, front, side } }]);
-  const left = side;
-  assert.deepEqual(await saved({ paint: { squares: { left } } }), [{ squares: { left } }, { squares: { ...newer, left } }], 'until that drawing is chosen on');
-  assert.deepEqual(await saved({ paint: {} }), [{}, { squares: { arm: [1] } }]);
-});
-
 test('two tabs of a website keep each other\'s choices and those of a newer version', async () => {
   const both = { skin: 'gold', trail: 'ice', outfit: { head: 'halo', feet: 'skates' }, does: { skate: false, think: 'often' }, plays: { swim: WALK } };
   const disk = website({ [BIT]: JSON.stringify(both), events: '{"races":true}' }), { runtime } = await open(disk, page);

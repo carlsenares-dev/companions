@@ -59,7 +59,7 @@ test('every kind of tile and line, with its buttons', t => {
     { text: `Later | ${STRINGS['made.draft.no.locked']}`, buttons: [] }]);
   assert.equal(m.page.label(), 'Fern');
   const label = key => m.page.find(key).getAttribute('aria-label');
-  assert.deepEqual([`skin:change:bit:${A}`, `skin:delete:bit:${A}`, `skin:discard:bit:${A}`, 'skin:continue:bit:my-000000000004'].map(label), ['Change “Fern”', 'Delete “Fern”', 'Discard Fern', 'Continue Half']);
+  assert.deepEqual([`skin:change:bit:${A}`, `skin:delete:bit:${A}`, `skin:discard:bit:${A}`, 'skin:continue:bit:my-000000000004'].map(label), ['Change “Fern”', 'Delete “Fern”', 'Discard Fern', 'Continue with Half']);
   assert.equal(m.page.find(`own:${A}`).querySelector('.stillmark').getAttribute('title'), STRINGS['made.unfinishedChanges']);
 });
 
@@ -164,7 +164,7 @@ test('Back and Escape: the last step is told, the editor goes, all is sent, and 
     await opened(m);
     m.page.editor.hold(SKIN, 'Sunset');
     m.is.drafts = [begun(NEW, 'Sunset')];
-    await (way === 'back' ? m.page.editor.goBack() : m.page.escape());
+    await (way === 'back' ? m.page.editor.back() : m.page.escape());
     await settle();
     assert.deepEqual([m.page.did(), m.asked, m.page.focus(), m.page.isOpen(), m.page.lines().map(({ text }) => text)], [['now', 'destroy', 'closed'], [`keep bit ${NEW}: [object Object]`, 'flush'], 'skins:make', false, ['Sunset | Unfinished']], way);
   }
@@ -175,7 +175,7 @@ test('what opened it is gone: its tile, else its line, else the way to a new one
     const m = start(t, { drafts: [begun(B, 'Half')] });
     await opened(m, `skin:continue:bit:${B}`);
     Object.assign(m.is, after);
-    m.page.editor.goBack();
+    m.page.editor.back();
     await settle();
     assert.equal(m.page.focus(), focus);
   }
@@ -280,7 +280,7 @@ test('left meanwhile: no page opens and no focus moves; only what failed or went
     m.page.editor.color(SKIN, 'Sunset');
     m.does.use = () => ends.promise;
     const over = m.page.editor.use();
-    m.page.editor.goBack();
+    m.page.editor.back();
     await settle();
     m.did();
     m.page.find('skin:gold').focus();
@@ -297,7 +297,7 @@ test('a step that is refused reads “not kept” in the bar, and why stands abo
   const text = 'No room.';
   m.does.keep = () => { m.is.unsent = [{ for: BIT, id: NEW, name: 'Sunset', text }]; return no('write-failed', text, { id: NEW, became: 'refused' }); };
   assert.deepEqual([await m.page.editor.color(SKIN, 'Sunset'), m.page.words()], [false, [text]]);
-  m.page.editor.goBack();
+  m.page.editor.back();
   await settle();
   assert.deepEqual(m.page.words(), [`Sunset: ${text}`]);
   m.is.unsent = [];
@@ -306,7 +306,7 @@ test('a step that is refused reads “not kept” in the bar, and why stands abo
 
 test('more than 64 colors: who leaves reads what isn’t kept, once, and what was kept before stays', async t => {
   const says = [words('made.skin.lostColors', { skin: 'Sunset' })];
-  for (const go of [m => m.page.editor.goBack(), m => m.page.escape(), m => m.page.visits.leave()]) {
+  for (const go of [m => m.page.editor.back(), m => m.page.escape(), m => m.page.visits.leave()]) {
     const m = start(t);
     await opened(m);
     m.page.editor.color(SKIN, 'Sunset');
@@ -338,7 +338,7 @@ test('its companion is gone: the bar and the words say so, and the editor stays;
   assert.deepEqual([m.page.isOpen(), m.page.words()], [true, ['It’s not there any more.']]);
   delete m.runtime.inspect.all.bit;
   m.did();
-  m.page.editor.goBack();
+  m.page.editor.back();
   await settle();
   assert.deepEqual([m.asked, m.page.words()], [[`keep bit ${NEW}: [object Object]`, 'flush'], [words('made.skin.lost', { name: 'Bit', skin: 'Sunset' })]]);
 });
@@ -380,7 +380,7 @@ test('refused, used, and colored once more: the older step isn’t sent again af
   used.resolve(no('gone', 'It’s not there any more.'));
   await settle();
   assert.deepEqual(m.did(), [`keep bit ${NEW}: older`, `use bit ${NEW}: older`, `keep bit ${NEW}: newer`]);
-  m.page.editor.goBack();
+  m.page.editor.back();
   await settle();
   assert.deepEqual([m.asked, m.page.words()], [['flush'], []]);
 });
@@ -395,7 +395,7 @@ test('over 64 colors while its companion was gone, and that is back: who leaves 
     await settle();
     m.did();
     m.does.keep = answer;
-    m.page.editor.goBack();
+    m.page.editor.back();
     await settle();
     assert.deepEqual([m.asked, m.page.words()], [[`keep bit ${NEW}: colors`, 'flush'], [words(key, { name: 'Bit', skin: 'Sunset' })]], key);
   }
@@ -423,7 +423,7 @@ test('its companion goes while one is changed or gone on with: the words have th
     delete m.runtime.inspect.all.bit;
     m.does.keep = no('gone', 'It’s not there any more.');
     m.page.editor.color(SKIN, 'Sunset');
-    m.page.editor.goBack();
+    m.page.editor.back();
     await settle();
     assert.deepEqual(m.page.words(), [words('made.skin.lost', { name: 'Bit', skin: 'Sunset' })], key);
   }
@@ -547,7 +547,7 @@ test('refused while somebody is elsewhere: why stands above the menu with its na
     answer.resolve(no(code, 'Not now.'));
     await settle();
     assert.deepEqual(m.page.words(), ['Fern: Not now.'], at);
-    if (where === 'an editor') m.page.editor.goBack(); else { m.page.chosen = BIT; m.page.redraw(); }
+    if (where === 'an editor') m.page.editor.back(); else { m.page.chosen = BIT; m.page.redraw(); }
     await settle();
     if (code !== 'gone' && press !== 'undo') assert.deepEqual(m.page.lines().map(({ text, buttons }) => [/Not now|for good/.test(text), buttons.at(-1)]), [[false, 'Delete']], at);
   }
@@ -685,7 +685,7 @@ test('a refused Discard says why in its line; opened again, there is no Undo for
   await m.page.click(`skin:discard:bit:${A}`);
   assert.equal(m.page.lines().length, 2);
   await m.page.click(`skin:change:bit:${A}`);
-  m.page.editor.goBack();
+  m.page.editor.back();
   await settle();
   assert.deepEqual([m.page.lines().length, m.page.focus()], [1, `skin:change:bit:${A}`]);
 });
@@ -733,7 +733,7 @@ for (const kind of ['preview', 'app']) test(`colored, used, changed, taken off, 
   await page.click(`skin:change:bit:${id}`);
   assert.equal(which(page.editor.given.skin), 1);
   page.editor.color(colored(2, id, 'Dusk'), 'Dusk');
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.deepEqual([page.tiles(), page.lines()[0].buttons, inSkin(w.made().get(id))], [['Sunset (unfinished) (on)'], ['Change', 'Discard', 'Delete'], 1]);
   await page.click(`skin:change:bit:${id}`);
   assert.deepEqual([which(page.editor.given.skin), page.editor.given.name], [2, 'Dusk']);
@@ -762,14 +762,14 @@ for (const kind of ['preview', 'app']) test(`the file of a companion somebody ma
   assert.deepEqual(says(), [false, ['11']]);
   await page.click(`skin:change:${ID}:${A}`);
   page.editor.color(tinted(small(), 2, A), 'Moss');
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.deepEqual(says(), [true, ['11']], 'changed');
   await page.click(`skin:discard:${ID}:${A}`);
   assert.deepEqual(says(), [false, ['11']], 'discarded');
   await page.click('skins:make');
   const { id } = page.editor.given;
   page.editor.color(tinted(small(), 3, id), 'Sunset');
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.deepEqual(says(), [true, ['11']], 'a new one that was never used');
   await page.click(`skin:continue:${ID}:${id}`);
   await page.editor.use(); await settle();
@@ -807,7 +807,7 @@ for (const kind of ['preview', 'app']) test(`the last strokes wait for a compani
     assert.equal(window.skins.canHave(ID), false);
     const kept = page.editor.color(last, 'Sunset');
     if (way === 'closing') assert.equal(await page.visits.finish(), null);
-    else { page.editor.goBack(); await settle(); }
+    else { page.editor.back(); await settle(); }
     assert.deepEqual([await kept, w.drafts().size, page.words(), page.visits.unsaved()], [true, 1, [], false], way);
     await other.drafts.restore(ID, rev); await settle();
     const later = await w.restart(), { from, editor } = await later.skins.open(ID, { skin: id });
@@ -822,7 +822,7 @@ for (const kind of ['preview', 'app']) test(`Delete is refused twice and the unf
   await page.editor.use(); await settle();
   await page.click(`skin:change:bit:${id}`);
   page.editor.color(colored(2, id), 'Sunset');
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.equal(w.drafts().size, 1);
   await quietly(async () => {
     for (const what of ['made.remove', 'drafts.restore']) w.refuse.add(what);
@@ -842,7 +842,7 @@ test('no room for a draft: the words say whose it is once somebody has left, and
   await quietly(async () => {
     w.refuse.add('drafts.save');
     await colorsOne(page, 1, 'Sunset');
-    page.editor.goBack(); await settle();
+    page.editor.back(); await settle();
     assert.deepEqual([page.words(), page.lines().map(({ text }) => text)], [[`Sunset: ${STRINGS['made.draft.no.write-failed']}`], ['Sunset | Unfinished']]);
     w.refuse.clear();
     await window.drafts.flush(); await settle();

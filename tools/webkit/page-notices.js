@@ -67,7 +67,6 @@ await part('what can’t be saved', async () => {
   const inEditor = (await editing()).filter(one => !quiet.includes(one));
   check('in the editor everything can be reached', inEditor.slice(0, 12), !inEditor.length);
   await size([1040, 752]);
-  me.on('back').click(); await until(() => me.one('.ed-start'), 'what it can begin with');
   me.on('back').click(); await until(() => !me.editor(), 'the menu');
   const after = await walk(isSaid);
   await show('everyone');

@@ -34,7 +34,7 @@ function visit(t, source, which, answer = async () => {}) {
   visits.open(which, 'sleep', 'own:make');
   t.after(() => visits.destroy());
   const at = name => page.find(`[data-focus="${name}"]`), paper = () => page.find('.ed-paper');
-  return { visits, told, back, at, isFor: () => page.find('.ed-for b').textContent, moment(as) { click(at('when:change')); click(at(`when:${as}`)); }, says: () => page.find('.ed-state').textContent,
+  return { visits, told, back, at, says: () => page.find('.ed-state').textContent,
     add: () => click(at('row:add')), ways: [() => click(at('back')), () => press(paper(), 'Escape')],
     // All that is on the grid is selected and goes, with the keys: a picture there is nothing to see in can't be shown.
     empty() { click(at('tool:select')); for (const key of ['Enter', 'Enter', ...Array(48).fill('ArrowRight'), ...Array(48).fill('ArrowDown'), 'Enter', 'Delete']) press(paper(), key); } };
@@ -62,14 +62,14 @@ test('one that was on and is for now and then now, where twelve are on: whoever 
   const source = sleeps({ ...bit, picks: { idle: TWELVE } });
   assert.equal(source.picks.sleep, id);
   for (const i of [0, 1]) {
-    const { visits, back, moment, ways } = visit(t, source, id), work = createWork({ source, name: 'Bo' }, { kept() {} });
-    moment('idle'); ways[i]();
+    const { visits, back, at, ways } = visit(t, source, id), work = createWork({ source, name: 'Bo' }, { kept() {} });
+    click(at('when:idle')); ways[i]();
     assert.deepEqual([visits.isOpen(), back.map(({ says, source: { picks, plays } }) => [says, picks, plays.map(({ as }) => as)])], [false, [['twelve', { idle: TWELVE }, ['idle']]]]);
     work.tab('moves'); work.visited(back[0]);
     assert.deepEqual([work.state().message, work.state().moment, work.plays()], [{ at: 'moves', key: 'twelve' }, 'idle', null], 'in the row it’s in now');
   }
   // Nothing is said of one that wasn't on, or still is.
-  const off = visit(t, { ...source, picks: { idle: TWELVE } }, id); off.moment('idle'); off.ways[0]();
+  const off = visit(t, { ...source, picks: { idle: TWELVE } }, id); click(off.at('when:idle')); off.ways[0]();
   const on = visit(t, source, id); on.add(); on.ways[0]();
   assert.deepEqual([off, on].map(({ back: [{ says, source: { picks } }] }) => [says, picks.sleep]), [[null, undefined], [null, id]]);
 });
@@ -78,15 +78,15 @@ test('a dance that is opened and changed comes back as one, and on; what becomes
   const dances = keepPlay(bit, animated(bit, 'dance', 1), { pick: true }).source;
   assert.deepEqual([dances.picks, dances.plays[0].as], [{ dance: [id] }, 'dance']);
   for (const i of [0, 1]) {
-    const { back, add, isFor, ways } = visit(t, dances, id);
-    assert.equal(isFor(), words('when.dance'));
+    const { back, add, at, ways } = visit(t, dances, id);
+    assert.equal(at('when:dance').getAttribute('aria-checked'), 'true');
     add(); ways[i]();
     const [{ says, source: { picks, plays: [play] } }] = back;
     assert.deepEqual([says, picks, play.as, Object.hasOwn(play, 'times'), play.pictures.length], [null, { dance: [id] }, 'dance', false, dances.plays[0].pictures.length + 1]);
   }
   const many = Array.from({ length: 12 }, (_, i) => flat('dance', [bit.front.art], { n: i + 2 })), start = sleeps(bit), source = { ...start, plays: [...start.plays, ...many], picks: { ...start.picks, dance: many.map(one => one.id) } };
-  const { back, moment, ways } = visit(t, source, id), work = createWork({ source, name: 'Bo' }, { kept() {} });
-  moment('dance'); ways[0]();
+  const { back, at, ways } = visit(t, source, id), work = createWork({ source, name: 'Bo' }, { kept() {} });
+  click(at('when:dance')); ways[0]();
   assert.deepEqual([back[0].says, back[0].source.picks], ['twelve', { dance: many.map(one => one.id) }]);
   work.tab('moves'); work.visited(back[0]);
   assert.deepEqual([work.state().message, work.state().moment], [{ at: 'moves', key: 'twelve' }, 'dance'], 'in the row it’s in now');
@@ -102,8 +102,7 @@ test('too large for the file, and then one that can’t be shown: whoever wants 
 
 test('whoever is back says whether all of its pictures were made in there, and the companion\'s step knows it', async t => {
   // A new one. (That one is told as soon as it's begun.)
-  const fresh = visit(t, bit, null); click(fresh.at('begin:still')); await until(() => fresh.told.length);
-  fresh.ways[0](); assert.deepEqual([fresh.back.length, !!fresh.at('begin:still')], [0, true], 'one screen back is where they were chosen'); fresh.ways[0]();
+  const fresh = visit(t, bit, null); click(fresh.at('begin:still')); await until(() => fresh.told.length); fresh.ways[0]();
   // One that only got another picture, and one nobody touched.
   const more = visit(t, sleeps(bit), id); more.add(); more.ways[0]();
   const same = visit(t, sleeps(bit), id); same.ways[0]();
@@ -141,27 +140,10 @@ test('a host may close all of it while it’s told the last step, once the compa
     click(at('tab:moves')); await until(() => can('own:make'), 'the way there');
     click(at('own:make')); click(at('begin:still')); await until(() => told.length, 'its pictures');
     await until(() => can(way), way);
-    // (Its last answer says no. Nobody is there to read that, so it isn't an error either that the page would report. The first Back leads to
-    // where the pictures were chosen.)
-    if (way === 'back') click(at(way));
+    // (Its last answer says no. Nobody is there to read that, so it isn't an error either that the page would report.)
     click(at(way)); await editor.using();                      // (null for Back: there is nothing to wait for)
     await new Promise(done => setTimeout(done));
     assert.deepEqual([told.at(-1).plays.length, told.at(-1).picks.idle?.length ?? 0, page.body.children.length], [1, way === 'use' ? 4 : 0, 0], way);
-  }
-});
-
-test('back at the first question, and on with what is there, by its button or with Undo: the next time the question is as it was left', async t => {
-  const page = openPage(), editor = createEditor(page.body, { name: 'Bo', check: async design => ({ design, notes: [] }) }), at = name => page.find(`[data-focus="${name}"]`);
-  t.after(() => editor.destroy());
-  click(at('start:templates')); await until(() => page.find('[data-shape="blob"]'), 'the templates');
-  click(at('start:shape:blob'));
-  assert.equal(editor.back(), true);
-  click(at('start:size:24'));
-  for (const on of ['start:goOn', 'undo']) {
-    click(at(on));
-    assert.equal(at('start:goOn'), null, on);
-    assert.equal(editor.back(), true);
-    assert.deepEqual([at('start:templates').getAttribute('aria-expanded'), page.find('.ed-sizes .on').textContent], ['true', '24'], on);
   }
 });
 

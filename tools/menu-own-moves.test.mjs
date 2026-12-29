@@ -33,21 +33,21 @@ async function makes({ page, finish }, group, n, name, { as, uses = true } = {})
   const { id, as: its } = page.editor.given;
   page.editor.draws(drawn(n, { id, as: as ?? its }), name);
   await settle();
-  if (uses) await finish(page.editor.use()); else { page.editor.goBack(); await settle(); }
+  if (uses) await finish(page.editor.use()); else { page.editor.back(); await settle(); }
   await settle();
   return id;
 }
 
 // ---------- what is there ----------
-onBoth(FILE, 'where one can be made, there is a way to a new one', async its => {
+onBoth(FILE, 'where one can be made, there is a way to a new one; Dances are only there for that', async its => {
   const { page, window } = await begin(its);
-  assert.deepEqual(page.groups(), ['Movement', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
-  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['(Dances at parties)', 'Starts parties', '+'], '+', '+', '+', '+', true]);
+  assert.deepEqual(page.groups(), ['Walk', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
+  assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['+'], '+', '+', '+', '+', true]);
   assert.equal(page.find('does:walk'), null, 'nothing to choose from yet');
   for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['travel', 'travel'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
     await page.make(group);
     assert.deepEqual([page.isOpen(), page.editor.given.as, page.editor.given.design.id], [true, as, BIT], group);
-    page.editor.goBack();
+    page.editor.back();
     await settle();
     assert.deepEqual([page.isOpen(), page.focus()], [false, `moves:new:${group}`]);
   }
@@ -55,8 +55,7 @@ onBoth(FILE, 'where one can be made, there is a way to a new one', async its => 
   const flier = await movesPage(its.t, window, { chosen: 'jellyfish' });
   await flier.click('moves:new:walk');
   assert.equal(flier.editor.given.as, 'fly', 'one that flies gets one for flying');
-  assert.deepEqual((await movesPage(its.t, window, { brings: false })).groups(), ['Movement', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
-  assert.deepEqual((await movesPage(its.t, window, { brings: false })).tiles('dances'), ['(Dances at parties)', 'Starts parties'], 'a host without them has no trace of them');
+  assert.deepEqual((await movesPage(its.t, window, { brings: false })).groups(), ['Walk', 'Sleep', 'Travel', 'Free time', 'Attacks', 'Basics'], 'a host without them has no trace of them');
 });
 
 onBoth(FILE, 'a new one is made, and it’s done from now on: one for walking, one that sleeps, now and then, and a dance', async its => {
@@ -74,7 +73,7 @@ onBoth(FILE, 'one that is left unfinished waits in its group, goes on, and can b
   assert.deepEqual([page.find('does:walk'), page.find(`does:${id}`), await page.menu(id)], [null, null, ['Continue', 'Discard', 'Rename']], 'it can’t be chosen before it is used');
   await page.click(`own:open:${id}`);
   assert.deepEqual([page.editor.given.id, page.editor.given.name, page.visits.isOpen], [id, 'My walk', true]);
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.equal(page.focus(), `own:open:${id}`);
   await page.choose(id, 'Discard', { byKey: true });
   assert.deepEqual([page.theirs('walk'), page.focus(), begun(its.w)], [['* My walk was discarded'], `own:undo:${id}`, []]);
@@ -99,7 +98,7 @@ onBoth(FILE, 'each animation keeps its own still until the drawing or the skin c
   assert.ok(picture(A) === first && picture(B) === other);
   await page.choose(A, 'Change');
   page.editor.draws(drawn(7, { id: A, as: 'walk' }), 'Strut'); await settle();
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   const draft = picture(A);
   assert.ok(draft && draft !== first && picture(B) === other);
   page.render();
@@ -140,12 +139,12 @@ for (const ways of ['tiles', 'groups']) {
       assert.ok(items.every(item => item.getAttribute('role') === 'menuitem'));
       items.at(-1).click(); await settle();
       assert.equal(page.editor.given.as, { walk: 'hop', free: 'pointer', attacks: 'lose' }[group]);
-      page.editor.goBack(); await settle();
+      page.editor.back(); await settle();
     }
     await open('travel');
     await page.key('moves:new:travel');
     assert.equal(page.editor.given.as, 'travel');
-    page.editor.goBack(); await settle();
+    page.editor.back(); await settle();
     const flier = await movesPage(its.t, window, { ways, chosen: 'jellyfish' });
     if (ways === 'groups') await flier.click('moves:travel');
     assert.equal(flier.find('moves:new:travel'), null);
@@ -369,7 +368,7 @@ for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks follows 
 
 onBoth(FILE, 'attacks: theirs come after the others, one instead of all, and none again', async its => {
   const { page, chosen } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']]), ready = page.tiles('attacks').filter(one => !/^\*|\+|Slam|Bite/.test(one));
-  assert.deepEqual(page.theirs('attacks'), ['* Yours: the one you pick is used on every bug', 'Slam', 'Bite']);
+  assert.deepEqual(page.theirs('attacks'), ['* Yours: the attack you pick is used on every bug', 'Slam', 'Bite']);
   await page.click(`does:${A}`);
   assert.deepEqual([page.theirs('attacks').slice(1), chosen('attack')], [['(Slam)', 'Bite'], A]);
   assert.deepEqual(page.tiles('attacks').slice(0, ready.length), ready.map(one => (one === '(Fights others)' ? one : `${one}: Only in fights`)), 'the others stay as they are set, and say when they come');
@@ -481,7 +480,7 @@ onBoth(FILE, 'a step of Undo that is refused each time never bars the way to the
 onBoth(FILE, 'what was picked and came back only with its unfinished changes is picked again by Undo, and the steps before that follow', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
   await page.click(`does:${A}`);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   await page.choose(A, 'Delete');
   its.w.refuse.add('made.restore'); await page.back(); await its.tick(); its.w.refuse.clear();
   await page.click(`does:${B}`); await its.tick(12000);
@@ -595,7 +594,7 @@ onBoth(FILE, 'Change goes into the editor and back, and what is used there is th
   await page.choose(A, 'Change');
   assert.deepEqual([page.editor.given.id, numberOf(page.editor.given), page.editor.given.name], [A, 1, 'Strut']);
   page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle();
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.deepEqual([page.theirs('walk'), page.focus(), kept(its.w), begun(its.w)], [['Strut: Unfinished changes'], `own:more:${A}`, ['Strut walk 1'], ['- 7']], 'the name is as it was');
   assert.deepEqual(await page.menu(A), ['Change', 'Discard changes', 'Rename', SAVE + ' ' + STRINGS['made.saveWithout'], 'Delete'], 'a file is without them, and that is said');
   await page.choose(A, 'Discard changes');
@@ -648,7 +647,7 @@ onBoth(FILE, 'as a file it’s what is kept, and the page says where it went', a
 onBoth(FILE, 'one that is deleted comes back as it was, with what was unfinished of it, and is played again', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp']]);
   await page.click(`does:${A}`);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   const before = its.w.made().get(A), files = [kept(its.w), begun(its.w)], tiles = page.tiles('walk');
   await page.choose(A, 'Delete', { byKey: true });
   assert.deepEqual([page.tiles('walk'), page.focus(), kept(its.w), begun(its.w)], [['Wobbles', '* Strut was deleted', 'Limp', '+'], `own:undo:${A}`, ['Limp walk 2'], []], 'in its place');
@@ -668,7 +667,7 @@ onBoth(FILE, 'one that is deleted comes back as it was, with what was unfinished
 
 onBoth(FILE, 'unfinished changes that were discarded before all of it was deleted come back after it', async its => {
   const { page } = await begin(its, [[1, 'walk', 'Strut']]);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   await page.choose(A, 'Discard changes'); await page.choose(A, 'Delete');
   assert.deepEqual([kept(its.w), begun(its.w)], [[], []]);
   assert.deepEqual([await page.back(), kept(its.w), begun(its.w)], ['Delete Strut', ['Strut walk 1'], []]);
@@ -678,7 +677,7 @@ onBoth(FILE, 'unfinished changes that were discarded before all of it was delete
 // What somebody makes of one after it came back. (Another name comes from elsewhere: given on this page it would be the newest step itself.)
 async function draws({ page, finish }, n, uses) {
   await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), n), 'Strut'); await settle();
-  if (uses) await finish(page.editor.use()); else page.editor.goBack();
+  if (uses) await finish(page.editor.use()); else page.editor.back();
   await settle();
 }
 const NEWER = { 'left as it was': () => {}, 'used': its => draws(its, 8, true), 'left unfinished': its => draws(its, 9, false), 'renamed': async ({ window, finish }) => { assert.equal((await finish(window.animations.rename(BIT, A, 'Prowl'))).refused, undefined); await settle(); } };
@@ -701,7 +700,7 @@ onBoth(FILE, 'nor what somebody made between two tries to undo: back in two halv
   await page.back(); await its.tick();
   assert.deepEqual([kept(its.w), begun(its.w).length], [[], 1], 'only its unfinished changes are back');
   its.w.refuse.clear();
-  await page.click(`own:open:${A}`); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 9), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.click(`own:open:${A}`); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 9), 'Strut'); await settle(); page.editor.back(); await settle();
   assert.deepEqual([await page.back(), kept(its.w)], ['Delete Strut', ['Strut walk 1']]);
   const now = files();
   assert.ok(begun(its.w).some(one => one.endsWith(' 9')), 'what was changed last');
@@ -726,7 +725,7 @@ onBoth(FILE, 'brought back from “Recently deleted”: on to its companion’s 
 
 onBoth(FILE, 'back from “Recently deleted” without its unfinished changes, those can be tried again on its page', async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut']]);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   await page.choose(A, 'Delete');
   its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
   const row = (await its.finish(window.drafts.deleted())).rows.find(one => one.id === A), answer = await its.finish(window.drafts.restoreDeleted(row));
@@ -739,7 +738,7 @@ onBoth(FILE, 'back from “Recently deleted” without its unfinished changes, t
 
 onBoth(FILE, 'when only its unfinished changes come back, the rest still can', async its => {
   const { page } = await begin(its, [[1, 'walk', 'Strut']]);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   await page.choose(A, 'Delete');
   for (const undoes of [() => page.click(`own:undo:${A}`), () => page.back()]) {
     its.w.refuse.add('made.restore');
@@ -780,7 +779,7 @@ onBoth(FILE, 'pressed twice at once it’s deleted once, and still has its Undo'
 
 onBoth(FILE, 'what came back without its unfinished changes says so until they are back, too, whatever is done with it meanwhile', async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut']]), says = name => [[{ text: `${name} Its unfinished changes couldn’t be brought back.`, buttons: ['Try again'] }], []], said = () => [page.lines(), page.words()];
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   await page.choose(A, 'Delete');
   its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
   await page.click(`own:undo:${A}`); await its.tick();
@@ -789,7 +788,7 @@ onBoth(FILE, 'what came back without its unfinished changes says so until they a
   assert.deepEqual([...said(), page.focus()], [...says('Strut'), `own:again:${A}`], 'still not');
   its.w.refuse.clear();
   await page.types(A, 'Swagger');
-  await page.choose(A, 'Change'); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.back(); await settle();
   assert.deepEqual(said(), says('Swagger'), 'renamed, and looked at');
   await page.choose(A, 'Delete');
   assert.deepEqual(said(), [[], []]);
@@ -830,7 +829,7 @@ onBoth(FILE, 'when it can’t be deleted it stays, and its group says so', async
 
 onBoth(FILE, 'one that couldn’t be deleted and lost its unfinished changes on the way gets them back', async its => {
   const { page } = await begin(its, [[1, 'walk', 'Strut']]);
-  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle(); page.editor.back(); await settle();
   its.w.refuse.add('made.remove'); its.w.refuse.add('drafts.restore'); its.w.refuse.add('drafts.save');
   await page.choose(A, 'Delete'); await its.tick(); await its.tick();
   its.w.refuse.clear();
@@ -877,7 +876,7 @@ onBoth(FILE, 'when the companion goes while one of its animations is open, that 
   await page.choose(A, 'Change'); page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 7), 'Strut'); await settle();
   window.runtime.removeDesign(BIT); await settle();
   page.editor.draws(later(drawn(1, { id: A, as: 'walk' }), 8), 'Strut'); await its.tick();
-  page.editor.goBack(); await its.tick();
+  page.editor.back(); await its.tick();
   assert.deepEqual([page.words(), kept(its.w)], [['Bit was deleted, so what you colored in “Strut” since then isn’t saved.'], ['Strut walk 1']]);
 });
 
@@ -887,7 +886,7 @@ onBoth(FILE, 'what can’t be kept is said as long as it isn’t, also after the
   await page.make('free');
   const { id } = page.editor.given;
   page.editor.draws(drawn(1, { id }), 'Hop'); await its.tick();
-  page.editor.goBack(); await its.tick();
+  page.editor.back(); await its.tick();
   assert.deepEqual([page.words().length, page.words()[0]?.startsWith('Hop: ')], [1, true], JSON.stringify(page.words()));
   its.w.refuse.clear();
   await its.finish(page.visits.finish()); await its.tick(5000);
@@ -918,7 +917,7 @@ onBoth(FILE, 'what the editor can’t keep at all is said when it’s left', asy
   const { page } = await begin(its, [[1, 'walk', 'Strut']]);
   await page.choose(A, 'Change');
   page.editor.draws(null, 'Strut', 'wrong'); await settle();
-  page.editor.goBack(); await settle();
+  page.editor.back(); await settle();
   assert.deepEqual([page.words(), kept(its.w)], [['What you did last in “Strut” isn’t saved: it can’t be kept like that.'], ['Strut walk 1']]);
 });
 
@@ -951,7 +950,7 @@ const MANY = Number(process.argv[2]) || 0, SEEDS = MANY ? Array.from({ length: M
 for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does and takes back: ${seed}`, async its => {
   const { page, window } = await begin(its, [[1, 'walk', 'Strut'], [2, 'walk', 'Limp'], [3, 'idle', 'Hop'], [4, 'attack', 'Slam'], [5, 'dance', 'Spin']]), { refuse } = its.w, ids = [1, 2, 3, 4, 5].map(idFor);
   ids.push(await makes({ page, ...its }, 'sleep', 6, 'Curl', { uses: false }));
-  await page.choose(C, 'Change'); page.editor.draws(later(drawn(3, { id: C }), 7), 'Hop'); await settle(); page.editor.goBack(); await settle();
+  await page.choose(C, 'Change'); page.editor.draws(later(drawn(3, { id: C }), 7), 'Hop'); await settle(); page.editor.back(); await settle();
   const { does = {}, plays = {} } = window.runtime.getCompanion(BIT), now = () => { const is = window.runtime.getCompanion(BIT); return { kept: kept(its.w), begun: begun(its.w), plays: Object.fromEntries(Object.entries(is.plays).sort()), does: is.does }; }, start = { ...now(), does, plays };
   let at = seed * 7919;
   const random = n => { at = (at * 48271) % 2147483647; return at % n; }, one = list => list[random(list.length)], log = [], REFUSED = ['made.save', 'made.remove', 'made.restore', 'drafts.remove', 'drafts.restore', 'settings.save'];
@@ -1011,9 +1010,9 @@ for (const seed of SEEDS) onBoth(FILE, `nothing is lost, whatever somebody does 
 onBoth(FILE, 'one that was made for another drawing of the companion says so, and fits again after “Use it”', async its => {
   const { page } = await begin(its, [[1, 'walk', 'Strut', redrawn()]]);
   await page.click(`does:${A}`);
-  assert.deepEqual([page.theirs('walk'), page.lines().map(({ text }) => text)], [['(Strut): Can’t play'], ['Strut Doesn’t fit Bit any more. Open it and click “Use it”.']]);
+  assert.deepEqual([page.theirs('walk'), page.lines().map(({ text }) => text)], [['(Strut): Can’t play'], ['Strut Bit looks different now. Open it and click “Use it”, then it fits again.']]);
   await page.click(`own:${A}`);
-  assert.deepEqual([page.played, page.said], [[], ['Doesn’t fit Bit any more. Open it and click “Use it”.']]);
+  assert.deepEqual([page.played, page.said], [[], ['Bit looks different now. Open it and click “Use it”, then it fits again.']]);
   await page.choose(A, 'Change');
   await its.finish(page.editor.use()); await settle();
   assert.deepEqual([page.theirs('walk'), page.lines()], [['(Strut)'], []]);
