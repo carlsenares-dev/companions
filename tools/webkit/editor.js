@@ -668,7 +668,7 @@ const PARTS = {
     await along(me, '.ed-colors [data-color]');
     await me.click('[data-focus="view:side"]'); const side = keys(me);
     await me.click('[data-focus="view:front"]');
-    check('not on a side that can’t be painted, and again on the front', side === null && !!keys(me), { side, front: keys(me) });
+    check('also on the suggested side, which can be colored right away', side === keys(me) && !!side, { side, front: keys(me) });
     me.close();
     const grid = open({ source: emptySource('legs', 12, 12) });
     if (grid.one('.ed-cursor').hidden) await grid.key('ArrowRight');

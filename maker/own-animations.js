@@ -1,4 +1,4 @@
-// A person's own animations for a companion of ours, for a menu: made, kept, played, renamed, switched off, deleted and brought back. No page
+// A person's own animations for a companion, for a menu: made, kept, played, renamed, switched off, deleted and brought back. No page
 // in here. Everything that keeps and plays one is there already (below); this is where a menu asks for it, as own-skins.js is for skins.
 //
 //   const animations = createAnimations({ runtime, made, drafts, host });       // as for createSkins. For the same runtime it's the same one again
@@ -9,7 +9,24 @@
 // An animation is named by its companion and its id, in every call. What the answers say, and what holds whatever happens:
 // kept-things.js, which does all of this for skins and animations alike. In here is what only an animation has.
 //
-// ---------- when it plays ----------
+// For a drawn companion use the same open, keep and use. Its saved drawing holds the animations and choices. Pass
+// what list gave as the last argument to each change so it can check what the person saw (animations-in-drawing.js).
+//   pick(id, moment, value, shown)     null means the default and [] means an empty list
+//   turn(id, one, on, shown)           for a ready move pass { ...shown, as: moment }
+//   canEdit(id)                      can this companion take changes in its file?
+//   list(id).moments                 ready tiles by moment, with their name keys, marks and Show me keys
+//   showReady(id, tile, shown)        a temporary design for Show me
+//   readyMove(id, moment, move, on, shown)  press the mark, checked again on the kept drawing
+//   order(id, moment, ids, shown)      "plays" for the drawings themselves
+//   pointer(id, on, shown, move)       the wish and the local switch, optionally picking move (null for plain)
+//   rename(id, one, name, shown)       copy(id, one, name, shown) makes another one, off
+//   remove(id, one, shown)             gives undo for restore(id, undo). A no-undo refusal offers forGood()
+//   removeForGood(id, one, shown)      also accepts asItIs(id, one) as for skins
+// A change on the page gives undo. Pass it to restore(id, undo) while what it changed is still as it left it.
+// The deleted animation has a row of its own in drafts.deleted() with source.deleted.
+// drafts.restoreDeleted(row) puts it back switched off. Other rows bring back unfinished changes.
+//
+// ---------- when it plays on a companion of ours ----------
 // In engine/play-moments.js each moment in PICKED has one animation (null for what the companion does by itself).
 // In SWITCHED each animation has its own switch, on at the start. All are choices (choices.js): what somebody chose last counts, for each moment by itself, and a choice that couldn't be saved is taken back.
 // The moment of an animation can change in the editor. "Use it" picks it for the new one then, and where it was picked before the companion does
@@ -29,8 +46,8 @@
 // companion as it is today (onToday in engine/own-play.js), and plays. Only `use` does that. Its draft and its name say nothing about it.
 //
 // ---------- where they are ----------
-// Each is a file (ourPlace in kept-things.js, writeAnimation in engine/own-file.js), and the runtime gets them from there by itself
-// (runtime/made.js). There can be 50 in all. A companion somebody made has its animations in its drawing: none of this is for those.
+// For a companion of ours each is a file (ourPlace in kept-things.js, writeAnimation in engine/own-file.js), and the runtime gets them from there by itself
+// (runtime/made.js). There can be 50 in all.
 // Not every page has all designs from the start. One that isn't loaded yet is loaded when somebody opens or chooses something for it.
 // As a file one goes out with saveFile(companion, animation), when canSave says so, just as a skin (own-skins.js).
 //
@@ -39,7 +56,6 @@
 //   - `pushed` is worked out from what was there when it was asked for. What another window does in that very moment isn't in it.
 //   - While "Use it" moves one from walking to sleeping it can still be picked for walking: it stays picked there, too, and the companion walks as by
 //     itself. `missing` says so ("moment"), and any other choice for walking clears it.
-//   - A draft that was begun and renamed since it was opened stays when its editor says there is nothing any more ("none").
 //   - An app from before there were animations lists the draft of one among its unfinished drawings, locked. It changes and deletes nothing of it.
 import { mainOf } from '../engine/at-rest.js';
 import { asDrawing } from '../engine/block.js';
@@ -53,11 +69,16 @@ import { bindMade } from '../runtime/made.js';
 import { effective, pushedOut } from '../runtime/own.js';
 import { skinName } from '../ui/content.js';
 import { t } from '../ui/strings.js';
-import { animationStill } from './animation-still.js';
+import { animationsInDrawing } from './animations-in-drawing.js';
+import { actionPictures, loadActionNames } from './ready-actions.js';
+import { animationStill, tileFrame } from './animation-still.js';
 import { switchOf } from './choices.js';
 import { keepThings, ourPlace, refuseWith, say } from './kept-things.js';
 
-const partsOf = ({ colors, follows, on, play }) => ({ colors, follows, on, play });
+const partsOf = file => {
+  const { colors, follows, on, play } = file;
+  return file.by === 2 ? file : { colors, follows, on, play };
+};
 // The one in a file, or in a draft's source: the same object each time, since what is worked out for one is kept with it.
 const parts = new WeakMap();
 function thingIn(file) {
@@ -73,7 +94,7 @@ const ANIMATION = {
   idOf: ({ play }) => play.id,
   nameOf,
   called: ({ play, ...its }, as) => ({ ...its, play: { ...play, ...as } }),
-  work: (companion, its) => animationWork({ for: companion, ...its }),
+  work: (companion, its) => isMadeId(companion) ? its : animationWork({ for: companion, ...its }),
   inWork: thingIn,
   // (The name inside an unnamed one is an editor's, in English. What it's called is what is beside it.)
   given: (its, name) => ({ thing: { ...partsOf(its), play: { ...its.play, name: cleanName(name ?? '') || t('made.myAnimation') } }, name: name ?? null }),
@@ -91,6 +112,11 @@ export function createAnimations({ runtime, made, drafts, host }) {
   const before = known.get(runtime);
   if (before?.host === host) return before.animations;
   const { all } = runtime.inspect, files = bindMade(runtime, host), place = ourPlace(runtime, files, FILES);
+
+  const drawn = animationsInDrawing({ made, files, runtime, host });
+  // canHave is for separate files. A drawing keeps its animations in its own file.
+  const available = id => isMadeId(id) ? drawn.canHave(id) : canHave(id);
+  const missing = id => drafts.all().some(one => one.id === id && one.new) ? say('first', 'made.play.no.first') : refuse('gone');
 
   // Its design as a drawing, which every animation is laid into, without what somebody made for it. Null as `bare`: it isn't loaded.
   const drawingOf = id => { const design = place.bare(id); return design && asDrawing(design); };
@@ -117,6 +143,8 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // A travel choice shares its twelve places with the ready ways. Count saved
   // choices even when their pictures have no room in the current design.
   function fullTrip(id, one) {
+    if (isMadeId(id)) return drawn.fullTrip(id, one);
+    if (!all[id]) return false;
     const design = place.bare(id), { does } = runtime.getCompanion(id);
     const ready = readyTravel(design).filter(name => does[name] ?? canByDefault(design, name));
     const own = place.all(id).filter(({ thing }) => thing.play.as === 'travel' && thing.play.id !== one && isOn(id, thing));
@@ -137,8 +165,9 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return [[slot, isSwitched(play.as) ? play.as !== 'travel' || !fullTrip(id, one) : one], ...PICKED.filter(as => as !== slot && choices.valueOf(id, as) === one).map(as => [as, null, true])];
   }
 
-  const kept = keepThings({ runtime, made, drafts, host, places: [place], kind: {
-    ...ANIMATION, canHave, whenUsed: turnsOn, whenBack,
+  const kept = keepThings({ runtime, made, drafts, host, places: [place, drawn], kind: {
+    ...ANIMATION, canHave: available,
+    editor: (id, ...args) => (isMadeId(id) ? drawn : ANIMATION).editor(id, ...args), whenUsed: turnsOn, whenBack,
     asUsed: today,
     refuses(id, by, old) {
       if (by.play.as !== old.play.as) return say('moment', 'made.play.no.otherMoment', { name: nameOf(old) });
@@ -153,6 +182,8 @@ export function createAnimations({ runtime, made, drafts, host }) {
       return was === is || mine > Math.max(its, since) ? [] : [[switches[1], was]];
     },
   } }), { ready, get, answering, choices } = kept;
+
+  const changeDrawing = answering(drawn.change);
 
   // ---------- whether one can play, and whom it pushes out ----------
   // All there are for a companion, how it's set, and which of them rest, at this moment: those that threw (they are no question of room: the runtime
@@ -187,15 +218,18 @@ export function createAnimations({ runtime, made, drafts, host }) {
     await ready;
     const copied = animation === null && from !== undefined ? get(id, from) : null;
     if (animation === null && from !== undefined && !copied) return refuse('gone');
-    return kept.open(id, animation, { as, from: copied?.thing });
+    if (isMadeId(id) && !available(id)) return missing(id);
+    const opened = await kept.open(id, animation, { as, from: copied?.thing });
+    return opened.editor === null ? refuse('too-big') : opened;
   });
   // out: as an editor gives it, null while there is none. name: "" as long as it has none. why: what the editor says with null. "none": there is
   // nothing any more, so what was kept of this visit's work goes again. (A draft that was there already when it was opened stays.) Any other:
   // the last good state stays the draft. (With an animation it can say why that one waits, "kind" or "size": it's kept like any other.)
   const { keep } = kept;
   const use = answering(async (id, one, { name, draft, ...its } = {}) => {
-    if (canHave(id) === false) return refuse('gone');
+    if (available(id) === false) return missing(id);
     if (!its.play) return say('none', 'editor.play.no.none');
+    if (isMadeId(id)) return (await kept.use(id, one, its, name ?? its.play.name, id)).answer;
     const was = stateNow(id), { answer, how } = await kept.use(id, one, its, name, id, draft);
     if (answer.refused && !how) return answer;
     await place.prepare(id);
@@ -204,9 +238,13 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { ...answer, ...now, ...(full && { says: 'twelve' }) };
   });
   // What `use` would answer about it, without doing anything: { id, why, pushed }. animation: what an editor gave.
-  const beforeUse = answering(async (id, animation) => {
-    if (canHave(id) === false) return refuse('gone');
+  const beforeUse = answering(async (id, one, animation) => {
+    if (available(id) === false) return missing(id);
+    if (animation === undefined) { animation = one; one = animation?.play?.id; }
     if (!animation?.play) return say('none', 'editor.play.no.none');
+    const current = kept.currentId(id, one);
+    if (isMadeId(id)) return drawn.before(id, animation, kept.visitOf(id, one), current);
+    if (current !== animation.play.id) animation = ANIMATION.called(animation, { id: current });
     await ready;
     await place.prepare(id);
     return { id: animation.play.id, ...besideThem(id, today(id, ANIMATION.given(animation, animation.name).thing), stateOf(id)) };
@@ -224,7 +262,9 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // on: false when something else was chosen while this was being saved. evenGone: it was picked before, and is picked again as it was, also when it
   // was deleted meanwhile (missing, below), or only its unfinished changes came back.
   // pointerSwitch: the saved pointer switch (true, false or null) when restoring a choice for Undo or Redo.
-  const pick = answering(async (id, moment, animation, { evenGone = false, pointerSwitch } = {}) => {
+  const pick = answering(async (id, moment, animation, options = {}) => {
+    if (isMadeId(id)) return changeDrawing(id, { action: 'pick', as: moment, value: animation }, options);
+    const { evenGone = false, pointerSwitch } = options;
     if (canHave(id) === false || (animation === null && !PICKED.includes(moment))) return refuse('gone');
     const number = choices.press(id);
     await ready;
@@ -239,7 +279,8 @@ export function createAnimations({ runtime, made, drafts, host }) {
     return { id: animation, ...(animation === null ? { on: choices.valueOf(id, moment) === null, why: null, pushed: [] } : nowOn(id, animation, was)) };
   });
   // The switch of one for now and then, or of a dance.
-  const turn = answering(async (id, animation, on) => {
+  const turn = answering(async (id, animation, on, options) => {
+    if (isMadeId(id)) return changeDrawing(id, { action: 'turn', one: animation, value: on, as: options?.as }, options);
     if (canHave(id) === false) return refuse('gone');
     const number = choices.press(id);
     await ready;
@@ -259,6 +300,14 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // ---------- coming back, and in another one's place ----------
   // Both say, too, what `use` says of one that is on now.
   const restore = answering(async (id, one, rev) => {
+    if (isMadeId(id)) {
+      const draft = draftSteps.get(one);
+      if (!draft) return kept.restore(id, one, rev);
+      if (one.for !== id || !draft.current()) return refuse('changed');
+      const result = await draft.restore();
+      if (!result.refused) draftSteps.delete(one);
+      return result;
+    }
     await ready;
     await place.prepare(id);
     const was = stateNow(id), back = await kept.restore(id, one, rev);
@@ -294,6 +343,7 @@ export function createAnimations({ runtime, made, drafts, host }) {
   //   missing     [{ moment, id, name, why }], what is picked and can't be played. name null: not known. why: "gone", or "moment" (it's there, and for another one now)
   // As long as the design isn't loaded, on, rests and notIn are null: nobody can say yet. It's told when that is there.
   function list(id) {
+    if (isMadeId(id) && available(id)) return drawn.list(id, kept.unfinishedOf(id));
     if (canHave(id) === false) return { animations: [], drafts: [], missing: [] };
     const isHere = !!all[id], its = kept.unfinishedOf(id), rests = new Map(isHere ? runtime.getOwn(id).rests.map(one => [one.id, one.why]) : []), design = isHere ? drawingOf(id) : null;
     const animations = place.all(id).map(({ thing, locked }) => {
@@ -322,6 +372,11 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // (Laid into a copy: what is laid into the design itself goes on in the middle as long as the same is laid in there, runtime/own.js.)
   const copies = new WeakMap();                                // a design as it was loaded -> its copy
   function byItself(id, its) {
+    if (isMadeId(id)) {
+      const data = typeof its === 'string' ? get(id, its)?.thing : its;
+      if (!available(id) || (data !== null && !data?.play?.pictures)) return { design: null, why: 'gone' };
+      return drawn.byItself(id, data);
+    }
     const base = all[id] && canHave(id) ? place.bare(id) : null, thing = typeof its === 'string' ? get(id, its)?.thing : its;
     if (!base || thing === undefined) return { design: null, why: 'gone' };
     if (!copies.has(base)) copies.set(base, { ...base });
@@ -332,22 +387,56 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // The tile shows unfinished changes too. Picking another move leaves this picture alone.
   const pictures = new WeakMap();
   function still(id, one, skin, paint) {
-    const base = place.bare(id), source = one.draft || one.animation ? kept.asItIs(id, one.id)?.unfinished?.source : get(id, one.id)?.thing;
+    if (!one || !available(id)) return null;
+    const base = kept.placeOf(id).bare(id), source = one.draft || one.animation ? kept.asItIs(id, one.id)?.unfinished?.source : get(id, one.id)?.thing;
     if (!base || !source || one.locked) return null;
     const worn = files.file(skin)?.skin, colors = JSON.stringify(paint), was = pictures.get(source);
-    if (was?.base === base && was.skin === skin && was.worn === worn && was.colors === colors) return was.canvas;
-    const canvas = animationStill(base, () => byItself(id, source), skin, paint);
-    pictures.set(source, { base, skin, worn, colors, canvas });
+    const frame = isMadeId(id) ? tileFrame(base) : undefined;
+    if (was?.base === base && was.frame === frame && was.skin === skin && was.worn === worn && was.colors === colors) return was.canvas;
+    const canvas = animationStill(base, () => byItself(id, source), skin, paint, frame);
+    pictures.set(source, { base, frame, skin, worn, colors, canvas });
     return canvas;
   }
 
-  const { rename, remove, removeForGood, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
+  // For a drawing pass { seen } from list to each press. remove returns
+  // { undo } for restore(id, undo). A copy starts switched off.
+  const order = (id, as, value, options) => changeDrawing(id, { action: 'order', as, value }, options);
+  const pointer = (id, value, options, one) => changeDrawing(id, { action: 'pointer', value, one }, options);
+  const copy = (id, one, value, options) => changeDrawing(id, { action: 'copy', one, value }, options);
+  const readyMove = (id, as, one, value, shown) => changeDrawing(id, { action: 'ready', as, one, value }, shown);
+  const draftSteps = new WeakMap();
+  const draftStep = (id, answer, current, restore) => {
+    const undo = { for: id };
+    draftSteps.set(undo, { current, restore });
+    return { ...answer, undo };
+  };
+  const stillThere = (id, one, shown) => !shown?.unfinished || same(shown.unfinished[one], kept.unfinishedOf(id).get(one));
+  const rename = answering(async (id, one, value, options) => {
+    if (!isMadeId(id)) return kept.rename(id, one, value, options);
+    if (!options?.unfinished?.[one] || options.seen.plays?.some(play => play.id === one)) return changeDrawing(id, { action: 'rename', one, value }, options);
+    if (!stillThere(id, one, options) || get(id, one)) return refuse('changed');
+    async function give(text, undo) {
+      const { reverse, ...result } = await kept.rename(id, one, text, { history: true, undo });
+      return reverse ? draftStep(id, result, () => !get(id, one) && reverse.untouched(), () => give('', reverse.undo)) : result;
+    }
+    return give(value);
+  });
+  const discard = answering(async (id, one, shown) => {
+    if (!isMadeId(id)) return kept.discard(id, one);
+    if (!stillThere(id, one, shown)) return refuse('changed');
+    const result = await kept.discard(id, one);
+    if (result.refused || result.permanent) return result;
+    const was = kept.discarded(id, one);
+    return draftStep(id, result, () => was && kept.discarded(id, one) === was && !kept.unfinishedOf(id).has(one), () => kept.undoDiscard(id, one));
+  });
+  const remove = (id, one, shown) => isMadeId(id) && !stillThere(id, one, shown) ? Promise.resolve(refuse('changed')) : kept.remove(id, one, shown);
+  const { removeForGood, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
   const animations = {
-    ready, canHave, fullTrip,
+    ready, canHave, canEdit: drawn.canEdit, readyMove, showReady: drawn.showReady, actionPictures: () => actionPictures(drawn.bare), loadActionNames, fullTrip,
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
-    whose: () => kept.whose(list, id => PICKED.some(as => choices.valueOf(id, as))),
-    noMore: id => (canHave(id) === false ? null : place.noMore(id)),
-    list, unreadable, byItself, still, open, keep, use, beforeUse, pick, turn, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
+    whose: () => kept.whose(id => isMadeId(id) ? {} : list(id), id => PICKED.some(as => choices.valueOf(id, as))),
+    noMore: id => (available(id) === false ? null : kept.placeOf(id).noMore(id)),
+    list, unreadable, byItself, still, open, keep, use, beforeUse, pick, turn, order, pointer, copy, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
   };
   known.set(runtime, { host, animations });
   return animations;

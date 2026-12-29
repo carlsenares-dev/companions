@@ -51,8 +51,8 @@ export function createHatsMenu(ctx) {
   const mine = visits.add({
     what: 'hat',
     open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, people: () => people(v.opensWith.keptFor), onMirror: remember, ...on }),
-    keep: (v, ...step) => hats.keep(EVERYONE, v.id, ...step),
-    use: (v, about) => hats.use(EVERYONE, v.id, about, about.hat?.over ?? v.on),
+    keep: (v, ...step) => hats.keep(EVERYONE, v.visit ?? v.id, ...step),
+    use: (v, about) => hats.use(EVERYONE, v.visit ?? v.id, about, about.hat?.over ?? v.on),
     unsent: () => hats.unsent(),
     isAbout: (v, one) => v.id === one.id,
     nameOf,
@@ -84,7 +84,7 @@ export function createHatsMenu(ctx) {
     const { on, ...given } = found.editor, its = { for: EVERYONE, id: found.id };
     if (id) away.opened(its);
     forget(its);
-    mine.begin({ ...its, from: key, on, isWorn: false, opensWith: { ...given, design: all[on].design, mirror: given.hat?.mirror ?? remembered() },
+    mine.begin({ ...its, visit: found.visit, from: key, on, isWorn: false, opensWith: { ...given, design: all[on].design, mirror: given.hat?.mirror ?? remembered() },
       label: id ? t('made.coloring', { name: given.name || t('made.myHat') }) : t('editor.hat.title') });
   }
   const make = (whom, key = 'hats:make') => open(null, whom, key);
@@ -186,9 +186,9 @@ export function createHatsMenu(ctx) {
     return (drawings.get(hat)[key] ??= lazyPicture(() => [design, lookFor(design, 'original'), { body: 'none', head: hat.rows.length ? showHat(hat, placeOf, `picture-${hat.id}`) : 'none' }], size));
   }
 
-  const off = hats.on((_, answer) => {
+  const off = hats.on((_, answer, visit) => {
     if (!answer && visits.isOpen) return;                      // (nothing behind an editor needs drawing)
-    if (!mine.heard({ ...answer, for: EVERYONE })) redraw();
+    if (!mine.heard({ ...answer, visit, for: EVERYONE })) redraw();
   });
   let isHere = true;
   hats.ready.then(() => { if (isHere) redraw(); });

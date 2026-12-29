@@ -224,6 +224,8 @@ export const STRINGS = {
   'made.draft.backBesideAll': 'Its unfinished changes are back as ones of their own ({names}), because others have their place by now.',   // the same of several
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.more': 'Some unfinished changes may still be in Recently deleted.',
+  'made.draft.bothChanged': 'Its animations were changed somewhere else, too, so what you colored is a companion of its own now.',
+  'made.draft.cannotJoin': 'The animations it has by now don’t fit what you colored, so that’s a companion of its own now.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
   'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
@@ -269,6 +271,13 @@ export const STRINGS = {
   'made.hat.no.unfinished': 'Finish {name} first.',
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
+  'made.play.no.only-there': 'That would lose a part of the companion, so nothing was changed.',
+  'made.play.no.beside': 'It was changed or deleted meanwhile, so yours is an animation of its own now, switched off.',
+  'made.play.no.backOff': 'Something else was chosen meanwhile, so it’s back switched off.',
+  'made.play.back': 'It’s back already.',
+  'made.play.backResting': 'It’s back, switched off. Switch it on when you want it.',
+  'made.play.no.too-many': 'You have 50 unfinished ones, and that’s the most. Use or discard one, then try again.',
+  'made.play.no.first': 'Use the companion first.',
   'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
   'made.play.apart': 'There are other unfinished changes to the same animation, so what you made is an animation of its own now.',
   'made.play.no.not-picked': 'It’s kept, but it couldn’t be set to play. Try again.',

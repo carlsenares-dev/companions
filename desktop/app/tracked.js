@@ -12,14 +12,18 @@
 // (`keep` isn't among those: what it couldn't keep is what notKept says, and it would be said twice.)
 
 const CALLS = ['use', 'rename', 'remove', 'removeForGood', 'restore', 'replace', 'discard', 'undoDiscard'];
-// A call is given its companion, and then the id of the one it's about, or null for what the companion has without any: then it's about the
-// one that goes. A kind says which one that is, and which calls it has besides.
+// A call is given its companion, and then the id of the one it's about, or the visit of an editor that has it open (it has the id the thing has
+// now), or null for what the companion has without any: then it's about the one that goes. A kind says which one that is, and which calls it has besides.
 const MORE = {
   'companion-skin': {
     wear: ({ skins, missing }, skin) => skin ?? skins.find(one => one.worn)?.id ?? missing?.id,
   },
   'companion-animation': {
     turn: (list, animation) => animation,
+    copy: (list, animation) => animation,
+    order: () => null,
+    pointer: () => null,
+    readyMove: () => null,
     pick: ({ animations, missing }, moment, animation) => animation ?? (animations.find(one => one.as === moment && one.on) ?? missing.find(one => one.moment === moment))?.id,
   },
   'companion-block': {
@@ -35,7 +39,7 @@ export function tracked(things, { kind, list, unnamed }, { track, text }) {
   const names = new Map();                   // "companion id" -> its name, also of one that isn't in the list while it's brought back
   // Which one it is ("companion id"; null: none), and its name.
   function oneOf(companion, which) {
-    const its = things.list(companion), id = which(its), of = id ? `${companion} ${id}` : null;
+    const its = things.list(companion), one = which(its), id = one?.id ?? one, of = id ? `${companion} ${id}` : null;
     const name = [...its[list], ...its.drafts ?? [], ...[its.missing ?? []].flat()].find(one => one.id === id && one.name)?.name;
     if (name) names.set(of, name);
     return { of, about: names.get(of) ?? text(unnamed) };

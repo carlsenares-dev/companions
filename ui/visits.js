@@ -23,6 +23,7 @@
 //
 // A visit (v below) has what begin was given: id, which changes when it goes on as another one; from, the key (data-focus) of what
 // opened it; label, for its place; and whatever its kind needs itself, for example whose skin it is. Besides these it has
+//   visit           the handle from open, when there is one. Only the id changes when the work moves.
 //   el, editor      its place, and what `open` gave
 //   last            the last step the editor told, { [what]: …, name, why }, or null
 //   isOut           "Use it" went through, and it stayed open with what was colored since
@@ -89,7 +90,7 @@ export function createVisits(ctx) {
 
   // One screen back within the editor, before anybody leaves it: whether there was one.
   const stepBack = v => !!v.editor.back?.();
-  const isIt = (v, kind, one) => v?.kind === kind && kind.isAbout(v, one);
+  const isIt = (v, kind, one) => v?.kind === kind && (one.visit && v.visit ? one.visit === v.visit : kind.isAbout(v, one));
   const unsentOf = v => v.kind.unsent().filter(one => v.kind.isAbout(v, one));
   // (What waits there can be an older step, with another reason or none. One that goes on as another one, and couldn't be kept as
   // that, waits there under its new id, of which the visit only hears once it's kept.)

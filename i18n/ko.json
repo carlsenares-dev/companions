@@ -201,6 +201,8 @@
   "menu.made.draft.backBesideAll": "그 자리에 이미 다른 작업이 있어서, 수정 중이던 내용은 각각 별개의 작업으로 복구했어요({names}).",
   "menu.made.draft.notBack": "수정 중이던 내용은 복구하지 못했어요.",
   "menu.made.draft.more": "‘최근 삭제된 항목’에 수정 중이던 내용이 아직 남아 있을 수 있어요.",
+  "menu.made.draft.bothChanged": "애니메이션이 다른 곳에서도 변경돼서, 색칠한 것은 이제 별개의 친구가 됐어요.",
+  "menu.made.draft.cannotJoin": "지금 있는 애니메이션과 맞지 않아서, 색칠한 것은 이제 별개의 친구가 됐어요.",
   "menu.made.draft.usedAsNew": "그사이 변경되거나 삭제돼서, 색칠한 것은 이제 별개의 친구가 됐어요.",
   "menu.made.draft.only.skin": {
     "other": "이대로 바꾸면 {name}의 스킨({which})이 사라져요. 그래서 기존 친구({name})는 그대로 두고 색칠한 그림으로 새 친구를 만들었어요."
@@ -248,6 +250,13 @@
   "menu.made.hat.no.not-worn": "저장했지만 씌우지 못했어요. 다시 시도하세요.",
   "menu.made.hat.no.unfinished": "“{name}” 모자를 먼저 완성하세요.",
   "menu.made.play.anew": "{name}의 모습이 달라져서, 지금 만드는 것은 새 애니메이션이 돼요. 예전 애니메이션은 그대로 있어요.",
+  "menu.made.play.no.only-there": "이대로 바꾸면 친구의 일부가 사라져서, 아무것도 바꾸지 않았어요.",
+  "menu.made.play.no.beside": "그사이 변경되거나 삭제돼서, 만든 것은 이제 별개의 애니메이션이 됐어요. 지금은 꺼져 있어요.",
+  "menu.made.play.no.backOff": "그사이 다른 것이 선택돼서, 꺼진 상태로 복구했어요.",
+  "menu.made.play.back": "이미 복구됐어요.",
+  "menu.made.play.backResting": "복구했지만 꺼져 있어요. 쓰고 싶을 때 켜세요.",
+  "menu.made.play.no.too-many": "미완성 작업이 벌써 50개라 더 저장할 수 없어요. 하나를 사용하거나 버린 다음 다시 시도하세요.",
+  "menu.made.play.no.first": "먼저 친구의 ‘사용하기’를 클릭하세요.",
   "menu.made.play.usedAsNew": "그사이 변경되거나 삭제돼서, 만든 것은 이제 별개의 애니메이션이 됐어요.",
   "menu.made.play.apart": "같은 애니메이션에 따로 수정 중인 내용이 있어서 지금 만든 건 새 애니메이션으로 저장했어요.",
   "menu.made.play.no.not-picked": "저장했지만 재생하도록 설정하지 못했어요. 다시 시도하세요.",
