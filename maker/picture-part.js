@@ -16,15 +16,18 @@ export function partOf({ width, data }, [left, top, w, h]) {
 }
 
 export function createDrawer(picture) {
-  let last = null;                                             // { key, picture, read, usual: Map(background -> what comes of it without numbers) }
-  return ({ part = null, size, colors, background }) => {
+  let last = null;                                             // { key, picture, read, usual: Map(background -> the drawing at its suggested size) }
+  return ({ part = null, size = SIZES.usual, colors, background }) => {
     const key = String(part);
     if (last?.key !== key) { const its = part ? partOf(picture, part) : picture; last = { key, picture: its, read: readPicture(its), usual: new Map() }; }
     const { picture: its, read, usual } = last;
     if (read.problem) return { problem: read.problem };
-    if (!usual.has(background)) usual.set(background, drawingOf(its, read, { background }));
+    if (!usual.has(background)) usual.set(background, drawingOf(its, read, { background, size: 'auto' }));
     let drawing = usual.get(background);
-    if (drawing?.kept.as === 'small' && ((size ?? SIZES.usual) !== SIZES.usual || (colors ?? COLORS.usual) !== COLORS.usual)) drawing = drawingOf(its, read, { size, colors, background });
+    if (drawing?.kept.as === 'small') {
+      if (size === 'auto') size = drawing.kept.size;
+      if (size !== drawing.kept.size || (colors ?? COLORS.usual) !== COLORS.usual) drawing = drawingOf(its, read, { size, colors, background });
+    }
     return drawing ? { art: drawing.art, colors: drawing.colors, kept: drawing.kept } : { problem: 'nothing' };
   };
 }

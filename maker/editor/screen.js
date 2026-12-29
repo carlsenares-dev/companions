@@ -18,7 +18,7 @@
 //   screen.using(), screen.kept(value), screen.focus(), screen.destroy()      as in editor.js
 //   screen.element, screen.body         the editor, and all of it under the bar
 //
-// nonce, check, others, onBack: as in editor.js. t: textsWith in kit.js (an editor with other words for something gives them in
+// nonce, check, others, onBack: as in editor.js (onBack null: there is no way back). t: textsWith in kit.js (an editor with other words for something gives them in
 // there). tools: { name: its key, or null }, in their order.
 // about: what is on the screen, { name, ... }, the same object for as long as nothing is different. The rest is the editor's.
 //   now()                    what is on the screen now
@@ -37,6 +37,8 @@
 //   holds(on)                a press on the grid begins, or no pointer is held there any more (may be left out)
 //   escape()                 what Escape is for when nothing is open to be taken back: true when it did something
 //   keys(e, key, command)    a key of its own: true when it was one
+//   paints()                 what the row of colors shows otherwise than work.colors() says (may be left out)
+//   last                     an element before "Use it" (may be left out)
 //
 // Everything goes one way: the work has what is colored, what is open right now and every action; it says that something is
 // different, and then all of the screen is brought up to date (changed) and what there is now is shown after the next frame
@@ -179,7 +181,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     barAll(); rail(); its.line(); chooser(); words();
   }
   function palette() {
-    parts.palette.show({ ...work.colors(), open: !!work.open('color') });
+    parts.palette.show({ ...work.colors(), ...its.paints?.(), open: !!work.open('color') });
     const { message } = work.state();
     parts.palette.say(message?.at === 'colors' ? t(message.key) : null);
   }
@@ -220,7 +222,8 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     oninput: () => its.typing(field.value), onblur: () => { if (!gone && (work?.open('name') || field.value !== its.now().name)) named(); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { named(); parts?.grid.focus(); } } });
   const status = h('span', { class: 'ed-state' }), voice = h('span', { class: 'ed-said', role: 'status' }), undoing = h('span', { class: 'ed-undo' }), useIt = h('span', { class: 'ed-use' });
   const error = h('span', { class: 'ed-said', role: 'alert' });
-  bar.append(button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } }), field, undoing, h('span', { class: 'ed-grow' }), status, voice, error, useIt);
+  const back = onBack && button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } });
+  bar.append(...[back, field, undoing, h('span', { class: 'ed-grow' }), status, voice, error, its.last, useIt].filter(Boolean));
   function barAll() {
     if (!work?.open('name')) { const { name: called } = its.now(); if (field.value !== called) field.value = called; }
     const can = its.can(), had = undoing.contains(el.getRootNode().activeElement);

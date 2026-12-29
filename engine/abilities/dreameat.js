@@ -8,7 +8,7 @@
 // hooks.playWith, runtime/index.js), and alone it finds a stray nightmare drifting by.
 
 import { clockNow } from '../clock.js';
-import { admit, during, wait, animate, chance, rand, stoppable, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
+import { wait, animate, chance, rand, stoppable, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -169,20 +169,17 @@ export default {
   label: 'Eats bad dreams',
   async idle(g) {
     const me = g.me;
+    standHere(me);
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.dreamsAt ?? -Infinity) > AGAIN * gatherings().wait, near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
-    const o = due && cast.filter(c => asleep(me, c)).sort(near)[0];
-    if (o && !admit(me, 'dream', [o])) return;
-    standHere(me);
     if (due) {
       // Someone's asleep: over there, on tiptoe.
-      const spot = o && placeBeside(me, o);
+      const o = cast.filter(c => asleep(me, c)).sort(near)[0], spot = o && placeBeside(me, o);
       if (spot) {
-        const here = recipient(o), left = clockNow();
+        const here = recipient(o);
+        me.dreamsAt = clockNow();
         await travelTo(spot, g);
-        if (here() && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) {
-          await during(g, 'dream', () => { me.dreamsAt = left; return eatDream(g, o); }, [o]);
-        }
+        if (here() && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) await eatDream(g, o);
         return;
       }
       const friend = chance(me.idle ? 0.5 : 1) && cast.filter(c => free(me, c) && Math.abs(c.y - me.y) < 60 * me.s).sort(near)[0];

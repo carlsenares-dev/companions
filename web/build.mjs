@@ -31,7 +31,7 @@ import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
-const BUDGET = 122 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
+const BUDGET = 121 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
 // Keep this fixed: adding companions must eventually require a size review.
@@ -217,7 +217,7 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own module (it lists them on globalThis under SHARED), with those of its names that any part uses.
 const SHARED = 'companions.modules';
 // For these the parts bring their own code, including the real modules behind the script's stand-ins.
-const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
+const COPIED = new Set(['engine/building.js', 'engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
   ...Object.keys(SNOW_LATER).map(name => name + '.js')]);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
@@ -516,7 +516,6 @@ const partSize = name => [...closure(files[name])].reduce((n, f) => n + (sizeOf.
 const kB = n => (n / 1000).toFixed(1).padStart(6) + ' kB';
 const rel = file => path.relative(process.cwd(), file);
 const js = script.outputFiles.find(f => f.path === out), scriptGz = gz(js.contents);
-console.log(`Script gzip: ${scriptGz} bytes, ${BUDGET - scriptGz} left`);
 const designsGz = partSize('designs');
 const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);

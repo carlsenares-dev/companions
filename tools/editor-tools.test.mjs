@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
-import { gripOn } from '../maker/editor/canvas.js';
+import { gripOn, wayRound } from '../maker/editor/canvas.js';
 import * as S from '../maker/editor/selection.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
@@ -315,4 +315,11 @@ test('it says that its eyes blink only when something does', () => {
   assert.deepEqual(said('front', { eyes: marked([1, 1, 1, 3], [3, 4, 3, 5]) }), ['note.eyes-still', true], 'one of them does');
   const aside = (front, side) => ['front', 'side'].map(view => said(view, { eyes: front, side: { art: body, eyes: side } })[0]);
   assert.deepEqual([aside(on, beside), aside(beside, on), aside(beside, beside)], [['note.eyes-still', 'note.eyes-bare'], ['note.eyes-bare', 'note.eyes-still'], ['note.eyes-bare', 'note.eyes-bare']]);
+});
+
+test('the outline of a picture has every edge between something and nothing once, straight ones in one piece', () => {
+  assert.equal(wayRound(['..', '..']), '');
+  assert.equal(wayRound(['AB', 'BA']), 'M0 0h2M0 2h2M0 0v2M2 0v2', 'also at the edge of the paper, and whatever the colors are');
+  assert.equal(wayRound(['....', '.AA.', '.A..', '....']), 'M1 1h2M2 2h1M1 3h1M1 1v2M2 2v1M3 1v1');
+  assert.equal(wayRound(['AAA', 'A.A', 'AAA']), 'M0 0h3M1 1h1M1 2h1M0 3h3M0 0v3M1 1v1M2 1v1M3 0v3', 'a hole has one, too');
 });

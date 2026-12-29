@@ -36,6 +36,7 @@ import { inkAt } from '../ink.js';
 import { keeps } from '../lost.js';
 import { evilLook } from '../skins.js';
 import * as fx from '../particles.js';
+import { blockKey } from '../building.js';
 import { HIGH, LONG, drawBlock, burst, ownColor } from './playerblocks.js';
 import { cushion, drawCushion, toss, tumble, fluff, dust } from './playerbox.js';
 import { designOf } from './weapons.js';
@@ -369,7 +370,7 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   // All that just lie there are one picture, painted again when one of them is another. A moving skin has none that stays: it's drawn as it is.
   let sheet = null, painted = '';
   function picture(rest, now) {
-    const s = me.s, dpr = density(), key = [era, s, dpr, lookOf(me).key, me.evil ? 1 : 0, ...rest.map(b => `${b.n}:${b.left}${b.kind}`)].join(), pad = 2;
+    const s = me.s, dpr = density(), key = [era, s, dpr, lookOf(me).key, me.evil ? 1 : 0, ...rest.map(b => `${b.n}:${b.left}:${blockKey(b.kind)}`)].join(), pad = 2;
     const l = Math.min(...wall.blocks.map(b => b.x)) - LONG / 2 - pad, r = Math.max(...wall.blocks.map(b => b.x)) + LONG / 2 + pad, top = Math.max(...wall.blocks.map(b => b.up)) + HIGH / 2 + pad;
     if (key !== painted) {
       sheet ??= document.createElement('canvas');
