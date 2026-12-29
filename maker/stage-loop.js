@@ -151,12 +151,6 @@ const ROUND = {
     await wait(REST, g);
   },
 
-  async fight(g, play) {
-    // One whole round, including the way back. Show me brings the opponent in the list of moves.
-    await playsFor(g.me.design).loseIn(play, g, g.me.face);
-    await wait(REST, g);
-  },
-
   async win(g, play) {
     await playsFor(g.me.design).winIn(play, g, g.me.face);
     await wait(REST, g);

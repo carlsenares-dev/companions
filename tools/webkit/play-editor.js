@@ -12,7 +12,6 @@
 //   playClose    opened and closed, nothing is left
 // kit: what editor.js has for all of them (see its open()).
 import { asDrawing } from '/engine/block.js';
-import { wayRound } from '/maker/editor/canvas.js';
 import { cleanAnimation } from '/engine/own-file.js';
 import { SIZES, WIDER, look } from './look.js';
 
@@ -102,7 +101,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const names = me.all('.ed-begin b').map(el => el.textContent), hop = me.one('[data-focus="begin:hop"]'), film = me.canvas(hop), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(film.toDataURL()); return all.size; };
       const alone = await seenIn(1200); hop.dispatchEvent(new PointerEvent('pointerenter')); const once = await seenIn(4000), after = await seenIn(1200);
       check('what the companion can do stands still, and plays once when the pointer comes onto it', alone === 1 && once > 2 && after === 1, { alone, once, after });
-      check('drawing it yourself comes first, from both sides, then what the companion can do, and the keyboard is on the first', me.begins() && names.slice(0, 3).join() === 'Front,Side,Hop' && me.on().dataset.focus === 'begin:still' && !me.told.length && cant(me, '[data-focus="use"]'), { names, on: me.on().dataset?.focus });
+      check('it begins with what the companion can do, “As it stands” last, and the keyboard on the first', me.begins() && names[0] === 'Hop' && names.at(-1) === 'As it stands' && me.on().dataset.focus === 'begin:hop' && !me.told.length && cant(me, '[data-focus="use"]'), { names, on: me.on().dataset?.focus });
       await me.click('[data-focus="begin:hop"]');
       check('one click: its first picture is on the grid, six are in the row, and the keyboard is on the grid', !me.begins() && me.cards().length === 6 && me.opened() === 1 && me.on() === me.paper() && seen(me, [9, 10]) !== '', { cards: me.cards().length });
       const ready = await me.ready();
@@ -147,19 +146,6 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async playRow() {
-      const blow = await open('bit', { as: 'fight' }), hit = '[data-focus="play:hit"]', use = '[data-focus="use"]';
-      await blow.begin('still');
-      for (let i = 0; i < 4; i++) await blow.click('[data-focus="row:add"]');
-      await blow.click('[data-focus="fast:slow"]');
-      check('a late hit waits for a change', await until(() => cant(blow, use) && text(blow, '.companion-editor').includes('1.5 seconds')));
-      blow.cards()[1].click(); await frame(); await blow.click(hit);
-      check('one picture hits and the card says what has to touch', await until(() => !cant(blow, use) && blow.told.at(-1).out.play.hit === 1)
-        && blow.cards().filter(el => el.getAttribute('aria-label').includes('This picture hits')).length === 1
-        && blow.cards()[1].textContent.includes('★') && text(blow, '.ed-play-card').includes('touch the other companion'));
-      await blow.click('[data-focus="when:change"]'); await blow.click('[data-focus="when:attack"]');
-      check('the same picture can hit a bug', await until(() => blow.told.at(-1).out.play.as === 'attack') && blow.told.at(-1).out.play.hit === 1
-        && blow.one(hit).getAttribute('aria-pressed') === 'true' && !text(blow, '.ed-play-card').includes('touch the other companion'));
-      blow.close();
       for (const dir of ['ltr', 'rtl']) {
         const row = await open('bit');
         row.one('.companion-editor').dir = dir;
@@ -175,11 +161,11 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       await me.begin('hop'); await me.ready();
       const first = arts(me), key = el => el.dataset.focus;
       await me.click(me.cards()[2]);
-      check('a click opens a picture, with the outline of the one before over it', me.opened() === 3 && text(me, '.ed-row-line .ed-label') === 'Picture 3 of 6' && me.one('[data-focus="do:before"]').getAttribute('aria-pressed') === 'true');
+      check('a click opens a picture, with the one before showing through', me.opened() === 3 && text(me, '.ed-row-line .ed-label') === 'Picture 3 of 6' && me.one('[data-focus="do:before"]').getAttribute('aria-pressed') === 'true');
       const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / first[2].split(',')[0].length; return canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
       const [was, now] = [1, 2].map(i => first[i].split(',')), low = was.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && now[r][c] === '.' ? [[c, r]] : [])))[0];
-      const outline = () => { const el = me.one('.ed-outline'); return el.hasAttribute('hidden') ? '' : el.lastChild.getAttribute('d'); }, there = outline(); await me.click('[data-focus="do:before"]'); const none = outline(); await me.click('[data-focus="do:before"]');
-      check('only the outline, nothing in the square itself, and none when that is switched off', there === wayRound(was) && alpha(low) === 0 && none === '' && outline() === there, { there, none });
+      const faint = alpha(low); await me.click('[data-focus="do:before"]'); const none = alpha(low); await me.click('[data-focus="do:before"]');
+      check('faintly, where the open one has nothing, and not when that is switched off', faint > 20 && faint < 160 && none === 0, { faint, none });
       const keys = me.cards().map(key); await me.click('[data-focus="row:add"]');
       check('a picture is added after it, a copy, and is open', me.cards().length === 7 && me.opened() === 4 && await until(() => arts(me).length === 7) && arts(me)[3] === first[2] && me.cards().map(key).filter(one => keys.includes(one)).join() === keys.join());
       await me.click('[data-focus="row:left"]');
@@ -252,7 +238,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       check('beginning again says that the pictures go, and there is a way back', says.includes(`Your ${play.pictures.length} pictures go then.`) && !me.begins() && arts(me).join() === mine.join() && me.told.length === 2, { says });
       await me.click('[data-focus="play:anew"]'); await me.click('.ed-play-start [data-focus="when:change"]'); await me.click('.ed-play-start [data-focus="when:idle"]');
       if (me.one('[data-focus="view:front"]')) await me.click('[data-focus="view:front"]');
-      await me.click('.ed-begin:not([data-focus^="begin:still"])'); await until(() => me.told.length === 3);
+      await me.click('.ed-begin'); await until(() => me.told.length === 3);
       const other = me.told.at(-1).out.play; await me.key('z', undo);
       check('from the front it’s other pictures, and Undo has the ones from the side again', other.view === 'front' && await until(() => arts(me).join() === mine.join()), { view: other.view });
       me.close();
@@ -260,7 +246,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
 
     async playKeys() {
       const choices = await open('bit');
-      await along(choices, '.ed-begin-some:not([hidden]) .ed-begins button');
+      await along(choices, '.ed-begin');
       await along(choices, '.ed-play-start .ed-moments button');
       await choices.begin('hop');
       await along(choices, '.ed-picture');
@@ -284,9 +270,8 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         small.close();
       }
       const me = await open('bit');
-      await until(() => me.on()?.dataset?.focus === 'begin:still');
-      me.one('[data-focus="begin:hop"]').focus();
-      await arrows(me, '.ed-begins:has([data-focus="begin:hop"])');
+      await until(() => me.on()?.dataset?.focus === 'begin:hop');
+      await arrows(me, '.ed-begins');
       await me.key('ArrowRight');
       const next = me.on().dataset.focus; await me.key('ArrowLeft'); me.on().click(); await frame(); await until(() => me.told.length);
       check('the arrows go along the beginnings', next !== 'begin:hop' && me.cards().length === 6 && me.on() === me.paper(), { next });
@@ -335,7 +320,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const me = await open('clawd');
       await until(() => me.one('.ed-begin'));
       const names = me.all('.ed-begin b').map(el => el.textContent), moments = me.all('.ed-play-start [data-focus^="when:"]').map(el => el.dataset.focus.slice(5));
-      check('Clawd can be drawn from both sides, and hop, breathe and wave, at any moment but flying', names.join() === 'Front,Side,Hop,Breathe,Wave' && moments.length === 11 && moments.includes('fight') && !moments.includes('fly'), { names, moments });
+      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 10 && !moments.includes('fly'), { names, moments });
       await me.begin('hop');
       const ready = await me.ready(), body = () => me.companion().design.body;
       check('he hops beside the grid, and is still a block', ready && me.cards().length === 6 && await me.moves(1800) >= 3 && body().kind === 'block' && !('side' in body()) && passes(me.told[0].out, me.design), { ready, pictures: me.cards().length });
@@ -434,7 +419,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       let last = null;
       for (let i = 0; i < 5; i++) {
         const me = await open(['bit', 'neko'][i % 2]);
-        if (i) await me.click('.ed-begin:not([data-focus^="begin:still"])'); if (i === 2) await me.ready();
+        if (i) await me.click('.ed-begin'); if (i === 2) await me.ready();
         if (i === 4) { me.send('pointerdown', [6, 6]); me.close(); last = me.told.at(-1)?.out; } else me.close();
       }
       await pause(800);

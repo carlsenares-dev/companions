@@ -38,9 +38,8 @@
 // What can be switched for everyone (EVENTS there) is off for this one alone also where it is anyway: while it's on for
 // everyone, that keeps this one out.
 
-import { blockId } from './building.js';
-import { colorId, lookFor, skinsFor } from './skins.js';
-import { hatHere, outfitHere } from './outfits.js';
+import { lookFor, skinsFor } from './skins.js';
+import { outfitHere } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { ability } from './abilities.js';
 import { actionsFor, attackMoves, attackStyle, canByDefault, cleanEvents, eventOf, hasSwitch, possible } from './catalog.js';
@@ -167,7 +166,7 @@ export function wear(me, look) {
 
 // Its hat, its clothes and its parachute from now on: what was chosen, and over it what it has on for a while.
 export function dress(me) {
-  const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow, ...(me.wornForNow?.head && { head: hatHere(me.design, me.wornForNow.head) }) };   // (one that somebody made can have changed, or be gone)
+  const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow };
   // (Other clothes: what it had put on itself comes off, and they are new, also if it has had the same before: dressed counts that.)
   if (body !== me.outfit.body) Object.assign(me, { over: null, dressed: (me.dressed ?? 0) + 1 });
   if (body !== me.outfit.body || head !== me.outfit.head) me.outfit = { body, head };
@@ -182,7 +181,7 @@ export function wearChosen(me) {
 }
 
 export function applySettings(me, s = {}) {
-  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key) || (!import.meta.companionsEmbed && colorId(key));
+  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key);
   const color = s.parachute?.color, pattern = s.parachute?.pattern, inSlot = slot => (design.outfits?.includes(slot) && isName(s.outfit?.[slot]) ? s.outfit[slot] : 'none');
   me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match', outfit: { body: inSlot('body'), head: inSlot('head') }, pattern: isName(pattern) ? pattern : 'plain' };
   me.paint = checkPaint(s.paint);
@@ -191,7 +190,7 @@ export function applySettings(me, s = {}) {
   me.size = sizeStep(s.size, SIZES);
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
   me.chosen.activity = choice(OWN_LEVELS, s.activity, null);
-  if (design.blocks) me.block = typeof s.block === 'string' && (Object.hasOwn(design.blocks, s.block) || (!import.meta.companionsEmbed && blockId(s.block))) ? s.block : firstBlock(design);
+  if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
   // (What is off of the animations that aren't here, the last ones first: a choice goes to the end.)
   const actions = new Set(actionsFor(design).map(a => a.id));

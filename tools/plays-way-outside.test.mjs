@@ -969,7 +969,7 @@ test('one whose moment is gone gets another: each can be reached with the keyboa
   const reached = new Set();
   me.find(moments().find(key => me.find(key).tabIndex >= 0)).focus();
   // (Going along them chooses, as everywhere: what can't be chosen for these pictures is passed or says why.)
-  for (let i = moments().length; i > 0; i--) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
+  for (let i = 0; i < 8; i++) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
   assert.deepEqual(moments().filter(key => !reached.has(key) && !me.off(key)), [], `the arrows reach all of them, not only ${[...reached]}`);
   me.color(RED); me.stroke([0, 0]);
   await me.step(() => me.click('when:idle'));

@@ -5,7 +5,7 @@
 //   grid.show({ key, art, colors, fixed, tools, label, ready, before })   the drawing. key: another one is another drawing, fixed:
 //                                   its size can't change, tools: false when nothing can be drawn on it, label: its name,
 //                                   ready: [[column, row, color]] that lie on it, whatever is colored under them,
-//                                   before: the rows of another one as large, whose outline is seen over this one
+//                                   before: the rows of another one as large, seen faintly wherever this one has nothing
 //   grid.hold(squares, color)       these are shown over it until show() is called: a stroke that isn't kept yet
 //   grid.pen({ color, tip, mirror })  what a press would do, shown under the pointer (color null: it empties; tip 0: nothing)
 //   grid.select(box)                a frame around a box, or none (null)
@@ -45,19 +45,18 @@
 // describe(square): what a screen reader says about it. keys: what the keys do here, which it says once it's in the grid.
 // place: [x, y] in squares with fractions, also outside.
 //
-// The canvas has the drawing and its thin lines, one screen pixel to one of its own, and nothing where nothing is drawn: there
-// the paper shows, a dot in each square (styles.js). What moves about on it (the square under the pointer, frames, the middle)
-// are elements over it, so moving them draws nothing again.
+// The canvas has the drawing and its thin lines, one screen pixel to one of its own. What moves about on it (the square
+// under the pointer, frames, the middle) are elements over it, so moving them draws nothing again.
 import { GRID_LINE } from '../../ui/menu/css/look.js';
 import { h } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
-import { svgFrom } from '../../ui/svg.js';
 import { icon } from './icons.js';
 import { mirrorColumn, tipAt } from './tools.js';
 
 const LEAST = 6, MOST = 64;                                    // CSS pixels a square is wide
 const LINES = 8;                                               // ... from which on there are lines between them
 const LONG_PRESS = 450, STILL = 8;                             // ms a finger rests on a square, and how far it may move
+const FAINT = 0.3;                                             // how much is seen of what is there only to go by
 const REACH = { mouse: 6, touch: 14 }, HAT = { mouse: 5, touch: 12 }, DOT = 8;   // CSS pixels around an edge, the hat's line and a dot that belong to them
 const BESIDE = 0.3, POINT = 0.5;                               // ... but never more of a square than that, around the ends of a line and the corners of a frame a little more
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -87,26 +86,14 @@ export function gripOn(marks, chosen, [x, y], sq, kind) {
   return null;
 }
 
-// The way round what is drawn in these rows, for an SVG path in squares: every edge between something and nothing, as long as it
-// goes on in one line.
-export function wayRound(rows) {
-  const [w, tall] = [rows[0]?.length ?? 0, rows.length], is = (c, r) => (rows[r]?.[c] ?? '.') !== '.';
-  const lines = [];
-  const along = (most, isEdge, line) => { for (let from = 0, i = 0; i <= most; i++) if (i === most || !isEdge(i)) { if (i > from) lines.push(line(from, i - from)); from = i + 1; } };
-  for (let r = 0; r <= tall; r++) along(w, c => is(c, r - 1) !== is(c, r), (c, n) => `M${c} ${r}h${n}`);
-  for (let c = 0; c <= w; c++) along(tall, r => is(c - 1, r) !== is(c, r), (r, n) => `M${c} ${r}v${n}`);
-  return lines.join('');
-}
-
 let grids = 0;                                                 // (each names the element with its keys)
 export function createGrid(parent, { describe = () => '', keys = '', on = {} } = {}) {
   const tell = (name, ...args) => on[name]?.(...args);
   const canvas = h('canvas', { class: 'ed-squares', 'aria-hidden': 'true' }), pen = canvas.getContext('2d');
-  const outline = svgFrom('<svg class="ed-outline" aria-hidden="true" preserveAspectRatio="none"><path/><path/></svg>'), rounds = [...outline.children];
   const middle = h('div', { class: 'ed-middle', hidden: true }), hovers = [0, 1].map(() => h('div', { class: 'ed-hover', hidden: true }));
   const frame = h('div', { class: 'ed-frame', hidden: true }), cursor = h('div', { class: 'ed-cursor', hidden: true });
   // (The grid takes keys of its own, and says itself what is under them.)
-  const paper = h('div', { class: 'ed-paper', dir: 'ltr', tabindex: '0', role: 'application', 'data-focus': 'grid' }, canvas, outline, middle, frame, ...hovers, cursor);
+  const paper = h('div', { class: 'ed-paper', dir: 'ltr', tabindex: '0', role: 'application', 'data-focus': 'grid' }, canvas, middle, frame, ...hovers, cursor);
   const said = h('div', { class: 'ed-said', role: 'status' }), over = h('div', { class: 'ed-over' }), heldMarks = h('div', { class: 'ed-marks' }), how = h('span', { id: `ed-grid-${++grids}`, hidden: true }, keys), place = h('div', { class: 'ed-place' }, paper, over, said, how);
   over.append(heldMarks);
   parent.append(place);
@@ -148,11 +135,12 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
 
   // ---------- the squares ----------
   function square(c, r, color) {
-    const i = r * width + c, lies = ready.get(i), key = lies ? `${color} ${lies}` : color, x = c * k, y = r * k, thin = sq >= LINES ? Math.max(1, Math.round((devicePixelRatio || 1) / 2)) : 0;
+    const i = r * width + c, lies = ready.get(i), faint = color ? null : drawing.colors[drawing.before?.[r]?.[c]] ?? null, key = lies || faint ? `${color} ${lies} ${faint}` : color, x = c * k, y = r * k, thin = sq >= LINES ? Math.max(1, Math.round((devicePixelRatio || 1) / 2)) : 0;
     if (shown[i] === key) return;
     shown[i] = key;
     pen.clearRect(x, y, k, k);
     if (color) { pen.fillStyle = color; pen.fillRect(x, y, k, k); }
+    if (faint) { pen.globalAlpha = FAINT; pen.fillStyle = faint; pen.fillRect(x, y, k, k); pen.globalAlpha = 1; }
     if (thin) {
       pen.fillStyle = GRID_LINE;
       if (c) pen.fillRect(x, y, thin, k);
@@ -183,9 +171,6 @@ export function createGrid(parent, { describe = () => '', keys = '', on = {} } =
       canvas.width = 0;                                        // (fit draws all of it, whatever size it had)
       fit();
     } else draw();
-    const round = next.before ? wayRound(next.before) : '';
-    outline.toggleAttribute('hidden', !round);
-    if (round) { outline.setAttribute('viewBox', `0 0 ${w} ${tall}`); for (const path of rounds) path.setAttribute('d', round); }
     paper.classList.toggle('ed-locked', next.tools === false);
     explain();
     placeAll();

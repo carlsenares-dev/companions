@@ -156,14 +156,13 @@ export function createRow(parent, { t, on }) {
     show(next, more) {
       if (press && next.pictures[press.i]?.key !== now.pictures[press.i]?.key) letGo(false);   // (it's another row now)
       now = next;
-      const { pictures, open, back, hit } = next, n = pictures.length, keys = new Set(pictures.map(({ key }) => key)), active = row.getRootNode().activeElement, had = row.contains(active);
+      const { pictures, open, back } = next, n = pictures.length, keys = new Set(pictures.map(({ key }) => key)), active = row.getRootNode().activeElement, had = row.contains(active);
       for (const [key, { el }] of cards) if (!keys.has(key)) { cards.delete(key); el.remove(); }
       pictures.forEach(({ key, pace, ms }, i) => {
         if (!cards.has(key)) cards.set(key, cardOf(key));
-        const { el, nth, pace: says } = cards.get(key), label = t('play.card', { i: i + 1, n, pace: t(STAYS[pace]) }) + (i === hit ? `, ${t('play.hits')}` : '');
+        const { el, nth, pace: says } = cards.get(key), label = t('play.card', { i: i + 1, n, pace: t(STAYS[pace]) });
         if (row.children[i] !== el) row.insertBefore(el, row.children[i]);
-        const number = i === hit ? `★ ${i + 1}` : String(i + 1);
-        if (nth.textContent !== number) nth.textContent = number;
+        if (nth.textContent !== String(i + 1)) nth.textContent = i + 1;
         if (says.textContent !== t(STAYS[pace])) says.textContent = t(STAYS[pace]);
         if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
         el.title = t('play.for', { n: Math.round(ms / 10) / 100 });

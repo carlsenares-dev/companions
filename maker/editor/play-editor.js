@@ -24,7 +24,7 @@
 // Where an animation is kept, and what else the companion does at that moment, is the host's.
 //
 // The screen is screen.js, the same for every editor; play-work.js has the pictures and every action. Here is what is seen of
-// that: the page it begins on (play-start.js), the grid with the outline of the picture before, the line over it, the row of
+// that: the page it begins on (play-start.js), the grid with the picture before showing through, the line over it, the row of
 // pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell.
 import { textsWith, button, colorName, h, redraw } from './kit.js';
 import { createRow } from './picture-row.js';
@@ -89,7 +89,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   }
   // Why there is nothing to use, in words, or null.
   const numbers = at => at.map(i => i + 1).join(', ');
-  const wrong = ({ problem, at, late }) => (!problem ? (late ? t('play.late') : null) : problem === 'wrong' ? t('play.fault') : t(`play.no.${problem}`, { n: at.length, at: numbers(at) }));
+  const wrong = ({ problem, at }) => (!problem ? null : problem === 'wrong' ? t('play.fault') : t(`play.no.${problem}`, { n: at.length, at: numbers(at) }));
 
   // ---------- the grid ----------
   function draw() {
@@ -143,7 +143,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     const { message, as } = work.state(), about = work.now(), at = message?.at === 'row' ? message : null, forMoment = at?.key.startsWith('play.not.'), says = at && t(at.key, at.vars);
     const row = work.row(), [{ pace }] = row.pictures;
     parts.row.show(row, { says: forMoment ? null : says });
-    parts.card.show({ moments: work.moments(), as, hit: row.hit, open: row.open, alone: row.pictures.length < 2, pace: row.pictures.every(one => one.pace === pace) ? pace : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
+    parts.card.show({ moments: work.moments(), as, alone: row.pictures.length < 2, pace: row.pictures.every(one => one.pace === pace) ? pace : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
   }
 
   // ---------- how it begins ----------
@@ -151,8 +151,8 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   function begins() {
     const { as, view, message } = work.state(), n = work.now().pictures.length;
     const isNew = !start;
-    start ??= createPlayStart(screen.body, { t, name: design.name, asks: !given.as && !n, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
-    start.show({ ways: work.ways().filter(({ id }) => id !== 'still'), free: work.free(), moments: work.moments(), as, view, views: work.views(), goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
+    start ??= createPlayStart(screen.body, { t, name: design.name, asks: !given.as && !n, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id) { isChosen = true; work.begin(id); parts.grid.focus(); } } });
+    start.show({ ways: work.ways(), moments: work.moments(), as, view, views: work.views(), goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
     if (isNew) { parts.preview.rest(true); start.focus(); }
   }
 
@@ -171,9 +171,9 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     if (start && !work.state().begins) { const had = start.hasKeyboard(); start.destroy(); start = null; parts.preview.rest(false); if (had) parts.grid.focus(); }
     const about = work.now();
     if (work.state().begins || !work.known(about)) return;
-    const { problem, at, less, late, seconds, eyes, mirrored } = work.result(about);
+    const { problem, at, less, seconds, eyes, mirrored } = work.result(about);
     const all = screen.fault() === about ? [t('play.fault')] : problem ? [wrong({ problem, at })] : [
-      late && t('play.late'), seconds && t('play.seconds', { n: Math.round(seconds) }), less.includes('ms') && t('play.less.ms'), less.includes('times') && t('play.less.times'),
+      seconds && t('play.seconds', { n: Math.round(seconds) }), less.includes('ms') && t('play.less.ms'), less.includes('times') && t('play.less.times'),
       eyes && t(eyes.all ? 'play.stares' : 'play.staresIn', { n: eyes.at.length, at: numbers(eyes.at) }), mirrored && t('play.mirrored')].filter(Boolean);
     if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
   }
@@ -198,7 +198,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   }
 
   const parts = screen.begin(work);
-  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
+  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, time: ms => work.time(ms), back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
   screen.element.classList.add('ed-play');
   screen.changed(); focus();
 

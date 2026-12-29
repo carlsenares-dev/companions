@@ -237,8 +237,7 @@ runtime = await createRuntime({
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
-// (Another hat or color is no step of anybody's: a window in which nothing moves draws again for it.)
-runtime.on('change', change => { if (change.type === 'options') sharpen(); else if (['hats', 'colors', 'blocks'].includes(change.type)) pacer.wake(); });
+runtime.on('change', change => { if (change.type === 'options') sharpen(); });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.
@@ -305,6 +304,7 @@ const showsHere = me => me.bbox && me.alpha > 0 && !cutOff(me);
 const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping && !c.atHome && showsHere(c));
 const firstStart = (kind, shown = false) => invoke('first_start', { page: config.page, kind, shown });
 
+const firstWords = (me, script) => runtime.commands.run(me, script, { what: 'firstWords' });
 async function sayFirst(g, text, ms, shown) {
   const bubble = await speak(g, text);
   const off = runtime.on('drawn', () => {
@@ -335,7 +335,7 @@ function hintOnce(hint) {
       const free = wanted && !paused ? freeHere() : [], opener = free.find(c => store.opensSettings(c.design.id));
       const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
       if (!me) { done(); return; }
-      runtime.commands.run(me, async g => {
+      firstWords(me, async g => {
         try { await sayFirst(g, text, HINT_FOR, () => firstStart('hint', true).catch(report)); } finally { done(); }
       });
       me.running.then(done, done);                             // (it may never get to say it)
@@ -360,7 +360,7 @@ function offerOnce({ text, afterMs, part }) {
       const me = wanted && !paused ? freeHere()[0] : null;
       debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
       if (!me) { plan.answer(null, clockNow()); return; }
-      runtime.commands.run(me, g => sayFirst(g, text, SAY_FOR, () => {
+      firstWords(me, g => sayFirst(g, text, SAY_FOR, () => {
         plan.answer(me.design.id, clockNow());
         firstStart('accessibility', true).catch(report);
       }));

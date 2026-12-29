@@ -3,8 +3,6 @@
 //
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
-import { buildingBlock } from '../../engine/building.js';
-import { wardrobe } from '../../engine/outfits.js';
 import { wornOf } from '../../engine/settings.js';
 import { beginsSnow } from '../../engine/weather-options.js';
 import { companionName } from '../content.js';
@@ -42,11 +40,10 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     for (const key of WHOLE) if (value[key]) next[key] = { ...now[key], ...value[key] };
     runtime.setCompanion(id, next);
   }
-  // What of these settings it can't wear: a skin or a block somebody deleted, or whose file can't be read, and a hat, clothes or a pattern that isn't here.
-  function missing(id, { skin, block, outfit = {}, parachute: { color: chute, pattern } = {} }) {
-    const { design } = all[id], here = wornOf({ design, chosen: { skin, chute, outfit, pattern } });
-    const builds = Object.hasOwn(design.blocks ?? {}, block) || buildingBlock(block) ? block : null;
-    const isGone = [['skin', skin, here.skin], ['block', block, builds], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, key != null && Object.hasOwn(wardrobe(design, slot), key) ? key : 'none'])];
+  // What of these settings it can't wear: a skin somebody deleted, or whose file can't be read, and a hat, clothes or a pattern that isn't here.
+  function missing(id, { skin, outfit = {}, parachute: { color: chute, pattern } = {} }) {
+    const here = wornOf({ design: all[id].design, chosen: { skin, chute, outfit, pattern } });
+    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, here.outfit[slot]])];
     return isGone.filter(([, key, worn]) => key != null && key !== worn).map(([what, key]) => `${what} ${key}`);
   }
 

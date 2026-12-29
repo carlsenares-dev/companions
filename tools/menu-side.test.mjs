@@ -222,10 +222,10 @@ test('a button that is held down on one page isn’t the next page’s: another 
 });
 
 test('a host gives only what it has', () => {
-  const small = hasOf({ runtime: { hasWeather: false }, settings: {}, together: false }), made = {}, drawing = { copy: {}, skins: {}, animations: {}, hats: {} };
+  const small = hasOf({ runtime: { hasWeather: false }, settings: {}, together: false }), made = {}, drawing = { copy: {}, skins: {}, animations: {} };
   assert.deepEqual(Object.values(small).filter(Boolean), []);
   assert.deepEqual(hasOf({ runtime: { hasWeather: true }, settings: { computer() {} }, everyone: {}, opens: {}, scene() {}, made, drawing, apps: {}, appIcons: {} }),
-    { make: true, editor: true, copy: true, skins: true, animations: true, hats: true, apps: true, hide: true, opens: true, computer: true, picture: true, snow: true, together: true });
+    { make: true, editor: true, copy: true, skins: true, animations: true, apps: true, hide: true, opens: true, computer: true, picture: true, snow: true, together: true });
   const tryIt = hasOf({ runtime: { hasWeather: true }, made, drawing: {}, snow: () => false });
   assert.deepEqual([tryIt.make, tryIt.editor, tryIt.copy, tryIt.skins, tryIt.apps, tryIt.snow], [true, true, false, false, false, false]);
   assert.equal(hasOf({ runtime: {}, drawing }).skins, false, 'nothing of one’s own without a place to keep it');

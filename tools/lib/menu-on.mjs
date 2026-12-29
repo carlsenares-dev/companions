@@ -22,7 +22,7 @@ export function menuOn(t, { made, runtime, named = null, did = null }, coloring 
   const container = new Node('div'), went = [], shown = [], told = [], at = { page: 'make', hasBin: true };   // at.page: the page somebody sees, null for another one; hasBin: what was deleted stands on 'make'
   const undo = createUndo({ container, redraw() {} });
   const menu = createMadeMenu({ made, runtime, container, undo, redraw() {}, focus: (...keys) => went.push(keys[0]), goTo: at => went.push(at), leavePage() {}, hold() {},
-    show: id => shown.push(id), showMake: () => shown.push('make'), partFor: kind => ({ 'companion-skin': skins, 'companion-animation': moves })[kind] ?? null, tell: text => told.push(text), sees: page => (page === 'bin' ? at.page === 'make' && at.hasBin : page === at.page), seesCard: id => id === at.page,
+    show: id => shown.push(id), showMake: () => shown.push('make'), skins: () => skins, moves: () => moves, tell: text => told.push(text), sees: page => (page === 'bin' ? at.page === 'make' && at.hasBin : page === at.page), seesCard: id => id === at.page,
     did, named, openApps: named && (app => shown.push(app ? `apps: ${app.name}` : 'apps')) });
   t.after(() => { menu.destroy(); undo.destroy(); });
   const files = () => menu.files(coloring), tiles = () => menu.deleted(coloring, { w: 80, h: 54 });

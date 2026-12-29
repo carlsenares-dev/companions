@@ -509,51 +509,6 @@ test('one without its picture can be renamed, but not redrawn until it gets one'
   assert.ok(made.get(id).source);
 });
 
-const rectangle = (w, h, margin = 0) => begun(drawing(Array(h).fill('.'.repeat(margin) + 'B'.repeat(w) + '.'.repeat(margin))));
-const drawn = source => ({ source, design: build(source).design, name: 'Blue' });
-
-test('only a new picture over 28 squares on either side starts one size smaller', async t => {
-  const drafts = createDrafts({ host, made });
-  t.after(drafts.stop);
-  for (const [source, fromPicture, size] of [
-    [rectangle(36, 16), true, -1], [rectangle(24, 24), true, 0],
-    [rectangle(16, 29), true, -1], [rectangle(28, 12, 4), true, 0],
-    [rectangle(40, 40), false, 0],
-  ]) {
-    const id = newMadeId();
-    assert.equal((await drafts.use(id, { ...drawn(source), fromPicture })).became, 'kept');
-    assert.equal(live.runtime.getCompanion(id).size, size);
-    assert.doesNotMatch((await files())[id], /fromPicture/);
-  }
-});
-
-test('a picture left unfinished gets its size at first use, then edits and copies keep the chosen size', async t => {
-  const id = newMadeId(), first = createDrafts({ host, made });
-  first.keep(id, rectangle(24, 24), 'Blue', { fromPicture: true });
-  await first.flush();
-  first.stop();
-  assert.equal(live.saved.has('companion.' + id), false);
-  const drafts = createDrafts({ host, made });
-  t.after(drafts.stop);
-  assert.equal((await drafts.open(id)).from, 'draft');
-  const source = rectangle(36, 24);
-  await drafts.use(id, drawn(source));
-  assert.equal(JSON.parse(live.saved.get('companion.' + id)).size, -1);
-  live.runtime.setCompanion(id, { size: 1 });
-  assert.equal((await drafts.use(id, drawn(changeColor(source, 'B', '#aa5566')))).became, 'kept');
-  assert.equal(live.runtime.getCompanion(id).size, 1);
-  const copy = await made.takeIn((await files())[id], { how: 'both', like: id });
-  assert.equal(live.runtime.getCompanion(copy.id).size, 1);
-});
-
-test('a picture does not replace a size already stored for its id', async t => {
-  const drafts = createDrafts({ host, made }), id = newMadeId();
-  t.after(drafts.stop);
-  live.saved.set('companion.' + id, JSON.stringify({ size: 2 }));
-  await drafts.use(id, { ...drawn(rectangle(36, 24)), fromPicture: true });
-  assert.equal(live.runtime.getCompanion(id).size, 2);
-});
-
 test('Use it keeps a color choice through a change of shade but never gives it to a new color with the same letter', async t => {
   const drafts = createDrafts({ host, made }), id = 'my-000000000001', { runtime } = live;
   t.after(drafts.stop);
@@ -789,11 +744,10 @@ test('a file of another kind is no companion: not shown, not counted, and named 
 });
 
 test('a file that comes in for another companion is set like that one, as far as it has that, before it is on screen', async () => {
-  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', block: 'block:my-000000000001', does: { nap: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
+  const old = await add(), skin = newMadeId(), file = (await files())[old], chosen = { size: 2, activity: 'calm', does: { nap: false }, outfit: { head: 'crown' }, parachute: { color: 'gold', pattern: 'stripes' } };
   live.runtime.setCompanion(old, { ...chosen, skin });         // (a skin of its own, which only that one can have)
   const { worn, skin: wears, ...was } = live.runtime.getCompanion(old);
   assert.deepEqual([worn?.skin, wears, was.size, was.activity, was.outfit.head, was.does], ['original', skin, 2, 'calm', 'crown', { nap: false }], 'there is something to take over');
-  assert.equal(was.block, chosen.block, 'the block file is missing');
   const { id, onScreen } = await made.takeIn(file, { how: 'both', like: old });
   assert.deepEqual([onScreen, live.runtime.getCompanion(id)], [true, { ...was, skin: 'original' }]);
   assert.deepEqual(JSON.parse(live.saved.get(`companion.${id}`)), live.runtime.getCompanion(id), 'and it is saved');

@@ -20,21 +20,19 @@ const way = (id, n) => ({ id, colors: COLORS, play: { as: 'idle', back: false, t
 function start(t_, more = {}) {
   const page = openPage(), { asked, on: does } = asks('moment', 'look', 'begin', 'stay'), it = createPlayStart(page.body, { t, name: 'Bit', asks: more.asks, on: does });
   t_.after(() => it.destroy());
-  const every = { ways: [way('hop', 6), way('wave', 4)], free: ['front', 'side'].map(view => ({ ...way('still', 1), view })), moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }, { as: 'fly', why: 'kind' }], as: 'idle', views: ['front', 'side'], view: 'front', says: null, goes: 0, ...more };
+  const every = { ways: [way('hop', 6), way('still', 1)], moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }, { as: 'fly', why: 'kind' }], as: 'idle', views: ['front', 'side'], view: 'front', says: null, goes: 0, ...more };
   it.show(every); it.focus();
   return { ...page, it, asked };
 }
 
 test('it asks what the companion should do, the keyboard on the first, and one click begins', t_ => {
   const { find, all, focus, asked } = start(t_);
-  assert.deepEqual([find('h1').textContent, focus()], [t('play.begin', { name: 'Bit' }), 'begin:still']);
-  assert.deepEqual(all('.ed-begin').map(el => [el.querySelector('b').textContent, el.querySelector('small')?.textContent]), [['Front', undefined], ['Side', undefined], ['Hop', '6 pictures'], ['Wave', '4 pictures']]);
-  assert.deepEqual(all('h2').map(el => el.textContent), ['Draw it yourself', 'Templates']);
+  assert.deepEqual([find('h1').textContent, focus()], [t('play.begin', { name: 'Bit' }), 'begin:hop']);
+  assert.deepEqual(all('.ed-begin').map(el => [el.querySelector('b').textContent, el.querySelector('small').textContent]), [['Hop', '6 pictures'], ['As it stands', 'Move it yourself']]);
   press(on(), 'ArrowRight');
-  assert.equal(focus(), 'begin:still:side', 'the arrows go along them');
-  click(find(at('begin:still:side')));
+  assert.equal(focus(), 'begin:still', 'the arrows go along them');
   click(find(at('begin:hop')));
-  assert.deepEqual(asked, [['begin', 'still', 'side'], ['begin', 'hop', undefined]]);
+  assert.deepEqual(asked, [['begin', 'hop']]);
   assert.equal(find(at('begin:stay')), null, 'nothing is there to stay with');
 });
 
@@ -85,14 +83,13 @@ test('the moment and the side are chosen over them, and the keyboard goes along'
   assert.deepEqual([asked.at(-1), focus()], [['moment', 'walk'], 'when:walk']);
   click(find(at('view:side')));
   assert.deepEqual(asked.at(-1), ['look', 'side']);
-  it.show({ ways: [way('step', 4)], free: [{ ...way('still', 1), view: 'side' }], moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }], as: 'walk', views: ['side'], view: 'side', says: null, goes: 0 });
+  it.show({ ways: [way('step', 4), way('still', 1)], moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }], as: 'walk', views: ['side'], view: 'side', says: null, goes: 0 });
   assert.equal(find(at('view:side')), null, 'one side alone isn’t asked for');
-  assert.deepEqual(all('.ed-begin').map(el => el.dataset.focus), ['begin:still', 'begin:step']);
-  it.focus(); assert.equal(focus(), 'begin:still');
+  it.focus(); assert.equal(focus(), 'begin:step');
 });
 
 test('the line under them says what comes next', t_ => {
-  const { it, find } = start(t_), moments = ['idle', 'walk', 'sleep', 'attack'].map(as => ({ as, why: null })), says = as => { it.show({ ways: [], free: [{ ...way('still', 1), view: 'front' }], moments, as, views: ['front'], view: 'front', says: null, goes: 0 }); return find('.ed-begin-foot').textContent; };
+  const { it, find } = start(t_), moments = ['idle', 'walk', 'sleep', 'attack'].map(as => ({ as, why: null })), says = as => { it.show({ ways: [way('still', 1)], moments, as, views: ['front'], view: 'front', says: null, goes: 0 }); return find('.ed-begin-foot').textContent; };
   assert.deepEqual(moments.map(({ as }) => says(as)), Array(4).fill('Click one, then change it picture by picture.'));
 });
 

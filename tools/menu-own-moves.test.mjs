@@ -44,7 +44,7 @@ onBoth(FILE, 'where one can be made, there is a way to a new one', async its => 
   assert.deepEqual(page.groups(), ['Movement', 'Sleep', 'Travel', 'Free time', 'Dances', 'Attacks', 'Basics']);
   assert.deepEqual([page.tiles('dances'), ...['walk', 'sleep', 'free', 'attacks'].map(key => page.tiles(key).at(-1)), page.tiles('travel').includes('+')], [['(Dances at parties)', 'Starts parties', '+'], '+', '+', '+', '+', true]);
   assert.equal(page.find('does:walk'), null, 'nothing to choose from yet');
-  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['travel', 'travel'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'fight']]) {
+  for (const [group, as] of [['walk', 'walk'], ['sleep', 'sleep'], ['travel', 'travel'], ['free', 'idle'], ['dances', 'dance'], ['attacks', 'attack']]) {
     await page.make(group);
     assert.deepEqual([page.isOpen(), page.editor.given.as, page.editor.given.design.id], [true, as, BIT], group);
     page.editor.goBack();
@@ -114,10 +114,10 @@ onBoth(FILE, 'each animation keeps its own still until the drawing or the skin c
 
 for (const ways of ['tiles', 'groups']) {
   onBoth(FILE, `${ways}: the moment is heard once, and only shown where there is more than one moment`, async its => {
-    const files = [[1, 'hop', 'Bounce'], [2, 'travel', 'Glide'], [3, 'win', 'Cheers'], [4, 'lose', 'Sigh'], [5, 'fight', 'Whack']];
+    const files = [[1, 'hop', 'Bounce'], [2, 'travel', 'Glide'], [3, 'win', 'Cheers'], [4, 'lose', 'Sigh']];
     const { page } = await begin(its, files, { ways });
     for (const [n, as, name] of files) {
-      const group = 'moves:' + ({ hop: 'walk', travel: 'travel', win: 'attacks', lose: 'attacks', fight: 'attacks' })[as];
+      const group = 'moves:' + ({ hop: 'walk', travel: 'travel', win: 'attacks', lose: 'attacks' })[as];
       if (ways === 'groups' && !page.place.isOpen(group)) await page.click(group);
       const button = page.find(`own:${idFor(n)}`), words = STRINGS[`editor.when.${as}`], label = button.getAttribute('aria-label');
       assert.ok(label.includes(name));
@@ -130,7 +130,7 @@ for (const ways of ['tiles', 'groups']) {
   onBoth(FILE, `${ways}: New names the moments, with direct entry when only one fits`, async its => {
     const { page, window } = await begin(its, [], { ways });
     const open = async group => { if (ways === 'groups') await page.click('moves:' + group); };
-    for (const [group, names] of [['walk', ['When it walks', 'When it hops']], ['free', ['Now and then', 'With the mouse pointer']], ['attacks', ['In a fight', 'When a bug turns up', 'When it wins', 'When it loses']]]) {
+    for (const [group, names] of [['walk', ['When it walks', 'When it hops']], ['free', ['Now and then', 'With the mouse pointer']], ['attacks', ['When a bug turns up', 'When it wins', 'When it loses']]]) {
       await open(group);
       const focus = 'moves:new:' + group;
       assert.equal(page.find(focus).getAttribute('aria-haspopup'), 'menu');
@@ -160,28 +160,6 @@ for (const ways of ['tiles', 'groups']) {
     if (ways === 'groups') await page.click('moves:attacks');
     await page.key('moves:new:attacks');
     assert.equal(page.editor.given.as, 'attack');
-  });
-
-  onBoth(FILE, `${ways}: fight switches and Show me are independent of bugs and of each other`, async its => {
-    const { page, window, chosen } = await begin(its, [[1, 'fight', 'Punch'], [2, 'fight', 'Kick'], [3, 'attack', 'Swat']], { ways });
-    if (ways === 'groups') await page.click('moves:attacks');
-    const order = page.theirs('attacks');
-    assert.ok(order[0].includes('Punch') && order[1].includes('Kick') && order[2].includes('every bug'));
-    await page.click('does:' + C);
-    await page.click('does:' + A);
-    assert.deepEqual([chosen(A), chosen(B), chosen('attack')], [false, true, C]);
-    assert.equal(window.runtime.getCompanion(BIT).does['bit.' + A], false);
-    await page.click('own:' + A);
-    const { key, design } = page.played.at(-1);
-    assert.deepEqual([key, design.plays.map(p => p.id), page.said], ['bit.' + A, [A], []]);
-    window.runtime.setCompanion(BIT, { skin: 'gold' }); page.render();
-    for (const [reason, words] of [['skin', 'Not in Gold'], ['unknown', STRINGS.showFailed]]) {
-      page.answer = { played: false, reason, inPicture: true };
-      await page.click('own:' + B);
-      assert.equal(page.said.at(-1), words);
-    }
-    await page.back();
-    assert.deepEqual([chosen(A), chosen(B), chosen('attack')], [true, true, C]);
   });
 
   onBoth(FILE, `${ways}: picks, resets and Undo in a shared group are independent`, async its => {
@@ -611,19 +589,6 @@ onBoth(FILE, 'a click plays that very one in the picture, chosen or not, and the
 });
 
 // ---------- the small menu ----------
-onBoth(FILE, 'a new fight has the usual menu and can be saved, deleted and brought back', async its => {
-  const { page, chosen } = await begin(its);
-  const id = await makes({ page, ...its }, 'attacks', 1, 'Punch');
-  assert.ok(page.isOn('does:' + id) && chosen(id));
-  assert.deepEqual(await page.menu(id), ['Change', 'Rename', SAVE, 'Delete']);
-  await page.choose(id, 'Save as a file');
-  assert.equal(its.w.app ? its.w.savedAs.length : page.downloads.length, 1);
-  await page.choose(id, 'Delete');
-  assert.deepEqual(kept(its.w), []);
-  await page.back();
-  assert.deepEqual(kept(its.w), ['Punch fight 1']);
-});
-
 onBoth(FILE, 'Change goes into the editor and back, and what is used there is that one, changed', async its => {
   const { page, chosen } = await begin(its, [[1, 'walk', 'Strut']]);
   assert.deepEqual(await page.menu(A), ['Change', 'Rename', SAVE, 'Delete']);

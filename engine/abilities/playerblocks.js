@@ -1,7 +1,7 @@
 // Blocks of its own (the player skins), to build with: soft cushions with a cord sewn round their
-// edge, or a picture someone made. me.block is a built-in id or block: followed by a file id. Without
-// one they're cut from its own shirt, so a skin from the settings recolors them too.
-// Another choice counts for the next block. One that's there stays as it was made,
+// edge, wider than they're tall. Which ones is up to its person (me.block, an id from BLOCKS; without
+// one they're cut from its own shirt, so what's on the shirt is on them, and a skin from the settings
+// recolors them too). Another choice counts for the next block: one that's there stays as it was made,
 // so whatever keeps a block remembers its kind (kindOf) and draws it with that.
 //
 // blockWork() is something built of them, standing where at() says (so it moves along with the
@@ -12,8 +12,6 @@
 // Not an ability itself: playerbridge.js builds with them. Everything of the player skins' own is in
 // the player*.js files; only a design's moves name them.
 
-import { buildingBlock } from '../building.js';
-import { keeps } from '../lost.js';
 import { clockNow } from '../clock.js';
 import { env, clamp, rand, easeOut } from '../core.js';
 import { handPoint } from '../companion.js';
@@ -37,8 +35,7 @@ const FLUFF = ['#FFFDF6', '#F4EEE2', '#E6DDCD'];
 // The blocks there are. The plan lists them, with what the menu calls them (a new one goes there and
 // into DRAWN). The first one is what it builds with when nobody chose.
 export const BLOCKS = Object.entries(PLANS.player.adds.blocks).map(([id, label]) => ({ id, label }));
-const resolve = kind => (typeof kind === 'string' && Object.hasOwn(DRAWN, kind) ? kind : buildingBlock(kind) ?? 'own');
-export const kindOf = me => resolve(me.block);
+export const kindOf = me => (DRAWN[me.block] ? me.block : 'own');
 
 // One of its main colors now ('main', 'second' or 'bright': maincolors.js); n: the how manyeth block
 // (a rainbow goes on). One it doesn't have (all in one color) is a lighter shade.
@@ -114,42 +111,15 @@ const DRAWN = {
   },
 };
 
-// One transparent picture for each whole height, so a turn never opens seams between squares.
-let tiles = new WeakMap();
-keeps(() => { tiles = new WeakMap(); });
-function tile(block, h) {
-  if (!tiles.has(block)) tiles.set(block, []);
-  const heights = tiles.get(block);
-  if (heights[h]) return heights[h];
-  const canvas = document.createElement('canvas');
-  canvas.width = LONG;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  for (let r = 0; r < h; r++) {
-    const row = block.rows[Math.round((HIGH - 1) * r / (h - 1))];
-    for (let c = 0; c < LONG; c++) if (row[c] !== '.') {
-      ctx.fillStyle = block.colors[row[c]];
-      ctx.fillRect(c, r, 1, 1);
-    }
-  }
-  heights[h] = canvas;
-  return canvas;
-}
-
 // A block of me's standing on the point (x, y) on screen (the middle of its lower edge), `size`
 // times as big, turned by `rot` round its middle, pressed `flat` pixels flatter (less than 0: fatter).
 // kind: what it was made as; of: a friend whose block this is, in that one's own colors whatever me builds
 // with; cloth: in that one color; ctx: onto another canvas.
-export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood = 'calm', kind = me.block, of = null, cloth = null, ctx = env.ctx } = {}) {
-  if (!(size > 0)) return;
-  const what = of ? 'own' : resolve(kind), custom = typeof what === 'object' && !cloth;
+export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood = 'calm', kind = kindOf(me), of = null, cloth = null, ctx = env.ctx } = {}) {
   const h = clamp(HIGH - flat, 3, HIGH + 3), u = me.s * size, w = LONG * u;
   ctx.save();
   if (rot) { ctx.translate(x, y - (HIGH / 2) * u); ctx.rotate(rot); ctx.translate(0, (HIGH / 2) * u); } else ctx.translate(Math.round(x - w / 2) + w / 2, Math.round(y));
-  if (custom) {
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tile(what, Math.round(h)), -w / 2, -h * u, w, h * u);   // (as high as it has to be: a stack has no gaps)
-  } else for (const [c, r, cw, ch, color] of DRAWN[typeof what === 'string' ? what : 'linen'](LONG, h, of || me, n, mood, cloth)) {
+  for (const [c, r, cw, ch, color] of DRAWN[of ? 'own' : kind](LONG, h, of || me, n, mood, cloth)) {
     ctx.fillStyle = color;
     ctx.fillRect(c * u - w / 2, (r - h) * u, cw * u, ch * u);
   }

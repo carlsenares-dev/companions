@@ -210,10 +210,14 @@ export function thingsInSnow(me, share, fights, builds = () => null) {
     if (hooks.weather.thrower?.() || !bothHaveSnow(me, rival) || !fight(me, rival, { game: snowFight })) return byItself(g);      // (one throw at a time)
     for (const one of [me, rival]) enough(one, SNOW_WEATHER.playing.rematch);
   };
-  return [...(itself ? [['weather', part, byItself, 1.3]] : []), ...(rival ? [['weather', part, hasFight, 2]] : []), ...(snowman ? [['weather', part * (sole ? SNOW_WEATHER.up.eager : 1), async g => {
+  const plays = [];
+  if (itself) plays.push(['weather', part, byItself, 1.3, 'snowball']);
+  if (rival) plays.push(['weather', part, hasFight, 2, 'snowFight']);
+  if (snowman) plays.push(['weather', part * (sole ? SNOW_WEATHER.up.eager : 1), async g => {
     if (!await snowman(g)) return byItself(g);
     enough(me); if (friend) enough(friend);
-  }, 2]] : [])];
+  }, 2, 'snowman']);
+  return plays;
 }
 
 // For a Show me: where it plays. Null, if it can lie deep enough where that one is (mayCome in index.js); else a place where it can, the nearest one, and rather one where it does already. (Null, too, where there is none.)

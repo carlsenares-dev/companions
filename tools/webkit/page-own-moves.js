@@ -74,7 +74,7 @@ await part('a new one', async () => {
   await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');
   check('the editor opens in the place of the page', me.focus(), !!me.editor() && !me.seen(me.on('tab:moves')) && me.focus().startsWith('begin:'));
-  await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])'));
+  await me.click(me.one('.ed-begin'));
   await me.kept(); await me.canUse();
   await me.click('use'); await me.gone();
   walk = me.ids()[0];
@@ -193,7 +193,7 @@ await part('left in the middle', async () => {
   await me.click('moves:new:free');
   await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor');
-  await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])')); await pause(40);
+  await me.click(me.one('.ed-begin')); await pause(40);
   const id = me.ids().find(one => one !== walk && !me.list().animations.some(({ id: its }) => its === one));
   await me.panel.finish();                                             // (what the app does before its window closes)
   me.close();
@@ -334,7 +334,7 @@ await part('the pictures of one in a narrow window, in other languages', async (
     me.runtime.setOptions({ language: lang }); await until(() => menu(me).lang === lang, lang); await me.moves();
     me.on('moves:new:free').scrollIntoView({ block: 'nearest' }); await pause(60);
     await me.click('moves:new:free'); await me.click(me.one('.pop button'));
-    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])'));
+    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin'));
     await until(() => me.all('.ed-picture').length > 1, 'its pictures'); await pause(60);
     const row = me.one('.ed-pictures'), line = me.one('.ed-row-line'), cards = me.all('.ed-picture');
     seen[lang] = `${cards.length} pictures, ${row.scrollWidth} in ${row.clientWidth}, ${line.offsetHeight} high over them`;
