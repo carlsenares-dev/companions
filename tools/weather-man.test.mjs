@@ -1102,22 +1102,23 @@ test('asked for a snowman with one that is off the screen: that one comes for it
 });
 
 test('asked for a snowman that can\'t be: nothing else is done instead, and the answer says why', async () => {
-  // No edge has room for one with both beside it; or none is seen.
-  for (const [windows, reason, options] of [[[[700, 900, TOP]], 'room', { with: 'bit' }], [[[700, 800, TOP]], 'room', {}], [[[200, 1400, 60]], 'room', { with: 'bit' }], [[], 'room', {}]]) {
+  // No edge has room for one with both beside it, or above it, and they catch all that would come down at the bottom of the screen.
+  const narrow = wide => Array.from({ length: 1600 / wide }, (_, i) => [wide * i, wide * (i + 1), TOP + 60 * (i % 2)]);
+  for (const [windows, options] of [[narrow(200), { with: 'bit' }], [narrow(100), {}], [[[0, 1600, 60]], { with: 'bit' }], [[[0, 1600, 60]], {}]]) {
     await page(['clawd', 'bit'], { windows });
-    assert.deepEqual(await answers('clawd', { what: 'snowman', ...options }, 5 * SECOND), no(reason), JSON.stringify([windows, options]));
-  }
-  // There is hardly any snow yet, nor will there be for a while; also where it only snows for this. (After ten seconds there may just be enough in time, with what more comes down on them.)
-  for (const snowed of [0, null]) {
-    await page(['clawd', 'bit'], { snowed });
-    const it = asks('clawd', { with: 'bit', what: 'snowman' });
-    await desk.play(2 * SECOND);
-    assert.deepEqual([it.answer, ['clawd', 'bit'].map(isOn)], [no('nothing'), ['floor', 'floor']], `${snowed}`);
+    assert.deepEqual(await answers('clawd', { what: 'snowman', ...options }, 5 * SECOND), no('room'), JSON.stringify([windows, options]));
   }
   await page(['clawd', 'bit']);
   desk.runtime.setCompanion('bit', { activity: 'still' });
   assert.deepEqual(await answers('clawd', { with: 'bit', what: 'snowman' }, SECOND), no('partner'));
   assert.equal(men().claimed, 0);
+});
+
+test('asked for before any snow lies, or where it only snows for this, they build the largest one all the same: as much as that needs comes down there', async () => {
+  for (const snowed of [0, null]) for (const [options, size] of [[{ with: 'bit' }, 'big'], [{}, 'small']]) {
+    await page(['clawd', 'bit'], { snowed });
+    assert.deepEqual([await answers('clawd', { what: 'snowman', ...options }), man().look.size], [PLAYED, size], `${snowed}, ${size}`);
+  }
 });
 
 test('asked for as it is on the website, together with the snow or a little later: they set out while that settles, and it is built in what lies there then', async () => {
@@ -1131,6 +1132,7 @@ test('asked for as it is on the website, together with the snow or a little late
     assert.deepEqual(await answers('clawd', { with: 'bit', what }, 60 * SECOND), PLAYED, `${wide}, ${later}, ${what}`);
     assert.ok(desk.world.now - from < 32 * SECOND, `${desk.world.now - from} ms`);
     if (what === 'snowman') assert.deepEqual([builtBy(man()), man().look.size], ['bit,clawd', 'big']);
+    assert.deepEqual(['clawd', 'bit'].map(isOn), ['w0:top', 'w0:top'], 'up where snow may lie, not at the bottom');
   }
 });
 

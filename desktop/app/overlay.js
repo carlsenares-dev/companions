@@ -394,12 +394,12 @@ runtime.on('click', ({ id }) => {
 // doesn't play; paused on its way, it answers at once (the companion goes on when it resumes).
 const asked = new Set();                                   // those without an answer yet
 async function showMe(event) {
-  const { id, key, with: partner, elsewhere } = event;
+  const { id, key, with: partner, what, elsewhere } = event;
   showing++; asked.add(event);
   update();
   let result;
   try {
-    result = await runtime.showMe.play(id, key, { with: partner ?? null, elsewhere });
+    result = await runtime.showMe.play(id, key, { with: partner ?? null, what: what ?? null, elsewhere });
   } catch (e) {
     report(e);
   } finally {

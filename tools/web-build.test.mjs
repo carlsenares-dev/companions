@@ -16,7 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 33500, SNOW_MOST = 155000;
+const FIGHTS_MOST = 33500, SNOW_MOST = 157500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -87,6 +87,29 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
   assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
+  // A file that couldn't be had is asked for at another address the next time, and one that came always at its own.
+  const lines = text.slice(text.indexOf('const tried'), text.indexOf('export const catalog'));
+  assert.ok(lines.includes('await import('));
+  const asked = [], down = { yes: true }, nothing = () => {}, late = [];
+  const part = new Function('come', 'SRC', 'FILES', 'share', 'takeCare', 'takeFlight', 'takeWays', 'IDLE_REACH', `${lines.replace('import(', 'come(')} return part;`)(
+    async url => { asked.push(url.slice(url.indexOf('/companions/') + 12)); await null; if (down.late) await new Promise((_, fail) => late.push(fail)); if (down.yes) throw new Error('no network'); return { url }; },
+    'https://example.org/c/companions.min.js?v=2', { bit: 'bit-A.js', sky: 'sky-B.js' }, nothing, nothing, nothing, nothing, {});
+  await Promise.all(['bit', 'bit'].map(name => assert.rejects(part(name), /no network/)));
+  await assert.rejects(part('bit'));
+  down.yes = false;
+  const [one, two] = [await part('bit'), await part('bit')];
+  await part('sky');
+  assert.deepEqual(asked, ['bit-A.js', 'bit-A.js', 'bit-A.js?again=1', 'bit-A.js?again=2', 'bit-A.js?again=2', 'sky-B.js']);
+  assert.equal(one.url, two.url);
+  // One that fails later than the others doesn't send anybody back to an older address.
+  asked.length = 0; down.late = true;
+  const slow = [part('sky'), part('sky')].map(it => assert.rejects(it, /gone/));
+  await null; late[0](new Error('gone')); await slow[0];
+  down.late = false;
+  await part('sky');
+  late[1](new Error('gone')); await slow[1];
+  await part('sky');
+  assert.deepEqual(asked, ['sky-B.js', 'sky-B.js', 'sky-B.js?again=1', 'sky-B.js?again=1']);
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
