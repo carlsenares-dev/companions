@@ -28,7 +28,6 @@ registerHooks({ load(url, context, next) {
   const result = next(url, context);
   if (!url.startsWith(new URL('../', import.meta.url).href) || !url.endsWith('.js')) return result;
   let source = result.source.toString();
-  if (url.endsWith('/engine/bystander.js')) source = source.replace('function bystander(me, what) {', "$& if (!globalThis.mayStart(me, what, [])) return false;");
   if (url.endsWith('/engine/records.js')) source = source
     .replace('function limits(me, what, others, outer) {', "$& if (!globalThis.mayStart(me, what, others)) return 'mode';")
     .replace('raise(decision.owner, decision.size);', '$& globalThis.committedEffect(me, decision);')
@@ -329,12 +328,12 @@ test('no scent or visit before the sleeper is admitted', async t => {
   b.sleeping = true;
   const g = startRun(a);
   for (const [file, id] of [['aroma', 'wake'], ['dreameat', 'dream']]) {
-    const { default: move, wakes } = await import('../engine/abilities/' + file + '.js');
+    const { default: move } = await import('../engine/abilities/' + file + '.js');
     refuse(id);
     const before = snapshot();
-    if (wakes) await wakes(g, b); else await move.idle(g);
+    await move.idle(g);
     assert.deepEqual(snapshot(), before);
-    assert.equal(wakes ? asked(id)[0].me : asked(id)[0].others[0], b);
+    assert.equal(asked(id)[0].others[0], b);
   }
   allow();
   const { default: baku } = await import('../engine/abilities/dreameat.js');
@@ -353,16 +352,16 @@ test('a refused startle, delayed reply or armor cheer has no visible effect', as
   const { LIVES } = await import('../engine/abilities/playerarmorlives.js');
   let cheers = 0;
   t.mock.method(LIVES.moonarmor, 'won', () => cheers++);
-  refuse('flinch');
+  refuse('startle');
   const before = snapshot();
   startle(a);
-  assert.equal(asked('flinch').length, 1, 'ask before startling the neighbor');
   assert.deepEqual(snapshot(), before);
+  assert.equal(asked('startle').length, 1);
   allow();
   effects.length = 0;
   startle(a);
   assert.equal(b.pose.eyes, 'wide');
-  assert.equal(asked('flinch')[0].me, b);
+  assert.ok(effects.some(([who, id]) => who === b && id === 'startle'), 'a question alone cannot explain a startle');
   const set = setOf('moonarmor'), q = lostBy(a);
   const win = () => {
     Object.assign(q, { set, dressed: a.dressed, next: 0, won: true });

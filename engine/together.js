@@ -2,7 +2,6 @@
 // tokens of everyone in it (see runGroup in runtime/index.js); a companion that gets interrupted,
 // say picked up, simply drops out.
 
-import { canMakeRoom } from './records.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
@@ -262,13 +261,12 @@ async function partyPlace(g) {
       const x = somewhere(), gap = Math.min(Infinity, ...others.map(o => Math.abs(o - x)));
       if (gap > bestGap) { best = x; bestGap = gap; }
     }
-    if (!canMakeRoom([me], room + 8 * s, [{ x: best, y: floorY() }])) return null;
     await travelTo({ ledge: FLOOR, dx: pieces ? best - FLOOR.geom().x1 : best, rest: 'stand' }, g);
     here = fits();
     if (!here) return null;
   }
-  if (hooks.makeRoom?.([me], room + 8 * s) === false) return null;
   standHere(me);
+  hooks.makeRoom?.([me], room + 8 * s);
   const { L, q } = here, dir = chance(0.5) ? 1 : -1;
   return { ledge: L, dir, speakerDx: me.x + dir * 13 * s - q.x1, standDx: me.x - dir * 12 * s - q.x1 };
 }

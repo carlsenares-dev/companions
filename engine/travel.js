@@ -2,7 +2,7 @@
 // Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or, going
 // down, a parachute (generalways.js), or a row of sky windows (skywindows.js).
 
-import { open, close, admit, doing } from './records.js';
+import { open, close, admit } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
@@ -45,7 +45,7 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
 // Return the original promise directly everywhere else.
 export function travelTo(spot, g, how, ownHop = false, purpose) {
-  return trips?.quiet(g.me, purpose) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
+  return trips?.quiet(g.me) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
 }
 async function journey(spot, g, how, ownHop, checked, purpose) {
   still(g);
@@ -397,9 +397,7 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  // A window can vanish during entry. Any remaining descent stays quiet too.
-  const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
-  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  const way = thrown ? 'thrown' : inLeap ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it

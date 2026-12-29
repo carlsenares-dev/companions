@@ -1,6 +1,6 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
 import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
-import { open, close, during, doing, handOn, apart, admit, why, effect, canMakeRoom, settling as takesOver } from '../engine/records.js';
+import { open, close, during, doing, handOn, apart, admit, why, effect, settling as takesOver } from '../engine/records.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { bringHats, wardrobe } from '../engine/outfits.js';
 import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
@@ -42,14 +42,14 @@ import { createTogether } from './together.js';
 import thePaint from './paint-source.js';
 import { createPaint } from './paint.js';
 import { changedSettings, createStorage, loadSettings, readRecord, recordText } from './storage.js';
-import { SIDES, planExit, leaveOver, placeOutside, comeIn } from './edges.js';
+import { SIDES, leaveOver, placeOutside, comeIn } from './edges.js';
 import { comesOut, intoSight } from './sight.js';
 import { backAgain, comesBack, goesAway, hideAway, isAway, mayComeBack, nowhere } from './keep-free.js';
 import theShows from './showme-source.js';
 import { createEvents } from './mode-events.js';
 import { createShowMe } from './showme.js';
 import { followOwn } from './follow-own.js';
-import * as weatherSlot from './weather.js';
+import { createWeatherSlot, WEATHER_GONE } from './weather.js';
 import { createOverTop } from './over-top.js';
 import { createGesture } from './gesture.js';
 import { createThings } from './things.js';
@@ -272,7 +272,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); }, gaveWay: () => { gaveWay = true; } });
     let gaveWay = false;                                       // ... for the input that is being answered
-    const weather = weatherSlot.createWeatherSlot({ ...(!import.meta.companionsEmbed && { controls: weatherSlot.weatherControls }), load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, dances: () => (together.ready() ? together.code : null), things: things.group,
+    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, dances: () => (together.ready() ? together.code : null), things: things.group,
       hittable: (me, at) => strikes.hittable(me, at), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
@@ -700,9 +700,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
     // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
-      if (!canMakeRoom(players, reach)) return false;
+      if (trips?.blocksAside(players[0])) return;
       for (const me of cast) {
-        if (players.includes(me) || modeEvents && (me.atHome || me.alpha <= 0) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
+        if (players.includes(me) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
           || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0], asked: players[0].hosting?.event?.asked }, g => trips?.quiet(me) ? trips.rescue(g, 'aside') : goes(g));
       }
@@ -1022,7 +1022,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         weather.draw('drawFront', now);
         return true;
       } catch (e) {
-        if (e === weatherSlot.WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
+        if (e === WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
         else { (clock?.onError ?? report)(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
@@ -1071,7 +1071,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     const direct = modeEvents?.direct({
-      ...(!import.meta.companionsEmbed && options.snowByMode && loadWeather && { weather, restoreHit: strikes.putBack }),
       state, together, fights, own, joins, free, join, joinsParty, joinParty, staysAway, runs, visitors, under, emit,
       run, startParty, startDuel, turnEvil, runPair, hunting, inGroup, shown: showMe.of,
     }) ?? director;
@@ -1787,19 +1786,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const me = companion(id);
       if (destroyed || !started || !SIDES.has(side)) return Promise.resolve(null);
       // (One that has nowhere to stay on this screen goes over to the other one out of sight, as it is.)
-      const away = isAway(me);
-      if (away ? !own(me) || showMe.of(me) : !freeToGo(me)) return Promise.resolve(null);
-      const plan = planExit(me, side, away);
-      if (!plan) return Promise.resolve(null);
-      // The unpaced visitor exit shares the name. Ask for the full size here.
-      const departure = admit(me, plan.size ? { id: 'leave', kind: 'crossing', size: plan.size, turn: true, raise: true } : 'leave', [], null);
+      const departure = admit(me, 'leave', [], null);
       if (!departure) return Promise.resolve(null);
-      if (away) { const { x, y } = me; remove(id); return Promise.resolve({ x, y }); }
+      if (isAway(me) && own(me) && !showMe.of(me)) { const { x, y } = me; remove(id); return Promise.resolve({ x, y }); }
+      if (!freeToGo(me)) return Promise.resolve(null);
       let finish;
       const result = new Promise(resolve => { finish = resolve; });
       command([me], () => run(me, departure, async g => {
         try {
-          await leaveOver(g, side, plan);
+          await leaveOver(g, side);
           if (g.n !== me.gen) return;
           const at = { x: me.x, y: me.y };
           remove(id);
@@ -1821,18 +1816,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         settle(me, false);
         arrive(me, spot); snapShape(me);
         command([me], () => run(me, 'settle'));
-      } else if (!import.meta.companionsEmbed) {
+      } else {
         placeOutside(me, side, at);
         // (With nowhere to stay here it doesn't come in to be seen and go again: it is out of sight from the start.)
-        if (nowhere(me)) { goesAway(me); command([me], () => run(me, 'settle')); }
-        else command([me], () => run(me, 'enter', async g => {
-          await comeIn(g, side);
-          if (me.gen !== g.n) return;
-          // A landing can be occupied even when both lives are paused.
-          const crowded = modeEvents && me.anchor && !freeBeside(me, { least: 0, passing: false })(
-            me.x, me.x, me.y, me.s, bodyAt(me, 0, me.y, me.s, me.anchor.rest)).length;
-          if (crowded || keepsFree()) await acts.moveOn(g, !!crowded);
-        }, { snap: false }));
+        if (!import.meta.companionsEmbed && nowhere(me)) { goesAway(me); command([me], () => run(me, 'settle')); }
+        else command([me], () => run(me, 'enter', async g => { await comeIn(g, side); if (!import.meta.companionsEmbed && keepsFree()) await acts.moveOn(g); }, { snap: false }));
       }
       return true;
     }
@@ -1934,8 +1922,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
-        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); } }),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents }),
       getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
@@ -1960,7 +1947,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
       inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
-        ...(!import.meta.companionsEmbed && { inForce: weather.inForce }),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

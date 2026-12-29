@@ -15,9 +15,9 @@ import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
 import { showsWholeAt, unseen } from './cover.js';
 
-function quiet(me, purpose) {
+function quiet(me) {
   const row = MODES[modeOf(me)];
-  return row && (row.largest !== 'big' || purpose === 'crossing');
+  return row && row.largest !== 'big';
 }
 
 // Geometry and drawing sizes are already in canvas pixels. Compare and
@@ -28,6 +28,7 @@ const place = (me, spot) => allowed(me, newName(spot), newName);
 
 const active = new WeakMap();
 const calmly = me => MODES[modeOf(me)]?.largest === 'small';
+const blocksAside = me => calmly(me) && !doing(me)?.asked;
 function recolor(me) {
   const trip = active.get(me);
   if (!trip || !calmly(me)) return true;
@@ -40,7 +41,6 @@ function context(g, how, purpose, furniture, outer) {
   const parent = outer && isCurrent(outer.g) && outer;
   const check = { g, me, how, purpose, colors: parent?.colors ?? {}, row };
   if (purpose === 'quiet') return { ...check, rescue: true };
-  if (record?.kind === 'crossing' && record.approach) return { ...check, crossing: record, unlimited: true };
   // A visitor can be leaving from inside settle, without a leave record.
   if (furniture || purpose === 'leave' || purpose === 'return' || record?.asked) return { ...check, unlimited: true };
   if (parent) return { ...check, limit: parent.limit, unlimited: parent.unlimited, rescue: parent.rescue };
@@ -205,15 +205,6 @@ function select(check, p) {
 }
 
 function plan(check, spot, from, after = false) {
-  if (check.crossing) {
-    const { approach, valid } = check.crossing;
-    const p = path(check.me, spot, from, after, check.exit, true);
-    const choice = p?.measure(approach.way);
-    if (!choice || !valid() || louder(choice.size, approach.size)) return false;
-    check.exit = p.exit;
-    check.choice = choice;
-    return true;
-  }
   if (check.unlimited) return true;
   const p = path(check.me, spot, from, after, check.exit);
   if (!p) return false;
@@ -236,20 +227,6 @@ function plan(check, spot, from, after = false) {
   return true;
 }
 
-// An automatic crossing commits to the approach before anyone stands up.
-// Keep the actual route, including the takeoffs, through the handoff to travelTo.
-function approach(me, spot) {
-  const p = path(me, spot, me.anchor);
-  if (!p) return;
-  return select({ limit: 'big' }, p) ?? p.measure('hop');
-}
-
-function edgeLeg(me, spot, way, from) {
-  const start = from && spotPoint(me, from);
-  const at = start ? { ...me, ...start } : me;
-  return path(at, spot, null, false, null, true)?.measure(way);
-}
-
 // The running trip keeps the actual departure, even where nothing limits
 // the choice. Measuring an already selected way never draws another.
 function note(record, way, spot, from, check, purpose) {
@@ -265,7 +242,6 @@ function note(record, way, spot, from, check, purpose) {
 function substitute(g, way, spot) {
   const check = active.get(g.me);
   const r = doing(g.me);
-  if (check?.crossing || r?.kind === 'crossing') throw new Cancelled();
   if (!check || check.unlimited || !isCurrent(check.g)) {
     if (r?.trip && isCurrent(g)) note(r, way, spot, null, check);
     return way;
@@ -318,7 +294,6 @@ async function go(spot, g, how, ownHop, purpose, journey) {
   }
   still(g);
   if (answer === 'there') return answer;
-  if (check.crossing) throw new Cancelled();
   if (answer === 'refused') {
     if (purpose === 'floor' || purpose === 'down' || purpose === 'life' && (check.life || check.unlimited)) return answer;
     // Its preferred sleeping place is optional. Only before setting out,
@@ -393,5 +368,5 @@ function bumble(me, distance) {
   return calmly(me) && (active.get(me)?.choice?.near ?? nearby(points(distance)));
 }
 
-export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back };
+export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, blocksAside, rescue, compare,
+  floorTime, off, due, back };

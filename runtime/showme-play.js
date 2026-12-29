@@ -2,7 +2,6 @@
 // showme.js, which has this from showme-source.js and hands over the companions in one that is asked for once all it
 // needs is here. The website's script goes without this file until the first is asked for (web/build.mjs), so nobody else
 // imports it. A visitor is only ever there for one, so it leaves by this too.
-import { modeOf } from '../engine/modes.js';
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
 import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
@@ -362,18 +361,8 @@ export function createPlayer(rt) {
       if (!rt.started()) return no('paused');
       if (!snow) return no('failed');
     }
-    const beds = modeOf(me) && key === 'fight.beds' && await rt.file(Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null));
-    let partner = partnerId ? rt.all[partnerId] : null;
+    const partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
-    // A named friend already here would be stopped to wait for the show.
-    // Leave it alone and let the solo version play if the site is occupied.
-    if (modeOf(me) && partner?.anchor && me.anchor && rt.cast.includes(me) && rt.cast.includes(partner)) {
-      if (beds && !beds.fits(me, partner)) return no('room');
-      const snowRoom = key === 'weather' && what && acts.hooks.weather?.plays?.roomForPair;
-      if (snowRoom && !snowRoom(me, partner, what)) return no('room');
-      const room = ability(key)?.roomForPair;
-      if (room && !room(me, partner)) partner = null;
-    }
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off. And nobody is taken out of a person's hand for it.
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');

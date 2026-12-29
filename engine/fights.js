@@ -58,7 +58,6 @@
 // The website loads this file only when there's something to fight (runtime/fights.js), so nothing here is kept between
 // fights: who duels is in duel.js, who is evil on the companion itself (me.evil).
 
-import { bystander } from './records.js';
 import { clockNow } from './clock.js';
 import { duelBegins, duelEnds } from './duel.js';
 import helpers from './fight-help-source.js';
@@ -1119,7 +1118,7 @@ const mayUnleash = (D, f) => !D.favor && !D.ultra && f.ultra && !ability(f.ultra
 // With `slips` the other gets out of its way when the ability asks, and it hits nobody (gods-finish.js).
 async function unleash(D, g, pair, slips) {
   D.undo?.(true);
-  const me = g.me, foe = foeOf(D, me), all = D.support && !D.gods && !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5 && bystander(o, 'pose')) : [];
+  const me = g.me, foe = foeOf(D, me), all = D.support && !D.gods && !D.alone && chance(1 / 3) ? [...D.watchers].filter(o => o.alpha >= 0.5) : [];
   const helper = D.help?.me;
   const runs = new Map(all.filter(o => o !== helper).map(o => [o, D.watchRuns.get(o)]));
   if (!pair && helping(D) && D.favor.winner === me) runs.set(D.help.me, D.help.g);
@@ -1131,7 +1130,7 @@ async function unleash(D, g, pair, slips) {
   const strike = target => {
     if (slips || !U.on || !D.live() || !isCurrent(g) || stopped() || !pending.delete(target) || !cast.includes(target) || target.held) return false;
     if (target !== foe && (!isCurrent(runs.get(target)) || target.gen !== U.spectators.get(target).gen ||
-        (target !== helper && (!bystander(target, 'pose') || D.watchRuns.get(target) !== runs.get(target))))) return false;
+        (target !== helper && D.watchRuns.get(target) !== runs.get(target)))) return false;
     if (!pair && target === foe && (D.support?.savesAphrodite(D, foe) || D.saves?.(foe))) return false;
     U.struck.add(target);
     if (target !== foe && target !== helper) (D.watchHits ??= new Map()).set(runs.get(target), U);
@@ -2078,7 +2077,6 @@ async function befriend(g, D) {
 // they need (outOfTheWay), cheers now and then, and cheers for the winner at the end.
 // Struck by an ultra, it's beaten like a fighter.
 export async function watch(g, D) {
-  if (!bystander(g.me, 'pose')) return;
   const me = g.me, p = me.pose, struck = () => D.watchHits?.get(g);
   // (A big attack is aimed at it, from before it begins until everybody is down again: it looks on, and does nothing of its own.)
   const kept = () => g.reserved && !g.reserved.released;

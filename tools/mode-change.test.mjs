@@ -248,7 +248,7 @@ test('an automatic party ends while a requested party stays', async t => {
   const aside = doing(b);
   assert.ok(aside.asked);
   change('ambient');
-  assert.ok(doing(b) !== aside);
+  assert.ok(doing(b) === aside);
   await w.until(() => h.party);
   assert.ok(h.asked && !h.over && h.party.on);
   h.end();

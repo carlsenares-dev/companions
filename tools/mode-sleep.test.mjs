@@ -117,16 +117,6 @@ test('a click wakes inside fifteen seconds and a pickup drops a pending wake', a
   w.send({ type: 'up', pointerId: 1 });
 });
 
-for (const id of ['clawd', 'clock']) test('a shared bed skips a Wild ' + id, async t => {
-  const { w } = await desk(t, 'relaxed', [host, id]);
-  const a = w.me(host), b = w.me(id);
-  assert.equal(guestFor(a)?.o, b);
-  b.mode = 'wild';
-  assert.equal(guestFor(a), null);
-  b.mode = 'lively';
-  assert.equal(guestFor(a)?.o, b);
-});
-
 async function pair(t, size = 4, pixelScale = 1, side = 1) {
   const data = await desk(t, 'relaxed', [host, 'clawd'], size, pixelScale);
   const { w, start } = data, a = w.me(host), b = w.me('clawd');

@@ -38,12 +38,7 @@ export const omissions = [
   ['lost turn', 'modes', 'one owner, raised', 'engine/records', 'r.turn.owner = null;'],
   ['second roll', 'admission-runtime', 'a medium draw rolls', 'engine/acts', 'if (modesAvailable && losesRoll(decision))', 'losesRoll(decision); $&'],
   ['third without permission', 'admission-runtime', 'recruitment, a third', 'runtime/index', 'admit(me, game, others, what?.by', 'admit(me, game, others.slice(0, 1), what?.by'],
-  ['unasked look', 'mode-bystanders', 'only Ambient refuses a look', 'engine/abilities/recipient', "if (!bystander(me, 'look')) return () => {};"],
-  ['unasked flinch', 'admission-runtime', 'a refused startle', 'engine/abilities/warcry', " || !bystander(o, 'flinch')"],
-  ['saved snow', 'mode-weather', 'only the active switch', 'runtime/weather', 'const wall = Date.now(), now = inForce(wall);', 'const wall = Date.now(), now = options(wall);'],
-  ['saving a mode change', 'mode-weather', 'only the active switch', 'runtime/weather', 'rules.mode(mode, wall);', '$& set({ kind: inForce(wall).kind });'],
-  ['unasked crossing', 'mode-monitors', 'a loud outside leg', 'runtime/index', "plan.size ? { id: 'leave', kind: 'crossing', size: plan.size, turn: true, raise: true } : "],
-  ['unchecked finish', 'mode-bystanders', 'race from lively past ambient', 'engine/abilities/race', 'if (!canMakeRoom([players[1], players[0]], 14 * s, points)) continue;'],
+  ['uncommitted effect', 'admission-runtime', 'a refused startle', 'engine/abilities/warcry', 'import { effect, env,', 'import { why as effect, env,'],
   ...['own?.cutShort', '{ g.me.napGear', 'me.atIt = 0', 'me.napping = me.wakeRequest'].map(line =>
     ['late ' + line, 'records', 'late idle and nap cleanup', 'engine/acts', 'if (cleans(g)) ' + line, line]),
 ];

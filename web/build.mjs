@@ -80,7 +80,7 @@ const LEFT_OUT = {
   'runtime/shake': WITHOUT_SHAKE,
   // No transfers between monitors. Exact placements enter at their spot. A visiting companion's
   // walk off the side belongs to the Show me player (COPIED).
-  'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver, planExit = leaveOver;',
+  'runtime/edges': 'export const SIDES = new Set(), leaveOver = () => {}, placeOutside = leaveOver, comeIn = leaveOver;',
   'engine/thrown': 'export const tumble = async () => {};',
   'engine/edges': "export * from './cut-edges.js';",
   // (Of the weather's choices only which plays a Show me can ask for. The menu and the snow have a copy of the real ones: COPIED.)

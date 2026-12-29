@@ -5,8 +5,7 @@ import { cast, arrive } from '../engine/companion.js';
 import { spotUnder } from '../engine/travel.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
 import { MODES, strictest, louder } from '../engine/mode-rules.js';
-import { doing, bystander } from '../engine/records.js';
-import { modeWeather } from './mode-weather.js';
+import { doing } from '../engine/records.js';
 import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
 
@@ -30,7 +29,6 @@ function permitted(h) {
 
 export function changes(events, rt) {
   const seen = new WeakMap();
-  const weather = rt.weather?.follow(modeWeather, me => { stop(me); rt.restoreHit(me, me.gen); });
   function remember(now) {
     for (const me of cast) {
       if (!me.held && me.alpha >= .5) seen.set(me, { x: me.x, y: me.y - me.jump + me.bob });
@@ -78,13 +76,6 @@ export function changes(events, rt) {
     events.revision++;
     events.reserved = false;
     events.reset(mode, !gently);
-    weather?.(mode);
-    // Passive effects can outlive a turn. Only their own cleanup may
-    // restore what is still in place, even on a gentle change.
-    for (const p of props) {
-      const wearer = p.kind === 'worn' ? p.me : p.kind === 'duck' && p.on;
-      if (wearer && !bystander(wearer, 'pose')) props.delete(p);
-    }
     const cuts = new Map();
     for (const h of events.active) {
       if (permitted(h)) continue;
@@ -92,9 +83,6 @@ export function changes(events, rt) {
       else if (h.kind === 'evil') h.retiring = true;
     }
     for (const me of cast) {
-      if (!bystander(me, 'look')) me.restoreGaze?.();
-      if (!bystander(me, 'pose')) me.look.coat?.remove?.();
-      if (!bystander(me, 'wake') && (me.wakeRequest === 'noise' || me.wakeRequest?.invited?.has(me))) me.wakeRequest = false;
       if (me.held || me.riding || rt.visitors.has(me) || rt.shown(me)) continue;
       if (me.napState && !doing(me)?.asked) {
         if (mode === 'wild') {
@@ -106,13 +94,6 @@ export function changes(events, rt) {
       }
       const chain = [];
       for (let r = doing(me); r; r = r.outer) chain.unshift(r);
-      if (chain.some(r => r.kind === 'crossing' && (modeOf(me) === 'ambient' || !allowed(r)) ||
-          r.kind === 'arriving' && MODES[modeOf(me)].largest !== 'big' ||
-          r.id === 'watch' && !bystander(me, 'pose') ||
-          (r.id === 'keepAway' || r.id === 'makeRoom') && !bystander(me, 'aside'))) {
-        stop(me);
-        continue;
-      }
       if (me.idle) me.restAgain = true;
       if (chain.some(r => r.asked || r.event || r.trip?.rescue) ||
           ['leave', 'enter', 'return', 'moveOn', 'fall', 'scene'].includes(chain[0]?.id)) continue;

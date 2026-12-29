@@ -10,23 +10,9 @@ export function sourceOf(record, trips) {
   }
   return record?.asked ? 'show' : 'automatic';
 }
-// One drawn action can try many sites. A successful group handoff
-// supersedes earlier rejections, even if another player is added later.
-export function meeting(tally, own, joined) {
-  if (!own || own.joined) return;
-  if (joined) {
-    own.joined = true;
-    tally.begun++;
-    if (own.blocked) tally.noRoom--;
-  } else if (!own.blocked) {
-    own.blocked = true;
-    tally.noRoom++;
-  }
-}
-
 export function totals() {
   return { ms: 0, awake: 0, chances: 0, expectedDraws: 0, expected: 0, fallbacks: 0, draws: 0, empty: 0,
-    meetings: { begun: 0, noRoom: 0 }, drawn: sizes(), starts: sizes(), friends: sizes(), trips: sizes(), overTrip: 0, far: 0, allowedFar: 0, ownTrips: {},
+    drawn: sizes(), starts: sizes(), friends: sizes(), trips: sizes(), overTrip: 0, far: 0, allowedFar: 0, ownTrips: {},
     medium: { rolls: 0, passed: 0, late: 0, grew: 0, stayedSmall: 0 },
     no: { still: 0, one: 0, all: 0, mode: 0, turn: 0 }, repeats: 0, overlap: 0, longest: 0,
     beds: 0, snow: 0, cuts: 0, errors: 0, sounds: sources(), flashes: sources(), distance: 0 };
@@ -76,7 +62,6 @@ export function print(label, row) {
   console.log(label, 'screen h', format(row.ms / hour), 'awake h', format(hours), 'opportunities', row.chances);
   console.log('                 small/medium/big    per awake hour');
   for (const k of ['drawn', 'starts', 'friends', 'trips']) console.log(k.padEnd(16), three(row[k]).padEnd(19), three(row[k], hours));
-  console.log('meetings begun', row.meetings.begun, 'refused for room', row.meetings.noRoom);
   const m = row.medium;
   if (m.rolls) console.log('solo medium', m.passed, 'of', m.rolls, 'including upgrades', m.grew, 'of', m.late,
     'stayed small after a miss', m.stayedSmall);

@@ -8,7 +8,7 @@ import { clockNow, env, pick, rand } from '../engine/core.js';
 import { pace } from '../engine/activity.js';
 import { modeOf } from '../engine/modes.js';
 import { MODES, sizeOf } from '../engine/mode-rules.js';
-import { doing, why, bystander } from '../engine/records.js';
+import { doing, why } from '../engine/records.js';
 import { partyOn } from '../engine/party.js';
 import { duelOn } from '../engine/duel.js';
 
@@ -194,7 +194,7 @@ export function createDirector(events, rt) {
     for (const me of cast) {
       if (me === E || me === E.evil?.target || !joins(me) || now < (me.waryAt || 0)) continue;
       if (Math.abs(me.x - E.x) < 30 * env.S && Math.abs(me.y - E.y) < 12 * env.S &&
-          bystander(me, 'aside') && why(me, { id: 'flee', by: E }, [E], null) &&
+          why(me, { id: 'flee', by: E }, [E], null) &&
           run(me, { id: 'keepAway', by: E }, g => fights.code.keepAway(g, E))) me.waryAt = now + 5000;
     }
   }
@@ -223,7 +223,7 @@ export function createDirector(events, rt) {
       if (me !== party.host && free(me) && rt.joinsParty(me)) rt.joinParty(me, party);
     }
     if (duel && !party && alive) for (const me of cast) {
-      if (joins(me) && bystander(me, 'pose') && !duel.fighters.includes(me)) join(me, 'watch', duel.fighters, g => fights.code.watch(g, duel));
+      if (joins(me) && !duel.fighters.includes(me)) join(me, 'watch', duel.fighters, g => fights.code.watch(g, duel));
     }
     for (const me of cast) if (me.evil) {
       blocked = true;

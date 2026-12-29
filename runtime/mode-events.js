@@ -4,7 +4,7 @@ import { clockNow, isCurrent, putSince } from '../engine/core.js';
 import { changes } from './mode-change.js';
 import { createDirector } from './mode-director.js';
 import { screenMode } from '../engine/modes.js';
-import { doing, bystander } from '../engine/records.js';
+import { doing } from '../engine/records.js';
 import { props } from '../engine/stage.js';
 import { resetPose, setShape, snapShape, scaleOf, spotScale } from '../engine/companion.js';
 import { takeOff } from '../engine/look-over.js';
@@ -40,7 +40,7 @@ export function createEvents(goOn) {
       },
       unused() { if (!h.record) finish(); },
       invite(me) {
-        if (me.wakeRequest || !bystander(me, 'wake')) return;
+        if (me.wakeRequest) return;
         me.wakeRequest = h;
         invited.add(me);
       },

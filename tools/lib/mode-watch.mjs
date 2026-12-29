@@ -23,10 +23,6 @@ export function observe(observer) {
         change('return h.start(() => {', '$& modeWatch.attempt?.(timer);');
         change('timer.last = clockNow();', '$& modeWatch.spend?.(timer, visible, ended, events.opening?.due.has(kind));');
         break;
-      case 'bystander.js':
-        change('return !screenMode.cast.some(', 'const room = !screenMode.cast.some(');
-        change('10 * env.S));', '$& modeWatch.room?.(players, room); return room;');
-        break;
       case 'mode-rules.js':
         change('return Math.random() >= share;', `const lost = Math.random() >= share;
           modeWatch.medium?.(decision, !lost);

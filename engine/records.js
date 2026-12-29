@@ -4,7 +4,6 @@ import { Cancelled } from './core.js';
 import { screenMode } from './modes.js';
 import { louder, losesRoll, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
 import { number } from './record-settling.js';
-export { bystander, canMakeRoom } from './bystander.js';
 export { cleans, settling } from './record-settling.js';
 
 const unpaced = new Set(['nap', 'bed', 'down', 'shuffle', 'near', 'far', 'travel', 'leave']);
