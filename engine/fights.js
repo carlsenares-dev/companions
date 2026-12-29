@@ -870,7 +870,9 @@ function fateOf(D, me, foe, S, quick) {
 // quick; the one that decides the duel is its biggest, and it gathers itself for it. An attack that went past the other leaves it open.
 async function attackIt(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), o = fighterOf(D, foe), pays = f.counter; f.counter = null;
-  const S = standIn(D, me, foe), quick = !!pays || !!o.attack;
+  const S = standIn(D, me, foe), quick = !!pays || !!o.attack, asked = D.asks?.(me);
+  // (Whoever shows one certain attack asks for it on the duel: { move, fate }. No fight has that by itself.)
+  if (asked) { S.fate = asked.fate; return strike(D, g, pickMove(D, me, foe, asked.move), S); }
   S.fate = fateOf(D, me, foe, S, quick);
   const deciding = S.fate === 'hit' && !o.calm && foe !== D.favor?.winner, m = pickMove(D, me, foe, null, quick ? 'quick' : deciding && o.hp <= Math.max(...(movesOn(me, f) ?? [{ own: true }]).map(powerOf)) ? 'big' : null);
   if (m.odds) S.fate = chance(m.odds) ? 'hit' : 'out';
