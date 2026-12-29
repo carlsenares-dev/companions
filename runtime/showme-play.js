@@ -4,7 +4,7 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
-import { attackMoves, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { attackMoves, attackStyle, possible, ownDance, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
@@ -221,15 +221,8 @@ export function createPlayer(rt) {
   };
   const attackOf = (me, key) => attackMoves(me.design).find(({ id }) => id === key)?.move;
   // An attack that takes another companion: they stand there with some room between them, the other one gets out of the way once, and then
-  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.) One that somebody drew for its duels hits at once.
-  const onFoe = (me, key) => {
-    if (ownFight(me.design).includes(key)) return { id: key, drawn: true };
-    const move = attackOf(me, key);
-    return move?.partner ? move : null;
-  };
+  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.)
   async function onAnother(gA, gB, move) {
-    const rests = () => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, 'skin'); return it; };
-    if (rests()) return;
     const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
     // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
     const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
@@ -243,9 +236,8 @@ export function createPlayer(rt) {
     const there = () => isCurrent(gA) && isCurrent(gB);
     if (!there() || !me.anchor || !o.anchor) return;
     if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
-    if (rests()) return;                                       // (it can be gone by now, or for another moment, or the skin another)
-    if (move.show) await move.show(gA, gB, attackOnce); else if (!move.drawn) await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
-    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && move.drawn) { couldnt(me, 'nothing'); return; }
+    if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
+    if (there()) await attackOnce(gA, gB, { move: move.id, after: 700 });
     if (there()) await acts.happyHop(gA);
   }
   // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
@@ -289,8 +281,15 @@ export function createPlayer(rt) {
     switch (key) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
+      case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true, beds: false })));   // (that has a key of its own)
       case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
+      // (What they do there can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
+      case 'fight.beds': return rt.runDuel(me, partner, both(async (gA, gB) => {
+        const here = await Promise.race([Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null), wait(PARTNER_WAIT, gA)]);
+        if (!isCurrent(gA)) return;
+        const why = !isCurrent(gB) ? 'partner' : !here ? 'failed' : here.fits(me, partner) ? null : 'room';
+        if (why) couldnt(me, why); else await rt.fights.code.duel(gA, gB, { shown: true, beds: true });
+      }));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -308,8 +307,8 @@ export function createPlayer(rt) {
           await rt.together.code.danceAlong(g, partyOn());
         });
       default: {
-        const attack = partner && onFoe(me, key);
-        if (attack) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
+        const attack = partner && attackOf(me, key);
+        if (attack?.partner) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
         const step = own || stepOf(me, key);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
@@ -359,7 +358,7 @@ export function createPlayer(rt) {
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
     // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)
-    if ((key === 'fight.duel' || key === 'fight.ultra' || onFoe(me, key)) && !rt.canDuel(me, partner)) return no('partner');
+    if ((/^fight\.(duel|ultra|beds)$/.test(key) || attackOf(me, key)?.partner) && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
