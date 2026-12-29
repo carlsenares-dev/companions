@@ -120,7 +120,7 @@ fn run(app: &AppHandle, command: Command) -> Result<(), String> {
         Command::ShowMe { id, key, from_settings: false } => {
             known(&id)?;
             // Its answer is in the log (`{"kind":"shown"}`).
-            app.state::<Overlays>().show_me(&id, &key, None).map(|_| ())
+            app.state::<Overlays>().show_me(&id, &key, None, None).map(|_| ())
         }
         Command::OpenSettings => {
             panel::open(app);

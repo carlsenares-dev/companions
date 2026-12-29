@@ -3,6 +3,7 @@
 // (fake-app.mjs); what it hands over is caught on its way to the menu. (What is drawn of it, and clicked: menu-host.test.mjs.)
 //   node --test desktop/tests/settings-rows.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { ICONS } from '../../ui/menu/icons.js';
@@ -22,13 +23,14 @@ const find = ([part, ...keys]) => keys.reduce((row, key) => (Array.isArray(row) 
 window.turn = async (path, on) => { await find(path).set(on); };
 window.press = path => find(path).go();
 window.hide = on => Promise.resolve().then(() => given.everyone.hide(on)).then(() => 'done', () => 'refused');
-// What the menu makes of a part with every fold open: { key, focus, on } of each row, and what it does when one is switched there.
+// What the menu makes of a part with every fold open: { key, focus, on } of each row (of one with a choice what its button says), and
+// what it does when one is switched there.
 window.drawn = part => {
   const answers = new Map(), list = [], does = { place: { isOpen: () => true, still: () => answers }, setRow: (again, on) => again().set(on), redraw() {}, fold() {}, reveal() {} };
   const all = tree => [tree, ...(tree?.children ?? []).flatMap(all)];
   for (const tree of [hostRows(does, given.settings[part])].flat(Infinity).filter(Boolean)) {
     const control = all(tree).find(one => one?.props?.['aria-checked'] || one?.props?.['data-focus']);
-    list.push({ key: tree.props['data-section'], focus: control?.props['data-focus'] ?? null, on: control?.props['aria-checked'] ?? null });
+    list.push({ key: tree.props['data-section'], focus: control?.props['data-focus'] ?? null, on: control?.props['aria-checked'] ?? (control?.props.class === 'value' ? control.props['aria-label'] : null) });
   }
   return list;
 };
@@ -45,11 +47,11 @@ const SYSTEMS = {
   Linux: { dock: false, places: false, overFullScreenDefault: null, accessibility: null, desktopPictures: null, fineScreen: false },
 };
 // The rows there are, by their keys, with the ones in "Choose apps" and under an app.
-const outside = app => `apps/window:com.example.${app}`, inside = app => `${outside(app)}/app:com.example.${app}`;
-const APP_ROWS = ['apps', outside('notes'), inside('notes'), outside('fox'), inside('fox'), `${inside('fox')}/pages:com.example.fox`, outside('chat'), inside('chat')];
+const appRow = app => `apps/window:com.example.${app}`, PAGES = `${appRow('fox')}/pages:com.example.fox`;
+const APP_ROWS = ['apps', appRow('notes'), appRow('fox'), PAGES, appRow('chat')];
 const ROWS = {
-  macOS: { computer: ['start', 'fullscreen', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
-  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
+  macOS: { computer: ['start', 'bigAttacks'], walk: ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'keepFree', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
+  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'keepFree'], size: [], about: ['version', 'licenses'] },
   Linux: { computer: ['start'], walk: [], size: [], about: ['version', 'licenses'] },
 };
 
@@ -62,7 +64,7 @@ async function open(t, system, { store = {}, starts = false, hidden = false, con
   return {
     app, win, evaluate,
     rows: () => evaluate('rows()'),
-    turn: (path, on) => evaluate(`turn(${JSON.stringify(path.split('/'))}, ${on})`),
+    turn: (path, to) => evaluate(`turn(${JSON.stringify(path.split('/'))}, ${JSON.stringify(to)})`),
     // What is saved, the start with the computer too.
     saved: () => ({ ...app.kept.store, start: String(app.starts) }),
     // (Whom somebody has seen and used by now the menu keeps for itself, at its first drawing: ui/menu/known.js.)
@@ -73,6 +75,8 @@ async function open(t, system, { store = {}, starts = false, hidden = false, con
 const flat = parts => Object.entries(parts).flatMap(([part, list]) => list.flatMap(row => under(part, row)));
 const under = (path, row) => [[`${path}/${row.key}`, row], ...(row.rows ?? []).flatMap(one => under(`${path}/${row.key}`, one))];
 const switches = parts => Object.fromEntries(flat(parts).filter(([, row]) => 'on' in row).map(([path, { on }]) => [path, on]));
+const choices = parts => Object.fromEntries(flat(parts).filter(([, row]) => 'options' in row).map(([path, { now }]) => [path, now]));
+const states = parts => ({ ...switches(parts), ...choices(parts) });
 async function until(fits, what, ms = 4000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(10)) if (await fits()) return;
   assert.fail(`not in time: ${what}`);
@@ -80,14 +84,19 @@ async function until(fits, what, ms = 4000) {
 
 // ---------- which rows, and of what form ----------
 const CAN_HAVE = ['key', 'label', 'hint', 'off', 'icon'], words = is => typeof is === 'string' && is.trim() !== '';
-const KINDS = { on: ['on', 'set', 'rows', 'also', 'saved', 'restore'], go: ['text', 'go', 'meanwhile'], says: ['says', 'rows'] };
+const KINDS = { on: ['on', 'set', 'rows', 'also', 'saved', 'restore'], now: ['now', 'options', 'set', 'rows', 'also', 'saved', 'restore'], go: ['text', 'go', 'meanwhile'], says: ['says', 'rows'] };
 function fits(path, row) {
   assert.ok(words(row.key), `${path}: a key`);
   if (row.element) return assert.deepEqual(row, { key: row.key, element: { element: row.element.element } }, `${path}: only its element`);
-  const kind = 'set' in row ? 'on' : 'go' in row ? 'go' : 'says';
+  const kind = 'options' in row ? 'now' : 'set' in row ? 'on' : 'go' in row ? 'go' : 'says';
   assert.deepEqual(Object.keys(row).filter(name => ![...CAN_HAVE, ...KINDS[kind]].includes(name)), [], `${path}: nothing that no menu knows`);
   assert.ok(words(row.label), `${path}: its name`);
   if (kind === 'on') assert.deepEqual([typeof row.on, row.set, row.saved, row.restore], ['boolean', 'a function', ...Array(2).fill(row.saved && 'a function')], path);
+  if (kind === 'now') {
+    assert.deepEqual([row.set, row.saved, row.restore], ['a function', ...Array(2).fill(row.saved && 'a function')], path);
+    assert.ok(row.options.length > 1 && row.options.every(([id, name, about]) => words(id) && words(name) && (about == null || words(about))), `${path}: what there is to choose`);
+    assert.equal(row.options.filter(([id]) => id === row.now).length, 1, `${path}: and what is chosen`);
+  }
   if (kind === 'go') assert.deepEqual([words(row.text), row.go, row.meanwhile == null || words(row.meanwhile)], [true, 'a function', true], path);
   if (kind === 'says') assert.ok(words(row.says) && Array.isArray(row.rows), `${path}: says how things stand, and opens`);
   for (const name of ['hint', 'off']) assert.ok(row[name] == null || words(row[name]), `${path}: ${name}`);
@@ -100,9 +109,9 @@ for (const system of Object.keys(SYSTEMS)) {
     for (const [path, row] of flat(rows)) fits(path, row);
     const keys = flat(rows).map(([, { key }]) => key);
     assert.equal(new Set(keys).size, keys.length, 'no two rows with one key');
-    // The menu draws every one of them, and each switch as it stands.
+    // The menu draws every one of them, and each switch and choice as it stands.
     for (const [part, list] of Object.entries(rows)) {
-      const want = flat({ [part]: list }).map(([, row]) => [row.key, 'on' in row ? String(row.on) : null]);
+      const want = flat({ [part]: list }).map(([, row]) => [row.key, 'on' in row ? String(row.on) : row.options ? `${row.label}: ${row.options.find(([id]) => id === row.now)[1]}` : null]);
       assert.deepEqual((await page.evaluate(`drawn('${part}')`)).map(({ key, on }) => [key, on]), want, `${part}, drawn`);
     }
     assert.match(rows.about[0].label, /0\.9\.0/, 'the version the app has');
@@ -111,31 +120,30 @@ for (const system of Object.keys(SYSTEMS)) {
 }
 
 // ---------- each says what is saved, and saves only that ----------
-const LISTS = [APPS_PAGES, APPS_PAGES_OFF];
+const LISTS = [APPS_PAGES, APPS_PAGES_OFF], CHOICES = ['everywhere', 'windows', 'never'];
 const SAVES = {
-  'computer/start': ['start'], 'computer/fullscreen': [KEYS.overFullScreen], 'computer/bigAttacks': [KEYS.bigAttacksOver], 'size/extraSharp': [KEYS.extraSharp],
-  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:windows': [PLACES.windows], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
-  ...Object.fromEntries(['notes', 'fox', 'chat'].map(app => [`walk/${outside(app)}`, [WINDOWS_OFF]])),
-  [`walk/${inside('notes')}`]: [APPS_OFF], [`walk/${inside('fox')}`]: [APPS_OFF],
-  [`walk/${inside('fox')}/pages:com.example.fox`]: LISTS, [`walk/${inside('chat')}`]: LISTS,
+  'computer/start': ['start'], 'walk/fullscreen': [KEYS.overFullScreen], 'computer/bigAttacks': [KEYS.bigAttacksOver], 'size/extraSharp': [KEYS.extraSharp],
+  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:windows': [PLACES.windows], 'walk/place:apps': [PLACES.apps], 'walk/keepFree': [KEYS.keepFree],
+  ...Object.fromEntries(['notes', 'fox'].map(app => [`walk/${appRow(app)}`, [WINDOWS_OFF, APPS_OFF]])),
+  [`walk/${appRow('chat')}`]: [WINDOWS_OFF, APPS_OFF, ...LISTS], [`walk/${PAGES}`]: LISTS,
 };
-// Rows that are of use only while another is on.
+// Rows that are of use only while another is on, or offer more then.
 const NEEDS = { 'walk/place:windows': path => path.startsWith('walk/apps') || path === 'walk/place:apps',
-  'walk/place:apps': path => path.includes('/app:'), 'walk/place:icons': path => path === 'walk/pictures' };
+  'walk/place:apps': path => path.startsWith('walk/apps/'), 'walk/place:icons': path => path === 'walk/pictures' };
 
 for (const system of Object.keys(SYSTEMS)) {
-  test(`${system}: a switch saves what it is for and nothing else, and all the others stay as they were`, { timeout: 60000 }, async t => {
+  test(`${system}: a switch or a choice saves what it is for and nothing else, and all the others stay as they were`, { timeout: 60000 }, async t => {
     const page = await open(t, system), start = await page.rows();
-    for (const [path, was] of Object.entries(switches(start))) {
-      for (const on of [!was, was]) {
+    for (const [path, was] of Object.entries(states(start))) {
+      for (const on of typeof was === 'boolean' ? [!was, was] : [...CHOICES.filter(one => one !== was), was]) {
         const before = page.saved(), changed = () => { const now = page.saved(); return Object.keys({ ...before, ...now }).filter(key => before[key] !== now[key]); };
         await page.turn(path, on);
         await until(() => changed().length, `${path} ${on} is saved`);
         await sleep(30);                                        // (time for what doesn't belong there)
         assert.deepEqual(changed().filter(key => !SAVES[path].includes(key)), [], `${path} ${on}: nothing else is saved`);
         const now = await page.rows(), gone = NEEDS[path] ?? (() => false), isOther = one => one !== path && !gone(one) && !one.startsWith(path + '/');
-        assert.equal(switches(now)[path], on, `${path} says ${on}`);
-        const others = parts => flat(parts).filter(([one]) => isOther(one)).map(([one, row]) => [one, row.on ?? null]);
+        assert.equal(states(now)[path], on, `${path} says ${on}`);
+        const others = parts => flat(parts).filter(([one]) => isOther(one)).map(([one, row]) => [one, row.on ?? row.now ?? null]);
         assert.deepEqual(others(now), others(start), `${path} ${on}: the others`);
       }
       assert.deepEqual(await page.rows(), start, `${path}, there and back: everything as at the start`);
@@ -146,15 +154,14 @@ for (const system of Object.keys(SYSTEMS)) {
 
 test('what was saved the other way round is what the rows say when the page opens', { timeout: 60000 }, async t => {
   const store = {
-    [KEYS.overFullScreen]: 'false', [KEYS.bigAttacksOver]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [PLACES.byHand]: 'false',
+    [KEYS.overFullScreen]: 'false', [KEYS.bigAttacksOver]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [KEYS.keepFree]: 'true',
     [APPS_OFF]: '["com.example.notes"]', [APPS_PAGES_OFF]: '["com.example.chat","com.example.fox"]',
   };
   const page = await open(t, 'macOS', { store, starts: true });
-  assert.deepEqual(switches(await page.rows()), {
-    'computer/start': true, 'computer/fullscreen': false, 'computer/bigAttacks': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
-    'walk/place:windows': true, [`walk/${outside('notes')}`]: true, [`walk/${outside('fox')}`]: true, [`walk/${outside('chat')}`]: true,
-    [`walk/${inside('notes')}`]: false, [`walk/${inside('fox')}`]: true, [`walk/${inside('fox')}/pages:com.example.fox`]: false, [`walk/${inside('chat')}`]: false,
-    'walk/place:byHand': false, 'size/extraSharp': true,
+  assert.deepEqual(states(await page.rows()), {
+    'computer/start': true, 'walk/fullscreen': false, 'computer/bigAttacks': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
+    'walk/place:windows': true, [`walk/${appRow('notes')}`]: 'windows', [`walk/${appRow('fox')}`]: 'everywhere', [`walk/${PAGES}`]: false, [`walk/${appRow('chat')}`]: 'windows',
+    'walk/keepFree': true, 'size/extraSharp': true,
   });
   assert.deepEqual(page.asked('store_set'), [], 'and looking at them saves nothing');
 });
@@ -162,13 +169,13 @@ test('what was saved the other way round is what the rows say when the page open
 test('what another page saves is what a row says when it is asked for the next time', { timeout: 60000 }, async t => {
   const page = await open(t, 'macOS');
   for (const [path, key, value, on] of [
-    ['computer/fullscreen', KEYS.overFullScreen, 'false', false], ['computer/bigAttacks', KEYS.bigAttacksOver, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
-    ['walk/place:windows', PLACES.windows, 'false', false], ['walk/place:windows', PLACES.windows, 'true', true],
-    [`walk/${outside('fox')}`, WINDOWS_OFF, '["com.example.fox"]', false],
-    [`walk/${inside('notes')}`, APPS_OFF, '["com.example.notes"]', false], [`walk/${inside('chat')}`, APPS_PAGES_OFF, '["com.example.chat"]', false], ['size/extraSharp', KEYS.extraSharp, 'true', true],
+    ['walk/fullscreen', KEYS.overFullScreen, 'false', false], ['computer/bigAttacks', KEYS.bigAttacksOver, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
+    ['walk/place:windows', PLACES.windows, 'false', false], ['walk/place:windows', PLACES.windows, 'true', true], ['walk/keepFree', KEYS.keepFree, 'true', true], ['walk/keepFree', KEYS.keepFree, 'false', false],
+    [`walk/${appRow('fox')}`, WINDOWS_OFF, '["com.example.fox"]', 'never'],
+    [`walk/${appRow('notes')}`, APPS_OFF, '["com.example.notes"]', 'windows'], [`walk/${appRow('chat')}`, APPS_PAGES_OFF, '["com.example.chat"]', 'windows'], ['size/extraSharp', KEYS.extraSharp, 'true', true],
   ]) {
     page.win.send({ type: 'stored', key, value });
-    await until(async () => switches(await page.rows())[path] === on, `${path} says ${on}`);
+    await until(async () => states(await page.rows())[path] === on, `${path} says ${on}`);
   }
   assert.deepEqual(page.asked('store_set'), [], 'and none of it is sent back');
 });
@@ -204,23 +211,37 @@ test('"Inside apps" off leaves just the windows in "Choose apps", and on again e
     const page = await open(t, system, { store: { [APPS_OFF]: '["com.example.notes"]' } }), before = (await page.rows()).walk;
     await page.turn('walk/place:apps', false);
     const windows = (await page.rows()).walk.find(row => row.key === 'apps').rows;
-    assert.deepEqual(windows.map(row => row.rows), [[], [], []], system);
+    assert.deepEqual(windows.map(row => [row.options.map(([id]) => id), row.now, row.rows]), Array(3).fill([['windows', 'never'], 'windows', []]), system);
     await page.turn('walk/place:apps', true);
     assert.deepEqual((await page.rows()).walk, before, system);
   }
 });
 
-test('"Choose apps" says how the switches in it stand', { timeout: 60000 }, async t => {
+test('the app says which apps have nothing inside: they offer no Everywhere', { timeout: 60000 }, async t => {
+  const page = await open(t, 'macOS', { config: { noInside: ['com.example.notes'] } });
+  const offered = (await page.rows()).walk.find(row => row.key === 'apps').rows.map(row => [row.options.map(([id]) => id), row.now]);
+  assert.deepEqual(offered, [[['windows', 'never'], 'windows'], [CHOICES, 'everywhere'], [CHOICES, 'everywhere']]);
+});
+
+test('Warp, whose terminal nobody can read, is offered with its windows alone: by the list the app hands the page', { timeout: 60000 }, async t => {
+  const rust = file => readFileSync(new URL(`../src-tauri/src/${file}.rs`, import.meta.url), 'utf8');
+  assert.match(rust('panel'), /^ +no_inside: crate::places::NO_INSIDE,$/m, 'what the page gets');
+  const noInside = rust('places').match(/^pub const NO_INSIDE: &\[&str\] = &\[(.*?)\];$/ms)[1].match(/[^",\s]+/g) ?? [];
+  const apps = ['dev.warp.Warp-Stable', 'dev.warp.Warp', 'com.example.notes'], seen = JSON.stringify(apps.map(app => ({ app, name: app })));
+  const page = await open(t, 'macOS', { config: { noInside }, store: { [APPS_SEEN]: seen } });
+  const offered = (await page.rows()).walk.find(row => row.key === 'apps').rows.map(row => [row.label, row.options.map(([id]) => id), row.now]);
+  assert.deepEqual(offered, [[apps[0], ['windows', 'never'], 'windows'], [apps[1], ['windows', 'never'], 'windows'], [apps[2], CHOICES, 'everywhere']]);
+});
+
+test('"Choose apps" says how the choices in it stand', { timeout: 60000 }, async t => {
   const page = await open(t, 'Windows', { config: { pagesOn } }), says = async () => (await page.rows()).walk.find(({ key }) => key === 'apps').says;
   const all = await says();
-  await page.turn(`walk/${outside('notes')}`, false);
-  assert.match(await says(), /Notes/);
-  assert.doesNotMatch(await says(), /Fox|Chat/);
-  await page.turn(`walk/${outside('fox')}`, false);
-  await page.turn(`walk/${outside('chat')}`, false);
-  const none = await says();
-  assert.ok(none && none !== all, 'with every one off it does not say what it says with every one on');
-  for (const app of ['notes', 'fox', 'chat']) await page.turn(`walk/${outside(app)}`, true);
+  await page.turn(`walk/${appRow('notes')}`, 'never');
+  assert.match(await says(), /^1\b/);
+  await page.turn(`walk/${appRow('fox')}`, 'windows');
+  await page.turn(`walk/${appRow('chat')}`, 'never');
+  assert.match(await says(), /^3\b/);
+  for (const app of ['notes', 'fox', 'chat']) await page.turn(`walk/${appRow(app)}`, 'everywhere');
   assert.equal(await says(), all);
 });
 
@@ -237,7 +258,7 @@ test('macOS: with the permission taken away the icons, windows and permission st
   await page.evaluate(`__companions.panel.openApp('places') && 0`);
   page.app.config.accessibility = false;
   await until(async () => (await keysOf(page, 'walk')).length < all.length, 'the page hears of it');
-  assert.deepEqual(await keysOf(page, 'walk'), ['place:icons', 'place:windows', 'apps', 'accessibility']);
+  assert.deepEqual(await keysOf(page, 'walk'), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility']);
   page.app.config.accessibility = true;
   await until(async () => (await keysOf(page, 'walk')).length === all.length, 'and that it is given again');
   assert.deepEqual(await keysOf(page, 'walk'), all);

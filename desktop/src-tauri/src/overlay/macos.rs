@@ -16,7 +16,7 @@
 //!   its menus and Control Center. Notification banners share level 21 and come in front of the
 //!   overlays because they are ordered in later.
 //! - Spaces: on every Space, hidden by Mission Control (transient), never in the window cycle;
-//!   in full-screen apps' Spaces only while "Show over full-screen apps" is on
+//!   in full-screen apps' Spaces only while "Also in full screen" is on
 //!   (`fullScreenAuxiliary`; off, macOS keeps the overlays out of them).
 //! - Click-through: `ignoresMouseEvents`. The tracker records the decision under the state lock
 //!   (`want_click_through`); `sync_click_through` applies it on the main thread, as AppKit
@@ -79,11 +79,41 @@ define_class!(
 /// looked up through Tauri each time (a window that is gone is skipped; one on its way out stays hidden).
 #[derive(Clone)]
 pub struct Native {
-    window: WebviewWindow,
+    on_main: OnMain,
     input: Arc<Input>,
     shown: Arc<AtomicBool>,
-    /// In full-screen Spaces too ("Show over full-screen apps").
+    /// In full-screen Spaces too ("Also in full screen").
     over_full_screen: Arc<AtomicBool>,
+}
+
+/// Runs a job with the overlay's window on the main thread, without waiting for it (at once when called there).
+type OnMain = Arc<dyn Fn(Box<dyn FnOnce(&NSWindow) + Send>) + Send + Sync>;
+
+fn with_window(window: &WebviewWindow) -> OnMain {
+    let window = window.clone();
+    Arc::new(move |job: Box<dyn FnOnce(&NSWindow) + Send>| {
+        let of = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            if let Some(ns) = ns_window(&of) {
+                job(&ns);
+            }
+        });
+    })
+}
+
+#[cfg(test)]
+impl Native {
+    /// One for tests, without a window: whenever something would be done with that, `there` is whether it would be on screen then.
+    pub fn pretend(there: Arc<AtomicBool>) -> Native {
+        let shown = Arc::new(AtomicBool::new(true));
+        let wish = shown.clone();
+        Native {
+            on_main: Arc::new(move |_job: Box<dyn FnOnce(&NSWindow) + Send>| there.store(wish.load(Ordering::SeqCst), Ordering::SeqCst)),
+            input: Input::new(0),
+            shown,
+            over_full_screen: Arc::new(AtomicBool::new(false)),
+        }
+    }
 }
 
 /// The window's AppKit object. Main thread only (Tauri answers there without a round trip).
@@ -145,11 +175,7 @@ pub fn set_theme(window: &WebviewWindow, theme: Option<Theme>) {
 /// called there).
 fn on_main(native: &Native, f: impl FnOnce(&Native, &NSWindow) + Send + 'static) {
     let n = native.clone();
-    let _ = native.window.run_on_main_thread(move || {
-        if let Some(window) = ns_window(&n.window) {
-            f(&n, &window);
-        }
-    });
+    (native.on_main)(Box::new(move |window: &NSWindow| f(&n, window)));
 }
 
 fn io_error(message: &str) -> tauri::Error {
@@ -184,7 +210,7 @@ pub fn attach(window: &WebviewWindow, bounds: Rect) -> tauri::Result<Native> {
     place(&ns, bounds, mtm);
     ns.orderFrontRegardless();
     Ok(Native {
-        window: window.clone(),
+        on_main: with_window(window),
         input: Input::new(ns.windowNumber()),
         shown: Arc::new(AtomicBool::new(true)),
         over_full_screen: Arc::new(AtomicBool::new(false)),
@@ -206,7 +232,7 @@ fn spaces(over_full_screen: bool) -> NSWindowCollectionBehavior {
         | full_screen
 }
 
-/// "Show over full-screen apps": the overlay joins full-screen Spaces (or leaves them). On the
+/// "Also in full screen": the overlay joins full-screen Spaces (or leaves them). On the
 /// main thread, without waiting for it; the latest wish wins. A shown overlay is ordered in
 /// again, so it appears in (or goes from) the Space in front at once.
 pub fn over_full_screen(native: &Native, on: bool) {
@@ -420,14 +446,12 @@ pub fn thread_cpu_ms() -> f64 {
     clock_ns(libc::CLOCK_THREAD_CPUTIME_ID).map_or(0.0, |ns| ns as f64 / 1e6)
 }
 
-pub fn describe(native: &Native) -> Value {
-    let label = native.window.label();
-    let (Some(mtm), Some(ns)) = (MainThreadMarker::new(), ns_window(&native.window)) else {
-        return json!({ "label": label });
-    };
+/// For the log, on the main thread (null elsewhere, and for a window that is gone).
+pub fn describe(window: &WebviewWindow) -> Value {
+    let (Some(mtm), Some(ns)) = (MainThreadMarker::new(), ns_window(window)) else { return Value::Null };
     let height = main_height(mtm).unwrap_or(0.0);
     json!({
-        "label": label,
+        "label": window.label(),
         "number": ns.windowNumber(),
         "class": ns.class().name().to_string_lossy(),
         "window": to_desktop(ns.frame(), height),
