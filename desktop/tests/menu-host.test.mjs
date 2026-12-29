@@ -293,7 +293,7 @@ test('Where companions go: full screen, each place, Choose apps, an app and its 
   await hand.undo();
   await hand.turned('fullscreen', true);
   await soon(() => kept.store[KEYS.overFullScreen] !== 'false', 'and back');
-  for (const which of ['icons', 'taskbar', 'windows', 'apps', 'byHand']) {
+  for (const which of ['icons', 'taskbar', 'windows', 'apps']) {
     const key = `place:${which}`;
     assert.equal(await hand.isOn(key), true, which);
     await hand.press(key);
@@ -305,6 +305,13 @@ test('Where companions go: full screen, each place, Choose apps, an app and its 
     await hand.turned(key, true);
     await soon(() => kept.store[PLACES[which]] !== 'false', `${which}: on again`);
   }
+  assert.equal(await hand.isOn('keepFree'), false, 'off until somebody switches it on');
+  await hand.press('keepFree');
+  await hand.turned('keepFree', true);
+  await soon(() => kept.store[KEYS.keepFree] === 'true', 'on in the app');
+  await hand.undo();
+  await hand.turned('keepFree', false);
+  await soon(() => kept.store[KEYS.keepFree] !== 'true', 'and off again');
   assert.ok((await hand.text('apps')).endsWith(STRINGS.all), 'all of them, it says');
   await hand.press('apps');
   await pick(hand, NOTES, ONLY_WINDOWS);
@@ -394,7 +401,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   const { app, asked, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: { ...MAC, accessibility: false, dialog: true } });
   const button = '[data-section="accessibility"] button', rows = () => settings.evaluate(`[...document.querySelectorAll('[data-section="places"] [data-section]')].map(one => one.dataset.section)`);
   await hand.press('appentry');
-  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
+  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility'], 'windows and widgets without permission');
   assert.equal(await hand.text(button), STRINGS['access.allow']);
   await hand.press(button);
   await hand.reads('[data-section="accessibility"]', STRINGS['access.asked']);
@@ -404,7 +411,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   assert.deepEqual(asked('ask_accessibility')[1], { open: true });
   app.config.accessibility = true;
   await hand.sees('place:taskbar');
-  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
+  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'keepFree', 'accessibility', 'pictures']);
   assert.ok((await hand.text('[data-section="accessibility"]')).includes(STRINGS['access.on']));
   // The pictures on the desktop have a row like it, for as long as companions go there.
   await hand.press('[data-section="pictures"] button');
@@ -414,7 +421,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   // Taken away again in System Settings.
   app.config.accessibility = false;
   await settings.until(`!document.querySelector('[data-focus="place:taskbar"]')`, 'the places go');
-  assert.deepEqual([await rows(), app.errors], [['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], []]);
+  assert.deepEqual([await rows(), app.errors], [['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility'], []]);
 });
 
 // ---------- the window around it ----------
@@ -476,9 +483,9 @@ test('on a very small screen everything in the window is reached, and the side b
   await settings.until(`document.querySelector('.companions-menu .back')?.getClientRects().length > 0`, 'the narrow layout, with Back');
   // (Something that is cut off can be scrolled into sight here, but by nobody else: only what has a scroll bar may have moved.)
   const pushed = () => settings.evaluate(`[...document.querySelectorAll('*')].filter(node => node.scrollTop > 0 && !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)).map(node => node.className || node.localName)`);
-  for (const row of ['start', 'place:icons', 'place:byHand']) await hand.middleOf(row);
-  await hand.press('place:byHand');
-  await hand.turned('place:byHand', false);
+  for (const row of ['start', 'place:icons', 'keepFree']) await hand.middleOf(row);
+  await hand.press('keepFree');
+  await hand.turned('keepFree', true);
   await hand.press('back');
   await settings.until(`document.querySelector('.companions-menu').dataset.pane === 'list'`, 'the side bar');
   for (const one of ['everyone', 'add', 'roster:bit', 'roster:clippy', 'makeentry', 'appentry', 'hide']) await hand.middleOf(one);

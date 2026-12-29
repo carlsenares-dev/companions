@@ -541,6 +541,27 @@ fn a_line_keeps_its_origin_on_both_sides_of_a_seam() {
 }
 
 #[test]
+fn what_is_on_the_desktop_to_be_kept_free_is_told_to_the_monitor_it_is_on() {
+    let mut snap = two_monitors(vec![]);
+    assert!(serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap().get("icons").is_none(), "nothing to say");
+    // One on the first monitor with a place on it, and one that lies over the seam of both.
+    let at = Rect::new(100, 200, 220, 270);
+    snap.icons = vec![OnDesktop::icon("icon3", at), OnDesktop::icon("icon4", Rect::new(-100, 400, 60, 470))];
+    snap.spots = vec![spot("icon3", On::Desktop, SpotKind::Edge, 100, 220, 204)];
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let place = surface(&world, "desktop:icon3:top").expect("the place on it");
+    assert_eq!(world.icons[0], Icon { id: place.id.clone(), at: Bounds { l: 100.0, t: 200.0, r: 220.0, b: 270.0 } });
+    assert_eq!(world.icons[1].at, Bounds { l: 0.0, t: 400.0, r: 60.0, b: 470.0 });
+    // The laptop (125 %, left of the primary) has only the rest of the second one, in its own logical pixels.
+    let laptop = to_world(&snap, LAPTOP, 0.0).unwrap();
+    assert_eq!(laptop.icons.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["desktop:icon4:top"]);
+    near(laptop.icons[0].at.r - laptop.icons[0].at.l, 100.0 / 1.25);
+    // As the runtime reads it.
+    let json = serde_json::to_value(&world).unwrap();
+    assert_eq!(json["icons"][0], serde_json::json!({ "id": "desktop:icon3:top", "l": 100.0, "t": 200.0, "r": 220.0, "b": 270.0 }));
+}
+
+#[test]
 fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
     let mut field = spot("field1", On::Window(0x2a), SpotKind::Edge, 200, 600, 160);

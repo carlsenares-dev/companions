@@ -5,20 +5,11 @@
 //   const chooser = openChooser(parent, { t, title, sub, color, groups, on: { input(color, picked), done(), cancel() } })
 //     picked: false when nobody has picked one (the system broke the first drag off): it's the color it began with
 //   chooser.close()
-import { addStyles } from '../../ui/styles.js';
-import { CHOOSER_CSS } from './styles.js';
 import { oneStop } from '../../ui/dom.js';
 import { fromHsv, readHex, toHsv } from './colors.js';
-import { colorName, h, icon, textsWith } from './kit.js';
+import { colorName, h, icon } from './kit.js';
 
 const clamp = v => Math.min(1, Math.max(0, v));
-
-// The same field and hue bar, in Looks.
-export function chooseColor(parent, color, on) {
-  const t = textsWith(), remove = addStyles(parent, CHOOSER_CSS);
-  const chooser = openChooser(parent, { t, title: t('newColor'), color, groups: [], on });
-  return { close() { chooser.close(); remove(); } };
-}
 
 export function openChooser(parent, { t, title, sub, color, groups, on }) {
   let hsv = toHsv(color), told = color, picked = false;        // told: the color as it was last given

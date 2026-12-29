@@ -58,7 +58,7 @@ test('own times: one shower in every stretch, all of it in there, exactly as lon
 // Every shower there is from `from` to `to`, and the one that was asked for, as stretches of snow: what all the rest is compared with.
 function spansOf(from, to, often, started, ended) {
   const { every, lasts } = ownTimes(often), slot = every * MINUTE, all = started > ended ? [{ start: started, end: started + asked }] : [], spans = [];
-  for (let n = Math.floor((from - 30 * MINUTE) / slot) - 1; n <= Math.floor((to + 20 * MINUTE) / slot) + 1; n++) { const start = nextSnow(n * slot, (n + 1) * slot, often, 0); if (start > ended) all.push({ start, end: start + lasts * MINUTE }); }
+  for (let n = Math.floor((from - 30 * MINUTE) / slot) - 1; n <= Math.floor((to + 20 * MINUTE) / slot) + 1; n++) { const start = nextSnow(n * slot, (n + 1) * slot, often, 0); if (!ended || n > Math.floor(ended / slot)) all.push({ start, end: start + lasts * MINUTE }); }
   for (const { start, end } of all.sort((a, b) => a.start - b.start)) { const before = spans.at(-1); if (before && before.end >= start) before.end = Math.max(before.end, end); else spans.push({ start, end }); }
   return spans;
 }
@@ -118,6 +118,24 @@ test('what the menu asks of own times: whether there is snow to stop, and when t
   assert.ok(next > end && next < end + 6 * HOUR && showerAt(next, often, 0, start + MINUTE));
 });
 
+test('own times: a stop takes all of the stretch it falls in, also when its shower was still to come, and nothing of the next one', () => {
+  for (const often of TIMES) {
+    const { every, lasts } = ownTimes(often), slot = every * MINUTE, first = Math.floor(NOON / slot);
+    for (let n = first; n < first + 50; n++) {
+      const start = nextSnow(n * slot, (n + 1) * slot, often, 0), next = nextSnow((n + 1) * slot, (n + 2) * slot, often, 0), end = start + lasts * MINUTE;
+      for (const ended of [n * slot, start - 1, start, end - 1, end, (n + 1) * slot - 1]) if (ended >= n * slot && ended < (n + 1) * slot) {
+        const why = `${often}: stopped ${ended - start} ms after the shower began`;
+        for (const t of [ended, start, end - 1]) assert.deepEqual([showerAt(t, often, 0, ended), strengthAt(t, often, 0, ended), snowsUntil(t, often, 0, ended)], [null, 0, t], why);
+        assert.deepEqual([nextSnow(ended, Infinity, often, 0, ended), showerAt(next, often, 0, ended).start], [next, next], why);
+        assert.deepEqual(snowToStop({ kind: 'snow', often, started: 0, ended }, ended), { canStop: false, changesAt: next }, why);
+        assert.deepEqual(snowedBetween(n * slot - 5 * DAY, next, often, 0, ended), { seconds: 0, last: null, parts: [] }, why);
+      }
+      // One that was asked for after that comes all the same.
+      if (start > n * slot + 1) assert.ok(snowsUntil(start, often, start, n * slot + 1) >= start + asked, often);
+    }
+  }
+});
+
 test('over years, and with the shortest times there are, each answer takes no time at all', () => {
   const from = performance.now(), far = NOON + 3000 * DAY;
   for (const often of [ALWAYS, ...TIMES]) for (const [started, ended] of [[0, 0], [NOON, 0], [NOON, NOON - 1], [NOON, NOON + DAY], [far - MINUTE, 0]]) for (let i = 0; i < 20; i++) {
@@ -155,12 +173,10 @@ test('big snowfalls: a short one of own times is one as a whole, one in six; in 
 
 test('what there is only so often in a snowfall there is again every hour of one that goes on, at the same moment for whoever asks; by chance and in short ones only in the next one', () => {
   for (const often of [...WEATHER_OFTEN, 'never']) for (const into of [0, 5 * MINUTE, 3 * HOUR]) assert.equal(countedSince(NOON + 10 * MINUTE + into, NOON + 10 * MINUTE, often), NOON + 10 * MINUTE);
-  for (const often of [ALWAYS, '720/600']) for (const began of [NOON, NOON + MINUTE, NOON + 29 * MINUTE, NOON + 31 * MINUTE, NOON + 59 * MINUTE]) {
+  for (const often of [ALWAYS, '720/600']) for (const began of [NOON, NOON + MINUTE, NOON + 29.5 * MINUTE, NOON + 31 * MINUTE, NOON + 59 * MINUTE]) {
     const turns = new Set();
     for (let t = began; t < began + 9 * HOUR; t += MINUTE) turns.add(countedSince(t, began, often));
-    const all = [...turns], [first, ...rest] = all.map((t, i) => (all[i + 1] ?? NaN) - t).slice(0, -1);
-    assert.equal(all[0], began);
-    assert.ok(first >= HOUR / 2 && first <= 1.5 * HOUR && rest.length > 6 && rest.every(ms => ms === HOUR), `${first / MINUTE} minutes at first`);
+    assert.deepEqual([...turns], Array.from({ length: 9 }, (_, i) => began + i * HOUR), 'the first hour is as long as any');
   }
   for (let t = NOON; t < NOON + DAY; t += 7 * MINUTE) if (showerAt(t, '30/9', 0)) assert.equal(countedSince(t, beganAt(t, '30/9', 0), '30/9'), beganAt(t, '30/9', 0));
 });

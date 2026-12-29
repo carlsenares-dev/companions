@@ -553,9 +553,10 @@ pub enum HostEvent {
     /// Plugged in, on battery or saving energy: the page paces its frames for it.
     Power { mode: PowerMode },
     /// Show me (`panel::show_me`): `id` does `key` now, with the partner `with` if any; one off
-    /// screen comes as a visitor, but never one of `elsewhere` (on screen on another monitor). The
-    /// page answers with `shown` and the same `ticket`.
-    ShowMe { ticket: u64, id: String, key: String, with: Option<String>, elsewhere: Vec<String> },
+    /// screen comes as a visitor, but never one of `elsewhere` (on screen on another monitor). `what`:
+    /// just that of what the key can be (`runtime/showme.js`). The page answers with `shown` and the
+    /// same `ticket`.
+    ShowMe { ticket: u64, id: String, key: String, with: Option<String>, what: Option<String>, elsewhere: Vec<String> },
     /// Tests only (`test_commands.rs`): `id` goes to a place of its choosing on `to` now.
     Go { id: String, to: String },
 }
@@ -1240,7 +1241,7 @@ impl Overlays {
     /// stays the same, only where). The receiver gets the page's answer once it's over, at once
     /// when that overlay is paused. Err when it isn't ready or the partner is busy moving. A
     /// request that doesn't play moves nobody (`stage`).
-    pub fn show_me(&self, id: &str, key: &str, with: Option<&str>) -> Result<mpsc::Receiver<Shown>, String> {
+    pub fn show_me(&self, id: &str, key: &str, with: Option<&str>, what: Option<&str>) -> Result<mpsc::Receiver<Shown>, String> {
         let mut st = self.shared.lock();
         let State { cast, overlays, monitors, hand, shows, show_tickets, .. } = &mut *st;
         let primary = monitors.first().map(|m| m.id.clone()).unwrap_or_default();
@@ -1256,8 +1257,8 @@ impl Overlays {
         *show_tickets += 1;
         let ticket = *show_tickets;
         shows.insert(ticket, (o.label.clone(), answer));
-        o.send(HostEvent::ShowMe { ticket, id: id.to_string(), key: key.to_string(), with: with.map(String::from), elsewhere });
-        self.shared.log(json!({ "kind": "show_me", "id": id, "key": key, "with": with, "overlay": o.label, "ticket": ticket,
+        o.send(HostEvent::ShowMe { ticket, id: id.to_string(), key: key.to_string(), with: with.map(String::from), what: what.map(String::from), elsewhere });
+        self.shared.log(json!({ "kind": "show_me", "id": id, "key": key, "with": with, "what": what, "overlay": o.label, "ticket": ticket,
             "partner_from": place.partner_from }));
         self.shared.sync_apps(&st);
         Ok(receiver)
@@ -1283,7 +1284,7 @@ impl Overlays {
         let rules = rules();
         let logged = json!({
             "kind": "places", "icons": rules.icons, "taskbar": rules.taskbar, "windows": rules.windows, "apps": rules.apps,
-            "by_hand": rules.by_hand,
+            "keep_free": rules.keep_free,
         });
         if !self.shared.apps.set_rules(rules) {
             return;
@@ -2521,7 +2522,7 @@ mod tests {
                 weight: 2.0, from: None, to: None, edge: None, scale: None, room: None, clearance: None, sit: None, inside: None,
                 at: None, pill: None, wall_side: None, by_hand: false, near: None, app: Some(app.into()), slide: None,
             }],
-            occluders: Vec::new(), over: Vec::new(), by_hand: false,
+            occluders: Vec::new(), icons: Vec::new(), over: Vec::new(), by_hand: false,
         };
         overlays.shared.log_world("overlay-0", &world);
         let lines: Vec<Value> = received.try_iter().filter_map(|line| match line {
@@ -3034,6 +3035,17 @@ mod tests {
     /// The events of these types among what a page heard.
     fn only(heard: &Mutex<Vec<Value>>, types: &[&str]) -> Vec<Value> {
         heard.lock().unwrap().iter().filter(|e| types.iter().any(|t| e["type"] == *t)).cloned().collect()
+    }
+
+    #[test]
+    fn a_show_me_tells_its_page_with_whom_and_what() {
+        with_two_overlays("show-me-what", |parts| {
+            let (_, heard) = attached(parts, "overlay-0");
+            let _alone = parts.overlays.show_me("bit", "weather", None, None).unwrap();
+            let _both = parts.overlays.show_me("bit", "weather", Some("clawd"), Some("fight")).unwrap();
+            let told: Vec<_> = only(&heard, &["showMe"]).iter().map(|e| (e["key"].clone(), e["with"].clone(), e["what"].clone())).collect();
+            assert_eq!(told, [(json!("weather"), Value::Null, Value::Null), (json!("weather"), json!("clawd"), json!("fight"))]);
+        });
     }
 
     #[test]
@@ -4271,7 +4283,7 @@ mod tests {
             assert_ne!(apps.pace(), AppsPace::Off);
             overlays.set_on_screen("bit", false, |_, _| {});
             assert_eq!(apps.pace(), AppsPace::Off);
-            let _answer = overlays.show_me("bit", "walk", None).unwrap();
+            let _answer = overlays.show_me("bit", "walk", None, None).unwrap();
             assert_ne!(apps.pace(), AppsPace::Off, "visiting");
             overlays.page_lost("overlay-0", "gone");
             assert_eq!(apps.pace(), AppsPace::Off);

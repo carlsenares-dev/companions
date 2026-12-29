@@ -4,9 +4,8 @@ const frame = () => new Promise(done => raf(() => done(now()))), pause = ms => n
 const { loadDesigns } = await import('/engine/designs.js'), { createRuntime } = await import('/runtime/index.js');
 const { createKept } = await import('/preview/kept.js'), { createScene } = await import('/maker/scene-link.js');
 const { createMade } = await import('/maker/companions.js'), { createDrafts } = await import('/maker/drafts.js');
-const { createColors } = await import('/maker/own-colors.js'), { createColorsMenu } = await import('/ui/colors-menu.js'), { chooseColor } = await import('/maker/editor/chooser.js');
-const { createSkins } = await import('/maker/own-skins.js'), { createAnimations } = await import('/maker/own-animations.js'), { createHats } = await import('/maker/own-hats.js');
-const { createDrawingMenu } = await import('/ui/drawing.js'), { createSkinsMenu } = await import('/ui/skins-menu.js'), { createHatsMenu } = await import('/ui/hats-menu.js');
+const { createSkins } = await import('/maker/own-skins.js'), { createAnimations } = await import('/maker/own-animations.js');
+const { createDrawingMenu } = await import('/ui/drawing.js'), { createSkinsMenu } = await import('/ui/skins-menu.js');
 const { createOwnMoves } = await import('/ui/menu/own-moves.js'), { mountSettings } = await import('/ui/menu.js');
 const { keptPictures } = await import('/ui/portrait.js');
 const designs = await loadDesigns(), full = await (await fetch('/many.json')).json(), results = [];
@@ -39,10 +38,10 @@ for (const files of [[], full]) {
     world: { snapshot: () => ({ viewport: { width: 400, height: 300 }, surfaces: [], occluders: [] }) } });
   const host = { ...createKept({ setOnScreen: (id, on) => runtime.setOnScreen(id, on) }), list: () => ({ files, rev: files.length }) };
   const made = createMade({ runtime, host }), drafts = createDrafts({ host, made }), own = { runtime, host, made, drafts };
-  const skins = createSkins(own), animations = createAnimations(own), hats = createHats(own), colors = createColors(own);
+  const skins = createSkins(own), animations = createAnimations(own);
   await Promise.all([made.ready, drafts.ready]);
   const ids = Object.keys(runtime.inspect.all), rows = new Map();
-  if (ids.length !== Object.keys(designs).length + files.filter(({ text }) => JSON.parse(text).format === 'companion').length) throw new Error('incomplete collection');
+  if (ids.length !== Object.keys(designs).length + files.length / 4) throw new Error('incomplete collection');
   function record(what, sample) {
     if (!rows.has(what)) rows.set(what, []);
     rows.get(what).push(sample);
@@ -63,7 +62,7 @@ for (const files of [[], full]) {
     const start = now();
     await press('first picture', () => {
       panel = mountSettings({ root, runtime, scene: live, made, drawing: { menu: createDrawingMenu, drafts,
-        skins: { menu: createSkinsMenu, skins }, animations: { menu: createOwnMoves, animations }, colors: { menu: createColorsMenu, colors, open: chooseColor }, hats: { menu: createHatsMenu, hats } } });
+        skins: { menu: createSkinsMenu, skins }, animations: { menu: createOwnMoves, animations } } });
     }, () => find('.little-still')?.width > 0 && find('.little-still').width !== 300);
     await until(() => button('add')?.offsetWidth && !button('add').disabled && find('.list canvas.pic')?.width > 0 && find('.list canvas.pic').width !== 300);
     record('usable', { ms: now() - start });

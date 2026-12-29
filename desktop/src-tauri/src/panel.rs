@@ -1213,21 +1213,21 @@ pub async fn open_settings(
 const SHOW_ME_WAIT: std::time::Duration = std::time::Duration::from_secs(6 * 60);
 
 /// Show me (the menu's button): the companion `id` does `key` now (`runtime/showme.js`), with the
-/// partner `with` if it needs one, on the overlay that has it, or visiting the primary monitor
-/// (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
+/// partner `with` if it needs one, and just `what` of what that key can be (in the snow: `runtime/showme.js`),
+/// on the overlay that has it, or visiting the primary monitor (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
 /// The settings window's own runtime never runs, so it plays on an overlay.
 #[tauri::command]
-pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<Shown, String> {
+pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>, what: Option<String>) -> Result<Shown, String> {
     check(&window)?;
     for who in std::iter::once(&id).chain(with.as_ref()) {
         if !crate::is_companion(window.app_handle(), who) {
             return Err(format!("{who} is not a companion"));
         }
     }
-    if key.is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
+    if std::iter::once(&key).chain(what.as_ref()).any(|name| name.is_empty() || name.len() > 64 || name.chars().any(char::is_control)) {
         return Err("not a Show me".into());
     }
-    let answer = overlays.show_me(&id, &key, with.as_deref())?;
+    let answer = overlays.show_me(&id, &key, with.as_deref(), what.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or_default())
         .await
         .map_err(|e| e.to_string())

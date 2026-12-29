@@ -31,7 +31,6 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `drafts.js` | `createDrafts`: drawings somebody still works on, kept until they become a companion |
 | `own-skins.js` | `createSkins`: somebody's own skins for a companion that is there already: colored, kept, put on, changed and deleted |
 | `own-animations.js` | `createAnimations`: the same for somebody's own animations: made, kept, picked for a moment or switched on, changed and deleted |
-| `own-hats.js` | `createHats`: the hats somebody makes, one list for everybody: drawn, kept, put on, copied, changed and deleted |
 | `carry-plays.js` | `openCarry`: what somebody colors on the companion once it has animations, carried into their pictures (below) |
 | `kept-things.js` | what is the same for all that somebody makes for such a companion: files, unfinished changes, names and every Undo |
 | `choices.js` | what is chosen of it: put on, picked or switched on, saved, and taken back when it couldn't be saved |
@@ -77,12 +76,13 @@ const source = foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 
 
 - **A sprite drawn larger** (`kept.as` is `"sprite"`) comes back square for square, whatever its scale, also with soft edges or out of a JPEG. It has its own size, so `size` does nothing. `read.grid.others` are the same with finer squares: `drawingOf(picture, { ...read, grid: read.grid.others[0] })`; with `grid: null` it's shrunk like any other picture.
 - **A small picture** (`"pixels"`, its figure at most 48 pixels a side) is taken as it is, a pixel a square, unless a smaller `size` is asked for.
-- **Anything else** (`"small"`) is shrunk to `size` squares, 12 to 48. Each square gets the color it has most of, never a mixture; thin dark lines stay, and small spots that may be eyes are the last to lose their color. It's a rough beginning, to be cleaned up by hand.
+- **Anything else** (`"small"`) is shrunk to `size` squares, 12 to 48. Without a size it's 24. The editor asks for `size: 'auto'` until somebody moves the size slider. When many squares contain two distinct colors or a partial edge it starts at 36 or 48 instead. `kept.size` gives the chosen size before trimming.
+- Each square usually gets the color it has most of. Thin dark lines and light gaps in dark areas can win with less. Nearly identical shades are joined before counting colors. Small spots that may be eyes get extra weight, limited when shrinking so two large areas can still have different colors.
 - One color all around it is taken away as far as it's joined to the edge (`kept.background` is `"gone"`). `background: false` gives it back, `true` takes it away where that wasn't clear (`"mixed"`, `"kept"`). `cut` lists the squares of the drawing that went with it, so that a white eye at a white edge can be painted back.
 - Without `colors` a sprite and a small picture keep up to 64 colors, and anything else gets at most 16.
 - `openPicture` checks a PNG's header and gives the browser the whole file. Only the player skin reader checks the other chunks. A decode that takes more than 10 seconds gives `"slow"`. Until it answers or a minute has passed since it started, another try also gives `"slow"`. A late bitmap is closed.
 - While somebody drags a frame or a slider, `createReader(picture, (drawing, isNewest) => …)` in `picture-reader.js` does all of that in a worker: `ask({ part: [x, y, width, height], size, colors, background })`. One wish is worked out at a time, and of those that come meanwhile only the newest. `drawing` is `{ art, colors, kept }` or `{ problem }`: those of `read.problem`, `"nothing"` when a part leaves no square, and `"slow"` after 10 seconds, when that worker is ended and the next wish gets a new one. If a worker can't start or breaks, the page does the work after the next frame for pictures up to 512 pixels on each side. For larger ones it gives `"slow"` and asks for a smaller picture. `size` and `colors` count only for a picture that is shrunk, so pixel art stays as it is whatever they say. `node --test tools/picture-reader.test.mjs`.
-- When shrinking a picture, the reader counts colors row by row, reusing one square's counters (128 KiB).
+- When shrinking a picture, the reader counts colors row by row, reusing one square's counters (128 KiB). A tight crop can still lose a plain background when the same color covers at least two corners and much of the edge. With two different solid bands it keeps both. See `tools/picture-small.test.mjs`.
 - What isn't done better: empty squared paper, or a table with nothing in it, is taken for a sprite of one color. A figure in nearly the color of its background that is cropped tightly can lose squares at its edge; with the background kept they are back. WebKit reads only the first picture of a GIF, so one whose first picture is smaller than its screen is refused there as damaged.
 
 ## A drawing
@@ -498,29 +498,6 @@ In the menu: [`ui/skins-menu.js`](../ui/skins-menu.js), which the host brings (`
 
 Known limits: two windows that begin to change the same skin have a draft each, and the one that is used second becomes a skin of its own. When the app can't save a choice in one window at the moment another one chooses, that one is put back too. When a skin has more than 64 colors, its draft stays as it last was. What another window colors on a skin in the very moment it's deleted for good goes with it; that is under "Recently deleted".
 
-## Somebody's own hats
-
-[`own-hats.js`](own-hats.js) is what a menu asks when somebody makes a hat. It's the same as for skins ([`kept-things.js`](kept-things.js), [`choices.js`](choices.js)), with one difference: a hat isn't one companion's. There is one list, so wherever a skin is named by its companion and its id, a hat is named by `EVERYONE` and its id. Who can wear it is something of the hat itself, `for`: `EVERYONE` or a companion's id. When only that changes, the hat has changed.
-
-```js
-const hats = createHats({ runtime, made, drafts, host });
-const { id, editor: its } = await hats.open('bit');               // a new one, drawn over Bit's head; { hat } goes on with one
-const editor = createHatEditor(root, { ...its, check,
-  onChange: (hat, name, why) => hats.keep(EVERYONE, id, hat, name, why),
-  onDone: ({ hat, name }) => hats.use(EVERYONE, id, { hat, name }, 'bit'),
-  onBack: () => editor.back() || leave() });                      // as for a companion's: from the grid to the hats to begin with, if it began there
-```
-
-- `use` keeps the draft, saves the hat, and puts it on, but only a new one and only on the companion that is named: a change to a hat that is there leaves everybody's choice as it is. Then it takes the draft away. When the hat is saved and only putting it on didn't work, the draft stays, and the next `use` puts it on.
-- `copy(EVERYONE, key, name)`: another one like it, which nobody wears yet. Of one of theirs by its id, `for` whom that one is; of one of ours by its key, drawn as it's worn (`rowsOfHat` in [`engine/outfits.js`](../engine/outfits.js)), for everybody.
-- `list(id)`: the hats that companion can wear, the drafts, and the one it has chosen that isn't here (`missing`). `list(EVERYONE)`: all of them. `wearers()`: who has chosen which hat, a Map from its id to the companions, also those that aren't loaded. It asks for everybody's settings, so ask once for a whole list.
-- A deleted hat stays chosen: it's off every head at once, and on them again when it's back, also after a restart.
-- A draft keeps besides the hat over whose head it's drawn (`over`), what it was begun with (`start`), and whether both halves are colored at once (`mirror`). When the companion in `over` is gone, it opens over Clawd's head.
-
-In the menu: [`ui/hats-menu.js`](../ui/hats-menu.js), which the host brings (`drawing.hats`). The editor is [`editor/hat-editor.js`](editor/hat-editor.js).
-
-Known limits: two windows that keep a new hat in the very same moment can make the hundred and first. A hat that another window deletes while it's open here is a new one when it's saved, and is put on like any other new one. An app from before there were hats reads the first 200 files only, so somebody who goes back to one with more than that doesn't see all of theirs until they have the newer one again. When there is no room under "Recently deleted", a hat isn't deleted, and there is no "delete for good" for it.
-
 ## Somebody's own animations for a companion
 
 [`own-animations.js`](own-animations.js) is the same for animations: what a menu asks when somebody makes a hop for Bit. The editor is `editor/play-editor.js`, the runtime gets the animations through `runtime/made.js` by itself. Any of ours can have some; Clawd, a block, gets them on the drawing there is of him (`engine/block.js`). A companion somebody made has its animations in its drawing.
@@ -565,7 +542,6 @@ node --test --test-concurrency=2 tools/file-name.test.mjs tools/made-files.test.
 node --test tools/draft-file.test.mjs tools/drafts.test.mjs    # drawings somebody still works on; DRAFT_RUNS=3000 plays so many by chance (long)
 node --test --test-concurrency=2 tools/own-skins.test.mjs tools/own-skins-live.test.mjs tools/own-skins-chance.test.mjs    # somebody's own skins; SKIN_RUNS=500 plays so many by chance
 node --test --test-concurrency=2 tools/choices.test.mjs tools/own-animations.test.mjs tools/own-animations-live.test.mjs tools/own-animations-chance.test.mjs    # somebody's own animations, and what is chosen; PLAY_RUNS=500 plays so many by chance
-node --test --test-concurrency=2 tools/hat-file.test.mjs tools/hats-worn.test.mjs tools/hats-live.test.mjs tools/own-hats.test.mjs tools/editor-hat.test.mjs tools/hats-menu.test.mjs    # somebody's own hats: the file, on the heads, kept and chosen, the editor and the menu
 node --test tools/own-skins-taken.test.mjs    # what comes back of their unfinished changes, and for which Undo
 node --test --test-concurrency=1 tools/visits.test.mjs tools/skins-menu.test.mjs tools/skins-way-outside.test.mjs   # the way to one's own skins on a companion's page: in and out, every answer, back again; WAY_RUNS=200 plays so many by chance
 node --test tools/drafts-taken.test.mjs    # what comes back of those that were taken away, and for which Undo; TAKEN_RUNS=2000 plays so many by chance
