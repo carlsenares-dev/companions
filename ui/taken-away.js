@@ -12,7 +12,6 @@ import { askForGood } from './for-good.js';
 //   find(one) gives it as it is now, kept or only begun, or null; isKept(one) whether it is kept; hasPage(id) whether that companion can have some,
 //   wayTo(one) and afterIt(one): the keys of where it is, and of what is there when it has gone,
 //   forget(one): what was said of it is over; fail(one, text): that it didn't work, in its place or above the menu,
-//   tellRefusal: show the reason above the menu even when the Undo button is on this page,
 //   notBack(one): says that its unfinished changes didn't come back,
 //   asks(one, answer) takes over what a deletion was refused for, if it does (true), or nothing; asksAgain(one, why) the same when what it asked
 //   about has changed since; isBack(one, answer): it's here again, or nothing. True: there was something to say about it }.
@@ -63,7 +62,7 @@ export function createTakenAway(ctx) {
       const { code, text } = answer.refused;
       if (code === 'gone') { gone.delete(key); tell(`${one.name}: ${text}`); ctx.focus(...ctx.afterIt(one)); return 'lost'; }
       leaves(one, from, text, back, isAway);
-      if (ctx.tellRefusal || !ctx.sees(one.for)) tell(`${one.name}: ${text}`);
+      if (!ctx.sees(one.for)) tell(`${one.name}: ${text}`);
       ctx.focus(called(one, 'undo'));
       return false;
     }

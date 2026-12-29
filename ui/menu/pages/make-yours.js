@@ -1,8 +1,7 @@
-// What somebody made, and what of it was deleted lately: each a page of its own in Make your own (make.js). Companions, skins, animations, hats and colors stand in one
-// list, what isn't finished first. Five modules know of them, and give the same kind of rows (`theirs` in ../../skins-menu.js says which): ../../made.js with
-// ../../drawing.js, ../../skins-menu.js, ../own-moves.js, ../../hats-menu.js and ../../colors-menu.js, where `home` says besides on whose page it can be seen (null: on none).
+// What somebody made, and what of it was deleted lately: each a page of its own in Make your own (make.js). Companions, skins and animations stand in one
+// list, what isn't finished first. Three modules know of them, and give the same kind of rows (`theirs` in ../../skins-menu.js says which): ../../made.js with
+// ../../drawing.js, ../../skins-menu.js and ../own-moves.js.
 import { lookFor } from '../../../engine/skins.js';
-import { wordsFor } from '../../made-words.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed, nameField } from '../naming.js';
 import { page } from '../page.js';
@@ -10,13 +9,14 @@ import { btn, hinted, icon, more, saveItem } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h, kept } from '../tree.js';
 
+export const CALLED = { companion: 'make.companion', skin: 'skin', animation: 'make.animation' };
 const BARE = { head: 'none', body: 'none' };
 const keyOf = ({ kind, id, for: whose }) => (kind === 'companion' ? `${kind} ${id}` : `${kind} ${whose} ${id}`);
 
 // { rows, lines }: lines, what there is to say over them. Each row keeps its place for as long as the page is open, whatever becomes of it: the next click may be
 // meant for its neighbor.
-export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves, ownHats, ownColors } }) {
-  const all = [mine.theirs(maker), ...ownSkins?.theirs() ?? [], ...ownMoves?.theirs() ?? [], ...ownHats?.theirs() ?? [], ...ownColors?.theirs() ?? []], rows = all.flatMap(one => one.rows), order = place.still('order', () => new Map());
+export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves } }) {
+  const all = [mine.theirs(maker), ...ownSkins?.theirs() ?? [], ...ownMoves?.theirs() ?? []], rows = all.flatMap(one => one.rows), order = place.still('order', () => new Map());
   for (const isFirst of [true, false]) for (const row of rows) if (!order.has(keyOf(row)) && !!row.isUnfinished === isFirst) order.set(keyOf(row), order.size);
   return { rows: rows.sort((a, b) => order.get(keyOf(a)) - order.get(keyOf(b))), lines: all.flatMap(one => one.lines) };
 }
@@ -46,11 +46,11 @@ function away({ gone: { text, undo }, ...row }, seen) {
   return h('div', { class: 'tile gone', key }, h('span', { class: 'sign', key: 'sign' }, seen.get(key)?.() ?? null), h('span', { class: 'name', key: 'name' }, text), undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
 }
 function thing(row, seen, ctx) {
-  const { place, does } = ctx, { kind, id, for: whose, home = whose, name, isNew, isUnfinished, focus, locked, says = null, does: can } = row, key = keyOf(row), what = t(wordsFor(kind).called), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
+  const { place, does } = ctx, { kind, id, for: whose, name, isNew, isUnfinished, focus, locked, says = null, does: can } = row, key = keyOf(row), what = t(CALLED[kind]), words = isUnfinished ? t('make.unfinished', { what }) : what, field = `name:${key}`, dots = `more:${key}`;
   const picture = pictureOf(row, does.runtime.inspect);
   seen.set(key, picture);
   // (One that can't be colored, or not with this version of the app, leads to its page: a player skin to what can be changed of it.)
-  const toPage = home && !row.noPage ? () => does.into('one', { id: home, ...(kind === 'animation' ? { tab: 'moves' } : { looks: kind === 'hat' ? 'hat' : kind === 'companion' && !can.open ? 'made' : 'skin' }) }) : null, isOpen = !!can.open && !locked;
+  const toPage = whose && !row.noPage ? () => does.into('one', { id: whose, ...(kind === 'animation' ? { tab: 'moves' } : { looks: kind === 'companion' && !can.open ? 'made' : 'skin' }) }) : null, isOpen = !!can.open && !locked;
   return hinted({ class: 'tile whole', key },
     h('button', { type: 'button', key: 'pick', class: 'tile-pick', 'data-focus': focus, 'aria-label': `${name}, ${words}`, title: locked, 'aria-disabled': isOpen || toPage ? null : 'true', onclick: () => { if (isOpen) can.open(focus); else toPage?.(); } }, h('span', { class: 'sign' }, picture())),
     can.rename && isNamed(place, key) ? nameField(ctx, { id: key, focus: field, back: focus, name, label: t('moves.own.renameOne', { name }), rename: can.rename })
@@ -59,7 +59,6 @@ function thing(row, seen, ctx) {
       ...(can.open ? [[t(isUnfinished ? 'made.continue' : 'editor.own.change'), () => can.open(dots), locked]] : []),
       ...(toPage ? [[t('made.openPage'), toPage]] : []),
       ...(can.rename ? [[t('moves.own.rename'), () => beginName(ctx, key, field)]] : []),
-      ...(can.copy ? [[t('editor.copy'), can.copy]] : []),
       ...(can.save ? [saveItem(does, row)] : []),
       ...((can.discard || can.remove) && (can.open || toPage || can.save) ? [null] : []),
       ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),

@@ -150,9 +150,9 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const scrollers = [];
       for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (scrolls(style(at).overflowY)) scrollers.push(at);
       thing.scrollers = scrollers;
-      // The "…" of a text that is a hair too wide, and the words in an empty field, which are no text of the page.
+      // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
       if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
-      if (node.placeholder && node.matches(':placeholder-shown')) {
+      if (node.placeholder) {
         const paint = document.createElement('canvas').getContext('2d'), s = style(node);
         paint.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
         const over = paint.measureText(node.placeholder).width - node.clientWidth + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
