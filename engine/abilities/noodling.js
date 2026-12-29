@@ -229,5 +229,6 @@ export async function thinking(g, { words = [...WORDS].sort(() => Math.random() 
 
 export default {
   label: 'Thinks hard',
+  size: 'medium',
   idle: g => thinking(g),
 };

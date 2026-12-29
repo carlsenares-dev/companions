@@ -67,6 +67,7 @@ export default {
       vy: -(6 + i % 5 * 4) * me.s, g: 28 * me.s, life: 360, color: SAND[i % SAND.length], shrink: true, fade: 1 });
   },
   label: 'Desert wind',
+  size: 'big',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

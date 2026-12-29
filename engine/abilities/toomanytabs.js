@@ -49,6 +49,7 @@ function tabRow(me) {
 
 export default {
   label: 'Too many tabs',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

@@ -23,6 +23,7 @@ const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Mat
 
 export default {
   label: 'Spins ball',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

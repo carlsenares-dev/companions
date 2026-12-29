@@ -18,6 +18,7 @@ const RING = [[1, 0], [2, 0], [0, 1], [3, 1], [0, 2], [3, 2], [1, 3], [2, 3]], D
 
 export default {
   label: 'Punch jump',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

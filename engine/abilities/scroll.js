@@ -37,6 +37,7 @@ function scrollProp(me, page) {
 
 export default {
   label: 'Reads scroll',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;

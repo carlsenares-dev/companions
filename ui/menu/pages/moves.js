@@ -10,7 +10,7 @@ import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
 import { stillsOf } from '../stills.js';
 import { h, kept } from '../tree.js';
 import { movesOf, pressed } from './moves-list.js';
-import { goesOn, isNamed, linesOver, menuOf, nameField, newOne, showMore, undoOf, withOwn } from './moves-own.js';
+import { goesOn, isNamed, linesOver, menuOf, nameField, newOne, undoOf, withOwn } from './moves-own.js';
 
 export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
@@ -63,7 +63,7 @@ function whyNot({ reason, inPicture }) {
   if (inPicture && ['room', 'nothing'].includes(reason)) return [t('moves.onScreen'), t('moves.noPreview')];
   return [t(!inPicture && ['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed')];
 }
-const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.focus ?? (row.key ? `show:${row.id}:${row.key}` : row.id), 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, row.spokenWhen ?? row.own?.when ?? row.when, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
+const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.focus ?? (row.key ? `show:${row.id}:${row.key}` : row.id), 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, row.own?.when, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
 const moment = row => row.when ? h('small', { class: 'when', key: 'when' }, row.when) : null;
 const named = row => (row.special ? [icon('special'), row.label] : row.label);
 // (own, one, toggle: moves-own.js)
@@ -71,70 +71,53 @@ const hasMark = row => !row.own?.isNew && (row.isSwitch || row.toggle);
 function checkOf({ place, does, me }, row, tabindex) {
   if (row.own?.isNew) return goesOn(row);
   if (!hasMark(row)) return null;
-  const label = row.spokenWhen ? `${row.label}, ${row.spokenWhen}` : row.label;
-  const mark = check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one && row.radio !== 'pointer', tabindex, label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
-  if (row.radio) mark.props['data-choice'] = row.radio;
-  return mark;
+  return check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one, tabindex, label: row.label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
 }
-// One stop for each moment, even when walking and hopping share a group.
+// One stop among the round marks, on the first if the chosen move is missing.
 function choices(group, kind, draw, does) {
-  const stops = new Map(), slot = row => group.drawn ? row.as : group.key;
-  for (const row of group.rows) if (row.one && hasMark(row) && (row.on || row.picked || !stops.has(slot(row)))) stops.set(slot(row), row);
-  const props = stops.size ? { role: stops.size === 1 && !stops.has('pointer') ? 'radiogroup' : 'group', 'aria-label': group.title, onkeydown: radioKeys } : {};
-  function item(row) {
-    if (!row.one) return draw(row, null);
-    return draw(group.drawn ? { ...row, radio: slot(row) } : row, stops.get(slot(row)) === row ? '0' : '-1');
-  }
-  const more = showMore(group, kind), add = newOne(group, kind, does);
-  const buttons = more && add ? h('div', { class: 'new-pair', key: 'pair' }, more, add) : more ?? add;
-  const below = group.below?.length ? group.below.map(item) : null;
-  if (kind === 'row') return h('div', { class: 'inside', key: kind, ...props }, group.rows.map(item), buttons, below);
-  return [h('div', { class: 'movetiles', key: kind, ...props }, group.rows.map(item), buttons),
-    below && h('div', { class: 'movetiles plain below', key: 'below' }, below)];
+  const radios = group.rows.filter(row => row.one && hasMark(row)), stop = radios.find(row => row.on) ?? radios[0];
+  const props = stop ? { role: 'radiogroup', 'aria-label': group.title, onkeydown: radioKeys } : {};
+  return h('div', { class: kind === 'tile' ? 'movetiles' : 'inside', key: kind, ...props },
+    group.rows.map(row => draw(row, row.one ? (row === stop ? '0' : '-1') : null)), newOne(group, kind, does));
 }
 const cls = (...names) => names.filter(Boolean).join(' ');
 
 // ---------- as tiles ----------
 function asTiles(at, groups) {
   const { place, does } = at, stills = stillsOf(place.id, does.redraw);
-  const ready = groups.some(group => group.drawn) && does.around.ownMoves.pictures(at.me, groups.flatMap(group => group.rows.filter(row => row.ready)));
   const headed = row => h('p', { key: row.id, class: 'yours' }, row.heading);
   const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row));
   function film(row) {
-    if (row.ready) return kept('film', ready.get(row.id));
     if (row.own) {
       const canvas = row.still();
       return canvas ? kept('film', canvas) : null;
     }
-    if (!stills) return null;
     const at = stills.at(row.key);
     return at === null ? null : h('i', { class: 'film', key: 'film', style: { 'background-image': `url("${stills.src}")`, '--at': at } });
   }
   function tile(row, tabindex) {
     if (row.heading) return headed(row);
     if (row.gone) return goneTile(row);
-    const pictured = stills || (ready && (row.ready || row.own));
     const isTyped = isNamed(at, row), words = wordsOf(at, row), now = isNow(at, row), mark = icon(now ? 'stop' : 'play'), small = words ? h('small', {}, words) : null;
-    return hinted({ key: row.id, class: cls('movetile', ready && !pictured && 'plain', !row.on && !row.own?.isNew && 'off', now && 'now', row.special && 'special', row.own && 'own', isTyped && 'typed') },
-      isTyped && !pictured ? null : h('button', { ...player(at, row, words), class: 'play-tile' },
-        pictured ? h('span', { class: 'still', key: 'still' }, film(row), mark) : null,
-        isTyped ? null : h('span', { class: 'name', key: 'name' }, pictured ? null : mark, h('span', {}, named(row), pictured ? null : [moment(row), small])),
-        pictured && !isTyped ? [moment(row), small] : null),
+    return hinted({ key: row.id, class: cls('movetile', !row.on && !row.own?.isNew && 'off', now && 'now', row.special && 'special', row.own && 'own', isTyped && 'typed') },
+      isTyped && !stills ? null : h('button', { ...player(at, row, words), class: 'play-tile' },
+        stills ? h('span', { class: 'still', key: 'still' }, film(row), mark) : null,
+        isTyped ? null : h('span', { class: 'name', key: 'name' }, stills ? null : mark, h('span', {}, named(row), stills ? null : [moment(row), small])),
+        stills && !isTyped ? [moment(row), small] : null),
       isTyped ? nameField(at, row) : null, checkOf(at, row, tabindex), row.own ? menuOf(at, row) : null);
   }
   const tiles = group => choices(group, 'tile', tile, does);
-  return h('div', { key: 'tiles', class: cls('moves-tiles', !stills && !ready && 'plain') }, groups.map(group => (group.key === 'basics'
+  return h('div', { key: 'tiles', class: cls('moves-tiles', !stills && 'plain') }, groups.map(group => (group.key === 'basics'
     ? h('section', { key: group.key, class: 'moves-of all', 'data-part': group.title }, head(at, group, { kind: 'fold' }), place.isOpen(keyOf(group)) ? tiles(group) : null)
     : h('section', { key: group.key, class: cls('moves-of', group.lines?.length && 'says'), 'data-part': group.title }, h('h2', { key: 'title' }, group.title), linesOver(group.lines), tiles(group)))));
 }
 
 // ---------- as groups ----------
-const allRows = group => group.below?.length ? [...group.rows, ...group.below] : group.rows;
 const keyOf = ({ key }) => `moves:${key}`;
 // What opens and closes a group, and says what is on in it while it's closed (not the basics: that is nearly everything there is).
 // alone: the others are closed when it opens.
 function head({ place, does }, group, { kind, alone = [] }) {
-  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : allRows(group).filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
+  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : group.rows.filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
   const onclick = event => { const section = event.currentTarget.closest('section'); for (const other of alone) if (other !== group) place.fold(keyOf(other), false); does.fold(focus); does.reveal(section); };
   return { ...row, props: { ...row.props, onclick } };
 }
@@ -148,8 +131,8 @@ function asGroups(at, groups) {
       row.own ? h('span', { key: 'does', class: 'move-does' }, menuOf(at, row), checkOf(at, row, tabindex)) : checkOf(at, row, tabindex));
   }
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
-    const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = allRows(group).filter(move => hasMark(move) && !move.one), isOpen = place.isOpen(keyOf(group));
-    if (!group.hasReady && switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
+    const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = group.rows.filter(move => hasMark(move) && !move.one), isOpen = place.isOpen(keyOf(group));
+    if (switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
     return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? choices(group, 'row', inside, at.does) : null);
   }));
 }

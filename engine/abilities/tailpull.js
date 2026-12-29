@@ -10,6 +10,7 @@ import { tailHand, goes, goesHome, waves } from './tailhand.js';
 
 export default {
   label: 'Tail pull',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

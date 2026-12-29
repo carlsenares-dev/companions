@@ -70,7 +70,7 @@ const OPEN = {
 const DO = {
   undo: work => work.undo(), redo: work => work.redo(), look: work => work.look('side'), tool: work => work.tool('eraser'), mirror: work => work.mirror(), tip: work => work.tip(3), locked: work => work.locked(),
   press: work => work.press([7, 7]), pick: work => work.pick([2, 4]), choose: work => work.choose(RED), chooser: work => work.chooser(RED), flip: work => work.flip('across'), unselect: work => work.unselect(), paste: work => work.paste(),
-  shift: work => work.shift([1, 0]), more: work => work.more(), less: work => work.less(), edge: work => work.edge('top', -1), kind: work => work.kind('floats'), firm: work => work.firm(true), faces: work => work.faces(true), side: work => work.side('front'),
+  shift: work => work.shift([1, 0]), edge: work => work.edge('top', -1), kind: work => work.kind('floats'), firm: work => work.firm(true), faces: work => work.faces(true), side: work => work.side('front'),
   yes: work => work.yes(), no: work => work.no(),
   known: work => work.known('eyes'), aim: work => work.aim('frame', 'eyes'), tap: work => work.tap([1, 0]), hold: work => work.hold(null), ready: work => { work.known('eyes'); work.ready('dot'); }, tint: work => work.tint(),
   none: work => work.none('eyes'), find: work => work.find(), away: work => work.away(), hat: work => work.hat(false),
@@ -243,8 +243,7 @@ test('taking back also calls off a finger that has opened nothing yet', () => {
 
 test('a press that may not color anything opens nothing, and what is opened with the keys meanwhile goes on', () => {
   const { work, steps } = somebody();
-  work.anew(drawing(['.B......', '........', '........', '........'], { colors: { B: BLUE } }), 'Bo');
-  work.look('side');                                         // The front has too little for a suggestion.
+  work.look('side'); work.side('front'); work.yes();           // (made from the front: nobody can color it)
   steps.length = 0;
   assert.equal(work.down(at(3, 3)), null);
   assert.deepEqual([work.isOpen(), work.state().message], [false, { at: 'locked' }]);

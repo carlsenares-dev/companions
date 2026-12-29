@@ -121,6 +121,7 @@ export async function ninthBit(gY, gB) {
 
 export default {
   label: 'Bit on top',
+  size: [null, 'big'],
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

@@ -920,13 +920,8 @@ impl<F: File> Store<F> {
     /// one that wasn't loaded because there was no room for it has 0. Ok once that is done and `tell` has been called;
     /// refused, it is still there.
     pub fn delete(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
-        let _order = self.hold();
-        self.delete_held(id, on, used, tell)
-    }
-
-    /// The caller already holds this store, then the drafts, in that order.
-    pub(crate) fn delete_held(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
         let id = Id::of(id)?;
+        let _order = self.hold();
         let there = match self.look_again(&id) {
             Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, other, tell)),
             there => there,

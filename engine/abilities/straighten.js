@@ -214,6 +214,7 @@ async function tidied(g) {
 
 export default {
   label: 'Lines up friends',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

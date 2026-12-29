@@ -89,7 +89,7 @@ const STEP = {
 // Those of them that can be the end of a color. (They come more often.)
 const ENDS = ['paint', 'fill', 'lay', 'move', 'shift', 'resize', 'setPart', 'setSide', 'setFacing', 'mergeColors', 'keepPlay', 'removePlay', 'withPartColors'], LUCK = [...Object.keys(STEP), ...ENDS, ...ENDS];
 // And what gives something else, or hands on what it got.
-const OTHERS = ['emptySource', 'cleanSource', 'partIn', 'viewOf', 'lettersUsed', 'hasRoomFor', 'partColors', 'thingsIn', 'withLegs', 'withMoreLegs', 'missingIn', 'waitingIn', 'counted', 'uncounted', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory', 'lettersByName', 'lettersPlayed', 'shownColors', 'inPlayLetters', 'freeLetter'];
+const OTHERS = ['emptySource', 'cleanSource', 'partIn', 'viewOf', 'lettersUsed', 'hasRoomFor', 'partColors', 'thingsIn', 'withLegs', 'withMoreLegs', 'missingIn', 'waitingIn', 'counted', 'uncounted', 'pickedOf', 'followsNow', 'playToOpen', 'createHistory'];
 
 test('every function of a drawing is asked here', () => {
   assert.deepEqual([...Object.keys(STEP), ...OTHERS].sort(), Object.keys(source).filter(name => typeof source[name] === 'function').sort());

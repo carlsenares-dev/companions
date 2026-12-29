@@ -17,6 +17,7 @@ const UP = 16, IN = 8;               // how high she hovers over the flower, and
 
 export default {
   label: 'Flower dive',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

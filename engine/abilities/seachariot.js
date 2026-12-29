@@ -109,6 +109,7 @@ async function ride(g, c, road, curve, ms, { ease = easeInOut, rider = null, fn 
 
 export default {
   label: 'Sea chariot',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

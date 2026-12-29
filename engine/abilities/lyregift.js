@@ -63,6 +63,7 @@ export async function lyreForCattle(gA, gH) {
 
 export default {
   label: 'Gets lyre',
+  size: [null, 'medium'],
   // Who he does this with (Show me brings Hermes on screen when he isn't: runtime/showme.js).
   partners: ['hermes'],
   async idle(g) {

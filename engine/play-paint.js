@@ -5,7 +5,7 @@
 //                                 would look different, else a new one with a grid in its "ink" for each picture that needs one
 //
 //   ready    view → the pictures of the ready animations somebody can begin with, of the companion as it is today, one after the
-//            other: { by, squares, colors, others } (readyPictures in beginnings.js, which this doesn't import: whoever asks hands
+//            other: { down, squares, colors, others } (readyPictures in beginnings.js, which this doesn't import: whoever asks hands
 //            it in). They are asked for once for each design, and only as far as needed. Without it all is guessed (below)
 //   design   one that layPlays gave (lay-plays.js), with its skins in it, each fitted to the companion without its pictures
 //            (fitSkin in own-skin.js). Only its body has to be the very one from there: that is how its pictures are known.
@@ -189,10 +189,10 @@ const NEARLY = 0.85;
 function asReady(empty, size, { eyes: open }, { rest, eyes, drawn, under, hasEngine, ready, numbers }) {
   const { colors, at } = empty(), engine = hasEngine ? eyes.filter(n => rest[n].role) : [];
   // The squares of the engine's eyes in a ready picture. (Where the engine draws them itself the picture has what is under them.)
-  const eyesIn = ([dc, dr]) => { const all = new Set(engine.map(n => at(rest[n].c + dc, rest[n].r + dr))); return n => all.has(n); };
+  const eyesIn = down => { const all = new Set(engine.map(n => at(rest[n].c, rest[n].r + down))); return n => all.has(n); };
   let best = null, least = Infinity;
   for (let i = 0, one; least > 0 && (one = ready(i)); i++) {
-    const { by: step, squares, colors: its } = one, most = squares.size * (1 - NEARLY), isEye = eyesIn(step), isDrawn = String(open) === String(step);
+    const { down, squares, colors: its } = one, most = squares.size * (1 - NEARLY), isEye = eyesIn(down), isDrawn = String(open) === String([0, down]);
     // gone: those of its squares that aren't there or have another color. both: the squares that both have.
     let gone = 0, both = 0;
     for (const { c, r, ch } of squares.values()) {
@@ -203,14 +203,14 @@ function asReady(empty, size, { eyes: open }, { rest, eyes, drawn, under, hasEng
     if (gone <= most && gone + size - both < least) { best = one; least = gone + size - both; }
   }
   if (!best) return null;
-  const { by: step, colors: its } = best, isEye = eyesIn(step);
+  const { down, colors: its } = best, isEye = eyesIn(down);
   const numberOf = q => { if (!numbers.has(q.tag)) numbers.set(q.tag, new Map()); const known = numbers.get(q.tag); if (!known.has(q.place)) known.set(q.place, rest.push(q) - 1); return known.get(q.place); };
   return [best.squares, ...best.others()].map(squares => {
     const picture = empty(), put = putIn(picture, rest), whole = [];
     for (const q of squares.values()) { const n = at(q.c, q.r), number = numberOf(q); whole.push(number); if (n >= 0 && colors[n] === its[q.ch] && !isEye(n)) picture.from[n] = number; }
     // (Its eyes are where they were found, if somebody moved them.)
-    put(open ? drawn : eyes, by(open ?? step));
-    put(under, by(step));
+    put(open ? drawn : eyes, by(open ?? [0, down]));
+    put(under, by([0, down]));
     return { from: picture.from, whole };
   });
 }

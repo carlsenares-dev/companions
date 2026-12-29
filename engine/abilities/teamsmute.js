@@ -9,6 +9,7 @@ import { mark, MIC, MUTED, above } from './teamsui.js';
 
 export default {
   label: 'Mute button',
+  size: 'small',
   range: 'far',
   async idle(g) {
     const me = g.me;

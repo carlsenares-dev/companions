@@ -80,13 +80,11 @@ function arrowStep(row, key) {
 // Only the choices take part, even where each has other buttons beside it.
 export function radioKeys(event) {
   const group = event.currentTarget;
-  const selector = event.target.dataset?.choice ? '[data-choice]' : '[role="radio"]';
-  if (!event.target.matches(selector) || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!event.target.matches('[role="radio"]') || event.metaKey || event.ctrlKey || event.altKey) return;
   const step = arrowStep(group, event.key);
   if (!step) return;
   event.preventDefault();
-  const buttons = [...group.querySelectorAll(selector)].filter(button => button.dataset?.choice === event.target.dataset?.choice), at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
-  if (next === event.target) return;
+  const buttons = [...group.querySelectorAll('[role="radio"]')], at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
   next.focus();
   next.click();
 }

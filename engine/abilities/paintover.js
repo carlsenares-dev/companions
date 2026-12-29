@@ -10,7 +10,7 @@
 // moves; while it's in its hand, its drawing's own brush is hidden (its "nobrush" look).
 
 import { clockNow, later } from '../clock.js';
-import { env, wait, animate, rand, clamp, hash, lerp, weighted, isCurrent, stoppable } from '../core.js';
+import { may, env, wait, animate, rand, clamp, hash, lerp, weighted, isCurrent, stoppable } from '../core.js';
 import { recipient, standingBy } from './recipient.js';
 import { sameSurface } from './company.js';
 import { cast } from '../companion.js';
@@ -210,12 +210,14 @@ async function shrug(g) {
 
 export default {
   label: 'Paints friends',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, now = clockNow();
     if (me.idle && now < (me.paintAgain || 0)) return;    // it painted not long ago (asked to, a Show me, it paints again)
     me.paintAgain = now + rand(...AGAIN);
     // Over to a friend, or, with nobody around, a new coat for itself.
-    const friend = friendToPaint(me);
+    const candidate = friendToPaint(me);
+    const friend = candidate && may(g, 'medium', [candidate.o]) && candidate;
     let o = me, toward = -1;
     const ready = () => !friend || (friend.here() && sameSurface(me, o) && standingBy(me, o) && o.anchor.rest !== 'lean'
       && Math.abs(o.x - me.x) <= ((o.shape.bw + me.shape.bw) / 2 + 8) * me.s && Math.abs(o.y - me.y) <= 4 * me.s);

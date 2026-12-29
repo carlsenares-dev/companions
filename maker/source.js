@@ -58,7 +58,6 @@ import { LIMBS, cleanOwnSkin, cleanPlay, isPaint, solidsOf } from '../engine/own
 import { isSwitched } from '../engine/play-moments.js';
 import { isPicture } from '../engine/plays-here.js';
 import { alone } from './arms.js';
-import { rowsIn } from './edges.js';
 
 export { cleanSource, FREE_BY, KINDS, LARGEST, MOST, PAINT_LETTERS, partIn, PARTS, SMALLEST };
 
@@ -120,7 +119,7 @@ function lettersOf(play) {
   return pictured.get(play);
 }
 // Every letter these animations need: those, and what they go along with.
-export function lettersPlayed(plays = [], follows = {}) {
+function lettersPlayed(plays = [], follows = {}) {
   const used = new Set(plays.flatMap(play => [...lettersOf(play)]));
   for (const ch of [...used]) if (Object.hasOwn(follows, ch) && isPaint(follows[ch])) used.add(follows[ch]);
   return used;
@@ -133,7 +132,7 @@ function playedOnly(source, drawn = lettersUsed(source)) {
 // The first letter no color has yet, else one whose color goes in this very step: none of those in `taken` (a test). undefined when all are.
 // Those that a skin of this drawing says something about come last: what had one of them can still be put back, and has it again then.
 const inSkins = ({ skins = [] }) => new Set(skins.flatMap(skin => [...lettersSaid(skin)]));
-export function freeLetter(source, taken) {
+function freeLetter(source, taken) {
   const all = [...PAINT_LETTERS].filter(ch => !taken(ch)), later = inSkins(source), first = all.filter(ch => !later.has(ch)), letters = first.length ? first : all;
   return letters.find(ch => !Object.hasOwn(source.colors, ch)) ?? letters[0];
 }
@@ -145,8 +144,6 @@ function withColors(source, colors, names) {
 // This source with a letter for a color. Whatever had it before, it's another thing from here on, so it gets a name of its own ("names" in
 // engine/made-source.js), unless it's put back (name: the one it had). Nothing else in here gives a letter to a color.
 const withLetter = (source, letter, color, name = newColorName()) => withColors(source, { ...source.colors, [letter]: color.toLowerCase() }, { ...source.names, [letter]: name });
-// For old colors without names, the letter itself is the only name the drawing has.
-export const lettersByName = source => new Map(Object.keys(source.colors).map(ch => [source.names?.[ch] ?? ch, ch]));
 // A drawing that begins: each of its colors has a name nothing had before, also when it had one. What two begin from can be the same (a page
 // has its copy ready, a shape is there for everybody), and when Undo leads back to the first question, another one can take its place, with
 // the same letters for other things. Only for one that begins, never for one that goes on: its skins have noted the names it has.
@@ -284,13 +281,13 @@ function mouthMoved(view, place) {
 // mark with nothing left goes. The line its hat sits on goes on beside it instead, as long as anything is painted there
 // (art: its squares then). What was added isn't one of the squares: arms and hanging parts can lie under the last
 // row and stay there.
-function movedMarks(view, dx, dy, w, h, art, paper = false) {
+function movedMarks(view, dx, dy, w, h, art) {
   const box = b => boxOf([b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy], w, h), marks = {}, before = view.art[0].length;
-  for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h, before, paper);
-  const head = view.head && (paper || art.some(row => /[^.]/.test(row))) && { cols: view.head.cols.map(c => clamp(c + dx, 0, w - 1)), top: clamp(view.head.top + dy, 0, h - 1) };
+  for (const part of PARTS) marks[part] = movedPart(part, view[part], box, dx, dy, w, h, before);
+  const head = view.head && art.some(row => /[^.]/.test(row)) && { cols: view.head.cols.map(c => clamp(c + dx, 0, w - 1)), top: clamp(view.head.top + dy, 0, h - 1) };
   return { ...marks, mouth: mouthMoved(view, box), head: head || undefined };
 }
-function movedPart(part, value, box, dx, dy, w, h, before, paper) {
+function movedPart(part, value, box, dx, dy, w, h, before) {
   if (value.how === 'none') return value;
   if (value.how !== 'added') {
     const all = value.boxes.map(box), kept = all.map((b, i) => (b ? i : -1)).filter(i => i >= 0);
@@ -300,24 +297,22 @@ function movedPart(part, value, box, dx, dy, w, h, before, paper) {
   }
   if (part === 'eyes') {
     const inside = ([c, r]) => c >= 0 && c < w && r >= 0 && r < h;
-    const at = value.at.map(([c, r]) => [c + dx, r + dy]).filter(at => paper || inside(at));
+    const at = value.at.map(([c, r]) => [c + dx, r + dy]).filter(inside);
     return at.length ? { ...value, at } : NONE;
   }
   if (part === 'legs') {
     // (One beside the drawing already isn't cut.)
-    const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => (paper || (c >= 0 && c < w) || value.cols[i] < 0 || value.cols[i] >= before ? i : -1)).filter(i => i >= 0);
+    const cols = value.cols.map(c => c + dx), kept = cols.map((c, i) => ((c >= 0 && c < w) || value.cols[i] < 0 || value.cols[i] >= before ? i : -1)).filter(i => i >= 0);
     return kept.length === cols.length ? { ...value, cols } : kept.length ? withLegs({ ...value, cols }, kept) : NONE;
   }
   if (part === 'arms') {
     // (Each by itself: one that goes over the top edge is gone, and the other one stays.)
     const { row, only, right } = value, goes = r => r >= 0 && r + dy < 0, [left, other] = [only !== 'right' && !goes(row), only === 'right' ? !goes(row) : !only && !goes(right?.row ?? row)];
     const next = { ...value, row: row + dy, ...(right?.row !== undefined && { right: { ...right, row: right.row + dy } }) };
-    return paper || left && other ? next : !left && !other ? NONE : only ? next : alone(next, left ? 'left' : 'right');
+    return left && other ? next : !left && !other ? NONE : only ? next : alone(next, left ? 'left' : 'right');
   }
   const parts = value.parts.flatMap(({ at: [c, r], art }) => {
-    const x = c + dx, y = r + dy;
-    if (paper) return [{ at: [x, y], art }];
-    const rows = art.slice(Math.max(0, -y)).map(row => row.slice(Math.max(0, -x), Math.max(0, w - x)));
+    const x = c + dx, y = r + dy, rows = art.slice(Math.max(0, -y)).map(row => row.slice(Math.max(0, -x), Math.max(0, w - x)));
     return rows.some(row => /[^.]/.test(row)) ? [{ at: [Math.max(0, x), Math.max(0, y)], art: rows }] : [];
   });
   return parts.length ? { ...value, parts } : NONE;
@@ -341,14 +336,16 @@ export function withMoreLegs(legs, more) {
   const { art, sideArt } = all[0], alike = art && all.every((one, i) => same(one.art, i >= all.length / 2 ? turned(art) : art)), asideAlike = all.every(one => same(one.sideArt, sideArt));
   return { ...legs, cols: all.map(one => one.c), ...(art && { art: alike ? art : all.map(one => one.art) }), ...(sideArt && { sideArt: asideAlike ? sideArt : all.map(one => one.sideArt) }) };
 }
-function placed(source, view, dx, dy, w, h, paper = false) {
+// Its squares, moved into a drawing of w by h.
+const movedArt = (art, dx, dy, w, h) => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => art[r - dy]?.[c - dx] ?? EMPTY).join(''));
+
+function placed(source, view, dx, dy, w, h) {
   const drawn = viewOf(source, view);
-  const art = rowsIn(drawn.art, [w, h], [dx, dy]), { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h, art, paper), { mouth: a, head: b, ...rest } = drawn;
+  const art = movedArt(drawn.art, dx, dy, w, h), { mouth, head, ...marks } = movedMarks(drawn, dx, dy, w, h, art), { mouth: a, head: b, ...rest } = drawn;
   // An added part that couldn't be kept where it goes to (a hanging one that ends further down than a drawing can)
   // holds all of it where it is.
   if (PARTS.some(part => marks[part].how === 'added' && !same(cleanPart(part, marks[part], art, source.colors), marks[part]))) return source;
-  const next = { ...source, [view]: { ...rest, art, ...marks, ...(mouth && { mouth }), ...(head && { head }) } };
-  return changed(source, paper ? next : tidy(next, source));
+  return changed(source, tidy({ ...source, [view]: { ...rest, art, ...marks, ...(mouth && { mouth }), ...(head && { head }) } }, source));
 }
 // The whole drawing by [dx, dy] squares; what goes over the edge is gone. Nothing happens when an added part doesn't
 // fit there.
@@ -357,12 +354,12 @@ export function shift(source, view, dx, dy) {
   return drawn && (dx || dy) ? placed(source, view, dx, dy, drawn.art[0].length, drawn.art.length) : source;
 }
 // More squares at its edges, or fewer (less than 0). Nothing happens when it would get too small or too large, or an
-// added part doesn't fit then. The room tool checks for cuts itself and keeps the marks and colors as given.
-export function resize(source, view, { left = 0, top = 0, right = 0, bottom = 0 }, { paper = false } = {}) {
+// added part doesn't fit then.
+export function resize(source, view, { left = 0, top = 0, right = 0, bottom = 0 }) {
   const drawn = viewOf(source, view);
   if (!drawn || !(left || top || right || bottom)) return source;
   const w = drawn.art[0].length + left + right, h = drawn.art.length + top + bottom;
-  return [w, h].every(n => n >= SMALLEST && n <= LARGEST) ? placed(source, view, left, top, w, h, paper) : source;
+  return [w, h].every(n => n >= SMALLEST && n <= LARGEST) ? placed(source, view, left, top, w, h) : source;
 }
 
 // ---------- a selection ----------
@@ -581,15 +578,6 @@ export function followsNow({ colors, follows = {}, front }, body) {
   return Object.fromEntries(Object.entries(follows).filter(([ch, to]) => isPaint(to) || !limbs[to] || isAdded(to) || sameColor(limbs[to], colors[ch])));
 }
 
-// The colors the pictures show, including an added limb that changed color since they were painted.
-export function shownColors(source, design) {
-  const { colors } = source, named = design && { ...design.body.palette, ...limbColors(design.body) };
-  const others = !design ? [] : Object.entries(followsNow(source, design.body)).filter(([ch, to]) => named[to] && named[to] !== colors[ch]).map(([ch, to]) => [ch, named[to]]);
-  return others.length ? { ...colors, ...Object.fromEntries(others) } : colors;
-}
-
-export const inPlayLetters = (play, to) => ({ ...play, pictures: play.pictures.map(one => ({ ...one, art: swapRows(one.art, to) })) });
-
 // What the editor of animations is opened with:  createPlayWork(playToOpen(source, design, id))  (editor/play-work.js).
 //   design    what the build step made of the source. It's opened on the one without animations, whichever this is
 //   id        of the one to go on with, none for a new one
@@ -613,7 +601,7 @@ export function playToOpen(source, whole, id = null) {
 // Of the colors only those in its pictures come in. Its letters stay, but where one is taken here it gets one of its own: where
 // it has another color (and the one here is the drawing's or another animation's), and where another animation has
 // it and "follows" says something else of it. What nothing needs any more of the one it replaces goes with that.
-export function keepPlay(source, answer, { pick, exact = false } = {}) {
+export function keepPlay(source, answer, { pick } = {}) {
   const { plays = [], skins = [], follows: shared = {}, colors: here } = source, no = problem => ({ source, picked: false, problem });
   const given = solidsOf(answer?.colors, isPaint), { play = null, left } = cleanPlay(answer?.play, given) ?? {}, says = isObject(answer?.follows) ? answer.follows : {};
   if (!play || left || skins.some(({ id }) => id === play.id)) return no('wrong');
@@ -626,7 +614,7 @@ export function keepPlay(source, answer, { pick, exact = false } = {}) {
   // (What it follows is a letter of the source, or a limb. The build step's own letters mean something else with the next stroke.)
   // (An arm or a leg that has another color at the moment isn't told to the editor: followsNow. What wasn't changed there still
   // goes along with it.)
-  const rests = ch => (!exact && was && LIMBS.includes(shared[ch]) && lettersOf(was).has(ch) && sameColor(here[ch], given[ch]) ? shared[ch] : undefined);
+  const rests = ch => (was && LIMBS.includes(shared[ch]) && lettersOf(was).has(ch) && sameColor(here[ch], given[ch]) ? shared[ch] : undefined);
   const followed = ch => (typeof says[ch] === 'string' && (Object.hasOwn(here, says[ch]) || LIMBS.includes(says[ch])) ? says[ch] : rests(ch));
   const isFree = ch => !Object.hasOwn(here, ch) || !isSettled(ch) || (sameColor(here[ch], given[ch]) && (!theirs.has(ch) || shared[ch] === followed(ch)));
   const taken = new Set([...mine].filter(isFree)), itsOwn = [...mine].filter(ch => !taken.has(ch)), goals = new Set([...mine].map(followed));
@@ -641,7 +629,7 @@ export function keepPlay(source, answer, { pick, exact = false } = {}) {
     if (!Object.hasOwn(here, letter) || !sameColor(here[letter], color)) colored = withLetter(colored, letter, color);
     if (goal) follows[letter] = goal; else delete follows[letter];
   }
-  const lettered = itsOwn.length ? inPlayLetters(play, to) : play;
+  const lettered = itsOwn.length ? { ...play, pictures: play.pictures.map(one => ({ ...one, art: one.art.map(row => [...row].map(ch => to[ch] ?? ch).join('')) })) } : play;
   const kept = was && same(was, lettered) ? was : lettered, next = settled(colored, was ? plays.map(one => (one === was ? kept : one)) : [...plays, kept], follows);
 
   const wanted = pick ?? (!was || was.as !== as || isPicked(source.picks, was)), moved = was && was.as !== as;

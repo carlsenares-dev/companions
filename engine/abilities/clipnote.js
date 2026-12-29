@@ -85,6 +85,7 @@ export async function clipped(gN, gC) {
 
 export default {
   label: 'Clippy helps',
+  size: [null, 'medium'],
   // Who it does this with (Show me brings Clippy on screen when he isn't: runtime/showme.js).
   partners: ['clippy'],
   async idle(g) {

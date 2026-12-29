@@ -33,6 +33,7 @@ const CRUMBS = ['#D9A05B', '#B9813F', '#5A3418'];
 
 export default {
   label: 'Blocks trackers',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();

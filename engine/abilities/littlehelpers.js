@@ -261,6 +261,7 @@ function spotHere(F, spot) {
 
 export default {
   label: 'Little helpers',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

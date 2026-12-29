@@ -46,58 +46,6 @@ function open(source, { clipboard = { piece: null }, view = 'front' } = {}) {
   return me;
 }
 
-test('the first edit to a suggested side takes the same parts as coloring it by hand', () => {
-  const front = ready({ eyes: 'round', arms: 'block', legs: 'thin2' });
-  const piece = pieceOf(drawing(['R...', '....', '....', '....'], { colors: { R: RED } }), 'front', [0, 0, 0, 0]);
-  // Two independent edits can give a new color different names.
-  const drawingOf = ({ names, ...source }) => source;
-  const box = [2, 1, 7, 5], edits = {
-    fill({ work }) { work.tool('fill'); work.choose(RED); work.press([0, 0]); },
-    erase(me) {
-      const { work } = me, { art } = work.drawn() ?? work.suggestion(), r = art.findIndex(row => /[^.]/.test(row));
-      work.tool('eraser'); work.press([art[r].search(/[^.]/), r]);
-    },
-    shift({ work }) { work.tool('size'); work.shift([0, 1]); },
-    move(me) { me.moved(box, [1, 1]); },
-    flip(me) { me.flipped(box); },
-    paste(me) { me.pasted(); },
-    cut(me) { me.cut(box); },
-    delete(me) { me.select(box); me.work.empty(); },
-  };
-  for (const from of ['front', 'plain']) for (const [action, edit] of Object.entries(edits)) {
-    const source = setSide(front, { from }), options = { view: 'side', clipboard: { piece } }, what = `${from}, ${action}`;
-    const ours = open(source, options), explicit = open(source, { ...options, clipboard: { piece } });
-    explicit.work.side('drawn');
-    const before = explicit.source();
-    edit(explicit);
-    assert.notEqual(explicit.source(), before, what);
-    edit(ours);
-    assert.deepEqual(ours.steps.map(drawingOf), [drawingOf(explicit.source())], what);
-    const changed = ours.source();
-    ours.work.undo(); assert.equal(ours.source(), source, what);
-    ours.work.redo(); assert.equal(ours.source(), changed, what);
-  }
-});
-
-test('looking at or making no effective change to a suggestion leaves it out of history', () => {
-  const source = start(), me = open(source, { view: 'side' }), { work } = me, { art } = work.suggestion(), row = art.findIndex(line => /[^.]/.test(line)), col = art[row].search(/[^.]/);
-  work.tool('picker'); work.press([col, row]); work.tip(3); work.tip(1);
-  work.press([col, row]);                                      // Pencil in the picked color.
-  work.tool('fill'); work.press([col, row]);                   // Fill in the same color.
-  work.tool('eraser'); work.press([0, 0]);
-  me.select([0, 0, 1, 1]);
-  assert.deepEqual(work.selected(), [0, 0, 1, 1]);
-  work.nudge([1, 0]); work.end();
-  me.select([col, row, col, row]); work.copy(); work.paste(); work.end();
-  work.tool('pencil'); work.choose(RED); work.down(at(0, 0)); work.move([at(1, 0)]);
-  assert.ok(work.picture().held);
-  assert.equal(me.source(), source);
-  assert.equal(work.takeBack(), true);
-  assert.equal(work.picture().held, null);
-  assert.deepEqual(me.steps, []);
-  assert.equal(work.can().undo, false);
-});
-
 // ---------- ready parts, moved and flipped ----------
 const READY = Object.entries(M.READY).flatMap(([part, kinds]) => Object.keys(kinds).map(kind => [part, kind]));
 test('each kind of ready part goes along with the squares it belongs to, in front and from a side of its own', () => {

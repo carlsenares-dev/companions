@@ -64,6 +64,7 @@ async function rise(g, ms) {
 
 export default {
   label: 'Color bath',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

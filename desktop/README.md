@@ -1876,7 +1876,8 @@ Environment variables, all off by default:
   Where everyone is comes as `{"kind":"where"}`, for each overlay (`app/whereabouts.js`): each
   companion's feet and body in the page's pixels, how far the body reaches off the screen, what it
   stands on with that edge, and whether it is on its way, or thrown off a window (`thrown`). For one a person made, the line
-  includes a checksum of its drawing and colors and leaves out its name. At once on a change, five a second while
+  includes a checksum of its drawing and colors and leaves out its name. It also reports an applied hat, color or
+  building block from a file when there is one. At once on a change, five a second while
   one is on its way, one a second at rest. `{"kind":"panel","window":"win:2a"}` says which window the
   settings are, as the worlds name it. Quitting waits until the log is written.
   What becomes of the snowball comes as `{"kind":"ball"}` (`app/ball-log.js`): its state, its place and its size, and on
@@ -2024,6 +2025,12 @@ nothing more is saved after that if it was the first one. `saving.log` beside th
 done to it, with the time. Only on a computer that GitHub lends out one also goes into the Documents folder on macOS, for a
 moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
 screen for a check that could not be tested (only the first, when the system's window can't be looked at at all).
+
+The part `own` makes a hat and a color for Bit, drops a building block for a player skin, and makes a companion
+from a PNG in the picture editor. It reads the files and saved choices and checks what the overlay shows.
+After a restart the files and choices are still there, with no drafts from the editors that were used.
+A new hat is then left unfinished. On the third start its draft is still there and Continue opens its
+editor. Discard and Delete in settings empty the active files and drafts from the test's folder.
 
 The part `dock`, on macOS only, is about what the app is to macOS (A menu bar app, above). The system itself is asked, every 50 ms:
 

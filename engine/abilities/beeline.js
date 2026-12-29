@@ -5,6 +5,7 @@
 import { wait, animate, lerp, clamp, easeInOut, easeOut } from '../core.js';
 import { spotPoint, spotScale, setShape } from '../companion.js';
 import { turnTo } from './jump.js';
+import { calmly } from '../travel.js';
 import { trailProp, loop } from './buzztrail.js';
 
 const FAR = 34;                      // from how far on it's a beeline, her pixels
@@ -12,6 +13,7 @@ const LOOPS = [8, 4];                // half as high as the loop is that gets he
 
 export default {
   label: 'Bee flight',
+  size: 'big',
   // (For whoever has to know how much room she needs besides: engine/weather/builders.js.)
   loops: LOOPS,
   async travel(spot, g) {
@@ -24,7 +26,7 @@ export default {
     p.pace = 1.4;
     const trail = trailProp(me);
     try {
-      if (dist < FAR) {
+      if (dist < FAR || calmly(me, dist * s)) {
         const humps = Math.max(1, Math.round(dist / 11));
         me.rotAround = 'center';
         await animate(clamp(dist * 40, 350, 1300) * quick, g, t => {

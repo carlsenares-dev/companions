@@ -2,21 +2,19 @@
 // (playerdrink.js) or a charm at its neck (playercharm.js). One of the three at the most, drawn once for each of the two and for each
 // duel, and what can't be used in that one is left out. Now and then it has none. Not an ability itself.
 //
-// The duel (engine/fights.js) knows none of them. It only asks, at a few places, whoever has put an answer there:
-//   bows      a skin that puts on armor does that in the place of the bow, and the other one looks at it
-//   turn      a move of its own (a sip), or one for the other one (it looks for somebody that has gone out of its sight)
+// Each is { frame, bows, bowed, must, turn, asks, saves, undo, ghost }, all of them optional, or null when it has no use for it here:
+//   bows      a skin that puts on armor does that in the place of the bow, and the other one looks at it (bowed)
+//   must      a move that can't wait
+//   turn      a move of its own (a sip), and asks: one for the other one (it looks for somebody that has gone out of its sight)
 //   saves     whether somebody stays up at the blow that would beat it
+//   ghost     what the other one sees in the place of it, when it can't see it
 //   undo      what was only there for this duel goes: before the end of it and, for the drinks, before a big attack
-//
-//   sees      what one of them sees in the place of the other one, when it can't see that one
-//
-// Each part is what one of them can have ({ frame, bows, bowed, turn, asks, saves, undo, ghost }, all of them optional), or null when it has
-// no use for it here. frame(now) comes in every frame, once everything has been drawn; asks() is a move for the other one.
+// Together they are one part of the duel (playerplaces.js says when that asks for what).
 
 import { hash } from '../core.js';
-import { props } from '../stage.js';
 import { charm } from './playercharm.js';
 import { DRINKS, drink } from './playerdrink.js';
+import { joins } from './playerplaces.js';
 import { suit } from './playersuit.js';
 
 // Which one: armor and a drink one time of three each, the charm one of five, and else none. Of the drinks each as often as the others.
@@ -40,28 +38,22 @@ export function extras(D, me, f, seed) {
 }
 
 function answers(D) {
-  const parts = D.extras = new Map(), other = me => parts.get(D.fighters.find(o => o !== me));
-  const eye = { kind: 'extras', owner: null, drawFront(now) {
-    if (D.live()) for (const part of parts.values()) part.frame?.(now); else D.undo();
-  } };
-  props.add(eye);
-  D.bows = async (g, foe, bow) => {
-    const own = parts.get(g.me);
-    await (own?.bows ? own.bows(g, foe, bow) : bow(g, foe));
-    await other(g.me)?.bowed?.(g);
-  };
-  D.sees = me => other(me)?.ghost?.();
-  D.turn = me => parts.get(me)?.turn?.() ?? other(me)?.asks?.() ?? null;
-  // (Not where it has been settled who wins, by a god, by a friend who comes to help or because the other one is beaten already: a charm changes
-  // nothing about that.)
-  D.saves = (me, S) => !D.favor && !D.gods && D.fighters.every(q => D.f.get(q).hp > 0) && !!parts.get(me)?.saves?.(S);
-  D.undo = attack => {
-    for (const part of parts.values()) part.undo?.(attack);
-    if (attack) return;
-    props.delete(eye);
-    for (const g of D.raw.values()) g.waiting?.delete(D.undo);
-  };
-  // (Whoever gets something else to do is itself again from that moment on, and so is the other one, before what was going on cleans up.)
-  for (const g of D.raw.values()) g.waiting?.add(D.undo);
-  return parts;
+  const has = D.extras = new Map(), other = me => has.get(D.fighters.find(o => o !== me));
+  joins(D, 'extras', {
+    frame(now) { for (const it of has.values()) it.frame?.(now); },
+    async bows(g, foe, next) {
+      const own = has.get(g.me);
+      await (own?.bows ? own.bows(g) : next(g, foe));
+      await other(g.me)?.bowed?.(g);
+    },
+    must: me => has.get(me)?.must?.(),
+    turn: me => has.get(me)?.turn?.() ?? other(me)?.asks?.(),
+    sees: me => other(me)?.ghost?.(),
+    // (Not where it has been settled who wins, by a god, by a friend who comes to help or because the other one is beaten already: a charm changes
+    // nothing about that.)
+    saves: (me, S) => !D.favor && !D.gods && D.fighters.every(q => D.f.get(q).hp > 0) && !!has.get(me)?.saves?.(S),
+    undo(attack) { for (const it of has.values()) it.undo?.(attack); },
+    drops(me) { has.get(me)?.undo?.(); has.delete(me); },
+  });
+  return has;
 }

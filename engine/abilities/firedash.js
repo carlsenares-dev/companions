@@ -16,6 +16,7 @@ const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 
 export default {
   label: 'Fire dash',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

@@ -549,10 +549,10 @@ await part('an animation of its own', async () => {
   me.key('Escape'); await pause(60);
   check('from its first question, too', me.focus(), !me.one('.ed-play') && !!me.editor() && me.focus() === 'own:make' && !plays().length);
   await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
-  await me.click('when:sleep'); await me.click('begin:still'); await until(isOpen, 'its pictures');
+  await me.click('when:sleep'); await me.click('begin:still'); await until(() => plays().length === 1, 'its first draft');
   await color('#e5484d'); await me.stroke([6, 6]); await until(() => inIt('#e5484d'), 'the stroke');
   above(); const undone = me.key('z', { metaKey: true }); await until(() => !inIt('#e5484d'), 'the undo');
-  check('Undo from the top bar takes back the first edit and clears the animation draft', me.focus(), undone.defaultPrevented && isOpen() && plays().length === 0);
+  check('Undo from the top bar goes to the animation', me.focus(), undone.defaultPrevented && isOpen() && plays().length === 1);
   me.send('pointerdown', [6, 6]); hide(); await until(() => inIt('#e5484d'), 'the stroke');
   check('a page that is hidden keeps the stroke that is held, and stays there', isOpen(), isOpen());
   const [{ id: its }] = plays();
