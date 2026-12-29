@@ -52,6 +52,16 @@ function begun(source, way, { as = way === 'step' ? 'walk' : 'idle', view = 'fro
   return frozen(keepPlay(source, work.result().out).source);
 }
 const playOf = (source, n = 1) => source.plays.find(({ id }) => id === playId(n));
+// The room that a beginning leaves around its pictures: { top, side }, empty rows and columns that all of them have. And the same animation without that,
+// as somebody's who made it smaller, or one from before there was any.
+function roomOf(source, n = 1) {
+  const arts = playOf(source, n).pictures.map(({ art }) => art), rows = arts.flat().filter(row => /[^.]/.test(row));
+  return { top: Math.min(...arts.map(art => art.findIndex(row => /[^.]/.test(row)))), side: Math.min(...rows.flatMap(row => [row.search(/[^.]/), row.length - row.replace(/\.+$/, '').length])) };
+}
+function tight(source, n = 1) {
+  const { top, side } = roomOf(source, n), cut = ({ head, ...one }) => ({ ...one, art: one.art.slice(top).map(row => row.slice(side, row.length - side)), ...(head && { head: { cols: head.cols.map(c => c - side), top: head.top - top } }) });
+  return frozen(cleanSource({ ...source, plays: source.plays.map(play => (play.id !== playId(n) ? play : { ...play, pictures: play.pictures.map(cut) })) }));
+}
 // The colors one sees in the pictures of one, row by row. (Those of a letter that goes along with one of the companion are that one's.)
 const seen = (source, n = 1) => { const colors = colorsIn(source); return playOf(source, n).pictures.map(({ art }) => art.map(row => [...row].map(ch => (ch === '.' ? '.......' : colors[ch])).join(' '))); };
 function colorsIn(source) { const { colors } = playToOpen(source, made(source).design); return Object.fromEntries(Object.entries(colors).map(([ch, color]) => [ch, color.slice(0, 7).toLowerCase()])); }
@@ -294,16 +304,22 @@ test('what somebody colored in a picture stays, and it says so', () => {
 
 test('a pixel somebody colored in a picture stays, also in a color the companion has in a row that is missing there, when that row is colored', () => {
   const colors = { B: '#3db4f5', K: '#1b2a40', Y: '#efbe51', G: '#4caf50', T: '#3d5a80', O: '#33272a' }, eyes = marked([1, 1, 1, 1], [4, 1, 4, 1]);
-  // Each: what is colored by hand in the second picture, in which color, and what then on the companion.
-  const kept = (source, hand, ch, squares, about) => {
-    const plain = begun(source, 'breathe'), before = touched(plain, 1, Object.fromEntries(hand.map(at => [String(at), ch]))), after = frozen(paint(before, 'front', squares, RED)), answer = carried(before, after), { art } = answer.source.plays[0].pictures[1];
-    assert.deepEqual(hand.map(([c, r]) => art[r][c]), hand.map(() => ch), `${about}: ${art.join('/')}`);
-    assert.equal(countOf(answer.source, RED)[0], squares.length, `${about}: and the first picture has it`);
-    assertKept(before, after, answer, about);
-    return countOf(answer.source, RED)[1];
+  // Each: what is colored by hand in the second picture, in which color, and what then on the companion. (Counted without the room around it, and done with and without that.)
+  const breathes = source => tight(begun(source, 'breathe')), kept = (source, hand, ch, squares, name) => {
+    const roomy = begun(source, 'breathe'), { top, side } = roomOf(roomy);
+    assert.ok(top && side);
+    const [one, other] = [[roomy, side, top, `${name}, with room`], [tight(roomy), 0, 0, name]].map(([plain, dc, dr, about]) => {
+      const those = hand.map(([c, r]) => [c + dc, r + dr]), before = touched(plain, 1, Object.fromEntries(those.map(at => [String(at), ch]))), after = frozen(paint(before, 'front', squares, RED)), answer = carried(before, after), { art } = answer.source.plays[0].pictures[1];
+      assert.deepEqual(those.map(([c, r]) => art[r][c]), those.map(() => ch), `${about}: ${art.join('/')}`);
+      assert.equal(countOf(answer.source, RED)[0], squares.length, `${about}: and the first picture has it`);
+      assertKept(before, after, answer, about);
+      return countOf(answer.source, RED)[1];
+    });
+    assert.equal(one, other, name);
+    return one;
   };
   // A shirt with a belt, and the belt is what is missing when it breathes out.
-  const belt = frozen(drawing(['.BBBB.', 'BKBBKB', 'YYYYYY', 'BBBBBB', 'YYYYYY', 'GGGGGG', 'YBYBYB'], { colors, eyes })), out = playOf(begun(belt, 'breathe')).pictures[1].art, under = out.lastIndexOf('YYYYYY');
+  const belt = frozen(drawing(['.BBBB.', 'BKBBKB', 'YYYYYY', 'BBBBBB', 'YYYYYY', 'GGGGGG', 'YBYBYB'], { colors, eyes })), out = playOf(breathes(belt)).pictures[1].art, under = out.lastIndexOf('YYYYYY');
   assert.deepEqual(out.slice(-4), ['YYYYYY', 'YYYYYY', 'GGGGGG', 'YBYBYB']);
   for (const c of [0, 1, 2, 3, 4, 5]) assert.equal(kept(belt, [[c, under]], 'B', [[c, 3]], `the belt at ${c}`), 0);
   assert.equal(kept(belt, [[2, under], [3, under]], 'B', [1, 2, 3, 4].map(c => [c, 3]), 'two of the belt'), 0);
@@ -315,7 +331,7 @@ test('a pixel somebody colored in a picture stays, also in a color the companion
   }
   // One with legs, which are a row shorter then: a pixel of its body in their color, and a shoe in it.
   const walker = frozen(drawing(['..BBBBBB..', '.BBBBBBBB.', '.BKBBBBKB.', '.BBBBBBBB.', '.YYYYYYYY.', '.YYYYYYYY.', '.GGGGGGGG.', '..TT..TT..', '..TT..TT..', '..OO..OO..'], { kind: 'legs', colors, eyes: marked([2, 2, 2, 2], [7, 2, 7, 2]), legs: marked([2, 7, 3, 9], [6, 7, 7, 9]) }));
-  const low = playOf(begun(walker, 'breathe')).pictures[1].art, [hip, foot] = [low.indexOf('GGGGGGGG'), low.length - 1], left = low[foot].indexOf('O');
+  const low = playOf(breathes(walker)).pictures[1].art, [hip, foot] = [low.indexOf('GGGGGGGG'), low.length - 1], left = low[foot].indexOf('O');
   assert.deepEqual(low.slice(hip), ['GGGGGGGG', '.TT..TT.', '.OO..OO.']);
   for (const by of [0, 1]) kept(walker, [[left + by, hip]], 'T', [[2 + by, 7]], `its leg at ${by}`);
   kept(walker, [[left, foot], [left + 1, foot]], 'T', [[2, 7], [3, 7], [2, 8], [3, 8]], 'its shoe');
@@ -466,20 +482,22 @@ test('what is erased on the companion is erased in the pictures', () => {
 
 // ---------- room ----------
 test('a horn: all pictures of that animation grow by the same at the same edges, and the head goes along', () => {
-  for (const [way, view] of [['hop', 'front'], ['wave', 'front'], ['breathe', 'front'], ['hop', 'side']]) {
-    const before = begun(person, way, { view }), after = frozen(withHorn(before)), answer = carried(before, after), about = `${way} ${view}`, sizes = new Set(answer.source.plays[0].pictures.map(({ art }) => `${art[0].length} ${art.length}`));
-    assert.equal(sizes.size, 1, about);
+  for (const [way, view] of [['hop', 'front'], ['wave', 'front'], ['breathe', 'front'], ['hop', 'side']]) for (const hasRoom of [true, false]) {
+    const begins = begun(person, way, { view }), before = hasRoom ? begins : tight(begins), after = frozen(withHorn(before)), answer = carried(before, after), anew = begun(withHorn(person), way, { view }), about = `${way} ${view}${hasRoom ? ', with room' : ''}`, sizesOf = source => [...new Set(playOf(source).pictures.map(({ art }) => `${art[0].length} ${art.length}`))];
+    assert.equal(sizesOf(answer.source).length, 1, about);
+    // (Where there is room for it they stay as large as they are.)
+    assert.equal(sizesOf(answer.source)[0] === sizesOf(before)[0], hasRoom, about);
     // (A beginning leaves another number of empty rows.)
     const plain = rows => { const all = rows.map(one => one.filter(row => /#/.test(row))); return all; };
-    assert.deepEqual(plain(seen(answer.source)), plain(seen(begun(withHorn(person), way, { view }))), about);
+    assert.deepEqual(plain(seen(answer.source)), plain(seen(hasRoom ? anew : tight(anew))), about);
     assertKept(before, after, answer, about);
   }
   // One of them doesn't get it, as somebody colored something there: it's as large as the others all the same.
-  const { art: high } = playOf(begun(person, 'hop')).pictures[0], top = high.findIndex(row => /H/.test(row)), col = high[0].length / 2 - 1, crowned = touched(begun(person, 'hop'), 0, Object.fromEntries([1, 2, 3].filter(r => top >= r).map(r => [`${col},${top - r}`, 'T']))), horned = frozen(withHorn(crowned)), some = carried(crowned, horned);
+  const hops = tight(begun(person, 'hop')), { art: high } = playOf(hops).pictures[0], top = high.findIndex(row => /H/.test(row)), col = high[0].length / 2 - 1, crowned = touched(hops, 0, Object.fromEntries([1, 2, 3].filter(r => top >= r).map(r => [`${col},${top - r}`, 'T']))), horned = frozen(withHorn(crowned)), some = carried(crowned, horned);
   assert.ok(top >= 2, `${top} empty rows`);
   assert.equal(countOf(some.source, RED)[0], 0);
   assertKept(crowned, horned, some, 'something is there');
-  const plain = begun(person, 'hop'), before = frozen(cleanSource({ ...plain, plays: [{ ...plain.plays[0], pictures: plain.plays[0].pictures.map((one, i) => ({ ...one, head: { cols: [4, 6], top: i } })) }] })), answer = carried(before, frozen(withHorn(before)));
+  const before = frozen(cleanSource({ ...hops, plays: [{ ...hops.plays[0], pictures: hops.plays[0].pictures.map((one, i) => ({ ...one, head: { cols: [4, 6], top: i } })) }] })), answer = carried(before, frozen(withHorn(before)));
   const [was, now] = [before, answer.source].map(source => source.plays[0].pictures), more = now[0].art.length - was[0].art.length;
   assert.ok(more > 0);
   assert.deepEqual(now.map(({ head }) => head), was.map(({ head }) => ({ cols: head.cols, top: head.top + more })));
@@ -656,14 +674,14 @@ test('every companion there is, as a copy, with strokes: its pictures are as a b
 // (What the build step makes room for: it moves the eyes of such a side, and the pictures keep theirs.)
 test('on a side made from the front what was colored near an eye stays as near to it, and no eye is painted over', () => {
   const block = everybody().find(([name]) => name === 'the shape block')[1](), round = everybody().find(([name]) => name === 'the shape round')[1](), beginning = source => begun(source, 'hop', { view: 'side' });
-  // R: the stroke, e: an eye.
-  const rowsOf = source => { const { colors } = playToOpen(source, made(source).design), { art } = playOf(source).pictures[0], eye = new Set(eyesOf(source)); return art.map(row => [...row].map(ch => { const color = ch === '.' ? ch : colors[ch].slice(0, 7).toLowerCase(); return color === RED ? 'R' : color === '.' ? '.' : eye.has(color) ? 'e' : '-'; }).join('')); };
+  // R: the stroke, e: an eye. (Without what is empty beside it.)
+  const rowsOf = source => { const { colors } = playToOpen(source, made(source).design), { art } = playOf(source).pictures[0], eye = new Set(eyesOf(source)); return art.map(row => [...row].map(ch => { const color = ch === '.' ? ch : colors[ch].slice(0, 7).toLowerCase(); return color === RED ? 'R' : color === '.' ? '.' : eye.has(color) ? 'e' : '-'; }).join('').replace(/^\.+|\.+$/g, '')); };
   const all = (source, ...strokes) => { const before = beginning(source), after = strokes.reduce((of, stroke) => strokesOn(of, 'front')[stroke], before); return rowsOf(carried(before, after).source); };
   assert.ok(rowsOf(beginning(block)).includes('-----ee--ee-'));
   assert.equal(all(block, 'blush').filter(row => row === '----ReeRReeR').length, 3);
   // The body got wider as well: what is beside it goes up to it, and not as far as an eye went.
   const both = all(round, 'glasses', 'wider');
-  assert.equal(both.filter(row => row === '----ReeR-eeRR.').length + both.filter(row => row === '----ReeR-ee-R.').length, 3, both.join('\n'));
+  assert.equal(both.filter(row => row === '----ReeR-eeRR').length + both.filter(row => row === '----ReeR-ee-R').length, 3, both.join('\n'));
   let asked = 0;
   for (const [name, make] of everybody()) for (const isReady of [false, true]) {
     let plain = make();
@@ -688,8 +706,8 @@ function eyesOf(source) {
 
 test('a ready eye is no gap beside the body: a foot that stands alone beside one is colored, and the eye stays', () => {
   const eye = { how: 'added', style: 'bead', at: [[2, 4]], color: '#42c7c5' }, plain = drawing(['CCCC', 'CCCC', 'CCCC', '....', 'C..C', '....', '....'], { kind: 'noLegs', colors: { C: '#b32981' }, eyes: eye });
-  const before = begun(plain, 'hop', { view: 'side' }), { source } = carried(before, paint(before, 'front', [[0, 4]], RED)), [was, now] = [before, source].map(of => seen(of)[0].at(-3).split(' '));
-  assert.equal(was[0], was[3]);
+  const before = begun(plain, 'hop', { view: 'side' }), { source } = carried(before, paint(before, 'front', [[0, 4]], RED)), [was, now] = [before, source].map(of => seen(of)[0].at(-3).split(' ').filter(color => color[0] === '#'));
+  assert.deepEqual([was.length, was[0], was[3]], [4, '#b32981', '#b32981']);
   assert.deepEqual(now, [RED, ...was.slice(1)]);
 });
 
@@ -709,10 +727,14 @@ test('on a side made from the front an eye keeps its squares and what is around 
   for (const [name, [art, steps, looks]] of Object.entries(cases)) {
     const eyes = { how: 'painted', boxes: art === body ? [[3, 1, 4, 2], [9, 1, 10, 2]] : [[4, 1, 4, 1], [11, 1, 11, 1]] };
     const plain = art ? cleanSource(drawing(art, { kind: 'legs', colors: { B: '#3388ff', K: '#111111', W: '#eeeeee' }, eyes })) : everybody().find(([one]) => one === 'the drawing clawd')[1]();
-    const before = begun(plain, 'hop', { view: 'side' }), after = steps.reduce((source, step) => step(source), before), { source } = carried(before, after);
-    const letters = { [RED]: 'x', '#111111': 'K', '#211a16': 'K', '#eeeeee': 'W', '#7711aa': 'U' };
-    const rows = source.plays[0].pictures[0].art.map(row => [...row].map(ch => (ch === '.' ? ch : letters[source.colors[ch].slice(0, 7).toLowerCase()] ?? 'B')).join('')).filter(row => /[^.]/.test(row));
-    assert.deepEqual(rows, looks, name);
+    // (With the room around it, which stays, and without.)
+    const begins = begun(plain, 'hop', { view: 'side' }), { side } = roomOf(begins);
+    for (const [before, room] of [[begins, side], [tight(begins), 0]]) {
+      const after = steps.reduce((source, step) => step(source), before), { source } = carried(before, after);
+      const letters = { [RED]: 'x', '#111111': 'K', '#211a16': 'K', '#eeeeee': 'W', '#7711aa': 'U' };
+      const rows = source.plays[0].pictures[0].art.map(row => [...row].map(ch => (ch === '.' ? ch : letters[source.colors[ch].slice(0, 7).toLowerCase()] ?? 'B')).join('')).filter(row => /[^.]/.test(row));
+      assert.deepEqual(rows, looks.map(row => '.'.repeat(room) + row + '.'.repeat(room)), `${name}, ${room} columns of room`);
+    }
   }
 });
 

@@ -382,8 +382,9 @@ both('the host has no more room for files of any kind', async start => {
   const world = start(), page = await world.open();
   for (let n = 0; n < LIMITS.count; n++) world.write(idOf(n + 1), n < 60 ? make['companion-skin'](idOf(n + 1)) : later('companion-song'));
   await world.heard();
-  for (const kind of KINDS) refused(await page.made.takeIn(make[kind](idOf(500))), 'too-many', 'made.take.no.no-room');
-  assert.deepEqual([world.ids().length, page.nameOf(idOf(500))], [LIMITS.count, undefined]);
+  const NEW = idOf(LIMITS.count + 1);
+  for (const kind of KINDS) refused(await page.made.takeIn(make[kind](NEW)), 'too-many', 'made.take.no.no-room');
+  assert.deepEqual([world.ids().length, page.nameOf(NEW)], [LIMITS.count, undefined]);
 });
 
 both('a name that is taken stays: it is their name', async start => {

@@ -9,8 +9,8 @@
 //!   settings window is no app here: nothing switches it off.
 //! - `desktop.places.icons`, `desktop.places.taskbar`, `desktop.places.apps`: `"false"` switches
 //!   it off; anything else, or nothing, is on.
-//! - `desktop.places.keepFree`: `"true"` keeps text and controls free: nobody stays over them, not even where a person puts them
-//!   (`SpotRules::keep_free`); anything else, or nothing, is off. (`desktop.places.byHand`, which earlier versions wrote, isn't read.)
+//! - `desktop.places.byHand`: the same for where a companion covers something, on clear lines inside
+//!   apps and where there is too little room above (`SpotRules::by_hand`).
 //! - `desktop.apps.off`: the apps whose inside is switched off on its own, a JSON list of `Spot::app` in lower
 //!   case (`["notepad.exe"]`; the bundle id on macOS). Written by the settings page. It alone
 //!   decides which are off, so an app switched off while it is closed stays off when it opens.
@@ -51,7 +51,7 @@ use crate::system::{self, app_key, AppsPace, AppWindow, Engine, Program, Rect, S
 pub const ICONS: &str = "desktop.places.icons";
 pub const TASKBAR: &str = "desktop.places.taskbar";
 pub const APPS: &str = "desktop.places.apps";
-pub const KEEP_FREE: &str = "desktop.places.keepFree";
+pub const BY_HAND: &str = "desktop.places.byHand";
 pub const WINDOWS: &str = "desktop.places.windows";
 pub const WINDOWS_OFF: &str = "desktop.apps.windowsOff";
 pub const OFF: &str = "desktop.apps.off";
@@ -72,7 +72,7 @@ pub const NO_INSIDE: &[&str] = &["dev.warp.warp-stable", "dev.warp.warp"];
 
 /// Whether a key is one of the switches (a change to it changes the rules).
 pub fn is_rule(key: &str) -> bool {
-    matches!(key, ICONS | TASKBAR | WINDOWS | WINDOWS_OFF | APPS | KEEP_FREE | OFF | PAGES | PAGES_OFF)
+    matches!(key, ICONS | TASKBAR | WINDOWS | WINDOWS_OFF | APPS | BY_HAND | OFF | PAGES | PAGES_OFF)
 }
 
 /// The switches as rules, from the store.
@@ -82,7 +82,7 @@ pub fn rules(get: impl Fn(&str) -> Option<String>) -> SpotRules {
     SpotRules::new(on(ICONS), on(TASKBAR), on(APPS), listed(OFF))
         .with_windows(on(WINDOWS))
         .with_windows_off(listed(WINDOWS_OFF))
-        .with_keep_free(get(KEEP_FREE).as_deref() == Some("true"))
+        .with_by_hand(on(BY_HAND))
         .with_pages(listed(PAGES))
         .with_pages_off(listed(PAGES_OFF))
 }
@@ -377,7 +377,7 @@ mod tests {
         let on = |app: &str| pages.page_on(app, Engine::Chromium);
         assert!(on("discord.exe") && !on("chrome.exe") && on("ms-teams.exe"));
         assert_eq!(from(&store(&[(PAGES, "discord.exe")])), SpotRules::default());
-        assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(KEEP_FREE));
+        assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(BY_HAND));
         // Windows: on unless it says exactly "false", and each app's until it is on the list.
         assert_eq!(from(&store(&[(WINDOWS, "true"), (WINDOWS_OFF, "[]")])), SpotRules::default());
         for on in ["", "False", "0", "off"] {
@@ -392,16 +392,9 @@ mod tests {
         // It says nothing about what was chosen for the inside, nor that about it.
         let both = from(&store(&[(WINDOWS_OFF, r#"["a.exe"]"#), (OFF, r#"["b.exe"]"#)]));
         assert!(both.is_window_off("a.exe") && !both.is_off("a.exe") && both.is_off("b.exe") && !both.is_window_off("b.exe"));
-        // Switched off by name; and text kept free, which is off until it says exactly "true".
-        let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (KEEP_FREE, "true")]));
-        assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_keep_free(true));
-        for off in ["", "false", "True", "1", "on"] {
-            assert_eq!(from(&store(&[(KEEP_FREE, off)])), SpotRules::default(), "{off:?}");
-        }
-        // What an earlier version kept about places by hand says nothing any more.
-        assert!(!is_rule("desktop.places.byHand"));
-        assert_eq!(from(&store(&[("desktop.places.byHand", "false")])), SpotRules::default());
-        assert!(SpotRules::default().by_hand());
+        // Switched off by name; and the places by hand.
+        let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (BY_HAND, "false")]));
+        assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_by_hand(false));
         assert!([Engine::Chromium, Engine::WebKit].iter().all(|e| !rules.page_on("com.example.mail", *e)));
     }
 

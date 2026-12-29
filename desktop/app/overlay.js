@@ -11,7 +11,6 @@ import { firstFiles } from '../runtime/first-files.js';
 import { bindMade } from '../runtime/made.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { nextStep } from '../runtime/steps.js';
-import { isAway } from '../runtime/keep-free.js';
 import { loadDesigns } from '../engine/designs.js';
 import { loadApart } from '../engine/load-apart.js';
 import { isMadeId, writeMade } from '../engine/made-file.js';
@@ -106,8 +105,7 @@ function undersides({ occluders = [], undersides: given, floor, viewport }) {
 const STRIP = 'taskbar:';    // (src-tauri/src/system/mod.rs, taskbar_key)
 const strips = list => (list || []).map(o => (o.id.startsWith(STRIP) ? { ...o, cuts: false } : o));
 // From a big attack in a duel on, until the duel is over, those it is about are in front of all of them, unless somebody switched that off.
-// And nobody stays over text and controls once somebody switched that on (engine/occupied.js).
-const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), keepFree: store.keepFree(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
+const fit = world => ({ ...world, layered: true, attacksInFront: store.bigAttacksOver(), viewport: { ...world.viewport, dpr: dpr() }, occluders: strips(world.occluders), undersides: undersides(world) });
 let runtime = null;
 let current = fit(config.world || { viewport: { width: config.width, height: config.height }, surfaces: [], occluders: [] });
 const watchers = new Set();
@@ -237,7 +235,8 @@ runtime = await createRuntime({
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
-runtime.on('change', change => { if (change.type === 'options') sharpen(); });
+// (Another hat is no step of anybody's: a window in which nothing moves draws again for it.)
+runtime.on('change', change => { if (change.type === 'options') sharpen(); else if (change.type === 'hats') pacer.wake(); });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.
@@ -394,12 +393,12 @@ runtime.on('click', ({ id }) => {
 // doesn't play; paused on its way, it answers at once (the companion goes on when it resumes).
 const asked = new Set();                                   // those without an answer yet
 async function showMe(event) {
-  const { id, key, with: partner, what, elsewhere } = event;
+  const { id, key, with: partner, elsewhere } = event;
   showing++; asked.add(event);
   update();
   let result;
   try {
-    result = await runtime.showMe.play(id, key, { with: partner ?? null, what: what ?? null, elsewhere });
+    result = await runtime.showMe.play(id, key, { with: partner ?? null, elsewhere });
   } catch (e) {
     report(e);
   } finally {
@@ -538,7 +537,7 @@ async function hostEvent(event) {
     case 'stored':
       store.apply(event.key, event.value);
       if (event.key === KEYS.extraSharp) sharpen();
-      else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
+      else if (event.key === KEYS.bigAttacksOver) { current = fit(current); pacer.wake(); }
       break;
     case 'power': pacer.setMode(event.mode); break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
@@ -620,8 +619,7 @@ if (timing) {
 // waits for the runtime to draw a companion on this page.
 if (config.reportFirstFrame) {
   const off = runtime.on('drawn', () => {
-    // (Nor for a place where one can be seen, while text is kept free and windows cover them all.)
-    if (paused || lost || !runtime.inspect.cast.some(me => (me.alpha > 0 && me.bbox) || isAway(me))) return;
+    if (paused || lost || !runtime.inspect.cast.some(me => me.alpha > 0 && me.bbox)) return;
     off();
     invoke('first_frame', { page: config.page }).catch(report);
   });

@@ -24,9 +24,9 @@ export function one(place, does) {
   // (Once it's put there from here, the same place says so.)
   const right = [change ? btn([icon('make'), t('editor.own.change')], () => change.does(), { focus: change.focus, title: change.title }) : null,
     !on ? btn(t('one.add'), () => { place.still('put', () => new Set()).add(id); does.put(id, true); }, { focus: 'hero:onScreen', kind: 'primary' }) : place.still('put', () => new Set()).has(id) ? done(t('onScreen'), 'hero:onScreen') : null].filter(Boolean);
-  // What it is: a word beside its name, and all of it with the pointer on the name, or in a line under it once the name is pressed.
+  // What it is: a word beside its name, and all of it once the name is pressed. The arrow behind the name says that there is something to open.
   const kind = design.kind ? tr(`companion.${id}.kind`, design.kind) : null, isTold = !!says && place.isOpen('hero:about');
-  const title = says ? h('button', { type: 'button', class: 'who', key: 'who', 'data-focus': 'hero:about', title: says, 'aria-expanded': String(isTold), onclick: () => does.fold('hero:about') }, name) : name;
+  const title = says ? h('button', { type: 'button', class: 'who', key: 'who', 'data-focus': 'hero:about', title: says, 'aria-expanded': String(isTold), onclick: () => does.fold('hero:about') }, name, icon('open', isTold ? 'down' : '')) : name;
   return page(place, does, { title, label: name, small: kind, signs: signsOf(does, me), right: right.length ? right : null, picture: scene(place, does), kind: tab,
     // (What it is comes last: a long one would push the others out of sight.)
     notes: [around.aboutScreen(me), around.maker?.about(me), isTold ? { key: 'about', text: says } : null].filter(Boolean),
