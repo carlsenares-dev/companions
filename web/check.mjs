@@ -1688,8 +1688,9 @@ try {
       const played = await Companions.showMe('clawd', 'fight.duel', { with: 'chrome' });
       off();
       return { played, seen: seen.length, outside: seen.filter(r => r.x + r.width < 0 || r.y + r.height < 0 || r.x > innerWidth || r.y > innerHeight).length,
-        grown: Math.max(...seen.map(r => r.height)) / tall };`);
-    check(duel.played === true && duel.seen > 0 && !duel.outside && duel.grown < 3, 'fights: a duel after a second script tag is fought on the page, at their own size', JSON.stringify(duel));
+        // (In most of it: Clawd's big attack at the end makes him more than three times as high for two seconds. At another size than the page's they would be so all the time.)
+        grown: Math.max(...['clawd', 'chrome'].map(id => seen.filter(r => r.id === id).map(r => r.height).sort((a, b) => a - b)).map(all => all[all.length >> 1] ?? Infinity)) / tall };`);
+    check(duel.played === true && duel.seen > 0 && !duel.outside && duel.grown < 1.6, 'fights: a duel after a second script tag is fought on the page, at their own size', JSON.stringify(duel));
     reportLogs(page, 'fights: a second script tag');
     await page.eval('localStorage.clear(); sessionStorage.clear();');
     await page.close();

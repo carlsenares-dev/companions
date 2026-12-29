@@ -42,7 +42,13 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
   // (A window for the snow to lie on.)
   const win = { id: 'win:1', z: 1, l: 700, t: 300, r: 1100, b: 600 }, viewport = { width: W, height: 800, dpr: 2 }, floor = { x1: 0, x2: W, y: 760, z: 9, weight: 0.4 };
   fine.send({ type: 'world', world: { viewport, floor, surfaces: [{ id: 'win:1:top', ownerId: 'win:1', kind: 'edge', x1: 704, x2: 1096, y: 300, weight: 2 }], occluders: [win] } });
-  await fine.until(`(n => n?.flakes > 20 && n.heaps > 0)(__companions.runtime.inspect.weatherCounts())`, 'it snows', 40000);
+  // (More of it is asked for, until a real layer lies there: the first trace is drawn in one moment and too thin for that in the next, whatever the canvas does.)
+  for (let n = 0; n < 2; n++) assert.equal(await settings.evaluate('__companions.runtime.commands.moreSnow()'), true);
+  await fine.evaluate(`Promise.all(['hooks', 'world'].map(name => import('/engine/' + name + '.js'))).then(([{ hooks }, { discoverLedges }]) => {
+    // (Somewhere on the window: it lies in hills, and between two of them there may be next to nothing.)
+    window.depths = () => { const ledge = discoverLedges().find(l => l.id === 'win:1:top'); return ledge ? Array.from({ length: 38 }, (_, i) => hooks.weather?.depthAt(ledge, 715 + 10 * i) ?? 0) : []; };
+  }) && 0`);
+  await fine.until(`window.depths?.().some(d => d >= 1.5) && (n => n?.flakes > 20 && n.heaps > 0)(__companions.runtime.inspect.weatherCounts())`, 'it snows', 40000);
   // Every frame from here on: where it is, what it does and the snow, and whether a canvas that was given a size was drawn on by the time anybody can see it.
   await fine.evaluate(`(() => {
     const { runtime } = __companions, me = runtime.inspect.all.bit, canvas = document.getElementById('stage'), size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');

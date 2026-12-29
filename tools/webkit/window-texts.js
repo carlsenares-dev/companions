@@ -9,7 +9,7 @@ const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, c
 const { colorGroups } = await import('/ui/colorgroups.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
-const { WAYS, area, check, createTexts, expectRefusal, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
+const { WAYS, area, check, createTexts, expectRefusal, key, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { menuRows } = await import('/app/menu-rows.js'), { versionRow } = await import('/ui/menu/host-rows.js');
 const { config, made, drafts, skins, animations, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
@@ -1008,7 +1008,7 @@ async function part(code, name, does) {
     for (const comes of [...waits]) comes();
     if (one('dialog')) one('dialog button').click();
     if (pop()) panel.choose('bit');
-    if (one('.companion-maker')) focusOn('back')?.click();
+    for (let i = 0; one('.companion-maker') && i < 3; i++) { key('back')?.click(); await frames(); }
     for (let i = 0; focusOn('notice:0') && i < 20; i++) { focusOn('notice:0').click(); await frames(); }
     await frames();
     return false;

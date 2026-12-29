@@ -319,7 +319,8 @@ export async function stroke(...squares) {
   send('pointerup', squares.at(-1));
   await frames();
 }
-const key = which => one(`[data-focus="${which}"]`);
+// (An open editor lies over the page it came from, which has a Back of its own.)
+export const key = which => one(`.companion-maker [data-focus="${which}"]`) ?? one(`[data-focus="${which}"]`);
 // A press whose answer takes a while.
 export async function pressed(which, done, what = which) { key(which).click(); await until(done, what); }
 
