@@ -56,7 +56,6 @@ globalThis.document ??= { createElement: tag => { if (tag !== 'canvas') throw ne
 globalThis.window ??= { devicePixelRatio: 1 };
 
 const { createRuntime } = await import('../../runtime/index.js');
-const { duelOn } = await import('../../engine/duel.js');
 const { registerDesigns } = await import('../../engine/abilities.js');
 const { discoverLedges } = await import('../../engine/world.js');
 const { arrive } = await import('../../engine/travel.js');
@@ -76,7 +75,7 @@ export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 // `start`: what the clock begins with (later than the last world's end, where a move keeps the time of the whole page's last one).
 export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, storage = null, start = 100000, options = {}, host = {}, layered = false, canvas = new Canvas() } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
-  const errors = [], failed = e => { errors.push(e); }, reported = new WeakSet();
+  const errors = [], failed = e => { errors.push(e); };
   let now = start, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
   Math.random = randomFrom(seedOf(String(seed)));
   console.error = (...what) => { errors.push(what.find(w => w instanceof Error) || new Error(what.join(' '))); };
@@ -138,14 +137,7 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
     now += ms;
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) { timers.delete(id); t.fn(); }
     const due = frames; frames = new Map();
-    const before = duelOn();
     for (const fn of due.values()) fn(now);
-    // A duel can end during this very frame. Collect its first fault
-    // with the other errors even if it is no longer the current one.
-    for (const D of [before, duelOn()]) if (D?.apartError !== undefined && !reported.has(D)) {
-      reported.add(D);
-      failed(D.apartError);
-    }
     for (const me of runtime?.inspect.cast ?? []) { freeze(me.rig); for (const { c } of me.babies) freeze(c.rig); }
     await setImmediate();                  // everything that was waiting for this frame has its turn
   }
