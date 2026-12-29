@@ -30,6 +30,7 @@ async function until(g, on, ms = 0) {
 
 export default {
   label: 'Chases cursor',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

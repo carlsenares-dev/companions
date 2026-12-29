@@ -221,5 +221,7 @@ mod tests {
     fn terminals_are_not_read() {
         assert!(terminal("dev.warp.Warp-Stable") && terminal("com.apple.Terminal") && terminal("COM.GOOGLECODE.ITERM2"));
         assert!(!terminal("com.apple.TextEdit") && !terminal("com.apple.Notes"));
+        // Nor is any app that has nothing inside for the settings window.
+        assert!(crate::places::NO_INSIDE.iter().all(|app| terminal(app)));
     }
 }

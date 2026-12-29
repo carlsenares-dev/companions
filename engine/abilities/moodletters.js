@@ -80,6 +80,7 @@ const MOODS = {
 
 export default {
   label: 'Shows mood',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

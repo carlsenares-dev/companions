@@ -30,6 +30,7 @@ function smallProp(me, x, y, k) {
 
 export default {
   label: 'Hides in text',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

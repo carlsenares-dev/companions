@@ -17,6 +17,7 @@ const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 
 export default {
   label: 'Makes honey',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

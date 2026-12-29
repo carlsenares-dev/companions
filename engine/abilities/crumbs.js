@@ -252,6 +252,7 @@ async function stareAtYou(g) {
 
 export default {
   label: 'Wants bread',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

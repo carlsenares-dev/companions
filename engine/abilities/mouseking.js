@@ -22,6 +22,7 @@ const BARE = { col: 0, row: 9, rows: ['WFFFFFFFFFW', '.FFWWPWWFF.'] };
 
 export default {
   label: 'Mouse King',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

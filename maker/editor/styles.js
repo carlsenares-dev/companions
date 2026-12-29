@@ -70,9 +70,7 @@ ${CONTROLS}
 & .ed-hover.ed-empties { background: color-mix(in srgb, var(--sheet) 55%, transparent); }
 & .ed-frame { border: 2px dashed var(--ink); background: transparent; box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); }
 & .ed-cursor { border: 2px solid var(--ink); box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); }
-& .ed-parts { inset: 0; }
-& .ed-part { position: absolute; }
-& .ed-part, & .ed-mark:is(.auto, .painted, .added) { border: 2px solid var(--set); box-shadow: 0 0 0 2px var(--set-ink); }
+& .ed-mark:is(.auto, .painted, .added) { border: 2px solid var(--set); box-shadow: 0 0 0 2px var(--set-ink); }
 /* What can be taken hold of on it. The pointer finds them itself (canvas.js). */
 & .ed-marks { position: absolute; inset: 0; direction: ltr; }
 & .ed-mark { position: absolute; pointer-events: none; outline: 0; }
@@ -291,42 +289,49 @@ ${CONTROLS}
 
 /* the first question */
 & .ed-start { grid-column: 1 / -1; min-height: 0; overflow: auto; display: grid; place-items: center; }
-& .ed-start .card { width: min(640px, 100%); padding: 26px 28px 28px; display: grid; gap: 20px; }
+& .ed-start .card { width: min(820px, 100%); padding: 26px 28px 28px; display: grid; gap: 20px; }
+& .ed-go-on { justify-self: center; }
 & .ed-start h1 { font-size: var(--text-question); font-weight: var(--heavy); letter-spacing: -.01em; text-align: center; }
-& .ed-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-& .ed-kind { display: grid; justify-items: center; align-content: start; gap: 10px; padding: 14px 8px 13px; --fill: var(--field); color: var(--ink); }
 & :is(.ed-shape, .ed-begin) { --under: var(--key-edge); }
-& :is(.ed-kind, .ed-shape, .ed-begin):hover { --fill: var(--field-hover); }
-& .ed-kind-pic, & .ed-shape-pic { height: 92px; display: grid; grid-template: 100% / 100%; place-items: end center; }
-& .ed-kind[data-kind="floats"] .ed-kind-pic, & .ed-shape[data-kind="floats"] .ed-shape-pic { place-items: center; }
+& :is(.ed-shape, .ed-begin):hover { --fill: var(--field-hover); }
+& .ed-shape-pic { display: grid; grid-template: 100% / 100%; place-items: end center; }
+& .ed-shape[data-kind="floats"] .ed-shape-pic { place-items: center; }
 & .ed-start .spr { max-width: 100%; max-height: 100%; object-fit: contain; }
-& .ed-kind-words { display: grid; justify-items: center; gap: 2px; }
-& .ed-kind b, & .ed-shape b { font-size: var(--text); font-weight: var(--bold); }
-& .ed-kind small, & .ed-shape small { font-size: var(--text-small); color: var(--ink-3); }
-& .ed-kind:hover .spr, & .ed-kind.on .spr, & .ed-shape:hover .spr { animation: ed-hop var(--hop) ease-out; }
+& .ed-shape b { font-size: var(--text); font-weight: var(--bold); }
+& .ed-shape small { font-size: var(--text-small); color: var(--ink-3); }
+& .ed-shape:hover .spr { animation: ed-hop var(--hop) ease-out; }
 @keyframes ed-hop { 35% { transform: translateY(-6px); } 70% { transform: translateY(0); } 85% { transform: translateY(-2px); } }
-/* what to start with: an empty grid with its sizes, and the shapes */
+/* an empty square with its sizes, the button for the templates and, once it's pressed, those */
 & .ed-with { display: grid; gap: 10px; }
 & .ed-with h2 { font-size: var(--text-mid); font-weight: var(--bold); color: var(--ink-3); text-align: center; }
-& .ed-shapes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-/* (as wide as its word, where that is longer than the others) */
-& .ed-shape { min-width: 94px; display: grid; justify-items: center; align-content: space-between; gap: 8px; padding: 12px 4px 11px; --fill: var(--field); color: var(--ink); }
-& .ed-shape .ed-shape-pic { width: 0; min-width: 100%; height: 84px; }       /* (its picture makes it no wider) */
-& .ed-empty { display: grid; justify-items: center; --fill: var(--field); --under: var(--key-edge); padding-bottom: 8px; }
-& .ed-empty .ed-shape { width: 100%; padding: 12px 8px 6px; gap: 6px; --under: var(--fill); }
-& .ed-empty .ed-shape-pic { height: 54px; }
+& .ed-templates { justify-self: center; }
+& .ed-templates[aria-expanded="true"] .ic { transform: scaleY(-1); }
+/* (all in one row, unless the letters are large) */
+& .ed-shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4em, 1fr)); gap: 8px; }
+& .ed-shapes[hidden] { display: none; }
+& .ed-shape { display: grid; justify-items: center; align-content: space-between; gap: 8px; padding: 12px 4px 11px; --fill: var(--field); color: var(--ink); }
+& .ed-shape .ed-shape-pic { width: 0; min-width: 100%; height: 72px; }       /* (its picture makes it no wider) */
+& .ed-empty { justify-self: center; width: min(280px, 100%); display: grid; justify-items: center; --fill: var(--field); --under: var(--key-edge); padding-bottom: 8px; }
+& .ed-empty .ed-shape { width: 100%; padding: 18px 8px 6px; gap: 10px; --under: var(--fill); }
+& .ed-empty .ed-shape-pic { height: 96px; }
 & .ed-empty .seg button { min-width: 32px; padding-inline: 6px; }
 & .ed-sizes { padding: 0 8px; }
 /* (as many squares as it will have) */
-& .ed-blank { width: 54px; height: 54px; box-shadow: 0 0 0 2px var(--rule-on-ground); background: ${checks('var(--checks)', 'var(--sheet)')} 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
+& .ed-blank { width: 96px; height: 96px; box-shadow: 0 0 0 2px var(--rule-on-ground); background: ${checks('var(--checks)', 'var(--sheet)')} 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
 
-/* an animation's editor. The page it begins on lies over the rest, which is there already */
-&.ed-play .ed-start { position: absolute; inset: 44px 0 0; z-index: 4; padding: 12px; background: var(--sheet); }
-@media (pointer: coarse) { &.ed-play .ed-start { top: 52px; } }
+/* What an animation or a companion begins with lies over the rest when that is there already */
+&:is(.ed-play, .ed-to-begin) .ed-start { position: absolute; inset: 44px 0 0; z-index: 4; padding: 12px; background: var(--sheet); }
+@media (pointer: coarse) { &:is(.ed-play, .ed-to-begin) .ed-start { top: 52px; } }
 &.ed-to-begin .ed-body > :not(.ed-start) { visibility: hidden; }
 & .ed-play-start .card { width: min(780px, 100%); gap: 18px; }
 & .ed-begin-head { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
 & .ed-begin-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; text-align: center; }
+/* (what it's for, with a button for another; the moments to choose from have a line of their own under that) */
+& .ed-for { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+& .ed-for b { font-size: var(--text); font-weight: var(--bold); }
+& .ed-for .btn[aria-expanded="true"] .ic { transform: scaleY(-1); }
+& .ed-begin-head .ed-for { justify-content: center; }
+& .ed-begin-head .ed-for ~ .ed-moments { order: 1; flex: 1 0 100%; }
 & .ed-moments { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 & .ed-begin-head .ed-moments { justify-content: center; }
 & .ed-moments .ed-choice { padding: 4px 11px; font-size: var(--text-detail); line-height: 1.2; }
@@ -344,7 +349,6 @@ ${CONTROLS}
 & .ed-pictures { --pic: 52px; position: relative; display: flex; gap: 4px; padding: 2px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--rule-on-ground) transparent; }
 & .ed-picture { position: relative; flex: none; min-width: 62px; display: grid; justify-items: center; gap: 3px; padding: 5px 6px 4px; --fill: var(--field); color: var(--ink-2); touch-action: pan-x; user-select: none; -webkit-user-select: none; }
 & .ed-picture:hover { --fill: var(--field-hover); color: var(--ink); }
-& .ed-picture.ed-on::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; border-block: 4px solid transparent; border-inline-start: 6px solid var(--ink); }   /* playing beside the grid */
 & .ed-picture-pic { height: var(--pic); display: grid; place-items: end center; }
 & .ed-picture-pic canvas { display: block; image-rendering: pixelated; pointer-events: none; }
 & .ed-picture-of { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
@@ -367,6 +371,9 @@ ${CONTROLS}
 & .ed-play-card .ed-about { display: block; }
 & .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
 & .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
+/* (the chosen one's name can take two lines, as high as the button beside it: with the arrow keys the list under it stays where it is) */
+& .ed-when .ed-for { flex-wrap: nowrap; }
+& .ed-when .ed-for b { min-width: 0; line-height: calc(var(--ctl) / 2); }
 /* Keep the same line breaks when a moment is chosen, even when the words just fit. */
 & .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); }
 & .ed-when .ed-moments > * { min-width: 0; padding-inline: 6px; font-size: var(--text-small); overflow-wrap: anywhere; }
@@ -425,8 +432,6 @@ ${CONTROLS}
   & .ed-hand { grid-area: 2 / 2 / -1 / 3; min-height: 0; max-height: none; margin: 0 -12px 0 0; padding: 0 8px 0 10px; border: 0; border-inline-start: 1px solid var(--rule); }
   & .ed-hand-of { display: block; } & .ed-hand-of b { display: block; line-height: 18px; }
   & .ed-start .card { padding: 14px 20px 18px; gap: 12px; }
-  & .ed-start .ed-kind-pic { height: 64px; }
-  & .ed-kind { padding: 10px 8px; gap: 8px; }
 }
 @container editor (max-width: 759px) and (min-width: 700px) { & .ed-arrows ~ .ed-count { display: none; } }
 /* too low for the smallest squares of a large grid: its column scrolls */
@@ -448,8 +453,8 @@ ${CONTROLS}
   & .ed-bar { height: auto; min-height: calc(var(--ctl) + 12px); flex-wrap: wrap; gap: 4px; padding: 6px 8px 6px 4px; }
   & .ed-name { flex: 1 1 60px; max-width: 220px; }
   & .ed-bar .ed-grow { flex: none; margin-inline-start: auto; }
-  &.ed-play .ed-body:has(.ed-start) { position: relative; overflow: clip; }
-  &.ed-play .ed-start { inset: 0; overflow: auto; }
+  &:is(.ed-play, .ed-to-begin) .ed-body:has(.ed-start) { position: relative; overflow: clip; }
+  &:is(.ed-play, .ed-to-begin) .ed-start { inset: 0; overflow: auto; }
   & .ed-use .btn { height: auto; min-height: var(--ctl); white-space: normal; overflow-wrap: anywhere; }
   & .ed-state.ed-bad { order: 1; flex: 1 0 100%; max-height: 30cqh; overflow: auto; white-space: normal; overflow-wrap: anywhere; }
   & .ed-state { flex: none; }   /* (the name makes room for it) */
@@ -487,39 +492,25 @@ ${CONTROLS}
   & .ed-hand { flex: none; max-height: 86px; }
   & .ed-start { order: 1; place-items: start stretch; overflow: visible; grid-template-columns: minmax(0, 1fr); }
   & .ed-start .card { padding: 14px; gap: 14px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
-  & .ed-kinds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); }
-  & .ed-kind-pic { height: 72px; }
-  /* the empty grid in a row of its own, over the shapes */
-  & .ed-shape { min-width: 84px; padding-inline: 2px; }
-  & .ed-empty { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; padding: 8px; }
-  & .ed-empty .ed-shape { width: auto; grid-auto-flow: column; align-items: center; align-content: center; gap: 12px; padding: 4px 8px; }
-  & .ed-empty .ed-shape-pic { width: auto; min-width: 0; height: 48px; } & .ed-blank { width: 48px; height: 48px; }
-  & .ed-sizes { padding: 0; }
+  /* (at least as wide as its word) */
+  & .ed-shapes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); gap: 8px; }
+  & .ed-empty { width: 100%; }
 }
 @container editor (max-width: 399px) { & .ed-plays .btn > .ic { display: none; } & .ed-plays .btn { padding: 0 10px; } }
 /* the first question in a low window */
 @container editor (max-height: 455px) {
   & .ed-start .card { padding: 12px 14px; gap: 10px; }
-  & .ed-kind { padding: 8px 8px 9px; gap: 6px; }
-  & .ed-kind-pic { height: 64px; }
 }
-/* and wide enough: the shapes beside the kinds of body */
+/* and wide enough */
 @container editor (min-width: 700px) and (max-height: 455px) {
-  & .ed-start .card { width: 100%; grid-template-columns: 170px minmax(0, 1fr); gap: 10px 14px; }
-  & .ed-start h1 { grid-column: 1 / -1; font-size: var(--text-short); }
-  /* The moments need the width of the card. Only the body shapes use the side column. */
+  & .ed-start .card { width: 100%; }
+  & .ed-start h1 { font-size: var(--text-short); }
   & .ed-play-start .card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-block: 8px; }
   & .ed-begin-head { align-items: center; }
   & .ed-begin-head .ed-moments { flex: 1 1 0; }
   & .ed-begin-head .seg { flex: none; }
   & .ed-begin-head .ed-choice { padding-inline: 7px; }
   & .ed-begin { padding-block: 6px; gap: 4px; }
-  & .ed-kinds { grid-template-columns: none; gap: 8px; }
-  & .ed-kind { grid-template-columns: 48px 1fr; align-content: center; align-items: center; padding: 8px 10px; }
-  & .ed-start .ed-kind-pic { height: 48px; }
-  & .ed-kind-words { justify-items: start; justify-self: start; text-align: start; }
-  & .ed-with { align-content: center; }
-  & .ed-shapes { gap: 8px; } & .ed-shape { min-width: 70px; } & .ed-shape .ed-shape-pic { height: 66px; } & .ed-empty .ed-shape-pic { height: 40px; } & .ed-blank { width: 40px; height: 40px; }
 }
 /* while its animations are open the preview stays on top, so that a click on one is seen; the whole grid still fits below it */
 @container editor (max-width: 699px) and (min-height: 520px) {

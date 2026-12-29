@@ -71,6 +71,7 @@ export async function rise(g, ms = 650) {
 
 export default {
   label: 'Melts',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

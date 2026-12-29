@@ -44,6 +44,7 @@ function shellOf(me) {
 
 export default {
   label: 'Hamster ball',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, R = radiusOf(me);
     const dir = Math.sign((spotPoint(me, spot)?.x ?? me.x) - me.x) || me.face;

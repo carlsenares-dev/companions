@@ -1,4 +1,4 @@
-// page-make: 53 checks, on the preview
+// page-make: 54 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Make your own and the pages behind it, with the real editor and what the browser
 // keeps. What becomes of a file, of one that is colored and of one that is deleted, whatever is refused meanwhile, is `made`, `drawing` and `skins`, which run
 // on this menu too, and in tools/menu-make.test.mjs. Here is what only this page has: where each thing leads and back again, everything somebody made in one
@@ -31,7 +31,7 @@ async function open(size) {
       await pause(60);
     },
     async inEditor() { await until(() => me.editor() && me.one('.ed-paper, .ed-start, .ed-play'), 'the editor'); await pause(40); },
-    async leave() { while (me.editor()) { await me.click(me.on('start:back') ? 'start:back' : 'back'); await pause(60); } },
+    async leave() { while (me.editor()) { await me.click('back'); await pause(60); } },
     // Somebody has made these: a companion of a player skin, one that isn't finished, a skin and an animation.
     async some() {
       await me.made.addSkin(await png('gardener'), 'Nova.png');
@@ -64,7 +64,7 @@ await part('the first page', async () => {
   await me.click('made:choose');
   check('a click on it asks for the file at once', asked, asked === 1);
   const all = me.one('.page').textContent;
-  check('the game is named in one sentence and nowhere else', all.match(/Minecraft[^.]*/g), all.split('Minecraft').length === STRINGS['made.worksWith'].split('Minecraft').length && all.includes(STRINGS['made.worksWith']) && all.includes(STRINGS['made.stays']));
+  check('the game is only named in the line about the file and in the one that says whose it isn’t', all.match(/Minecraft[^.]*/g), all.split('Minecraft').length === 3 && ['made.worksWith', 'made.stays', 'made.notOfficial'].every(key => all.includes(STRINGS[key])));
   await me.click('made:where');
   check('where a skin’s file may be is one click away', me.one('.of-files').textContent.length, ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].every(key => me.one('.of-files').textContent.includes(STRINGS[key])));
   await me.click('made:where');
@@ -79,9 +79,9 @@ await part('a new companion', async () => {
   await me.leave();
   check('Back leads to the same page, with the keyboard where it was', `${me.title()}; ${me.focus()}`, me.title() === STRINGS['make.new'] && me.focus() === 'made:color');
   await me.click('made:color'); await me.inEditor();
-  await me.click('start:from:companion');
-  me.key('Escape'); me.key('Escape');
-  check('Escape twice hands the keyboard straight back to the opener', me.focus(), !me.editor() && me.focus() === 'made:color');
+  check('it asks for nothing a second time: an empty square, and templates behind their button', me.all('.ed-start button').map(one => one.dataset.focus), !me.one('.ed-from') && me.on('start:templates').getAttribute('aria-expanded') === 'false' && !me.all('[data-shape]').some(me.seen));
+  me.key('Escape');
+  check('Escape hands the keyboard straight back to the opener', me.focus(), !me.editor() && me.focus() === 'made:color');
   await me.click('made:picture'); await me.inEditor();
   check('from a picture it opens on the page for that', !!me.one('.ed-way-picture'), me.one('.ed-way-picture'));
   await me.leave();
@@ -123,7 +123,7 @@ await part('for whom', async () => {
 
 await part('everything somebody made', async () => {
   const go = me.one('.go-on');
-  check('the first page says how much there is, and leads on with what isn’t finished', `${me.on('make:yours').textContent}; ${go.textContent}`, me.on('make:yours').textContent.endsWith('4') && go.textContent === text('make.goOn', { name: 'Pebble' }));
+  check('the first page says how much there is, and leads on with what isn’t finished', `${me.on('make:yours').textContent}; ${go.textContent}`, me.on('make:yours').textContent.endsWith('4') && go.textContent === STRINGS['made.continue'] && go.title === text('made.continueWith', { name: 'Pebble' }));
   await me.click(go); await me.inEditor();
   check('one click goes on with it', me.one('.ed-name').value, me.one('.ed-name').value === 'Pebble');
   await me.leave();
@@ -157,9 +157,10 @@ await part('what can be done with one', async () => {
   const files = [];
   me.w.URL.createObjectURL = file => { files.push(file); return 'blob:none'; };
   me.w.HTMLAnchorElement.prototype.click = () => {};
-  for (const name of ['Nova', 'Sunset', 'Wave twice']) await me.choose(name, 'made.saveFile');
-  await until(() => files.length === 3, 'three files');
-  check('each goes out as a file, and that is said', me.one('.told').textContent, files.length === 3 && me.one('.told').textContent === STRINGS['made.fileSent']);
+  // (Nova is a player skin nobody has changed: its file is the one it came from, so there is none to save.)
+  for (const name of ['Sunset', 'Wave twice']) await me.choose(name, 'made.saveFile');
+  await until(() => files.length === 2, 'two files');
+  check('each goes out as a file, and that is said', me.one('.told').textContent, files.length === 2 && me.one('.told').textContent === STRINGS['made.fileSent']);
 });
 
 await part('deleted here', async () => {

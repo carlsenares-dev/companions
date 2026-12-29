@@ -2,7 +2,7 @@
 // its box and up to one after the other. One is missing, says the sign. It isn't that one. Then it sees which one it is.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
+import { during, env, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
 import { cast, setShape, pointOf, heightOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -210,10 +210,11 @@ export async function findRobots(g) {
 
 export default {
   label: 'Finds robots',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    if (!await findRobots(g)) await checkItself(g);
+    if (!await findRobots(g)) await during(g, 'notaask', () => checkItself(g));
   },
 };

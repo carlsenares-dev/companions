@@ -40,6 +40,7 @@ function driveAt(me, at) {
 
 export default {
   label: 'Disk drive',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, here = { x: me.x, y: me.y };
     let end = spotPoint(me, spot), next = 0;

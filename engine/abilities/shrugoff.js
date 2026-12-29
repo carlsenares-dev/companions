@@ -243,6 +243,7 @@ export async function trial(g, name) {
 
 export default {
   label: 'Nothing hurts',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

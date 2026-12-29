@@ -35,6 +35,7 @@ function beamProp(me, dir) {
 
 export default {
   label: 'Scans screen',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose;
     // Toward the side with more room on what it's on.

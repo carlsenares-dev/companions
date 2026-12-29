@@ -87,19 +87,31 @@ export function createCompany({ kind, men, building, hits, cast, leaves = () => 
     return null;
   }
   // (In every frame, also where nothing stands: nothing is made for it then.)
+  // A missed opportunity keeps its usual wait. Refusal leaves the
+  // clock due and the same invitation available for another try.
+  let pending = null;
+  function endTurn() {
+    if (pending && !pending.refused) { waited = pending.elapsed; due = pending.next; }
+    pending = turn = null;
+  }
   function step(at, snow, still, gap) {
     const ms = last === null || still || gap ? 0 : Math.max(0, at - last);
     field = snow; last = at; if (ms) waited += ms;
-    if (turn && (still || gap || at - turn.since > own.waits)) turn = null;
+    if (pending) pending.elapsed += ms;
+    if (turn && (still || gap || at - turn.since > own.waits)) endTurn();
     if (still || gap || on || turn || waited < due * activity().together) return;
-    waited = 0; due = pause();
+    const next = pause();
     turn = chooses(at);
+    if (turn) pending = { next, elapsed: 0 };
+    else { waited = 0; due = next; }
   }
 
   // Asked by one that rests: its script, or null.
-  function notice(me) {
+  function notice(me, began, plays, accept = () => true) {
     if (turn?.me !== me) return null;
-    if (!isFree() || idleIsHeld() || !isOpen(turn.man) || !canCome(me, turn.man)) { turn = null; return null; }
+    if (!isFree() || idleIsHeld() || !isOpen(turn.man) || !canCome(me, turn.man)) { endTurn(); return null; }
+    pending.refused = !accept();
+    if (pending.refused) return null;
     const its = turn;
     return g => keeps(g, its);
   }
@@ -108,7 +120,7 @@ export function createCompany({ kind, men, building, hits, cast, leaves = () => 
   async function keeps(g, its) {
     const { me } = g, { what, man } = its;
     if (turn !== its) return;
-    turn = null;
+    endTurn();
     standHere(me);
     const place = isOpen(man) && me.anchor ? placeOf(what, me, man) : null;
     if (!place) return;
@@ -164,7 +176,7 @@ export function createCompany({ kind, men, building, hits, cast, leaves = () => 
     has: me => on?.me === me || turn?.me === me, isAt: me => on?.me === me,
     hit(me) { if (on?.me !== me) return false; on.hit(); return true; },
     // The weather was switched off: that is the end of it, at once.
-    stops() { on?.answers.ends(); on = turn = null; },
+    stops() { on?.answers.ends(); on = null; endTurn(); },
     clear() { this.stops(); field = last = null; waited = 0; due = pause(); },
     seen: () => ({ ...seen, on: on && { me: on.me, man: on.man, what: on.what }, turn }),
   };

@@ -186,6 +186,7 @@ const canShip = me => !!me.design.body.cargo && !!me.design.body.variants?.shipp
 
 export default {
   label: 'Sends container',
+  size: 'big',
   range: 'far',
   async idle(g) {
     const me = g.me, p = me.pose;

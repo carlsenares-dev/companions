@@ -66,6 +66,7 @@ async function peep(g, it) {
 
 export default {
   label: 'Baby house',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

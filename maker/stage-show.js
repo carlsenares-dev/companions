@@ -324,7 +324,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     }
     mark(on);
   }
-  // The editor marks the picture that is on.
+  // Which picture is on, for whoever wants to know.
   function mark(on) { if (on !== loop.on) tell('picture', { look: loop.on = on }); }
   // A new design has the stage: one with the same animation goes on with it, before anything else of it is seen.
   function carryOn() {

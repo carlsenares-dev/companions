@@ -19,6 +19,7 @@ const DUST = ['#D8CFC2', '#BFB4A4', '#E6BE55'], TIME = 2600;
 export default {
   label: 'Cleans pointer',
   pointer: {
+    size: 'medium',
     again: [40, 120],
     async play(g, { shown }) {
       const me = g.me, p = me.pose, s = me.s;

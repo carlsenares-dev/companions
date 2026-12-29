@@ -16,6 +16,7 @@ const BESIDE = 15;               // how far from it she looks at it (her pixels)
 
 export default {
   label: 'Something\'s gone',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, { s } = me;
     standHere(me);

@@ -29,6 +29,7 @@ const hatPx = me => {
 
 export default {
   label: 'Knits',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

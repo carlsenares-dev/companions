@@ -151,5 +151,5 @@ async function play(g, { shown }) {
 
 export default {
   label: 'Catches pointer',
-  pointer: { reach: 'screen', again: [45, 120], play },
+  pointer: { size: 'big', reach: 'screen', again: [45, 120], play },
 };

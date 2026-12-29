@@ -24,6 +24,7 @@ const UP = GILL.map(([c, r, t]) => [r, -c, t]);   // standing up, worn like a fl
 
 export default {
   label: 'Grows back',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

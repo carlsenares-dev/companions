@@ -8,6 +8,7 @@ import { selection, GREEN, PALE } from './excelparts.js';
 const BOLT=sprite('..Y.\n.YY.\nYYY.\n.YY.\n.Y..',{Y:'#F4C449'},-2,-3);
 export default {
   label: 'Flash Fill',
+  size: 'big',
   async travel(spot,g) {
     const me=g.me,p=me.pose,s0=me.s,x0=me.x,y0=me.y;
     let end=spotPoint(me,spot);if(!end)return;

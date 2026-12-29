@@ -151,6 +151,7 @@ async function ketchup(g) {
 
 export default {
   label: 'Gets pushed',
+  size: ['medium', 'big'],
   async idle(g) {
     const me = g.me;
     standHere(me);

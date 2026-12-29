@@ -29,6 +29,7 @@ export const mouthOf = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 14 * m
 
 export default {
   label: 'Burps paper',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const geo = me.anchor && baseOf(me.anchor).geom();

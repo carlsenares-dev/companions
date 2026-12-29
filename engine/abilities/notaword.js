@@ -2,7 +2,7 @@
 //
 // The sentence that's left is not one it wants to be seen with. The word lies on the ground, and the box has no hands.
 
-import { wait, animate, lerp, clamp, easeInOut, easeOut, isCurrent } from '../core.js';
+import { during, wait, animate, lerp, clamp, easeInOut, easeOut, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -23,11 +23,12 @@ async function stamp(g, high, land) {
 
 export default {
   label: 'Loses word',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    if (!await roomFor(g, 9, outTo(me), true)) { await checkItself(g); return; }
+    if (!await roomFor(g, 9, outTo(me), true)) { await during(g, 'notaask', () => checkItself(g)); return; }
     let o = null, a = null;
     try {
       setShape(me, 'normal', 'front');

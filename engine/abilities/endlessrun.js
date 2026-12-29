@@ -21,6 +21,7 @@ const LEAP_AT = 11;              // it jumps as the cactus gets this close
 
 export default {
   label: 'Endless run',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

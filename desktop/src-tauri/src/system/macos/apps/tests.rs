@@ -357,6 +357,34 @@ fn the_places_on_the_desktop_follow_what_is_known_of_its_pictures() {
 }
 
 #[test]
+fn while_text_is_kept_free_the_icons_stay_known_without_a_place_and_nothing_is_asked_of_their_files() {
+    let off = || SpotRules::new(false, true, true, Vec::<String>::new());
+    let mut looker = Looker::new(AppParts::ALL, AppsControl::default());
+    looker.finder = Some((Application::new(11), Program { bundle: icons::FINDER.into(), name: "Finder".into(), ..Program::default() }));
+    looker.icons = vec![(0x1a, Rect::new(1400, 100, 1464, 164)), (2, Rect::new(0, 0, 0, 0))];
+    looker.pictures = Pictures::knowing([(0x1a, 1.5)]);
+    looker.stand_on_icons();
+    let seen = |looker: &Looker, rules: &SpotRules| {
+        let desktops = vec![Desktop { monitor: "display:1".into(), icons_hidden: false }];
+        let mut snap = Snapshot { monitors: vec![monitor()], desktops, ..Snapshot::default() };
+        place(&looker.found(&snap), &mut snap, rules, &[]);
+        let icons: Vec<_> = snap.icons.iter().map(|i| (i.key.clone(), i.bounds)).collect();
+        (snap.spots.iter().map(|s| s.id.clone()).collect::<Vec<_>>(), icons)
+    };
+    assert_eq!(seen(&looker, &SpotRules::default()), (vec!["icon1a".to_string()], vec![]), "off: nothing more is told than their places");
+    let told = vec![("desktop:icon1a".to_string(), Rect::new(1400, 100, 1464, 164))];
+    let both = SpotRules::default().with_keep_free(true);
+    looker.follow(both.clone());
+    assert_eq!((seen(&looker, &both), looker.pictures.count()), ((vec!["icon1a".to_string()], told.clone()), 1));
+    // Nobody goes to them any more, and nobody covers them either.
+    let free = off().with_keep_free(true);
+    looker.follow(free.clone());
+    assert_eq!((seen(&looker, &free), looker.pictures.count(), looker.desktop_looked), ((vec![], told), 0, None));
+    looker.follow(off());
+    assert_eq!((seen(&looker, &off()), looker.icons.len()), ((vec![], vec![]), 0));
+}
+
+#[test]
 fn an_app_of_chromiums_is_asked_for_its_pages_once_and_then_its_page_gives_places() {
     use controls::El;
     let (mut looker, window, snap) = without_page(Web::Chromium { browser: true }, its_pages_on());
@@ -722,7 +750,7 @@ fn the_apps_with_pages_and_the_switch_by_hand_are_told() {
         place(&looker.found(&snap), &mut snap, &rules, &[]);
         (snap.by_hand, snap.spots.iter().any(|s| s.by_hand))
     };
-    assert_eq!((by_hand(SpotRules::default()).0, by_hand(SpotRules::default().with_by_hand(false))), (true, (false, false)));
+    assert_eq!((by_hand(SpotRules::default()).0, by_hand(SpotRules::default().with_keep_free(true))), (true, (false, false)));
 }
 
 #[test]
@@ -859,6 +887,17 @@ fn icons_go_with_the_look_that_sees_them_hidden_each_on_its_own_monitor() {
     assert_eq!(placed(Some(true), Some(true)), [""; 0]);
     // A full-screen app on the first one: its desktop isn't on screen.
     assert_eq!(placed(None, Some(false)), ["icon2"]);
+    // What is to be kept free goes the same way, after the widgets that nobody goes to.
+    let found = Found { icons: vec![OnDesktop::icon("icon1", Rect::new(1400, 60, 1464, 124)), OnDesktop::icon("icon2", Rect::new(1600, 60, 1664, 124))], ..Found::default() };
+    let free = |rules: &SpotRules| {
+        let desktops = vec![Desktop { monitor: "display:1".into(), icons_hidden: true }, Desktop { monitor: "display:2".into(), icons_hidden: false }];
+        let widget = OnDesktop::widget(&crate::system::Widget { id: 7, bounds: Rect::new(100, 100, 264, 264) });
+        let mut snap = Snapshot { monitors: vec![monitor(), side.clone()], desktops, icons: vec![widget], ..Snapshot::default() };
+        place(&found, &mut snap, rules, &[]);
+        snap.icons.into_iter().map(|i| i.key).collect::<Vec<_>>()
+    };
+    assert_eq!(free(&SpotRules::default().with_keep_free(true)), ["widget:7", "desktop:icon2"]);
+    assert_eq!(free(&SpotRules::default()), ["widget:7"]);
 }
 
 #[test]

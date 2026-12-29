@@ -151,6 +151,7 @@ async function alone(g) {
 
 export default {
   label: 'Counts mines',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

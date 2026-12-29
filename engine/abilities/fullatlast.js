@@ -120,6 +120,7 @@ export async function atLast([g, ...others]) {
 
 export default {
   label: 'Last percent',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

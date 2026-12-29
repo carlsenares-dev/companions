@@ -11,6 +11,7 @@ const GRASS = ['#5DA83A', '#7CC24F', '#4A8F2C', '#91BD59'];
 
 export default {
   label: 'Eats grass',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.design.body.side?.neck || me.anchor?.rest !== 'stand') return;

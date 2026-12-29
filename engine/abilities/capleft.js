@@ -14,6 +14,7 @@ const PATIENCE = 18000;          // ms he stays under it at most
 export default {
   label: 'Hides in cap',
   pointer: {
+    size: 'small',
     again: [20, 60],
     async play(g, { shown }) {
       const me = g.me, t0 = clockNow();

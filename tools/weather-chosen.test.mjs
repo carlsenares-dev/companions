@@ -65,7 +65,8 @@ test('on a phone\'s page, with a list right under its bar, two who are asked for
 });
 
 test('who is asked for a snowman builds the largest there is room for, one alone none that takes long; and only where not even a tiny one fits there is no room', async () => {
-  const { big, small, tiny } = building.sizes, room = high => [[200, 1400, (high + 1) * S]];
+  // (All over the page: at its sides there would be room at the bottom.)
+  const { big, small, tiny } = building.sizes, room = high => [[0, 1600, (high + 1) * S]];
   for (const [windows, two, alone] of [[room(big.high), 'big', 'small'], [room(small.high), 'small', 'small'], [room(tiny.high), 'tiny', 'tiny'], [room(tiny.high - 4), null, null]]) for (const [id, options, size] of [['clawd', { with: 'bit' }, two], ['clawd', {}, alone], ['bit', {}, alone]]) {
     await page(['clawd', 'bit'], { windows });
     // (Bit's head is high enough for the last ball of a big one.)
@@ -92,16 +93,16 @@ test('asked for a fight just after the snow was switched off, while the old one 
   }
 });
 
-test('while the snow still settles they wait until there is enough for the largest, and take a smaller one where that doesn\'t come', async () => {
+test('they wait until there is enough for the largest: while the snow still settles, and where as much as they need comes down for them', async () => {
   await page(['clawd', 'bit'], { snowed: null });
   desk.choose({ kind: 'snow' }); desk.runtime.commands.startShower({ ago: 150 * SECOND }); await desk.play(100);
   await stand(['clawd', 'bit'], [690, 910]);
   assert.deepEqual([await answers('clawd', { with: 'bit', what: 'snowman' }), man().look.size], [PLAYED, 'big']);
-  // (Enough for a tiny one lies there, and it has snowed for so long that no more comes in a moment.)
+  // (Enough for a tiny one lies there.)
   await page(['clawd', 'bit'], { windows: [WINDOW] });
   const { deep } = building.sizes.big;
   for (let x = WINDOW[0] + S / 2; x < WINDOW[1]; x += S) desk.take(x, Math.max(0, desk.depth(x) - (deep + building.sizes.tiny.deep) / 2));
-  assert.deepEqual([await answers('clawd', { with: 'bit', what: 'snowman' }), man().look.size], [PLAYED, 'tiny']);
+  assert.deepEqual([await answers('clawd', { with: 'bit', what: 'snowman' }), man().look.size], [PLAYED, 'big']);
 });
 
 test('one that was asked for takes no turn from those that come by themselves: neither the snowfall\'s own nor its size', async () => {
@@ -124,7 +125,7 @@ test('one that was asked for takes no turn from those that come by themselves: n
 });
 
 test('where a big one takes up the only edge, there is no room for another one that somebody chose until it is time for the tiny one beside it: then it is that', async () => {
-  await page(['clawd', 'bit'], { windows: [WINDOW], lies: 3 });
+  await page(['clawd', 'bit'], { windows: [[0, 1600, TOP]], lies: 3 });
   await desk.lie();
   const choice = { with: 'bit', what: 'snowman' };
   assert.deepEqual([await answers('clawd', choice), man().look.size], [PLAYED, 'big']);
@@ -173,7 +174,7 @@ test('a fight somebody chose while a snowman is being built close by begins mean
 });
 
 test('somebody\'s choice doesn\'t wait for a tiny one that is being built beside a big one: where there is room for both it begins, else there is no room', async () => {
-  for (const [windows, answer] of [[[[100, 760, 300, 420], [840, 1500, 300, 420]], PLAYED], [[[100, 760, 300, 420]], no('room')]]) {
+  for (const [windows, answer] of [[[[100, 760, 300, 420], [840, 1500, 300, 420]], PLAYED], [[[0, 1600, 300, 420]], no('room')]]) {
     await page(['clawd', 'bit', 'duck', 'cat'], { windows, lies: 3 });
     const it = await bigOne(['clawd', 'bit'], [340, 540]);
     await stand(['bit'], [it.x + 110]);

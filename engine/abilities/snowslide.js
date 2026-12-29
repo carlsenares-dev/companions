@@ -31,6 +31,7 @@ function moundPx(w, h) {
 
 export default {
   label: 'Snow slide',
+  wide: FAR + IN + HEAP.w / 2,
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, room = d => snow.room(d, (FAR + IN) * s, HEAP.w / 2 + 2);
     const dir = snow && [face, -face].find(d => room(d) >= (NEAR + IN) * s);

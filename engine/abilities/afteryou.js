@@ -196,6 +196,7 @@ async function onlyOne(g) {
 
 export default {
   label: 'After you!',
+  size: 'big',
   async idle(g) {
     if (itsTurn(g.me, 'cake', 8, 16)) await politely(g);
   },

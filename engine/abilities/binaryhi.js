@@ -14,6 +14,7 @@ const SAID = 'Hi!';
 
 export default {
   label: 'Blinks hello',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

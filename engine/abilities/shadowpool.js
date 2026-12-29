@@ -56,6 +56,7 @@ export async function riseUp(g, ledge, ms = 1100) {
 
 export default {
   label: 'Shadow pool',
+  size: 'medium',
   // (It leaps out of the way of a big attack, or comes down: getaway.js.)
   leaves(me, x, y, lands) { smoke(me, x, y - (lands ? 1 : 6) * me.s, lands ? 6 : 14, 5); if (!lands) soulBurst(me, x, y - 6 * me.s, 4); },
   async travel(spot, g0, from) {
