@@ -19,6 +19,7 @@ const UP = 22;                   // the little spring off an edge, her pixels pe
 
 export default {
   label: 'Lands on feet',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

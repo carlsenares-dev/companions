@@ -11,6 +11,7 @@ import { settle } from './curlroll.js';
 
 export default {
   label: 'Rolls',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, end = spotPoint(me, spot), art = me.design.body.side.variants.ball.art;
     if (!end) return;

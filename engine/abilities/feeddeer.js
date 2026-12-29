@@ -17,6 +17,7 @@ const NEAR = 14, FAR = 46;          // where it stands to eat, and where it come
 
 export default {
   label: 'Feeds deer',
+  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, q = me.anchor ? baseOf(me.anchor).geom() : null;
     // The side with room for it, if either has.

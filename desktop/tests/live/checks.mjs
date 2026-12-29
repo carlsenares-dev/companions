@@ -8,12 +8,17 @@
 // Nothing the log said before a check asked for something counts as its result: `mark` is where the
 // lines begin that do.
 import { STRINGS } from '../../../ui/strings.js';
+import { kindOf, readDraft, readKept } from '../../../engine/made-file.js';
+import { blockChoice } from '../../../engine/made-name.js';
+import { colorChoice } from '../../../engine/skins.js';
+import { STARTS } from '../../../maker/editor/hat-starts.js';
+import { looks, STRIPE } from './cast.mjs';
 import { driving, NotTested } from './driving.mjs';
 import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -36,6 +41,7 @@ const LARGER = 1.25;   // one scale so large has to be among those that were mea
 //   system        'macOS' or 'Windows'
 //   cast          cast.mjs castOf()
 //   skin          cast.mjs writeSkin(): a player skin's file, and the name and looks of its companion
+//   pictureFile   cast.mjs writePicture(): a drawing to drop in the editor
 //   installed     cast.mjs writeApp(): a file that stands for an app of this computer, and the app's name
 //   clicked       cast.mjs CORNERS and RIBBONS: two companions somebody made, and where to click at them
 //   windows       windows.mjs openHelper(), and `screen` what it says about the screen
@@ -51,7 +57,7 @@ const LARGER = 1.25;   // one scale so large has to be among those that were mea
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
@@ -1120,6 +1126,164 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     });
     return back ? ['bit', mine] : ['bit'];
   });
+
+  // ---------- making a hat, a color, a block and a companion ----------
+  if (only.includes('own')) {
+    const pink = '#FF6FA8', bit = 'bit', kept = new Map();
+    const press = async (...keys) => { for (const on of keys) await byHand({ do: 'press', on }); };
+    const bitHats = () => press('roster:bit', 'kind:hat');
+    // (The square in the middle of the grid is one of the cap's blue ones, and so is the pencil at first: a press would change nothing, and a hat
+    // nobody changed is not kept as an unfinished one.)
+    const newHat = () => press('hats:make', 'start:cap', 'color:#e5484d', 'grid');
+    const CAP = STARTS.find(({ key }) => key === 'cap'), redIn = (rows, colors) => [...rows.join('')].filter(letter => colors[letter]?.toLowerCase() === CAP.colors.b).length;
+    const notColored = ({ rows, colors }) => { const red = redIn(rows, colors), wanted = redIn(CAP.art, CAP.colors) + 1; return red === wanted ? null : `the hat has ${red} red squares, expected ${wanted}: a cap with one more`; };
+    const drop = file => byHand({ do: 'drop', file });
+    const choice = id => JSON.parse(app.settings()[`companion.${id}`] ?? '{}');
+    const noDrafts = () => {
+      const count = app.drafts().length;
+      return count ? `${count} ${count === 1 ? 'draft remains' : 'drafts remain'} after use` : null;
+    };
+    async function seesPage(what, sees) {
+      for (const end = now() + 10000; ; await sleep(250)) {
+        const page = await byHand({ do: 'look' });
+        if (sees(page)) return;
+        if (now() > end) throw new Error(`${what}: the settings window shows ${page.title}, editor ${page.editor ? 'open' : 'closed'}`);
+      }
+    }
+    async function newFile(kind, id) {
+      const added = () => app.keptFiles().filter(file => !kept.has(file.id));
+      await until(`${kind} was saved`, () => {
+        const files = added();
+        return files.length === 1 && (!id || files[0].id === id) && kindOf(files[0].text) === kind ? null
+          : `expected one new ${kind} file, found ${files.map(f => `${f.id} (${kindOf(f.text) ?? 'unreadable'})`).join(', ') || 'none'}`;
+      }, 20000);
+      const [file] = added(), value = readKept(file.text, { id: file.id, source: true });
+      if (value.problem || value.locked) throw new Error(`${file.id}: cannot read the whole ${kind} file (${value.problem ?? 'locked'})`);
+      kept.set(file.id, { ...file, kind });
+      return { id: file.id, ...value };
+    }
+    const wearsHat = hat => until('Bit wears the hat', () => choice(bit).outfit?.head !== hat ? `settings do not give Bit hat ${hat}`
+      : notOnScreen(here(bit), where()) || (here(bit).hat === hat ? null : `the overlay does not show Bit wearing hat ${hat}`), 10000);
+    const wearsColor = color => until('Bit wears the color', () => choice(bit).skin !== colorChoice(color) ? `settings do not give Bit color ${color}`
+      : notOnScreen(here(bit), where()) || (here(bit).skinColor?.toUpperCase() === pink ? null : `the overlay shows Bit's skin as ${here(bit).skinColor ?? 'its original color'}, expected ${pink}`), 10000);
+    const usesBlock = (player, block) => until('the player skin has the block', () => choice(player).block !== blockChoice(block) ? `settings do not give the player skin block ${block}`
+      : notOnScreen(here(player), where()) || (here(player).block === block ? null : `the overlay does not have block ${block} for the player skin`), 10000);
+    const showsDrawing = drawing => until('the picture companion appears as it was saved', () =>
+      notOnScreen(here(drawing.id), where()) || notAsDrawn(here(drawing.id), drawing), 20000);
+    const start = { ...alone, settings: { ...QUIET, 'desktop.cast': JSON.stringify([bit]), 'companion.bit': JSON.stringify({ activity: 'still' }) } };
+    let hat, color, player, block, drawing, half, madeAll = false;
+    const onScreen = () => [bit, ...[player, drawing?.id].filter(id => id && here(id))];
+
+    await run('own', [bit], start, async () => {
+      if (!await check('a hat is saved and Bit wears it with no draft left', async () => {
+        await until('Bit starts alone and still', () => where()?.companions.length !== 1 ? 'Bit is not alone on the screen' : notResting(here(bit), where()), 10000);
+        await openSettings();
+        await bitHats();
+        await newHat();
+        await press('use');
+        const file = await newFile('companion-hat'), wrong = notColored(file.hat);
+        hat = file.id;
+        if (wrong) throw new Error(wrong);
+        await seesPage('the hat editor closes after use', page => !page.editor);
+        await until('the used hat has no draft', noDrafts, 5000);
+        await wearsHat(hat);
+        return hat;
+      })) return;
+      if (!await check('a color is saved and Bit wears it on the screen', async () => {
+        await press('kind:skin', 'colors:make');
+        await byHand({ do: 'type', into: 'code', text: pink });
+        await press('chooser:done');
+        const file = await newFile('companion-color');
+        color = file.id;
+        if (file.color.colors[0].toUpperCase() !== pink) throw new Error(`the color file has ${file.color.colors[0]}, expected ${pink}`);
+        await wearsColor(color);
+        return pink;
+      })) return;
+      if (!await check('a block from a file is saved and chosen for the player skin', async () => {
+        player = await dropSkin(skin);
+        await newFile('companion', player);
+        await drop(STRIPE);
+        block = (await newFile('companion-block')).id;
+        await seesPage('the block import returns to Make your own', page => page.title === STRINGS['made.entry']);
+        await press(`roster:${player}`, 'kind:blocks', blockChoice(block));
+        await usesBlock(player, block);
+        return block;
+      })) return onScreen();
+      madeAll = await check('a companion from a picture is saved and appears as drawn', async () => {
+        await press('makeentry', 'make:companion', 'made:picture');
+        await drop(pictureFile);
+        await press('picture:go', 'use');
+        const { id, design, source } = await newFile('companion');
+        drawing = { id, looks: looks(design) };
+        if (source?.plan !== 'free') throw new Error(`the picture companion has source plan ${source?.plan ?? 'missing'}, expected free`);
+        await seesPage('the picture editor closes after use', page => !page.editor);
+        await until('nothing used has a draft', noDrafts, 5000);
+        await showsDrawing(drawing);
+        return id;
+      });
+      return onScreen();
+    });
+
+    if (madeAll) await run('own', [bit, player, drawing.id], { ...alone, start: 2 }, async () => {
+      if (!await check('the files and their choices survive a restart with no drafts left', async () => {
+        const files = new Map(app.keptFiles().map(file => [file.id, file.text]));
+        for (const { id, kind, text } of kept.values()) {
+          if (!files.has(id)) throw new Error(`the ${kind} file ${id} is missing after restart`);
+          if (files.get(id) !== text) throw new Error(`the ${kind} file ${id} changed after restart`);
+        }
+        if (files.size !== kept.size) throw new Error(`there are ${files.size} files after restart, expected ${kept.size}`);
+        const drafts = noDrafts();
+        if (drafts) throw new Error(drafts);
+        await wearsHat(hat);
+        await wearsColor(color);
+        await usesBlock(player, block);
+        await showsDrawing(drawing);
+        return `${kept.size} files, including the player skin`;
+      })) return;
+      await check('a hat left in the editor is kept as exactly one draft', async () => {
+        await openSettings();
+        await bitHats();
+        await newHat();
+        // The first Back from a new hat returns to the starter choices.
+        await press('back', 'back');
+        await until('the unfinished hat was saved', () => app.drafts().length === 1 ? null : `there are ${app.drafts().length} drafts, expected one`, 10000);
+        const [file] = app.drafts(), draft = readDraft(file.text), id = draft.source?.id;
+        if (draft.kind !== 'hat' || draft.locked || draft.source?.start !== 'cap' || draft.source.over !== bit || !draft.source.hat.rows.length || kept.has(id)) {
+          throw new Error('the draft is not a new cap for Bit');
+        }
+        const wrong = notColored(draft.source.hat);
+        if (wrong) throw new Error(wrong);
+        half = { ...file, hat: id };
+        return id;
+      });
+    });
+
+    if (half) await run('own', [bit, player, drawing.id], { ...alone, start: 3 }, async () => {
+      if (!await check('the half-done hat survives a restart and Continue opens its editor', async () => {
+        const drafts = app.drafts();
+        if (drafts.length !== 1 || drafts[0].id !== half.id || drafts[0].text !== half.text) {
+          throw new Error(`the half-done hat draft is missing or changed after restart (${drafts.length} drafts)`);
+        }
+        await openSettings();
+        await bitHats();
+        await press(`hats:continue:${half.hat}`);
+        await seesPage('Continue opens the hat editor', page => page.editor);
+        await press('back');
+        await seesPage('Back leaves the resumed hat editor', page => !page.editor);
+      })) return;
+      await check('discarding the draft and deleting the creations leaves the folder empty', async () => {
+        await press(`hats:discard:${half.hat}`, `hats:delete:${hat}`, 'kind:skin', `colors:delete:${color}`);
+        await press(`roster:${player}`, 'kind:blocks', `blocks:delete:${block}`);
+        for (const id of [drawing.id, player]) await press(`roster:${id}`, 'kind:made', 'made:delete');
+        await until('the creations are gone', () => {
+          if (!where()) return 'the overlay has not reported its cast since Delete';
+          const files = app.keptFiles(), drafts = app.drafts(), left = [player, drawing.id].filter(id => here(id));
+          return files.length || drafts.length || left.length ? `${files.length} files, ${drafts.length} drafts, ${left.length} new companions on screen` : null;
+        }, 10000);
+      });
+      return onScreen();
+    });
+  }
 
   // ---------- ordinary windows, and the app's own ----------
   const both = { settings: STILL, env: { COMPANIONS_DEBUG_COMPANIONS: PLAYERS.join(), COMPANIONS_DEBUG_APPS: '0' } };

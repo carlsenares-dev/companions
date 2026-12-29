@@ -71,6 +71,7 @@ const settle = (g, ms, k = 0.3) => animate(ms, g, t => { dip(g.me, k * Math.sin(
 
 export default {
   label: 'Stiff jumps',
+  size: 'medium',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me;
     let geo = ledge.geom();

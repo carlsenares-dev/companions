@@ -63,6 +63,7 @@ export async function dropFromHere(spot, g) {
 
 export default {
   label: 'Drips down',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

@@ -25,6 +25,7 @@ function glints(me, x, y, n = 5) {
 
 export default {
   label: 'Golden apple',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

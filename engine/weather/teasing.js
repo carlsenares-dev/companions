@@ -70,14 +70,16 @@ export function createTeasing({ kind, cast, free, resting, less = () => false })
   }
 
   // Asked by one that rests: its script, or null. `began`: the last snowfall; plays(): whether anybody still plays in the snow of it.
-  function notice(me, began, plays = () => true) {
+  function notice(me, began, plays = () => true, accept = () => true) {
     const now = clockNow();
     if (began !== snowfall) { snowfall = began; n = 0; }
     if (out && !isCurrent(out)) out = null;
     if (out || began === null || idleIsHeld() || less() || !joins(me)) return null;
     if (n >= own.most || !(now - last > pause(own.again)) || !free() || me.does?.pointer === false || !atRest() || now - looked < own.looksFor) return null;
+    const ready = plays() && aim(me) && snowFor(me, Math.sign(pointerAt().x - me.x) || 1);
+    if (ready && !accept()) return null;
     looked = now;
-    return plays() && aim(me) && snowFor(me, Math.sign(pointerAt().x - me.x) || 1) && throws;
+    return ready && throws;
   }
 
   // ---------- what it does ----------

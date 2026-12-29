@@ -37,6 +37,7 @@ const COUNTS = [1, 2, 5, 11, 24, 48, 87, 140, 233, 377, 610, 999];
 
 export default {
   label: 'Too much mail',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

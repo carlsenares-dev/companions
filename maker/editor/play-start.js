@@ -57,15 +57,14 @@ function telling([first, ...others]) {
 }
 
 export function createPlayStart(parent, { t, name, asks = false, on }) {
-  // Drawing it freely comes first, from each side there is. The templates are below, seen from the side chosen beside their name.
-  const head = h('div', { class: 'ed-begin-head' }), foot = h('div', { class: 'ed-begin-foot' }), part = label => h('div', { class: 'ed-begins', role: 'group', 'aria-label': label }), own = part(t('play.free')), ready = part(t('templates'));
-  const readyHead = h('div', { class: 'ed-begin-part' }), some = h('div', { class: 'ed-begin-some' }, readyHead, ready), drawsIt = h('div', { class: 'ed-begin-some' }, h('div', { class: 'ed-begin-part' }, h('h2', {}, t('play.free'))), own);
-  const el = h('main', { class: 'ed-start ed-play-start' }, h('div', { class: 'card' }, h('h1', {}, t('play.begin', { name })), head, drawsIt, some, foot));
+  const head = h('div', { class: 'ed-begin-head' }), tiles = h('div', { class: 'ed-begins', role: 'group', 'aria-label': t('play.begins') }), foot = h('div', { class: 'ed-begin-foot' });
+  const el = h('main', { class: 'ed-start ed-play-start' }, h('div', { class: 'card' }, h('h1', {}, t('play.begin', { name })), head, tiles, foot));
   parent.append(el);
-  for (const one of [own, ready]) oneStop(one);
+  oneStop(tiles);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, still, from, i }. share: how much of the room it takes; still: the picture it shows; from: when its round began, null while it stands still
-  const when = createMoments(head, t, { asks, pick: on.moment });
+  let sides = null;                                            // { views, view }, to choose from beside the moment
+  const when = createMoments(head, t, { asks, pick: on.moment, more: () => [sides.views.length > 1 && seg({ label: t('view'), focus: 'view', value: sides.view, options: sides.views.map(one => [one, t(one)]), onPick: on.look })] });
 
   // Once round, from the first picture on, and then it stands still again.
   function draw(film, i) { if (film.i !== i) { film.i = i; drawPicture(film.canvas, { ...film, art: film.play.pictures[i].art, room: film.share.map((part, n) => part * room[n]) }); } }
@@ -85,22 +84,19 @@ export function createPlayStart(parent, { t, name, asks = false, on }) {
   }
 
   // All of them as large as the largest lets them be, so nobody is smaller in one than in the others.
-  function make(all) {
-    const ways = all.filter(({ play }) => play), parts = ways.map(({ play: { pictures } }) => seenPart(pictures.map(({ art }) => art))), most = [2, 3].map(n => Math.max(...parts.map(part => part[n])));
-    films = ways.map(({ id, view, play, colors }, i) => {
+  function make(ways) {
+    const parts = ways.map(({ play: { pictures } }) => seenPart(pictures.map(({ art }) => art))), most = [2, 3].map(n => Math.max(...parts.map(part => part[n])));
+    films = ways.map(({ id, play, colors }, i) => {
       const canvas = h('canvas', { 'aria-hidden': 'true' }), n = play.pictures.length;
-      const one = h('button', { type: 'button', class: 'ed-begin', 'data-focus': `begin:${id}${view && i ? `:${view}` : ''}`, onclick: () => on.begin(id, play.view), onpointerenter: () => once(film), onfocusin: e => { if (el.contains(e.relatedTarget)) once(film); } }, h('span', { class: 'ed-begin-pic' }, canvas),
-        h('span', { class: 'ed-called' }, h('b', {}, t(view ?? `play.way.${id}`)), !view && h('small', {}, t('play.pictures', { n }))));
+      const one = h('button', { type: 'button', class: 'ed-begin', 'data-focus': `begin:${id}`, onclick: () => on.begin(id), onpointerenter: () => once(film), onfocusin: e => { if (el.contains(e.relatedTarget)) once(film); } }, h('span', { class: 'ed-begin-pic' }, canvas),
+        h('span', { class: 'ed-called' }, h('b', {}, t(`play.way.${id}`)), h('small', {}, id === 'still' ? t('play.way.stillHow') : t('play.pictures', { n }))));
       const [, , w, tall] = parts[i];
-      const film = { el: one, isOwn: !!view, canvas, play: { ...play, steps: play.pictures.map(({ ms }, i) => [i, ms]) }, colors, part: parts[i], share: [w / most[0], tall / most[1]], still: telling(play.pictures), from: null, i: -1 };
+      const film = { el: one, canvas, play: { ...play, steps: play.pictures.map(({ ms }, i) => [i, ms]) }, colors, part: parts[i], share: [w / most[0], tall / most[1]], still: telling(play.pictures), from: null, i: -1 };
       draw(film, film.still);
       return film;
     });
-    for (const [place, its] of [[own, films.filter(one => one.isOwn)], [ready, films.filter(one => !one.isOwn)]]) {
-      place.replaceChildren(...its.map(one => one.el));
-      its.forEach((one, i) => { one.el.tabIndex = i ? -1 : 0; });
-      place.parentElement.hidden = !its.length;
-    }
+    tiles.replaceChildren(...films.map(one => one.el));
+    films.forEach((one, i) => { one.el.tabIndex = i ? -1 : 0; });
   }
 
   // As large as the page lets them be, also when that changes.
@@ -115,12 +111,11 @@ export function createPlayStart(parent, { t, name, asks = false, on }) {
   resized.observe(el);
 
   return {
-    show({ ways, free = [], moments, as, views, view, says, goes }) {
-      const all = [...free, ...ways], isSame = shown?.length === all.length && all.every(({ play }, i) => play === shown[i].play);
-      if (!isSame) { const had = [own, ready].some(place => place.contains(el.getRootNode().activeElement)); shown = all; make(all); if (had) films[0]?.el.focus(); }
-      redraw(readyHead, h('h2', {}, t('templates')), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }));
+    show({ ways, moments, as, views, view, says, goes }) {
+      if (ways !== shown) { const had = tiles.contains(tiles.getRootNode().activeElement); shown = ways; make(ways); if (had) films[0]?.el.focus(); }
+      sides = { views, view };
       when.show({ moments, as });
-      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : all.length ? t('play.beginHow') : t('play.cant', { name }))),
+      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t('play.beginHow') : t('play.cant', { name }))),
         goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
     },
     focus() { (films[0]?.el ?? el.querySelector('button'))?.focus(); },

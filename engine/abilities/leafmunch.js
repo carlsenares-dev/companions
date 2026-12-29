@@ -35,6 +35,7 @@ async function flutterDown(g, to, ms) {
 
 export default {
   label: 'Eats leaf',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -246,11 +246,12 @@ export async function answerList(gK, gS, gE) {
 onNaughty.add((santa, evil) => {
   const K = cast.find(o => o.design.id === 'krampus');
   if (!K || K === evil || K.evil || K.alpha < 0.5 || carrying.has(K) || !can(K, 'rounds')) return;
-  hooks.takeAlong?.(K, [evil], ([gK, gE]) => carryOff(gK, gE), { what: { id: 'rounds', by: santa, turn: true } });
+  hooks.takeAlong?.(K, [evil], ([gK, gE]) => carryOff(gK, gE), { what: { id: 'rounds', by: santa, size: 'big', turn: true } });
 });
 
 export default {
   label: 'Joins Santa',
+  size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['santa'],
   async idle(g) {

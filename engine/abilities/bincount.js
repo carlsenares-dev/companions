@@ -17,6 +17,7 @@ const SPARK = ['#FFFFFF', '#E9F8FF', '#BDE6FA', '#FFE38A'];
 
 export default {
   label: 'Counts up',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

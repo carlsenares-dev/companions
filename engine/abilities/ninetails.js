@@ -17,6 +17,7 @@ const GLINT = ['#FFFFFF', '#FFF3C4', '#FFD54A'];
 
 export default {
   label: 'Nine tails',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

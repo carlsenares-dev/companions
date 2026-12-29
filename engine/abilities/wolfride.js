@@ -77,6 +77,7 @@ async function rides(spot, end, g, start) {
 
 export default {
   label: 'Rides the wolf',
+  size: 'medium',
   goes: (me, spot) => tripLength(me, spot) >= SHORT,
   async travel(spot, g, start) {
     const me = g.me, end = spotPoint(me, spot);

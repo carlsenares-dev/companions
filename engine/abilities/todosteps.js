@@ -52,6 +52,7 @@ export default {
     if (lands) fx.emit({ kind: 'sprite', art: CHECK, x, y: y - heightOf(me) - 3 * me.s, vy: -5 * me.s, life: 620, scale: half(me.s) });
   },
   label: 'To-do stairs',
+  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

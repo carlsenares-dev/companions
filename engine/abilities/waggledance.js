@@ -30,6 +30,7 @@ export function flowerPlace(me, far, prefer = Math.random() < 0.5 ? 1 : -1) {
 
 export default {
   label: 'Bee dance',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

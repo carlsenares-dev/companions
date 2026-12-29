@@ -12,6 +12,7 @@ const ROUNDS = [150, 95, 60, 45];      // ms an eye stays shut, round by round
 
 export default {
   label: 'Eye wave',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

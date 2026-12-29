@@ -55,6 +55,7 @@ async function splitOpen(g, ledge, x, len) {
 
 export default {
   label: 'Black chariot',
+  size: 'big',
   async travel(spot, g0, from) {
     const g = hurried(g0, 0.6), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

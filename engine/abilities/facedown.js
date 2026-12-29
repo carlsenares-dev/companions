@@ -14,6 +14,7 @@ const FACE = 60;                 // how far a way is for him to stop on it (his 
 
 export default {
   label: 'Wall crawl',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

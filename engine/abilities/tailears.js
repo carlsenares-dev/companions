@@ -200,6 +200,7 @@ export const cheese = tokens => (tokens.length > 1 ? together(tokens) : alone(to
 
 export default {
   label: 'Bunny ears',
+  size: ['small', 'big'],
   async idle(g) {
     const me = g.me;
     standHere(me);

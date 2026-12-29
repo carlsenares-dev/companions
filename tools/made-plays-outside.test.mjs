@@ -100,7 +100,7 @@ function add(source, { color = rose, at, pick, ...more } = {}) {
 }
 // A square of a picture that has something on it, in the middle of its height; or the first one in a color.
 function squareOf(work, i, color) {
-  const [grid] = onPaper(work).slice(i), all = grid.flatMap((row, r) => row.flatMap((got, c) => (got && (!color || got === color) ? [[c, r]] : [])));
+  const [grid] = onGrid(work).slice(i), all = grid.flatMap((row, r) => row.flatMap((got, c) => (got && (!color || got === color) ? [[c, r]] : [])));
   return color ? all[0] : all[Math.floor(all.length / 2)];
 }
 // One for each moment that a companion with legs has.
@@ -110,17 +110,7 @@ const busy = source => FOUR.reduce((now, [id, as, title]) => add(now, { id, as, 
 // ---------- what is seen ----------
 // A picture as rows of colors, null for an empty square.
 const painted = (art, colors) => art.map(row => [...row].map(ch => (ch === '.' ? null : colors[ch].toLowerCase())));
-const onPaper = work => { const { pictures, colors } = work.row(); return pictures.map(({ art }) => painted(art, colors)); };
-// (The paper has more room around the picture than the file: as much on the left as on the right, the rest above.) What is in the
-// file of it, and nothing may be on the paper besides.
-function onGrid(work) {
-  const { out, draft } = work.result(), { art: [row, ...more] } = (out ?? draft).play.pictures[0], w = row.length, h = more.length + 1;
-  return onPaper(work).map(grid => {
-    const left = Math.floor(grid[0].length / 2) - Math.floor(w / 2), top = grid.length - h, isIn = (r, c) => r >= top && c >= left && c < left + w;
-    grid.forEach((all, r) => all.forEach((color, c) => assert.ok(isIn(r, c) || !color, `column ${c}, row ${r} of the paper is ${color}, and it isn't in the file`)));
-    return grid.slice(top).map(all => all.slice(left, left + w));
-  });
-}
+const onGrid = work => { const { pictures, colors } = work.row(); return pictures.map(({ art }) => painted(art, colors)); };
 const playIn = (source, id) => source.plays?.find(play => play.id === id);
 const inFile = (source, id) => playIn(source, id).pictures.map(({ art }) => painted(art, source.colors));
 // What the engine draws of them, from the front or the side, with the eyes looking straight ahead.

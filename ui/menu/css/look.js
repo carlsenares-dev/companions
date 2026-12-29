@@ -34,7 +34,7 @@ const SAME = {
     'hover-on-ground': '#E3E3E6',
     play: '#737378',
     pop: '#FFFFFF',                  // a small menu
-    squares: '#E8EAEC', // the editor's paper
+    squares: '#E8EAEC', checks: '#E0E2E4', // the editor's paper
     // the sky they stand under
     stage: '#B5DAF8',                // the big picture
     cloud: '#D8EDFD',                // ... and what it's empty with (CLOUDS)
@@ -52,7 +52,7 @@ const SAME = {
   dark: {
     ground: '#262628', list: '#262628', sheet: '#1C1C1D', ink: '#F4F4F5', 'ink-2': '#D1D1D4', 'ink-3': '#AEAEB3', rule: '#313133', 'rule-on-ground': '#434346',
     field: '#303032', 'field-hover': '#3D3D40', 'key-edge': '#5B5B60', 'set-ink': '#141415', off: '#9C9CA1', track: '#6E6E73', hover: '#282829', 'hover-on-ground': '#343437', play: '#9C9CA1', pop: '#2B2B2D',
-    squares: '#414449',
+    squares: '#414449', checks: '#494C51',
     stage: '#1F3F61', cloud: '#294B6F', floor: '#8FA6BD', shelf: '#8FA6BD', 'stage-ink': '#F1F7FD', 'stage-window': '#16202B', 'stage-window-bar': '#6D9CC8', 'stage-text': '#35506B', 'stage-shade': '#4A739B',
     plate: '#2A3D51', 'plate-hover': '#344B63', 'plate-ink': '#F1F7FD', 'play-on-plate': '#9FBAD3',
   },
@@ -101,7 +101,7 @@ const DARK = `
   --dot-edge: rgba(255, 255, 255, .38);`;
 // Where the system has a few colors of its own for everything (Windows' high contrast) the menu is drawn with those.
 const FORCED = `
-  --squares: Canvas; --ground: Canvas; --list: Canvas; --stage: Canvas; --cloud: Canvas; --stage-ink: CanvasText; --floor: CanvasText; --shelf: CanvasText; --stage-window: Canvas; --stage-window-bar: CanvasText; --stage-text: GrayText; --stage-shade: GrayText;
+  --squares: Canvas; --checks: Canvas; --ground: Canvas; --list: Canvas; --stage: Canvas; --cloud: Canvas; --stage-ink: CanvasText; --floor: CanvasText; --shelf: CanvasText; --stage-window: Canvas; --stage-window-bar: CanvasText; --stage-text: GrayText; --stage-shade: GrayText;
   --plate: Canvas; --plate-hover: Canvas; --plate-ink: CanvasText; --sheet: Canvas; --ink: CanvasText; --ink-2: CanvasText; --ink-3: CanvasText; --rule: GrayText; --rule-on-ground: GrayText;
   --field: Canvas; --field-hover: Canvas; --key-edge: CanvasText; --set: Highlight; --set-hover: Highlight; --set-ink: HighlightText; --off: CanvasText; --track: GrayText; --ring: Highlight; --focus: Highlight;
   --hover: Canvas; --hover-on-ground: Canvas; --play: CanvasText; --check-on-plate: CanvasText; --play-on-plate: CanvasText; --dot-edge: CanvasText; --pop: Canvas;`;
