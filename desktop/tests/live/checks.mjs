@@ -11,6 +11,7 @@ import { STRINGS } from '../../../ui/strings.js';
 import { kindOf, readDraft, readKept } from '../../../engine/made-file.js';
 import { blockChoice } from '../../../engine/made-name.js';
 import { colorChoice } from '../../../engine/skins.js';
+import { STARTS } from '../../../maker/editor/hat-starts.js';
 import { looks, STRIPE } from './cast.mjs';
 import { driving, NotTested } from './driving.mjs';
 import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
@@ -1131,7 +1132,11 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     const pink = '#FF6FA8', bit = 'bit', kept = new Map();
     const press = async (...keys) => { for (const on of keys) await byHand({ do: 'press', on }); };
     const bitHats = () => press('roster:bit', 'kind:hat');
-    const newHat = () => press('hats:make', 'start:cap', 'grid');
+    // (The square in the middle of the grid is one of the cap's blue ones, and so is the pencil at first: a press would change nothing, and a hat
+    // nobody changed is not kept as an unfinished one.)
+    const newHat = () => press('hats:make', 'start:cap', 'color:#e5484d', 'grid');
+    const CAP = STARTS.find(({ key }) => key === 'cap'), redIn = (rows, colors) => [...rows.join('')].filter(letter => colors[letter]?.toLowerCase() === CAP.colors.b).length;
+    const notColored = ({ rows, colors }) => { const red = redIn(rows, colors), wanted = redIn(CAP.art, CAP.colors) + 1; return red === wanted ? null : `the hat has ${red} red squares, expected ${wanted}: a cap with one more`; };
     const drop = file => byHand({ do: 'drop', file });
     const choice = id => JSON.parse(app.settings()[`companion.${id}`] ?? '{}');
     const noDrafts = () => {
@@ -1176,7 +1181,9 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         await bitHats();
         await newHat();
         await press('use');
-        hat = (await newFile('companion-hat')).id;
+        const file = await newFile('companion-hat'), wrong = notColored(file.hat);
+        hat = file.id;
+        if (wrong) throw new Error(wrong);
         await seesPage('the hat editor closes after use', page => !page.editor);
         await until('the used hat has no draft', noDrafts, 5000);
         await wearsHat(hat);
@@ -1244,6 +1251,8 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         if (draft.kind !== 'hat' || draft.locked || draft.source?.start !== 'cap' || draft.source.over !== bit || !draft.source.hat.rows.length || kept.has(id)) {
           throw new Error('the draft is not a new cap for Bit');
         }
+        const wrong = notColored(draft.source.hat);
+        if (wrong) throw new Error(wrong);
         half = { ...file, hat: id };
         return id;
       });

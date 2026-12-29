@@ -43,6 +43,7 @@ test('creations survive the three starts and can all be removed in settings', as
 
 for (const [wrong, check, detail] of [
   ["Bit doesn't wear the saved hat", 'a hat is saved', /the overlay does not show Bit wearing hat/],
+  ['another color is not taken', 'a hat is saved', /the hat has 10 red squares, expected 11/],
   ['the own color is lost on restart', 'the files and their choices survive', /the companion-color file .* is missing after restart/],
   ['the used hat keeps its draft', 'a hat is saved', /the used hat has no draft: .* 1 draft remains after use/],
   ['the picture companion stays off the screen', 'a companion from a picture is saved', /the picture companion appears as it was saved: .* it is not on this screen/],

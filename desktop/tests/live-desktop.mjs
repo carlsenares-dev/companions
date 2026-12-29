@@ -13,6 +13,7 @@ import { writeColor, writeHat } from '../../engine/own-file.js';
 import { shaken } from '../../engine/shake.js';
 import { colorChoice } from '../../engine/skins.js';
 import { showerAt } from '../../engine/weather/showers.js';
+import { STARTS } from '../../maker/editor/hat-starts.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
 import { appOf, CORNERS, looks, RIBBONS, STRIPE } from './live/cast.mjs';
@@ -43,7 +44,8 @@ function ownCompanion(file, id, name) {
   return { text, name, looks: looks(readKept(text).design) };
 }
 const ownPlayer = ownCompanion('player-skin-with-paint', OWN_PLAYER, SKIN.name), ownPicture = ownCompanion('picture-front', OWN_PICTURE, 'Fig');
-const cap = id => ({ id, name: 'Cap', colors: { a: '#2f6fd6', b: '#e5484d' }, rows: ['ab', 'aa'] });
+// The cap to begin with, with the square in the middle of the grid in red.
+const START = STARTS.find(({ key }) => key === 'cap'), cap = id => ({ id, name: 'Cap', colors: START.colors, rows: START.art.map((row, y) => (y === 2 ? `${row.slice(0, 6)}b${row.slice(7)}` : row)) });
 const capDraft = id => writeDraft({ source: hatWork({ for: EVERYONE, hat: cap(id), start: 'cap', over: 'bit' }) });
 
 export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 0, versions = {} } = {}) {
@@ -817,12 +819,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (shown.id !== 'bit' || shown.looks !== 'hat') missing();
         Object.assign(shown, { editor: 'hat', hat: start === 1 ? HAT : HALF, starter: true, resumed: false });
       } else if (on === 'start:cap' && shown.editor === 'hat' && shown.starter) {
-        shown.starter = false;
+        Object.assign(shown, { starter: false, pencil: 'a' });
+      } else if (on === 'color:#e5484d' && shown.editor === 'hat' && !shown.starter) {
+        if (!is('another color is not taken')) shown.pencil = 'b';
       } else if (on === 'grid' && shown.editor === 'hat' && !shown.starter) {
-        disk.drafts.set(shown.hat, capDraft(shown.hat));
+        if (shown.pencil === 'b') disk.drafts.set(shown.hat, capDraft(shown.hat));   // (in blue nothing is different)
       } else if (on === 'use' && shown.editor === 'hat' && !shown.starter) {
-        if (!disk.drafts.has(shown.hat)) missing();
-        keep(shown.hat, { text: writeHat({ for: EVERYONE, hat: cap(shown.hat) }) });
+        const its = cap(shown.hat);
+        keep(shown.hat, { text: writeHat({ for: EVERYONE, hat: disk.drafts.has(shown.hat) ? its : { ...its, rows: START.art } }) });
         at(80, () => {
           if (!is('the used hat keeps its draft')) disk.drafts.delete(shown.hat);
           saveChoice('bit', { outfit: { head: shown.hat } });
