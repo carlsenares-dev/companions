@@ -31,7 +31,7 @@ const commands = {
   async settings_attach(args) {
     events = args.events;
     const everybody = await (await fetch('/companions/index.json')).json();
-    return { version: '0.9.0', paused: false, debug: true, dock: true, places: true, noInside: [], accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
+    return { version: '0.9.0', paused: false, debug: true, dock: true, places: true, accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
       cast, made: { rev, files: [] }, madeProblems: [], desktopPictures: app.pictures,
       // (Three have come with a newer version: the menu says who they are.)
       store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]), 'panel.known': JSON.stringify(everybody.slice(0, -3)) } };

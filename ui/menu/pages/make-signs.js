@@ -39,13 +39,13 @@ function ours(does, id, looks, size, cls = '') {
   return me ? h('span', { class: `troop ${cls}`.trim(), key: 'troop' }, looks.map((look, i) => pic(me, { key: String(i), outfit: BARE, look: lookFor(me.design, look), ...size }))) : icon('make');
 }
 export const SIGNS = {
-  companion: does => ours(does, 'bit', ['original'], { ...BIG, w: 96, h: 86, even: 6 }),
+  companion: does => ours(does, 'robot', ['original'], { ...BIG, w: 96, h: 86, even: 6 }),
   skin: does => ours(does, 'bit', ['original', 'magenta', 'green'], BIG),
   animation: does => ours(does, 'bit', ['original', 'original', 'original'], BIG, 'hops'),
   scratch: () => letters('scratch', BLANK, SMALL),
   player: () => figure({ w: SMALL.w, h: SMALL.h, most: 4 }),
   picture: () => letters('picture', PHOTO, SMALL),
   app: () => letters('app', ICON, SMALL),
-  copy: does => ours(does, 'bit', ['original'], { ...SMALL, most: 4 }),
+  copy: does => ours(does, 'robot', ['original'], { ...SMALL, most: 4 }),
   file: () => h('span', { class: 'sheet', key: 'sheet' }, icon('file')),
 };

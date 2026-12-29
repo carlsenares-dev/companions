@@ -1,7 +1,8 @@
 // The moving picture beside the drawing: the live preview (../stage-link.js) with its buttons. It only shows what it's
 // given and says which drawing an answer is about: `about` is whatever show() was told with a design.
-//   const preview = createPreview(parent, { t, check, wears, on: { fault(about), hat(on) } })
+//   const preview = createPreview(parent, { t, check, wears, on: { fault(about), hat(on), plays(look) } })
 //                                  wears: the key of the skin it has on, of those in the design it's shown (missing: its own colors)
+//                                  plays (may be left out): the look the animation of loop() shows now, or null
 //   preview.show(design, about)    a drawing that moves
 //   preview.hold(text)             one that can't be shown: the last good one goes on moving, or the text has its place
 //   preview.empty(text)            nothing is drawn: the text has its place, and no earlier one comes back
@@ -48,7 +49,9 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     onState(now) {
       if (now.state === 'shown') { keys = new Set(now.keys); noRoom = new Set(now.noRoom); if (over?.on && over.why === t(CANT.room)) goOn(); if (now.design === blinks) { blinks = 0; stage.blink(); } }
       if (now.state === 'empty' || now.state === 'loading') keys = new Set();
-      if (now.state === 'playing' || now.state === 'picture') return;   // (the tour goes on by itself, and so does the loop: only what was asked for lights up)
+      if (now.state === 'playing') return;                     // (the tour goes on by itself: only what was asked for lights up)
+      if (now.state === 'picture') { on.plays?.(now.look); return; }
+      if (now.state === 'looping' && !now.key) on.plays?.(null);
       if (now.state === 'looping' && over) { if (now.key) over.why = over.says = null; else halted(now.reason); }
       buttons();
     } });

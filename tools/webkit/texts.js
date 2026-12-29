@@ -92,8 +92,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       return new DOMRect(x + left, y, width - left - right, height);
     }
 
-    // (.heard: a hint that only a screen reader reads out. It takes no room, but its words count as looked at, textsIn.)
-    const skips = [isHeard, '.heard', '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
+    const skips = [isHeard, '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
     const things = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
       node => (node.nodeType === 1 && (node.matches(skips) || !isThere(node)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
     for (let node = walker.currentNode; node; node = walker.nextNode()) {
@@ -319,8 +318,7 @@ export async function stroke(...squares) {
   send('pointerup', squares.at(-1));
   await frames();
 }
-// (An open editor lies over the page it came from, which has a Back of its own.)
-export const key = which => one(`.companion-maker [data-focus="${which}"]`) ?? one(`[data-focus="${which}"]`);
+const key = which => one(`[data-focus="${which}"]`);
 // A press whose answer takes a while.
 export async function pressed(which, done, what = which) { key(which).click(); await until(done, what); }
 
@@ -329,20 +327,22 @@ export async function pressed(which, done, what = which) { key(which).click(); a
 export async function throughEditor({ visit, open, other, app }) {
   const has = which => () => key(which) !== null;
   await open();
-  await until(has('start:empty'), 'the first question');
-  await visit('coloring, the first question');
-  await pressed('start:templates', () => all('.ed-shape[data-shape]').length, 'the templates');
-  await visit('coloring, the templates');
+  await until(has('start:legs'), 'the first question');
+  for (const kind of ['legs', 'noLegs', 'floats']) {
+    await pressed(`start:${kind}`, () => all('.ed-shape[data-shape]').length && all('.ed-shape[data-shape]').every(shape => shape.dataset.kind === kind), 'its shapes');
+    await visit(`coloring, what it will be: ${kind}`);
+  }
+  await pressed('start:legs', () => key('start:legs').classList.contains('on'));
   await pressed('start:empty', () => one('.ed-paper'), 'the grid');
   for (const tool of ['pencil', 'fill', 'picker', 'select', 'size']) {
     await pressed(`tool:${tool}`, () => key(`tool:${tool}`).getAttribute('aria-pressed') === 'true');
     await visit(`coloring, an empty grid: ${tool}`);
   }
-  await pressed('back', has('start:empty'), 'Back from an empty grid to the first question');
-  await pressed('back', () => !one('.companion-maker'), 'Back from the first question to the menu');
+  await pressed('back', () => !one('.companion-maker'));
   await other();
-  await until(() => one('.ed-paper') && key('known:eyes'), 'the editor');
+  await until(() => one('.ed-paper') && key('known:eyes') && key('blink:click'), 'the editor');
   await visit('coloring one without eyes');
+  await pressed('blink:none', () => !key('blink:none'));
   for (const [part, kind] of [['eyes', 'round'], ['arms', 'block'], ['legs', 'block2']]) {
     await pressed(`known:${part}`, () => key(`ready:${part}:${kind}`), `the row ${part}`);
     await visit(`coloring, its ${part}`);
@@ -364,6 +364,6 @@ export async function throughEditor({ visit, open, other, app }) {
   await until(() => one('.ed-bad') && one('.notice'), '“Not kept”');
   await visit('coloring, not kept');
   delete app.fail.draft_save;
-  await pressed('back', () => !one('.companion-maker'), 'Back to the menu after one that was not kept');
+  await pressed('back', () => !one('.companion-maker'));
   await until(() => !one('.notice'), 'the next try');
 }

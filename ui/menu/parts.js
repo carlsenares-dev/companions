@@ -3,7 +3,6 @@
 // key among its neighbors as well.
 import { h } from './tree.js';
 import { ICONS } from './icons.js';
-import { radioKeys } from '../dom.js';
 import { t } from '../strings.js';
 import { foundWords } from '../search.js';
 
@@ -42,13 +41,6 @@ export function value(does, { focus, label, options, now, pick }) {
   option === mine ? icon('check') : h('i'), h('b', { lang: option[3] }, option[1]), option[2] ? h('span', {}, option[2]) : null))));
   return h('button', { ...props, class: 'value', 'aria-label': `${label}: ${mine?.[1] ?? ''}` }, h('span', { lang: mine?.[3] }, mine?.[1] ?? ''), icon('choose'));
 }
-// A few choices that all stand there, the one that counts filled. For two, or three short ones; more of them, or with words to each, are a value with its menu.
-// options: [value, its name, a few words for the pointer]. The arrow keys go to the next one and choose it.
-export const seg = ({ focus, label, options, now, pick }) => {
-  const at = Math.max(0, options.findIndex(([value]) => value === now));
-  return h('div', { class: 'seg', key: focus, role: 'radiogroup', 'aria-label': label, onkeydown: radioKeys }, options.map(([value, name, says = null], i) => h('button', { type: 'button', key: String(value), 'data-focus': `${focus}:${value}`, role: 'radio',
-    'aria-checked': String(value === now), tabindex: i === at ? '0' : '-1', title: says, class: value === now ? 'on' : null, onclick: () => { if (value !== now) pick(value); } }, name)));
-};
 // Three dots with what else can be done with one thing. items: [its name, what it does (byKey), why it can't be done now, if so, and a few
 // words there are to know before it's clicked, if any], null for a line.
 export function more(does, { focus, label, items, button }) {
@@ -96,8 +88,7 @@ export function described(row) {
   }
   return row;
 }
-// orElse: for a row that is only there for a while, the key of who has the focus afterwards (ui/focus.js).
-export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '', orElse = null } = {}) => hinted({ class: cls('line', kind), key, 'data-line': key, 'data-else': orElse }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
+export const line = (name, control, { key = typeof name === 'string' ? name : undefined, kind = '' } = {}) => hinted({ class: cls('line', kind), key, 'data-line': key }, typeof name === 'string' ? h('span', { class: 'name' }, name) : name, control);
 // A row that leads to a page of its own, and says in a few words how things stand there.
 export const way = (name, says, onclick, { focus }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: 'line way', onclick }, h('span', { class: 'name' }, name, h('small', {}, says)), icon('open'));
 // The head of what can be opened and closed (does.place.isOpen). says: how things stand in it, while it's closed.
