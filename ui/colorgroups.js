@@ -15,21 +15,16 @@
 //                       a picture's squares only the picture can say (recolor.js: seenOn).
 //   views   the views it has, ['front', 'right', 'left']
 // Columns count from its middle and rows from its feet, as the engine draws it (engine/rig.js), so the row above its feet is
-// -1. Its left side is only there when it has a drawing of its own or shows something that the others don't. A player skin always
-// has all three, so that every one of them is seen in the same way: without a drawing of its own it's the right one mirrored.
-//
-// placesOn(design) says for each of these squares which one of which drawing it is: { front: Map("column,row" -> { letter, key, col,
-// row }), right, left }. key: the drawing's (engine/ink.js); without one it's a limb in one color, which has no drawing.
+// -1. Its left side is only there when it shows something that the others don't.
 import { ALIKE, farApart, toLab } from '../engine/color.js';
-import { limbDrawings } from '../engine/drawings.js';
 import { eyesApart } from '../engine/paint.js';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
 import { choicesOf } from '../engine/skins.js';
 
 const SAME = 0.04;               // two colors that don't touch are one thing when they are nearly the same (farApart)
 
-export function colorGroups(given) {
-  const design = asShown(given), choices = choicesOf(design), { colors, keep } = choices, views = viewsOf(design).map(view => ({ view, ...standing(design, view, choices) }));
+export function colorGroups(design) {
+  const choices = choicesOf(design), { colors, keep } = choices, views = viewsOf(design).map(view => ({ view, ...standing(design, view, choices) }));
   // How many squares each letter is on, in the order they come, and which letters touch, also at a corner.
   const count = new Map(), touch = new Set();
   for (const { on } of views) for (const [key, letter] of on) {
@@ -50,7 +45,7 @@ export function colorGroups(given) {
   }
 
   const shows = ({ on }, g) => [...on.values()].some(letter => g.letters.includes(letter)), others = views.filter(v => v.view !== 'left');
-  const shown = views.filter(v => v.view !== 'left' || isPlayer(design) || design.body.side.left || groups.some(g => shows(v, g) && !others.some(o => shows(o, g))));
+  const shown = views.filter(v => v.view !== 'left' || groups.some(g => shows(v, g) && !others.some(o => shows(o, g))));
   return {
     groups: groups.map(({ part, bare, letters, hidden }) => ({ part, bare, letters, hidden, colors: [...new Set(letters.map(letter => colors[letter]))],
       squares: Object.fromEntries(shown.map(({ view, on }) => [view, [...on].filter(([, letter]) => letters.includes(letter)).map(([key]) => key.split(',').map(Number))])) })),
@@ -81,51 +76,24 @@ function together(groups, touching) {
 }
 
 // ---------- where they are ----------
-const isPlayer = ({ plan }) => plan === 'player';
-// How a companion is drawn for this. A player skin's second layer sticks out beside its head by one square, only on the edges where
-// there is some of it, so its head would be another width from every side. Here it's as wide from all of them, without what sticks
-// out (that goes along with the squares it's beside: engine/paint-squares.js).
-const plain = new WeakMap();
-export function asShown(design) {
-  if (!isPlayer(design)) return design;
-  if (!plain.has(design)) {
-    const { behind, side: { behind: ofSide, left, ...side }, ...body } = design.body, { behind: ofLeft, ...ofIt } = left ?? {};
-    plain.set(design, { ...design, body: { ...body, side: { ...side, ...(left && { left: ofIt }) } } });
-  }
-  return plain.get(design);
-}
-const viewsOf = ({ body, plan }) => ['front', ...(body.side?.art ? ['right', ...(plan === 'player' || body.side.left || body.arms?.right ? ['left'] : [])] : [])];
+const viewsOf = ({ body }) => ['front', ...(body.side?.art ? ['right', ...(body.side.left || body.arms?.right ? ['left'] : [])] : [])];
 // It stands, its arms at its sides, and nothing about it moves (pace 0).
 const REST = { sit: false, tilt: 0, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', nod: 0, tail: 0, pace: 0, holdArm: 'R', wrist: 0, outfit: { head: 'none', body: 'none' } };
 
-// What is on each square: { on: Map("column,row" -> its letter, or null for what can't be chosen) }, row by row, and `inks`, what lies on
-// that square of its drawing (as its paint: engine/ink.js).
+// What is on each square: { on: Map("column,row" -> its letter, or null for what can't be chosen) }, row by row.
 function standing(design, view, { colors, names, main }) {
   const shape = shapesOf(design)[view === 'front' ? 'normal' : 'side'], pose = { ...REST, ...shape, eyeColors: eyesApart(design.body), view: view === 'front' ? 'front' : 'side', face: view === 'left' ? -1 : 1 };
-  const rig = buildCompanion(design, pose, 0), on = new Map(), inks = new Map();
-  const put = (c, r, tag, ink) => {
+  const rig = buildCompanion(design, pose, 0), on = new Map();
+  const put = (c, r, tag) => {
     const name = tag[0] === '@' ? tag.replace(/^@[~^_+]?/, '') : null, letter = name === 'main' ? main : name;
-    if (/^#.{6}00$/.test(colors[letter])) return;         // (one that can't be seen covers nothing)
-    on.set(`${c},${r}`, names.has(letter) ? letter : null);
-    inks.set(`${c},${r}`, ink);
+    if (!/^#.{6}00$/.test(colors[letter])) on.set(`${c},${r}`, names.has(letter) ? letter : null);   // (one that can't be seen covers nothing)
   };
   for (const { px, limb } of rig.layers || [{ px: rig.px }]) {
-    for (const [c, r, tag, ink] of px || []) put(c, r, tag, ink);
-    for (const [c, r, tag, ink] of limb?.px || []) turned(limb, c, r, (x, y) => put(x, y, tag, ink));
+    for (const [c, r, tag] of px || []) put(c, r, tag);
+    for (const [c, r, tag] of limb?.px || []) turned(limb, c, r, (x, y) => put(x, y, tag));
   }
   const places = [...on].map(([key, letter]) => [...key.split(',').map(Number), key, letter]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-  return { on: new Map(places.map(([, , key, letter]) => [key, letter])), inks };
-}
-// Each square of its drawings has its own address where its paint would be, and the rig hands that on.
-export function placesOn(given) {
-  const design = asShown(given), { body } = design, drawings = {}, choices = choicesOf(design), add = (key, rows) => { if (rows) drawings[key] = rows.map((row, r) => Array.from(row, (_, c) => ({ key, col: c, row: r }))); };
-  for (const [view, its] of [['front', body], ['side', body.side], ['left', body.side?.left]]) for (const look of new Set(['', ...body.cycle?.variants ?? []])) add(look ? `${view}.${look}` : view, (look ? its?.variants?.[look] : its)?.art);
-  for (const [key, rows] of limbDrawings(body)) add(key, rows);
-  const addressed = { ...design, body: { ...body, ink: { colors: {}, drawings } } };
-  return Object.fromEntries(viewsOf(design).map(view => {
-    const { on, inks } = standing(addressed, view, choices);
-    return [view, new Map([...on].filter(([, letter]) => letter).map(([at, letter]) => [at, { letter, ...(inks.get(at)?.key && inks.get(at)) }]))];
-  }));
+  return { on: new Map(places.map(([, , key, letter]) => [key, letter])) };
 }
 // One square of a limb, turned with it around its joint (companion.js: drawLimb): the squares whose middle is in it.
 function turned({ pivot: [px, py], angle, ox, oy }, c, r, put) {

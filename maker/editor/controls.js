@@ -2,10 +2,10 @@
 import { plates } from '../../ui/menu/css/look.js';
 import { SWITCH } from '../../ui/menu/css/parts.js';
 
-const PRESSED = '.btn, .seg button, .ed-small, .ed-tool, .ed-count, .ed-choice, .ed-tab, .ed-shape, .ed-from, .ed-begin, .ed-pose, .ed-edge button, .tile-pick';
+const PRESSED = '.btn, .seg button, .ed-small, .ed-tool, .ed-count, .ed-choice, .ed-tab, .ed-kind, .ed-shape, .ed-from, .ed-begin, .ed-pose, .ed-edge button, .tile-pick';
 const PLATES = PRESSED + ', .name-field, .search, .note, .ed-known, .ed-known-head, .ed-tile, .ed-picture, .ed-pose-card, .ed-empty, .ed-picked, .ed-plus .ic, .ed-mark-x, .drop-here > div';
 // Choices share the frame of the pictures. The squares of color have their own.
-const CHOSEN = ':is(.seg:where(:not(.ed-grounds)) button.on, .ed-choice.on, .ed-tile.on, .tile:where(.chosen) .tile-pick, ' +
+const CHOSEN = ':is(.seg:where(:not(.ed-grounds)) button.on, .ed-choice.on, .ed-kind.on, .ed-tile.on, .tile:where(.chosen) .tile-pick, ' +
   '.btn[aria-pressed="true"], .ed-small[aria-pressed="true"], .ed-count[aria-pressed="true"], .ed-tool:where([data-name="mirror"])[aria-pressed="true"], ' +
   '.ed-pose[aria-pressed="true"], .ed-picture[aria-pressed="true"]):where(:not([aria-disabled="true"]))';
 const SMALL = '.sw, .ed-choice i, .ed-tile i';

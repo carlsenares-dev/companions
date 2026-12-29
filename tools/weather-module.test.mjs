@@ -1464,22 +1464,6 @@ test('each notices the snow once in a shower, at a moment of its own within 20 s
   assert.equal(hooks.weather.notice(cast[0]), null, 'no flake to notice');
 });
 
-test('where it snows always each notices it again every hour, by the clock; that wakes nobody, and the flakes fall on as they did', () => {
-  const cast = ['a', 'b', 'c', 'd'].map(id => someone(id)), page = open(APART, { cast }), noticed = () => cast.filter(me => hooks.weather.notice(me)).length;
-  page.frame();
-  page.snow({ often: 'always' }); page.play(20 * SECOND);
-  assert.equal(noticed(), 4);
-  page.pass(59 * MINUTE + 30 * SECOND - (page.wall - NOON)); page.play(20 * SECOND);
-  assert.equal(noticed(), 0, 'at most once within the hour');
-  cast.push(napper('e'));
-  const wakes = [];
-  let before = many(page), jump = 0;
-  for (let t = 0; t < 40 * SECOND; t += 33) { page.frame(33); jump = Math.max(jump, Math.abs(many(page) - before)); before = many(page); if (page.cast[4].wakeRequest) wakes.push(t); }
-  assert.ok(page.wall > NOON + 60 * MINUTE + 20 * SECOND);
-  assert.equal(noticed(), 5);
-  assert.deepEqual([wakes, jump < before / 8], [[], true], `${jump} of ${before} flakes at once`);
-});
-
 test('what it does then is catch a flake (moves.js), and an error in that is told to the host', async () => {
   const me = someone('a'), page = open(APART, { cast: [me] });
   page.snow(); page.play(20 * SECOND);

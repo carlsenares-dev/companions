@@ -7,10 +7,12 @@
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
 // window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
-// ("Also in full screen", where the app has it, a setting the app itself follows; desktop icons, the taskbar's search box,
-// windows and the inside of apps, and one choice for each app, with its icon; on macOS also the row for the Accessibility
-// permission, access.js, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
-// pixels for it), starting with the system; the version, with a look for a newer one, and
+// (desktop icons, the taskbar's search box, windows and the inside of apps, with
+// each app's icon; an app that shows web content with its page's switch and what
+// reading it costs; on macOS also the row for the Accessibility permission, access.js,
+// which a companion's offer opens the window at), "Extra sharp" (while a screen has the
+// pixels for it), starting with the system, and (where
+// the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
 // Licenses, which shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
@@ -25,21 +27,18 @@ import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { isMadeId, KINDS, readKept, THING } from '../engine/made-file.js';
+import { language } from '../engine/i18n.js';
+import { isMadeId, readKept, THING } from '../engine/made-file.js';
 import { keeps } from '../engine/lost.js';
 import { readIcon } from '../maker/app-icon/reader.js';
 import { choicesOf } from '../maker/choices.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
-import { createBlocks } from '../maker/own-blocks.js';
-import { createColors } from '../maker/own-colors.js';
-import { createHats } from '../maker/own-hats.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
-import { createHatEditor } from '../maker/editor/hat-editor.js';
 import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { build } from '../maker/plans/free.js';
@@ -49,15 +48,9 @@ import { languages } from './languages.js';
 import { createIconsMenu } from '../ui/app-icons.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createOwnMoves } from '../ui/menu/own-moves.js';
-import { chooseColor } from '../maker/editor/chooser.js';
-import { createBlocksMenu } from '../ui/blocks-menu.js';
-import { createColorsMenu } from '../ui/colors-menu.js';
-import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { versionRow } from '../ui/menu/host-rows.js';
-import { ICONS } from '../ui/menu/icons.js';
 import { h } from '../ui/dom.js';
-import { wordsFor } from '../ui/made-words.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
@@ -67,7 +60,7 @@ import { hiding, menuRows } from './menu-rows.js';
 import { createStore, KEYS, appKey, PLACES, WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
-import { tracked } from './tracked.js';
+import { tracked, unnamed } from './tracked.js';
 import { mountSettings, groundsOf } from '../ui/menu.js';
 import { followLook } from './window-look.js';
 
@@ -130,11 +123,11 @@ const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...ma
   addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
   takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
   deleted: () => drawing.deleted(),
-  restoreDeleted: row => closing.track(row.name ?? t(wordsFor(row.kind).unnamed), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
+  restoreDeleted: row => closing.track(row.name ?? t(unnamed(row.kind)), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
 // What a file from somebody is called: by the name in it, else by what is in it. Null for one that can't be read.
 function nameIn(text) {
   const { kind, problem, ...file } = readKept(text);
-  return problem ? null : file[THING[kind]].name || t(wordsFor(kind).unnamed);
+  return problem ? null : file[THING[kind]].name || t(unnamed(kind));
 }
 const names = new Map();                   // id -> its name, also of one that was deleted
 function nameOf(id) {
@@ -150,11 +143,10 @@ for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.t
 const drafts = { ...drawing };
 for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how), id);
 const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
-// The same for skins, animations and hats, by the name of each.
+// The same for skins and animations, by the name of each.
 const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
 const choices = choicesOf(runtime);        // (the ones they use, both)
-const its = (things, kind) => tracked(things, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, words);
-const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat'), blocks = its(createBlocks(own), 'companion-block'), colors = its(createColors(own), 'companion-color');
+const skins = tracked(createSkins(own), 'companion-skin', words), animations = tracked(createAnimations(own), 'companion-animation', words);
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -246,7 +238,7 @@ async function loadIcon(app, size, key, letter) {
 
 // macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
 // permission (null elsewhere: none needed), the desktop's widgets and ordinary windows without it.
-// The permission row stays below the switches when it is given, saying so.
+// The permission row stays below the switches when it is given, saying On.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
@@ -254,7 +246,7 @@ const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   before: config.store['desktop.axGiven'] === 'true',
   state: () => invoke('accessibility_state'),
   ask: open => invoke('ask_accessibility', { open }),
-  text: key => t('access.' + key), sign: ICONS.check,
+  text: key => t('access.' + key),
   changed: given => { if (accessGiven !== given) { accessGiven = given; panel?.refresh(); } },
   report,
 });
@@ -266,7 +258,7 @@ const pictures = config.desktopPictures == null ? null : mountPictures(picturesR
   access: config.desktopPictures,
   state: () => invoke('desktop_pictures_state'),
   ask: open => invoke('ask_desktop_pictures', { open }),
-  text: key => t((['on', 'off', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key), sign: ICONS.check,
+  text: key => t((['on', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key),
   showing: () => picturesRoot.isConnected && !document.hidden,
   report,
 });
@@ -298,7 +290,7 @@ async function showLicenses() {
 // ---------- what the menu has from here ----------
 // How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
 let fineScreen = config.fineScreen;
-const hosts = { text: t, store, dock: config.dock, places: config.places, noInside: config.noInside, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
+const hosts = { text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
   version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
 const settings = menuRows(hosts);
@@ -310,16 +302,16 @@ function screensChanged(on) {
 }
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
   openSource: () => { invoke('open_source').catch(report); },
-  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor }, blocks: { menu: createBlocksMenu, blocks: blocks.calls }, colors: { menu: createColorsMenu, colors: colors.calls, open: chooseColor }, hats: { menu: createHatsMenu, hats: hats.calls, open: createHatEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: menuNotices });
 followLook({ root: document.documentElement, grounds: groundsOf, tell: look => invoke('settings_look', look), report });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
 
-// Whether a setting is on its way to the app. A skin, a hat or an animation somebody chose is one, too, but that is said by its name (tracked.js).
+// Whether a setting is on its way to the app. A skin or an animation somebody chose is one, too, but that is said by its name (tracked.js).
 function isSettingUnderWay() {
   const keys = store.underWay();
   for (const id of choices.saving()) { const at = keys.indexOf(`companion.${id}`); if (at >= 0) keys.splice(at, 1); }
@@ -345,7 +337,7 @@ const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
   settled,
   notSaved: () => [...(store.refused().length || write.failed || unanswered ? [{ why: t('closing.setting') }] : []),
-    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(), ...hats.notKept(),
+    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(),
     ...(checking || isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
   say: words => say('closing', words && { text: () => words }), text: t });

@@ -39,7 +39,7 @@ function start(t, made = {}, more = {}) {
     menu, shown, drawn: () => drawn, on, gone, rename, companions, tell, of: id => all[id],
     said: () => container.children[0].textContent,
     offer: (from, what) => undo.offer(from, what, () => true), beside: undo.beside, nextChange: undo.clear,
-    control: (id, key) => [menu.card(all[id]), menu.eyes(all[id])].map(root => root && find(root, key)).find(Boolean),
+    control: (id, key) => find(menu.card(all[id]), key),
     remove(id) { find(menu.card(all[id]), 'made:delete').dispatchEvent(new Event('click')); return tick(); },
     rows: () => menu.deletedRows().map(({ id, failed }) => (failed ? [id, failed] : id)),
     undo(id) { menu.deletedRows().find(row => row.id === id).button.dispatchEvent(new Event('click')); return tick(); },
@@ -97,7 +97,7 @@ test('one of several files is deleted again before the last is open: the others 
   assert.deepEqual(m.shown, ['c3', 'c4']);
 });
 
-test('its page opens where there is something to look at: at its eyes, beside its skins, when they weren’t found for sure, at its card when it was there already, else as it is', async t => {
+test('its page opens where there is something to look at: at its card when its eyes weren’t found for sure or it was there already, else as it is', async t => {
   let eyes = 'found', same = false;
   const pages = [], m = start(t, { addSkin: async () => ({ ...m.on('a', 'Kim'), ...(same && { same }) }), get: () => ({ source: null, notes: { eyes }, locked: false }) }, { show: (...to) => pages.push(to) });
   await m.menu.takeFiles([file()]);
@@ -105,7 +105,7 @@ test('its page opens where there is something to look at: at its eyes, beside it
   await m.menu.takeFiles([file()]);
   eyes = 'found'; same = true;
   await m.menu.takeFiles([file()]);
-  assert.deepEqual(pages, [['a', undefined], ['a', 'skin'], ['a', 'made']]);
+  assert.deepEqual(pages, [['a', undefined], ['a', 'made'], ['a', 'made']]);
 });
 
 test('when none of them is left, no page opens', async t => {
@@ -793,7 +793,7 @@ test('one from a newer version can only be saved and deleted there, and one from
 
 test('a companion on “Yours” knows that its file goes without something: of itself, or of one of its skins', t => {
   const ids = ['my-000000000001', 'my-000000000002', 'my-000000000003'], coloring = { list: () => ({ changed: new Set([ids[0]]) }), way: () => null, theirs: () => ({ rows: [], lines: [] }) };
-  const m = start(t, {}, { partFor: kind => (kind === 'companion-skin' ? { hasUnfinished: id => id === ids[1] } : null) });
+  const m = start(t, {}, { skins: () => ({ hasUnfinished: id => id === ids[1] }) });
   for (const id of ids) m.on(id);
   const says = () => m.menu.theirs(coloring).rows.map(({ id, isUnfinished, goesWithout }) => [id, isUnfinished, goesWithout]);
   assert.deepEqual(says(), [[ids[0], false, true], [ids[1], false, true], [ids[2], false, false]]);

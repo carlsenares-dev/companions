@@ -5,15 +5,14 @@ export const everyone = {
   'everyone.never': 'Never',
   'everyone.snow': 'Snow',
   'everyone.off': 'Off',                                // it never snows
-  'everyone.ballsIs': 'Click and drag in deep snow',
-  'everyone.snowNow': 'Snow now',
+  'everyone.ballsIs': 'Drag through deep snow to roll one',
+  'everyone.snowNow': 'Let it snow now',
   'everyone.events': 'Events',                          // what happens now and then, each with a switch
   'everyone.parties': 'Parties',
   'everyone.partiesIs': 'They dance together',
   'everyone.fights': 'Fights',
   'everyone.fightsIs': 'Two fight for fun',
-  'everyone.bugsIs': 'They turn up and get beaten',
-  'everyone.evil': 'Evil',
+  'everyone.bugsIs': 'They squash little beetles',
   'everyone.evilIs': 'One chases the others',
   'everyone.pointerIs': 'They play when the pointer rests',
   // under an event that not all of them take part in: whose it is. {names}: one or two of them

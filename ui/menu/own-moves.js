@@ -335,7 +335,7 @@ export function createOwnMoves(ctx) {
   return {
     about, theirs, left,
     // A new one for a companion, from elsewhere: { full, make(key, as) } as in `about`, or null for one that can have none.
-    begins: id => (hasPage(id) ? { full: animations.noMore(id)?.text ?? null, make: (key, as) => open({ for: id, id: null, name: itsName(id), as: as ?? 'idle' }, key, { as }) } : null),
+    begins: id => (hasPage(id) ? { full: animations.noMore(id)?.text ?? null, make: (key, as = 'idle') => open({ for: id, id: null, name: itsName(id), as }, key, { as }) } : null),
     // For "Recently deleted" (../made-deleted.js), as in ../skins-menu.js: whether this one could be seen again, its picture, and that it's back.
     canShow: row => hasPage(row.for), pictureOf,
     isBack(row, back, isHere = true) {

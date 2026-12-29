@@ -521,24 +521,6 @@ for (const isFull of [false, true]) both(`Delete, while another window keeps the
   assert.equal(await there(w, page), '9 +7');
 });
 
-// Before the host has taken it away here, another window has discarded it, and then another one under the same id.
-for (const what of ['Delete', 'Discard']) both(`the Undo of ${what} brings back what went here, not what another window has begun and discarded in its place meanwhile`, async (w, page) => {
-  const other = await w.open(), { drafts } = page.host, { remove } = drafts;
-  await color(w, page, 7);
-  await w.settled();
-  drafts.remove = async (id, on) => {
-    drafts.remove = remove;
-    const first = await other.host.drafts.remove(id, on), next = await other.host.drafts.save(id, writeDraft({ source: colored(9), name: 'Nine' }), first.rev);
-    await other.host.drafts.remove(id, next.rev);
-    await w.settled();
-    return remove(id, on);
-  };
-  const gone = await (what === 'Delete' ? page.made.remove(A) : page.drafts.discard(A));
-  assert.deepEqual([gone.id, drafts.remove, w.kept()], [A, remove, []]);
-  assert.equal((await (what === 'Delete' ? page.made.restore(A, gone.rev) : page.drafts.undoDiscard(A))).id, A);
-  assert.equal(await there(w, page), '7');
-});
-
 // Somebody is asked whether a file may take the companion's place, and says yes to what they saw then.
 for (const [isWaiting, isBefore, when] of [[false, true, 'just before it goes'], [false, false, 'while it goes'], [true, false, 'right after what was waited for here']]) both(`Replace leaves a drawing alone that another window has kept ${when}`, async (w, page) => {
   const other = await w.open();

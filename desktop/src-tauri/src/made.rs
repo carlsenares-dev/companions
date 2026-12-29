@@ -62,20 +62,16 @@ struct Kind {
 
 /// All of them. It is part of the program, so it is there before the first file is opened. The pages have the same
 /// table (`KINDS` in engine/made-file.js; desktop/tests/kinds.test.mjs compares them).
-static KINDS: [Kind; 6] = [
+static KINDS: [Kind; 3] = [
     Kind { format: "companion", version: 1, on_screen: true },
     Kind { format: "companion-skin", version: 1, on_screen: false },
     Kind { format: "companion-animation", version: 1, on_screen: false },
-    Kind { format: "companion-hat", version: 1, on_screen: false },
-    Kind { format: "companion-color", version: 1, on_screen: false },
-    Kind { format: "companion-block", version: 1, on_screen: false },
 ];
 
 /// The limits, in bytes of UTF-8: of a file, how many files there may be, and of all together. The files in `made/`
-/// count, not the deleted ones, and so do those of kinds this app doesn't know: the number is far above what the pages let
-/// anybody make (`most` in engine/made-file.js), so that none is left out for a newer app's files. (`LIMITS` there.)
+/// count, not the deleted ones. (`LIMITS` in engine/made-file.js.)
 pub const MAX_FILE: u64 = 256 * 1024;
-pub const MAX_COUNT: usize = 2000;
+pub const MAX_COUNT: usize = 200;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
 const OWN_SETTINGS: [&str; 2] = ["companion.", "desktop.clickOpens."];
@@ -802,36 +798,35 @@ mod tests {
     }
 
     #[test]
-    fn there_may_be_two_thousand_and_not_one_more() {
+    fn there_may_be_two_hundred_and_not_one_more() {
         let config = Config::new("count");
         let made = config.open();
-        assert_eq!(MAX_COUNT, 2000);
-        let (one_more, theirs) = (id(MAX_COUNT), id(MAX_COUNT + 1));
+        assert_eq!(MAX_COUNT, 200);
         for n in 0..MAX_COUNT {
             assert_eq!(save(&made, &id(n), &text("{}", "")), Ok(()));
         }
-        assert_eq!(save(&made, &one_more, &text("{}", "")), Err(Code::TooMany));
-        assert!(!config.at(&file(&one_more)).exists());
+        assert_eq!(save(&made, &id(200), &text("{}", "")), Err(Code::TooMany));
+        assert!(!config.at(&file(&id(200))).exists());
         assert_eq!(save(&made, &id(7), &text(r#"{"a":1}"#, "")), Ok(()), "one that is there may change");
         // A deleted one makes room, and can't come back once another took it.
         assert_eq!(delete(&made, &id(7)), Ok(()));
-        assert_eq!(save(&made, &one_more, &text("{}", "")), Ok(()));
+        assert_eq!(save(&made, &id(200), &text("{}", "")), Ok(()));
         assert_eq!(restore(&made, &id(7)), Err(Code::TooMany));
         assert!(config.at(&gone(&config, &id(7))).exists(), "and stays among the deleted");
 
         // One more that somebody put there isn't read, and is left alone.
-        config.write(&file(&theirs), &text("{}", "theirs"));
+        config.write(&file(&id(201)), &text("{}", "theirs"));
         let made = config.open();
         assert_eq!(made.ids().len(), MAX_COUNT);
-        assert_eq!(made.problems(), [Problem { id: theirs.clone(), problem: Trouble::TooMany, file: file(&theirs) }]);
-        assert_eq!(save(&made, &theirs, &text("{}", "mine")), Err(Code::TooMany), "its id is taken");
-        assert_eq!(config.read(&file(&theirs)), Some(text("{}", "theirs")));
-        assert_eq!(delete(&made, &theirs), Ok(()), "it can be deleted");
+        assert_eq!(made.problems(), [Problem { id: id(201), problem: Trouble::TooMany, file: file(&id(201)) }]);
+        assert_eq!(save(&made, &id(201), &text("{}", "mine")), Err(Code::TooMany), "its id is taken");
+        assert_eq!(config.read(&file(&id(201))), Some(text("{}", "theirs")));
+        assert_eq!(delete(&made, &id(201)), Ok(()), "it can be deleted");
         assert!(made.problems().is_empty());
-        assert_eq!(restore(&made, &theirs), Err(Code::TooMany));
+        assert_eq!(restore(&made, &id(201)), Err(Code::TooMany));
         assert_eq!(delete(&made, &id(0)), Ok(()));
-        assert_eq!(restore(&made, &theirs), Ok(()), "and it is back once there is room");
-        assert_eq!(made.now(&theirs).text, Some(text("{}", "theirs")));
+        assert_eq!(restore(&made, &id(201)), Ok(()), "and it is back once there is room");
+        assert_eq!(made.now(&id(201)).text, Some(text("{}", "theirs")));
     }
 
     #[test]

@@ -12,7 +12,7 @@ export default `
 /* (as wide as the longest that can stand there, so that nothing moves when another one is chosen) */
 & .of-looks small::after { content: attr(data-all); display: block; height: 0; max-width: 11.5em; overflow: hidden; visibility: hidden; white-space: pre; }
 & .of-looks [role="tab"]:hover { --fill: var(--hover); }
-& .of-looks [role="tab"].on { --fill: var(--field); color: var(--ink); }
+& .of-looks [role="tab"].on { --fill: var(--plate); color: var(--plate-ink); }
 & .of-looks [role="tab"].on small { color: inherit; }
 & .of-looks [role="tab"].on::before { content: ""; position: absolute; inset-block: 4px; inset-inline-start: 0; width: 4px; background: var(--set); }
 /* where there is no room for that it stands above, side by side, and stays there: not where it would take most of the height */
@@ -40,7 +40,6 @@ export default `
 & .marks > .dot:first-child { margin-inline-start: calc(-1 * var(--space-2)); }
 & .choice.dot { display: grid; place-items: center; width: 36px; height: 40px; }
 & .dot i { width: var(--dot); height: var(--dot); box-shadow: 0 -2px 0 var(--dot-edge), 0 2px 0 var(--dot-edge), -2px 0 0 var(--dot-edge), 2px 0 0 var(--dot-edge); }
-& .own-colors { flex-basis: 100%; min-width: 0; }
 & .colors { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
 & .some { min-width: 0; }
 & .some.large { flex: 1 0 100%; }
@@ -60,10 +59,6 @@ export default `
 & .drafts { min-height: var(--line-high); }
 & .draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); min-height: var(--line-high); }
 & .draft + .draft { border-top: 1px solid var(--rule); }
-/* (under the hats' lines there are more hats to choose from. So the place of the first line is always as high as any of them needs: in a smaller window
-   its buttons can take a second row) */
-& :is(.hat, .own-colors) > .drafts > :first-child { min-height: var(--line-high); align-content: center; }
-@container menu (width < 900px) { & :is(.hat, .own-colors) > .drafts > :first-child { min-height: calc(var(--line-high) + var(--control-high)); } }
 & .draft-pic { flex: none; display: grid; place-items: end center; width: 48px; }
 & .draft-name { min-width: 0; overflow-wrap: anywhere; }
 & .draft-name b { font-weight: var(--bold); }
@@ -72,10 +67,11 @@ export default `
 & .btn.quiet { min-height: var(--control-low); --fill: transparent; --under: transparent; color: var(--ink-2); }
 & .btn.quiet:hover { --fill: var(--hover); --under: var(--key-edge); color: var(--ink); }
 
-/* what takes the color: its pictures, pale where they stay as they are, and a line around what the pointer or the arrow keys are at */
+/* what takes the color: its pictures, and a line around what the pointer or the arrow keys are at */
 & .eyes-open .ic { color: var(--ink-3); transition: transform var(--quick); }
 & .eyes-open[aria-expanded="false"] .ic { transform: rotate(calc(-90deg * var(--dir, 1))); }
 & .hint { color: var(--ink-3); font-size: var(--text-mid); overflow-wrap: anywhere; }
+& .recolor .hint { margin-top: var(--space-1); }
 & .eyes-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3) var(--space-4); margin: var(--space-2) 0 var(--space-1); }
 /* (a column, not a grid: WebKit keeps a grid's row as high as it was when words that come later need two lines) */
 & .eyes-side { flex: 1 1 200px; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; max-width: 400px; }
@@ -84,17 +80,12 @@ export default `
 & .recolor-pick, & .eyes-face { flex: none; --fill: var(--plate); }
 & .recolor-pick { display: flex; align-items: flex-end; gap: 20px; max-width: 100%; padding: 13px 14px; touch-action: manipulation; }
 & .recolor-pick.on { cursor: pointer; }
-& .recolor-pick.pixels { touch-action: none; }
-& .recolor-pick.pixels.on { cursor: crosshair; }
 & .recolor-pic { position: relative; }
 & .recolor-pic canvas { display: block; }
-& .recolor-pic canvas + canvas { position: absolute; inset: 0; }
-& .recolor-pic .pale { opacity: var(--off-pale); }
 & .recolor-line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 & .recolor-line path { fill: none; stroke: var(--sheet); stroke-width: 4.5; stroke-linecap: square; vector-effect: non-scaling-stroke; }
 & .recolor-line path + path { stroke: var(--ring); stroke-width: 2; }
 & .eyes-side .recolor-says { min-height: 1.45em; font-weight: var(--bold); color: var(--ink); }
-& .eyes-side .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }   /* (for screen readers) */
 
 /* one that somebody made: its name, its arms and eyes, its file, Delete */
 & .card-head { display: none; }     /* (the list says it) */
@@ -102,10 +93,13 @@ export default `
 & .look-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: var(--line-high); }
 & .look-body { min-width: 0; }
 & .name-field { width: 100%; max-width: 280px; height: var(--control-high); padding: 0 var(--space-3); border: 0; --fill: var(--field); font-weight: var(--bold); }
+& .seg { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+& .seg button { min-height: var(--control-high); padding: 0 var(--space-3); --fill: var(--field); }
+& .seg button:hover { --fill: var(--field-hover); }
+& .seg button.on { --fill: var(--set); color: var(--set-ink); }
 & .eyes-face { position: relative; width: 208px; height: 208px; overflow: hidden; touch-action: none; cursor: crosshair; }
 & .eyes-face canvas { display: block; width: 100%; height: 100%; }
 & .eye-frame { position: absolute; border: var(--ring-wide) solid var(--ring); box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); pointer-events: none; }
-& .eyes-face:focus-visible .eye-frame:not(.at) { opacity: .5; }      /* (the arrow keys move the other one) */
 & .eyes-does .btn[aria-pressed="true"] { --fill: var(--set); --under: var(--ink-3); color: var(--set-ink); }
 & .made-foot, & .made-does { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 & .made-foot { margin-top: var(--space-2); }

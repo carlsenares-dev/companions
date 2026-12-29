@@ -41,8 +41,7 @@ import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
 import { playName } from '../engine/play-pictures.js';
 import { dress, wornOf } from '../engine/settings.js';
-import { bringBlocks } from '../engine/own-blocks.js';
-import { bringColors, colorId, lookFor } from '../engine/skins.js';
+import { lookFor } from '../engine/skins.js';
 import { guardNamedPlays, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
 
@@ -121,18 +120,6 @@ export function followOwn({ all, change, report, registerGuard = install => inst
       const next = anew(id), isSame = ['plays', 'body', 'moves'].every(part => next.design[part] === laid.design[part]) && JSON.stringify(next.rests) === JSON.stringify(laid.rests);
       if (isSame) now.set(id, { ...laid, wants }); else wear(id, next);
     },
-    blocks(list) {
-      bringBlocks(list);
-      change({ type: 'blocks' });
-    },
-    colors(list) {
-      bringColors(list);
-      for (const me of Object.values(all)) {
-        if (colorId(me.chosen.skin)) refreshLook(me);
-        else if (colorId(me.chosen.chute)) dress(me);
-      }
-      change({ type: 'colors' });
-    },
     base: id => now.get(id)?.base ?? null,
     state: id => { const { again, gone, rests } = now.get(id); return structuredClone({ again, gone, rests }); },
     fault(me, error) {
@@ -154,20 +141,16 @@ function pictureOf(me) {
 // new one. A picture of an animation that isn't there any more is off, and it has its own size again. Nothing else about it
 // changes, also in the middle of a move.
 function changeDesign(me, design) {
-  const shown = playOfLook(me, me.pose.variant);
+  const before = me.look, shown = playOfLook(me, me.pose.variant);
   me.design = design;
   if (shown && !design.plays?.includes(shown)) {
     me.pose.variant = null;
     setShape(me, me.view === 'side' ? 'side' : 'normal', me.view, me.target.face);
     snapShape(me);
   }
-  refreshLook(me);
-  playsFor(design)?.settingsChanged(me);
-}
-function refreshLook(me) {
-  const { look: before, design } = me;
   const { skin } = wornOf(me), over = look => onAnother(look, lookFor(design, skin, me.paint), design);
   me.look = over(before);
+  playsFor(design)?.settingsChanged(me);
   dress(me);
   for (const { c } of me.babies) {
     c.design = design;
