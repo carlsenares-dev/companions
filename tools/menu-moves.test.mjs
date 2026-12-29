@@ -49,6 +49,8 @@ test('every switch of every companion is on the page once, and every move can be
       assert.equal(new Set(rows.map(({ id }) => id)).size, rows.length, `${id}: two in ${key} are the same`);
     }
     // How it walks and how it sleeps is there, once, and nobody can leave it without.
+    // The dances everybody has are danced at parties: the same two rows for all.
+    assert.deepEqual(groups.find(({ key }) => key === 'dances').rows.filter(row => !row.own && !row.key.startsWith(`${id}.`)).map(row => row.id), ['party.join', 'party.host'], id);
     for (const key of ['walk', 'sleep']) assert.deepEqual(groups.find(group => group.key === key).rows.map(({ on, isSwitch }) => [on, !!isSwitch]), [[true, false]], `${id}: ${key}`);
   }
   assert.deepEqual(wrong, []);
@@ -67,10 +69,9 @@ test('what has no switch any more is what the engine says has none', () => {
 });
 
 test('each moment for which somebody can make an animation has one group', async t => {
-  const NOT_YET = ['fight'];                                   // (it plays, but the editor makes none and the menu has no row for it)
   const world = await live(['bit']);
   t.after(() => world.close());
-  assert.deepEqual(sorted(movesOf(world.runtime, world.me('bit')).flatMap(({ moments }) => moments)), sorted(MOMENTS.filter(as => !NOT_YET.includes(as))));
+  assert.deepEqual(sorted(movesOf(world.runtime, world.me('bit')).flatMap(({ moments }) => moments)), sorted(MOMENTS));
 });
 
 test('which group: by its own moves and by what it starts with, not by a name', async t => {
@@ -154,7 +155,7 @@ test('as tiles and as groups it’s the same moves, and Basics is closed at firs
   const { tree, as, place, at, runtime } = await begin(t), shows = () => every(tree(), (props, node) => node.tag === 'button' && String(props['data-focus']).startsWith('show:')).map(node => node.props['data-focus']);
   const all = rowsOf(movesOf(runtime, runtime.inspect.all.bit)), of = groups => all.filter(row => groups(row.group)).map(({ id, key }) => `show:${id}:${key}`);
   assert.deepEqual(shows(), of(group => group !== 'basics'));
-  assert.match(textOf(on(tree(), 'moves:basics')), /^BasicsRelaxes, Sits on text, /);
+  assert.equal(textOf(on(tree(), 'moves:basics')), 'Basics', 'nearly everything there is: nothing to say beside it');
   press(tree(), 'moves:basics');
   assert.deepEqual([shows(), at.revealed, textOf(on(tree(), 'moves:basics'))], [of(() => true), 1, 'Basics']);
   press(tree(), 'moves:basics');
@@ -168,7 +169,7 @@ test('as tiles and as groups it’s the same moves, and Basics is closed at firs
   assert.deepEqual(shows(), []);
   const free = all.filter(({ group }) => group === 'free');
   assert.equal(textOf(on(tree(), 'moves:free')), `Free time${free.filter(row => row.on).map(({ label }) => label).join(', ')}${free.filter(row => row.on).length} of ${free.length}`);
-  assert.equal(textOf(on(tree(), 'moves:walk')), 'WalkWobbles', 'nothing to count where there is nothing to choose');
+  assert.equal(textOf(on(tree(), 'moves:walk')), 'MovementWobbles', 'nothing to count where there is nothing to choose');
   assert.ok(!place.isOpen('moves:walk'));
 });
 

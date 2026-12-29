@@ -574,7 +574,7 @@ const NOTHING = value => (Array.isArray(value) && !value.length ? [] : WRONG), M
 // The whole figure is in the picture: no limbs, tail or hanging parts beside it.
 const PICTURE = { art: need(ART), arms: need(only(false)), legs: need(NOTHING), hanging: need(only(false)), eyes: core(EYE_PLACES), lids: core(SWAP), eyelids: core(list(either(only(''), eyeTint), 8)), moved: core(row(whole(-LIMITS.side, LIMITS.side), whole(-LIMITS.side, LIMITS.side))), head: core(headWith(core(ROW))) };
 const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PICTURE, tail: need(only(false)) }, { drawn: true }) };
-const ONLY_IN = { stride: ['walk'], times: ['idle'], hit: ['attack', 'fight'] };
+const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
 const PLAY = object({
   id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(MOMENTS)), view: need(oneOf(['front', 'side'])),
   back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
@@ -585,9 +585,9 @@ function fitPlay(play, c) {
   play.label ??= 'Unnamed';
   if (!play.back) delete play.back;                                             // (false says what leaving it out says)
   if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
-  for (const [key, those] of Object.entries(ONLY_IN)) if (those.includes(as) === (play[key] === undefined)) { if (those.includes(as)) return WRONG; c.note('dropped', key); delete play[key]; }
+  for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
   if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
-  if (play.hit >= steps.length || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
+  if ((as === 'attack' && play.hit >= steps.length) || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
 }
 
 // Its body without the pictures: [the body, { front, side } with the pictures by name]. They are read once it's known
@@ -614,7 +614,7 @@ export function cleanPlays(input, pictures, body, c, moves) {
     const play = PLAY(value, c);
     if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
     if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
-      || (['win', 'lose', 'fight'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
+      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
     const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
     if (!main) return WRONG;
     for (const [look] of play.steps) {

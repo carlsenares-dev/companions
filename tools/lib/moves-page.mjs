@@ -32,7 +32,7 @@ function editorOf(el, given, log) {
   const end = () => { if (held) { const stroke = held; held = null; put(...stroke); } };
   return {
     given, now() { end(); log.push('now'); return now; }, using: () => using, kept: value => log.push(`bar ${value}`), focus() { log.push('grid'); el.focus(); }, destroy: () => log.push('destroy'),
-    draws: put, hold(...stroke) { held = stroke; }, back: () => given.onBack(), use() { end(); return given.onDone({ ...now.out, name: now.name }); },
+    draws: put, hold(...stroke) { held = stroke; }, goBack: () => given.onBack(), use() { end(); return given.onDone({ ...now.out, name: now.name }); },
   };
 }
 
@@ -91,7 +91,7 @@ export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', liv
   render();
   t.after(() => { isOver = true; drawing.destroy(); around.ownMoves?.destroy(); undo.destroy(); });
 
-  const text = one => one?.textContent.trim() ?? '', part = key => { const names = { walk: 'Walk', sleep: 'Sleep', travel: 'Travel', free: 'Free time', dances: 'Dances', attacks: 'Attacks', basics: 'Basics' }; return tree.querySelectorAll('section').find(one => one.getAttribute('data-part') === names[key]) ?? null; };
+  const text = one => one?.textContent.trim() ?? '', part = key => { const names = { walk: 'Movement', sleep: 'Sleep', travel: 'Travel', free: 'Free time', dances: 'Dances', attacks: 'Attacks', basics: 'Basics' }; return tree.querySelectorAll('section').find(one => one.getAttribute('data-part') === names[key]) ?? null; };
   const button = key => { const el = find(key); if (!el) throw new Error(`There is no ${key}: ${container.querySelectorAll('[data-focus]').map(one => one.dataset.focus).filter(one => /my-|^moves:/.test(one)).join(', ')}`); return el; };
   const rowOf = one => {
     const name = one.querySelector('.name'), small = text(one.querySelector('small')), check = one.querySelector('.check'), says = small ? `: ${small}` : '', isOn = check?.getAttribute('aria-checked') === 'true';

@@ -34,7 +34,8 @@
 // A kind gives
 //   what                    the word its editor has for what is colored, in now() and onDone: "source", "skin"
 //   open(v, on)             makes the editor in v.el, with `on` among its options: { others, onChange, onDone, onBack } (editor.js and
-//                           skin-editor.js in maker/editor/ say what they are). Gives it: { now, using, kept, focus, destroy }
+//                           skin-editor.js in maker/editor/ say what they are). Gives it: { now, using, kept, focus, destroy }, and
+//                           back() where it has more than one screen: one back within it, and whether there was one
 //   keep(v, colored, name, why)     has a step kept: a promise of the answer. colored null: there's nothing to keep, and why says which.
 //                           (Else why is whatever else the editor told with that step, or null.)
 //   use(v, about)           "Use it", about: what onDone was given. A promise of the answer
@@ -47,7 +48,6 @@
 //   used(v)                 "Use it" went through, and the editor is closed: the page that comes now, its words and the focus
 //   back(v)                 the same for the way back, with Escape or the editor's Back
 // and, if it needs them
-//   stepBack(v)             one back within the editor, before anybody leaves it: whether there was one
 //   leaving(v, about)       somebody leaves, or can be gone soon (a hidden page, a window that closes): what is kept only now. about: all
 //                           that is on the grid. It has been told as a step already, if it was one
 //   through(v, answer)      "Use it" went through, whether the editor is still open or not: nothing in here opens a page or moves the focus
@@ -87,6 +87,8 @@ export function createVisits(ctx) {
     return () => now === turn;
   }
 
+  // One screen back within the editor, before anybody leaves it: whether there was one.
+  const stepBack = v => !!v.editor.back?.();
   const isIt = (v, kind, one) => v?.kind === kind && kind.isAbout(v, one);
   const unsentOf = v => v.kind.unsent().filter(one => v.kind.isAbout(v, one));
   // (What waits there can be an older step, with another reason or none. One that goes on as another one, and couldn't be kept as
@@ -137,11 +139,12 @@ export function createVisits(ctx) {
     const keys = e => {
       const target = e.composedPath()[0], isUndo = (e.metaKey || e.ctrlKey) && !e.altKey && ['z', 'y'].includes(e.key.toLowerCase());
       if (v.el.contains(target) || !ctx.isOurs(target)) return;
-      if (isEscape(e) && v.kind.stepBack?.(v)) { e.preventDefault(); return; }
+      if (isEscape(e) && v.el.querySelector('.ed-start') && stepBack(v)) { e.preventDefault(); return; }
       if (!isUndo || e.defaultPrevented || target.matches?.('input, textarea, [contenteditable]')) return;
       e.preventDefault();
       v.el.querySelector('.companion-editor')?.dispatchEvent(new view.KeyboardEvent('keydown', { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
     };
+    // (With the focus nowhere Escape goes one back from a question; what is open on the grid isn't left by it.)
     // Escape goes back when the editor had nothing to take back with it.
     const escape = e => {
       if (!isEscape(e)) return;
@@ -213,9 +216,9 @@ export function createVisits(ctx) {
     sayLoss(v);
     return true;
   }
-  // One back, with Escape and with the editor's Back.
+  // One screen back, with Escape and with the editor's Back.
   function goBack(v) {
-    if (visit !== v || v.kind.stepBack?.(v)) return;
+    if (visit !== v || stepBack(v)) return;
     if (leave()) v.kind.back(v);
   }
 

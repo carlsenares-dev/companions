@@ -87,12 +87,13 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
   // The newest step is taken. One that is refused stays where it is, and that is all for this time: whoever tries again asks it again. Is it
   // refused then, too, the one before it is taken as well, and so on: a disk that is full for a while costs nobody a step, and one that is
   // refused each time is in nobody's way. (Before one that stays, those that were touched stay as well: it may be what touched them.)
+  // only: a key ('clawd paint'). Then it's the newest step about that, and all others stay where they are.
   const refused = new WeakSet();
-  async function step(from, to, isBack, then) {
+  async function step(from, to, isBack, then, only) {
     let stays = false;
     const blocked = new Set();
     for (const entry of [...from].reverse()) {
-      if (entry.at > then) continue;
+      if (entry.at > then || (only && !entry.keys?.includes(only))) continue;
       if (entry.pending) await entry.pending;
       if (isBack) for (const one of [...before]) if (one.pending && one.at > entry.undone) await one.pending;
       if (!from.includes(entry)) continue;
@@ -127,10 +128,10 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
     }
     return stays ? false : null;
   }
-  function queue(from, to, isBack) {
+  function queue(from, to, isBack, only = null) {
     pulled = null;
     const then = pressed;
-    return (work = work.then(() => step(from, to, isBack, then)));
+    return (work = work.then(() => step(from, to, isBack, then, only)));
   }
 
   return {
@@ -159,8 +160,13 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
     // The slider has been let go of: the next pull is another change.
     settle() { pulled = null; },
     // What was undone or redone, null when there is nothing (any more), false when nothing could be done. One after the other, also when
-    // somebody presses faster than the app answers.
-    undo: () => queue(before, after, false),
+    // somebody presses faster than the app answers. undo(only): the newest step about that key, wherever it is among the others.
+    undo: only => queue(before, after, false, only),
     redo: () => queue(after, before, true),
+    // Whether undo(only) has something to take back: what was set last there is still as it was left.
+    canUndo(only) {
+      const last = [...before].reverse().find(({ keys }) => keys?.includes(only));
+      return !!last && (!!last.pending || !!holds(last.change.matches, false));
+    },
   };
 }

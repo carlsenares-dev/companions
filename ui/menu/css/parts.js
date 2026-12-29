@@ -43,20 +43,28 @@ ${SWITCH}
 /* (a value: what is set, and a menu that says what each choice means) */
 & .value { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-high); padding-block: 0; padding-inline: var(--space-3) var(--space-2); color: var(--ink); white-space: nowrap; }
 & .value .ic { color: var(--ink-3); }
+/* (a few choices beside each other, the one that counts filled; under the name where both don't fit) */
+& .seg { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+& .seg button { min-height: var(--control-high); padding: 0 var(--space-3); --fill: var(--field); }
+& .seg button:hover { --fill: var(--field-hover); }
+& .seg button.on { --fill: var(--set); color: var(--set-ink); }
+& .line:has(> .seg) { flex-wrap: wrap; row-gap: 0; }
+& .line > .seg { margin-block: var(--space-0); }
 /* (never larger than the window: in a small one it scrolls. 16px: how far it keeps from the edges, EDGE in menu.js) */
 & .pop { position: absolute; z-index: 8; min-width: 160px; width: max-content; max-width: calc(100cqw - 16px); max-height: calc(100cqh - 16px); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--off) transparent; padding: var(--space-1); background: var(--pop); box-shadow: var(--pop-shadow); }
 & .pop button { display: grid; grid-template-columns: 16px minmax(74px, auto) 1fr; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-high); padding-block: 0; padding-inline: var(--space-2) var(--space-4); text-align: start; white-space: nowrap; }
 & .pop.words button { grid-template-columns: 16px minmax(88px, auto) 1fr; }
 & .pop b { font-weight: 400; }
 & .pop .on b { font-weight: var(--heavy); }
-& .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
+/* (what a choice means takes a second line rather than all of the window) */
+& .pop button > span:last-child { max-width: 340px; padding-block: var(--space-0); color: var(--ink-3); font-size: var(--text-mid); line-height: 1.25; white-space: normal; text-wrap: pretty; }
 & .pop small { grid-column: 2 / -1; max-width: min(390px, 100cqi - 84px); margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-2); color: var(--ink-3); line-height: 1.25; white-space: normal; }     /* (under the name) */
 & .pop hr { height: 1px; margin: var(--space-1) var(--space-2); background: var(--rule); border: 0; }
 & .pop button[aria-disabled="true"] b { color: var(--ink-3); }
 & .dots { display: grid; place-items: center; width: 28px; height: 28px; color: var(--plate-ink); }
 & .dots:hover, & .dots[aria-expanded="true"] { --fill: var(--hover); }
 & .pop button:is(:hover, :focus) { --fill: var(--hover); }
-& .pop button:focus { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); }
+& .pop button:focus-visible { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); }
 
 /* (how large: between a small square and a large one) */
 & .slider { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 252px; }

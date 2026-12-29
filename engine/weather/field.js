@@ -88,7 +88,10 @@ export function advance(field, wall, often, started, times = 1, ended = 0) {
   if (field.sinks) sink(field, wall - field.at);
   let t = field.at;
   const { replay: back, lies } = field.kind.melting, replay = wall - back;
-  if (t < replay) { melt(field, t, replay); settles(field, t, replay); t = replay; }
+  if (t < replay) {
+    if (snowsUntil(t, often, started, ended) >= replay) { freshens(field, replay); field.fell = replay; }      // (it has snowed all that time: nothing of what it fell on is any older)
+    melt(field, t, replay); settles(field, t, replay); t = replay;
+  }
   while (t < wall) {
     const wet = Math.min(wall, snowsUntil(t, often, started, ended)), next = wet > t ? Math.min(wet, t + field.kind.hills.pieces) : Math.min(nextSnow(t, wall, often, started, ended), t < field.fell + lies ? field.fell + lies : wall);      // (until it melts it settles)
     if (wet > t) grow(field, t, next, often, started, null, times, ended); else { forget(field); melt(field, t, next); }
@@ -204,8 +207,11 @@ export function grow(field, from, to, often = null, started = 0, only = null, ti
       if (all > n) for (let k = Math.floor(i * heavy / n); k < Math.floor((i + 1) * heavy / n); k++) if (hash(second, k, 41) < strength) lot(field, told, second, n + k, at, units, since, whole, only);
     }
   }
-  if (only !== null) return;
-  for (const { owner, goneAt, shedding, n: wide, got, show } of field.heaps.values()) if (goneAt == null && !shedding) for (let c = 0; c < wide; c++) if (show[c] || owner === FLOOR) got[c] = to;
+  if (only === null) freshens(field, to);
+}
+// It has snowed until then, on every column that shows and on all of the floor.
+function freshens(field, to) {
+  for (const { owner, goneAt, shedding, n, got, show } of field.heaps.values()) if (goneAt == null && !shedding) for (let c = 0; c < n; c++) if (show[c] || owner === FLOOR) got[c] = to;
 }
 const NO_WORD = Object.freeze({ n: 0 });
 // It begins to snow again at `from`: on whatever lies there by now, also where no window changed and some of it melted.
