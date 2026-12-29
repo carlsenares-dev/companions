@@ -234,12 +234,12 @@ function drawing(source, { which = playId(9), answer = () => 'kept' } = {}) {
 
 test('every step is told as the companion with the animation in it, not picked yet, and the same answer gives the same source', async () => {
   const { draft, told } = drawing(bit), [one, two] = [animated(bit, 'sleep', 9), animated(bit, 'sleep', 9, { squares: 5 })];
-  assert.equal(await draft.take(null, 'none'), 'kept');
+  assert.equal(await draft.take(null, 'none'), undefined);
   assert.equal(draft.now(), bit, 'nobody has begun: it\'s the very source');
   assert.equal(await draft.take(one, null), 'kept');
   assert.deepEqual([draft.now().plays, draft.now().picks], [[one.play], {}]);
   draft.take(two, null); draft.take(one, null);
-  assert.equal(told[3], told[1]);
+  assert.equal(told[2], told[0]);
   // Undone to nothing.
   draft.take(null, 'none');
   assert.deepEqual([told.at(-1) === bit, draft.now() === bit, draft.used().source === bit], [true, true, true]);

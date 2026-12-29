@@ -63,8 +63,11 @@
 //                        keep their places. The usual one is chosen at first (state().view). While somebody chooses only those there
 //                        is a beginning from
 //   ways()               [{ id, play, colors }], the beginnings there are for the moment and view that are chosen, the last one "still"
-//                        ("As it stands"). play has the pictures. []: none can be made of this companion (there is no drawing of it)
-//   begin(id)            its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
+//                        (just as it stands). play has the pictures. []: none can be made of this companion (there is no drawing of it)
+//   templates()          { ways, views, view }: those of ways() that are more than “still”. views: where there are some, in the order of
+//                        views(). view: the chosen one, or if it has none, the first that has (null: there are none at all)
+//   free()               [{ view, play, colors }], "still" from each view there is a beginning from, the usual one first
+//   begin(id, view)      from the view that is chosen, unless it says another; its pictures are made, and the first is on the grid. Pictures that were there are gone, till Undo.
 //                        They have room around it, to move all of it: empty rows on top and a few columns at both sides (not for
 //                        flying: those have a size)
 //   anew(view), stay()   somebody wants to begin again (view: from there), or not after all. Nothing goes before begin()
@@ -90,7 +93,7 @@
 //   more(where), fits(where)      a row on "top" of all pictures, or a column at both "sides". fits: null, or why not: "fly", "most"
 //
 // The grid:
-//   picture()            { key, w, h, art, colors, before, held }. before: the rows of the picture before it, to show through, or null
+//   picture()            { key, w, h, art, colors, before, held }. before: the rows of the picture before it, for its outline, or null
 //   before(on)           whether that is to be seen (it is at the start). The first one shows the last where it goes round:
 //                        on a walk, flying, asleep and dancing
 //   elsewhere(ms)        what was colored, filled or emptied in this picture last, one stroke after the other, could be done in the
@@ -158,7 +161,7 @@ const paceOf = ms => (ms < 150 ? 'quick' : ms < 300 ? 'normal' : 'slow');
 const PAIRED = ['walk', 'fly'];   // (paired: they want two pictures)
 const UNNAMED = 'My animation', LONG = 20, IN_FILE = 32;       // s a round takes until it's said, and colors an animation's own file has
 const WAITS = ['kind', 'size'];                               // why one that can be kept can't play: the companion is another than when it was made
-const LEAST_MS = 80, MOST_MS = 5000, ALONE = 0.1;              // ALONE: with more of a picture that has nothing across it hasn't two halves
+const LEAST_MS = 80, MOST_MS = 5000;
 const FREE = { top: 5, sides: [3, 2, 1, 0] };                  // the room around what it begins with: rows, and columns at each side, as many of them as there can be
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -204,11 +207,6 @@ function edgesOf(pictures) {
   return rows.length ? { top: Math.min(...rows), bottom: Math.max(...rows), wide } : { top: 0, bottom: pictures[0].art.length - 1, wide };
 }
 
-// Whether every picture has two halves: hardly anything stands alone, and no more than when it only stands there. (In a wave the
-// raised arm does. A square on it would get another one in the air on the other side.)
-const lonely = art => art.reduce((n, row) => n + [...row].filter((ch, c) => ch !== '.' && row[mirrorColumn(c, row.length)] === '.').length, 0);
-const haveHalves = (pictures, figure) => pictures.every(({ art }) => lonely(art) <= Math.min(figure ? lonely(figure.art) : Infinity, art.join('').replaceAll('.', '').length * ALONE));
-
 export function createPlayWork({ design: ours, play = null, colors, follows = {}, reserved, later = [], on, others = null, as: wanted = 'idle', name = '', id = newMadeId(), floats },
   { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null } } = {}) {
   // (Of a block, Clawd's body, it's the drawing that pictures are made of: engine/block.js.)
@@ -249,7 +247,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const startsFrom = (as, view) => offered(view).filter(way => way.as.includes(as)), startsOf = as => viewsFor(as).filter(view => startsFrom(as, view).length);
 
   // ---------- the states ----------
-  // about: { name, as, view, back, pictures, colors, follows, on, set, size, rise, was, halves }
+  // about: { name, as, view, back, pictures, colors, follows, on, set, size, rise, was }
   //   pictures  [{ key, art, ms, head, set, finds, cut, spare }]. ms: as somebody has it, also where the moment makes it shorter.
   //             head: where a hat sits. finds: it's still to be worked out. set: whether somebody said it. (undefined: it came with
   //             the animation. Another place than would be found was set by somebody: isSet.)  cut: see inFrame
@@ -257,23 +255,25 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   //   set       { times, stride, hit }, those that aren't to be worked out
   //   size      flying: how large the pictures were before.  rise: how many rows they were lifted when it stopped flying
   //   was       letter -> the letter of the standing figure it was, for finding its head in a picture
-  //   halves    whether its pictures had two halves alike when it was begun or opened: then both are done at once at the start
   let keys = 0;
   const picture = (art, ms, more) => ({ key: keys++, art, ms, ...more });
   const givenColors = colors ?? {}, usedAtFirst = new Set(play?.pictures.flatMap(({ art }) => [...art.join('')]) ?? []);
   // The letters that aren't this animation's alone.
   const shared = new Set([...(reserved ?? []), ...Object.keys(givenColors).filter(ch => !usedAtFirst.has(ch))]);
-  const history = createHistory(opened()), now = () => history.now(), places = new WeakMap();   // places: a step -> { before, after }: the picture it was made on, and the one that was shown then
+  const opening = opened(), history = createHistory(opening), now = () => history.now(), places = new WeakMap();   // places: a step -> { before, after }: the picture it was made on, and the one that was shown then
+  // An untouched replacement can be played and used. The draft still belongs to the work it would replace.
+  const behindTemplate = new WeakMap();
+  const toKeep = about => behindTemplate.get(about) ?? (about.pictures.length ? about : opening);
   const taken = new Set([...Object.keys(givenColors), ...(reserved ?? []), ...later]);   // the letters any step has, and those that come last
   let open = 0, anew = false;                                  // the picture on the grid; whether somebody chooses once more how to begin
   let asked = { as: !play && has(wanted) && startsOf(wanted).length ? wanted : 'idle', view: null };   // what is chosen for beginning (view null: the usual one)
 
   function opened() {
-    const empty = { name: cleanName(play?.name ?? name), as: 'idle', view: 'front', back: false, pictures: [], colors: givenColors, follows, on: null, set: {}, size: null, rise: 0, was: {}, halves: true };
+    const empty = { name: cleanName(play?.name ?? name), as: 'idle', view: 'front', back: false, pictures: [], colors: givenColors, follows, on: null, set: {}, size: null, rise: 0, was: {} };
     if (!play) return empty;
     const { as, view, back = false, times, stride, hit, pictures } = play, numbers = only({ times, stride, hit }, name => ({ times, stride, hit })[name] !== undefined);
     const proposed = retimed({ as, view, ...(back && { back }), pictures }, { design, floats: hovers }).play;
-    return { ...empty, as, view, back, pictures: pictures.map(({ art, ms, head }) => picture(art, ms, { head })), on: on ?? null, was: null, halves: haveHalves(pictures, standing(view).figure), set: only(numbers, name => name === 'hit' || proposed?.[name] !== numbers[name]) };
+    return { ...empty, as, view, back, pictures: pictures.map(({ art, ms, head }) => picture(art, ms, { head })), on: on ?? null, was: null, set: only(numbers, name => name === 'hit' || proposed?.[name] !== numbers[name]) };
   }
   const isBegun = () => now().pictures.length > 0, begins = () => anew || !isBegun(), shownPicture = () => now().pictures[open];
   const chosenView = () => { const from = startsOf(asked.as); return from.includes(asked.view) ? asked.view : from[0] ?? 'front'; };
@@ -556,10 +556,10 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   }
 
   // ---------- the hand ----------
-  let seen = true, hat = false, mark = null;                   // whether the picture before shows through; the hat is tried on; "head" when its line is taken
+  let seen = true, hat = false, mark = null;                   // whether the outline of the picture before is there; the hat is tried on; "head" when its line is taken
   const size = () => (begins() ? null : sizeOf(now()));
-  let mirror = null;                                           // whether both sides are done at once, as somebody switched it; null: nobody did
-  const mirrors = () => !begins() && now().view === 'front' && body.faces === undefined, mirrored = () => mirrors() && (mirror ?? now().halves);
+  let mirror = false;
+  const mirrors = () => !begins() && now().view === 'front' && body.faces === undefined, mirrored = () => mirrors() && mirror;
   const letterAt = ([c, r]) => shownPicture()?.art[r]?.[c] ?? '.', colorAt = square => (begins() || letterAt(square) === '.' ? null : shades(now())[letterAt(square)]);
 
   function paint(squares, color) {
@@ -732,13 +732,15 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     look(view) { if (begins() && startsOf(asked.as).includes(view)) asked = { ...asked, view }; },
     anew(view = now().view) { if (isBegun()) { select.drop(); mark = null; anew = true; asked = { as: now().as, view }; } },
     stay() { anew = false; },
-    begin(way) {
-      const as = begins() ? asked.as : now().as, view = begins() ? chosenView() : now().view, { figure } = standing(view), made = figure && beginWith(way, figure, { design, view, floats: hovers, as });
+    begin(way, from = null) {
+      const as = begins() ? asked.as : now().as, view = begins() ? (startsOf(as).includes(from) ? from : chosenView()) : now().view, { figure } = standing(view), made = figure && beginWith(way, figure, { design, view, floats: hovers, as });
       if (!made) return;
+      const set = way !== 'still' && made.hit !== undefined ? { hit: made.hit } : {};
       // (Of what is shared only what nobody else has said yet is new.)
-      const next = { ...now(), as, view, back: !!made.back, pictures: made.pictures.map(({ art, ms }) => picture(as === 'fly' ? art : withFree(art), ms, { set: false, finds: true })), halves: haveHalves(made.pictures, figure), colors: inFile ? { ...figure.colors } : { ...givenColors, ...only(figure.colors, ch => !Object.hasOwn(givenColors, ch)) },
-        follows: { ...figure.follows, ...(inFile ? {} : follows) }, on: null, begun: true, set: {}, size: null, rise: 0, was: Object.fromEntries(Object.keys(figure.colors).map(ch => [ch, ch])) };
+      const next = { ...now(), as, view, back: !!made.back, pictures: made.pictures.map(({ art, ms }) => picture(as === 'fly' ? art : withFree(art), ms, { set: false, finds: true })), colors: inFile ? { ...figure.colors } : { ...givenColors, ...only(figure.colors, ch => !Object.hasOwn(givenColors, ch)) },
+        follows: { ...figure.follows, ...(inFile ? {} : follows) }, on: null, begun: true, set, size: null, rise: 0, was: Object.fromEntries(Object.keys(figure.colors).map(ch => [ch, ch])) };
       select.drop(); mark = null;
+      if (isBegun() || next.name === opening.name) behindTemplate.set(next, toKeep(now()));
       keep(next, 0);
     },
 
@@ -814,18 +816,23 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const whyNone = as => (startsOf(as).length ? null : viewsFor(as).some(view => offered(view).length) ? 'size' : 'kind');
   // The beginnings there are, once for each moment and view.
   const made = new Map();
-  function ways() {
-    const { as } = asked, view = chosenView(), key = `${as} ${view}`;
+  function ways(view = chosenView()) {
+    const { as } = asked, key = `${as} ${view}`;
     if (!made.has(key)) {
       const { figure } = standing(view);
       made.set(key, startsFrom(as, view).map(way => ({ id: way.id, play: beginWith(way.id, figure, { design, view, floats: hovers, as }), colors: figure.colors })));
     }
     return made.get(key);
   }
+  function templates() {
+    const isOne = ({ id }) => id !== 'still', from = startsOf(asked.as).filter(view => startsFrom(asked.as, view).some(isOne)), chosen = chosenView(), view = from.includes(chosen) ? chosen : from[0] ?? null;
+    return { ways: view ? ways(view).filter(isOne) : [], views: VIEWS.filter(one => from.includes(one)), view };
+  }
+  const free = () => startsOf(asked.as).map(view => ({ ...ways(view).find(({ id }) => id === 'still'), view }));
 
   return {
     ...work, id: mine, down, up, mix, takeBack, nudge, confirm, reach: select.reach, selected: select.selected, empty: select.empty, copy, canPaste: select.canPaste,
-    now, trial, result, known: about => results.has(about), can: () => ({ undo: canUndo(), redo: history.can().redo }), size, marks, room: () => roomIn(now()), fits, clock, ways, colorAt, elsewhere,
+    now, trial, result, opening, toKeep, known: about => results.has(about), can: () => ({ undo: canUndo(), redo: history.can().redo }), size, marks, room: () => roomIn(now()), fits, clock, ways: () => ways(), templates, free, colorAt, elsewhere,
     moments: () => FOR_PLAY.filter(has).map(as => ({ as, why: begins() ? whyNone(as) : inMoment(now(), as).why ?? null })),
     views: () => { const from = begins() ? startsOf(asked.as) : viewsFor(now().as); return VIEWS.filter(view => from.includes(view)); },
     state: () => ({ ...hand.state(), mirror: mirrored(), mirrors: mirrors(), begins: begins(), as: begins() ? asked.as : now().as, view: begins() ? chosenView() : now().view, open, before: seen, hat, mark: mark && marks().length ? mark : null, run: runOf(now()) }),

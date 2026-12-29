@@ -109,7 +109,7 @@ export function createVisits(ctx) {
     v.el = h('section', { class: 'companion-maker', 'aria-label': v.label });
     ctx.opened(v.el);
     try {
-      v.editor = kind.open(v, { others: () => onScreen(kind.companion(v)), onChange: (...now) => step(v, ...now), onDone: about => during(use(v, about)), onBack: () => goBack(v) });
+      v.editor = kind.open(v, { others: () => onScreen(kind.companion(v)), onChange: (...now) => step(v, ...now), onDone: (about, isCurrent) => during(use(v, about, isCurrent)), onBack: () => goBack(v) });
     } catch (error) {
       console.error(error);
       visit = null;
@@ -225,14 +225,14 @@ export function createVisits(ctx) {
   // ---------- "Use it" ----------
   // With what was on the grid when it was pressed. What was colored since then is a draft of what comes out of it, and the
   // editor stays open with that. Else on to its page.
-  async function use(v, about) {
+  async function use(v, about, isCurrent = () => isLast(v, about)) {
     const { kind } = v;
     v.note = v.moved = null;
     v.last ??= about;
-    const n = isLast(v, about) ? v.count : 0;                  // (0: there are newer ones, and which it was doesn't matter)
+    const n = isCurrent() ? v.count : 0;                      // (0: there are newer ones, and which it was doesn't matter)
     uses.set(v, n);
     const asked = kind.use(v, about);
-    if (!isLast(v, about)) step(v, v.last[kind.what], v.last.name, v.last.why);   // (colored while this was checked)
+    if (!isCurrent()) step(v, v.last[kind.what], v.last.name, v.last.why);   // (colored while this was checked)
     redraw();
     const answer = await asked.finally(() => uses.delete(v)), why = answer.refused?.text ?? null, moved = answer.became === 'as-new' ? answer.text : why && v.moved;
     v.id = answer.id ?? v.id;
@@ -241,7 +241,7 @@ export function createVisits(ctx) {
     if (visit !== v) {
       for (const words of [!isSaid && why, moved]) if (words) tell(`${kind.nameOf(v)}: ${words}`);
       if (!why) kind.through?.(v, answer);
-      if (!why || !isLast(v, about)) sayLoss(v);               // (else that is what was just said)
+      if (!why || !isCurrent()) sayLoss(v);                    // (else that is what was just said)
       return;
     }
     if (moved) tell(moved);
@@ -250,7 +250,7 @@ export function createVisits(ctx) {
     kind.through?.(v, answer);
     if (visit === v) v.editor.now();
     if (visit !== v) return;                 // (left from in there)
-    if (!isLast(v, about)) {
+    if (!isCurrent()) {
       v.note = { text: kind.since(v) };
       undo.say(v.note.text);
       redraw();

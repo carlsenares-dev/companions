@@ -8,7 +8,7 @@
 // every run token (its own first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { during, wait, animate, tick, still, isCurrent, easeOut } from '../core.js';
+import { wait, animate, tick, still, isCurrent, easeOut } from '../core.js';
 import { cast, setShape, fits, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -151,6 +151,6 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.danseAt ?? -Infinity) > AGAIN * gatherings().wait;
     if (due && await gather(g, FRIENDS, MOST, danse)) { me.danseAt = clockNow(); return; }   // together from here
-    await during(g, 'ribtune', () => ribtune.idle(g));
+    await ribtune.idle(g);
   },
 };

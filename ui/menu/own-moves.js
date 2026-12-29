@@ -64,7 +64,7 @@ export function createOwnMoves(ctx) {
     open(v, { others, onChange, onDone, ...on }) {
       let told = null;
       return ctx.open(v.el, { ...v.opensWith, check: ctx.check, atHand: others, ...on, onChange(out, ...more) { told = out; return onChange(out, ...more); },
-        onDone: ({ name, ...out }) => onDone({ out: told && told.play === out.play ? told : out, name }) });
+        onDone: ({ name, ...out }, isCurrent) => onDone({ out: told && told.play === out.play ? told : out, name }, isCurrent) });
     },
     keep: (v, ...step) => animations.keep(v.for, v.id, ...step),
     use(v, { out, name }) {
@@ -95,7 +95,7 @@ export function createOwnMoves(ctx) {
     lost(v, { why, refused }) {
       if (refused?.code === 'gone') return t('moves.own.lost', { name: itsName(v.for), animation: nameOf(v) });
       if (refused) return `${nameOf(v)}: ${refused.text}`;
-      return why && why !== 'none' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
+      return why && why !== 'none' && why !== 'opening' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
     },
   });
 

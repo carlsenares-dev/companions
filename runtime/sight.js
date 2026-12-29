@@ -1,6 +1,5 @@
 // Out from behind the host's windows (engine/cover.js): when one that they cover goes where it can be seen, and how. A page has no
 // such windows, and the website's script nothing of this file (web/build.mjs).
-import { during } from '../engine/records.js';
 import { env } from '../engine/core.js';
 import { findSpots, isOver, roomiest } from '../engine/acts.js';
 import { cutOff, hiddenFor, leavesAll, overWindows, pastWindows, showsWholeAt, staysHidden, unseen } from '../engine/cover.js';
@@ -33,7 +32,7 @@ export async function intoSight(g) {
     if (!unseen(me)) await leaveOver(g, side);             // (what still shows of it goes off over that side)
     leavesAll(me);
     placeOutside(me, side);
-    await during(g, 'intoSight', () => comeIn(g, side));
+    await comeIn(g, side);
     to = cutOff(me) || isOver(me) ? goal(me) : null;       // (the floor may be behind windows, too, or no place to stay)
   }
   if (to) await travelTo(to.spot, g);

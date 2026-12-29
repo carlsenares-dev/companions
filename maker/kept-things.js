@@ -441,8 +441,9 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   const keep = answering(async (id, one, value, name, why) => {
     if (canHave(id) === false && !(isMadeId(id) && opened.has(keyOf(id, one)))) return refuse('gone');
     if (!value) {
-      const draft = why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
-      return draft && work.isHere(draft) && !(kind.onlyBegun && work.isEarlier(draft)) ? named(await work.undone(draft)) : { id: one, became: 'empty' };
+      const opening = kind.draft === 'animation' && why === 'opening';
+      const draft = opening || why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
+      return draft && work.isHere(draft) && (opening || !(kind.onlyBegun && work.isEarlier(draft))) ? named(await work.undone(draft, opening)) : { id: one, became: 'empty' };
     }
     const its = workedOn(id, one, value, name);
     return its ? withThem(named(await work.keep(its.draft, its.source, its.name))) : refuse('gone');

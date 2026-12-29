@@ -852,12 +852,23 @@ const PARTS = {
     await me.start();
     await figure(me);
     await me.click('[data-focus="view:side"]');
-    const made = drawingOf(me), locked = me.one('[data-focus="tool:pencil"]').getAttribute('aria-disabled');
-    await me.stroke([[1, 1], [5, 1]]);
-    check('a side that is made can be looked at, not drawn on', locked === 'true' && drawingOf(me) === made && same(letters(me), FIGURE), { locked });
-    const steps = me.told.length;
+    const made = drawingOf(me), locked = me.one('[data-focus="tool:pencil"]').getAttribute('aria-disabled'), steps = me.told.length;
+    check('the suggestion has its tools and a way to start empty', locked !== 'true' && me.one('.ed-made') && me.one('[data-focus="do:side-empty"]') && me.one('.ed-tips'), { locked });
+    await me.color(DARK);
+    me.send('pointerdown', [1, 1]); me.send('pointermove', [5, 1]); await frame();
+    check('a held stroke is shown over the suggestion', seen(me, [3, 1]) === rgb(DARK) && me.one('.ed-made') && me.told.length === steps);
+    await me.key('Escape'); me.send('pointerup', [5, 1]); await frame();
+    check('Escape leaves the suggestion and no step', drawingOf(me) === made && me.told.length === steps);
+    await me.stroke([[8, 1]]);
+    check('one stroke keeps a side of its own without mirroring', me.now().source.side.from === 'drawn' && letters(me, 'side')[1].replace(/\./g, '').length === 1 && me.told.length === steps + 1);
+    await me.key('z', { metaKey: true });
+    check('one Undo brings back the suggestion', me.now().source.side.from === 'front' && me.one('.ed-made') && drawingOf(me) === made && same(letters(me), FIGURE));
+    await me.key('z', { metaKey: true, shiftKey: true });
+    check('Redo brings both back', me.now().source.side.from === 'drawn' && letters(me, 'side')[1].includes('K'));
+    await me.key('z', { metaKey: true });
+    const beforeOwn = me.told.length;
     await me.click('[data-focus="side:drawn"]');
-    check('drawn by hand it begins as the one that was made', me.now().source.side.from === 'drawn' && drawingOf(me) === made && me.told.length === steps + 1);
+    check('drawn by hand it begins as the one that was made', me.now().source.side.from === 'drawn' && drawingOf(me) === made && me.told.length === beforeOwn + 1);
     await me.stroke([[8, 1]]);
     check('now it can be drawn on, and the mirror is off there', letters(me, 'side')[1].replace(/\./g, '').length === 1, { row: letters(me, 'side')[1] });
     const backAt = key => {
@@ -897,7 +908,9 @@ const PARTS = {
     await two.key('z', { metaKey: true });
     check('one step back it is made from the front', two.now().source.side.from === 'front' && two.one('[data-focus="side:new"]') && !says().includes(gone));
     await two.click('[data-focus="side:plain"]');
-    check('where nothing is left without the face it says so, and there is none on the grid', await until(() => says().includes(gone)) && !seen(two, [7, 7]) && two.one('.ed-top').textContent.includes('This is made from the front.') && await ready(two), { says: says(), top: two.one('.ed-top').textContent });
+    check('where nothing is left without the face it says so, and there is none on the grid', await until(() => says().includes(gone)) && !seen(two, [7, 7]) && two.one('.ed-top').textContent.includes('This is a suggestion.') && await ready(two), { says: says(), top: two.one('.ed-top').textContent });
+    await two.color(RED); await two.stroke([[7, 7]]);
+    check('one stroke starts on empty paper', two.now().source.side.from === 'drawn' && letters(two, 'side').join('').replace(/\./g, '') === 'R');
     two.close();
   },
 

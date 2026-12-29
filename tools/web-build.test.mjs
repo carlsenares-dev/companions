@@ -16,8 +16,7 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-// With action ids and checks before snow notices spend their clocks, snow weighs 157,549 bytes gzip.
-const FIGHTS_MOST = 33500, SNOW_MOST = 158000;
+const FIGHTS_MOST = 33500, SNOW_MOST = 157500;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 

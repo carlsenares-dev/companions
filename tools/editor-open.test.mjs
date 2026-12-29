@@ -243,7 +243,8 @@ test('taking back also calls off a finger that has opened nothing yet', () => {
 
 test('a press that may not color anything opens nothing, and what is opened with the keys meanwhile goes on', () => {
   const { work, steps } = somebody();
-  work.look('side'); work.side('front'); work.yes();           // (made from the front: nobody can color it)
+  work.anew(drawing(['.B......', '........', '........', '........'], { colors: { B: BLUE } }), 'Bo');
+  work.look('side');                                         // The front has too little for a suggestion.
   steps.length = 0;
   assert.equal(work.down(at(3, 3)), null);
   assert.deepEqual([work.isOpen(), work.state().message], [false, { at: 'locked' }]);

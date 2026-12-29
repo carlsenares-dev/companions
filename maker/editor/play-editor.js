@@ -20,11 +20,12 @@
 //     `problem` of play-work.js. Without an out, "none" is one nobody has begun, and with any other the one that was kept before
 //     stays, and the bar says that this isn't. With both it's to be kept, and can't play as the companion is now. What a promise it gives means is in editor.js.
 //     begun: whether all of its pictures were made in here.
-// onDone({ ...out, name }): "Use it".     onBack(): Back was pressed: the host asks back() first.
+// onDone({ ...out, name }, isCurrent): "Use it". isCurrent() says whether that state is still on the grid.
+// onBack(): Back was pressed: the host asks back() first.
 // Where an animation is kept, and what else the companion does at that moment, is the host's.
 //
 // The screen is screen.js, the same for every editor; play-work.js has the pictures and every action. Here is what is seen of
-// that: the page it begins on (play-start.js), the grid with the picture before showing through, the line over it, the row of
+// that: the page it begins on (play-start.js), the grid with the outline of the picture before, the line over it, the row of
 // pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell.
 import { textsWith, button, colorName, h, redraw } from './kit.js';
 import { createRow } from './picture-row.js';
@@ -43,13 +44,18 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createPlayWork({ design, ...given }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release(), clipboard });
   const screen = createScreen(root, { t, nonce, check, others: atHand, onBack() { telling.now(); onBack(); }, tools: TOOLS,
-    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ ...work.result(about).out, name: about.name }); },
+    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ ...work.result(about).out, name: about.name }, () => work.now() === about); },
     design: about => work.result(about).design, reason: about => wrong(work.result(about)), knows: work.known, show,
     draw, line, beside: words, describe, locked: () => (work.state().begins ? t('play.no.none') : null), mirrors: () => work.state().mirrors, hat: work.hat,
     holds(on) { if (on) roomy = null; }, escape, keys });
-  const telling = createTelling(about => {
+  let told = work.opening;
+  const telling = createTelling(shown => {
+    const about = work.toKeep(shown);
+    if (told === about) return null;
+    told = about;
+    if (about === work.opening) return onChange(null, about.name, given.play ? 'opening' : 'none');
     const { out, draft, problem, begun } = work.result(about), answer = onChange(out ?? draft ?? null, about.name, problem, begun);
-    return out || draft || problem === 'none' ? answer : Promise.resolve(answer).then(() => false);
+    return out || draft ? answer : Promise.resolve(answer).then(() => false);
   });
   let gone = false, roomy = null;                              // roomy: the tool there was when somebody began to make the pictures larger; that ends with another tool, and with a stroke
 
@@ -149,10 +155,10 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   // ---------- how it begins ----------
   let start = null, isChosen = false, isAnew = false;          // isChosen: its pictures were chosen in here; isAnew: “Begin again” led to the choice
   function begins() {
-    const { as, view, message } = work.state(), n = work.now().pictures.length;
+    const { as, message } = work.state(), n = work.now().pictures.length;
     const isNew = !start;
-    start ??= createPlayStart(screen.body, { t, name: design.name, asks: !given.as && !n, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id) { isChosen = true; work.begin(id); parts.grid.focus(); } } });
-    start.show({ ways: work.ways(), moments: work.moments(), as, view, views: work.views(), goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
+    start ??= createPlayStart(screen.body, { t, name: design.name, asks: !given.as && !n, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
+    start.show({ ...work.templates(), free: work.free(), moments: work.moments(), as, goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
     if (isNew) { parts.preview.rest(true); start.focus(); }
   }
 
@@ -204,8 +210,11 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
 
   function focus() { if (start) start.focus(); else screen.focus(); }
   return {
-    now() { work.settle(); const { out, draft } = work.result(); telling.now(); return { out: out ?? draft ?? null, name: work.now().name }; },
-    loss() { return work.known(work.now()) && work.result().problem === 'wrong' ? t('play.fault') : null; },
+    now() { work.settle(); const { out, draft, problem, begun } = work.result(); telling.now(); return { out: out ?? draft ?? null, name: work.now().name, problem, begun }; },
+    loss() {
+      const about = work.toKeep(work.now());
+      return about !== work.opening && work.known(about) && work.result(about).problem === 'wrong' ? t('play.fault') : null;
+    },
     using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus, back,
     destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };

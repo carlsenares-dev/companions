@@ -56,7 +56,6 @@ export const startHat = ({ colors, art }, id, name) => drawn({ name, art: onGrid
 export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.id ?? newMadeId(), mirror: said, called = () => 'Hat', behind = () => null } = {}, { kept, changed, release }) {
   const nothing = () => ({ name: called(null), isNamed: false, start: null, art: onGrid([]), colors: {} });
   const steps = createHistory(hat ? { name: hat.name, isNamed: hasName, start: hat.start ?? 'kept', art: onGrid([...hat.rows].reverse()), colors: { ...hat.colors } } : nothing());
-  const ready = new WeakSet();                                  // the states that are one of STARTS as it is, without a name of its own
   const now = steps.now;
   let mirror = said ?? !hat;
 
@@ -118,7 +117,6 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
       hand.does.choose(Object.values(colors)[0] ?? RED);
       if (start === key && String(before) === String(next) && JSON.stringify(had) === JSON.stringify(colors)) return;
       const its = { name: isNamed ? name : called(key), isNamed, start: key, art: next, colors: { ...colors } };
-      if (!isNamed) ready.add(its);
       keep(its);
     },
     // Nothing again, as it was before the first of them.
@@ -130,8 +128,6 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
   });
   return {
     ...work, id, now, trial,
-    // Whether nobody has done anything with the hat they began with: it's there again with one click.
-    isReady: () => ready.has(now()),
     can: () => ({ ...steps.can(), undo: steps.can().undo || trial() !== null }),
     state: () => ({ ...hand.state(), mirror }),
     mirrored: () => said,

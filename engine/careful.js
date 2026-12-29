@@ -78,7 +78,7 @@ function mouthIn(art, { art: main, mouths }) {
 const MOUTH = 64;                                         // (more squares than that are no mouth)
 
 // How big an eye is: [columns, rows] (drawEyes in rig.js draws them).
-const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);
+export const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);
 
 // Where everything a design names in squares of its drawing goes (evenPlaces in rig.js): where its square
 // went; a stretch of squares (a head, a neck, a back) from the first to the last of them that shows. An

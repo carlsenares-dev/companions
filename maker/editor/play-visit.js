@@ -84,7 +84,7 @@ export function createVisits({ t, tr, nonce, check, others, clipboard, element, 
     if (!mine.draft.problem()) through(mine, mine.draft.back());
   }
   function use(mine) {
-    const { out } = mine.editor.now(), { source, says, problem, begun } = mine.draft.used(out);   // (what was colored since it was pressed is part of it, as far as it can be shown)
+    const current = mine.editor.now(), { source, says, problem, begun } = mine.draft.used(current.out, current);
     if (!problem && visit === mine) through(mine, { source, used: true, says, begun });
   }
 

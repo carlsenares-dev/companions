@@ -120,10 +120,12 @@ function personAt(page, place, editor, told) {
       await until(() => me.keys().some(key => key.startsWith('begin:')), 'ways to begin');
       if (as) { if (!find('when:sleep')) me.click('when:change'); me.click(`when:${as}`); }
       const [first] = me.keys().filter(key => key.startsWith('begin:'));
-      await me.step(() => me.click(way ? `begin:${way}` : first), `begun ${way ?? first}`);
+      me.click(way ? `begin:${way}` : first);
       await me.laid();
+      await me.changePace();
       return me.last().plays.at(-1).id;
     },
+    changePace() { return me.step(() => me.click(find('pace:quick').getAttribute('aria-pressed') === 'true' ? 'pace:normal' : 'pace:quick'), 'change the first hold'); },
     async change(id) { me.click(`own:change:${id}`); await until(me.pictures, 'its pictures'); await me.laid(); },
     // (Out of one that was begun in there the way back leads over what it could begin with.)
     async home(back = () => me.click('back')) { await pause(); if (me.keys().some(key => key.startsWith('begin:'))) back(); await until(() => !me.making() && find('tab:moves'), 'the companion again'); },
@@ -500,7 +502,9 @@ async function stands(t, start) {
   await me.tab(); me.click('own:make');
   await until(() => me.find('when:idle'), 'its first question'); me.click('when:idle');
   await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still');
-  await until(() => me.pictures() && (me.told.length || isTight(me)), 'kept, or said why not'); await me.laid(); await pause();
+  await me.laid();
+  me.click('pace:quick');
+  await until(() => me.pictures() && (me.told.length || isTight(me)), 'kept, or said why not'); await pause();
   return me;
 }
 const FEWER = {
@@ -760,7 +764,7 @@ test('what is open on the companion is finished before one opens: a stroke, a na
     const says = does(me);
     me.click(id); await until(() => me.making(), 'the screen');
     assert.deepEqual(says(), wanted[what], what);
-    if (id === 'own:make') { await until(() => me.find('begin:still'), 'ways to begin'); await me.step(() => me.click('begin:still')); } else { await me.laid(); me.color(GREEN); await me.step(() => me.stroke([0, 0])); }
+    if (id === 'own:make') { await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still'); await me.laid(); await me.changePace(); } else { await me.laid(); me.color(GREEN); await me.step(() => me.stroke([0, 0])); }
     assert.deepEqual(says(), wanted[what], `${what}, with the animation`);
     await WAYS.Back(me);
     assert.deepEqual(says(), wanted[what], `${what}, afterwards`);
@@ -908,7 +912,7 @@ test('the host can’t keep it: that’s said where somebody is, and once it can
   assert.deepEqual([[0, 0], [1, 0]].map(where => at(playIn(me.last(), id), 0, where)), [RED, RED]);
 });
 
-test('a visit the host heard of ends with the companion told once more, so that what the bar says is true', async t => {
+test('a visit undone to its beginning tells the host once that the companion is back as it was', async t => {
   let answers = [], me = await open(t, walker(), { keeps: () => { const one = Promise.withResolvers(); answers.push(one); return one.promise; } });
   const start = me.now();
   await me.tab();
@@ -916,11 +920,9 @@ test('a visit the host heard of ends with the companion told once more, so that 
   await me.undoAll();
   const n = me.told.length;
   me.click('back'); await me.home();
-  await until(() => me.told.length > n, 'told once more');
+  assert.equal(me.told.length, n);
   assert.equal(me.last(), start);
   assert.ok(!me.says().includes(words('kept')), 'nothing is known yet');
-  answers.at(-1).resolve(true);
-  await until(() => me.says().includes(words('kept')), '“Draft kept”');
   answers.forEach(one => one.resolve(null));
 });
 
@@ -1154,7 +1156,7 @@ async function oneRun(t, run, did) {
     if (what === 'make') {
       const as = one(floats ? ['fly', 'sleep', 'attack', 'idle'] : ['walk', 'sleep', 'attack', 'idle']);
       const from = me.now(), id = await me.make(as, chance(0.5) ? 'still' : null);
-      visit = { id, from, steps: [null, playIn(me.last(), id)], now: 1, picture: 0 };
+      visit = { id, from, steps: [null, null, playIn(me.last(), id)], now: 2, picture: 0 };
     } else if (what === 'change') {
       const { id, as } = one(plays); did.push(as);
       const from = me.now();

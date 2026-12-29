@@ -428,6 +428,11 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       const { state } = held, source = asItGoes(held, state.source);
       held.isEarlier = true;
       if (source !== state.source) held.state = { ...state, source };   // (whoever opens it goes on with these)
+      if (kind === 'animation') {
+        if (!held.base) begin(held);
+        held.isEarlier = true;
+        held.opening = { id, state: held.state, text: textOf(id, { ...held.state, was: held.was, name: nameIn(held, state.name) }) };
+      }
       return { source, name: state.name ?? held.named ?? held.called ?? null, from: 'draft', ...wishOf(state) };
     }
     if (isLocked(id)) return refuse('locked');
@@ -439,29 +444,44 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     work.delete(id);
     const w = begin(at(id), file), source = asItGoes(w, w.state?.source ?? now.source);
     if (file) w.state.source = source;
+    if (file && kind === 'animation') w.opening = { id, state: w.state, text: file.text };
     return file ? { source, name: file.name ?? now?.name ?? null, from: 'draft', ...wishOf(file) } : { source: now.source, name: now.name, from: 'companion' };
   });
 
-  // For a thing: everything that was colored in the one that is open here is undone. What was kept of it goes, and what still waits isn't
-  // sent. (Nothing is left in it then, so no list has it.) It stays open, and what is colored from here on is kept as before.
-  function undone(id) {
+  // Everything colored in this visit was undone. Restore the opening draft's bytes if it had one, or clear this visit's draft.
+  // A newer revision from another window stays. A step that arrives while this is under way can be kept as before.
+  function undone(id, restoreOpening = false) {
     const w = at(id), { state } = w;
-    return inTurn(w.id, async () => {
+    const reset = inTurn(w.id, async () => {
       await pause(w);
-      let isGone = true;
+      let answer = { id: w.id, became: 'empty' };
       if (w.state === state) {
+        const waiting = w.waiting.splice(0);
         w.unsent = false;
-        for (const resolve of w.waiting.splice(0)) resolve({ id: w.id, became: 'empty' });
-        const file = there(w.id);
-        if (file && file.rev === w.base?.rev && !isLocked(w.id)) {
+        const opening = restoreOpening && w.opening?.id === w.id ? w.opening : null, file = there(w.id);
+        if (opening && !isLocked(w.id) && (!file || file.rev === w.base?.rev)) {
+          if (file?.text === opening.text) w.state = opening.state;
+          else {
+            const { rev, code, noRoom } = await put(w.id, opening.text, w.base?.rev ?? 0);
+            if (rev) {
+              kept(w, rev, opening.text);
+              if (w.state === state) w.state = opening.state;
+            } else if (code !== 'changed' && code !== 'newer') answer = refused(w, code, noRoom);
+          }
+        } else if (!opening && file && file.rev === w.base?.rev && !isLocked(w.id)) {
           const gone = await clear(w.id, file.rev, { isEmptied: true });
-          if (gone) Object.assign(w, { base: { rev: gone.rev, text: null }, isEarlier: false }); else isGone = there(w.id)?.rev !== file.rev;
+          if (gone) Object.assign(w, { base: { rev: gone.rev, text: null }, isEarlier: false });
+          else if (there(w.id)?.rev === file.rev) answer = { id: w.id, became: 'refused', ...refuseIn('not-saved') };
         }
+        for (const resolve of waiting) resolve(answer);
       }
       goOn(w);
       tell(w.id);
-      return isGone ? { id: w.id, became: 'empty' } : { id: w.id, became: 'refused', ...refuseIn('not-saved') };
+      return answer;
     });
+    w.resetting = reset;
+    reset.then(() => { if (w.resetting === reset) w.resetting = null; });
+    return reset;
   }
 
   // ---------- Use it ----------
@@ -971,6 +991,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // Sends all of that now, for a page that is hidden or closed. Resolves to what is unsent then. refused: false asks no
     // more for what was refused before (that is tried again on its own).
     async flush({ refused: also = true } = {}) {
+      const resets = [...work.values()].flatMap(w => w.resetting ? [w.resetting] : []);
+      if (resets.length) await Promise.all(resets);
       const undone = [...returning].filter(([w]) => w.unsent).map(([, id]) => turns.get(id));
       // (What "Use it" was pressed with went first: then the newer one too.)
       const all = async w => { await send(w); if (w.unsent && !w.refused && w.sent !== w.state) await send(w); };

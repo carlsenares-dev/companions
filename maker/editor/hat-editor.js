@@ -19,7 +19,8 @@
 // people(): the designs of others who could wear it, for the small pictures. A click on one draws it over that one's head.
 // onChange(hat, name, why): after every step. hat is null while there is nothing to keep, why is 'unchanged' then. What a promise it gives
 //     means is in editor.js.
-// onDone({ hat, name }): the button at the end. onBack(): Back was pressed. The host asks back() first.
+// onDone({ hat, name }, isCurrent): the button at the end. isCurrent() says whether that state is still on the grid.
+// onMirror(on): the preference for the next hat. onBack(): Back was pressed. The host asks back() first.
 //
 // The hat, in both: { id, name, for, colors, rows, over, start, mirror }. Its own name is what it's called as long as nobody gave it one.
 //
@@ -45,14 +46,23 @@ const HERE = { changeHow: 'skin.changeHow', tipOf: 'skin.tipOf', nameIt: 'hat.ti
 // hat: rows of room for the highest.
 const LARGE = { wide: 168, high: 146, hat: 8, most: 9 }, SMALL = { wide: 56, high: 40, scale: 3, rows: 5 }, OTHER = { wide: 92, high: 74, most: 3 };
 
-export function createHatEditor(root, { design, hat = null, for: whose = EVERYONE, keptFor = null, isKept = false, id = hat?.id ?? newMadeId(), name = null, mirror, check, people = () => [], onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
+export function createHatEditor(root, { design, hat = null, for: whose = EVERYONE, keptFor = null, isKept = false, id = hat?.id ?? newMadeId(), name = null, mirror, check, people = () => [], onMirror = () => {}, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const texts = textsWith(tr), t = (key, vars) => texts(key === 'use' ? (isKept ? 'hat.save' : 'hat.wear') : HERE[key] ?? key, { name: companionName(design), ...vars });
   // (A crown is called what ours is.)
   const nameOf = start => (!start ? t('hat') : start === 'blank' ? t('shape.empty') : start === 'crown' ? hatName(start) : t(`hat.${start}`));
   const first = { whose, design }, only = [whose, keptFor].find(id => id && id !== EVERYONE);           // only: the one it came for, if it was for one alone
   const known = id => [design, first.design, ...people()].find(one => one.id === id) ?? null;           // null: that one isn't here
+  const behind = new WeakMap();                               // a template step -> what still belongs in the draft
+  let choosing = null;
   let head = { design: null, columns: 0, squares: [] };        // what of the companion is on the grid, as headUnder says it
-  const work = createHatWork({ hat, isNamed: !!name, id, mirror, behind: ([c, r]) => head.squares.find(one => one[0] === c && one[1] === r - ROWS)?.[2].toLowerCase() ?? null, called: start => cleanName(start && start !== 'blank' ? nameOf(start) : t('hat')) }, { kept(about) { if (about !== over) over = null; screen.tell(about); }, changed: what => screen.changed(what), release: () => screen.release() });
+  const work = createHatWork({ hat, isNamed: !!name, id, mirror, behind: ([c, r]) => head.squares.find(one => one[0] === c && one[1] === r - ROWS)?.[2].toLowerCase() ?? null, called: start => cleanName(start && start !== 'blank' ? nameOf(start) : t('hat')) }, {
+    kept(about) {
+      if (choosing) behind.set(about, choosing);
+      if (about !== over) over = null;
+      screen.tell(about);
+    },
+    changed: what => screen.changed(what), release: () => screen.release(),
+  });
   // Whether it was asked in here what to begin with: then Back leads there. over: the hat that is still under that choice when somebody went back to
   // it, or null. gone: the editor is closed.
   const asked = !work.now().start, isAsking = () => !work.now().start || over !== null;
@@ -73,11 +83,24 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
     return { hat: told.hat, name: about.isNamed ? called : null };
   }
   const forAll = h('span', { class: 'ed-whose' });
+  let sent = made().hat;
+  function beforeTemplate() {
+    const before = behind.get(work.now());
+    return before?.whose === whose && before.on === design.id ? before.value : null;
+  }
   const screen = createScreen(root, { t, nonce, onBack, tools: TOOLS, others: () => [{ name: t('colors'), colors: STARTER }], last: forAll,
     // (Only the companion in the preview goes through the check: what is handed over at the end is the hat. It comes from a runtime, where
     // animations somebody made for it are among its moves, and no file has those.)
     check: async one => (one.rows ? { design: one } : check(asInFile(one))),
-    now, typing: work.typing, undo: () => (over ? goOn() : work.undo()), can: () => (over ? { undo: true, redo: false } : work.can()), onStep() { const its = made(); return onChange(its.hat, its.name, its.hat ? null : 'unchanged'); }, onUse: (_, about) => onDone(made(about)),
+    now, typing: work.typing, undo: () => (over ? goOn() : work.undo()), can: () => (over ? { undo: true, redo: false } : work.can()),
+    onStep() {
+      const current = made(), toKeep = beforeTemplate() ?? current;
+      onMirror(current.hat?.mirror);
+      if (sent === toKeep.hat) return null;
+      sent = toKeep.hat;
+      return onChange(toKeep.hat, toKeep.name, toKeep.hat ? null : 'unchanged');
+    },
+    onUse: (_, about) => onDone(made(about), () => now() === about),
     design: about => hatOf(about, id), reason: about => (hatOf(about, id) ? null : t('skin.no.unchanged')), knows: () => true,
     show(about) { const its = hatOf(about, id); parts.preview.puts(its); parts.preview.show(design, about); others(its); }, draw, line, beside() {}, describe, locked: () => null, hat() {},
     paints: () => ({ own: [] }),                               // (its own colors are the large ones beside the grid)
@@ -135,16 +158,23 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
   }
   function cardOf(one) {
     const canvas = h('canvas', { 'aria-hidden': 'true' }), called = nameOf(one.key);
-    return [one.key, { canvas, made: startHat(one, id, called), el: h('button', { type: 'button', class: 'ed-begin', 'data-focus': `start:${one.key}`, title: called, onclick: () => { work.begin(one.key); goOn(); } }, canvas, h('b', {}, called)) }];
+    return [one.key, { canvas, made: startHat(one, id, called), el: h('button', { type: 'button', class: 'ed-begin', 'data-focus': `start:${one.key}`, title: called, onclick: () => begin(one.key) }, canvas, h('b', {}, called)) }];
+  }
+  function begin(key) {
+    work.end();
+    if (gone) return;
+    const value = beforeTemplate() ?? made();
+    if (value.hat || (whose === first.whose && design.id === first.design.id)) choosing = { whose, on: design.id, value };
+    try { work.begin(key); } finally { choosing = null; }
+    if (!gone) goOn();
   }
   // Somebody goes back to that choice. One that nobody has changed is gone then (for whom it is and over whose head count, too). Any other stays under it
   // as it is, and another one is a step like any other, so Undo has what was there before.
-  const isUntouched = () => work.isReady() && whose === first.whose && design.id === first.design.id;
   function back() {
     if (!asked || isAsking() || screen.using()) return false;
     work.end();
     if (gone) return true;                                     // (closed while the host was told of what was open)
-    if (isUntouched()) work.anew(); else { over = work.now(); screen.changed(); }
+    if (beforeTemplate()?.hat === null) work.anew(); else { over = work.now(); screen.changed(); }
     focus();
     return true;
   }
