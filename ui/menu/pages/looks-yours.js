@@ -5,7 +5,7 @@ import { ownLook } from '../../../engine/look-over.js';
 import { skinsFor } from '../../../engine/skins.js';
 import { recolorRow } from '../../recolor.js';
 import { t } from '../../strings.js';
-import { btn, described, hinted, icon } from '../parts.js';
+import { answerButton, btn, described, hinted, icon } from '../parts.js';
 import { h, kept, part } from '../tree.js';
 
 // What a choice that isn't finished has besides its picture (looks-figures.js: figure). mark: in words, or null.
@@ -36,10 +36,10 @@ export function yourHats({ does, me }) {
 // from: room keeps the place of the one that is on while none is.) theirs: as above.
 export function yourLines(theirs) {
   if (!theirs?.lines) return null;
-  const line = ({ key, name, text = null, asks = false, says, isNew = false, picture = null, buttons }) => hinted({ key, class: 'draft', role: asks ? 'group' : null, 'aria-label': asks ? name : null },
+  const line = ({ key, name, text = null, asks = false, since, says, isNew = false, picture = null, buttons }) => hinted({ key, class: 'draft', role: asks ? 'group' : null, 'aria-label': asks ? name : null },
     isNew ? h('span', { class: 'draft-pic', key: 'picture' }, picture && kept('picture', picture)) : null,
     text === null ? h('div', { class: 'draft-name', key: 'name' }, h('b', { dir: 'auto' }, name), says.map(one => h('small', { key: one }, one))) : h('p', { class: 'draft-name', key: 'text' }, text),
-    buttons.length ? h('div', { class: 'draft-does', key: 'does' }, buttons.map(({ focus, text: words, label, sign, kind, does: press }) => btn([sign ? icon(sign) : null, words], event => press(event.detail === 0), { focus, kind: kind || 'small', 'aria-label': label }))) : null);
+    buttons.length ? h('div', { class: 'draft-does', key: 'does' }, buttons.map(({ focus, text: words, label, sign, kind, does: press }) => answerButton([sign ? icon(sign) : null, words], event => press(event.detail === 0), { focus, kind: kind || 'small', 'aria-label': label }, since))) : null);
   return h('div', { class: 'drafts', key: 'drafts' }, theirs.room ? h('div', { class: 'draft-room', key: 'room' }) : null, theirs.lines.map(line));
 }
 

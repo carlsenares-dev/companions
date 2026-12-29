@@ -36,7 +36,7 @@ export function movesOf(runtime, me, theirs = []) {
   const always = (name, key, label) => ({ id: name, key, label, on: true });
   function habit(action) {
     const isOff = events[eventOf(action.id)] === false;
-    return { id: action.id, key: action.id === 'pests' ? 'pests:bug' : action.id, label: actionName(action), on: can(chosen, action.id), isSwitch: true, ...(isOff && { locked: t('moves.offForAll'), words: t('moves.offForAll') }) };
+    return { id: action.id, key: action.id === 'pests' ? 'pests:bug' : action.id, label: actionName(action), on: can(chosen, action.id), isSwitch: true, ...(action.general && { general: true }), ...(isOff && { locked: t('moves.offForAll'), words: t('moves.offForAll') }) };
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);

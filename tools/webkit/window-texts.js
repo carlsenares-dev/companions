@@ -409,7 +409,7 @@ const PARTS = {
   },
 
   // ---------- a companion's page: Moves ----------
-  async moves() {
+  async moves([nova]) {
     const open = async id => { await openPage(id); await go('tab:moves', () => focusOn('tab:moves').getAttribute('aria-selected') === 'true'); };
     await open('bit');
     await until(() => one('.still'), 'its still pictures');
@@ -436,6 +436,9 @@ const PARTS = {
     runtime.setOptions({ events: {} });
     await open('recycle-bin');
     await visit('the moves of the one with the files', page);
+    await open(nova);   // (with another player skin about: a duel for their beds)
+    await until(says1('moves.beds'), 'the duel for their beds');
+    await visit('a player skin, Moves', page);
     // Those the big picture has no room for, and what comes of a click on them.
     await open('bat');
     await until(says1('moves.noPreview'), 'one without a preview');
@@ -894,7 +897,7 @@ const PARTS = {
     one('[data-focus="when:change"]').click();
     await until(() => one('.ed-moments'), 'what it can be for');
     await visit('an animation, what it can be for');
-    one('.ed-begin').click();
+    one('.ed-begin:not([data-focus^="begin:still"])').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
     one('.ed-when [data-focus="when:change"]').click();

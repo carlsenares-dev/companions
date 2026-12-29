@@ -358,10 +358,10 @@ test('prototype-like extra keys only lock the file and leave globals intact', ()
   assert.deepEqual(read(file()), kept(file()));
 });
 
-test('a deeply nested unknown field locks a valid hat without changing it', () => {
+test('a deeply nested unknown field is damaged even in a valid hat', () => {
   const depth = 40_000;
   const text = `{"note":${'['.repeat(depth)}0${']'.repeat(depth)},${JSON.stringify(file()).slice(1)}`;
-  assert.deepEqual(readKept(text), kept(file(), true));
+  assert.deepEqual(readKept(text), { problem: 'damaged' });
 });
 
 test('an unfinished deeply nested value is damaged', () => {
@@ -382,7 +382,7 @@ test('reads a 256 KiB hat with a maximally deep extra array in under 500 ms', ()
   const opened = readKept(text);
   const elapsed = performance.now() - start;
   assert.ok(elapsed < 500, `reading took ${elapsed.toFixed(1)} ms`);
-  assert.deepEqual(opened, kept(value, true));
+  assert.deepEqual(opened, { problem: 'damaged' });
 });
 
 test('reads a 256 KiB hat crowded with distinct top-level keys in under 500 ms', () => {

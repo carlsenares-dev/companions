@@ -9,6 +9,7 @@ import { contexts } from './lib/idle-contexts.mjs';
 const { idleFitsRoom } = await import('../engine/idle-room.js');
 const { IDLE_REACH } = await import('../engine/idle-reach-data.js');
 const { env, wait } = await import('../engine/core.js');
+env.W = 1000;
 const { ability, registerAbilities } = await import('../engine/abilities.js');
 const fx = await import('../engine/particles.js');
 const { makeCompanion, cast } = await import('../engine/companion.js');
@@ -75,7 +76,7 @@ test('shared PRNG is identical to the gallery original', () => {
   }
 });
 
-test('picker preserves unknown room and checks missing data, scale, span, hats', () => {
+test('picker checks missing data, scale, span and hats when room is given', () => {
   const me = makeCompanion(designs.hamster, 4);
   env.S = 4; env.unit = 1;
   const q = { x1: 0, x2: 1000, y: 500 };
@@ -166,7 +167,9 @@ test('every measured solo idle needs an empty surface even with ample room', () 
   const me = makeCompanion(designs.snail, 4), other = makeCompanion(designs.hamster, 4);
   const q = { x1: -100000, x2: 100000, y: 500, room: 100000 };
   me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
-  me.x = 500; other.x = 600;
+  const width = env.W;
+  env.W = 100000;
+  me.x = env.W / 2; other.x = me.x + 100;
   cast.splice(0, cast.length, me, other);
   let checked = 0;
   try {
@@ -182,7 +185,7 @@ test('every measured solo idle needs an empty surface even with ample room', () 
       }
     }
     assert.ok(checked > 0);
-  } finally { cast.length = 0; }
+  } finally { env.W = width; cast.length = 0; }
 });
 
 test('real drawings include runaway wheel, cloud and jumping body; recordings repeat', async () => {

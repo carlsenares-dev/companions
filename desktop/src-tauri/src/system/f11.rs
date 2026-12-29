@@ -6,13 +6,14 @@ use std::time::Duration;
 
 use super::{Monitor, Rect};
 
-/// The monitors in full screen, the one the window is on, and how many places companions choose on its own bars and in its page.
+/// The monitors in full screen, the one the window is on, how many places companions choose, and the window's native maximize state.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sight {
     pub full: Vec<String>,
     pub own: Option<String>,
     pub bars: usize,
     pub page: usize,
+    pub maximized: bool,
 }
 
 /// The monitor most of the window is on.
@@ -39,6 +40,10 @@ pub fn wrong(sight: &Sight, full: bool) -> Option<String> {
     }
 }
 
+pub fn wrong_maximize(sight: &Sight, wanted: bool) -> Option<&'static str> {
+    (wanted != sight.maximized).then_some(if sight.maximized { "Windows says its window is still maximized" } else { "Windows says its window is not maximized" })
+}
+
 /// Hears of each step as it begins. The one after which nothing more came for `limit`, or nothing once nobody is left who tells.
 pub fn stuck(steps: &Receiver<String>, limit: Duration) -> Option<String> {
     let mut now = String::from("before the first step");
@@ -58,7 +63,7 @@ mod tests {
     use super::*;
 
     fn sight(full: &[&str], bars: usize, page: usize) -> Sight {
-        Sight { full: full.iter().map(|id| id.to_string()).collect(), own: Some("left".into()), bars, page }
+        Sight { full: full.iter().map(|id| id.to_string()).collect(), own: Some("left".into()), bars, page, maximized: false }
     }
 
     #[test]
@@ -77,6 +82,17 @@ mod tests {
         is(&sight(&["left"], 0, 0), true, "no places in its page");
         is(&sight(&["left"], 1, 1), true, "which nobody sees");
         is(&Sight { own: None, ..sight(&[], 1, 1) }, false, "on no monitor");
+    }
+
+    #[test]
+    fn a_maximize_that_does_nothing_fails_even_with_places() {
+        let ordinary = sight(&[], 1, 1);
+        assert_eq!(wrong(&ordinary, false), None);
+        assert_eq!(wrong_maximize(&ordinary, false), None);
+        assert_eq!(wrong_maximize(&ordinary, true), Some("Windows says its window is not maximized"));
+        let maximized = Sight { maximized: true, ..ordinary };
+        assert_eq!(wrong_maximize(&maximized, true), None);
+        assert_eq!(wrong_maximize(&maximized, false), Some("Windows says its window is still maximized"));
     }
 
     #[test]

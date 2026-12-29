@@ -46,6 +46,12 @@ const go = (key, to) => g => travelTo(to, g, key);
 export function prepare(me, key, how, places) {
   const { floor, on, isUp, stand } = places, { attack, move } = attackIn(key, how);
   if (attack) { stand(me); return { key: 'pests:bug', step: atBug(oneOf(me, move)) }; }
+  // Only a drawn hop has its own entry in Show me. A ready hop can
+  // use the same short trip, with the way there specified.
+  if (key === 'hop' && how.ready) {
+    stand(me, floor(0.35));
+    return { key: 'near', step: async g => { await travelTo(floor(0.6), g, 'hop', true); return true; } };
+  }
   if (key === 'near' || key === 'walk') {
     if (isUp(me)) stand(me);
     return { key: 'near', step: stroll(floor) };

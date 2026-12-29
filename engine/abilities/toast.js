@@ -5,7 +5,6 @@
 // puffs a proud smoke ring after it. In a duel the flame is a hit, and the other smokes a moment.
 
 import { clockNow } from '../clock.js';
-import { flurry } from './knockback.js';
 import { clamp, rand, pick, tick, wait } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
@@ -39,7 +38,6 @@ export default {
       }
       // A little burst of flame.
       p.variant = 'breath';
-      flurry(g, mite, 80);
       await breathe(g, mite, 450, fire);
       p.variant = null;
     } finally { p.variant = null; }

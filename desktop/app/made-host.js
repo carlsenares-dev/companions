@@ -33,6 +33,46 @@ function createLines() {
   };
 }
 
+// A recovery copy has its own name, even beside a live file of the same id.
+// A numbered file is checked by its change and text, the others by their stamp.
+function problemList(command, initial, line, since) {
+  let rows = initial, last = since;
+  // A short answer or a save can arrive before an earlier list of problems.
+  const removed = new Map(), listeners = new Set();
+  function forget(file, rev) {
+    if (rev <= last || rev <= (removed.get(file) ?? 0)) return;
+    removed.set(file, rev);
+    if (rows.some(one => one.file === file)) replace(rows.filter(one => one.file !== file));
+  }
+  function replace(next) {
+    const ids = new Set([...rows, ...next].map(one => one.id));
+    rows = next;
+    for (const id of ids) for (const fn of listeners) fn(id);
+  }
+  return {
+    api: {
+      problems: () => rows,
+      onProblems(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+      problemEntry({ id, file = `${id}.json`, stamp, rev }) {
+        if (!id || (stamp == null && !rev)) return null;
+        return { file, stamp: stamp ?? rev, remove: () => line(id, async () => {
+          const gone = await command({ id, on: rev ?? 0, entry: { file, stamp: stamp ?? null } });
+          if (gone?.id !== id || gone.text !== null || !gone.rev || gone.which) return false;
+          forget(file, gone.rev);
+          return true;
+        }) };
+      },
+    },
+    hear({ rev, problems, id }) {
+      if (rev <= last) return;
+      if (!problems) return forget(`${id}.json`, rev);
+      last = rev;
+      for (const [file, at] of removed) if (at <= rev) removed.delete(file);
+      replace(problems.filter(one => !removed.has(one.file)));
+    },
+  };
+}
+
 // made: { rev, files: [{ id, rev, text }] }, what the app had when the window opened. drafts: the same for those,
 // and draftProblems [{ id, problem, file }]: the files of drafts that the app left as they are, or put aside.
 // screen(companions): who is on screen now, whenever the app says something newer. An answer to setOnScreen comes
@@ -40,10 +80,15 @@ function createLines() {
 // changed it since it was asked for.
 // savesList: whether this run of the app can save who is on screen at all. When it can't, that is said once for
 // the whole window (settings.js), so it isn't a failure of each request here.
-export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0, files: [] }, draftProblems = [], invoke, screen = () => {}, savesList = true }) {
+export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0, files: [] }, madeProblems = [], draftProblems = [], invoke, screen = () => {}, savesList = true }) {
   const listeners = new Set(), draftListeners = new Set();
   const { inLine, settled } = createLines(), ofDrafts = createLines();
+  const issues = problemList(args => invoke('made_delete', args), madeProblems, inLine, made.rev);
+  const unfinished = problemList(args => invoke('draft_delete', args), draftProblems, ofDrafts.inLine, drafts.rev);
   let screenRev = made.rev, showing = [];
+  // A subscriber starting after recovery must see the drafts that came back.
+  // Keep the initial list number until all earlier events have arrived.
+  const current = new Map(drafts.files.map(file => [file.id, file]));
 
   function onScreen({ rev, companions }) {
     if (rev <= screenRev) return;
@@ -61,9 +106,10 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
   }
 
   return {
+    ...issues.api,
     list: async () => made,
     save: (id, text, on) => inLine(id, async () => ({ ...await ask('made_save', { id, text, on }), text })),   // (the app doesn't send the text back)
-    remove: (id, on) => inLine(id, () => ask('made_delete', { id, on })),
+    remove: (id, on, used, together) => inLine(id, () => ask('made_delete', { id, on, ...(together && { together }) })),
     restore: (id, on, which) => inLine(id, () => ask('made_restore', { id, on, ...(which != null && { which }) })),
     setOnScreen: (id, on) => inLine(id, async () => {
       try { onScreen(await ask('set_on_screen', { id, on })); } catch (error) {
@@ -80,15 +126,20 @@ export function createMadeHost({ made = { rev: 0, files: [] }, drafts = { rev: 0
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     hear(event) {
       if (event.type === 'cast') { onScreen(event); return; }
+      const draft = event.draft || event.type.startsWith('draft');
+      (draft ? unfinished : issues).hear(event);
+      if (event.type === 'fileProblems') return;
       const { id, rev, text = null } = event;                // (one that is gone has no text)
+      if (event.type.startsWith('draft') && rev > (current.get(id)?.rev ?? drafts.rev)) current.set(id, { id, rev, text });
       for (const fn of [...(event.type.startsWith('draft') ? draftListeners : listeners)]) fn({ id, rev, text });
     },
     drafts: {
-      list: async () => ({ ...drafts, problems: draftProblems }),
+      ...unfinished.api,
+      list: async () => ({ ...drafts, files: [...current.values()].filter(file => file.text !== null), problems: unfinished.api.problems() }),
       save: (id, text, on) => ofDrafts.inLine(id, async () => ({ ...await invoke('draft_save', { id, text, on }), text })),
       // on null: any that was told. used: { into, rev }, the file it was used in; the app looks whether that is still so. Or true.
       remove: (id, on = null, used = false) => ofDrafts.inLine(id, () => invoke('draft_delete', { id, on, ...(used && { used: true, ...(used.into && { into: used.into, intoRev: used.rev }) }) })),
-      restore: (id, on, which) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(on !== undefined && { on }), ...(which != null && { which }) })),
+      restore: (id, on, which, owner) => ofDrafts.inLine(id, () => invoke('draft_restore', { id, ...(owner && { owner }), ...(on !== undefined && { on }), ...(which != null && { which }) })),
       deleted: () => invoke('draft_deleted'),
       subscribe(fn) { draftListeners.add(fn); return () => draftListeners.delete(fn); },
     },

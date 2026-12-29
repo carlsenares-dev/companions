@@ -18,3 +18,11 @@ export function withMove({ moves, plays, ...design }, { as, id }) {
 }
 // Whether the check left the move in it.
 export const hasMove = ({ moves }, { as, id }) => as === STAND.as || id === null || id === GENERAL || [moves[as]].flat().includes(id);
+
+// Its own pixels as large as fits with some room to move, in whole pixels.
+export function scaleFor(me, width, height) {
+  const { bw, bh, leg } = me.shapes.normal;
+  return Math.max(1, Math.min(Math.floor(width / (Math.max(bw, me.shapes.side.bw) + 7)), Math.floor(height / (bh + leg + 8))));
+}
+export const GROUND = 'rgba(128, 134, 145, .42)';                     // shows on a light and on a dark page
+export const groundAt = scale => Math.round(1.6 * scale);

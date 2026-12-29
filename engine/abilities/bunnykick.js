@@ -47,8 +47,8 @@ export default {
       const ground = me.y;
       await leap(g, () => ({ x: mite.x - dir * TIGHT * s, y: base?.geom()?.y ?? ground }), { high: 8, speed: 90 });
       // Got it. Both arms round it...
-      if (mite.alive) mite.hit = 1;
-      if (mite.alive && (!duel || mite.connected)) {
+      if (mite.alive) {
+        mite.hit = 1;
         mite.ledge = null;
         const y0 = mite.y;
         for (let k = 0; k < (duel ? KICKS - 2 : KICKS) && mite.alive; k++) {
