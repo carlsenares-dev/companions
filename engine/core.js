@@ -1,5 +1,7 @@
 // Shared helpers, the drawing surface and the action clock.
 
+import { cut, puppetOf } from './records.js';
+export { during, why } from './records.js';
 import { clockNow, frame, cancelFrame } from './clock.js';
 export { clockNow, frame } from './clock.js';
 
@@ -49,6 +51,7 @@ export const readable = (s = env.S) => { const least = Math.round(env.READ_S * e
 export class Cancelled extends Error {}
 const runs = new WeakMap();
 export function startRun(me) {
+  cut(me);
   const old = runs.get(me);
   me.gen = (me.gen || 0) + 1;
   if (old) {
@@ -81,10 +84,13 @@ export const nextFrame = g => new Promise(resolve => {
   for (const run of needs) run.waiting?.add(wake);
 });
 // A companion made for a moment (a hatchling, a summoned creature) waits on its maker's run.
-export const puppetRun = (g, me, fight = false) => ({
-  me, needs: g.needs || [g], get n() { return isCurrent(g) ? me.gen : -1; },
-  duel: fight && g.duel, get tempo() { return fight ? g.tempo : undefined; },
-});
+export const puppetRun = (g, me, fight = false) => {
+  puppetOf(me, g);
+  return {
+    me, needs: g.needs || [g], get n() { return isCurrent(g) ? me.gen : -1; },
+    duel: fight && g.duel, get tempo() { return fight ? g.tempo : undefined; },
+  };
+}
 // (waits and ranAt: how many of its waits are open, and when the last one ended. In a script for several
 // they tell whose part threw: whosePart in runtime/index.js.)
 export async function tick(g) {

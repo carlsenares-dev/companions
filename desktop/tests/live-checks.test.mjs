@@ -686,6 +686,32 @@ test("a window for saving may outlive the settings window, and macOS may ask abo
 });
 
 // ---------- where clicks go ----------
+// ---------- text kept free ----------
+const free = (wrong, system) => run([].concat(wrong), { only: ['free'], system });
+
+test('text kept free: they leave a window, go out of sight where there is no place, and come back', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await free([], system);
+    assert.deepEqual([names(r.failed), names(r.open)], [[], []]);
+    assert.match(r.one('opens behind somebody').detail, /^bit on floor at \d+, robot on floor at \d+$/);
+  }
+});
+
+test('whoever stays over a window, or has no reason to go out of sight, fails, and what needs the first is not tested', async () => {
+  for (const wrong of ['they stay over a window', 'they find no room where there is some']) {
+    const r = await free(wrong);
+    assert.ok(r.failed.some(one => one.name.includes('opens behind somebody')), wrong);
+    assert.ok(r.open.length >= 2, wrong);
+  }
+});
+
+test('with no place left: staying, coming and going, being gone and never coming back fail', async () => {
+  only((await free('the last ones stay all the same')).failed, 'there is no place');
+  only((await free('they come and go')).failed, 'there is no place');
+  only((await free('nobody comes back')).failed, 'they are back by themselves');
+  assert.ok((await free('one without a place is taken off the screen')).failed.some(one => one.name.includes('there is no place')));
+});
+
 const clicking = (wrong, system) => run([].concat(wrong), { only: ['clicks'], system });
 const STILL = 'under a still pointer', ONE_PLACE = 'goes to whoever is there by the log', GAP = 'a click in any gap', BODY = 'a click on each part that can be seen', DRAG = 'a drag that starts there';
 test('where clicks go: every check says the place, what is there by the log, and who got it', async () => {

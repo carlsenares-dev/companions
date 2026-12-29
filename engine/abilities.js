@@ -32,6 +32,7 @@
 //     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me
 //                                                           // without any snow; false before its first frame where there is no room for it. The snow itself it touches through insnow.js
 //     always: true,                                         // ... every time it plays there by itself (else two times out of three, and a ball thrown up the third time); or (me) => whether it is so for it now
+//     wide: 40,                                             // ... and so many of its pixels to either side of it it needs snow for that: a Show me brings as much (engine/weather/moves.js); left out: what is around it
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi] },        // ... from anywhere on screen (else only when it lingers close), seconds between plays
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)

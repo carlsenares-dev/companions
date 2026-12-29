@@ -40,7 +40,7 @@ use objc2_app_kit::{
 use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventType, CGMouseButton};
 use objc2_foundation::NSNotificationCenter;
 
-use super::super::{programs, AppsControl, Snapshot, WatchOptions};
+use super::super::{programs, AppsControl, OnDesktop, Snapshot, WatchOptions};
 use super::apps::Apps;
 use super::observers::Observers;
 use super::{display, snapshot};
@@ -188,9 +188,17 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
 }
 
 /// The desktop's widgets go with its icons: one switch for both. They come with every look, so it is asked only while there are any.
+/// Those nobody goes to are still there to be kept free.
 fn keep_widgets(snapshot: &mut Snapshot, control: &AppsControl) {
-    if !snapshot.widgets.is_empty() && !control.rules().icons {
-        snapshot.widgets.clear();
+    if snapshot.widgets.is_empty() {
+        return;
+    }
+    let rules = control.rules();
+    if !rules.icons {
+        let widgets = std::mem::take(&mut snapshot.widgets);
+        if rules.keep_free {
+            snapshot.icons = widgets.iter().map(OnDesktop::widget).collect();
+        }
     }
 }
 
@@ -219,7 +227,7 @@ impl Over {
             return last != now_is;
         }
         let alone = same_windows(last, now_is)
-            && (&last.spots, &last.web, &last.programs, &last.barred) == (&now_is.spots, &now_is.web, &now_is.programs, &now_is.barred);
+            && (&last.spots, &last.icons, &last.web, &last.programs, &last.barred) == (&now_is.spots, &now_is.icons, &now_is.web, &now_is.programs, &now_is.barred);
         if alone && self.told.is_some_and(|t| now < t + OVER_EVERY) {
             return false;
         }
@@ -363,6 +371,15 @@ mod tests {
         assert_eq!(kept(&control), 1, "the other switches don't matter");
         control.set_rules(SpotRules::new(false, true, true, Vec::<String>::new()));
         assert_eq!(kept(&control), 0);
+        // While text is kept free it is known where they are, whether anybody goes there or not.
+        let free = |icons: bool| {
+            let mut snap = with(900);
+            control.set_rules(SpotRules::new(icons, true, true, Vec::<String>::new()).with_keep_free(true));
+            keep_widgets(&mut snap, &control);
+            (snap.widgets.len(), snap.icons.into_iter().map(|i| (i.key, i.bounds)).collect::<Vec<_>>())
+        };
+        assert_eq!(free(true), (1, vec![]), "a widget with a place is one of the world's occluders");
+        assert_eq!(free(false), (0, vec![("widget:7".to_string(), Rect::new(900, 200, 1064, 364))]));
     }
 
     #[test]

@@ -31,6 +31,7 @@ function beard(me) {
 
 export default {
   label: 'Plows snow',
+  wide: FAR + NOSE + MOST,
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, room = d => snow.room(d, FAR * s, NOSE + MOST * (BEFORE + 0.5) + 1);
     const dir = snow && [face, -face].find(d => room(d) >= NEAR * s);

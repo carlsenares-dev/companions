@@ -16,11 +16,11 @@ const { makeCompanion } = await import('../engine/companion.js');
 const { default: giant, stageFor } = await import('../engine/abilities/playergiant.js'), { takeApart, giantOf } = await import('../engine/abilities/playergiantbody.js');
 
 const S = 4, skin = testDesign('gardener');
-function screen(w, h, windows = []) {
+function screen(w, h, windows = [], { keepFree } = {}) {
   env.ctx = context(); Object.assign(env, { S, W: w * S, H: h * S });
   const edges = windows.map((q, i) => ({ id: `w${i}`, ownerId: `win:${i}`, kind: 'edge', x1: q.x1 * S, x2: q.x2 * S, y: q.y * S }));
   initWorld({ snapshot: () => ({ surfaces: edges, occluders: edges.map((q, i) => ({ id: q.ownerId, l: q.x1, r: q.x2, t: q.y, b: (windows[i].bottom ?? h) * S, z: i + 1 })),
-    floor: { y: h * S - 6, x1: 0, x2: w * S }, viewport: { width: env.W, height: env.H } }) });
+    floor: { y: h * S - 6, x1: 0, x2: w * S }, keepFree, viewport: { width: env.W, height: env.H } }) });
 }
 function builder(x) {
   const me = makeCompanion(skin, S);
@@ -53,6 +53,20 @@ test('never where a window is in front of the floor', () => {
   const me = builder(245), made = takeApart(me), stage = stageFor(me, made);
   assert.ok(stage);
   assert.ok(span(stage, made)[0] >= 230 * S, 'beside the window');
+});
+
+test('where text is kept free, on the top of a window only where no other window is behind it', () => {
+  // The front window reaches down to the bottom, so its top is all there is; behind it, one as wide as the screen or only on its left.
+  const front = { x1: 20, x2: 380, y: 200 }, stage = (behind, keepFree) => {
+    screen(400, 260, [{ x1: 0, x2: behind, y: 30 }, front], { keepFree });
+    const me = builder(200), made = takeApart(me), it = stageFor(me, made);
+    return it && { on: it.ledge.id, left: span(it, made)[0] };
+  };
+  assert.equal(stage(400, false)?.on, 'w1', 'without that, over the one behind');
+  assert.equal(stage(400, true), null, 'no room beside the one behind');
+  const beside = stage(150, true);
+  assert.equal(beside?.on, 'w1');
+  assert.ok(beside.left >= 150 * S - 1, `beside it: from ${beside.left}`);
 });
 
 test('let go at any moment, it is gone soon and leaves nothing behind', () => {
