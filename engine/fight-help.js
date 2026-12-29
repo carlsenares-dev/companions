@@ -810,5 +810,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf, standIn };
 }

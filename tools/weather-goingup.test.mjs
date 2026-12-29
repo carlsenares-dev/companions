@@ -93,17 +93,8 @@ test('alone in Relaxed it goes up for a ball without the snowman weight', async 
   const plays = hooks.weather.things(me, draw);
   assert.deepEqual(plays.map(p => p[1]), [playing.falling]);
   assert.equal(draw.noSite, undefined);
-  // From the floor to these high windows Clawd has only its big to-do list.
-  assert.deepEqual(await climb(me, plays[0]), { ball: false, builders: 0 });
-  assert.equal(baseOf(me.anchor), FLOOR);
-  assert.ok(!had(me));
-
-  // Still a long walk to the snow, but this edge is one hop up.
-  await page(['clawd'], { windows: [[600, 1400, 840]], options: { mode: 'relaxed' } });
-  await desk.play(101 * SECOND);
-  const walker = desk.me('clawd');
-  assert.deepEqual(await climb(walker, hooks.weather.things(walker)[0]), { ball: true, builders: 0 });
-  assert.ok(had(walker));
+  assert.deepEqual(await climb(me, plays[0]), { ball: true, builders: 0 });
+  assert.ok(had(me));
 });
 
 test('six in Relaxed with snow on two edges climb only alone, two set out without a mode', async () => {

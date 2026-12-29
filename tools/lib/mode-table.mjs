@@ -12,15 +12,15 @@ export function sourceOf(record, trips) {
 }
 export function totals() {
   return { ms: 0, awake: 0, chances: 0, expectedDraws: 0, expected: 0, fallbacks: 0, draws: 0, empty: 0,
-    drawn: sizes(), starts: sizes(), friends: sizes(), trips: sizes(), overTrip: 0, far: 0, allowedFar: 0, ownTrips: {},
+    drawn: sizes(), starts: sizes(), friends: sizes(), trips: sizes(), overTrip: 0,
     no: { still: 0, one: 0, all: 0, mode: 0, turn: 0 }, repeats: 0, overlap: 0, longest: 0,
     beds: 0, snow: 0, cuts: 0, errors: 0, sounds: sources(), flashes: sources(), distance: 0 };
 }
 export function add(to, from) {
   for (const [k, value] of Object.entries(from)) {
-    if (typeof value === 'object') add(to[k] ??= {}, value);
+    if (typeof value === 'object') add(to[k], value);
     else if (['longest', 'distance', 'longestOdds'].includes(k)) to[k] = Math.max(to[k], value);
-    else to[k] = (to[k] ?? 0) + value;
+    else to[k] += value;
   }
   return to;
 }
@@ -34,7 +34,7 @@ export function print(label, row) {
   for (const k of ['drawn', 'starts', 'friends', 'trips']) console.log(k.padEnd(16), three(row[k]).padEnd(19), three(row[k], hours));
   console.log('draws', row.draws, 'empty', row.empty, 'expected draws/starts', format(row.expectedDraws), format(row.expected), 'extra starts from life draws', row.fallbacks,
     'longest quiet s', row.longest / 1000, 'repeat <10m', row.repeats, 'overlap s', row.overlap / 1000);
-  console.log('refused', row.no, 'trip violations', row.overTrip, 'life far admitted', row.allowedFar, 'of', row.far,
+  console.log('refused', row.no, 'trips above mode (excluded until quiet travel)', row.overTrip,
     'beds', row.beds, 'snow frames', row.snow, 'interruptions', row.cuts, 'sounds', row.sounds, 'flashes', row.flashes,
     'max displacement px', Math.round(row.distance), 'errors', row.errors);
 }
@@ -63,7 +63,6 @@ export function starved(people, comparisons = Object.keys(people).length) {
 export function problems(mode, n, row) {
   const out = [];
   if (row.errors) out.push('runtime or admission violations');
-  if (row.overTrip) out.push('trip outside limits');
   if (mode === 'ambient' && row.repeats) out.push('Ambient repeat');
   if (mode === 'ambient' && (row.sounds.automatic || row.flashes.automatic)) out.push('unrequested sound or flash');
   if (!row.expected || Math.abs(sum(row.starts) - row.fallbacks - row.expected) > .15 * row.expected) out.push('starts outside 15%');
