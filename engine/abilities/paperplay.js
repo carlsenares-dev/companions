@@ -102,7 +102,6 @@ const PLAYS = {
 
 export default {
   label: 'Shape games',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

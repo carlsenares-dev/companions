@@ -4,7 +4,7 @@
 // On the floor, or with no room, it throws the loop up into the air and climbs up to it and down
 // again instead.
 
-import { may, env, clamp, lerp, animate, wait, easeInOut } from '../core.js';
+import { env, clamp, lerp, animate, wait, easeInOut } from '../core.js';
 import { pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, surfaceBelow, showsAt } from '../world.js';
@@ -45,7 +45,6 @@ async function run(g, y, dir, speed) {
 
 export default {
   label: 'Up and down',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -53,7 +52,7 @@ export default {
     if (!q0) return;
     let str = null;
     try {
-      if (edge && may(g, 'big')) {
+      if (edge) {
         // Over to the edge, the loop over it, and off.
         const q = edge.base.geom();
         await travelTo({ ledge: edge.base, dx: edge.at().x - edge.dir * 4 * s - q.x1, rest: 'stand' }, g, 'walk');

@@ -94,13 +94,6 @@ test('no more of a file is read than can be of use', async t => {
   assert.deepEqual(m.rows().map(({ says }) => says), [words('made.no.too-big'), words('made.take.no.too-big')]);
 });
 
-test('a block opened as a file says what it is and keeps its bare id', async t => {
-  const m = await open(t), text = saved('./blocks/stripe.json');
-  await m.take(file('picture.png', text));
-  assert.deepEqual(m.rows().map(({ says, buttons }) => [says, buttons]), [[words('made.take.keptBlock', { name: 'Stripe' }), []]]);
-  assert.equal(m.text(A), text);
-});
-
 test('a skin and an animation say that they are kept, also after a companion that came with them was shown', async t => {
   const m = await open(t);
   await m.take(file('sunset.json', skin(B)), file('wave.json', animation(C)));
@@ -306,26 +299,9 @@ function withCanvas(run) {
 const PLACE = { c: 2, r: 4, w: 1, h: 1 }, EDITS = {
   'another skin file': [m => m.choose(COURIER), (made, id) => made.useFile(id, GARDENER)],
   'its arms': [m => m.arms('slim'), (made, id) => made.change(id, { arms: 'wide' })],
-  'its eyes': [async m => { const none = () => control(withCanvas(() => m.eyes(m.id)), 'made:eyes:none'); if (!none()) control(m.eyes(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
+  'its eyes': [async m => { const none = () => control(withCanvas(() => m.card(m.id)), 'made:eyes:none'); if (!none()) control(m.card(m.id), 'made:eyes').click(); none().click(); await m.menu.finish(); }, (made, id) => made.change(id, { eyes: PLACE })],
   'its name': [async m => { m.menu.theirs(null).rows.find(({ id }) => id === m.id).does.rename('Ada'); await m.menu.finish(); }, (made, id) => made.change(id, { name: 'Kim' })],
 };
-test('an eye that is chosen is kept at once, each for itself once both are, and Undo takes one step back', async t => {
-  const m = await skinned(t), eyes = () => m.page.made.get(m.id).source.eyes, face = () => control(withCanvas(() => m.eyes(m.id)), 'made:face');
-  const press = async (...keys) => { const node = face(); for (const key of keys) node.dispatchEvent(Object.assign(new Event('keydown'), { key })); await m.menu.finish(); };
-  if (!face()) control(m.eyes(m.id), 'made:eyes').click();
-  assert.equal(eyes(), 'auto');
-  await press('ArrowUp');
-  const both = eyes();
-  assert.deepEqual(Object.keys(both).sort(), ['c', 'h', 'r', 'w'], 'the other one goes along');
-  await press(' ', 'ArrowDown');
-  assert.deepEqual(eyes(), { ...both, other: { ...both, c: 8 - both.c - both.w, r: both.r + 1 } });
-  assert.equal(m.said(), words('made.eyeRight', { c: 8 - both.c - both.w + 1, r: both.r + 2, w: both.w, h: both.h }));
-  assert.deepEqual((await m.world.open()).made.get(m.id).source.eyes, eyes(), 'also in another window');
-  await m.history.undo();
-  assert.deepEqual(eyes(), both);
-  await m.history.undo();
-  assert.equal(eyes(), 'auto');
-});
 // Browser tabs in which something happens once, at the next save of the first one. when: "asked", before that is done, or "done", before it
 // is answered. That tab has heard of it by then.
 function meanwhile(when) {
@@ -846,10 +822,9 @@ test('a name that is typed is in it; what is unfinished is not, and the card say
   const mine = m.page.files.all().find(id => id !== A), before = on.card(A);
   const holds = words('made.saveHolds'), without = holds + ' ' + words('made.saveWithout');
   assert.equal(description(before, 'made:save'), holds);
-  await m.page.made.change(mine, { arms: 'slim' });
-  assert.equal(description(on.card(mine), 'made:save'), holds);
+  assert.equal(description(on.card(mine), 'made:save'), holds + ' ' + words('made.saveSkin'));
   changed.add(mine);
-  assert.equal(description(on.card(mine), 'made:save'), without, 'the same for a player skin');
+  assert.equal(description(on.card(mine), 'made:save'), without, 'only two hints even for a player skin');
   changed.add(A);
   const card = on.card(A), field = control(card, 'made:name');
   assert.equal(description(card, 'made:save'), without);
@@ -858,26 +833,6 @@ test('a name that is typed is in it; what is unfinished is not, and the card say
   await on.press(card, words('made.saveFile'));
   await tick();
   assert.deepEqual([JSON.parse(await made[0].text()).design.name, m.page.files.kept(A).design.name], ['Ada', 'Ada']);
-});
-
-test('a player skin that nobody changed has no file to save: with other eyes, other arms, something painted or an animation it has', async t => {
-  const m = await open(t), offers = () => { const [row] = m.menu.theirs(null).rows; return [canSave(m.card(row.id)), !!row.does.save]; };
-  await m.take(file('skin.png', PNG));
-  const [id] = m.page.files.all(), { made } = m.page;
-  assert.deepEqual([made.canSave(id), offers()], [true, [false, false]], 'on its page and in the list');
-  assert.ok(!m.card(id).textContent.includes(words('made.saveHolds')), 'and nothing is said about a file');
-  await made.change(id, { name: 'Ada' });
-  assert.deepEqual(offers(), [false, false], 'a name alone is none of it');
-  for (const [other, back] of [[{ arms: 'slim' }, { arms: 'auto' }], [{ eyes: 'none' }, { eyes: 'auto' }]]) {
-    await made.change(id, other);
-    assert.deepEqual(offers(), [true, true], JSON.stringify(other));
-    await made.change(id, back);
-    assert.deepEqual(offers(), [false, false], JSON.stringify(back));
-  }
-  const { source } = made.get(id), { openSkin } = await import('../maker/skin/index.js'), figure = await openSkin(Buffer.from(source.skin, 'base64'), { painted: { front: { head: ['a.......', ...Array(7).fill('........')] } }, colors: { a: '#e5484d' } });
-  await made.remove(id);
-  await m.take(file('kim.json', writeMade({ design: { ...figure.design, id: A, name: 'Kim', group: 'Yours' }, source: figure.source })));
-  assert.deepEqual([made.get(A).source.colors, canSave(m.card(A))], [{ a: '#e5484d' }, true], 'painted on');
 });
 
 test('one of its skins isn’t finished: its card says the same words as for its own changes, once, and only its card', async t => {

@@ -47,31 +47,27 @@ function spotAt(page, me, { el, x, rest }) {
 }
 
 // Onto the page at that point from its first frame on, without a puff, a hop or a trip; or not at all. True once it is drawn
-// there. `signal`: this order's own (orders.js).
-export async function putAt(page, id, place, signal) {
-  if (signal.aborted) return false;
-  const { runtime } = page, there = wanted(place);
-  if (!await waitForFile(runtime.ready([id]).then(() => true), signal) || signal.aborted) return false;
+// there. `newest()`: whether nothing newer was asked of it while this loaded.
+export async function putAt(page, id, place, newest, order = {}) {
+  const { runtime, signal } = page, there = wanted(place);
+  if (signal?.aborted || !newest()) return false;            // (also when they were stopped while this part loaded)
+  if (!await waitForFile(runtime.ready([id]).then(() => true), signal) || signal?.aborted) return false;
   const me = runtime.inspect.all[id];
-  if (!me || cast.includes(me)) return false;
+  if (!me || !newest() || cast.includes(me)) return false;
   const entered = spotAt(page, me, there);
-  if (!entered) return false;
+  if (!entered || !runtime.commands.enter(id, { spot: entered }) || !newest()) return false;
   // A paused page may change completely before the next frame. Withdraw the entry before it
   // can be drawn elsewhere, and confirm only a successful frame at the requested spot.
   return new Promise((resolve, reject) => {
-    const cancel = () => done(false);
-    let isOver = false;
     function done(ok, error) {
-      if (isOver) return;
-      isOver = true;
-      signal.removeEventListener('abort', cancel);
       for (const off of offs) off();
+      delete order.cancel;
       if (!ok && cast.includes(me)) runtime.commands.remove(id);
       if (error) reject(error); else resolve(ok);
     }
     function check(drawn) {
       try {
-        const spot = !page.canvas?.hidden && isShown(there.el) && spotAt(page, me, there);
+        const spot = newest() && !page.canvas?.hidden && isShown(there.el) && spotAt(page, me, there);
         if (!spot) return done(false);
         const point = spotPoint(me, spot);
         if (!point || me.anchor !== entered || spot.ledge.id !== entered.ledge.id || !cast.includes(me)
@@ -79,10 +75,8 @@ export async function putAt(page, id, place, signal) {
         if (drawn) done(true);
       } catch (e) { done(false, e); }
     }
-    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', cancel)];
-    // (Before it comes: the page hears of that at once, and may ask for something else right then.)
-    signal.addEventListener('abort', cancel);
-    try { if (!runtime.commands.enter(id, { spot: entered })) done(false); } catch (e) { done(false, e); }
+    order.cancel = () => done(false);
+    const offs = [runtime.on('draw', () => check(false)), runtime.on('drawn', () => check(true)), runtime.on('destroy', order.cancel)];
   });
 }
 

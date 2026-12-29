@@ -7,7 +7,6 @@
 import { lightness, mixHex } from '../../engine/color.js';
 import { PLANS } from '../../engine/plans.js';
 import { apart, common, fewerColors, mean } from '../shades.js';
-import { bothEyes, eyesMirrored } from '../skin/read.js';
 
 const { arms: ARMS, legs: LEGS, side: SIDE } = PLANS.player.body;
 const COLORS = 48;            // the most colors kept, see fewerColors()
@@ -26,9 +25,9 @@ const LETTERS = Array.from({ length: 0x240 - 0xC0 }, (_, i) => String.fromCharCo
 // a yawn, which is right, unless an eye is in that row or in the column it leaves out.
 // The letters decide which rows and columns those are. Gives for each size what makes the front's rows
 // into that drawing's: the letters, and the paint on them just the same.
-const DOUBLED = 6, LEFT_OUT = 3, rowsOf = (r, h) => Array.from({ length: h }, (_, i) => r + i);
-function sizes(art, palette, both) {
-  const eyes = both.flatMap(({ r, h }) => rowsOf(r, h)), eyeCol = c => both.some(eye => c >= eye.c && c < eye.c + eye.w);
+const DOUBLED = 6, LEFT_OUT = 3;
+function sizes(art, palette, at) {
+  const eyes = at ? Array.from({ length: at.h }, (_, i) => at.r + i) : [], eyeCol = c => !!at && [c, 7 - c].some(i => i >= at.c && i < at.c + at.w);
   const unlike = (r, q) => mean([...art[r]].map((ch, c) => apart(palette[ch], palette[art[q][c]])));
   const plainest = (from, to, near) => {
     let best = { d: Infinity, r: from };
@@ -82,7 +81,7 @@ function placesOf({ front, behind, limbs, right, left }) {
 // parts: what readSkin() gave. Returns { design, notes }: the design is { plan, body }, without an id and a
 // name; the notes say what was found out and guessed:
 //   eyes    "found", "unsure" (a person should look: see findEyes in read.js) or "none"
-//   patch   where its left eye is on the face, { c, r, w, h }, or null; the right one is mirrored, or in `other`
+//   patch   where its left eye is on the face, { c, r, w, h }, or null
 //   arms    "wide" or "slim";  old: the file has the old layout
 //   creature   it's one color all over, no clothes, so shared skins paint all of it
 //   colors, kept   how many colors its pixels had, and how many are left
@@ -104,7 +103,7 @@ export function build({ arms, old, eyes, tone, ...parts }, { painted, colors = {
     rows.map((row, r) => row.map((p, c) => ({ ...p, ink: inkAt(grids[name], r, c), other: inkAt(others[name], r, c) })))]));
   const face = painted?.front?.head, ofRight = { ...painted?.right, face }, ofLeft = { ...painted?.left, face: face?.map(row => [...row].reverse().join('')) };
   const seen = inked(parts.front, painted?.front), right = inked(parts.right, ofRight, ofLeft), left = inked(parts.left, ofLeft);
-  const at = eyes.patch, both = at ? bothEyes(at) : [], cloth = common(seen.body.flat().map(p => p.color));
+  const at = eyes.patch, cloth = common(seen.body.flat().map(p => p.color));
   const bare = apart(cloth, tone) < 0.06;                                                   // a creature, all one hide
   const isSkin = color => !bare && apart(color, tone) < 0.08 && apart(color, tone) < apart(color, cloth);
 
@@ -126,11 +125,11 @@ export function build({ arms, old, eyes, tone, ...parts }, { painted, colors = {
   const between = at && at.c + at.w <= 3 ? seen.head[at.r + at.h - 1][3].color : tone, lid = apart(between, tone) > 0.1 ? between : tone;
   const line = lightness(lid) > 0.35 ? mixHex(lid, 0.8) : mixHex(lid, 1.12);
   const eye = (q, low) => { q.kind = 'eye' + shut.length; shut.push([q, cell('head', 'lid', { color: low ? line : lid })]); };
-  for (const { c, r: top, w, h } of both) {
-    for (const r of rowsOf(top, h)) {
-      const row = front[r].slice(c, c + w);
-      row.forEach(q => eye(q, r === top + h - 1));
-      if (w === 2 && apart(row[0].color, row[1].color) > 0.1) {
+  if (at) {
+    for (const x0 of [at.c, 8 - at.c - at.w]) for (let r = at.r; r < at.r + at.h; r++) {
+      const row = front[r].slice(x0, x0 + at.w);
+      row.forEach(q => eye(q, r === at.r + at.h - 1));
+      if (at.w === 2 && apart(row[0].color, row[1].color) > 0.1) {
         const iris = lightness(row[0].color) < lightness(row[1].color) ? 0 : 1;
         (iris ? lookLeft : lookRight).push([row[0], row[1]], [row[1], row[0]]);
       }
@@ -146,15 +145,15 @@ export function build({ arms, old, eyes, tone, ...parts }, { painted, colors = {
   };
   const behind = around(seen.head);
   // Side-on: the head and body with the arm and leg on that side, all facing right. Its left side is
-  // only drawn when it isn't its right side mirrored (a glove, a bag, a patch over one eye, another eye). at: the eye on that side.
-  const sideOn = (part, at) => {
+  // only drawn when it isn't its right side mirrored (a glove, a bag, a patch over one eye).
+  const sideOn = part => {
     const rows = [...part.head.map(row => row.map(head)), ...dressed(part.body).map(row => [none, none, ...row, none, none])];
     const behind = around(part.head);
     // The file has no eye there: eyes are on the front. Where the side of the face shows skin, one pixel
     // of the eye goes there; where it doesn't (a hood), the face looks out of it: two columns of the
     // front take the place of the side's.
     if (at) {
-      const eyeRows = rowsOf(at.r, at.h), low = at.r + at.h - 1;
+      const eyeRows = Array.from({ length: at.h }, (_, i) => at.r + i), low = at.r + at.h - 1;
       if (eyeRows.every(r => apart(part.head[r][6].color, tone) < 0.15)) {
         for (const r of eyeRows) {
           // (On a copied left side it's the other eye, with the paint of that one's own darkest pixel.)
@@ -173,7 +172,7 @@ export function build({ arms, old, eyes, tone, ...parts }, { painted, colors = {
     return { rows, behind, arm: dressed(part.arm), leg: dressed(part.leg, 'legs') };
   };
   const unlike = ['head', 'body', 'arm', 'leg'].flatMap(k => right[k].flatMap((row, r) => row.map((p, c) => apart(p.color, left[k][r][c].color))));
-  const onRight = sideOn(right, both[0]), onLeft = at?.other || mean(unlike) > 0.02 || Math.max(...unlike) > 0.15 ? sideOn(left, at && eyesMirrored(at)[0]) : null;
+  const onRight = sideOn(right), onLeft = mean(unlike) > 0.02 || Math.max(...unlike) > 0.15 ? sideOn(left) : null;
 
   // Fewer colors, then letters.
   const counts = new Map();
@@ -209,7 +208,7 @@ export function build({ arms, old, eyes, tone, ...parts }, { painted, colors = {
   body.gap = 0.01;                                                                          // shaded by hand: keep the shading fine
   if (!bare) body.paint = [...Object.keys(palette).filter(ch => kinds[ch] === 'wear'), 'arms', 'legs'];
   else if (at) body.keep = Object.keys(palette).filter(ch => /^(eye|lid)/.test(kinds[ch]));
-  const sized = Object.entries(sizes(body.art, palette, both));
+  const sized = Object.entries(sizes(body.art, palette, at));
   body.sized = Object.fromEntries(sized.map(([size, resized]) => [size, { art: resized(body.art) }]));
 
   const drawn = { front, behind, limbs, right: onRight, left: onLeft }, copied = !onLeft && !!painted?.left, drawings = gridsOf(drawn, sized, copied);

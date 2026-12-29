@@ -31,7 +31,6 @@ const stepAt = ms => {
 
 export default {
   label: 'Gets stuck',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

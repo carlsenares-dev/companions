@@ -119,6 +119,5 @@ export async function paintEgg(g, { hatches = chance(HATCHES) } = {}) {
 
 export default {
   label: 'Paints egg',
-  size: 'medium',
   idle: g => paintEgg(g),
 };

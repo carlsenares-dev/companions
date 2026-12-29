@@ -44,7 +44,6 @@ function sky(me) {
 
 export default {
   label: 'Night falls',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     let k = 0;

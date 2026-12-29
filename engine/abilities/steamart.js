@@ -19,7 +19,6 @@ const UP = 4;                      // the gap between the brim and the picture, 
 
 export default {
   label: 'Steam art',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

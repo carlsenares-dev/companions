@@ -15,7 +15,6 @@ const LEAP = 6;                       // how high it leaps out of the stream (it
 
 export default {
   label: 'Water slide',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

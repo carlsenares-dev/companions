@@ -63,7 +63,7 @@ export async function openWindow([width, height] = [1040, 782], before = null) {
     canUse: () => until(() => on('use') && !on('use').hasAttribute('aria-disabled'), '“Use it” can be pressed', 60000).catch(({ message }) => { throw new Error(`${message}: ${on('use')?.title || on('use')?.outerHTML.slice(0, 200) || 'there is no such button'}`); }),
     kept: () => until(() => me.bar()?.includes('Draft kept'), 'the draft is kept'),
     gone: (how = '') => until(() => !me.editor(), `the editor is gone${how && ` (${how})`}`, 30000),   // (a file is read first, on a slow computer for long)
-    async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:empty'); await me.click('kind:noLegs'); },
+    async begin() { await me.click('makeentry'); await me.click('made:color'); await me.click('start:noLegs'); await me.click('start:empty'); },
     async body() { for (let r = 5; r < 11; r++) await me.stroke([5, r], [7, r]); },
     row: id => on(`roster:${id}`)?.closest('.row') ?? (on(`continue:${id}`)?.closest('.tile')),
     // Opens a kind of its looks, with its button in the list.

@@ -20,8 +20,7 @@ const SNOUT = [18, 3], NOSE = [13, 3];   // the tip of its snout, down there and
 
 export default {
   label: 'Wants snowball',
-  snowSize: 'medium',
-  always: true, wide: SHOVES * FAR + AHEAD + 8,
+  always: true,
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, room = d => snow.room(d, (SHOVES * FAR + SHIFT) * s, AHEAD + SIZES.at(-1));
     const dir = snow && [face, -face].find(d => room(d) >= (SHOVES * NEAR + SHIFT) * s);

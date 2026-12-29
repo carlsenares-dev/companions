@@ -135,7 +135,6 @@ async function lookOut(g) {
 
 export default {
   label: 'Helps Santa',
-  size: [null, 'medium'],
   // Who it does this with (Show me brings him on screen when he isn't: runtime/showme.js).
   partners: ['santa'],
   async idle(g) {

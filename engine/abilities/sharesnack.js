@@ -27,7 +27,6 @@ const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o
 
 export default {
   label: 'Shares snack',
-  size: [null, 'medium'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['hamster', 'hedgehog'],
   async idle(g) {

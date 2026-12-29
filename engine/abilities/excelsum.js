@@ -9,7 +9,6 @@ import { worksheet, selection, excelText, GREEN, GRID, PALE } from './excelparts
 
 export default {
   label: 'Adds up',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

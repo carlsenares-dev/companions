@@ -23,7 +23,6 @@ const SKULL = { shut: ['.fff.', 'fffff', 'fefef', 'ffeff', '.fff.', '.f.f.'], op
 
 export default {
   label: 'Plays with fire',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;

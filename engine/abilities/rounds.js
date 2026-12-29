@@ -17,7 +17,7 @@
 // evil one hooks.takeAlong (runtime/index.js): it's busy hunting.
 
 import { clockNow } from '../clock.js';
-import { during, env, wait, animate, lerp, clamp, rand, pick, easeOut } from '../core.js';
+import { env, wait, animate, lerp, clamp, rand, pick, easeOut } from '../core.js';
 import { cast, setShape, pulse, fits, spotPoint } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
@@ -237,7 +237,7 @@ export async function answerList(gK, gS, gE) {
     answer.catch(() => {});
   };
   onNaughty.add(tell);
-  try { await during(gS, 'nicelist', () => nicelist.idle(gS)); } finally { onNaughty.delete(tell); }
+  try { await nicelist.idle(gS); } finally { onNaughty.delete(tell); }
   await answer;
 }
 
@@ -246,12 +246,11 @@ export async function answerList(gK, gS, gE) {
 onNaughty.add((santa, evil) => {
   const K = cast.find(o => o.design.id === 'krampus');
   if (!K || K === evil || K.evil || K.alpha < 0.5 || carrying.has(K) || !can(K, 'rounds')) return;
-  hooks.takeAlong?.(K, [evil], ([gK, gE]) => carryOff(gK, gE), { what: { id: 'rounds', by: santa, size: 'big', turn: true } });
+  hooks.takeAlong?.(K, [evil], ([gK, gE]) => carryOff(gK, gE));
 });
 
 export default {
   label: 'Joins Santa',
-  size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['santa'],
   async idle(g) {
@@ -260,6 +259,6 @@ export default {
     const me = g.me, due = !me.idle || clockNow() - (me.roundsAt ?? -Infinity) > AGAIN * gatherings().wait;
     const santa = due && !me.evil && cast.find(o => o.design.id === 'santa' && free(me, o));
     if (santa && hooks.playWith?.(me, [santa], ([gK, gS]) => rounds(gK, gS))) { me.roundsAt = clockNow(); return; }
-    await during(g, 'chainrattle', () => chainrattle.idle(g));
+    await chainrattle.idle(g);
   },
 };

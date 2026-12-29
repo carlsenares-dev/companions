@@ -1,102 +1,72 @@
-// How an animation begins: a page with what the companion can do already, each a small picture of it. One press on one makes its pictures,
-// and somebody changes them from there. Nothing moves by itself: one plays once when the pointer comes onto it, or the keyboard. Over them
-// stands the moment it is for, with a button for another one, and the side it's seen from where there are two. When there are pictures
-// already it says that they go, and there is a way back to them.
+// How an animation begins: a page with what the companion can do already, each a small picture of it that moves. One press on
+// one makes its pictures, and somebody changes them from there. It has the moment it is for over it, and the side it's seen from
+// where there are two. When there are pictures already it says that they go, and there is a way back to them.
 //
-//   const start = createPlayStart(parent, { t, name, asks, on: { moment(as), look(view), begin(id), stay() } })
-//                        asks: nobody has said yet what it's for, so all the moments are there to choose from
+//   const start = createPlayStart(parent, { t, name, on: { moment(as), look(view), begin(id), stay() } })
 //   start.show({ ways, moments, as, views, view, says, goes })    ways, moments and views as play-work.js gives them. says: one
 //                        sentence, or null. goes: how many pictures go when one of these is taken, 0 when there are none
 //   start.focus(), start.hasKeyboard(), start.destroy()
 //
-//   const when = createMoments(place, t, { asks, pick(as), more() })     what it's for, the same wherever it's said (play-card.js, too): the
-//                        moment that is chosen in one line, with a button for another one. Pressed, all of them are there under it, until
-//                        one is clicked. more(): what else stands in that place
-//   when.show({ moments, as })
+//   momentChoice(t, { moments, as }, pick)      the moments to choose from, the same wherever they're shown
 import { oneStop, radioKeys, seg } from '../../ui/dom.js';
 import { pictureAt, roundMs } from '../../engine/play-pictures.js';
-import { button, h, icon, redraw } from './kit.js';
+import { button, h, redraw } from './kit.js';
 import { drawPicture, seenPart } from './picture-row.js';
 
+const HOW = { idle: 'play.beginIdle', dance: 'play.beginDance' };   // when that is, for a moment whose name alone doesn't say it
+const REST = 700;                                              // ms between two turns, as the preview has it
 const roomIn = ({ clientWidth: wide, clientHeight: high }) => (wide >= 980 && high >= 660 ? [190, 168] : [wide < 460 ? 118 : 150, high < 440 ? 76 : high < 600 ? 104 : 132]);   // for one of them on a page of that size, in CSS pixels
 
 // (All but the first are a way out of the one before: a press on one that can't be says why.)
-const momentChoice = (t, { moments, as }, pick) => {
+export const momentChoice = (t, { moments, as }, pick) => {
   // (One that was made for another kind of body has none that is chosen: then the Tab key comes in at the first.)
   const stop = moments.some(({ as: one }) => one === as) ? as : moments[0]?.as;
-  const all = moments.map(({ as: one, why }) => h('button', { type: 'button', role: 'radio', class: `ed-choice${one === as ? ' on' : ''}${why ? ' ed-cant' : ''}`, 'aria-checked': String(one === as), tabindex: one === stop ? '0' : '-1', 'data-focus': `when:${one}`, onclick: () => pick(one, isAlong) }, h('span', {}, t(`when.${one}`))));
+  const all = moments.map(({ as: one, why }) => h('button', { type: 'button', role: 'radio', class: `ed-choice${one === as ? ' on' : ''}${why ? ' ed-cant' : ''}`, 'aria-checked': String(one === as), tabindex: one === stop ? '0' : '-1', 'data-focus': `when:${one}`, onclick: () => pick(one) }, h('span', {}, t(`when.${one}`))));
   const group = h('div', { class: 'ed-moments', role: 'radiogroup', 'aria-label': t('play.when') }, all);
-  // (The arrow keys choose each one on the way, so whoever uses them isn't done with the first.)
-  let isAlong = false;
-  group.addEventListener('keydown', e => { isAlong = true; radioKeys(e); isAlong = false; });
+  group.addEventListener('keydown', radioKeys);
   return group;
 };
 
-export function createMoments(place, t, { asks = false, pick, more = () => [] }) {
-  let last = null, isAsked = asks, isOpen = false;
-  function show(next = last) {
-    last = next;
-    const { moments, as } = next, isThere = moments.some(({ as: one }) => one === as), all = isAsked || isOpen || !isThere;
-    redraw(place, isThere && !isAsked && h('div', { class: 'ed-for' }, h('b', {}, t(`when.${as}`)),
-      moments.length > 1 && h('button', { type: 'button', class: 'btn', 'data-focus': 'when:change', 'aria-expanded': String(all), 'aria-label': `${t('own.change')}: ${t('play.when')}`, onclick: () => { isOpen = !isOpen; show(); } }, h('span', {}, t('own.change')), icon('down'))),
-      all && momentChoice(t, next, choose), ...more());
-  }
-  function choose(one, isAlong) {
-    const folds = !isAlong && !last.moments.find(({ as }) => as === one).why;
-    if (folds) isAsked = isOpen = false; else isOpen = true;
-    pick(one);
-    if (folds) { show(); place.querySelector('[data-focus="when:change"]')?.focus(); }
-  }
-  return { show };
-}
-
-// Which of its pictures tells most of it: the one that differs most from the first, where it still stands there.
-function telling([first, ...others]) {
-  const all = [...first.art.join('')], differs = others.map(({ art }) => [...art.join('')].filter((ch, i) => ch !== all[i]).length), most = Math.max(0, ...differs);
-  return most ? differs.indexOf(most) + 1 : 0;
-}
-
-export function createPlayStart(parent, { t, name, asks = false, on }) {
+export function createPlayStart(parent, { t, name, on }) {
   const head = h('div', { class: 'ed-begin-head' }), tiles = h('div', { class: 'ed-begins', role: 'group', 'aria-label': t('play.begins') }), foot = h('div', { class: 'ed-begin-foot' });
   const el = h('main', { class: 'ed-start ed-play-start' }, h('div', { class: 'card' }, h('h1', {}, t('play.begin', { name })), head, tiles, foot));
   parent.append(el);
   oneStop(tiles);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, still, from, i }. share: how much of the room it takes; still: the picture it shows; from: when its round began, null while it stands still
-  let sides = null;                                            // { views, view }, to choose from beside the moment
-  const when = createMoments(head, t, { asks, pick: on.moment, more: () => [sides.views.length > 1 && seg({ label: t('view'), focus: 'view', value: sides.view, options: sides.views.map(one => [one, t(one)]), onPick: on.look })] });
+  let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, from, i }. share: how much of the room it takes
 
-  // Once round, from the first picture on, and then it stands still again.
+  // Each as the preview will play it: its rounds, then a rest. With less motion just the first picture.
   function draw(film, i) { if (film.i !== i) { film.i = i; drawPicture(film.canvas, { ...film, art: film.play.pictures[i].art, room: film.share.map((part, n) => part * room[n]) }); } }
   function step(time) {
     frame = 0;
-    for (const film of films) if (film.from !== null) {
-      film.from ||= time;
-      const ms = time - film.from;
-      if (ms < roundMs(film.play)) draw(film, pictureAt(film.play, ms)); else { film.from = null; draw(film, film.still); }
+    let moves = false;
+    for (const film of films) {
+      if (film.play.steps.length < 2) continue;
+      if (calm.matches) { film.from = null; draw(film, 0); continue; }
+      film.from ??= time; moves = true;
+      const { play } = film, on = roundMs(play) * (play.times ?? 1), ms = (time - film.from) % (on + (play.as === 'idle' ? REST : 0));
+      draw(film, ms < on ? pictureAt(play, ms) : 0);
     }
-    if (films.some(({ from }) => from !== null)) frame = requestAnimationFrame(step);
+    if (moves) frame = requestAnimationFrame(step);
   }
-  function once(film) {
-    if (calm.matches || film.from !== null || film.play.steps.length < 2) return;
-    film.from = 0;                                             // (the next frame says when that was)
-    frame ||= requestAnimationFrame(step);
-  }
+  const go = () => { if (!frame && films.length) frame = requestAnimationFrame(step); };
+  calm.addEventListener('change', go);
 
   // All of them as large as the largest lets them be, so nobody is smaller in one than in the others.
   function make(ways) {
     const parts = ways.map(({ play: { pictures } }) => seenPart(pictures.map(({ art }) => art))), most = [2, 3].map(n => Math.max(...parts.map(part => part[n])));
     films = ways.map(({ id, play, colors }, i) => {
       const canvas = h('canvas', { 'aria-hidden': 'true' }), n = play.pictures.length;
-      const one = h('button', { type: 'button', class: 'ed-begin', 'data-focus': `begin:${id}`, onclick: () => on.begin(id), onpointerenter: () => once(film), onfocusin: e => { if (el.contains(e.relatedTarget)) once(film); } }, h('span', { class: 'ed-begin-pic' }, canvas),
+      const one = h('button', { type: 'button', class: 'ed-begin', 'data-focus': `begin:${id}`, onclick: () => on.begin(id) }, h('span', { class: 'ed-begin-pic' }, canvas),
         h('span', { class: 'ed-called' }, h('b', {}, t(`play.way.${id}`)), h('small', {}, id === 'still' ? t('play.way.stillHow') : t('play.pictures', { n }))));
       const [, , w, tall] = parts[i];
-      const film = { el: one, canvas, play: { ...play, steps: play.pictures.map(({ ms }, i) => [i, ms]) }, colors, part: parts[i], share: [w / most[0], tall / most[1]], still: telling(play.pictures), from: null, i: -1 };
-      draw(film, film.still);
+      const film = { el: one, canvas, play: { ...play, steps: play.pictures.map(({ ms }, i) => [i, ms]) }, colors, part: parts[i], share: [w / most[0], tall / most[1]], from: null, i: -1 };
+      draw(film, 0);
       return film;
     });
     tiles.replaceChildren(...films.map(one => one.el));
     films.forEach((one, i) => { one.el.tabIndex = i ? -1 : 0; });
+    go();
   }
 
   // As large as the page lets them be, also when that changes.
@@ -113,13 +83,12 @@ export function createPlayStart(parent, { t, name, asks = false, on }) {
   return {
     show({ ways, moments, as, views, view, says, goes }) {
       if (ways !== shown) { const had = tiles.contains(tiles.getRootNode().activeElement); shown = ways; make(ways); if (had) films[0]?.el.focus(); }
-      sides = { views, view };
-      when.show({ moments, as });
-      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t('play.beginHow') : t('play.cant', { name }))),
+      redraw(head, momentChoice(t, { moments, as }, on.moment), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }));
+      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : ways.length ? t(HOW[as] ?? 'play.beginHow') : t('play.cant', { name }))),
         goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
     },
     focus() { (films[0]?.el ?? el.querySelector('button'))?.focus(); },
     hasKeyboard: () => el.contains(el.getRootNode().activeElement),
-    destroy() { cancelAnimationFrame(frame); resized.disconnect(); films = []; el.remove(); },
+    destroy() { cancelAnimationFrame(frame); calm.removeEventListener('change', go); resized.disconnect(); films = []; el.remove(); },
   };
 }

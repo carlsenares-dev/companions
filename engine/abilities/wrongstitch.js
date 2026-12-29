@@ -40,7 +40,6 @@ async function sew(g, L, on, angle = 0) {
 
 export default {
   label: 'Sews wrong',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

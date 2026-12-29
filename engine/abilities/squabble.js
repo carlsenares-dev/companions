@@ -18,7 +18,6 @@ const anger = (x, y, s) => fx.emit({ kind: 'sprite', art: MARK, x, y, vx: 0, vy:
 
 export default {
   label: 'Argues',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -13,7 +13,7 @@
 // a chase instead (catchme.js).
 
 import { clockNow } from '../clock.js';
-import { during, wait, animate, tick, lerp, rand, chance, easeInOut } from '../core.js';
+import { wait, animate, tick, lerp, rand, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, walkOn, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn, restsOnFloor } from '../world.js';
@@ -64,7 +64,7 @@ export async function ride(gG, gF) {
   const G = gG.me, F = gF.me, s = G.s;
   standHere(G); standHere(F);
   const river = riverFor(G, F);
-  if (!river) return during(gG, 'catchme', () => chase(gG, gF));
+  if (!river) return chase(gG, gF);
   const { ledge, x: mid, dir } = river;
   const at = x => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
   const ground = () => ledge.geom()?.y ?? G.y;
@@ -200,7 +200,6 @@ async function hopOnto(g, where) {
 
 export default {
   label: 'Rides fox',
-  size: [null, 'big'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: FOXES,
   async idle(g) {

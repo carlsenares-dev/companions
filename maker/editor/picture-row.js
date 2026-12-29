@@ -4,6 +4,7 @@
 //
 //   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i) } })     time: how long that one is to show
 //   row.show({ pictures, colors, open, back }, { says })     what row() in play-work.js gives. says: one sentence that has the line's place for a moment, or null
+//   row.mark(i)         that one is on beside the grid now, or null: none of them is
 //   row.destroy()
 import { LIMITS } from '../../engine/design-check.js';
 import { oneStop, seg } from '../../ui/dom.js';
@@ -28,6 +29,14 @@ export function seenPart(arts) {
 // Where one that is dragged comes to lie: its place in the row afterwards. middles: where the middles of all of them are, from
 // first to last, x: where the pointer is.
 export const placeAt = (middles, i, x, rtl = false) => middles.filter((middle, n) => n !== i && (rtl ? middle > x : middle < x)).length;
+
+// Which picture is on now, when all that's known is its look: two that are the same share one (../../engine/lay-plays.js).
+// order: the pictures of a round, one after the other; at: the place in it of the one before, -1 at first. Gives the next place
+// that has that look, or -1.
+export function placeOf(look, looks, order, at) {
+  for (let n = 1; n <= order.length; n++) { const place = (at + n) % order.length; if (looks[order[place]] === look) return place; }
+  return -1;
+}
 
 // Draws a part of a picture as large as fits in [width, height] CSS pixels, in whole pixels of the screen.
 export function drawPicture(canvas, { art, colors, part: [left, top, w, tall], room: [width, height] }) {
@@ -156,14 +165,13 @@ export function createRow(parent, { t, on }) {
     show(next, more) {
       if (press && next.pictures[press.i]?.key !== now.pictures[press.i]?.key) letGo(false);   // (it's another row now)
       now = next;
-      const { pictures, open, back, hit } = next, n = pictures.length, keys = new Set(pictures.map(({ key }) => key)), active = row.getRootNode().activeElement, had = row.contains(active);
+      const { pictures, open, back } = next, n = pictures.length, keys = new Set(pictures.map(({ key }) => key)), active = row.getRootNode().activeElement, had = row.contains(active);
       for (const [key, { el }] of cards) if (!keys.has(key)) { cards.delete(key); el.remove(); }
       pictures.forEach(({ key, pace, ms }, i) => {
         if (!cards.has(key)) cards.set(key, cardOf(key));
-        const { el, nth, pace: says } = cards.get(key), label = t('play.card', { i: i + 1, n, pace: t(STAYS[pace]) }) + (i === hit ? `, ${t('play.hits')}` : '');
+        const { el, nth, pace: says } = cards.get(key), label = t('play.card', { i: i + 1, n, pace: t(STAYS[pace]) });
         if (row.children[i] !== el) row.insertBefore(el, row.children[i]);
-        const number = i === hit ? `★ ${i + 1}` : String(i + 1);
-        if (nth.textContent !== number) nth.textContent = number;
+        if (nth.textContent !== String(i + 1)) nth.textContent = i + 1;
         if (says.textContent !== t(STAYS[pace])) says.textContent = t(STAYS[pace]);
         if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
         el.title = t('play.for', { n: Math.round(ms / 10) / 100 });
@@ -179,6 +187,10 @@ export function createRow(parent, { t, on }) {
       lineOver(next, more);
       draw(next);
       if (opened !== key) { opened = key; reveal(el); }
+    },
+    mark(i) {
+      const el = cards.get(now?.pictures[i]?.key)?.el, was = row.querySelector('.ed-on');
+      if (was !== el) { was?.classList.remove('ed-on'); el?.classList.add('ed-on'); }
     },
     destroy() { letGo(false); unheard(); resized.disconnect(); },
   };

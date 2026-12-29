@@ -97,9 +97,8 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   // Half as wide as it is, whichever way it's turned, and how far all it is drawn with reaches to the side it pushes to (page pixels; a front that faces a way is mirrored to the left).
   const halfOf = (me, s = me.s) => Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 * s, reachTo = (me, dir, s = me.s) => Math.max(me.shapes.normal.bw / 2, Math.abs(spanOf(me)[dir > 0 || (me.look?.design || me.design).body.faces === 'right' ? 1 : 0])) * s;
   // The free stretches of an edge for a snowman `high` page pixels high: what shows of it, up to whoever or whatever else is on it. [{ x1, x2 }]. others: those that stand there and stay. `clear`: how far its middle stays from their ends. `big`: the one it comes beside.
-  // (At the bottom of the screen where none may lie: what could, for those who were asked to.)
-  function stretches({ S, bottom }, heap, high, others, clear, big = null) {
-    const { x0, n, show, limit, below, owner, usual } = heap, room = owner === world.FLOOR.id && !bottom ? below : limit, free = c => c >= 0 && c < n && show[c] && room[c] >= usual, all = [], ball = lying();
+  function stretches({ S }, heap, high, others, clear, big = null) {
+    const { x0, n, show, limit, usual } = heap, free = c => c >= 0 && c < n && show[c] && limit[c] >= usual, all = [], ball = lying();
     for (const { x1, x2, room } of heap.pieces) {
       if (room < high) continue;
       for (let c = Math.floor((x1 - x0) / S), last = Math.floor((x2 - x0) / S); c <= last; c++) {
@@ -123,7 +122,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
   function* placesOn(ledge, builders, { size, big = null }, { stays = null, enough = own.sizes[size].deep, at: wanted = null } = {}) {
     const now = field(), heap = now && heapOn(now, ledge), edge = heap && ledge.geom();
     if (!edge || heap.goneAt != null) return;
-    if (!big && men.full(heap, null, enough === 0 || undefined)) return;
+    if (!big && men.full(heap)) return;
     upToNow();
     const { S } = now, alone = builders.length < 2, sizeOf = me => (stays ? spotScale(me, { ledge }) : me.s), smaller = Math.min(...builders.map(sizeOf)), s = big ? parents.sizeFor(big, smaller) : smaller, { clear, way: [least, most], likes, short, back, ...needs } = own.sizes[size], high = needs.high * s;
     if (!s || (alone && size === 'big' && !reaches(builders[0], s))) return;
@@ -229,9 +228,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const its = all.find(({ who, beside }) => (found = fit(who, { asked, fits, beside })));
     if (!its) return null;
     const two = its.who.length > 1, big = found.big?.own ? found.big : null, script = gs => together(gs, { asked, claimed, fits, beside: big });
-    const play = g => (two ? hooks.playWith?.(me, [friend], script) ?? false : script([g]));
-    play.others = its.who.slice(1);
-    return play;
+    return g => (two ? hooks.playWith?.(me, [friend], script) ?? false : script([g]));
   }
 
   // Whether two may begin one by themselves again.

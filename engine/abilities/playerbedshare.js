@@ -55,7 +55,7 @@ export function guestFor(me) {
 
 // They're both in it from here on, whatever becomes of that. back(): whether somebody is back at the computer. True when they are.
 export function asks(me, guest, back) {
-  if (!hooks.takeAlong?.(me, [guest.o], tokens => share(tokens, guest, back), { what: { id: 'shareBed', turn: true } })) return false;
+  if (!hooks.takeAlong?.(me, [guest.o], tokens => share(tokens, guest, back))) return false;
   book(me, guest.o);
   return true;
 }

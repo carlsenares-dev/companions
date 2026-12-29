@@ -13,7 +13,7 @@
 
 import { laterIn } from './recipient.js';
 import { clockNow } from '../clock.js';
-import { may, during, env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -205,8 +205,8 @@ export async function meetFriend(g, gF) {
     const topples = F.design.id === 'panda' && ability('topple')?.idle;
     if (topples) {
       // Domino sways, tips over and lies there. It does that. But she doesn't know that.
-      const falls = during(gF, 'topple', () => topples(gF));
-      falls?.catch(() => {});                                    // awaited below; cut short, it just stops
+      const falls = topples(gF);
+      falls.catch(() => {});                                     // awaited below; cut short, it just stops
       await hold(g, arms, 2600);
       Object.assign(p, { variant: 'tall', eyes: 'wide' });
       await wait(900, g);
@@ -246,7 +246,6 @@ export async function meetFriend(g, gF) {
 
 export default {
   label: 'Stands tall',
-  size: 'medium',
   partners: ['panda'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.scaredAt ?? -Infinity) > AGAIN * gatherings().wait;
@@ -257,7 +256,7 @@ export default {
     if (friend && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
     setShape(me, 'normal', 'front');
     await wait(200, g);
-    await (chance(0.55) && may(g, 'big') ? aLeaf : itsTail)(g);
+    await (chance(0.55) ? aLeaf : itsTail)(g);
     await wait(200, g);
   },
 };

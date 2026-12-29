@@ -77,11 +77,9 @@ export default `
   & .plain .movetile.own .play-tile .name { padding-inline-end: calc(var(--box) + var(--row-high) + var(--space-3)); }
   & .plain .movetile .naming { min-height: var(--row-high); width: calc(100% - var(--box) - var(--row-high) - var(--space-3)); }
 }
-/* (as low as the others: its Undo is beside the words, and has only its own. Under them where the letters are so large that both don’t fit) */
-& .plain .movetile.was { flex-flow: row wrap; align-items: center; padding-inline-start: var(--space-2); --fill: transparent; }
-& .plain .movetile.was p { flex: 1 1 3.5em; min-width: 0; -webkit-line-clamp: 2; }
-& .plain .movetile.was .btn { padding-inline: var(--space-2); }
-& .plain .movetile.was .btn > .ic { display: none; }
+& .plain .movetile.was { flex-direction: row; align-items: center; padding-inline-start: var(--space-2); --fill: transparent; }
+& .plain .movetile.was p { -webkit-line-clamp: 2; }
+& .plain .movetile.was .btn { flex: none; padding-inline: var(--space-2); }
 
 /* as groups: a row that says what is on, and one of them open */
 & .groups section { scroll-margin: 12px 0 36px; }

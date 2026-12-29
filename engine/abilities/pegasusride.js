@@ -112,7 +112,6 @@ export async function ride(gP, gR) {
 
 export default {
   label: 'Carries friend',
-  size: [null, 'medium'],
   partners: PARTNERS,
   async idle(g) {
     const me = g.me;

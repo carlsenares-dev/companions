@@ -27,7 +27,6 @@ async function peek(g, mound) {
 
 export default {
   label: 'Pops up',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom(), margin = Math.max(10 * s, insideMargin(me, s));
     if (!q || q.x2 - q.x1 < 2 * margin + 40 * s) return;                // no room here

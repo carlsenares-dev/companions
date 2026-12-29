@@ -15,7 +15,6 @@ const SIZES = [[9, 8], [7, 6]];                        // after the one zip, aft
 
 export default {
   label: 'Zip parcel',
-  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, normal = me.shapes.normal;
     let end = spotPoint(me, spot);

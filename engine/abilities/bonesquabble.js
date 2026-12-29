@@ -17,7 +17,6 @@ const CRUMBS = ['#F2EEE2', '#C9C2B0', '#E0D8C4'];
 
 export default {
   label: 'Bone fight',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, dir = chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand') return;

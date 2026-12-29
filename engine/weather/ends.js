@@ -109,17 +109,17 @@ export function leansOver({ slopes: { rests } }, { slides, first, n }, row) {
 // It has settled to `row`, a height for each column: what would come to lie higher near an end by that than snow does that has slid stays further in, softly spread over the snow there (not over bare columns, and not over what is near
 // another end: from there it would go over that one, a little more for ever).
 export function staysIn({ slopes: { rests } }, heap, row) {
-  const { h, trod, lent, cap, n } = heap, ends = endsOf(heap);
+  const { h, trod, cap, n } = heap, ends = endsOf(heap);
   if (!ends.length) return;
   if (most.length < n) most = new Float64Array(2 * n);
   for (let k = 0; k < n; k++) most[k] = cap[k];
   for (const [side, c] of ends) for (let d = 0, k = c; d < rests.length && k >= 0 && k < n; d++, k -= side) if (rests[d] < most[k]) most[k] = rests[d];
   for (const [side, c] of ends) {
     let over = 0, room = 0, to = 0;
-    for (let k = c; to < 5 * rests.length && k >= 0 && k < n && shows(heap, k); to++, k -= side) { const more = row[k] - Math.max(most[k], h[k] + trod[k] - lent[k]); if (more > 0) over += more; else if (row[k] > 0) room -= more; }
+    for (let k = c; to < 5 * rests.length && k >= 0 && k < n && shows(heap, k); to++, k -= side) { const more = row[k] - Math.max(most[k], h[k] + trod[k]); if (more > 0) over += more; else if (row[k] > 0) room -= more; }
     if (!(over > 0) || !(room > 0)) continue;
     const goes = Math.min(1, room / over), comes = Math.min(1, over / room);
-    for (let d = 0, k = c; d < to; d++, k -= side) if (row[k] > 0) { const more = row[k] - Math.max(most[k], h[k] + trod[k] - lent[k]); row[k] -= more * (more > 0 ? goes : comes); }
+    for (let d = 0, k = c; d < to; d++, k -= side) if (row[k] > 0) { const more = row[k] - Math.max(most[k], h[k] + trod[k]); row[k] -= more * (more > 0 ? goes : comes); }
   }
 }
 // Whether any slides just now, or is about to.

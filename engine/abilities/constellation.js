@@ -60,7 +60,6 @@ export function skyProp(me, pic, at, light) {
 
 export default {
   label: 'Draws stars',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     // (Somebody painted draws no Bit: it's the one picture that isn't known without its name.)

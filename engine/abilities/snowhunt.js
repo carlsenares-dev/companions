@@ -62,9 +62,6 @@ const NOSE = art(['.W.', 'WWw'], { W: '#FFFFFF', w: '#E6EFFA' });       // snow 
 
 export default {
   label: 'Hunts in snow',
-  snowSize: 'medium',
-  size: 'big',
-  wide: AHEAD + 10,
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1, to = d => snow.room(d, AHEAD * s);
     const dir = snow && [face, -face].find(d => to(d) >= 10 * s && (!snow.lies || snow.deep(me.x + d * to(d)) >= 1));

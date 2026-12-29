@@ -20,7 +20,6 @@ const LOW = 12;                  // a drop smaller than this (its pixels) it jus
 
 export default {
   label: 'Spins down',
-  size: 'medium',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

@@ -22,7 +22,6 @@ function ring(prop, c, a, r, s) {
 
 export default {
   label: 'Disappears',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     const end = spotPoint(me, spot);

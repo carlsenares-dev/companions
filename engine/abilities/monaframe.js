@@ -14,7 +14,6 @@ const OUT = 14;                  // so far aside she's out of the picture (her p
 
 export default {
   label: 'Changes frames',
-  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

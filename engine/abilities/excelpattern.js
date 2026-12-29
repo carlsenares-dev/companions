@@ -9,7 +9,6 @@ const MOTIFS = [['.##.','####','####','.##.'], ['..#..','.###.','#####','.###.',
 const COLORS = ['#E7B637', '#6F8DDD', '#D979A3'];
 export default {
   label: 'Finds pattern',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

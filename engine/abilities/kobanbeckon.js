@@ -70,7 +70,6 @@ export default {
     },
   },
   pointer: {
-    size: 'medium',
     again: [45, 70],
     async play(g, { shown }) {
       const me = g.me, at = target(me, shown);

@@ -6,7 +6,7 @@
 // with each one, until it reads them all and the badge goes away.
 
 import { clockNow } from '../clock.js';
-import { may, wait, tick, lerp, rand, chance, easeInOut } from '../core.js';
+import { wait, tick, lerp, rand, chance, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf } from '../companion.js';
 import { props } from '../stage.js';
@@ -136,14 +136,12 @@ async function pingMe(g) {
 
 export default {
   label: 'Pings friends',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
     const friends = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    const who = friends.length > 1 && chance(0.3) ? friends : friends.slice(0, 1);
-    if (who.length && may(g, who.length > 1 ? 'big' : 'medium', who)) await pingFriends(g, who);
-    else await pingMe(g);
+    if (!friends.length) await pingMe(g);
+    else await pingFriends(g, friends.length > 1 && chance(0.3) ? friends : friends.slice(0, 1));   // now and then @everyone
     await wait(300, g);
   },
 };

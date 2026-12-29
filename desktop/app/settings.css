@@ -1,18 +1,18 @@
 /* The settings window's page. The menu (ui/menu/) fills it and puts its look on <html> too
    (ui/menu/css/look.js), so the page and what the app itself draws take the same colors and sizes:
-   var(--sheet), var(--field), var(--space-3) … The colors before the menu is there match its ground. */
+   var(--sheet), var(--field), var(--space-3) … The colors before the menu is there match its first one. */
 html, body {
   margin: 0;
   height: 100%;
 }
 
 html {
-  background: #F1F1F3;
+  background: #EAF3FB;
 }
 
 @media (prefers-color-scheme: dark) {
   html {
-    background: #262628;
+    background: #1A2632;
   }
 }
 
@@ -41,7 +41,7 @@ html.companions-look {
 }
 
 /* macOS: the rows for the Accessibility permission (access.js) and for the pictures on the desktop
-   (pictures.js), as the menu's other rows are: the title, how it is and a sentence, and the button on the
+   (pictures.js), as the menu's other rows are: the title and its sentence, and the button on the
    right, or under them where a language's words leave them too little room. Until it is given the button
    is the menu's main one. Pointed out for a moment when a companion's offer opens the window here. */
 .companions-menu .line > .access {
@@ -70,27 +70,24 @@ html.companions-look {
   gap: 0 var(--space-2);
 }
 
-/* (Allowed has the check mark that what is on has in the menu's lists. Not allowed is quiet: the button beside it stands out.) */
-.companions-menu .access-state {
+/* (On: in a filled square, as what is on has everywhere in the menu.) */
+.companions-menu .access-on {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--ink-3);
-}
-
-.companions-menu .access-state.on {
-  color: var(--ink);
+  font-size: var(--text-small);
   font-weight: var(--bold);
 }
 
-.companions-menu .access-state svg {
+.companions-menu .access-on[hidden] {
   display: none;
-  width: var(--check);
-  height: var(--check);
 }
 
-.companions-menu .access-state.on svg {
-  display: block;
+.companions-menu .access-on::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: currentColor;
 }
 
 .companions-menu .access-text .hint {

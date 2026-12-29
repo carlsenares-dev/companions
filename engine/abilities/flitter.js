@@ -14,7 +14,6 @@ const BEAT = 55;                  // its wings beat quicker than in flight
 
 export default {
   label: 'Flutters down',
-  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

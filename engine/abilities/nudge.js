@@ -5,7 +5,7 @@
 // down, it sighs, and the flame goes out in a wisp of smoke. Then it blinks and gets over it.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, tick, rand } from '../core.js';
+import { wait, animate, tick, rand } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -22,7 +22,6 @@ const noticed = me => { const at = pointerAt(); return !!at && distanceTo(me, at
 
 export default {
   label: 'Serious look',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -39,7 +38,7 @@ export default {
       const t0 = clockNow();
       let seen = false;
       while (!seen && clockNow() - t0 < LOOK) { await tick(g); seen = noticed(me); }
-      if (seen && may(g, 'medium')) {
+      if (seen) {
         // There you are: the flame lights up, and it's all smiles.
         flareUp(me, f);
         Object.assign(p, { variant: 'joy', armL: 'up', armR: 'up' });

@@ -6,7 +6,7 @@
 // arms and eyes). remote() is the scene with both run tokens (its own first). With nobody about it types for
 // itself (typeaway).
 
-import { during, wait, animate, chance, clockNow, isCurrent, easeInOut, rand } from '../core.js';
+import { wait, animate, chance, clockNow, isCurrent, easeInOut, rand } from '../core.js';
 import { setShape, pulse, groundLift } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -129,7 +129,6 @@ export async function remote([g, gF]) {
 
 export default {
   label: 'Remote control',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);
@@ -137,6 +136,6 @@ export default {
     const due = !me.idle || clockNow() - (me.remoteAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.5 : 1) ? friendNear(me) : null;
     if (friend && hooks.playWith?.(me, [friend], remote)) { me.remoteAt = clockNow(); return; }   // together from here
-    await during(g, 'typeaway', () => typeaway.idle(g));
+    await typeaway.idle(g);
   },
 };

@@ -10,7 +10,6 @@ const WATER = ['#C8F4FA', '#72D8E8', '#3CA4C3', '#256E99'];
 
 export default {
   label: 'Surfs',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, end = spotPoint(me, spot);
     if (!end) return;

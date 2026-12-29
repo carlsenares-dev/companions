@@ -253,7 +253,6 @@ function feetProp(me) {
 
 export default {
   label: 'Starts up',
-  size: 'big',
   async idle(g) {
     if (itsTurn(g.me, 'startsup', 8, 16)) await startUp(g);
   },

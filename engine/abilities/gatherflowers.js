@@ -183,7 +183,6 @@ export async function visit(gP, gH) {
 
 export default {
   label: 'Picks flowers',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, hades = cast.find(o => o.design.id === 'hades' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;
