@@ -1,13 +1,13 @@
 {
   "near": {"at":0,"of":"16452867"},
   "nap": {"at":1,"of":"6a6f9364"},
-  "slide": {"at":2,"of":"a0df6999"},
-  "icefloe": {"at":3,"of":"a1aaf3cc"},
-  "fish": {"at":4,"of":"c4c778cd"},
-  "preen": {"at":5,"of":"8714a92a"},
-  "startsup": {"at":6,"of":"064fbdba"},
-  "dinnerserved": {"at":7,"of":"5ded0330"},
-  "eggonfeet": {"at":8,"of":"f28a5c2c"},
+  "slide": {"at":2,"of":"4e46429a"},
+  "icefloe": {"at":3,"of":"57f6e827"},
+  "fish": {"at":4,"of":"af95a724"},
+  "preen": {"at":5,"of":"4020b110"},
+  "startsup": {"at":6,"of":"1541b9bb"},
+  "dinnerserved": {"at":7,"of":"1b3fcef9"},
+  "eggonfeet": {"at":8,"of":"538e0137"},
   "pointer": {"at":9,"of":"e0aa83dd"},
   "pests:bug": {"at":10,"of":"aa473b86"},
   "fight.duel": {"at":11,"of":"38e2658c"},
@@ -20,5 +20,5 @@
   "party.host": {"at":18,"of":"38e2658c"},
   "party.join": {"at":19,"of":"38e2658c"},
   "fight.evil": {"at":20,"of":"558da140"},
-  "weather": {"at":21,"of":"40e431fe"}
+  "weather": {"at":21,"of":"b05c496b"}
 }

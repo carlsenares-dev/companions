@@ -34,6 +34,18 @@ for (const [mode, { sizes, people }] of groups) {
     for (const fault of problems(mode, n, row)) failures.push(label + ' ' + fault);
   }
   print(mode, all);
+  if (mode === 'relaxed' || mode === 'ambient') {
+    for (const [id, { starts, refused }] of Object.entries(all.ownTrips).sort()) {
+      if (refused > starts / 4) console.log('REFUSED', mode, id, refused, 'of', starts);
+    }
+    if (!all.far || (mode === 'ambient' ? all.allowedFar : Math.abs(all.allowedFar - all.far / 4) > 4 * Math.sqrt(all.far * 3 / 16)))
+      failures.push(mode + ' far draws');
+  } else {
+    // Same casts and seeds, five hours at each cast size, before quiet trips.
+    const baseline = mode === 'lively' ? 8440 : 10489;
+    const count = Object.values(all.trips).reduce((a, b) => a + b);
+    if (Math.abs(count - baseline) > .15 * baseline) failures.push(mode + ' trip count outside 15%');
+  }
   if (!all.beds || !all.snow || !all.cuts) failures.push(mode + ' missing pocket beds, snow or interruptions');
   const waits = starved(people, comparisons);
   const report = new Set([...waits, ...longWaits(people)]);

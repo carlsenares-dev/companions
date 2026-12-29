@@ -13,7 +13,7 @@ import { floorY, windowList, visibleOn } from './world.js';
 import { props, gunMuzzle } from './stage.js';
 import { WORMHOLE_COLORS } from './props.js';
 import * as fx from './particles.js';
-import { WAYS, hopTo, walkOn, touchDown } from './travel.js';
+import { WAYS, hopTo, walkOn, touchDown, substitute } from './travel.js';
 
 // ---------- flying ----------
 // Up to a cruising height above both ends, then down onto the target.
@@ -306,7 +306,7 @@ export function wormholeEnds(me, spot, fromLedge = me.anchor && baseOf(me.anchor
 export async function wormholeTo(spot, g, fromLedge) {
   const me = g.me, p = me.pose, s = me.s, { w, h } = wormholeSize(me);
   const { here, there } = wormholeEnds(me, spot, fromLedge);
-  if (!here || !there) return jetpackTo(spot, g);     // no room for one: fly instead
+  if (!here || !there) return WAYS[substitute(g, 'jetpack', spot)](spot, g);     // no room for one: fly instead
   setShape(me, 'normal', 'front');
   const dir = here.dir, arm = dir > 0 ? 'R' : 'L', armKey = 'arm' + arm;
   const hole = (site, ledge) => ({ kind: 'wormhole', owner: me, ledge, dx: site.dx, x: site.x, y: site.y, s, w, h, open: 0, disc: null, seed: rand(0, 99) });

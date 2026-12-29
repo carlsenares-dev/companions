@@ -1,13 +1,13 @@
 {
   "near": {"at":0,"of":"9138210b"},
   "nap": {"at":1,"of":"ddece1f8"},
-  "fireglide": {"at":2,"of":"5377dc50"},
-  "firewings": {"at":3,"of":"7d87e6c5"},
-  "firestreak": {"at":4,"of":"e489887f"},
-  "flamepreen": {"at":5,"of":"afee5699"},
-  "firesong": {"at":6,"of":"69f37535"},
-  "beacon": {"at":7,"of":"aeb8e339"},
-  "phoenixtears": {"at":null,"of":"beaf209f"},
+  "fireglide": {"at":2,"of":"3e80d0a3"},
+  "firewings": {"at":3,"of":"e00f0050"},
+  "firestreak": {"at":4,"of":"98449412"},
+  "flamepreen": {"at":5,"of":"7382c769"},
+  "firesong": {"at":6,"of":"8129ef9c"},
+  "beacon": {"at":7,"of":"9f2be0a5"},
+  "phoenixtears": {"at":null,"of":"bbd8a331"},
   "pointer": {"at":8,"of":"73fb5cbd"},
   "attack.firebird.featherdarts": {"at":9,"of":"14dfcd86"},
   "attack.firebird.flamedive": {"at":10,"of":"ff5afda5"},
@@ -22,5 +22,5 @@
   "party.host": {"at":19,"of":"fda45e89"},
   "party.join": {"at":20,"of":"fda45e89"},
   "fight.evil": {"at":21,"of":"b0de9597"},
-  "weather": {"at":22,"of":"9c27230a"}
+  "weather": {"at":22,"of":"5820204b"}
 }

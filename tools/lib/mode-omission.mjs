@@ -8,7 +8,7 @@ export const omissions = [
     'const g = startRun(me); const decision = !destroyed && admit(me, what, [], null); if (!decision) return false; const before'],
   ['missing size', 'sizes', 'everything a companion', 'engine/abilities/afteryou', "size: 'small',"],
   ['lost turn', 'modes', 'one owner, raised', 'engine/records', 'if (r.turn?.owner === r) r.turn.owner = null;'],
-  ['second roll', 'admission-runtime', 'a medium draw rolls', 'engine/acts', 'if (modesAvailable && losesRoll(decision))', 'losesRoll(decision); $&'],
+  ['second roll', 'admission-runtime', 'a medium draw rolls', 'engine/acts', 'if (losesRoll(decision))', 'losesRoll(decision); $&'],
   ['third without permission', 'admission-runtime', 'recruitment, a third', 'runtime/index', 'admit(me, game, others, what?.by', 'admit(me, game, others.slice(0, 1), what?.by'],
   ['uncommitted effect', 'admission-runtime', 'a refused startle', 'engine/abilities/warcry', 'import { effect, env,', 'import { why as effect, env,'],
   ...['own?.cutShort', '{ g.me.napGear', 'me.atIt = 0', 'me.napping = me.wakeRequest'].map(line =>
