@@ -846,7 +846,7 @@ export async function aliveLoop(g, state) {
   for (; state.alive(); await (me.idle ? tick(g) : during(g, 'pause', tick))) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
-    if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; const ms = rand(4000, 9000) * activityOf(me).rest; await during(g, 'hang', () => wait(ms, g)); await during(g, 'letGo', hooks.comeDown); continue; }
+    if (!import.meta.companionsEmbed && me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; const ms = rand(4000, 9000) * activityOf(me).rest; await during(g, 'hang', () => wait(ms, g)); await during(g, 'letGo', hooks.comeDown); continue; }
     me.idle = true; me.living = g.n;                 // (for the runtime: what it does now is of its own choice)
     left = await dwell(left ?? rand(4000, 9000) * after, g, state);
     if (trips?.due(me) && !me.lost && !restless(me)) {

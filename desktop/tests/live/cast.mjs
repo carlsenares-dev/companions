@@ -79,13 +79,6 @@ export async function writeSkin(folder) {
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
 }
 
-// Another one, for what two of them do together.
-export async function writeOther(folder) {
-  const file = path.join(folder, 'Zuzu.png'), png = await encodePng(TEST_SKINS.soot.draw());
-  fs.writeFileSync(file, png);
-  return { file, name: 'Zuzu', looks: looks((await openSkin(png)).design) };
-}
-
 export const STRIPE = path.resolve(import.meta.dirname, '../../../tools/blocks/stripe.json');
 
 // A small figure on plain ground, sized so the picture editor takes it as a drawing.

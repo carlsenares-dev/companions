@@ -6,7 +6,7 @@ import { open, close, admit } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
-import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, windowList, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -36,8 +36,8 @@ export function allowed(me, spot, current) {
     // An ability can give a point of its own. Adjust the destination before
     // setting out, so the walk and the anchor at its end agree.
     if (!['stand', 'sit', 'lounge'].includes(spot.rest) || !spotPoint(me, spot)) return spot;
-    const at = g.x1 + spot.dx, end = clamp(at, ...restOnScreen(me, s, g.x1, g.x2, 0, true));
-    return end === at ? spot : { ...spot, dx: end - g.x1 };
+    const dx = standsAt(me, s, g, g.x1 + spot.dx);
+    return Math.abs(dx - spot.dx) < 0.01 ? spot : { ...spot, dx };
   }
   const taken = a => a && baseOf(current ? current(a) : a) === l;
   const mine = o => taken(o.anchor) || taken(o.dest);
@@ -262,9 +262,7 @@ async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
     setShape(me, 'normal', 'front');
     await wait(160, g);
     // A long profile may still be turning, especially at a low frame rate.
-    if (Math.min(me.x, env.W - me.x) <= me.shapes.side.bw * me.s) {
-      while (me.view === 'side' && me.target.view === 'front') await tick(g);
-    }
+    while (Math.min(me.x, env.W - me.x) <= me.shapes.side.bw * me.s && me.view === 'side' && me.target.view === 'front') await tick(g);
   }
   return true;
 }
