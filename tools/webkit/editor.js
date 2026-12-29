@@ -25,6 +25,8 @@ const until = async (done, ms = 8000) => { const end = performance.now() + ms; w
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
 
+const still = new Set();                                       // the editors that are open
+
 // An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
 function open({ size = [1040, 782], double = false, host = async () => {}, create = createEditor, ...options } = {}) {
   const large = double && new CSSStyleSheet();
@@ -54,11 +56,12 @@ function open({ size = [1040, 782], double = false, host = async () => {}, creat
     async key(key, more = {}) { (el => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...more })))(place.contains(document.activeElement) ? document.activeElement : paper()); await frame(); },
     async start(kind = 'legs', n = 16) { await this.click(`[data-focus="start:size:${n}"]`); await this.click('[data-focus="start:empty"]'); if (kind !== 'legs') { await this.click(`[data-focus="kind:${kind}"]`); paper().focus(); } },
     // The templates, once their button is pressed.
-    async templates() { if (one('[data-focus="start:templates"]').getAttribute('aria-expanded') !== 'true') await this.click('[data-focus="start:templates"]'); await until(() => one('[data-shape]'), 'the templates'); },
+    async templates() { if (one('[data-focus="start:templates"]').getAttribute('aria-expanded') !== 'true') await this.click('[data-focus="start:templates"]'); await until(() => one('[data-shape]')); },
     color: async hex => { if (!one(`[data-color="${hex}"]`)?.classList.contains('on')) await me.click(`[data-color="${hex}"]`); },
     companion: () => one('iframe')?.contentWindow.document && place.querySelector('iframe'),
-    close() { editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
+    close() { still.delete(me); editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
   };
+  still.add(me);
   return me;
 }
 // Someone with two legs, two eyes and arms, on 16 squares.
@@ -1777,7 +1780,7 @@ export default async function all() {
   for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
     at(name);
-    try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }
+    try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); for (const one of still) one.close(); place.replaceChildren(); }   // (left open, its styles would change what comes after)
   }
   clearInterval(telling);
   return JSON.stringify(results);

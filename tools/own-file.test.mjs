@@ -184,11 +184,11 @@ test('an animation: what each moment needs', () => {
   const of = (as, more) => { const { back, times, ...rest } = ANIMATION.play; return { ...rest, as, pictures: pictures(100, 100), ...more }; };
   const keeps = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => whole(cleanPlay(of(as, more), ANIMATION.colors), 'play', of(as, more), what);
   const refuses = (as, more, what = `${as} ${JSON.stringify(more).slice(0, 90)}`) => assert.equal(cleanPlay(of(as, more), ANIMATION.colors), null, what);
-  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, dance: {}, hop: {}, travel: {}, pointer: {}, win: {}, lose: {} };
+  const NEEDS = { walk: { stride: 3 }, fly: {}, sleep: {}, attack: { hit: 1 }, idle: { times: 1 }, dance: {}, hop: {}, travel: {}, pointer: {}, win: {}, lose: {}, fight: { hit: 1 } };
   for (const [as, more] of Object.entries(NEEDS)) {
     for (const view of ['front', 'side']) { keeps(as, { ...more, view }); keeps(as, { ...more, view, back: true }); }
     const least = as === 'walk' || as === 'fly' ? 2 : 1, long = n => pictures(...Array(n).fill(80));
-    keeps(as, { ...more, ...(as === 'attack' && { hit: 0 }), pictures: long(least) });
+    keeps(as, { ...more, ...(more.hit && { hit: 0 }), pictures: long(least) });
     if (least === 2) refuses(as, { ...more, pictures: long(1) });
     keeps(as, { ...more, pictures: long(24) });
     refuses(as, { ...more, pictures: long(25) });
@@ -202,8 +202,10 @@ test('an animation: what each moment needs', () => {
   for (const stride of [...WRONG, 1.99, 0, 96.01, 97]) refuses('walk', { stride });
   for (const times of [1, 20]) keeps('idle', { times });
   for (const times of [...WRONG, 0, 1.5, 21]) refuses('idle', { times });
-  for (const hit of [0, 1]) keeps('attack', { hit });
-  for (const hit of [...WRONG, 0.5, 2]) refuses('attack', { hit });
+  for (const as of ['attack', 'fight']) {
+    for (const hit of [0, 1]) keeps(as, { hit });
+    for (const hit of [...WRONG, 0.5, 2]) refuses(as, { hit });
+  }
   const zero = cleanPlay(of('attack', { hit: json('-0') }), ANIMATION.colors);
   assert.ok(Object.is(zero.play.hit, 0) && !zero.left);
 });
