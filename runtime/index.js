@@ -131,7 +131,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (at >= 0) listed.splice(at, 1);
     };
     setMode(options.mode, cast);
-    if (modeOf() && loadModeRules && !await waitForStart(loadModeRules())) setMode(null, cast);
+    if (modeOf() && loadModeRules) await waitForStart(loadModeRules());
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {
       if (known.has(id)) looks.set(id, settings);

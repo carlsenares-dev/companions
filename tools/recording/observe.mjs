@@ -50,14 +50,8 @@ function instrument(path, source) {
   return source;
 }
 const sources = new Set([...entries.map(({ path }) => path), 'engine/abilities.js', 'web/embed.js']);
-export function installLoader(root, override, webRecords = false) {
+export function installLoader(root, override) {
   registerHooks({
-    resolve(specifier, context, next) {
-      const found = next(specifier, context);
-      return webRecords && found.url === new URL('engine/records.js', root).href
-        ? { ...found, url: new URL('web/records-later.js', root).href }
-        : found;
-    },
     load(url, context, next) {
       const path = url.startsWith(root.href) && url.slice(root.href.length);
       if (!sources.has(path) && path !== override?.path) return next(url, context);

@@ -278,7 +278,7 @@ function install() {
       // (Presses on the companions' own targets and the snow's, not on all of the overlay: the settings are in it, too, and what is pressed there is
       // theirs, also where a companion stands on the page behind them.)
       input: createBrowserInput({ target: overlay.targets }),
-      options: { ...chosen, mode: options.mode, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
+      options: { ...chosen, looks: options.looks, initialSpots, checkInitialSpots: true, ride: scroll === 'ride',
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
     const orders = createOrders(runtime);

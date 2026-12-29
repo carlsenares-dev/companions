@@ -7,8 +7,8 @@
 // "normal" is how they've always been. At "background" they mostly sit and chill and only do
 // something every few minutes.
 
-import { screenMode } from './modes.js';
-import { modeWait, rhythm } from './mode-rules.js';
+import { MODES, screenMode } from './modes.js';
+import { rhythm } from './mode-rules.js';
 
 export const ACTIVITY = {
   lively:     { label: 'Lively',     rest: 0.55, fidget: 0.8, own: 0.16, fights: 0.7, together: 0.75 },
@@ -66,4 +66,4 @@ export const activityOf = me => rhythm(me) || levelOf(ACTIVITY, me?.activity) ||
 // visits and rides abilities start with others): the screen's level and the host's choice. One
 // pace for everyone, however many companions could start one.
 export const directorPace = () => ({ wait: activity().together * (levelOf(GATHERINGS, pace.gatherings) || GATHERINGS.normal).wait });
-export const gatherings = () => screenMode.mode && pace.gatherings !== 'never' ? { wait: modeWait() } : directorPace();
+export const gatherings = () => screenMode.mode && pace.gatherings !== 'never' ? { wait: MODES[screenMode.mode].wait } : directorPace();

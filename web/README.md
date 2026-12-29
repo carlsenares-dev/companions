@@ -4,7 +4,7 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page starts with the script (122.4 kB gzip limit)
+build step on your side, no account, no cookies. A page starts with the script (124 kB gzip limit)
 and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
@@ -119,7 +119,6 @@ as the main pointer, so touch tablets count as phones too.
 |---|---|
 | `mount: element` | Append the overlay inside this element instead of the body. Choose a visible container without clipping, transforms or zoom. |
 | `language: 'de'` | The page's language, as `data-language`. |
-| `mode: 'relaxed'` | Sets the screen's pace and the size of automatic actions. The modes are `ambient`, `relaxed`, `lively` and `wild`. A companion can use another mode through `looks[id].mode`. If the rules file is unavailable or takes more than three seconds, the page starts at its ordinary pace. Scripts only. |
 | `scroll: 'ride'` | Ride along with page spots, including off screen, in Moving and Still. The default is `'fall'`; an unknown value warns once and uses it. Also available as `data-scroll`. |
 | `spots: { ares: { on: '#name', at: 0.85, rest: 'stand' } }` | Opening spots by companion id. `on` is a CSS selector (its first match) or an element: above a heading's first line, otherwise on its own box's top edge (a heading with a box of its own, like a background, falls back to that box's top edge). `at` is a fraction from 0 to 1 (default 0.5, kept inside the spot's ends). `rest` is `'stand'` (default) or `'sit'`; headings and other standing-only spots make it stand. Used only at the start, without a puff or hop, including in Still. Missing, covered, off-screen, too small or occupied spots use the usual opening choice instead, which leaves the other companions' chosen spots free. Unknown ids, invalid selectors and selectors matching nothing warn once; off-screen or too small spots don't. Scripts only. |
 | `phone: { spots: { ares: { on: '#phone-name' } } }` | Opening spots for phones instead of `spots`. Without it phones use `spots` too. Starting spots are never saved; companions brought later choose their usual spots. Scripts only. |
@@ -865,12 +864,11 @@ The build stops if a part imports a private name or needs an export missing from
 The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
 menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
 
-The action records, mode table and size and draw rules share the `modes-<hash>.js` file.
-A page that starts with a mode loads it before making its first companion. The main script
-uses `records-later.js` to admit ordinary actions, pass wake requests through and keep cleanup safe.
+The 124 kB limit includes the action records, the mode table and the check before each start.
+Only a runtime started with a mode loads the size and draw rules, before making its first companion.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 122.4 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 124 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise
