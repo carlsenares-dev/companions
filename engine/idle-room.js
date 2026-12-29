@@ -37,6 +37,8 @@ export function idleFitsRoom(me, id) {
   const left = me.x - (reach.left + hat) * s, right = me.x + (reach.right + hat) * s;
   // Some props fly in from beyond even the largest body box, and on a phone a move can be
   // wider than the screen. Leave these available away from the sides on an open surface.
+  // And what is due now (own armor that has been on long enough) doesn't wait until it happens to stand further in.
+  if (!limited && ability(id)?.due?.(me)) return true;
   if (!limited && (reach.left > FARTHEST || right - left > env.W) && Math.min(me.x, env.W - me.x) >= env.W / 4) return true;
   return left >= 0 && right <= env.W
     && (!limited || (left >= q.x1 && right <= q.x2 && Math.max((reach.up + hat) * s, heightOf(me)) <= q.room));

@@ -409,7 +409,7 @@ const PARTS = {
   },
 
   // ---------- a companion's page: Moves ----------
-  async moves() {
+  async moves([nova]) {
     const open = async id => { await openPage(id); await go('tab:moves', () => focusOn('tab:moves').getAttribute('aria-selected') === 'true'); };
     await open('bit');
     await until(() => one('.still'), 'its still pictures');
