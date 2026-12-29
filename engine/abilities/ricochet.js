@@ -43,8 +43,7 @@ export default {
     setShape(me, 'normal', 'front');
     p.eyes = dir < 0 ? 'left' : 'right';
     const base = me.anchor ? baseOf(me.anchor) : null, geo = base?.geom(), floor = geo?.y ?? me.y, ends = geo ? [geo.x1, geo.x2] : [0, env.W];
-    // A fighter flies off at the first bounce. Only a pest stays put for the return trip.
-    const w = foe ? (foe.shape.bw / 2) * foe.s : 3 * mite.s, h = foe ? (foe.shape.bh + foe.shape.leg) * foe.s * 0.8 : 4 * mite.s, hits = foe ? 1 : 3;
+    const w = foe ? (foe.shape.bw / 2) * foe.s : 3 * mite.s, h = foe ? (foe.shape.bh + foe.shape.leg) * foe.s * 0.8 : 4 * mite.s, hits = foe ? 2 : 3;
     const pest = { x: mite.x, l: mite.x - w, r: mite.x + w, t: floor - h };
     // The frame's size: the one its way through is over soonest in.
     let best = null;
@@ -67,35 +66,34 @@ export default {
       }
     } };
     props.add(frame);
+    let struck = 0;
     try {
-      let struck = 0;
-      try {
-        await animate(220, g, t => { frame.open = easeOut(t); });
-        p.eyes = 'wide';
-        await wait(160, g);
-        p.eyes = dir < 0 ? 'left' : 'right';
-        me.moving = true;
-        const total = best.turns.filter(q => q.hit).length;
-        await throughPoints(g, best.turns, SPEED, { ground: floor, turned: i => {
-          const turn = best.turns[i];
-          nextColor(me); lightUp(me, turn.side);
-          mite.hit = 0;
-          if (turn.hit) {
-            struck++;
-            mite.hit = 1;
-            fx.burst(turn.x, turn.y, s, ['#FFFFFF', ...(mite.colors || []), colorNow(me)], 7, 9, 20, 300);
-            if (struck === total) killMite(mite);
-          }
-          const next = best.turns[i + 1];
-          if (next) p.eyes = next.x < turn.x ? 'left' : 'right';
-        } });
-      } finally {
-        me.moving = false; me.jump = 0; mite.hit = 0;
-        if (geo && me.anchor && base.geom()) { me.y = base.geom().y; me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 }; }
-      }
-      p.eyes = 'center';
-      await animate(200, g, t => { frame.open = 1 - easeOut(t); });
-    } finally { props.delete(frame); }
+      await animate(220, g, t => { frame.open = easeOut(t); });
+      p.eyes = 'wide';
+      await wait(160, g);
+      p.eyes = dir < 0 ? 'left' : 'right';
+      me.moving = true;
+      const total = best.turns.filter(q => q.hit).length;
+      await throughPoints(g, best.turns, SPEED, { ground: floor, turned: i => {
+        const turn = best.turns[i];
+        nextColor(me); lightUp(me, turn.side);
+        mite.hit = 0;
+        if (turn.hit) {
+          struck++;
+          mite.hit = 1;
+          fx.burst(turn.x, turn.y, s, ['#FFFFFF', ...(mite.colors || []), colorNow(me)], 7, 9, 20, 300);
+          if (struck === total) killMite(mite);
+        }
+        const next = best.turns[i + 1];
+        if (next) p.eyes = next.x < turn.x ? 'left' : 'right';
+      } });
+    } finally {
+      me.moving = false; me.jump = 0; mite.hit = 0;
+      if (geo && me.anchor && base.geom()) { me.y = base.geom().y; me.anchor = { ...me.anchor, dx: me.x - base.geom().x1 }; }
+    }
+    p.eyes = 'center';
+    await animate(200, g, t => { frame.open = 1 - easeOut(t); });
+    props.delete(frame);
     await wait(200, g);
   },
 };

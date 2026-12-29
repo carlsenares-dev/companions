@@ -24,7 +24,6 @@ export default {
   label: 'Early hit',
   async attack(g, mite) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.sign(mite.x - me.x) || 1;
-    if (mite.foe) mite.past = (REACH + 3) * s;   // leave room for the copy, too
     setShape(me, 'side', 'side', dir);
     await wait(200, g);
     await miteTo(g, mite, me.x + dir * 14 * s, 650);

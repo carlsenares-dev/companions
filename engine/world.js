@@ -266,10 +266,8 @@ export function pillWallX(pill, side, y) {
 // What the host offers (`undersides` in its snapshot: a window's bottom edge, a title bar's
 // bottom, the underside of a line of text), each { id, ownerId, x1, x2, y, room, scale }: room is
 // the free height below it (see fits() in companion.js), scale as on a surface. Like ledges, the
-// handles keep their identity and look up the latest geometry (null once it's gone). (The website's page
-// offers none, so nobody hangs there and its script goes without what that takes.)
+// handles keep their identity and look up the latest geometry (null once it's gone).
 export function discoverUndersides() {
-  if (import.meta.companionsEmbed) return [];
   refreshWorld();
   return (current.undersides || []).map(({ id, ownerId }) => handleOf(unders, id, () => ({ id, ownerId, kind: 'under', weight: 1, geom: () => {
     const u = (current.undersides || []).find(q => q.id === id);
@@ -279,7 +277,6 @@ export function discoverUndersides() {
 // What hangs at (x, y) under it shows: the point it hangs from, and its body below, aren't behind
 // a window in front of what it hangs from (visibleOn, upside down).
 export function visibleUnder(under, x, y, s, wins = windowList()) {
-  if (import.meta.companionsEmbed) return false;
   const z = zOf(under.ownerId), half = 8 * s, h = 7 * s;
   const pts = [[x, y - 1], [x - half, y + 2], [x + half, y + 2], [x, y + h], [x - half * 0.6, y + h * 0.7], [x + half * 0.6, y + h * 0.7]];
   return pts.every(([px, py]) => !coveredAt(px, py, z, wins));

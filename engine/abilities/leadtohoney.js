@@ -14,7 +14,7 @@
 
 import { clockNow } from '../clock.js';
 import { may, wait, animate, isCurrent, lerp, clamp, chance, easeInOut } from '../core.js';
-import { cast, setShape, pulse, pointOf, restOnScreen } from '../companion.js';
+import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { baseOf, travelTo } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -82,8 +82,7 @@ async function toTheTop(g, nest) {
   return true;
 }
 async function offTheTop(g, nest, dir) {
-  const me = g.me, p = me.pose, q = nest.ledge.geom(), h = STUMP_H * me.s, margin = 7 * me.s;
-  const to = q ? clamp(nest.x + dir * 15 * me.s, ...restOnScreen(me, me.s, q.x1 + margin, q.x2 - margin, margin)) : nest.x;
+  const me = g.me, p = me.pose, q = nest.ledge.geom(), h = STUMP_H * me.s, to = q ? clamp(nest.x + dir * 15 * me.s, q.x1 + 7 * me.s, q.x2 - 7 * me.s) : nest.x;
   face(me, -dir);
   p.variant = 'flyup'; p.armR = 'none';
   await animate(420, g, t => { me.x = lerp(nest.x, to, t); me.jump = h * (1 - t * t) + 4 * 4 * me.s * t * (1 - t); });

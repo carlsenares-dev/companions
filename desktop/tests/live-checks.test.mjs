@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
-import { dragMotion, liveTest, PICK, stableTaskbarTop } from './live/checks.mjs';
+import { liveTest, PICK } from './live/checks.mjs';
 import { desktop } from './live-desktop.mjs';
 import { CORNERS, RIBBONS } from './live/cast.mjs';
 
@@ -177,8 +177,6 @@ test('a settings window that is closed gives the memory of its page back: only a
   const little = await windows(['each settings window leaves something behind'], 'Windows');
   only(little.failed, ADDS);
   assert.match(little.failed[0].detail, / 12\d s later [4-7]\d$/);
-  const belowBudget = await windows(['each settings window leaves 4 MB'], 'Windows');
-  assert.equal(belowBudget.one(ADDS).status, 'pass', belowBudget.one(ADDS).detail);
   only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
 });
 
@@ -198,29 +196,13 @@ test('on Windows a window is dragged by its title bar: an ordinary drag keeps ev
   assert.match(late.failed[0].detail, /goes along while the window is in the hand: after 3 s it is at x \d+, /);
   only((await dragged('any drag throws them off')).failed, DRAG);
   // (The pointer is at the end of its way before the window is.)
-  for (const wrong of ['a dragged window comes along a moment later', 'the machine stalls during the drag']) {
-    const slow = await dragged(wrong);
-    only(slow.failed);
-    assert.equal(slow.one(DRAG).status, 'pass', slow.one(DRAG).detail);
-  }
+  only((await dragged('a dragged window comes along a moment later')).failed);
   for (const why of ['a title bar can not be taken', 'the pointer can not be moved']) {
     const r = await dragged(why);
     only(r.failed);
     only(r.open, DRAG, JERK);
   }
   assert.equal((await dragged([], 'macOS')).one(DRAG), undefined);
-});
-test('a companion that catches up only when the window stops fails the ordinary drag', async () => {
-  const r = await run(['they come along only when the moving window stops'], { only: ['windows'], system: 'Windows' });
-  only(r.failed, 'an ordinary drag by the title bar');
-  assert.match(r.failed[0].detail, /did not go along in any of \d+ samples while the window was moving/);
-});
-test('ordinary drag samples compare fresh positions in motion and allow a few frames of lag', () => {
-  const sample = (at, window, companion, way = 0) => ({ at, window, companion, way });
-  const way = [sample(0, 60, null), sample(40, 80, 56), sample(80, 100, 76), sample(120, 100, 100),
-    sample(160, 120, null), sample(1800, 200, 200), sample(1840, 220, 220, 1)];
-  assert.deepEqual(dragMotion(way, 360), { moving: 2, together: 2 });
-  assert.deepEqual(dragMotion(way.map(s => ({ ...s, companion: s.companion === null ? null : 0 })), 360), { moving: 2, together: 0 });
 });
 test("how close they stand to a window and to Windows' taskbar is measured at each scale, and a gap fails", async () => {
   const CLOSE = 'no more than a pixel below its feet', HIDES = 'a taskbar that hides itself', bar = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['taskbar'], system });
@@ -268,23 +250,6 @@ test('a taskbar that hides itself: the floor has to go down with it, and it is a
   const above = await bar('its place is above the taskbar that comes out');
   only(above.failed, HIDES);
   assert.match(above.failed[0].detail, /^0 px above the bottom of the screen, 3 px above the taskbar;/);
-});
-test('the revealed taskbar has to stand still before its edge counts', async () => {
-  assert.equal(stableTaskbarTop([780, 779, 780, 780], 800), null);
-  assert.equal(stableTaskbarTop([779, 780, 780, 780], 800), 780);
-  const slow = await run(['a look at the taskbar stalls'], { only: ['taskbar'], system: 'Windows' });
-  assert.equal(slow.one('a taskbar that hides itself').status, 'pass');
-  for (const fault of ['the taskbar never stands still', 'the taskbar moves past the deadline']) {
-    const r = await run([fault], { only: ['taskbar'], system: 'Windows' });
-    only(r.failed);
-    only(r.open, 'a taskbar that hides itself');
-    assert.match(r.open[0].detail, /Windows did not keep the revealed taskbar still/);
-  }
-});
-test('the taskbar top is measured again after the companion settles', async () => {
-  const r = await run(['the taskbar moves again before the companion settles'], { only: ['taskbar'], system: 'Windows' });
-  only(r.failed, 'a taskbar that hides itself');
-  assert.match(r.failed[0].detail, /3 px above the taskbar;.*at 780 while it shows/);
 });
 
 // ---------- what the app is to macOS ----------

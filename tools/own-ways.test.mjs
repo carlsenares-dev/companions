@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs } from './lib/live.mjs';
-import { spotPoint, spotScale, standsAt } from '../engine/companion.js';
+import { spotPoint, spotScale } from '../engine/companion.js';
 import { env } from '../engine/core.js';
 import { OUTFITS } from '../engine/outfits.js';
 import { props } from '../engine/stage.js';
@@ -30,12 +30,7 @@ async function goes(world, id, way, from, x, to, dx, each = () => {}) {
   await world.play(100);
   assert.ok(!me.idle, `${what}: it sets off`);
   const ms = await world.until(() => { each(me); return me.idle; }, 16000);
-  // (At the side of the screen it ends where all of it is on it.)
-  const g = spot.ledge.geom(), end = Math.round(standsAt(me, me.s, g, g.x1 + dx));
-  assert.ok(Math.abs(end - dx) <= 60, `${what}: ends ${end - dx} px beside it`);
-  assert.deepEqual([me.anchor?.ledge.id, Math.round(me.anchor?.dx)], [to, end], what);
-  const half = me.shape.bw / 2 * me.s;
-  assert.ok(me.x - half > -0.5 && me.x + half < env.W + 0.5, `${what}: stands at ${me.x}, ${half} px to either side, on a screen ${env.W} px wide`);
+  assert.deepEqual([me.anchor?.ledge.id, me.anchor?.dx], [to, dx], what);
   asEver(me, what);
   return ms + 100;
 }
