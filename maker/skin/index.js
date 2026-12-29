@@ -33,7 +33,8 @@ const refuse = code => ({ refused: { code, text: TEXTS[code] } });
 // bytes: the file, a Uint8Array.
 //   decode     turns the checked PNG's bytes into a picture, { width, height, data } or a promise for it
 //              (decodePng unless given; it gives the same pixels everywhere, a canvas doesn't)
-//   eyes       "auto", "none", or its left eye on the face, { c, r, w, h } (column, row, width, height)
+//   eyes       "auto", "none", or its left eye on the face, { c, r, w, h } (column, row, width, height), with the right one as
+//              `other` when it isn't the left one mirrored
 //   arms       "auto", "wide" or "slim"
 //   confirmed  a person said it is a skin, after an "unsure"
 //   painted, colors, follows   what a person colored on it, over the picture (build in maker/plans/player.js)

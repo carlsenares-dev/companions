@@ -15,6 +15,7 @@ const swing = (me, ms, g, push = 0.16) => {
 
 export default {
   label: 'Upside down',
+  size: 'medium',
   hangs: true,                                  // (the gallery gives it something to hang from)
   async idle(g) {
     const me = g.me, s = me.s, back = me.anchor && { ...me.anchor };

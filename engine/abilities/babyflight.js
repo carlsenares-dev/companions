@@ -33,6 +33,7 @@ function flutter(me, now, beat = BEAT) {
 
 export default {
   label: 'Tries to fly',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

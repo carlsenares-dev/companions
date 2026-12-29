@@ -49,6 +49,68 @@ const one = (design, settings = {}) => ({ id: design.id, design, settings });
 const close = (design, settings) => ({ scene: 'close', cast: [one(design, settings)] });
 const line = (...cast) => ({ scene: 'line', cast: cast.map(design => one(design)), size: 5 });
 
+test('blocks go to the picture before the choice and again on edit, reload and deletion', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t);
+  const { block } = JSON.parse(await readFile(new URL('./blocks/stripe.json', import.meta.url)));
+  const wants = blocks => ({ ...close(BIT, { block: 'block:' + block.id }), blocks });
+  await begin(close(BIT));
+  scene.show(wants([block])); await settle();
+  scene.show(wants([{ ...block, colors: { ...block.colors, b: '#FF0000' } }])); await settle();
+  assert.deepEqual(types().filter(type => ['blocks', 'wear'].includes(type)), ['blocks', 'wear', 'blocks']);
+  assert.equal(got('blocks').at(-1).blocks[0].colors.b, '#FF0000');
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'blocks', 'show']);
+  scene.show(wants([])); await settle();
+  assert.deepEqual(got('blocks').at(-1).blocks, []);
+});
+
+test('a fight gets the new pixels even while the move keeps going', async t => {
+  const { scene, begin, got, pass, last, say } = open(t);
+  const { block } = JSON.parse(await readFile(new URL('./blocks/pip.json', import.meta.url)));
+  const wants = blocks => ({ ...line(BIT, FOX), blocks });
+  await begin(wants([block]));
+  const fight = scene.play(null, 'fights');
+  await pass(40);
+  scene.show(wants([])); await pass(40);
+  assert.deepEqual(got('blocks').map(m => m.blocks), [[block], []]);
+  assert.equal(got('show').length, 1);
+  await say('played', { call: last('play').call, played: true, reason: null, moved: false });
+  assert.equal((await fight).played, true);
+});
+
+test('colors cross before wear, are replaced, cleared and sent again after a reload', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t);
+  const id = 'my-000000000001', skin = 'color:' + id;
+  const wants = hex => ({ ...close(BIT, hex ? { skin } : {}), colors: hex ? [{ id, colors: [hex] }] : [] });
+  await begin(wants(null));
+  scene.show(wants('#111111')); await settle();
+  scene.show(wants('#222222')); await settle();
+  assert.deepEqual(types().filter(type => ['colors', 'wear'].includes(type)), ['colors', 'wear', 'colors']);
+  assert.deepEqual(got('colors').at(-1).colors, wants('#222222').colors);
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'colors', 'show']);
+  scene.show(wants(null)); await settle();
+  assert.deepEqual(got('colors').at(-1).colors, []);
+});
+
+test('the hats somebody made go out before whoever has them on, only when they are others, and again to another frame', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t), hat = { id: 'my-1', for: 'everyone', name: 'One', colors: { a: '#112233' }, rows: ['a'] }, on = { outfit: { head: 'my-1' } };
+  const wants = (settings, hats) => ({ ...close(BIT, settings), hats });
+  await begin(wants({}, []));
+  assert.deepEqual([types(), 'hats' in got('show')[0] && got('show')[0].hats], [['design', 'show'], undefined]);
+  scene.show(wants(on, [hat])); await settle();
+  const news = () => types().filter(type => ['hats', 'wear'].includes(type));
+  assert.deepEqual([news(), got('hats')[0].hats], [['hats', 'wear'], [hat]]);
+  scene.show(wants(on, [hat])); await settle();
+  scene.show(wants(on, [{ ...hat, rows: ['aa'] }])); await settle();
+  assert.deepEqual(news(), ['hats', 'wear', 'hats'], 'one that was changed goes out alone');
+  scene.show(wants({}, [])); await settle();
+  assert.deepEqual([news().slice(3), got('hats').at(-1).hats, got('wear').at(-1).settings], [['hats', 'wear'], [], {}]);
+  scene.show(wants(on, [hat])); await settle();
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'hats', 'show']);
+});
+
 test('nothing is loaded before something is to be seen; then the designs go out before the scene', async t => {
   const { scene, frames, states, types, got, say, shown, settle } = open(t);
   scene.dress({ stage: '#112233' });

@@ -103,6 +103,7 @@ async function colorBeside(me) {
 
 export default {
   label: 'Camouflage',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, now = clockNow();
     if (me.idle && now < (me.camoAgain || 0)) return;      // not long ago (asked to, a Show me, always)

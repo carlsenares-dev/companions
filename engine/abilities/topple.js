@@ -58,6 +58,7 @@ export async function rockUp(g, dir) {
 
 export default {
   label: 'Falls over',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

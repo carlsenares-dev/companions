@@ -46,6 +46,7 @@ export async function tipHead(g, dir, words = pick(HELLO)) {
 
 export default {
   label: 'Takes head off',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

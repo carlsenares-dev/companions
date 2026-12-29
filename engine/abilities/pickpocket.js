@@ -14,6 +14,7 @@ import { tick, wait, animate, lerp, pick, easeOut } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings } from '../activity.js';
+import { hatHere } from '../outfits.js';
 import { wearChosen, wearForNow } from '../settings.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
@@ -34,8 +35,8 @@ const SHINY = {
   spoon: sprite(['.WW.', 'WwwW', '.WW.', '..W.', '..W.'].join('\n'), { W: '#D7DCE2', w: '#B5BDC6' }, -2, -2),
 };
 
-// What it borrows from the friend: its hat (an outfit's, not a skin's), or a shiny thing.
-const loot = F => (F.outfit.head !== 'none' ? { hat: F.outfit.head } : { shiny: pick(Object.keys(SHINY)) });
+// What it borrows from the friend: its hat (an outfit's, not a skin's, and none that somebody made for that friend alone), or a shiny thing.
+const loot = (R, F) => (hatHere(R.design, F.outfit.head) !== 'none' ? { hat: F.outfit.head } : { shiny: pick(Object.keys(SHINY)) });
 
 // The meeting, with both run tokens (the raccoon's first).
 export async function borrow(gR, gF) {
@@ -45,7 +46,7 @@ export async function borrow(gR, gF) {
   const side = await comeBeside(gR, gF, Math.ceil((R.shapes.normal.bw + F.shapes.normal.bw) / 2) + 2);
   if (!side) return;
   F.pose.eyes = side > 0 ? 'left' : 'right';               // (still looking away)
-  const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', got = loot(F);
+  const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', got = loot(R, F);
   let held = null;
   try {
     // Quick as a wink: a hand in...
@@ -126,6 +127,7 @@ async function anyFriend(g) {
 
 export default {
   label: 'Steals things',
+  size: [null, 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

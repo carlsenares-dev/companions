@@ -126,6 +126,7 @@ async function alone(g) {
 
 export default {
   label: 'Shoulder tap',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

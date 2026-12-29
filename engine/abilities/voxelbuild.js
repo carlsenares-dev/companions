@@ -26,6 +26,7 @@ const BUILDS = [
 
 export default {
   label: 'Builds things',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me);

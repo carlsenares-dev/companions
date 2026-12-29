@@ -2,6 +2,7 @@
 // Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or, going
 // down, a parachute (generalways.js), or a row of sky windows (skywindows.js).
 
+import { open, close, admit } from './records.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
 import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
@@ -43,6 +44,8 @@ export async function travelTo(spot, g, how, ownHop = false) {
   const me = g.me;
   if (spot) spot = allowed(me, spot);
   if (!spot || !spotPoint(me, spot)) return;
+  const trip = admit(me, 'travel');
+  if (!trip) return;
   const from = me.anchor;
   me.dest = spot; me.moving = true; me.anchor = null;
   const wasSitting = me.pose.sit;
@@ -68,20 +71,24 @@ export async function travelTo(spot, g, how, ownHop = false) {
   // hopping from surface to surface.
   const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
+  trip.what.id = way.route ? 'route' : way;
+  const record = open([g], trip);
   let ok = true;
-  if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
-  else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
-  else if (goal.y > me.y && (way === 'parachute' || (ability(way)?.down && ability(way).travel))) {
-    spot = await comeDown(way, spot, g, start, goal);
-    if (!spot) return;
-  }
-  else if (way === 'hop') await hopToSpot(spot, g, ownHop);
-  else if (WAYS[way]) await WAYS[way](spot, g, start);
-  else if (ability(way)?.travel) {
-    const landing = await ownTrip(way, spot, g, start);
-    if (landing && isPlayName(way)) spot = landing;
-  }
-  else await hopToSpot(spot, g, ownHop);
+  try {
+    if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
+    else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
+    else if (goal.y > me.y && (way === 'parachute' || (ability(way)?.down && ability(way).travel))) {
+      spot = await comeDown(way, spot, g, start, goal);
+      if (!spot) return;
+    }
+    else if (way === 'hop') await hopToSpot(spot, g, ownHop);
+    else if (WAYS[way]) await WAYS[way](spot, g, start);
+    else if (ability(way)?.travel) {
+      const landing = await ownTrip(way, spot, g, start);
+      if (landing && isPlayName(way)) spot = landing;
+    }
+    else { if (record) record.id = 'hop'; await hopToSpot(spot, g, ownHop); }
+  } finally { close(record, g); }
   if (!ok) { await fallDown(g); return; }
   // A spot below its surface (inside the search bar) takes a last small hop down.
   const pt = spotPoint(me, spot);

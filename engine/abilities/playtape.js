@@ -94,6 +94,7 @@ export async function play([g, ...friends]) {
 
 export default {
   label: 'Plays song',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

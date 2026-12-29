@@ -21,9 +21,10 @@ import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { findWay, getAway } from '../../engine/getaway.js';
-import { travelTo, arrive, fallDown, fallOn, generalWay, walkOn } from '../../engine/travel.js';
+import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
+import { fighters } from '../../engine/abilities/snowballfight.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 import { dressFor, manSquares, partSquares, pictureOf as manPicture, stamp } from '../../engine/weather/manlook.js';
 import { snowFight } from '../../engine/weather/fight.js';
@@ -43,7 +44,7 @@ import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
-import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
+import { can, canByDefault, possible, ownFight, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
@@ -57,11 +58,6 @@ import owlfall from '../../engine/abilities/owlfall.js';
 import ultracode from '../../engine/abilities/ultracode.js';
 import ultrathink from '../../engine/abilities/ultrathink.js';
 import playergiantfight from '../../engine/abilities/playergiantfight.js';
-import { RULES as bedRules } from '../../engine/abilities/playerbedfight.js';
-import { COVERS, MATERIALS } from '../../engine/abilities/playercover.js';
-import { drawDynamite, toolOf } from '../../engine/abilities/playerbaseparts.js';
-import { makeGround } from '../../engine/abilities/playerground.js';
-import { hold, inHand } from '../../engine/abilities/playersewing.js';
 import playerfight from '../../engine/abilities/playerfight.js';
 import { RISE } from '../../engine/abilities/playermace.js';
 import { DRAWN } from '../../engine/abilities/playerextras.js';
@@ -220,6 +216,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixel
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { fightOf } from '../../tools/lib/drawn-fights.mjs';
 import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
@@ -919,6 +916,34 @@ async function snowPlaySheet(designs) {
     for (let x = 14 * S; x < 80 * S; x += S) hooks.weather.take(me.anchor.ledge, x, 20);
     for (const ms of [140, 200, 300, 400, 500, 600]) { await o.play(ms, 16); show(); }
   });
+  return sheet;
+}
+// What a Show me for the snow looks like where none lies, at the bottom of the screen with snow switched off there: [label, who, what somebody chose]. The snow comes down at once, very fast, they do it, and the snow is gone again.
+const SHOWN = [['Mallow\nfloats', ['ghost']], ['Clawd', ['clawd']], ['The dog\'s\nown way', ['dog']], ['Tux\'s', ['tux']], ['A fight', ['ghost', 'clawd'], 'fight'], ['A snowman', ['ghost'], 'snowman']];
+async function snowShownSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 110, h: 60, floor: 54, effects: true, sparks: true }, times = [0, 0.3, 0.6, 0.9, 1.2, 1.7], cols = times.length + 6;
+  const sheet = makeSheet({ file: 'weather-snow-shown.png', group: 'Weather', title: 'Show me in the snow, where none lies', rows: SHOWN.length, cols, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: SHOWN.map(([label]) => label),
+    about: 'Asked to show what it does in the snow, somebody needs some. Where too little lies a lot of it comes down there at once, very fast, for as long as the play takes. The last two pictures are from just after it.' });
+  for (const [r, [, who, what = null]] of SHOWN.entries()) {
+    // Once to see how long it takes, and again for the pictures.
+    let whole = null;
+    for (const shown of [false, true]) await snowScene(designs, `snow-shown:${r}`, {}, who.map((id, i) => [id, 'floor', desk.w / 2 + (who.length > 1 ? 24 * (i ? 1 : -1) : what ? -20 : 0)]), async o => {
+      o.bottom(false);
+      await o.play(300, 16);
+      const all = who.map((id, i) => o.stands(id, !i)), from = o.now();
+      let over = false, fought = false;
+      const until = async done => { while (!done()) { if (o.now() - from > 3 * LONGEST) throw new Error(`snow-shown ${r}: never ends`); await o.play(16, 16); if (fighters()) fought = true; else if (fought) ends(); } };
+      const ends = () => { if (!over) { over = true; whole ??= (o.now() - from) / 1000; for (const me of all) startRun(me); } };      // (as the runtime does: what they do next)
+      o.plays(all[0], async g => { await playInSnow(g, undefined, { friend: all[1] ?? null, what, tells: () => {} }); if (!all[1]) ends(); });
+      if (!shown) { await until(() => over); return; }
+      for (const [c, s] of [...times, ...[0.35, 0.6, 0.8, 0.97].map(part => Math.max(times.at(-1), whole * part)), whole + 0.3, whole + 1.5].entries()) {
+        await until(() => o.now() - from >= s * 1000);
+        const cell = sheet.open(r, c);
+        inCell(sheet.ctx, cell, o.show);
+        drawText(sheet.ctx, `${s.toFixed(1)}s`, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
+      }
+    }, desk);
+  }
   return sheet;
 }
 // One thrown at the pointer, from the first look at it to the laugh, by every kind of body: [label, id, size, where the pointer rests, where it goes on to while the ball is in the air].
@@ -1937,74 +1962,6 @@ const EXTRA = { S: 3, longest: 60000,
   } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
-// Two player skins with their beds (abilities/playerbedfight.js): all of it, or from one thing that happens in it to another (what is told there, by
-// name; from 'ready': once they fight; whose: for whom that has to happen, 0 the left one, 1 the other), and a bit: { from, until, whose, after ms }. ready(D, sides, blow) puts it as it is to be then, blow(q) beats one of them.
-// rules: other ones for this one (without any, they have nothing with them but their swords and blocks), nth: another course of the same.
-const BEDFIGHT = { S: 2, w: 186, h: 76, frames: 30, wrap: 6, longest: 90000, start: ['floor', 72],
-  async run(g, w, [foe]) {
-    const { from, until, whose = null, after = 300, ready = () => {}, rules = {}, nth = 0 } = g.me.shows, usual = { ...bedRules };
-    Object.assign(bedRules, { ends: ['row', 'run', 'top', 'caught'], brings: [], rush: 0 }, rules);
-    for (let i = 0; i < nth; i++) Math.random();
-    try {
-      let failed = null, begun = false, done = false;
-      const fight = fights.duel(g, foe, { beds: true, area: pictureOf(w) }), D = fights.duelOn(), ids = [g, foe].map(({ me }) => me.design.id), told = what => D.beds.told?.find(q => q.what === what), last = () => until && D.beds.told?.find(q => q.what === until && (whose === null || q.who === ids[whose]));
-      const blow = q => { const S = D.support.standIn(D, q.foe.me, q.me); S.close = false; S.power = q.f.hp; S.hit = 1; S.done = true; if (q.f.hp > 0) q.f.hurt = null; };
-      fight.catch(e => { failed = e; }).finally(() => { done = true; });
-      while (!done && !(last() && seenFor(last(), after))) {
-        if (!begun && Number.isFinite(D.endAt)) { begun = true; if (from === 'ready') w.begins(); ready(D, D.beds.sides, blow); }
-        await tick(g);
-        D.apart(clock.now());                                            // (the runtime does that in every frame: what they stand on, and how they move)
-        if (from && told(from) && !told(from).shown) { told(from).shown = true; w.begins(); }
-      }
-      if (failed) throw failed;
-      if (!told('built')) throw new Error('No beds');
-    } finally { Object.assign(bedRules, usual); }
-  } };
-const seenFor = (it, ms) => clock.now() - (it.seen ??= clock.now()) >= ms;
-const bedRow = (a, b, what, shows = {}, at = 114, on = 'floor') => ({ design: testDesign(a), label: `${what}`, setup: me => { me.shows = shows; }, with: [{ design: testDesign(b), start: [on, at] }] });
-// The covers of blocks round their beds (abilities/playercover.js, playerground.js), without a duel: its owner on the left, the other one on the right. What happens
-// is script(it): it has g and gF (their runs), ground, cover, at (screen x of a column's middle) and what one does with it.
-const COVER = { S: 2, w: 96, h: 54, frames: 30, wrap: 10, longest: 60000, start: ['floor', 8],
-  async run(g, w, [gF]) {
-    const { kind = 'wool', room = 2, middle = 42, built = false, script } = g.me.shows, { me } = g, foe = gF.me, S = env.S, D = { fighters: [me, foe], f: new Map([me, foe].map(who => [who, { act: null }])) };
-    const ground = D.ground = makeGround(D, FLOOR), cover = ground.raises(me, { at: middle * S - FLOOR.geom().x1, dir: 1, kind, room });
-    const eye = { kind: 'eye', draw(now) { ground.keeps(now); } }, at = column => (middle + (column - 0.5) * 9) * S;
-    props.add(eye);
-    if (built) for (const b of cover.blocks) cover.put(b, clock.now() - 1000);
-    // Works on what is next, so many ms or until it is out.
-    async function digs(tool, ms = Infinity) {
-      const b = cover.next(1), held = inHand(gF, toolOf(foe, tool, MATERIALS[b.of].fine)), t0 = clock.now();
-      held.size = 1; setShape(foe, 'side', 'side', -1);
-      while (b.there && clock.now() - t0 < ms) { const t = 0.5 - 0.5 * Math.cos((clock.now() - t0) / 38); hold(foe, held, 2.5 - 1.3 * t, -0.3 + 1.6 * t); cover.works(foe, b, clock.now()); await tick(gF); }
-      props.delete(held); foe.pose.armR = 'side';
-    }
-    // Dynamite at a place of the cover, its cord burning for so long.
-    async function explodes(place, ms = 900) {
-      const t0 = clock.now(), stick = { kind: 'dynamite', drawFront(now) { const t = Math.min(1, (now - t0) / ms); drawDynamite(at(place.at), floorY() - place.up * 9 * S, S, { burnt: t, beat: Math.max(0, Math.sin((now - t0) / 60)) * t, lit: true, now }); } };
-      props.add(stick);
-      await wait(ms, g);
-      props.delete(stick);
-      cover.blast(place, clock.now());
-    }
-    await script({ g, gF, me, foe, S, ground, cover, at, digs, explodes });   // (it stays there for the last pictures)
-  } };
-const coverRow = (label, shows, foeAt = 86) => ({ design: testDesign(shows.skin ?? 'gardener'), label, setup: me => { me.shows = shows; }, with: [{ design: testDesign('knight'), start: ['floor', foeAt] }] });
-// All that becomes of a cover: built, worked on and left alone again, a way in, that filled again, dynamite at its foot, fire.
-async function coverLife({ g, gF, cover, foe, S, digs, explodes }) {
-  for (const beat of cover.beats) { for (const b of beat) cover.put(b, clock.now()); await wait(60, g); }
-  await wait(500, g);
-  await walkOn(foe.anchor.ledge, foe.x - 6 * S, gF);
-  await digs(MATERIALS[cover.next(1).of].tool, 0.7 * MATERIALS[cover.next(1).of].digs);
-  await wait(400, g);
-  for (let k = 0; k < 2; k++) await digs(MATERIALS[cover.next(1).of].tool);
-  await wait(400, g);
-  for (let k = 0; k < 2; k++) { cover.fill(cover.gap(1), clock.now()); await wait(300, g); }
-  await wait(300, g);
-  await explodes({ at: cover.room, up: 0, near: 2 });
-  await wait(1100, g);
-  cover.fire({ at: 0, up: 1, near: 2 }, clock.now());
-  await wait(4300, g);
-}
 // A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
 const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
 const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
@@ -2341,65 +2298,6 @@ const STRIPS = [
     rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
       { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
     run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
-  // Two player skins and their beds (abilities/playerbedfight.js).
-  { ...BEDFIGHT, id: 'player-beds', title: 'Player skins: my bed, your bed', w: 200, h: 100, frames: 60, start: ['dragged:top', 80], drags: { window: [2, 198, 20, 6], way: () => 0 },
-    about: 'Now and then two of them bring their beds along to a duel, each under a cover of blocks. As long as its bed stands, whoever is beaten comes back. So the other one goes for the bed.',
-    rows: () => [bedRow('gardener', 'keeper', 'All of it,\non a window', { nth: 4, rules: { brings: ['dynamite', 'fireball', 'jump'] } }, 120, 'dragged:top')] },
-  { ...BEDFIGHT, id: 'player-beds-built', title: 'Player skins: a bed and a cover',
-    about: 'A bow, and each runs to its end, puts its bed down and builds a cover round it, of one kind inside and another one outside, the last blocks from on top. A look at each other, and off they go.',
-    rows: () => [bedRow('gardener', 'knight', 'Wool,\nstone', { until: 'built', after: 700, rules: { kinds: ['wool', 'stone'] } }), bedRow('courier', 'reefling', 'Glass,\nplanks', { until: 'built', after: 700, rules: { kinds: ['glass', 'hotdog'] } })] },
-  { ...BEDFIGHT, id: 'player-beds-hard', title: 'Player skins: what is under the wool', frames: 48,
-    about: 'The wool is quickly cut away, and there it is: obsidian. That takes long, and its owner is back sooner. Until the one time it isn\'t.',
-    rows: () => [bedRow('courier', 'gardener', 'Obsidian\nunder wool', { nth: 6, from: 'ready', until: 'broken', whose: 1, after: 900, rules: { kinds: ['stone', 'obsidian'] }, ready: (D, [, q], blow) => blow(q) })] },
-  { ...BEDFIGHT, id: 'player-beds-back', title: 'Player skins: back out of its cover',
-    about: 'The blow that would have beaten it, but its bed stands. A small light goes home, and out of the top of its cover it comes, just in time or not.',
-    rows: () => [bedRow('gardener', 'keeper', 'It is home\nin a moment', { from: 'ready', until: 'back', after: 1500, rules: { kinds: ['stone', 'glass'] }, ready: (D, [, q], blow) => blow(q) })] },
-  { ...BEDFIGHT, id: 'player-beds-broken', title: 'Player skins: no bed any more',
-    about: 'The way is open, and the bed breaks. For a moment everything holds its breath. From now on whoever sleeps there doesn\'t come back.',
-    rows: () => [bedRow('courier', 'knight', 'Before\nits eyes', { nth: 8, from: 'ready', until: 'broken', whose: 1, after: 1500, rules: { kinds: ['stone', 'hotdog'] }, ready: (D, [, q], blow) => blow(q) }),
-      bedRow('keeper', 'soot', 'On its\nway back', { nth: 1, from: 'ready', until: 'beaten', after: 1500, rules: { kinds: ['stone', 'wool'] }, ready: (D, [, q], blow) => { for (const b of q.cover.route(q.dir)) b.there = false; D.ground.changed(); blow(q); } })] },
-  { ...BEDFIGHT, id: 'player-beds-end', title: 'Player skins: the last one standing', frames: 36,
-    about: 'Three cuts in a row, a jump down off a cover, or caught as it runs away: never the same as the last time. Whoever has won jumps on its bed, if that still stands, and then both of them say thanks, quickly up and down.',
-    rows: () => [['row', 'Three\nin a row', 1, 3, 'gardener', 'knight'], ['top', 'Down off\na cover', 4, 1, 'keeper', 'reefling'], ['run', 'It runs', 4, 1, 'soot', 'courier']].map(([how, what, nth, hits, a, b]) => bedRow(a, b, what, { nth, from: 'ready', rules: { kinds: ['wool', 'glass'], ends: [how] }, ready: (D, [, q]) => { q.cover.breaks(clock.now()); q.f.hp = hits; } })) },
-  { ...BEDFIGHT, id: 'player-beds-dynamite', title: 'Player skins: dynamite', frames: 36,
-    about: 'Put down at the other one\'s cover in passing. As the cord burns nobody waits there: whoever has put it down is off, and back in as it goes off, hides behind a block, or rides up on it. The other one sees it, and runs. Wool and planks are gone then, down to the bed; obsidian only loses the wool it hides under.',
-    rows: () => {
-      const goes = (D, [p, q], blow) => { p.has.dynamite = 1; blow(q); };
-      return [bedRow('gardener', 'keeper', 'At wool', { nth: 1, from: 'dynamite', until: 'blast', after: 1200, rules: { brings: ['dynamite'], kinds: ['stone', 'wool'] }, ready: goes }),
-        bedRow('courier', 'knight', 'Obsidian\nunder wool', { nth: 3, from: 'dynamite', until: 'blast', after: 1200, rules: { brings: ['dynamite'], kinds: ['stone', 'obsidian'] }, ready: goes }),
-        bedRow('reefling', 'gardener', 'Both of\nthem there', { nth: 7, from: 'dynamite', until: 'blast', after: 1200, rules: { brings: ['dynamite'], kinds: ['wool', 'hotdog'], late: 0 } }),
-        bedRow('soot', 'reefling', 'Up on it', { nth: 5, from: 'dynamite', until: 'rode the blast', after: 900, rules: { brings: ['blastjump'], kinds: ['glass', 'hotdog'] }, ready: goes })];
-    } },
-  { ...BEDFIGHT, id: 'player-beds-fire', title: 'Player skins: fire balls', frames: 24,
-    about: 'Thrown with one hand, straight on. Of a cover a block or two go, and others burn for a while. Whoever is hit flies back and runs about in flames until they are out. Or it hops over it, or sends it back with the sword.',
-    rows: () => {
-      const goes = (D, [p, q], blow) => { p.has.fireball = 1; blow(q); }, at = (kind, nth) => ({ nth, from: 'fire ball', until: 'ball at a cover', after: 1500, rules: { brings: ['fireball'], kinds: ['glass', kind], throws: 1 }, ready: goes });
-      // (Just that one ball, and nobody's sword.)
-      const alone = (D, [p, q]) => { p.has.fireball = 1; q.has.fireball = 0; p.next = q.next = clock.now() + 9000; };
-      return [bedRow('gardener', 'keeper', 'At wool', at('wool', 1)), bedRow('courier', 'soot', 'At planks', at('hotdog', 2)), bedRow('knight', 'reefling', 'At wool over\nstone', at('stone', 1)),
-        ...[['Hit, and\nin flames', 'burnt out', [0, 0, 0], 'keeper', 'courier', 0], ['Over it', 'over the ball', [1, 0, 0], 'gardener', 'knight', 1], ['And back', 'knocked back', [0, 1, 0], 'reefling', 'keeper', 12]].map(([what, until, answers, a, b, nth]) => bedRow(a, b, what, { nth, from: 'fire ball', until, after: 700, rules: { brings: ['fireball'], answers, throws: 0, early: 0 }, ready: alone }))];
-    } },
-  { ...BEDFIGHT, id: 'player-beds-leap', title: 'Player skins: up and over', frames: 36, h: 92,
-    about: 'A fire ball at its own feet, and up it goes, in one great leap over the middle and down on the other one\'s cover.',
-    rows: () => [bedRow('gardener', 'keeper', 'From its\nown feet', { nth: 7, from: 'ready', until: 'leapt', after: 900, rules: { brings: ['jump'], kinds: ['stone', 'wool'] }, ready: (D, [p, q], blow) => { p.has.fireball = 1; blow(q); } }),
-      bedRow('courier', 'knight', 'The other one\nlooks after it', { from: 'leaps', until: 'leapt', after: 1200, rules: { brings: ['jump'], kinds: ['hotdog', 'glass'] } })] },
-  { ...COVER, id: 'player-covers', title: 'Player skins: the covers round their beds',
-    about: 'Each kind there is: built from the back to the front in quick beats, worked on and let go of (whole again at once), two blocks taken out on the way in, and those filled with wool. Then dynamite at its foot, which wool and planks don\'t stand, but stone, glass and obsidian do, and fire, which takes a few blocks of wool or planks and lets others burn for a while.',
-    rows: () => [...COVERS.map(kind => coverRow({ wool: 'Wool', hotdog: 'Planks\nunder wool', stone: 'Stone\nunder wool', glass: 'Stone\nunder glass', obsidian: 'Obsidian\nunder wool' }[kind], { kind, script: coverLife })), coverRow('With little\nroom', { kind: 'hotdog', room: 1, script: coverLife }, 80)] },
-  { ...COVER, id: 'player-cover-ground', title: 'Player skins: a cover to stand on', w: 110, h: 66, frames: 20,
-    about: 'A cover is in everybody\'s way: a dash ends at its face, and a throw at the next step up. From block to block one gets up on it and stands there, and when the block under its feet goes, it falls onto the next.',
-    rows: () => [
-      coverRow('Stopped:\na dash,\na throw', { kind: 'hotdog', built: true, middle: 50, async script({ foe, gF, ground, S }) {
-        const x0 = foe.x, to = async (x, ms) => { foe.moving = true; const from = foe.x; try { await animate(ms, gF, t => { foe.x = from + (x - from) * t; }); await wait(300, gF); } finally { foe.moving = false; ground.puts(foe, foe.x); } };
-        await to(20 * S, 500); await to(x0, 300);
-        await ground.flies(gF, { vx: -130, vy: 120, turns: 1 }); await wait(400, gF);
-      } }, 102),
-      coverRow('Up on it and\ndown again', { kind: 'stone', built: true, middle: 50, async script({ foe, gF, ground, at, S }) { await ground.climbs(gF, at(1)); await wait(500, gF); await ground.climbs(gF, 12 * S + 82 * S); await wait(300, gF); } }, 102),
-      coverRow('Its block\ngoes', { kind: 'wool', built: true, middle: 50, async script({ foe, gF, ground, cover, at }) {
-        ground.puts(foe, at(1)); setShape(foe, 'side', 'side', -1); await wait(400, gF);
-        for (const up of [2, 1, 0]) { for (const b of cover.blocks) if (b.at === 1 && b.up === up && b.near >= 0) while (b.there && cover.works(gF.me, b, clock.now(), 4) !== null) await tick(gF); await wait(600, gF); if (!foe.anchor) ground.puts(foe, foe.x); }
-      } }, 102),
-      coverRow('Dynamite\nbeside it', { kind: 'hotdog', built: true, middle: 50, async script({ me, g, foe, gF, ground, at, explodes }) { ground.puts(foe, at(2)); await wait(300, gF); await explodes({ at: 3, up: 1, near: 0 }, 700); await wait(1200, gF); } }, 102)] },
   // The weapons of the player skins (abilities/playermace.js, playerarcher.js, playerrod.js, playertower.js), each hitting and missing.
   { ...WEAPON, id: 'player-mace', title: 'Player skins: the mace', w: 92, h: 100, start: ['floor', 24], cast: ['clawd', 'duck'],
     about: 'A pincushion as big as a head on a short stick, so heavy that it takes a wind to get it off the ground. High over the other one it turns over and comes down head first. The air it presses out throws it up again, and it comes down once more, and once more, less and less likely each time. Beside the other one it sticks fast in the ground, stands on its hands up there, topples over and sits in its own dust.',
@@ -4352,6 +4250,19 @@ const momentStrips = [
     g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
 ];
 
+// Attacks somebody drew for a companion's duels, on another companion: drawn back, a long arm out, and back again.
+const leans = (rows, by) => rows.map((row, r) => (r >= rows.length / 2 || !by ? row : by > 0 ? '.'.repeat(by) + row.slice(0, -by) : row.slice(-by) + '.'.repeat(-by)));
+const FIGHTS_MADE = [['bit', 'dino', 50, 'hits'], ['bit', 'dino', 50, 'and misses', { fate: 'out', way: 'back' }], ['clawd', 'bit', 10, 'hits'], ['fox', 'cerberus', 54, 'hits', null, { main: true }], ['bit', 'bee', 50, 'hits', null, { arm: 14 }]];
+const fightMadeStrip = {
+  ...ACT, id: 'fight-made', title: 'Attacks somebody drew', S: 3, w: 70, h: 40, frames: 16, wrap: 8, start: ['floor', 28], longest: 20000, cast: [...new Set(FIGHTS_MADE.flatMap(([id, foe]) => [id, foe]))],
+  about: 'One of the pictures hits. The companion goes over until that one touches the other, and the blow lands there. When the other gets out of the way, it goes past.',
+  rows: ds => FIGHTS_MADE.map(([id, foe, at, what, how, looks]) => {
+    const file = fightOf(ds[id], { times: [200, 260, 160], hit: 1, arm: 6, ...looks, art: (rows, i) => leans(rows, [-1, 1, 0][i]) }), { design } = effective(ds[id], { animations: [file] }, error => { throw error; });
+    return { design, label: `${design.name}\n${what}`, with: [{ design: ds[foe], start: ['floor', at] }], setup: me => { me.shows = how; } };
+  }),
+  run: (g, w, [foe]) => fights.attackOnce(g, foe, { move: ownFight(g.me.design)[0], after: 200, ...g.me.shows, area: pictureOf(w), ledges: () => [FLOOR] }),
+};
+
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -4544,8 +4455,8 @@ async function kobanProof() {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -4614,8 +4525,9 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowmanCompanySheet(designs));
   for (const id of Object.keys(OWN_WAYS)) await add(() => ownWaySheet(designs, id));
   await add(() => snowballFightsSheet(designs));
+  await add(() => snowShownSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

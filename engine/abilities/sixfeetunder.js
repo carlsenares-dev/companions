@@ -106,6 +106,7 @@ export async function climbOut(g, mound) {
 
 export default {
   label: 'Underground',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     if (!spotPoint(me, spot)) return;

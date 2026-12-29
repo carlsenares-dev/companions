@@ -117,7 +117,7 @@ export default `
 /* From right to left what moves or points along a line does it the other way. (Two rules: an older browser that doesn't know the second leaves it out alone.) */
 [dir="rtl"] & { --dir: -1; --to: to left; }
 &:dir(rtl) { --dir: -1; --to: to left; }
-& :is(.back, .way, .fold, .grouprow) > .ic:not(.down) { scale: var(--dir, 1) 1; }
+& :is(.back, .way, .fold, .grouprow, .who) > .ic:not(.down) { scale: var(--dir, 1) 1; }
 
 /* what the menu has to say: above a page, under its picture; in a narrow window above the side bar, too */
 & .notices, & .notes { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); }

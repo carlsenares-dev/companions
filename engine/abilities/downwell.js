@@ -19,6 +19,7 @@ export const drifts = t => (t < 0.18 ? lerp(-0.35, 0.44, 1 - (1 - t / 0.18) ** 2
 
 export default {
   label: 'Down, down, down',
+  size: 'medium',
   async travel(spot, g0, start) {
     const g = hurried(g0), me = g.me, p = me.pose, out = [], put = o => { out.push(o); return o; };
     if (!spotPoint(me, spot)) return;

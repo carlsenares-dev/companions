@@ -23,6 +23,7 @@ import { cast, fits, spotPoint } from '../engine/companion.js';
 const SETTLE = 350;           // ms without scrolling before companions that lost their spot come back
 const RETRY = 1000;           // ms between tries while there's no free spot
 const FADE = 120;             // ms of the fade in
+const FAINT = 0.01;           // how much of it shows as that begins: nothing one would see, but it is there (at 0 it is out of sight, and a scene asked for now is refused)
 
 export function createStill({ on, ride = false }) {
   let runtime = null;         // set by attach(); newcomers are placed while the runtime is being made
@@ -53,16 +54,18 @@ export function createStill({ on, ride = false }) {
     if (runtime) keepHidden(me);
   }
   const keepHidden = me => runtime.commands.run(me, async g => { me.anchor = null; me.alpha = 0; for (;;) await tick(g); }, { snap: false });
-  // At a spot at once, fading in (its run settles it there; the runtime decides what follows).
+  // At a spot at once, fading in (its run settles it there; the runtime decides what follows). Out of a jump the runtime
+  // would let it fall there first (inLeap in runtime/index.js).
   function put(me, spot, fade = true) {
     away.delete(me);
     arrive(me, spot);
+    me.inLeap = null;
     if (!runtime) return;
-    if (fade) me.alpha = 0;
+    if (fade) me.alpha = FAINT;
     runtime.commands.run(me, async g => {
       if (!fade) return;
-      me.alpha = 0;
-      await animate(FADE, g, t => { me.alpha = t; });
+      me.alpha = FAINT;
+      await animate(FADE, g, t => { me.alpha = Math.max(FAINT, t); });
     });
   }
   // Each of `list` at the free spot nearest to where it is (or was); the others count as standing
@@ -116,7 +119,9 @@ export function createStill({ on, ride = false }) {
     enter() {
       for (const me of cast) me.babies.length = 0;
       const riding = me => ride && (me.riding || [me.anchor, me.dest].some(a => a && baseOf(a).geom()?.riding));
-      placeAll(cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me) && !fine(me)));
+      const stop = cast.filter(me => !away.has(me) && !runtime.inspect.keepsGoing(me) && !riding(me)), stay = stop.filter(fine);
+      for (const me of stay) if (me.jump || me.inLeap) put(me, me.anchor, false);      // (in a jump on its spot: down on it at once)
+      placeAll(stop.filter(me => !stay.includes(me)));
       if (ride) for (const me of cast) if (away.has(me)) keepHidden(me);
     },
     // Still ends: whoever is waiting appears at a spot (on the floor if there is none; Moving lets it

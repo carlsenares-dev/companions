@@ -1,7 +1,7 @@
 // She hangs up her picture, and climbs out of it to see how it looks from over there. Nice sky. Nice bridge. But something is
 // missing. She comes closer, and hangs it straight. No, that isn't it. Then she knows, and gets back in. There.
 
-import { wait, animate, lerp, isCurrent } from '../core.js';
+import { may, wait, animate, lerp, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -16,6 +16,7 @@ const BESIDE = 15;               // how far from it she looks at it (her pixels)
 
 export default {
   label: 'Something\'s gone',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, { s } = me;
     standHere(me);
@@ -25,7 +26,7 @@ export default {
       p.eyes = 'center'; p.variant = null;
       wall = await hangUp(g);
       await wait(700, g);
-      if (!room || baseOf(me.anchor) !== room.ledge) {         // (nowhere to look at it from: she's a painting for a while)
+      if (!room || baseOf(me.anchor) !== room.ledge || !may(g, 'medium')) {         // (nowhere to look at it from: she's a painting for a while)
         for (const eyes of ['left', 'right', 'center']) { p.eyes = eyes; await wait(700, g); }
         await comeDown(g, wall); wall = null;
         return;

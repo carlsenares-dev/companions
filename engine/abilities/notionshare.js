@@ -53,6 +53,7 @@ export async function sharedPage(gN, gF) {
 
 export default {
   label: 'Shares page',
+  size: [null, 'medium'],
   partners: FRIENDS,
   async idle(g) {
     const me = g.me;

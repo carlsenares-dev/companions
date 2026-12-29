@@ -77,6 +77,7 @@ export async function portrait([g, gF]) {
 
 export default {
   label: 'Wax portrait',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

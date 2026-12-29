@@ -18,6 +18,7 @@ const SWAG = 8, SWAGS = 3;       // how wide each swag is (its pixels), and how 
 
 export default {
   label: 'Hangs lights',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

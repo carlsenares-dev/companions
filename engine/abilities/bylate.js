@@ -36,6 +36,7 @@ const drops = (o, ms, turn) => t => { o.up = 7 * (1 - Math.min(1, t * ms) ** 2);
 
 export default {
   label: 'Checks the time',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, { s } = me, out = [], put = o => { out.push(o); return o; };
     standHere(me);

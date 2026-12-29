@@ -58,6 +58,7 @@ const tipOf = (me, baton) => { const h = handPoint(me, baton.arm); return { x: h
 
 export default {
   label: 'Leads choir',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, look = me.design.body.variants?.pulse ? 'pulse' : null;
     standHere(me);

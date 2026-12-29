@@ -124,6 +124,7 @@ async function checkSack(g) {
 
 export default {
   label: 'Gives presents',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     const friends = cast.filter(o => free(me, o));

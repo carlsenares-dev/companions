@@ -11,6 +11,7 @@ import { drawIcon } from './badge.js';
 const NARROW = 33, WIDE = 37;
 export default {
   label: 'Fixes errors',
+  size: 'medium',
   async idle(g) {
     const me=g.me,p=me.pose;
     standHere(me); setShape(me,'normal','front');

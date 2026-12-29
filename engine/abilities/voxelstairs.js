@@ -45,6 +45,7 @@ function stairProp(me) {
 
 export default {
   label: 'Cube stairs',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

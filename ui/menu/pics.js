@@ -10,7 +10,7 @@ import { drawCompanion, makeCompanion, morph, setShape, snapShape } from '../../
 import { ownLook } from '../../engine/look-over.js';
 import { shows } from '../../engine/lost.js';
 import { outfitHere } from '../../engine/outfits.js';
-import { lookFor } from '../../engine/skins.js';
+import { lookFor, recipe } from '../../engine/skins.js';
 import { hangStill } from '../draw-portrait.js';
 import { canopy, sprites } from '../portrait.js';
 import { h } from './tree.js';
@@ -44,7 +44,7 @@ shows(() => { losses++; });                  // (what was drawn is gone, and the
 //   most           how many points a pixel gets at most. scale: just so many. even: so many, as all the others beside it
 export function pic(me, { w, h: high, outfit = outfitHere(me), look = ownLook(me), chute = null, most = 6, scale = 0, even = 0, top = false, above = 0, over = 0, hat = 0, under = null, side = 0, cls = '', key } = {}) {
   const how = { what: [me.design, look, outfit, chute], body: [me.design, lookFor(me.design, 'original')], w: w + 2 * side, h: high, above: above + over, hat, under, most, scale, even, top };
-  const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
+  const mark = [numberOf(me.design), look.id, outfit.head, outfit.body, chute?.color, recipe(chute?.color)?.hex, chute?.pattern, w, high, most, scale, even, top, under, dots(), losses].join('|');
   return h('canvas', { key, class: cls ? `pic ${cls}` : 'pic', mark, 'aria-hidden': 'true', style: { width: `${w + 2 * side}px`, height: `${high + above + over + hat + (under ?? 0)}px`, margin: `${-over - hat}px ${-side}px ${-(under ?? 0)}px` }, paint: canvas => { stop(canvas); wants.set(canvas, how); watch(canvas); }, forget });
 }
 

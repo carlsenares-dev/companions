@@ -29,18 +29,18 @@ import { possible } from '../../engine/catalog.js';
 import { NEEDS } from '../../engine/design-check.js';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { isMadeId } from '../../engine/made-name.js';
-import { SOME } from '../../engine/made-source.js';
-import { SWITCHED, isSwitched } from '../../engine/play-moments.js';
+import { isSwitched } from '../../engine/play-moments.js';
 import { GENERAL } from '../film-moves.js';
 import { pickMove } from '../source.js';
 import { nameOnStage } from '../stage-name.js';
+import { FOR_COMPANION } from './moment-order.js';
 
 export const MOODS = ['calm', 'funny', 'magic'], MOST = 12;   // (MOST: as many as picksOf in engine/made-source.js keeps)
-const MOMENTS = ['walk', 'hop', 'fly', 'travel', 'sleep', 'attack', 'win', 'lose', 'idle', 'dance', 'pointer'], SEVERAL = new Set([...SOME, ...SWITCHED]), GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
+const GROUND = new Set(['walk', 'hop']), AIR = new Set(['fly']);
 export const UP = MADE_DEFAULTS.floats.travel[0];              // the way one that floats has by itself
-const resultOfFight = as => as === 'win' || as === 'lose';
-export const placesOf = (kind, design) => MOMENTS.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as)
-  && (!resultOfFight(as) || !design || possible(design, 'fight.duel')));
+const inFight = as => ['fight', 'win', 'lose'].includes(as);
+export const placesOf = (kind, design) => FOR_COMPANION.filter(as => !(kind === 'floats' ? GROUND : AIR).has(as)
+  && (!inFight(as) || !design || possible(design, 'fight.duel')));
 
 // What a drawing lacks for a move: { needs, part } with the words above, null when nothing.
 function lack(id, { kind }, design, table) {
@@ -67,9 +67,9 @@ function movesNow({ kind, picks }, design) {
 export function momentsOf(source, design, table = MADE_MOVES) {
   const moves = movesNow(source, design), floats = source.kind === 'floats';
   return placesOf(source.kind, design).map(as => {
-    const several = SEVERAL.has(as), lacks = id => lack(id, source, design, table);
+    const several = isSwitched(as), lacks = id => lack(id, source, design, table);
     const all = [source.picks[as] ?? []].flat(), own = all.filter(isMadeId), picks = all.filter(id => !isMadeId(id));
-    const isPlayed = !several && own.length > 0 && !!design?.plays?.some(play => own.includes(play.id)), on = isPlayed || resultOfFight(as) ? [] : [moves[as] ?? (several ? [] : null)].flat().filter(id => !isMadeId(id));
+    const isPlayed = !several && own.length > 0 && !!design?.plays?.some(play => own.includes(play.id)), on = isPlayed || inFight(as) ? [] : [moves[as] ?? (several ? [] : null)].flat().filter(id => !isMadeId(id));
     if (as === 'travel' && !floats && !on.length) on.push(GENERAL);
     const waits = picks.filter(id => !on.includes(id) && lacks(id)).map(id => ({ id, needs: lacks(id).needs }));
     // One that floats keeps the way it has by itself for as long as none of the others goes up.
@@ -94,7 +94,7 @@ export function keyOf(as, id) {
   if (isSwitched(as) && isMadeId(id)) return nameOnStage(id);
   if (as === 'walk') return 'near';
   if (as === 'fly') return 'far';
-  if (as === 'hop' || resultOfFight(as)) return as;
+  if (as === 'hop' || inFight(as)) return as;
   if (as === 'sleep') return id === 'bed' ? 'bed' : 'nap';
   if (as === 'attack') return 'pests:bug';
   if (as === 'pointer') return 'pointer';

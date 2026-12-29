@@ -49,10 +49,10 @@ const MIN_HEIGHT: f64 = 520.0;
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
-/// The page's background, also shown while it loads (no white flash): the ground of the menu's first
-/// color (ui/menu/css/look.js), light or dark like the system.
-const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xea, 0xf3, 0xfb, 0xff);
-const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x1a, 0x26, 0x32, 0xff);
+/// The page's background, also shown while it loads (no white flash): the ground of the menu
+/// (ui/menu/css/look.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xf1, 0xf1, 0xf3, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x26, 0x26, 0x28, 0xff);
 
 /// Sent to the settings page over the channel it passed to `settings_attach`.
 #[derive(Clone, Serialize)]
@@ -160,7 +160,7 @@ pub struct PanelConfig {
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
     /// companions of the first start.
     click_opens_by_default: &'static [&'static str],
-    /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
+    /// "Also in full screen" until it is switched (`desktop.overFullScreen`), or none where
     /// this system has no such switch.
     over_full_screen_default: Option<bool>,
     /// Whether "Extra sharp" changes anything on one of the monitors (`Overlays::fine_screen`): only then
@@ -171,6 +171,8 @@ pub struct PanelConfig {
     places: bool,
     /// Of which engines the pages are read until somebody chooses (`Engine::pages_on`).
     pages_on: Vec<Engine>,
+    /// The apps that have no places inside (`places::NO_INSIDE`): the page offers only their windows.
+    no_inside: &'static [&'static str],
     /// The taskbar is the Dock (macOS): its row is the Dock's icons, not a search box.
     dock: bool,
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
@@ -1047,6 +1049,7 @@ pub async fn settings_attach(
             fine_screen: overlays.fine_screen(),
             places: cfg!(any(windows, target_os = "macos")),
             pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
+            no_inside: crate::places::NO_INSIDE,
             dock: cfg!(target_os = "macos"),
             #[cfg(target_os = "macos")]
             accessibility: Some(crate::system::trusted()),
@@ -1210,21 +1213,21 @@ pub async fn open_settings(
 const SHOW_ME_WAIT: std::time::Duration = std::time::Duration::from_secs(6 * 60);
 
 /// Show me (the menu's button): the companion `id` does `key` now (`runtime/showme.js`), with the
-/// partner `with` if it needs one, on the overlay that has it, or visiting the primary monitor
-/// (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
+/// partner `with` if it needs one, and just `what` of what that key can be (in the snow: `runtime/showme.js`),
+/// on the overlay that has it, or visiting the primary monitor (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
 /// The settings window's own runtime never runs, so it plays on an overlay.
 #[tauri::command]
-pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<Shown, String> {
+pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>, what: Option<String>) -> Result<Shown, String> {
     check(&window)?;
     for who in std::iter::once(&id).chain(with.as_ref()) {
         if !crate::is_companion(window.app_handle(), who) {
             return Err(format!("{who} is not a companion"));
         }
     }
-    if key.is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
+    if std::iter::once(&key).chain(what.as_ref()).any(|name| name.is_empty() || name.len() > 64 || name.chars().any(char::is_control)) {
         return Err("not a Show me".into());
     }
-    let answer = overlays.show_me(&id, &key, with.as_deref())?;
+    let answer = overlays.show_me(&id, &key, with.as_deref(), what.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or_default())
         .await
         .map_err(|e| e.to_string())

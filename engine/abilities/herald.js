@@ -183,6 +183,7 @@ export async function trial([g, gF]) {
 
 export default {
   label: 'Holds court',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

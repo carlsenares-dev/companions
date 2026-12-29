@@ -20,6 +20,7 @@ const ROUND = 4;                 // how far the ball is from the middle of the r
 
 export default {
   label: 'Paper throw',
+  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, stood = placeOn(start, x0, y0);
     let end = spotPoint(me, spot);

@@ -25,6 +25,7 @@ function note(me, fire, x, y, dir) {
 
 export default {
   label: 'Fire song',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     const dir = me.view === 'side' ? me.face : Math.random() < 0.5 ? 1 : -1;

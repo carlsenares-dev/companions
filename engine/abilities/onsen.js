@@ -119,6 +119,8 @@ export const springSign = (me, x, y) => fx.emit({ kind: 'sprite', art: SIGN, x, 
 
 export default {
   label: 'Hot bath',
+  snowSize: 'medium',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);                                            // up off an edge it sat on: it stands in the spring

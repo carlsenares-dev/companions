@@ -32,8 +32,8 @@ const FULL = Object.keys(MADE_MOVES).filter(one => MADE_MOVES[one].as.includes('
 
 // ---------- the rows ----------
 test('without any there is a row for each moment they can draw one for, and all of them are empty', () => {
-  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
-  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(bit), { rows: { walk: [], hop: [], travel: [], sleep: [], fight: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
+  assert.deepEqual(own(jellyfish), { rows: { fly: [], travel: [], sleep: [], fight: [], attack: [], win: [], lose: [], idle: [], dance: [], pointer: [] }, gone: [], isFull: false });
   assert.deepEqual(ownMoves(bit, null), own(bit), 'also before it has been built');
 });
 
@@ -59,6 +59,25 @@ test('Use it and its tile both explain a thirteenth trip', () => {
   const work = createWork({ source: result.source });
   work.animateOwn(id);
   assert.equal(work.state().message.key, 'twelve');
+});
+
+test('a thirteenth fight is saved off and joins the end once a place is free', () => {
+  const move = animated(bit, 'fight', 1), ids = Array.from({ length: 13 }, (_, i) => playId(i + 1));
+  let source = bit;
+  for (const id of ids) {
+    const draft = createPlayDraft({ source, name: 'Bo', id, tell() {} });
+    const kept = draft.used({ ...move, play: { ...move.play, id } });
+    assert.equal(kept.says, id === ids.at(-1) ? 'twelve' : null);
+    source = kept.source;
+  }
+  assert.deepEqual(source.picks.fight, ids.slice(0, 12));
+  assert.equal(ownPicked(source, ids[12]).full, true);
+  const off = ownPicked(source, ids[1]), again = ownPicked(off.source, ids[12]);
+  assert.equal(again.key, 'stage.' + ids[12]);
+  const back = cleanSource(JSON.parse(JSON.stringify(again.source)));
+  assert.deepEqual(back.picks.fight, ids.filter(id => id !== ids[1]));
+  assert.deepEqual(row(back, 'fight').filter(([, on]) => on).map(([id]) => id), back.picks.fight);
+  assert.equal(back.plays.length, 13);
 });
 
 test('sixteen are the most', () => {
