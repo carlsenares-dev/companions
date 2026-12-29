@@ -18,6 +18,7 @@ import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { restingX } from './anybody.js';
+import { knockFlying } from './knockback.js';
 
 export const DIRT = ['#B07C46', '#8A5A32', '#6A4122'];   // light, middle, dark
 const SPEED = 55;                // how fast the mound races along, its pixels per second
@@ -179,6 +180,17 @@ export default {
       // The mound races over to it and stops right under it (a wide one's side, near the end of the
       // surface).
       await tunnel(g, base, restingX(me, base, mite.x), mound);
+      if (mite.foe) {
+        // The first jolt launches the other one. No more blows from underground as it flies.
+        await wait(38, g);
+        mite.hit = 1;
+        const dir = Math.sign(mite.foe.x - me.x) || 1;
+        const flight = !mite.missed && knockFlying(g, mite, dir, { high: 26, far: 20, ms: 900, turns: 1 });
+        await popOut(g, mound, { look: flight ? 'up' : 'center' });
+        await flight;
+        p.eyes = 'center';
+        return;
+      }
       // A rumble under its feet...
       await animate(380, g, t => { mound.x = me.x + (Math.floor(t * 24) % 2 ? 0.5 : -0.5) * me.s; mite.hit = Math.floor(t * 10) % 2; });
       mite.hit = 0;

@@ -2,10 +2,12 @@
 //   node tools/fights/reach.mjs --skins 200                two companions made from player skins
 //   node tools/fights/reach.mjs --clawd 200                Clawd against six others: a duck, a slow heavy one, one that flies, a small one, two very wide ones
 //   node tools/fights/reach.mjs --near 200                 pairs by chance of all who fight up close
+//   node tools/fights/reach.mjs --attack bident,pinch      48 duels each, other special moves switched off (--attack all for the list)
 //   node tools/fights/reach.mjs --skins 200 --part 2 --of 4
 //   node tools/fights/reach.mjs --tell a.log b.log         what several of these found, together (--far 11: each blow from further away than that)
 // Every duel is printed as a line of its own ("@reach {...}"), what they come to at the end.
 import { readFileSync } from 'node:fs';
+import { targets, selected } from './targets.mjs';
 
 const args = process.argv.slice(2), option = (name, or) => Number(args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : or);
 const AGAINST = ['duck', 'capybara', 'bee', 'voxel', 'ferris', 'loose-shadow'];
@@ -15,6 +17,23 @@ const pct = (a, b) => (b ? `${(100 * a / b).toFixed(1)} %` : '-'), at = (list, p
 const byMost = (list, f) => Object.entries(list.reduce((n, x) => (n[f(x)] = (n[f(x)] || 0) + 1, n), {})).sort((a, b) => b[1] - a[1]);
 
 function tell(every) {
+  const named = every.filter(r => Object.hasOwn(targets, r.kind));
+  if (named.length) console.log('attack duels blows later missed >11 >20 (later only) | all missed >11 >20 | connected/attempts seconds left right wins by opponent');
+  for (const name of new Set(named.map(r => r.kind))) {
+    const [id, move = 'own'] = targets[name], rows = named.filter(r => r.kind === name);
+    const attacks = rows.flatMap(r => r.attacks.filter(a => a.by === id && a.id === move && !a.plain));
+    // killMite after a blow is the end of that blow. Count a throw if it's the first blow, too.
+    const blows = attacks.flatMap(a => a.blows.map((b, i) => ({ ...b, i })).filter(b => !b.i || b.kind === 'blow'));
+    const later = blows.filter(b => b.i), counts = bs => [bs.filter(b => !b.contact).length, ...[11, 20].map(n => bs.filter(b => b.gap > n).length)];
+    const opponent = r => r.a === id ? r.b : r.a;
+    const wins = [...new Set(rows.map(opponent))].map(foe => {
+      const vs = rows.filter(r => opponent(r) === foe);
+      return `${foe}=${vs.filter(r => [r.a, r.b][r.winner] === id).length}/${vs.length}`;
+    });
+    console.log('@attack', name, rows.length, blows.length, later.length, ...counts(later), '|', ...counts(blows), '|',
+      `${attacks.filter(a => a.lands).length}/${attacks.length}`, (rows.reduce((s, r) => s + r.ms, 0) / rows.length / 1000).toFixed(2),
+      ...[0, 1].map(i => rows.filter(r => r.winner === i).length), ...wins);
+  }
   for (const kind of new Set(every.map(r => r.kind))) {
     const all = every.filter(r => r.kind === kind), attacks = all.flatMap(r => r.attacks), close = attacks.filter(a => a.close), s = all.map(r => r.ms / 1000);
     // (Whoever is held by the attack goes where that puts it, and what lies there beaten is no longer struck at.)
@@ -41,38 +60,27 @@ function tell(every) {
 
 if (args[0] === '--tell') tell(args.slice(1).filter(f => f.endsWith('.log')).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.includes('@reach {')).map(l => JSON.parse(l.slice(l.indexOf('@reach ') + 7)))));
 else {
-  const { live, designs, ids } = await import('../lib/live.mjs');         // (first: it brings what stands for a page)
-  const [{ watcher }, { loadAbilities }, { TEST_SKINS }, { testDesign }, { rangeOf }, { randomFrom, seedOf }] = await Promise.all(['./blow-watch.mjs', '../../engine/abilities.js', '../skin/test-skins.mjs', '../skin/test-design.mjs', '../../engine/fights.js', '../../preview/gallery/random.js'].map(f => import(f)));
+  const { designs, ids } = await import('../lib/live.mjs');         // (first: it brings what stands for a page)
+  const [{ observedDuel }, { loadAbilities }, { TEST_SKINS }, { testDesign }, { rangeOf }, { randomFrom, seedOf }] = await Promise.all(['./observed-duel.mjs', '../../engine/abilities.js', '../skin/test-skins.mjs', '../skin/test-design.mjs', '../../engine/fights.js', '../../preview/gallery/random.js'].map(f => import(f)));
   const skins = Object.keys(TEST_SKINS).map(testDesign), jobs = [], all = [], began = Date.now(), most = option('minutes', 9) * 60000;
   for (const design of skins) designs[design.id] = design;
   await loadAbilities(designs);
+  if (args.includes('--attack')) for (const name of selected(args[args.indexOf('--attack') + 1])) {
+    const [id] = targets[name], opponents = [...AGAINST.slice(0, 4), 'loose-shadow', 'skin-gardener'];
+    for (let k = 0; k < option('duels', 48); k++) {
+      const pair = [id, opponents[(k >> 1) % opponents.length]];
+      jobs.push([name, ...(k % 2 ? pair.reverse() : pair), k]);
+    }
+  }
   for (let k = 0; k < option('skins', 0); k++) { const i = (k >> 1) % skins.length, pair = [skins[i].id, skins[(i + 1 + Math.floor((k >> 1) / skins.length) % (skins.length - 1)) % skins.length].id]; jobs.push(['skins', ...(k % 2 ? pair.reverse() : pair), k]); }
   for (let k = 0; k < option('clawd', 0); k++) { const pair = ['clawd', AGAINST[(k >> 1) % AGAINST.length]]; jobs.push(['clawd', ...(k % 2 ? pair.reverse() : pair), k]); }
   const rnd = randomFrom(seedOf('near')), near = ids.filter(id => rangeOf({ design: designs[id] }) === 'near');
   for (let k = 0; k < option('near', 0); k++) { const a = near[k % near.length]; let b; do b = near[Math.floor(rnd() * near.length)]; while (b === a); jobs.push(['near', ...(k % 2 ? [a, b] : [b, a]), k]); }
-  const S = 6, desk = { width: 1920, height: 1080, size: S, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1620, y: 560 }] };
   for (const [kind, a, b, k] of jobs.filter((_, i) => i % option('of', 1) === option('part', 1) - 1)) {
-    if (Date.now() - began > most) { console.log(`Out of time after ${all.length}`); break; }
-    const world = await live([a, b], { ...desk, seed: `${a}:${b}:${k}`, options: { gatherings: 'never' } });
-    try {
-      const on = k % 4 < 2 ? 'floor' : 'window';
-      world.place(a, on, 760); world.place(b, on, 1130);
-      await world.play(300);
-      const pair = [world.me(a), world.me(b)], t0 = world.now, watch = watcher();
-      world.runtime.commands.startDuel(...pair);
-      let end = null;
-      for (;;) {
-        await world.frame();
-        watch.frame();
-        const age = world.now - t0;
-        if (watch.result() && !end) end = age;
-        if ((age > 1500 && pair.every(me => me.idle)) || age > 90000) break;
-      }
-      const result = watch.result(), r = { kind, a, b, k, on, ms: Math.round((end ?? 90000) - watch.begun()), end: Object.keys(result ?? { never: 1 })[0], winner: result?.winner ? pair.indexOf(result.winner) : null, errors: world.errors.length, attacks: watch.attacks() };
-      if (r.errors) r.error = String(world.errors[0]?.stack).split('\n').slice(0, 4).join(' | ');
-      all.push(r);
-      console.log(`@reach ${JSON.stringify(r)}`);
-    } finally { await world.close(); }
+    if (Date.now() - began > most) { console.log(`Out of time after ${all.length}`); process.exitCode = 1; break; }
+    const r = await observedDuel(kind, a, b, k);
+    all.push(r);
+    console.log(`@reach ${JSON.stringify(r)}`);
   }
   tell(all);
   console.log(`${Math.round((Date.now() - began) / 1000)} s`);

@@ -36,7 +36,9 @@ export default `
 & .pick { flex: 1; min-width: 0; min-height: var(--row-high); display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-2); text-align: start; line-height: 1.15; }
 /* (what reaches over its row lies on the one above, which is the one to be clicked there) */
 & .pick > .pic { pointer-events: none; }
-& .row.off .pick { opacity: var(--off-pale); }
+/* (one that isn’t on the screen: only its picture is pale, its name has to be read) */
+& .row.off .pick { color: var(--ink-3); }
+& .row.off .pick > .pic { opacity: var(--off-pale); }
 /* (many of them: lower rows, so that about sixteen can be seen) */
 & .many .pick { min-height: var(--row-low); }
 & .many .sw::before { inset: -4px -6px; }
@@ -49,9 +51,6 @@ export default `
 & .row.lit > .pick:focus-visible { outline-offset: calc(-1 * (var(--focus-wide) + var(--focus-gap))); }
 & .row.lit .sw.on { --fill: var(--set-ink); --line: var(--set-ink); }
 & .row.lit .sw.on span { background: var(--set); }
-/* (one that isn’t on the screen: only its picture is pale, or its name couldn’t be read there) */
-& .row.lit.off .pick { opacity: 1; }
-& .row.lit.off .pick > .pic { opacity: var(--off-pale); }
 
 /* a page */
 & .page { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sheet); }
