@@ -17,7 +17,7 @@
 //     "plays": [PLAY], or missing: the animations somebody drew for it, in the order they came in,
 //     "follows": { letter: letter or limb }, or missing: for the pictures of all plays together,
 //     "picks": { "walk", "hop", "sleep", "attack", "pointer": name or id, "fly", "win", "lose": id,
-//                "travel", "idle": [names and ids], "no": [names], "dance", "fight": [ids] } }
+//                "travel", "idle": [names and ids], "no": [names], "dance": [ids] } }
 //            only what a person chose
 //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
 //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
@@ -209,7 +209,7 @@ function addedOf(part, json, art, colors) {
 }
 
 // The places in "moves" that have one move, and those that have several. And those that can have an animation of its own, one
-// (PICKED) or several (SWITCHED). "fly", "win", "lose", "dance" and "fight" have only animations in "picks", so they're not in ONE or SOME.
+// (PICKED) or several (SWITCHED). "fly", "win", "lose" and "dance" have only animations in "picks", so they're not in ONE or SOME.
 export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = MOMENTS;
 const WITH_ONE = [...new Set([...ONE, ...PICKED])], WITH_SOME = [...new Set([...SOME, ...SWITCHED])];
 // Whether that place can have a move of this name.
