@@ -34,14 +34,15 @@ let made = null;
 export const figure = size => pic(made ??= makeCompanion(FIGURE, 1), { key: 'figure', outfit: BARE, ...size });
 
 // Of ours, the one that is asked for, or whoever is here. looks: some of its skins, one beside the other.
-function ours(does, id, looks, size, cls = '') {
+function ours(does, id, looks, size, cls = '', head = 'none') {
   const { all } = does.runtime.inspect, me = all[id] ?? Object.values(all)[0];
-  return me ? h('span', { class: `troop ${cls}`.trim(), key: 'troop' }, looks.map((look, i) => pic(me, { key: String(i), outfit: BARE, look: lookFor(me.design, look), ...size }))) : icon('make');
+  return me ? h('span', { class: `troop ${cls}`.trim(), key: 'troop' }, looks.map((look, i) => pic(me, { key: String(i), outfit: { ...BARE, head }, look: lookFor(me.design, look), ...size }))) : icon('make');
 }
 export const SIGNS = {
   companion: does => ours(does, 'bit', ['original'], { ...BIG, w: 96, h: 86, even: 6 }),
   skin: does => ours(does, 'bit', ['original', 'magenta', 'green'], BIG),
   animation: does => ours(does, 'bit', ['original', 'original', 'original'], BIG, 'hops'),
+  hat: does => ours(does, 'cat', ['original'], { ...BIG, w: 96, h: 86, even: 0 }, '', 'party'),
   scratch: () => letters('scratch', BLANK, SMALL),
   player: () => figure({ w: SMALL.w, h: SMALL.h, most: 4 }),
   picture: () => letters('picture', PHOTO, SMALL),

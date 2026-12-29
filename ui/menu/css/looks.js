@@ -59,6 +59,10 @@ export default `
 & .drafts { min-height: var(--line-high); }
 & .draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); min-height: var(--line-high); }
 & .draft + .draft { border-top: 1px solid var(--rule); }
+/* (under the hats' lines there are more hats to choose from. So the place of the first line is always as high as any of them needs: in a smaller window
+   its buttons can take a second row) */
+& .hat > .drafts > :first-child { min-height: var(--line-high); align-content: center; }
+@container menu (width < 900px) { & .hat > .drafts > :first-child { min-height: calc(var(--line-high) + var(--control-high)); } }
 & .draft-pic { flex: none; display: grid; place-items: end center; width: 48px; }
 & .draft-name { min-width: 0; overflow-wrap: anywhere; }
 & .draft-name b { font-weight: var(--bold); }

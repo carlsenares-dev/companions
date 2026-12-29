@@ -49,6 +49,24 @@ const one = (design, settings = {}) => ({ id: design.id, design, settings });
 const close = (design, settings) => ({ scene: 'close', cast: [one(design, settings)] });
 const line = (...cast) => ({ scene: 'line', cast: cast.map(design => one(design)), size: 5 });
 
+test('the hats somebody made go out before whoever has them on, only when they are others, and again to another frame', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t), hat = { id: 'my-1', for: 'everyone', name: 'One', colors: { a: '#112233' }, rows: ['a'] }, on = { outfit: { head: 'my-1' } };
+  const wants = (settings, hats) => ({ ...close(BIT, settings), hats });
+  await begin(wants({}, []));
+  assert.deepEqual([types(), 'hats' in got('show')[0] && got('show')[0].hats], [['design', 'show'], undefined]);
+  scene.show(wants(on, [hat])); await settle();
+  const news = () => types().filter(type => ['hats', 'wear'].includes(type));
+  assert.deepEqual([news(), got('hats')[0].hats], [['hats', 'wear'], [hat]]);
+  scene.show(wants(on, [hat])); await settle();
+  scene.show(wants(on, [{ ...hat, rows: ['aa'] }])); await settle();
+  assert.deepEqual(news(), ['hats', 'wear', 'hats'], 'one that was changed goes out alone');
+  scene.show(wants({}, [])); await settle();
+  assert.deepEqual([news().slice(3), got('hats').at(-1).hats, got('wear').at(-1).settings], [['hats', 'wear'], [], {}]);
+  scene.show(wants(on, [hat])); await settle();
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'hats', 'show']);
+});
+
 test('nothing is loaded before something is to be seen; then the designs go out before the scene', async t => {
   const { scene, frames, states, types, got, say, shown, settle } = open(t);
   scene.dress({ stage: '#112233' });

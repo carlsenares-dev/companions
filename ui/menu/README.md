@@ -191,15 +191,17 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 - `around.ownMoves` (`ui/menu/own-moves.js`): animations of one's own, with `drawing.animations`. `about(me)` is plain data: what there is to say
   about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
   over them, and the way to a new one; `null` for a companion that can have none.
+- `around.ownHats` (`ui/hats-menu.js`): hats of one's own, one list for everybody, with `drawing.hats`. `about(me)` is plain data: those this
+  companion can wear, the lines under them, and the way to a new one; `null` for one that wears no hats. `hatOf(id)`: one of them, for the picture.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
 
 **All of it in one list** ("Yours"): `around.mine.theirs(maker)` gives `{ rows, lines }`, and `ownSkins.theirs()` and `ownMoves.theirs()` a list of
-those, one for each companion. A row is the same for all three kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
-done with one isn't in its `does`. `begins(id)` of those two is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
+those, one for each companion, `ownHats.theirs()` one for all hats. A row is the same for all four kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
+done with one isn't in its `does`. `begins(id)` of those three is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
 no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
 `around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
 
-What both skins and animations need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
+What skins, animations and hats need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
 back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.
 Known limit: what is typed there is gone when in that very moment another window gives the same thing another name, or it becomes one from a newer
 version, which can't be renamed here.
@@ -216,7 +218,7 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 | | App | Website's sheet | Try it | Preview |
 |---|---|---|---|---|
 | `make`, `editor` | yes | no | `make`; `editor` with `drawing` | yes |
-| `copy`, `skins`, `animations` | yes | no | no | yes |
+| `copy`, `skins`, `animations`, `hats` | yes | no | no | yes |
 | `apps` | yes | no | no | no |
 | `hide`, `opens`, `computer` | yes | no | no | made up |
 | `picture` | yes | no | yes | unless opened with `?timer` |

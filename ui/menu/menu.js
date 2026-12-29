@@ -103,6 +103,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     show: (id, looks) => showOne(id, { tab: 'looks', ...(looks && { looks }) }),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
+    seesHats: () => !editor && !isCovered() && openLooks(place.id)?.key === 'hat',
     seesCard: id => !editor && !isCovered() && openLooks(id)?.key === 'made',
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
@@ -458,7 +459,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
-    picture.put(spot, spot && cast.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) } : null);
+    const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
+    const hats = [...new Set(those.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
+    picture.put(spot, those.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: those, hats } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.
