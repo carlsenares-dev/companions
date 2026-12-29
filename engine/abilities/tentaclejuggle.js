@@ -25,7 +25,6 @@ const tipOf = (me, dir, dip = 0) => ({ x: me.x + dir * (me.shape.bw / 2 + 4) * m
 
 export default {
   label: 'Juggles',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

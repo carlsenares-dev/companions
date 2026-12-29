@@ -11,9 +11,10 @@
 //   an odd width (5):   0-4  1-3  2        the middle column is its own mirror, and is colored once
 import { foundAgain } from '../guess.js';
 import { changeColor, LARGEST, paint, partIn, PARTS, resize, shift, SMALLEST, viewOf } from '../source.js';
+import { coloredLines, sizeWith } from '../edges.js';
+export { EDGES } from '../edges.js';
 
 export const TIPS = [1, 2, 3];                                 // how many squares wide a pencil is
-export const EDGES = ['left', 'top', 'right', 'bottom'];
 
 const sizeOf = art => [art[0].length, art.length];
 export const again = (before, next, view) => (next === before ? before : foundAgain(withoutEmptied(next, view, before), view, before));
@@ -117,17 +118,11 @@ export const squaresIn = ([c0, r0, c1, r1]) => { const out = []; for (let r = r0
 export const shifted = (source, view, [dx, dy]) => again(source, shift(source, view, dx, dy), view);
 // edges: { left, top, right, bottom }: squares more there, or fewer (less than 0).
 export const resized = (source, view, edges) => again(source, resize(source, view, edges), view);
-export function fitsEdges(source, view, { left = 0, top = 0, right = 0, bottom = 0 }) {
-  const [width, height] = sizeOf(viewOf(source, view).art);
-  return [width + left + right, height + top + bottom].every(n => n >= SMALLEST && n <= LARGEST);
+export function fitsEdges(source, view, edges) {
+  return sizeWith(sizeOf(viewOf(source, view).art), edges).every(n => n >= SMALLEST && n <= LARGEST);
 }
 // How many rows or columns with something on them go when an edge loses n of them.
-export function linesLost(source, view, edge, n) {
-  const { art } = viewOf(source, view), [width, height] = sizeOf(art), colored = ch => ch !== '.';
-  const row = r => [...art[r]].some(colored), column = c => art.some(line => colored(line[c]));
-  const lines = { left: i => column(i), right: i => column(width - 1 - i), top: i => row(i), bottom: i => row(height - 1 - i) }[edge];
-  return Array.from({ length: n }, (_, i) => lines(i)).filter(Boolean).length;
-}
+export const linesLost = (source, view, edge, n) => coloredLines(viewOf(source, view).art, edge, n);
 
 // ---------- colors ----------
 // All squares of one color get another, in both views.

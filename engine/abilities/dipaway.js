@@ -26,7 +26,6 @@ async function tailUp(g, loch) {
 
 export default {
   label: 'Dives away',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

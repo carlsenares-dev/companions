@@ -36,7 +36,6 @@ function footholds(me) {
 
 export default {
   label: 'Always sideways',
-  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

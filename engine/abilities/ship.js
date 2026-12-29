@@ -12,7 +12,7 @@
 // drawing in palette letters O (its top row) and o, and its look "shipped" is the drawing without
 // it. The container keeps those colors, so it follows the skin.
 
-import { may, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
@@ -186,14 +186,12 @@ const canShip = me => !!me.design.body.cargo && !!me.design.body.variants?.shipp
 
 export default {
   label: 'Sends container',
-  size: 'big',
   range: 'far',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (!me.anchor || !canShip(me)) return;
     // The nearest friend standing around, if any.
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
-      .find(o => may(g, 'big', [o]));
+    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
     const here = friend && recipient(friend);
     p.eyes = 'up';
     await wait(300, g);

@@ -67,7 +67,6 @@ function armProp(me, spot) {
 
 export default {
   label: 'Stuck record',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

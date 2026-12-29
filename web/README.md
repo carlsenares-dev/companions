@@ -4,7 +4,7 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page starts with the script (122.4 kB gzip limit)
+build step on your side, no account, no cookies. A page starts with the script (122 kB gzip limit)
 and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
@@ -661,9 +661,6 @@ Known limits:
   Four hidden elements, scripts or line breaks count as one. In a long list of rows they can
   start near the screen, assuming the rows go from top to bottom. When the walk skips rows
   or runs out of room, they stay off the bottom edge and avoid flying through unverified space.
-- Of an edge with something over the middle of it only the longer free piece is used: whoever is on the other one takes
-  another place. One who walks along an edge while a menu opens over it finishes that walk, also over the menu. Snow under
-  something that opens over an edge is gone when that closes, and comes again as it snows.
 - A control smaller than 16 pixels, or one a companion covers by less than that, can take a few seconds to be
   noticed, and a thinner strip may never be: until they walk on, clicks there go to the companion. Give
   controls near their places at least 16 pixels.
@@ -867,12 +864,10 @@ The build stops if a part imports a private name or needs an export missing from
 The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
 menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
 
-The action records, mode table and size and draw rules share the `modes-<hash>.js` file.
-The main script uses `records-later.js` to admit ordinary actions, pass wake requests through
-and keep cleanup safe.
+With action records in the shared runtime, the script weighs 121,443 bytes gzip. The 122 kB limit leaves 557 bytes free.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 122.4 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 122 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise

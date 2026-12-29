@@ -155,11 +155,9 @@ test('the window closes while a discarded skin comes back, or can’t: the words
   };
   const closes = async () => { assert.equal(await app.closeSettings(), false); await settings.until(`hands.words().length`, 'why'); return (await does(`return hands.words()`)).join(' '); };
   await discard();
-  // (It comes back only once the window has said why it stays: that takes longer on a busy computer.)
-  let comesBack; app.gates.draft_restore = new Promise(done => { comesBack = done; });
+  app.gates.draft_restore = sleep(1500);
   await does(`hands.click('skin:undo:${key}')`);
   let words = await closes();
-  comesBack();
   assert.ok(words.includes(`Sunset: ${STRINGS['closing.notYet']}`) && notMine(words), words);
   await until(() => kept.drafts.size === 1, 'it to come back');
   await until(() => !app.stayed, 'the app hears that all is saved');

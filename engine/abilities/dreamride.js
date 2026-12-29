@@ -16,7 +16,6 @@ const STARS = ['#FFF3A6', '#F6CF52', '#F6CF52', '#8FC4FF', '#F79BBE'];
 
 export default {
   label: 'Dream ride',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

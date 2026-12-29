@@ -143,7 +143,6 @@ export async function shave([g, gF]) {
 
 export default {
   label: 'No reflection',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

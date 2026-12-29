@@ -49,7 +49,6 @@ function flowerProp(me, root, s) {
 
 export default {
   label: 'Flower catch',
-  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

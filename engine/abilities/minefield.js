@@ -208,7 +208,6 @@ async function alone(g) {
 
 export default {
   label: 'Hide-and-seek',
-  size: ['small', 'big'],
   async idle(g) {
     const me = g.me;
     standHere(me);

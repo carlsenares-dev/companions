@@ -119,7 +119,6 @@ async function bloom(g) {
 
 export default {
   label: 'Horn magic',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

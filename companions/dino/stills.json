@@ -1,11 +1,11 @@
 {
   "near": {"at":0,"of":"d1471b1e"},
   "nap": {"at":1,"of":"6c0b7565"},
-  "endlessrun": {"at":2,"of":"9f1d7fa8"},
-  "bigjump": {"at":3,"of":"46498720"},
-  "dinogame": {"at":4,"of":"e52c09cc"},
-  "tinyarms": {"at":5,"of":"5f162ab9"},
-  "nightfall": {"at":6,"of":"e7a5753a"},
+  "endlessrun": {"at":2,"of":"06da162e"},
+  "bigjump": {"at":3,"of":"138c395c"},
+  "dinogame": {"at":4,"of":"ec58abb2"},
+  "tinyarms": {"at":5,"of":"6f6772e3"},
+  "nightfall": {"at":6,"of":"b0f549cc"},
   "pointer": {"at":7,"of":"805416b5"},
   "pests:bug": {"at":8,"of":"055ce1a6"},
   "fight.duel": {"at":9,"of":"9464a82a"},
@@ -17,5 +17,5 @@
   "party.host": {"at":15,"of":"9464a82a"},
   "party.join": {"at":16,"of":"9464a82a"},
   "fight.evil": {"at":17,"of":"936e1f80"},
-  "weather": {"at":18,"of":"5e17fefd"}
+  "weather": {"at":18,"of":"88bb283e"}
 }

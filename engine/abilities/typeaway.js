@@ -21,7 +21,6 @@ async function hop(g, high, ms) {
 
 export default {
   label: 'Too many hops',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

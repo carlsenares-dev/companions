@@ -250,7 +250,7 @@ export async function walkOver(g, ledge, x) {
   const me = g.me, q = ledge.geom();
   if (!q) return false;
   const dx = x - q.x1;
-  if (Math.abs(x - me.x) > 1 && await travelTo({ ledge, dx, rest: 'stand' }, g, 'walk') === 'refused') return false;
+  if (Math.abs(x - me.x) > 1) await travelTo({ ledge, dx, rest: 'stand' }, g, 'walk');
   return me.anchor?.ledge === ledge && Math.abs((me.anchor.dx ?? 0) - dx) <= 2;
 }
 

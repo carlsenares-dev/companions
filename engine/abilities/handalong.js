@@ -252,7 +252,6 @@ async function backAgain(g, carrot, heads, dir, folk) {
 
 export default {
   label: 'Passes carrot',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

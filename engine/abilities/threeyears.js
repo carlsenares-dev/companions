@@ -85,7 +85,6 @@ function card(me, at) {
 
 export default {
   label: 'In disguise',
-  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

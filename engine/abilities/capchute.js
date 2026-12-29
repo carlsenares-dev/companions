@@ -23,7 +23,6 @@ const backEnd = me => ({ x: me.x, y: me.y - 3 * me.s });
 
 export default {
   label: 'Cap parachute',
-  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s = me.s;

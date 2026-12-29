@@ -231,7 +231,7 @@ export default function helpers({
     const watching = D.watchRuns?.get(me);
     return !D.fighters.includes(me) && (watching ? isCurrent(watching) && !D.watchHits?.has(watching) : me.idle) &&
       !me.moving && !me.evil && !me.held && !me.sleeping && !me.atHome && !me.dancing && !me.riding && me.alpha >= .5 &&
-      me.anchor?.rest !== 'hang' && can(me, 'fight.duel') && (!D.canHelp || D.canHelp(me));
+      me.anchor?.rest !== 'hang' && can(me, 'fight.duel') && D.canHelp?.(me) !== false;
   }
 
   function askForHelp(D, target) {
@@ -241,20 +241,17 @@ export default function helpers({
     if (!rescue && (!f?.wins || f.checked)) return false;
     const god = rescue ? foeOf(D, target) : f.god, other = foeOf(D, god);
     const roll = rescue ? { help: true, small: true } : helpRoll(f.roll, f.wins);
-    if (!roll.help) { f.checked = true; return false; }
-    let refused = false;
+    if (!rescue) f.checked = true;
+    if (!roll.help) return false;
     const friends = rescue ? ['ares'] : friendsOf(other.design.id);
     const options = [];
     for (const me of cast) {
       const watching = D.watchRuns?.get(me), friend = friends.includes(me.design.id);
-      const decision = available(D, me);
-      if (decision === null) refused = true;
-      if (!decision || (rescue ? !friend : me.design.fight?.god || (!friend && (f.wins < 3 || !watching)))) continue;
+      if (!available(D, me) || (rescue ? !friend : me.design.fight?.god || (!friend && (f.wins < 3 || !watching)))) continue;
       const route = wayIn(D, me, god);
-      if (route) options.push({ me, decision, friend, distance: apart(me, other), room: route.room });
+      if (route) options.push({ me, friend, distance: apart(me, other), room: route.room });
     }
     const h = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
-    if (!rescue && (h || !refused)) f.checked = true;
     if (!h) return false;
     const { me } = h;
     if (rescue) {
@@ -308,7 +305,7 @@ export default function helpers({
         h.closed = true;
         await h.work;
       }
-    }, h.decision);
+    });
     h.booked = { me, n: me.gen, began: me.gen };
   }
 
@@ -746,11 +743,11 @@ export default function helpers({
   function godTogether(D) {
     const { god, wins, roll } = D.favor, loser = foeOf(D, god);
     if (!D.runHelper || D.alone || D.gods || !helpRoll(roll, wins).together) return null;
-    const choices = cast.filter(me => me.design.fight?.god).map(me => ({ me, decision: available(D, me) }))
-      .filter(o => o.decision).sort((a, b) => apart(a.me, god) - apart(b.me, god));
-    for (const { me, decision } of choices) {
+    const choices = cast.filter(me => me.design.fight?.god && available(D, me))
+      .sort((a, b) => apart(a, god) - apart(b, god));
+    for (const me of choices) {
       if ([me, god].some(o => o.design.id === 'aphrodite') && [me, god].some(o => o.design.id === 'ares')) continue;
-      const move = togetherOf(god, me), h = { me, decision, move, room: Infinity };
+      const move = togetherOf(god, me), h = { me, move, room: Infinity };
       if (!move || !approach(D, h, god, loser)) continue;
       return bringGodFriend(D, h, god, loser);
     }
@@ -810,5 +807,5 @@ export default function helpers({
   }
 
   return { awe, askForHelp, savesAphrodite, lastExchange, togetherOnce, takeAim, follows, comesToRest, recover,
-    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf, standIn };
+    joint: (D, ms) => withHelper(D, g => sideBlow(D, g, ms)), step, face, mark, bang, litUp, roomToward, rangeOf };
 }

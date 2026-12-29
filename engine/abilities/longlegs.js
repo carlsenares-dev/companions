@@ -18,7 +18,6 @@ const SWING = 0.5;               // how far the engine's side-on walk swings a l
 
 export default {
   label: 'Long legs',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, end0 = spotPoint(me, spot);
     if (!end0) return;

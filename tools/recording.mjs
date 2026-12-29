@@ -12,7 +12,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const runner = fileURLToPath(new URL('./recording/runner.mjs', import.meta.url));
 const help = `node tools/recording.mjs [--scene <name>] [--out <file>]
 node tools/recording.mjs --compare <file>
-node tools/recording.mjs --before <commit> [--scene <name>] [--web-records]
+node tools/recording.mjs --before <commit> [--scene <name>]
 node tools/recording.mjs --list
 
 Record ten pretend minutes per scene, at 30 frames per second. Repeat --scene
@@ -21,12 +21,11 @@ Without --out the recording goes to standard output and timings to standard erro
 --compare plays the scenes and duration named in that recording against this tree.
 --before extracts app sources from a local Git commit and runs the same scenes
 against both trees. A difference exits with status 1.
---web-records gives the current tree the website's lightweight action records.
 
 Scenes
 ${Object.keys(scenes).join('\n')}`;
 
-export function capture({ tree = root, names, seconds, file, override = null, quiet = false, webRecords = false }) {
+export function capture({ tree = root, names, seconds, file, override = null, quiet = false }) {
   const fd = file ? openSync(file, 'w') : 1;
   const started = process.hrtime.bigint();
   try {
@@ -35,7 +34,7 @@ export function capture({ tree = root, names, seconds, file, override = null, qu
       const start = process.hrtime.bigint();
       const result = spawnSync(process.execPath, [runner, realpathSync(tree), scene, String(seconds), '1',
         ...(override ? [override.path, override.file] : [])], {
-        env: { ...process.env, TZ: 'UTC', LANG: 'C', LC_ALL: 'C', RECORD_WEB_RECORDS: webRecords ? '1' : '' },
+        env: { ...process.env, TZ: 'UTC', LANG: 'C', LC_ALL: 'C' },
         stdio: ['ignore', fd, quiet ? 'pipe' : 'inherit'],
       });
       if (result.error) throw result.error;
@@ -73,7 +72,6 @@ async function main() {
   const { values } = parseArgs({ options: {
     scene: { type: 'string', multiple: true }, seconds: { type: 'string' }, out: { type: 'string' },
     compare: { type: 'string' }, before: { type: 'string' }, list: { type: 'boolean' }, help: { type: 'boolean' },
-    'web-records': { type: 'boolean' },
   } });
   if (values.help || values.list) return console.log(help);
   if (values.before && values.compare) throw new Error('Choose either --before or --compare');
@@ -86,8 +84,7 @@ async function main() {
     const before = statSync(values.compare), now = statSync(values.out, { throwIfNoEntry: false });
     if (before.dev === now?.dev && before.ino === now.ino) throw new Error('Use a different output file for the new recording');
   }
-  const webRecords = values['web-records'];
-  if (!values.before && !values.compare) return capture({ names, seconds, file: values.out, webRecords });
+  if (!values.before && !values.compare) return capture({ names, seconds, file: values.out });
 
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'companions-recording-')));
   try {
@@ -98,7 +95,7 @@ async function main() {
       capture({ tree: tmp, names, seconds, file: before });
     }
     process.stderr.write('Current tree\n');
-    capture({ names, seconds, file: now, webRecords });
+    capture({ names, seconds, file: now });
     const first = compare(before, now);
     console.log(first ?? 'the same');
     if (first) process.exitCode = 1;

@@ -38,7 +38,8 @@ export default {
   sleep: {
     async fallAsleep(g) {
       const me = g.me, spot = roostNear(me);
-      if (!spot || await flyUp(g, spot) === 'refused') await shift(g, null);
+      if (spot) await flyUp(g, spot);
+      else await shift(g, null);
       me.pose.variant = 'wrap';
       pulse(me, 'squash');
       await wait(300, g);

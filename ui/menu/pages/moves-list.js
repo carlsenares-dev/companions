@@ -36,7 +36,7 @@ export function movesOf(runtime, me, theirs = []) {
   const always = (name, key, label) => ({ id: name, key, label, on: true });
   function habit(action) {
     const isOff = events[eventOf(action.id)] === false;
-    return { id: action.id, key: action.id === 'pests' ? 'pests:bug' : action.id, label: actionName(action), on: can(chosen, action.id), isSwitch: true, ...(isOff && { locked: t('moves.offForAll'), words: t('moves.offForAll') }) };
+    return { id: action.id, key: action.id === 'pests' ? 'pests:bug' : action.id, label: actionName(action), on: can(chosen, action.id), isSwitch: true, ...(action.general && { general: true }), ...(isOff && { locked: t('moves.offForAll'), words: t('moves.offForAll') }) };
   }
   const own = group => actions.filter(action => action.own && action.group === group).map(habit);
   const these = (...ids) => ids.map(one => actions.find(action => action.id === one)).filter(Boolean).map(habit);
@@ -46,7 +46,7 @@ export function movesOf(runtime, me, theirs = []) {
   const several = attackMoves(design), left = attacksOn(chosen).map(one => one.id);
   const attacks = several.length ? several.map(one => ({ id: one.id, key: one.id, label: attackMoveName(one), on: left.includes(one.id), isSwitch: true, locked: left.length === 1 && left[0] === one.id ? t('moves.keepOne') : null }))
     : [always('attack', 'pests:bug', attackName(design))];
-  const [ultra] = readyUltras(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [], beds = always('beds', 'fight.beds', t('moves.beds'));       // (of the player skins)
+  const [ultra] = readyUltras(design), last = ultra ? [{ ...always('ultra', 'fight.ultra', actionName({ id: ultra, label: ability(ultra)?.label ?? ultra, own: true })), words: t('moves.losing'), special: true }] : [];
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [
@@ -56,7 +56,7 @@ export function movesOf(runtime, me, theirs = []) {
     { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
     // (The dances everybody has are danced at parties, and none has a switch of its own.)
     { key: 'dances', title: t('editor.when.dance'), rows: these('party.join', 'party.host') },
-    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), beds, ...last] },
+    { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), ...last] },
     { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'fight.evil', 'weather', 'bed')] },
     // (What this host has no Show me for isn't there at all: snow, without the weather.)
   ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));

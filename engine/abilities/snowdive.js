@@ -97,7 +97,6 @@ export function settleDown(me) { Object.assign(me, { sink: 0, rot: 0, jump: 0, r
 
 export default {
   label: 'Snow dive',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

@@ -33,7 +33,6 @@ const PHOTO = art(['WWWWWWWWWW', 'WaaaaaaaaW', 'WaTTaaaaaW', 'WaMMMMMMaW', 'WaMK
 
 export default {
   label: 'Digs deep',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.dugAt ?? -Infinity) < AGAIN) return;

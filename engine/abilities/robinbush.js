@@ -138,7 +138,6 @@ async function play(g, { shown }) {
 
 export default {
   label: 'Is a bush',
-  size: 'medium',
   idle: creeps,
-  pointer: { size: 'medium', again: [50, 140], play },
+  pointer: { again: [50, 140], play },
 };

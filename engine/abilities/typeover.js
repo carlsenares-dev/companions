@@ -25,7 +25,6 @@ function specks(me, x, y, n) {
 
 export default {
   label: 'Gets typed',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, base = me.shapes.normal, W = base.bw, H = base.bh;
     let end = spotPoint(me, spot);

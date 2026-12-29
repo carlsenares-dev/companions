@@ -15,7 +15,6 @@ const purr = (me, x, y) => fx.emit({ kind: 'sprite', art: PURR, x, y, vx: rand(-
 
 export default {
   label: 'Purrs',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

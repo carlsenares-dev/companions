@@ -22,7 +22,6 @@ const SHORT = 16;         // a drop shorter than this (her pixels) is only a gli
 
 export default {
   label: 'Moonbeam',
-  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

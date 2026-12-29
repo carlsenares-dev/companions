@@ -12,7 +12,6 @@ import { fist } from './weapons.js';
 
 export default {
   label: 'Tests bow',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? -1 : 1;
     try {

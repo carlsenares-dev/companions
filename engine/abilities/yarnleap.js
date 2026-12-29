@@ -51,7 +51,6 @@ export async function leapTo(g, target, { over = 14, ms = null, toScale = g.me.s
 
 export default {
   label: 'Wool jump',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

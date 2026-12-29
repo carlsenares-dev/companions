@@ -11,7 +11,6 @@ import { kaboom, smoulder } from './kaboom.js';
 
 export default {
   label: 'Explodes',
-  size: 'big',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot), bang = null;

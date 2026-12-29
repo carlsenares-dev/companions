@@ -16,9 +16,8 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-// With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
-const FIGHTS_MOST = 33600, SNOW_MOST = 159000;
-const SCRIPT_MOST = 122400;
+// With action ids and checks before snow notices spend their clocks, snow weighs 157,549 bytes gzip.
+const FIGHTS_MOST = 33500, SNOW_MOST = 158000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -84,9 +83,6 @@ test('the script knows every companion by name and group, in the order of the li
   assert.match(text, /"engine\/pointer.js":\{[^}]*pointerWas:/, 'the snow throws back to where the pointer was');
   assert.doesNotMatch(text, /\b(discoverWalls|windowOf|pointerInput|castlePixels|jetpackTo|answer|buildToKeep|drawOutfit|startRun|followRest|skinEffects|armsInView):/);    // no host-only entries in the shared table
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
-  const bytes = gzipSync(script, { level: 9 }).length;
-  t.diagnostic(`Script gzip ${bytes} bytes, change from 122593 before trips ${bytes - 122593} bytes`);
-  assert.ok(bytes <= SCRIPT_MOST, `${bytes} bytes gzip, ${SCRIPT_MOST} at the most`);
   assert.doesNotMatch(script, /document\.(currentScript|scripts)\b/, 'where its files are is never read off the document: a picture of that name would say it (web/dom.js)');
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
@@ -121,22 +117,10 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
-  // The script and the mode part use the same screen and cast.
-  for (const file of ['engine/modes.js', 'web/records-later.js', 'web/modes-later.js'])
-    assert.ok(sources.some(name => name.endsWith(file)), file);
-  const modeCode = names => names.filter(name => /\/engine\/(mode-rules|mode-trips|records)\.js$/.test(name));
-  assert.deepEqual(modeCode(sources), []);
-  for (const file of [...there].filter(file => file.endsWith('.js.map'))) {
-    const part = JSON.parse(await readFile(path.join(folder, 'companions', file), 'utf8'));
-    assert.deepEqual(modeCode(part.sources).map(name => path.basename(name)).sort(),
-      file === FILES.modes + '.map' ? ['mode-rules.js', 'mode-trips.js', 'records.js'] : [], file);
-  }
-  assert.match(text, /"engine\/modes.js":\{[^}]*screenMode:/);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   // What the player skins fight with is one file, loaded with their first duel.
   assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
-  assert.equal([...there].filter(file => /^made-playerbedfight-.*\.js$/.test(file)).length, 1);
-  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|bedfight|bedroom|bedfeet|bedsword|bedmoves|bedraid|bedend|bedkit|beddynamite|bedfire|beddrink|bedshots|bededge|baseparts|cover|ground|places|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
+  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
   // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
   const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
   assert.equal(scenes.length, 1);

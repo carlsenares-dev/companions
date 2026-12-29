@@ -12,9 +12,7 @@ import { can } from '../engine/catalog.js';
 import { arrive, baseOf } from '../engine/travel.js';
 import { discoverWalls } from '../engine/world.js';
 import { practise, snowballFight, fightDue, fight } from '../engine/abilities/snowballfight.js';
-import { had, showsAt, thingsInSnow } from '../engine/weather/moves.js';
-import { setMode } from '../engine/modes.js';
-import { during } from '../engine/records.js';
+import { showsAt, thingsInSnow } from '../engine/weather/moves.js';
 import { snowFight } from '../engine/weather/fight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { hours, crowd, broken } from './soak/snow.mjs';
@@ -29,25 +27,6 @@ afterEach(() => { delete hooks.weather; pace.gatherings = 'normal'; });
 
 // ---------- a ball in the air ----------
 const stageOf = (seed, more = {}) => makeStage({ seed, w: 260, windows: [{ id: 'win', x1: 20, x2: 240, rise: 40 }], ...more });
-test('a refused snow slide or ladder leaves time for a ball and spends no clock without one', async () => {
-  for (const id of ['tux', 'frog']) for (const mode of ['relaxed', 'lively']) for (const visible of [true, false]) {
-    const stage = stageOf(id), me = stage.add(designs[id], 'win', 130);
-    const way = ability(me.design.moves.weather[0]), snow = way.snow;
-    let played = false, ball = false;
-    try {
-      setMode(mode, [me]);
-      deep({ drawnAt: () => visible ? 3 : 0 });
-      way.snow = async () => { played = true; }; // success with no return value
-      Math.random = () => .1;                    // choose its own way
-      const [[, , play]] = thingsInSnow(me, 1, false);
-      stage.run(me, g => during(g, { id: 'snowball', turn: true }, play));
-      await stage.play(6000, () => { ball ||= balls(me).length > 0; return !me.busy; });
-      assert.deepEqual(stage.errors, []);
-      assert.deepEqual([played, ball, had(me)], [mode === 'lively', mode === 'relaxed' && visible, mode === 'lively' || visible],
-        id + ' ' + mode + ' visible=' + visible);
-    } finally { way.snow = snow; setMode(null); stage.done(); }
-  }
-});
 // How many of its pixels a point is above (or, less than 0, under) the top of what is drawn of it there; far off beside it.
 function overTop(me, { x, y }) {
   const col = (x - Math.round(me.x)) / me.s, near = me.rig.px.filter(([c]) => Math.abs(c + 0.5 - col) <= 1).map(([, r]) => r);

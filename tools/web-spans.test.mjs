@@ -30,14 +30,15 @@ function plain(cuts, clip, floor, item, x1, x2, y, s, legs, skip, ownLines = [])
   let [a, b] = best;
   if (a < clip.l) return null;
   b = Math.min(b, clip.r);
-  // (Of what the moving ones leave, the longest piece that doesn't begin past the middle.)
-  const ends = [a, ...moving.map(c => c.r)].filter(x => x >= a && x <= (a + b) / 2 && !moving.some(c => c.l <= x && c.r > x)), left = ends.sort((p, q) => p - q)
-    .map(x => [x, Math.min(b, ...moving.filter(c => c.l > x).map(c => c.l))]).reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p), [0, 0]);
-  [a, b] = left;
+  for (const c of moving) {
+    if (c.r <= a || c.l >= b) continue;
+    if (c.l <= a) return null;
+    b = c.l;
+  }
   if (b - a < 18 * s) return null;
   let room = Math.min(y - clip.t, y - frame, ROOM_CAP * s);
   for (const q of above) if (q.r > a && q.l < b) room = Math.min(room, y - q.b);
-  return { a, b, room: Math.floor(room), ...(a > x1 && { from: x1 }) };
+  return { a, b, room: Math.floor(room) };
 }
 
 test('the same places on 400 pages as with every obstruction tried at each place', () => {
@@ -81,22 +82,4 @@ test('counts of obstruction comparisons on grids of small and large pictures', (
     assert.equal(before, n * n);
     assert.equal(after, width === 48 ? 0 : wider, `${n} pictures of width ${width}: ${before} to ${after}`);
   }
-});
-
-// An edge from 100 to 700 at y 400, for a size of 3, and something from l to r right above it: in the same box as the edge, or fixed.
-const beside = (l, r, ctx, clip = { l: 0, t: 0, r: 1000, b: 1000 }) => freeSpan(cutsNear([{ l, r, t: 300, b: 450, ctx }], { width: 1000, height: 1000 }),
-  clip, { y: 980 }, { ctx: 1 }, 100, 700, 400, 3, 0, () => false);
-
-test('what lies over the beginning of an edge leaves the rest of it, which says where all of it begins', () => {
-  for (const ctx of [1, 2]) {
-    assert.deepEqual([beside(50, 250, ctx).a, beside(50, 250, ctx).b, beside(50, 250, ctx).from], [250, 700, 100]);
-    assert.deepEqual([beside(120, 300, ctx).a, beside(120, 300, ctx).b, beside(120, 300, ctx).from], [300, 700, 100], 'also a little further in');
-    assert.deepEqual([beside(500, 900, ctx).a, beside(500, 900, ctx).b, beside(500, 900, ctx).from], [100, 500, undefined], 'one over the end changes nothing about its beginning');
-  }
-});
-
-test('something fixed over the beginning and the middle of an edge leaves nothing of it, and neither does the left side of the screen', () => {
-  assert.equal(beside(50, 420, 2), null);
-  assert.equal(beside(50, 420, 1).a, 420, 'what goes along with the edge does');
-  assert.equal(beside(800, 900, 2, { l: 150, t: 0, r: 1000, b: 1000 }), null);
 });

@@ -3,7 +3,7 @@
 // it. Now and then it's for a friend close by: a woolly hat with a bobble, which it tosses over onto their
 // head, and they wear it for a while. Else it's a long scarf, which it holds up, very pleased, and folds away.
 
-import { may, env, wait, animate, chance, easeOut } from '../core.js';
+import { env, wait, animate, chance, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -29,7 +29,6 @@ const hatPx = me => {
 
 export default {
   label: 'Knits',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -71,7 +70,7 @@ export default {
         await wait(125, g);
       }
       p.eyes = 'center';
-      if (here?.() && free(me, friend) && may(g, 'medium', [friend])) { props.delete(work); await gift(g, friend); return; }
+      if (here?.() && free(me, friend)) { props.delete(work); await gift(g, friend); return; }
       // Up it goes to look at: a scarf!
       work.ball = 0;
       await animate(280, g, t => { work.up = 5 * easeOut(t); });

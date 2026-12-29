@@ -14,7 +14,6 @@ const QUIET = 6000;                              // ms without the pointer that 
 
 export default {
   label: 'Day nap',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, shown = !me.idle;
     if (!shown && unseen(QUIET)) return;           // (nobody there: no time to sleep)

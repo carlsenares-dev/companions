@@ -43,7 +43,6 @@ const DOORS = [
 
 export default {
   label: 'Late cuckoo',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.idle && clockNow() - (me.cuckooAt ?? -Infinity) < AGAIN) return;

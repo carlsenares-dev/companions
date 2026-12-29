@@ -17,7 +17,6 @@ const SHINE = ['#FFFFFF', '#B8F5D2', GREEN];
 
 export default {
   label: 'Installs update',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, u = unitOf(s);
     standHere(me);

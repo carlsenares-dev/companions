@@ -1,0 +1,23 @@
+[front]
+origin -3 -4
+.BBBB.
+BDBABB
+BBBBBB
+.BBBC.
+A=#243849 B=#5f8b91 C=#d88978 D=#f4e3a8
+
+[left]
+origin -3 -4
+.BBB.
+BABDB
+BBBBB
+.CBB.
+A=#243849 B=#5f8b91 C=#d88978 D=#f4e3a8
+
+[side]
+origin -2 -4
+.BBB.
+BDBAB
+BBBBB
+.BBC.
+A=#243849 B=#5f8b91 C=#d88978 D=#f4e3a8

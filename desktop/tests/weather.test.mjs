@@ -14,11 +14,9 @@ const browser = await launchBrowser();
 test.after(() => browser.close());
 
 // The app with Bit on one monitor and Clippy on the other, both resting.
-// `gates`: what the app keeps its pages waiting for from the start (fake-app.mjs).
-async function start(t, text, store = {}, more = {}, gates = {}) {
+async function start(t, text, store = {}, more = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
   const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { ...store }, cast: ['bit', 'clippy'] }, ...more });
-  Object.assign(app.gates, gates);
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -140,19 +138,13 @@ test('while windows move, the frames come at the fast rate if snow can be seen, 
   for (const [heaps, more] of [[0, false], [1, true]]) {
     await plan(win, `plan.counts = () => ({ heaps: ${heaps} });`);
     const before = await quick();
-    // (With snow to be seen it moves until enough of them came: a busy computer draws only a few in the same time.)
-    let at = 300 + 200 * heaps, came = 0;
-    const moves = async times => { for (let i = 0; i < times; i++) { at = at >= 780 ? at - 400 : at + 10; win.send({ type: 'world', world: world(at) }); await sleep(16); } };
-    for (const end = Date.now() + 5000; ;) {
-      await moves(12);
-      await sleep(250);
-      came = await quick() - before;
-      if (!more || came >= 5 || Date.now() > end) break;
-    }
+    for (let i = 1; i <= 12; i++) { win.send({ type: 'world', world: world(300 + 10 * i + 200 * heaps) }); await sleep(16); }
+    await sleep(250);
+    const came = await quick() - before;
     assert.ok(more ? came >= 5 : came === 0, `${came} at the fast rate with ${heaps} to be seen`);
     // One that is told again as it is, with a line of text in it say, is no move.
     const then = await quick();
-    win.send({ type: 'world', world: world(at) });
+    win.send({ type: 'world', world: world(300 + 120 + 200 * heaps) });
     await sleep(200);
     assert.equal(await quick() - then, 0);
   }
@@ -208,14 +200,11 @@ test('thrown on one monitor, the hint is due on none; one that can not be saved 
 
 test("the app's own hint goes first: until it was said, or can not be said any more", { timeout: 120000 }, async t => {
   for (const cut of [false, true]) {
-    // (It is said once the app has answered, a few seconds after the start: that waits here until all is looked at, however slow the computer is.)
-    let answers;
-    const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' }, { hint: { click: 'Click me!', tray: 'Up there!' } }, { first_start: new Promise(done => { answers = done; }) });
+    const { app, overlays: [here, there] } = await start(t, standIn, { weather: 'snow' }, { hint: { click: 'Click me!', tray: 'Up there!' } });
     for (const win of [here, there]) await level(win, 'active');
     // (cut: something else begins for that companion in the moment it's asked to say it)
     if (cut) await here.evaluate(`(() => { const { commands } = __companions.runtime, { run } = commands; commands.run = (me, action) => { commands.run = run; run(me, action); queueMicrotask(() => run(me, async () => {})); }; })()`);
     assert.deepEqual([await ask(here, 'hintDue'), await ask(there, 'hintDue')], [false, true]);
-    answers();
     const said = () => app.logged.some(e => e.kind === 'hint');
     for (const end = Date.now() + 8000; !said() && Date.now() < end;) await sleep(20);
     assert.ok(said());

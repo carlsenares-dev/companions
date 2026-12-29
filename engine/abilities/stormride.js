@@ -27,7 +27,6 @@ const roughLength = ([a, b, c, d]) => (Math.hypot(b.x - a.x, b.y - a.y) + Math.h
 
 export default {
   label: 'Storm ride',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

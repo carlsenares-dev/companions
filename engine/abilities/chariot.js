@@ -223,7 +223,6 @@ const TEAM = 16;   // from its rider to the middle of the team, which it turns r
 
 export default {
   label: 'War chariot',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

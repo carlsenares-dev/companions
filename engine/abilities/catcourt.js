@@ -12,7 +12,7 @@
 // down (sitdown.js). court() is the court itself, with every run token (hers first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, rand, still, isCurrent } from '../core.js';
+import { wait, animate, rand, still, isCurrent } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -153,12 +153,11 @@ async function jingle(g) {
 
 export default {
   label: 'Calls animals',
-  size: 'small',
   async idle(g) {
     // On her own a court only now and then (and less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), always.
     const me = g.me, due = !me.idle || clockNow() - (me.courtAt ?? -Infinity) > AGAIN * gatherings().wait;
-    if (!due || !may(g, 'big')) { await jingle(g); return; }
+    if (!due) { await jingle(g); return; }
     me.courtAt = clockNow();
     const others = cast.filter(o => ANIMALS.includes(o.design.id) && free(me, o))
       .sort((a, b) => CATS.includes(b.design.id) - CATS.includes(a.design.id) || Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST);

@@ -168,7 +168,6 @@ async function drill(g) {
 
 export default {
   label: 'Fights Ares',
-  size: ['medium', 'big'],
   async idle(g) {
     const me = g.me, ares = cast.find(o => o.design.id === 'ares' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;

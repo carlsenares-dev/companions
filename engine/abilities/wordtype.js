@@ -10,7 +10,6 @@ import { pageProp, openPage, closePage, typePage } from './wordpage.js';
 
 export default {
   label: 'Types letter',
-  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

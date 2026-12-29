@@ -44,7 +44,7 @@ async function along(g, x) {
 export async function leaveSide(g, side) {
   const me = g.me, s = me.s, f = FLOOR.geom();
   const dir = side === 'right' ? 1 : -1;
-  if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, dir > 0 ? f.x2 - 40 * s : f.x1 + 40 * s), g, undefined, false, 'leave');
+  if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, dir > 0 ? f.x2 - 40 * s : f.x1 + 40 * s), g);
   moveFree(me);
   if (!await along(g, dir > 0 ? env.W + outside(me) : -outside(me))) throw new Cancelled();
   me.alpha = 0;
@@ -62,7 +62,7 @@ export async function leaveOver(g, side) {
     else if (own) await ownTrip(own, spot, g);
     else await hopTo(() => ({ x: spot.ledge.geom().x1 + 1, y: spot.ledge.geom().y }), g);
   } else {
-    if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, me.x), g, undefined, false, 'leave');
+    if (me.anchor?.ledge !== FLOOR) await travelTo(floorSpot(me, me.x), g);
     moveFree(me);
     const x = me.x + (me.x < env.W / 2 ? 1 : -1) * 12 * s;
     await hopTo(() => ({ x, y: env.H + tallOf(me) + 4 * s }), g);

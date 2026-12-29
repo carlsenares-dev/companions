@@ -143,7 +143,6 @@ export async function pogoTo(g, to, { toScale = g.me.s, grounded = true } = {}) 
 
 export default {
   label: 'Candy cane',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me;
     if (!spotPoint(me, spot)) return;

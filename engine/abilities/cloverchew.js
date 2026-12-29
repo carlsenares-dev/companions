@@ -36,7 +36,6 @@ function sprigProp(me, lucky, side) {
 
 export default {
   label: 'Eats clover',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, lucky = chance(0.2), face = chance(0.5) ? 1 : -1;
     standHere(me);

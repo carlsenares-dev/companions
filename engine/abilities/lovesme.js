@@ -20,7 +20,6 @@ const PLUCKS = [[-1, -4], [1, -4], [-1, -3], [1, -3], [0, -5]];
 
 export default {
   label: 'Loves me?',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (me.anchor?.rest === 'lean') return;

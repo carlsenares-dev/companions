@@ -5,7 +5,7 @@
 //
 // With no room for two it looks round, and has the slice to itself.
 
-import { may, env, tick, wait, animate, lerp, easeInOut, easeOut, isCurrent, rand } from '../core.js';
+import { env, tick, wait, animate, lerp, easeInOut, easeOut, isCurrent, rand } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -66,7 +66,7 @@ export async function politely(g) {
   standHere(me);
   if (!me.anchor) return;
   const side = sideFor(me, APART + 8);
-  if (!side || !may(g, 'big')) { await onlyOne(g); return; }
+  if (!side) { await onlyOne(g); return; }
   const folk = folkOf(g), plate = plateProp(me);
   plate.at = side * MID; plate.size = 0;
   try {
@@ -196,7 +196,6 @@ async function onlyOne(g) {
 
 export default {
   label: 'After you!',
-  size: 'small',
   async idle(g) {
     if (itsTurn(g.me, 'cake', 8, 16)) await politely(g);
   },

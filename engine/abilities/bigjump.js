@@ -4,7 +4,7 @@
 // appears in the air where it comes down, it lands on it and springs on, and that ground is gone
 // behind it.
 
-import { may, wait, animate, lerp, clamp } from '../core.js';
+import { wait, animate, lerp, clamp } from '../core.js';
 import { spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { showLook, spriteJump } from './runner.js';
@@ -18,13 +18,12 @@ const fadeOut = (g, o) => animate(300, g, t => { o.alpha = 1 - t; }).finally(() 
 
 export default {
   label: 'Big jump',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     const end = spotPoint(me, spot);
     if (!end) return;
     const x0 = me.x, y0 = me.y;
-    const n = !may(g, 'big') ? 1 : Math.max(1, Math.ceil(Math.max(Math.abs(end.x - x0) / (ACROSS * s), (y0 - end.y) / (UP * s))));
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(end.x - x0) / (ACROSS * s), (y0 - end.y) / (UP * s))));
     let pad = null;
     const left = [];
     try {

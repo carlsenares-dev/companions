@@ -24,7 +24,6 @@ function feather(me, x, y) {
 
 export default {
   label: 'Floats down',
-  size: 'medium',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

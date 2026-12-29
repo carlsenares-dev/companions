@@ -793,7 +793,7 @@ each('With 64 colors a skin is kept and used; with one more the editor says that
   while (me.now().look === null) await me.press('undo');
   const now = me.now();
   await me.sent();
-  assert.equal(me.bar(), words('editor.kept'));
+  assert.equal(me.bar(), '', 'as it was used, so nothing is unfinished');
   await me.back();
   assert.deepEqual(me.words(), [], 'nothing is lost, so nothing is said');
   await isKept(t, me, now);

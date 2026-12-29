@@ -5,7 +5,7 @@
 // without breaking its stride. Near the spot it jumps down (or up) onto it.
 
 import { clockNow } from '../clock.js';
-import { may, tick, wait, animate, chance } from '../core.js';
+import { tick, wait, animate, chance } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -21,7 +21,6 @@ const LEAP_AT = 11;              // it jumps as the cactus gets this close
 
 export default {
   label: 'Endless run',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);
@@ -29,7 +28,7 @@ export default {
     const dir = Math.sign(end.x - me.x) || me.face || 1, y = me.y, start = me.x;
     let ground = null, cactus = null;
     try {
-      if (dir * (end.x - me.x) > (LAND + 8) * s && may(g, 'big')) {
+      if (dir * (end.x - me.x) > (LAND + 8) * s) {
         setShape(me, 'side', 'side', dir);
         await wait(160, g);
         ground = groundProp(me, { x: me.x, y, w: 0, s });

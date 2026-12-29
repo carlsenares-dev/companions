@@ -36,7 +36,6 @@ function wisp(me, x, y, to = null) {
 
 export default {
   label: 'Tells future',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

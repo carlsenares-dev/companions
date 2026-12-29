@@ -21,7 +21,6 @@ const AHEAD = 13;                // its middle, this many of his pixels in front
 
 export default {
   label: 'Finds water',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
