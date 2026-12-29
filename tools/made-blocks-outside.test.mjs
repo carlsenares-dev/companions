@@ -462,10 +462,10 @@ test('very long and very deep values in every place get their answer, and soon',
   assert.deepEqual(read(file({ block: block({ note: long }) })), kept(file(), true));
   // Lists in lists in lists.
   const deep = nested(40000), good = JSON.stringify(file()), instead = (was, now) => { assert.ok(good.includes(was)); return readKept(good.replace(was, now)); };
-  assert.deepEqual(readKept(keyed(file(), 'note', deep)), { problem: 'damaged' });
-  assert.deepEqual(instead('"name"', `"note":${deep},"name"`), { problem: 'damaged' });
-  assert.deepEqual(instead('"name":"Brick"', `"name":${deep}`), { problem: 'damaged' });
-  for (const [was, now] of [[`"id":"${ID}"`, `"id":${deep}`], ['"a":"#B5483A"', `"a":${deep}`], ['["aaaaaaaaaa",', `[${deep},`], [JSON.stringify(FULL), deep], [JSON.stringify(block()), deep], ['"everyone"', deep]]) assert.deepEqual(instead(was, now), { problem: 'damaged' }, was);
+  assert.deepEqual(readKept(keyed(file(), 'note', deep)), kept(file(), true));
+  assert.deepEqual(instead('"name"', `"note":${deep},"name"`), kept(file(), true));
+  assert.deepEqual(instead('"name":"Brick"', `"name":${deep}`), kept(named('Unnamed'), true));
+  for (const [was, now] of [[`"id":"${ID}"`, `"id":${deep}`], ['"a":"#B5483A"', `"a":${deep}`], ['["aaaaaaaaaa",', `[${deep},`], [JSON.stringify(FULL), deep], [JSON.stringify(block()), deep], ['"everyone"', deep]]) assert.deepEqual(instead(was, now), { problem: 'refused' }, was);
   for (const [was, now] of [[`"${FORMAT}"`, deep], ['"version":1', `"version":${deep}`]]) assert.deepEqual(instead(was, now), { problem: 'damaged' }, was);
   assert.deepEqual(readKept('['.repeat(100000)), { problem: 'damaged' });
   const took = performance.now() - began;

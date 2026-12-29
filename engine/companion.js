@@ -165,7 +165,7 @@ export function applyRest(me, spot) {
 
 // Hanging, it lets go: upright where its body was, with nothing under it (it falls or flies next).
 export function letGo(me) {
-  if (import.meta.companionsEmbed || me.anchor?.rest !== 'hang') return;
+  if (me.anchor?.rest !== 'hang') return;
   me.anchor = null; me.rot = 0; me.rotAround = 'feet';
   me.y += (me.shape.bh + me.shape.leg) * me.s;
 }
@@ -225,7 +225,7 @@ export const highest = (me, s = me.s) => (ceiling() ?? 0) + Math.max(rowsOf(me),
 // there for a moment, so nothing is first found under its body when it stretches. (x, y): its feet; hanging, it is under them.
 export function bodyAt(me, x, y, s = me.s, rest = 'stand') {
   const reach = drawnReach(me), half = Math.max(...spanOf(me).map(Math.abs)) * s, tall = Math.max(rowsOf(me, true), reach.tall) * s;
-  if (!import.meta.companionsEmbed && rest === 'hang') return { l: x - half, r: x + half, t: y, b: y + tall };
+  if (rest === 'hang') return { l: x - half, r: x + half, t: y, b: y + tall };
   const down = sits(rest) ? Math.max(3, reach.down) * s : 0, lower = sits(rest) ? Math.max(0, reach.tall - reach.seated) * s : 0;
   return { l: x - half, r: x + half, t: y - tall + lower, b: y + down };
 }
@@ -244,7 +244,7 @@ export const seenBox = (px, look, now) => boxOf(px, canSee(look, now));
 
 // How far it reaches out to either side of its middle, in its pixels (arms, claws, wings, splayed
 // legs, what hangs from it at its widest turn), standing or sitting, seen from the front; worked out
-// once per look. A host can ask for the whole body to stay between a surface's ends (`inside: true`:
+// once per design. A host can ask for the whole body to stay between a surface's ends (`inside: true`:
 // right after the last word of a line of text), where the usual margin would let a wide one cover the
 // word.
 export const reachOf = me => drawnReach(me).side;
@@ -252,15 +252,15 @@ export const reachOf = me => drawnReach(me).side;
 // skin adds (a toadstool on its back), and in the pictures of its own animations (plays.js): what can be seen
 // of it, and never further than its box goes. wide: how far out those pictures go where that is further than
 // anything else of it, else 0. tall: how high it is drawn as it stands; seated, down: how high above its seat as it sits, and how far below.
-const reaches = new WeakMap();                                 // look -> measurements on its design
+const reaches = new WeakMap();                                 // design -> skin -> { side, up, tall, seated, down, wide, round, span, plays: play -> { left, right, up } }
 function drawnReach(me) {
-  // A new drawing can still have the same skin name.
-  const { look } = me;
-  let reach = reaches.get(look);
-  if (!reach) {
+  const { look } = me, design = look.design || me.design;
+  if (!reaches.has(me.design)) reaches.set(me.design, new Map());
+  let reach = reaches.get(me.design).get(look.key);
+  if (reach === undefined) {
     reach = { side: 0, up: 0, tall: 0, seated: 0, down: 0, wide: 0, round: false, span: null, plays: new Map() };
-    try { measureReach(me, look.design || me.design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
-    reaches.set(look, reach);
+    try { measureReach(me, design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
+    reaches.get(me.design).set(look.key, reach);
   }
   return reach;
 }
@@ -302,47 +302,39 @@ export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
 // there may be no other.)
-export function onScreen(me, s, lo, hi, side = reachOf(me)) {
-  const a = clamp(side * s, lo, hi), b = clamp(env.W - side * s, lo, hi);
+export const onScreen = (me, s, lo, hi) => withinScreen(reachOf(me) * s, lo, hi);
+function withinScreen(half, lo, hi) {
+  const a = clamp(half, lo, hi), b = clamp(env.W - half, lo, hi);
   return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
 }
 // A place to stay also has to fit what it wears standing up (a player's antlers, for instance).
 // On a stretch too short for that, keep the old choices: first as far on screen as possible,
 // then anywhere between the margins (also for a fixed seat or a place by the pointer).
-export function restOnScreen(me, s, lo, hi, margin, anywhere = false, side = standingReach(me)) {
-  if (hi - lo + 2 * margin >= 2 * side * s) return onScreen(me, s, lo, hi, side);
-  return anywhere ? [lo, hi] : onScreen(me, s, lo, hi);
+export function restOnScreen(me, s, lo, hi, margin, anywhere = false) {
+  const half = standingReach(me) * s;
+  if (hi - lo + 2 * margin < 2 * half) return anywhere ? [lo, hi] : onScreen(me, s, lo, hi);
+  return withinScreen(half, lo, hi);
 }
-// Where on this surface it stands closest to x with all of it on the screen, from where the surface begins.
-export const standsAt = (me, s, g, x) => clamp(x, ...restOnScreen(me, s, g.x1, g.x2, 0, true)) - g.x1;
 // Keep the last dressed width with the reach of this skin. Measure the complete outfit at rest,
 // even if it is only half on, without advancing the clothes' animation or using the pose of a move.
-export function standingReach(me) {
+function standingReach(me) {
   const reach = drawnReach(me), { look } = me, { form } = me.pose;
   const body = me.over?.key ?? me.outfit.body, head = hatOn(me, look.wear), glasses = !!look.wear?.glasses;
+  if (body === 'none' && head === 'none' && !glasses && !form) return reach.side;
   const last = reach.worn;
   if (last && last.body === body && last.head === head && last.form === form) return last.side;
   const pose = { ...standingPose(me), outfit: { body, head }, glasses, form, eyeColors: look.eyes };
-  // A seat can turn into a lounge without another choice of place. The hand
-  // behind its head (and what it carries in it) can reach past both other poses.
-  let { side } = reach;
-  try {
-    for (const rest of [{}, { sit: true }, { sit: true, armR: 'head' }]) {
-      const b = seenBox(buildCompanion(look.design || me.design, { ...pose, ...rest }, 0).px, look, 0);
-      side = Math.max(side, -b.c0, b.c1 + 1);
-    }
-  } catch { /* (as in drawnReach) */ }
+  const { px } = buildCompanion(look.design || me.design, pose, 0), b = seenBox(px, look, 0);
+  const side = Math.max(reach.side, -b.c0, b.c1 + 1);
   reach.worn = { body, head, form, side };
   return side;
 }
 // A surface can be a seat at one end rather than a stretch to walk along (`at: 'x1'` or `'x2'`: right
 // after the last word of a line). Where its middle goes there, keeping its margin; null elsewhere.
-export function seatX(me, g, s, anchor = {}) {
+export function seatX(me, g, s) {
   if (g.at !== 'x1' && g.at !== 'x2') return null;
-  // Follow the line as it reflows, but don't slide along it for a change of clothes.
-  anchor.side ??= standingReach(me);
-  const half = (anchor.margin ??= marginOn(me, g, 1)) * s, lo = g.x1 + half, hi = g.x2 - half;
-  return clamp(g.at === 'x2' ? hi : lo, ...restOnScreen(me, s, lo, hi, half, true, anchor.side));
+  const half = marginOn(me, g, s), lo = g.x1 + half, hi = g.x2 - half;
+  return clamp(g.at === 'x2' ? hi : lo, ...restOnScreen(me, s, lo, hi, half, true));
 }
 
 // A line can reflow under a resting companion. Keep a seat at its end, even when the old
@@ -353,7 +345,7 @@ export function followRest(me) {
   const g = a.ledge.geom();
   if (!g) return true;
   me.s = spotScale(me, a);
-  const x = seatX(me, g, me.s, a);
+  const x = seatX(me, g, me.s);
   if (x != null) {
     if (!landsOn(me, a.ledge)) return false;
     a.dx = x - g.x1;
@@ -398,14 +390,13 @@ export function arrive(me, spot) {
   me.jump = 0; me.bob = 0;
   applyRest(me, spot);
 }
-// Gets up where it is: sitting, lounging or leaning becomes standing on the same surface. (Whoever leaned at the
-// screen's own side takes the room to stand there: its feet were as near as its tilted back needs.)
+// Gets up where it is: sitting, lounging or leaning becomes standing on the same surface.
 export function standHere(me) {
   const a = me.anchor;
   if (!a || a.rest === 'stand') return;
   const geo = a.ledge.geom();
   if (!geo) return;
-  arrive(me, { ledge: a.ledge, base: a.base, dx: a.rest === 'lean' ? standsAt(me, me.s, geo, me.x) : clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
+  arrive(me, { ledge: a.ledge, base: a.base, dx: clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
 }
 
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where

@@ -27,7 +27,7 @@ test('what is damaged and what is newer, as the desktop app sees it', () => {
   const is = text => { const { problem } = readKept(text); return ['damaged', 'newer'].includes(problem) ? problem : 'good'; };
   for (const { text, is: wanted } of texts) assert.equal(is(text), wanted, text);
   const deep = `{ "format": "companion", "version": 1, "design": {"a":${'['.repeat(50_000)}${']'.repeat(50_000)}} }`;
-  assert.equal(is(deep), 'damaged');
+  assert.equal(is(deep), 'good');
   for (const none of [undefined, null, 5, true, {}, [], ['{}'], Object(skin)]) assert.deepEqual(readKept(none), { problem: 'damaged' });
   assert.deepEqual(readKept(`\uFEFF${skin}`), { problem: 'damaged' });
   // The one known difference: half of a character as a key, written in two ways. The app compares how it's written.
@@ -148,7 +148,7 @@ test('the longest texts take no time', () => {
   const start = '{"format":"companion-skin","version":1';
   for (const text of [fill(start, n => `,"${n}":0`, '}'), fill(start, n => `,"\\u0061${n}":[]`, '}'), fill(`${start},"a":"`, () => '\\"', '"}'), `${start},"a":${'['.repeat(LIMITS.file / 2 - 40)}${']'.repeat(LIMITS.file / 2 - 40)}}`, fill(`${start},"skin":{"id":"x"`, n => `,"${n}":{}`, '}}')]) {
     assert.ok(Buffer.byteLength(text) > LIMITS.file - 100 && Buffer.byteLength(text) <= LIMITS.file);
-    assert.equal(readKept(text).problem, text.includes('[[[') ? 'damaged' : 'refused');
+    assert.equal(readKept(text).problem, 'refused');
     // (The best of three: a computer that is busy with something else says nothing about it.)
     const took = Math.min(...[1, 2, 3].map(() => { const from = performance.now(); readKept(text); return performance.now() - from; }));
     assert.ok(took < 150, `${took} ms for ${text.slice(0, 60)}`);

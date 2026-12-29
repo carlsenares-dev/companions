@@ -2,7 +2,8 @@
 //   madeOf(design, way, as, { view, n, name })   an animation begun with one of the editor's beginnings (engine/beginnings.js):
 //                                                { colors, follows, on, play }, or null where that body can't have it. n: its id
 //   sixOf(file, n)                               one for now and then with six pictures, each another one
-//   leaningOf(design, as, { view, n })           one with its upper half two columns further in every second picture
+//   leaningOf(design, as, { view, n })           one with its upper half two columns further in every second picture, where the
+//                                                editor has no beginning that moves
 //   momentsOf(design)                            { walk | fly, sleep, attack, idle, dance }: one for each moment it has, those
 //                                                that get about from the side
 //   paintedOf(design, n, { from, color, every }) a skin with every square painted for which every(column, row, letter) is true,

@@ -12,13 +12,14 @@
 // drawing in palette letters O (its top row) and o, and its look "shipped" is the drawing without
 // it. The container keeps those colors, so it follows the skin.
 
+import { bystander } from '../records.js';
 import { may, wait, animate, lerp, clamp, rand, easeOut, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
 import { cast, pointOf, setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
-import { PARTY_COLORS } from '../props.js';
+import { PARTY_COLORS } from '../game-art.js';
 import * as fx from '../particles.js';
 import { eyeRows, grab, peeking, put, sizeOf, throwOut } from './caught.js';
 import { groundOf } from './weapons.js';
@@ -84,7 +85,7 @@ async function shipAway(g, box, full = FULL) {
 // A delivery: down beside the friend (on its side toward the whale, if there's room between them),
 // a thump, the doors open and out comes a burst of confetti and a heart. The friend looks at it.
 async function deliver(g, box, friend, here) {
-  if (!here() || !standingBy(g.me, friend)) return shipAway(g, box);          // it went off meanwhile
+  if (!here() || !standingBy(g.me, friend) || !bystander(friend, 'look')) return shipAway(g, box);          // it went off meanwhile
   const me = g.me, s = me.s, base = baseOf(friend.anchor), q = base.geom();
   if (!q) return shipAway(g, box);
   const half = (friend.shape.bw / 2 + 7) * s, clear = (me.shape.bw / 2 + 7) * s;
@@ -192,7 +193,7 @@ export default {
     const me = g.me, p = me.pose;
     if (!me.anchor || !canShip(me)) return;
     // The nearest friend standing around, if any.
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+    const friend = cast.filter(o => standingBy(me, o) && bystander(o, 'look')).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
       .find(o => may(g, 'big', [o]));
     const here = friend && recipient(friend);
     p.eyes = 'up';

@@ -3,7 +3,12 @@
 // along the floor (one that floats flies), off the top it flies up (its own way or
 // the jetpack), and off the bottom it hops down. It comes in the same way: along the floor from
 // the side, from above it falls and opens its parachute, from below it jumps up onto the floor.
-import { env, clamp, rand, Cancelled } from '../engine/core.js';
+import { doing } from '../engine/records.js';
+import { modeOf } from '../engine/modes.js';
+import { louder } from '../engine/mode-rules.js';
+import { trips } from '../engine/mode-trips.js';
+import { spotPoint } from '../engine/companion.js';
+import { env, clamp, rand, still, Cancelled } from '../engine/core.js';
 import { FLOOR, floorY } from '../engine/world.js';
 import { travelTo, walkOn, fallDown, hopTo, arrive, ownTrip, WAYS, generalWay } from '../engine/travel.js';
 import { can, walkStyle, readyTravel } from '../engine/catalog.js';
@@ -50,8 +55,65 @@ export async function leaveSide(g, side) {
   me.alpha = 0;
 }
 
+// A monitor crossing is optional. A visitor leaving after a show still
+// uses leaveSide directly, without borrowing the monitor's decision.
+export function planExit(me, side, away) {
+  if (!modeOf(me)) return {};
+  if (modeOf(me) === 'ambient') return null;
+  if (away) return { size: 'small' };
+  if (!me.anchor || me.inLeap || me.moving) return null;
+  const top = side === 'top', bottom = side === 'bottom', right = side === 'right';
+  const f = FLOOR.geom(), s = me.s, width = env.W, height = env.H;
+  const spot = !top && me.anchor.ledge !== FLOOR && floorSpot(me, bottom ? me.x : right ? f.x2 - 40 * s : f.x1 + 40 * s);
+  const approach = spot && trips.approach(me, spot);
+  if (spot && !approach) return null;
+  const x = spot ? f.x1 + spot.dx : me.x;
+  const goal = top ? past(clamp(x, 0, width), -tallOf(me) - 6 * s)
+    : bottom ? past(x + (x < width / 2 ? 1 : -1) * 12 * s, height + tallOf(me) + 4 * s)
+    : past(right ? width + outside(me) : -outside(me), floorY());
+  const way = top ? (can(me, 'jetpack') && 'jetpack') || ownWay(me, a => !a.down) || 'hop'
+    : bottom ? 'hop' : walkStyle(me.design) === 'none' ? ownWay(me) || 'hop' : 'walk';
+  const leg = trips.edgeLeg(me, goal, way, spot);
+  if (!leg) return null;
+  const size = louder(approach?.size, leg.size) ? approach.size : leg.size;
+  const enabled = way => way.route || way === 'walk' || way === 'hop' || can(me, way);
+  const valid = () => {
+    const floor = FLOOR.geom();
+    return width === env.W && height === env.H && floor.x1 === f.x1 && floor.x2 === f.x2 && floor.y === f.y &&
+      enabled(way) && (!approach || enabled(approach.way));
+  };
+  return { size, spot, approach, leg, goal, valid };
+}
+
+async function cross(g, plan) {
+  const { me } = g, { spot, approach, leg, goal, valid } = plan;
+  if (!valid() || modeOf(me) === 'ambient') throw new Cancelled();
+  if (spot) {
+    Object.assign(doing(me), { approach, valid });
+    if (await travelTo(spot, g, approach.way, false, 'crossing') !== 'there') throw new Cancelled();
+    still(g);
+    if (me.anchor?.ledge !== FLOOR || Math.abs(me.anchor.dx - spot.dx) > 2 * env.unit) throw new Cancelled();
+  }
+  if (!valid() || modeOf(me) === 'ambient') throw new Cancelled();
+  const { way } = leg;
+  const actual = trips.edgeLeg(me, goal, way);
+  if (!actual || louder(actual.size, leg.size)) throw new Cancelled();
+  moveFree(me);
+  if (way === 'walk') {
+    if (!await walkOn(FLOOR, spotPoint(me, goal).x, g, { stayTurned: true })) throw new Cancelled();
+  } else if (way === 'hop') await hopTo(() => spotPoint(me, goal), g);
+  else if (WAYS[way]) {
+    if (await WAYS[way](goal, g) === false) throw new Cancelled();
+  } else await ownTrip(way, goal, g);
+  still(g);
+  const end = spotPoint(me, goal);
+  if (!valid() || modeOf(me) === 'ambient' || Math.hypot(me.x - end.x, me.y - end.y) > 2 * env.unit) throw new Cancelled();
+  me.alpha = 0;
+}
+
 // It goes out of sight over `side`. Resolves once it is gone; throws Cancelled when interrupted.
-export async function leaveOver(g, side) {
+export async function leaveOver(g, side, plan) {
+  if (plan?.leg) return cross(g, plan);
   if (side === 'left' || side === 'right') return leaveSide(g, side);
   const me = g.me, s = me.s, f = FLOOR.geom();
   if (side === 'top') {
@@ -80,8 +142,22 @@ export function placeOutside(me, side, at = 0.5) {
   me.jump = me.bob = 0; me.alpha = 1;
 }
 
+async function quietEntry(g, side) {
+  const { me } = g;
+  if (side === 'top') return fallDown(g);
+  const f = FLOOR.geom(), bottom = side === 'bottom';
+  const x = bottom ? me.x : side === 'left' ? f.x1 + 12 * me.s : f.x2 - 12 * me.s;
+  const spot = floorSpot(me, x);
+  if (bottom) await hopTo(() => spotPoint(me, spot), g);
+  else if (walkStyle(me.design) !== 'none') await walkOn(FLOOR, f.x1 + spot.dx, g, { stayTurned: true });
+  else if (await travelTo(spot, g, undefined, false, 'quiet') === 'there') return;
+  arrive(me, floorSpot(me, x));
+}
+
 // In over `side` from where placeOutside put it, onto the floor (or, from above, whatever it lands on).
 export async function comeIn(g, side) {
+  if (trips?.quiet(g.me)) return quietEntry(g, side);
+  if (modeOf(g.me)) doing(g.me).kind = 'arriving';
   const me = g.me, s = me.s, f = FLOOR.geom();
   moveFree(me);
   if (side === 'top') { await fallDown(g); return; }

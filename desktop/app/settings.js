@@ -122,10 +122,10 @@ const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: opt
 
 // ---------- a person's own companions, and who is on screen ----------
 const follow = followScreen(runtime, config.cast);
-const host = createMadeHost({ made: config.made, madeProblems: config.madeProblems, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
+const host = createMadeHost({ made: config.made, drafts: config.drafts, draftProblems: config.draftProblems, invoke, screen: follow, savesList: config.savesSettings !== false });
 const making = createMade({ runtime, host }), kept = bindMade(runtime, host);   // (the binding it uses)
 const drawing = createDrafts({ host, made: making });
-const made = { ...making,
+const made = { ...making, problems: () => [...(config.madeProblems ?? []), ...making.problems()],
   addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
   addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
   takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
@@ -380,7 +380,7 @@ onEvent = event => {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
     } else if (event.type === 'settingsWrite') written(event);
-    else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved', 'fileProblems'].includes(event.type)) host.hear(event);
+    else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') { everyone.heard(event.on); panel.refresh(); }
     else if (event.type === 'fineScreen') screensChanged(event.on);

@@ -577,40 +577,6 @@ export function createMadeMenu(ctx) {
   const cardOf = coloring => ({ state, made, offersFile, goesWithout: id => goesWithout(id, coloring), change, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
   const eyesCtx = { state, made, pickEyes, redraw, hold: ctx.hold };
   const offNotes = made.on(redraw);          // what its picture says is known now
-  let asking = null;
-  const offProblems = made.onProblems?.(redraw);
-  function fileProblems(coloring) {
-    const rows = problemRows([...made.problems?.() ?? [], ...coloring?.problems() ?? []], {
-      asking, name: id => all[id]?.design.name ?? made.nameOf?.(id), entry: one => (one.isDraft ? coloring : made).problemEntry?.(one),
-      ask(key, entry) {
-        if (asking?.busy) return;
-        asking = { key, entry, busy: false, since: Date.now() };
-        redraw();
-        ctx.goTo(key + ':first');
-      },
-      cancel(one) {
-        if (asking !== one || one.busy) return;
-        asking = null;
-        redraw();
-        ctx.goTo(one.key + ':delete');
-      },
-      remove: during(async one => {
-        if (asking !== one || one.busy) return;
-        one.busy = true;
-        redraw();
-        try {
-          if (await one.entry.remove() !== true) undo.say(t('made.no.not-deleted'));
-        } catch (error) {
-          undo.say(t(error?.code === 'unreadable' ? 'made.problemRead' : error?.code === 'changed' ? 'made.no.changed' : 'made.no.not-deleted'));
-        }
-        if (asking === one) asking = null;
-        redraw();
-        ctx.focus(one.key + ':delete', 'made:choose');
-      }),
-    });
-    if (asking && !asking.busy && !rows.some(row => row.asked)) asking = null;
-    return rows;
-  }
   const offFiles = made.onFiles?.(() => { state.answers = state.answers.filter(isHere); redraw(); });
   const offChanges = runtime.on('change', ({ type, id, on }) => {
     if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
@@ -621,7 +587,7 @@ export function createMadeMenu(ctx) {
     removes: id => removing.has(id),         // it goes because it's being deleted here
     // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in file-answers.js (answerRow, problemRows).
     files: coloring => ({ isOpening: state.opening, tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,
-      answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, pickApp, open: ctx.show }, a)), problems: fileProblems(coloring) }),
+      answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, pickApp, open: ctx.show }, a)), problems: problemRows([...made.problems?.() ?? [], ...coloring?.problems() ?? []]) }),
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
     card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
@@ -636,8 +602,8 @@ export function createMadeMenu(ctx) {
     },
     loadDeleted: bin.load,                   // that page is open now, or something was deleted or brought back elsewhere
     // Another page is open now: what was said on the last one is over.
-    moved() { visit++; asking = null; },
-    left() { visit++; asking = null; state.notes.clear(); state.asked = null; state.name?.keep(); state.name = null; },
-    destroy() { visit++; offNotes(); offProblems?.(); offFiles?.(); offChanges(); clearTimeout(typed); for (const address of [...addresses.keys()]) letGo(address); },
+    moved() { visit++; },
+    left() { visit++; state.notes.clear(); state.asked = null; state.name?.keep(); state.name = null; },
+    destroy() { visit++; offNotes(); offFiles?.(); offChanges(); clearTimeout(typed); for (const address of [...addresses.keys()]) letGo(address); },
   };
 }

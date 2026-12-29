@@ -2,7 +2,7 @@
 // from. And what goes with the pictures and nobody should have to say: how long it takes, how far it goes, where a hat
 // sits.
 //
-//   beginnings(figure, { design, view, floats, more }) → [{ id, as, view }], those this body can have, in the order they are
+//   beginnings(figure, { design, view, floats })   → [{ id, as, view }], those this body can have, in the order they are
 //                                                    offered. as: the moments each suits, of those the companion has
 //   begin(id, figure, { design, view, floats, as }) → a play as cleanPlay (engine/own-file.js) takes it, only without its
 //                                                    "id" and "name", or null: it can't be made on this body
@@ -11,7 +11,7 @@
 //   withHeads(play, figure, head)                  → the play with that in every picture that says nothing about it
 //   retimed(play, { design, floats, as, set })     → { play, less }: its numbers after its pictures or its moment changed, or
 //                                                    { play: null, less: [], why }: it can't be for that moment
-//   readyPictures(design, view, { colors, more })  → every picture those beginnings can have, one after the other, to know which square
+//   readyPictures(design, view, { colors })        → every picture those beginnings can have, one after the other, to know which square
 //                                                    is which in an animation that began with one (engine/play-paint.js)
 //   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
@@ -21,8 +21,7 @@
 //   floats   whether it's one that hovers: then it flies, else it walks (not one that never does: Corner). For flying the view
 //            it flies in is the right one
 //
-//   hop      idle, dance, pointer, win, fight, attack    down, up into the air and down again (the landing hits)
-//   bump     fight, attack       where the view can mirror: back and down, forward to hit, then back to standing
+//   hop      idle, dance         down, up into the air and down again
 //   breathe  idle, dance, sleep, fly    two pictures, the second a row lower
 //   wave     idle, dance         the arm furthest to the right goes up and waves twice
 //   step     walk                from the side: its legs go forward and back in turn. With two legs or more to be seen
@@ -30,10 +29,6 @@
 //                                doesn't wave, and legs whose feet can't be told apart, or that look the same in both
 //                                halves, don't step.)
 //   still    all it has          it as it stands, to do it all by hand
-//
-//   more     Also offer the movements in MORE below. begin knows them by name either way. Only ask for their paint
-//            maps for animations made with them: even a close match can change the paint of an older animation.
-//            These beginnings include the head in each picture. Its movement can differ from that of the eyes.
 //
 // Down is, for one with legs, all of it but these a row lower. Where that can't be (it has none, nothing of them would be
 // left, or an arm or a staff stands on the ground already) one row of its body goes and what is above comes down.
@@ -54,43 +49,24 @@
 
 import { laidFlat, mainOf, squareOf, underLimb } from './at-rest.js';
 import { asDrawing } from './block.js';
-import { eyeSize } from './careful.js';
 import { possible, walks, walkStyle } from './catalog.js';
 import { toLab } from './color.js';
 import { LARGEST } from './made-source.js';
 import { LONGEST } from './play-moments.js';
-import { mirrors, roundMs as roundOfSteps } from './play-pictures.js';
+import { roundMs as roundOfSteps } from './play-pictures.js';
 import { withPlaces } from './play-paint.js';
 import { buildCompanion } from './rig.js';
 import { lookFor } from './skins.js';
-import { eyePlaces, figureOf, standingFigure } from './standing.js';
+import { figureOf, standingFigure } from './standing.js';
 
 const LEAST = 4;                                               // squares to be seen: with fewer there is no animation
 const PAIRED = ['walk', 'fly'];                                // (they want two pictures)
-const REACH = 3;                                              // squares, as far aside as lay-plays.js looks for eyes
 const WAYS = {                                                 // (as: the first it has is the one it's for when nobody says which)
-  bump: { as: ['fight', 'attack'], make: bump },
-  hop: { as: ['idle', 'dance', 'pointer', 'win', 'fight', 'attack'], make: hop },
+  hop: { as: ['idle', 'dance', 'pointer', 'win'], make: hop },
   breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
   wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
   step: { as: ['walk'], make: step },
   still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], make: still },
-};
-const MORE = {
-  crouch: { as: ['idle', 'dance', 'pointer'], make: crouch },
-  sit: { as: ['idle', 'sleep', 'lose'], make: sit },
-  nod: { as: ['idle', 'pointer'], make: nod },
-  shake: { as: ['idle', 'pointer', 'lose'], make: shake },
-  look: { as: ['idle', 'pointer', 'fly'], make: look },
-  stretch: { as: ['idle', 'dance', 'win'], make: stretch },
-  shiver: { as: ['idle', 'pointer', 'lose'], make: shiver },
-  cheer: { as: ['win', 'dance', 'idle'], make: cheer },
-  clap: { as: ['win', 'dance', 'idle'], make: clap },
-  point: { as: ['pointer', 'idle'], make: point },
-  kick: { as: ['fight', 'attack'], make: kick },
-  punch: { as: ['fight', 'attack'], make: punch },
-  duck: { as: ['pointer', 'idle'], make: duck },
-  land: { as: ['idle', 'pointer', 'lose'], make: land },
 };
 export function hasMoment(as, design, floats) {
   if (as === 'walk') return !floats && walks(design);
@@ -102,69 +78,44 @@ export function hasMoment(as, design, floats) {
   return true;
 }
 
-export function beginnings(figure, { design, view, floats = false, more = false } = {}) {
-  const list = Object.keys(WAYS).flatMap(id => {
-    const as = WAYS[id].as.filter(as => begin(id, figure, { design, view, floats, as }));
-    return as.length ? [{ id, as, view }] : [];
-  });
-  if (!more || !list.length) return list;
-  const it = laidOut(figure, design, view), extra = [];
-  for (const [id, way] of Object.entries(MORE)) {
-    // Only flying changes the frame. Sleep can use a subset of the same pictures.
-    const as = way.as.filter(one => hasMoment(one, design, floats));
-    if (!as.length || !movement(it, way, as[0])) continue;
-    if (as.includes('fly') && !movement(it, way, 'fly')) as.splice(as.indexOf('fly'), 1);
-    extra.push({ id, as, view });
-  }
-  list.splice(list.length - 1, 0, ...extra);
-  return list;
-}
+export const beginnings = (figure, { design, view, floats = false } = {}) => Object.keys(WAYS).flatMap(id => {
+  const as = WAYS[id].as.filter(as => begin(id, figure, { design, view, floats, as }));
+  return as.length ? [{ id, as, view }] : [];
+});
 
 export function begin(id, figure, { design, view, floats = false, as } = {}) {
-  const extra = Object.hasOwn(MORE, id), way = extra ? MORE[id] : Object.hasOwn(WAYS, id) ? WAYS[id] : null, moment = as ?? way?.as.find(one => hasMoment(one, design, floats));
+  const way = Object.hasOwn(WAYS, id) ? WAYS[id] : null, moment = as ?? way?.as.find(one => hasMoment(one, design, floats));
   if (!figure || !way?.as.includes(moment) || !hasMoment(moment, design, floats)) return null;
   const it = laidOut(figure, design, view);
   if (!it || it.squares.size < LEAST) return null;
-  if (extra) return movement(it, way, moment);
   // Each way gives its pictures with the most movement first, then with less.
-  for (const { shows, back, hit } of way.make(it, moment)) {
-    const arts = shows.every(([shown, , dc]) => isWhole(it, shown, dc)) && inOneFrame(it, shows.map(([shown, , dc]) => withOpenEyes(it, shown, dc)), moment);
+  for (const { shows, back } of way.make(it, moment)) {
+    const arts = shows.every(([shown]) => isWhole(it, shown)) && inOneFrame(it, shows.map(([shown]) => withOpenEyes(it, shown)), moment);
     if (!arts) continue;
     const pictures = arts.map((art, i) => ({ art, ms: shows[i][1] }));
-    return { as: moment, view, ...(back && { back }), ...numberOf(moment, pictures, back, hit), pictures };
+    return { as: moment, view, ...(back && { back }), ...numberOf(moment, pictures, back), pictures };
   }
   return null;
 }
 
 // ---------- which square is which ----------
-// Each: { by, squares, colors, others }.
-//   by       [columns, rows] its eyes moved from where they are at rest
+// Each: { down, squares, colors, others }.
+//   down     how many rows its eyes are further down than at rest (above 0) or further up
 //   squares  a Map, its values { c, r, ch, tag, place }, counted as at rest. place: the square of a drawing it shows, { key, r, c }
 //            (withPlaces), none for a limb without a drawing
 //   colors   letter (ch) -> the color it has in the picture, "#rrggbb" in small letters
 //   others() the same picture with other squares: where a row went and one beside it looks the same, that one can be gone as well
 // colors: as for standingFigure, those the beginnings were made with. (Also those with less movement than what is offered: the companion
 // can have changed a little since. What it does as it breathes is in a hop too.)
-export function* readyPictures(design, view, { colors, more = false } = {}) {
-  const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(more ? asDrawing(design) : design), view), seen = new Set();
+export function* readyPictures(design, view, { colors } = {}) {
+  const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(design), view), seen = new Set();
   if (!it) return;
   const solid = Object.fromEntries(Object.entries(figure.colors).map(([ch, color]) => [ch, color.slice(0, 7).toLowerCase()]));
-  for (const make of [still, hop, step, wave, bump]) for (const { shows } of make(it)) for (const [shown, , dc] of shows) {
-    if (seen.has(shown)) continue;
-    const by = eyesIn(it, shown, dc);
-    if (!by) continue;
+  for (const make of [still, hop, step, wave]) for (const { shows } of make(it)) for (const [shown] of shows) {
+    const down = eyesIn(it, shown);
+    if (seen.has(shown) || down === undefined) continue;
     seen.add(shown);
-    yield { by, squares: openEyesAt(it, shown, by), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one, dc)) };
-  }
-  if (!more || it.squares.size < LEAST) return;
-  for (const way of Object.values(MORE)) for (const { shows } of way.make(it)) {
-    if (!soundMovement(it, shows)) continue;
-    for (const [shown, , dc, dr] of shows) {
-      if (seen.has(shown)) continue;
-      seen.add(shown);
-      const by = [dc, dr], open = one => openEyesAt(it, one, by);
-      yield { by, squares: open(shown), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(open) };
-    }
+    yield { down, squares: withOpenEyes(it, shown), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one)) };
   }
 }
 
@@ -199,7 +150,7 @@ function laidOut(figure, design, view) {
     const seen = [...stands.values()].filter(q => q.layer === layer), rows = px.filter(([c, r]) => !bare.has(squareOf(c, r)) || seen.some(q => q.c === c && q.r === r)).map(([, r]) => r);
     return seen.length ? [{ layer, from: Math.min(...seen.map(q => q.c)), top: Math.min(...rows), foot: Math.max(...rows) }] : [];
   }).sort((a, b) => a.from - b.from);
-  return { design, view, figure, squares: stands, lowest, left, top, layers, bare, legs, eyes, covered, parts: rest.parts, bottom: rest.rig.bottom, loose: piecesIn(stands), show, turned, drawn };
+  return { design, view, figure, squares: stands, lowest, left, top, layers, bare, legs, eyes, covered, parts: rest.parts, bottom: rest.rig.bottom, loose: piecesIn(stands), show, turned };
 }
 const asLayers = all => all.map(px => ({ px }));
 const flat = ({ px, limb }) => (px ? px.map(([c, r, tag, place]) => [c, r, tag, place]) : underLimb(limb).map(([c, r, at]) => [c, r, ...limb.px[at].slice(2, 4)]));
@@ -239,44 +190,14 @@ function nearest(color, colors) {
 }
 
 // ---------- the ways ----------
-// Each yields { shows: [[picture, ms, columns (0 by default)], ...], back, hit }, the pictures as Maps.
-function shifted(shown, dr, dc = 0) {
-  const out = new Map();
-  for (const q of shown.values()) {
-    const c = q.c + dc, r = q.r + dr;
-    out.set(squareOf(c, r), { ...q, c, r });
-  }
-  return out;
-}
-
-function canShift(it) {
-  const { body } = asDrawing(it.design);
-  if (body.fit === 'careful') {
-    // At rest the rig clips eyes at the edge. A wider frame would bring the clipped pixels into view.
-    const art = mainOf(it.design, it.view), def = { ...body.eyes, ...(it.view === 'side' && body.side.eye) };
-    const [wide] = eyeSize(def);
-    if (eyePlaces(body, it.view).some(([c]) => c < 0 || c + wide > art[0].length)) return false;
-  }
-  return true;
-}
-function* bump(it) {
-  if (!mirrors(it, it.design) || !canShift(it)) return;
-  const down = lowered(it) || it.squares, windup = shifted(down, 0, -1), near = shifted(it.squares, 0, 1);
-  if (alike.has(down)) alike.set(windup, () => alike.get(down)().map(one => shifted(one, 0, -1)));
-  const stand = [it.squares, 180];
-  for (let far = REACH; far > 0; far--) {
-    const dart = far === 1 ? near : shifted(it.squares, 0, far);
-    const recover = far === 1 ? [it.squares, 100] : [near, 100, 1];
-    yield { shows: [stand, [windup, 160, -1], [dart, 100, far], recover, stand], hit: 2 };
-  }
-}
+// Each yields { shows: [[picture, ms], ...], back }, the pictures as Maps.
+function shifted(shown, by) { const out = new Map(); for (const q of shown.values()) out.set(squareOf(q.c, q.r + by), { ...q, r: q.r + by }); return out; }
 
 function* hop(it) {
   const down = lowered(it), air = { 1: shifted(it.squares, -1), 2: shifted(it.squares, -2) };
   for (const high of [2, 1]) {
     const jump = [[air[1], 80], [air[high], 130], [air[1], 80]];
-    const shows = down ? [[it.squares, 180], [down, 110], ...jump, [down, 90]] : [[it.squares, 220], ...jump, [it.squares, 160]];
-    yield { shows, hit: shows.length - 1 };
+    yield { shows: down ? [[it.squares, 180], [down, 110], ...jump, [down, 90]] : [[it.squares, 220], ...jump, [it.squares, 160]] };
   }
 }
 
@@ -341,447 +262,8 @@ function* still(it, as) {
   yield { shows: PAIRED.includes(as) ? [one, one] : [one] };
 }
 
-// ---------- more movements ----------
-// [squares, ms, eye column and row offsets, head offset]. Unlike a guess from matching letters these offsets
-// also describe a face with two eyes the same color as a neighboring square.
-const frame = (shown, ms, dc = 0, dr = 0, head = [dc, dr]) => [shown, ms, dc, dr, head];
-const restFor = (it, ms) => frame(it.squares, ms);
-function soundPose(it, shown, dc, dr) {
-  if (shown.size < LEAST || Math.abs(dc) > REACH || (it.eyes.length && Math.abs(dr) > REACH)) return false;
-  if (!it.eyes.every(q => shown.get(squareOf(q.c + dc, q.r + dr))?.ch === q.ch)) return false;
-  const open = openEyesAt(it, shown, [dc, dr]);
-  return (dr < 0 || edgesOf(open.values()).bottom === it.lowest) && piecesIn(open) <= it.loose;
-}
-function soundMovement(it, shows) {
-  const checked = new Set();
-  for (const [shown, , dc, dr] of shows) {
-    if (checked.has(shown)) continue;
-    checked.add(shown);
-    if (!soundPose(it, shown, dc, dr)) return false;
-  }
-  return true;
-}
-function movement(it, way, as) {
-  const head = headOn(it.figure, it.design, it.view);
-  for (const { shows, back, hit } of way.make(it)) {
-    if (!soundMovement(it, shows)) continue;
-    const arts = inOneFrame(it, shows.map(([shown, , dc, dr]) => openEyesAt(it, shown, [dc, dr])), as);
-    if (!arts || arts.some((art, i) => i && art.every((row, r) => row === arts[i - 1][r]))) continue;
-    let pictures = arts.map((art, i) => {
-      const [, ms, , , [dc, dr]] = shows[i], right = dc + (art[0].length - it.figure.art[0].length) / 2;
-      const top = head.top + dr + art.length - it.figure.art.length + (as === 'fly' ? it.figure.under : 0);
-      return { art, ms, head: inside({ cols: head.cols.map(c => c + right), top }, art) };
-    });
-    // Sleep loops for the whole nap. Keep only the seated pose, in the same frame.
-    if (way.make === sit && as === 'sleep') pictures = pictures.slice(-1);
-    return { as, view: it.view, ...(back && { back }), ...numberOf(as, pictures, back, hit), pictures };
-  }
-  return null;
-}
-
-// Shorten the legs first. Then take whole rows out of quiet bands, choosing again after each cut
-// so a thin detail cannot disappear. Keep the face together, including the row under the eyes.
-function shorter(it, { shown: base, dr, hat }, depth, deep) {
-  const { top, lowest, left, figure: { art }, design: { body } } = it;
-  const rows = new Map(), kept = new Set([lowest, top + depth]);
-  const eyes = [...it.eyes, ...it.covered].map(q => q.r + dr), first = Math.min(...eyes), last = Math.max(...eyes);
-  const crown = top + headOn(it.figure, it.design, it.view).top + hat;
-  // On a deep crouch share the cuts between forehead and belly. Even if the
-  // engine cannot locate the head, the eyes stay within its search at rest.
-  const above = depth - dr, forehead = deep && dr > above;
-  const leg = Math.min(lowest, ...it.legs.map(one => one.top + depth));
-  for (const q of base.values()) {
-    if (!rows.has(q.r)) rows.set(q.r, Array(art[0].length).fill('.'));
-    rows.get(q.r)[q.c - left] = q.ch;
-    if (q.tag.length === 2 && body.hat?.letters.includes(q.tag[1])) kept.add(q.r);
-  }
-  const choices = [], spare = [];
-  for (const [r, row] of rows) {
-    if (kept.has(r) || r >= leg || (r >= first && r <= last + 1)) continue;
-    if (eyes.length && (r < first ? above >= (deep ? REACH : 1) : dr >= REACH)) continue;
-    const before = rows.get(r - 1), after = rows.get(r + 1);
-    if (!before || !after) continue;
-    const changes = other => row.filter((ch, c) => ch !== other[c]).length;
-    const change = Math.min(changes(before), changes(after));
-    const different = row.map((ch, c) => ch !== '.' && ch !== before[c] && ch !== after[c] ? c : -1).filter(c => c >= 0);
-    if (different.length) {
-      // On a rounded hem or wheel the same shade may continue diagonally or
-      // reappear across a highlight. Allow one such cut, well below the face,
-      // only when there is no plain band. Never lose a color or the end of an arm.
-      if (depth || r <= last + 2 || change > 3 || it.parts.arms.flat().some(q => q.r === r)) continue;
-      const nearby = c => [-2, -1, 1, 2].some(d => rows.get(r + d)?.slice(Math.max(0, c - 1), c + 2).includes(row[c]));
-      if (different.every(nearby)) spare.push({ r, cost: change + different.length });
-      continue;
-    }
-    if (r < first && above && change) continue;
-    const cost = change + (eyes.length && (r < first) !== forehead ? row.length : 0);
-    choices.push({ r, cost });
-  }
-  const without = gone => {
-    const out = new Map();
-    for (const q of base.values()) if (q.r !== gone) {
-      const r = q.r + (q.r < gone ? 1 : 0);
-      out.set(squareOf(q.c, r), { ...q, r });
-    }
-    return out;
-  };
-  const candidates = choices.length ? choices : spare;
-  for (const { r } of candidates.sort((a, b) => a.cost - b.cost || b.r - a.r)) {
-    const shown = without(r), down = dr + (r > last ? 1 : 0);
-    if (!soundPose(it, shown, 0, down)) continue;
-    alike.set(shown, () => {
-      const same = [];
-      for (const by of [-1, 1]) for (let i = r + by; rows.get(i)?.join('') === rows.get(r).join(''); i += by) same.push(i);
-      return same.slice(0, OTHERS).map(without);
-    });
-    return { shown, dr: down, hat: hat + (r >= crown ? 1 : 0), lastCut: candidates === spare };
-  }
-}
-function dips(it) {
-  if (it.dips) return it.dips;
-  const depth = Math.min(it.eyes.length ? 2 * REACH : 8, Math.max(1, Math.round(it.figure.art.length * 0.18))), poses = [];
-  const low = Math.min(depth, it.eyes.length ? REACH : depth, ...it.legs.map(({ top, foot }) => foot - top));
-  if (it.legs.length) for (let dr = 1; dr <= low; dr++) {
-    const shown = onLegs(it, dr);
-    if (!shown) break;
-    poses.push({ shown, dr, hat: dr });
-  }
-  while (poses.length < depth) {
-    const previous = poses.at(-1) ?? { shown: it.squares, dr: 0, hat: 0 };
-    const next = shorter(it, previous, poses.length, depth > 4);
-    if (!next) break;
-    poses.push(next);
-    if (next.lastCut) break;
-  }
-  // Cutting only above the eyes shortens ears or a hat while the body stands still.
-  return (it.dips = poses.at(-1)?.dr ? poses : []);
-}
-function lowFrame(poses, ms, dc = 0) {
-  const { shown, dr, hat } = poses.at(-1), pose = dc ? shifted(shown, 0, dc) : shown;
-  if (dc && alike.has(shown)) alike.set(pose, () => alike.get(shown)().map(one => shifted(one, 0, dc)));
-  return frame(pose, ms, dc, dr, [dc, hat]);
-}
-function onTheWay(poses) {
-  const steps = [];
-  for (let n = 2; n < poses.length; n += 2) steps.push(lowFrame(poses.slice(0, n), 90));
-  return steps;
-}
-function* crouch(it) {
-  const poses = dips(it);
-  if (!poses.length) return;
-  const between = onTheWay(poses);
-  // With several steps down, play those steps in reverse instead of asking
-  // somebody to change each of them twice.
-  if (between.length > 1) yield { shows: [restFor(it, 440), ...between, lowFrame(poses, 650)], back: true };
-  else yield { shows: [restFor(it, 200), ...between, lowFrame(poses, 650), ...between.reverse(), restFor(it, 240)] };
-}
-function* land(it) {
-  const poses = dips(it);
-  if (!poses.length) return;
-  const air = [2, 1].map(up => frame(shifted(it.squares, -up), 90, 0, -up)), between = onTheWay(poses);
-  for (const above of [air, air.slice(1)]) yield { shows: [...above, ...between, lowFrame(poses, 140), ...between.slice().reverse(), restFor(it, 420)] };
-}
-function* duck(it) {
-  const poses = dips(it);
-  if (!poses.length || !canShift(it)) return;
-  const between = onTheWay(poses);
-  for (const dc of [-2, -1]) {
-    yield { shows: [restFor(it, 180), ...between, lowFrame(poses, 260, dc), lowFrame(poses, 100), ...between.slice().reverse(), restFor(it, 250)] };
-  }
-}
-function* shiver(it) {
-  if (!canShift(it)) return;
-  const left = frame(shifted(it.squares, 0, -1), 80, -1), right = frame(shifted(it.squares, 0, 1), 80, 1);
-  yield { shows: [restFor(it, 180), left, right, left, right, left, right, restFor(it, 350)] };
-}
-
-// Lengthen a quiet band of the body below the face. Keep the whole row together, including its paint.
-function* stretch(it) {
-  const { art, parts } = it.figure, last = Math.max(0, ...parts.eyes.flat().map(([, r]) => r));
-  const hips = Math.min(art.length, ...parts.legs.flat().map(([, r]) => r));
-  const rows = [];
-  for (let r = last + 1; r < hips; r++) {
-    if (!/[^.]/.test(art[r])) continue;
-    const cost = by => [...art[r]].filter((ch, c) => ch !== art[r + by]?.[c]).length;
-    const change = Math.min(cost(-1), cost(1));
-    if (it.view === 'side' && (change || /[^.]\.+[^.]/.test(art[r]))) continue;
-    rows.push({ r, cost: change });
-  }
-  const best = rows.sort((a, b) => a.cost - b.cost || b.r - a.r)[0];
-  if (!best) return;
-  const taller = (row, n) => {
-    const out = new Map();
-    for (const q of it.squares.values()) {
-      const from = q.r <= row + it.top ? q.r - n : q.r, to = q.r === row + it.top ? q.r : from;
-      for (let r = from; r <= to; r++) out.set(squareOf(q.c, r), { ...q, r });
-    }
-    return out;
-  };
-  const poses = [];
-  for (let n = 1; n <= Math.min(2, LARGEST - art.length, Math.ceil(art.length / 8)); n++) {
-    const shown = taller(best.r, n);
-    alike.set(shown, () => rows.filter(({ r }) => r !== best.r && art.slice(Math.min(r, best.r), Math.max(r, best.r) + 1).every(row => row === art[r])).slice(0, OTHERS).map(({ r }) => taller(r, n)));
-    poses.push(frame(shown, 130, 0, -n));
-  }
-  while (poses.length) {
-    const high = poses.pop();
-    yield { shows: [restFor(it, 200), ...poses, frame(high[0], 480, 0, high[3]), ...poses.slice().reverse(), restFor(it, 250)] };
-  }
-}
-
-function canBlink(it) {
-  if (!it.eyes.length || it.covered.length || !canShift(it)) return false;
-  if (it.parts.eyes.length > 2 || eyePlaces(asDrawing(it.design).body, it.view).length > 2) return false;
-  if (it.blinks === undefined) {
-    const shut = it.turned({ blink: true });
-    it.blinks = it.eyes.some(q => q.color !== shut.get(squareOf(q.c, q.r))?.color);
-  }
-  return it.blinks;
-}
-
-// Without a neck, look for a plain field around the eyes. Follow it down to the
-// mouth and cheeks. A patterned face or marks running into the body are ambiguous.
-function plainFace(it) {
-  const { left, right, top, bottom } = edgesOf(it.eyes);
-  const eyes = new Map(it.eyes.map(q => [squareOf(q.c, q.r), q]));
-  const limbs = new Set([it.parts.arms, it.parts.legs, it.parts.tail, it.parts.hanging].flat(2).map(q => squareOf(q.c, q.r)));
-  const at = (c, r) => limbs.has(squareOf(c, r)) ? undefined : it.squares.get(squareOf(c, r));
-  const plain = at(left - 1, top);
-  if (!plain) return;
-  const clear = c => {
-    for (let r = top; r <= bottom; r++) if (!eyes.has(squareOf(c, r)) && at(c, r)?.ch !== plain.ch) return false;
-    return true;
-  };
-  for (let c = left - 1; c <= right + 1; c++) if (!clear(c)) return;
-  const reach = Math.max(2, bottom - top), marks = new Map(eyes);
-  let from = left - 1, to = right + 1;
-  while (left - from < reach && clear(from - 1)) from--;
-  while (to - right < reach && clear(to + 1)) to++;
-  for (let r = bottom + 1; r <= bottom + Math.max(2, bottom - top); r++) {
-    const row = Array.from({ length: to - from + 1 }, (_, i) => at(from + i, r));
-    if (row.some(q => !q) || row.filter(q => q.ch === plain.ch).length < row.length / 2) {
-      if (r === bottom + 1) return;
-      break;
-    }
-    if (row[0].ch !== plain.ch && at(from - 1, r)?.ch === row[0].ch) break;
-    if (row.at(-1).ch !== plain.ch && at(to + 1, r)?.ch === row.at(-1).ch) break;
-    for (const q of row) if (q.ch !== plain.ch) marks.set(squareOf(q.c, r), q);
-  }
-  return (dc, dr, ms) => {
-    const shown = new Map(it.squares);
-    for (const [key, { c, r }] of marks) {
-      const dest = at(c + dc, r + dr);
-      if (!dest) return;
-      // Only a cheek can reach the shaded rim. Eyes stay on the face.
-      if (!marks.has(squareOf(dest.c, dest.r)) && dest.ch !== plain.ch && (eyes.has(key) || !dc || c !== from && c !== to)) return;
-      shown.set(key, { ...plain, c, r, place: undefined });
-    }
-    return frame(new Map([...shown, ...shifted(marks, dr, dc)]), ms, dc, dr, [0, 0]);
-  };
-}
-
-// Where a neck is marked move the entire head, including the place for a hat.
-function headPart(it) {
-  const { body } = asDrawing(it.design), { neck } = it.view === 'side' ? body.side : body;
-  if (!canBlink(it)) return;
-  if (!neck) return plainFace(it);
-  const { left, top } = placeOfMain(it);
-  const inside = q => neck.head.some(([a, b, last]) => q.c >= left + a && q.c <= left + b && q.r <= top + last);
-  if (!it.eyes.every(inside)) return;
-  const limbs = new Set([it.parts.arms, it.parts.legs, it.parts.tail, it.parts.hanging].flat(2).map(q => squareOf(q.c, q.r)));
-  const head = new Map(), trunk = new Map();
-  for (const [at, q] of it.squares) (inside(q) && !limbs.has(at) ? head : trunk).set(at, q);
-  if (trunk.size < head.size / 5 || edgesOf(trunk.values()).bottom !== it.lowest) return;
-  return (dc, dr, ms) => frame(new Map([...trunk, ...shifted(head, dr, dc)]), ms, dc, dr);
-}
-function* nod(it) {
-  const move = headPart(it);
-  if (move) {
-    const dip = move(0, 1, 150) ?? move(0, -1, 150);
-    if (dip) yield { shows: [restFor(it, 200), dip, restFor(it, 130), dip, restFor(it, 350)] };
-  }
-}
-function* shake(it) {
-  const move = headPart(it);
-  if (!move || mirrors(it, it.design)) return;
-  const left = move(-1, 0, 100), right = move(1, 0, 100);
-  if (!left || !right) return;
-  yield { shows: [restFor(it, 200), left, right, left, right, restFor(it, 300)] };
-}
-
-// Slide both eyes on a plain stretch of face. The newly exposed strip has the face color, without borrowing
-// a painted square from the other side. The head stays put.
-function* look(it) {
-  if (!canBlink(it)) return;
-  const at = (q, dc = 0) => squareOf(q.c + dc, q.r), eyes = new Set(it.eyes.map(q => at(q)));
-  const face = new Map(), arms = new Set(it.parts.arms.flat().map(q => at(q)));
-  for (const q of it.eyes) {
-    for (const dc of [-1, 1]) for (const [x, y] of BESIDE) {
-      const beside = squareOf(q.c + dc + x, q.r + y);
-      if (!it.squares.has(beside) || arms.has(beside)) return;
-    }
-    const next = dc => {
-      let n = dc;
-      while (eyes.has(at(q, n))) n += dc;
-      if (!arms.has(at(q, n))) return it.squares.get(at(q, n));
-    };
-    const l = next(-1), r = next(1);
-    if (!l || !r || l.ch !== r.ch || l.ch === q.ch) return;
-    face.set(at(q), { ...l, c: q.c, place: undefined });
-  }
-  const glance = dc => {
-    const shown = new Map([...it.squares, ...face]);
-    for (const q of it.eyes) shown.set(at(q, dc), { ...q, c: q.c + dc });
-    return frame(shown, 450, dc, 0, [0, 0]);
-  };
-  const left = glance(-1), right = glance(1);
-  if (differing(left[0], right[0], it.figure.colors) >= 2) yield { shows: [restFor(it, 200), left, restFor(it, 120), right, restFor(it, 300)] };
-}
-
-// Use the rig's right angle turns. The hand must stick out past the body, even if the sleeve is the same color.
-function reaches(it) {
-  if (!it.parts.arms.length || it.design.body.arms?.grip || it.design.body.arms?.gripL) return;
-  const out = it.turned({ armR: 'hold' }), right = edgesOf(it.squares.values()).right;
-  if (edgesOf(out.values()).right <= right || differing(it.squares, out, it.figure.colors) < 3) return;
-  return out;
-}
-function* point(it) {
-  if (!mirrors(it, it.design)) return;
-  if (it.view === 'front') {
-    const out = reaches(it);
-    if (out) yield { shows: [restFor(it, 220), frame(out, 1050)] };
-    return;
-  }
-  // Only the arm moves. Where it has room, ease it out and back over the chest.
-  const { out, halfway } = extendedArm(it) ?? {}, start = restFor(it, 300), end = restFor(it, 320);
-  if (out) {
-    const hold = frame(out, 1050);
-    if (halfway) {
-      const near = frame(halfway(), 180);
-      yield { shows: [start, near, hold, near, end] };
-    }
-    yield { shows: [start, hold, end] };
-  }
-  // A shorter reach from the original shoulder can still fit at the edge of the frame.
-  if (it.design.body.arms?.style === 'block') {
-    const short = reaches(it);
-    if (short && (!out || differing(short, out))) yield { shows: [start, frame(short, 1050), end] };
-  }
-}
-// In profile the shoulder can be in the middle of the chest. Let the fist come out
-// in front of it with the first column of the sleeve still over the shoulder.
-function extendedArm(it) {
-  const { arms } = it.design.body;
-  if (!it.parts.arms.length || arms?.grip || arms?.gripL) return;
-  if (arms?.style !== 'block') {
-    const out = it.turned({ armR: 'hold' });
-    if (edgesOf(out.values()).right > edgesOf(it.squares.values()).right) return { out };
-  } else if (it.view === 'front') return { out: reaches(it) };
-  else {
-    const plain = it.drawn({ armR: 'none' }), held = it.drawn({ armR: 'hold', armsFront: true });
-    const [first, end] = added(held, plain);
-    if (end !== first + 1) return;
-    const base = it.show(asLayers(plain)), arm = it.show([{ px: held[first] }]);
-    const { left, right, top, bottom } = edgesOf(arm.values());
-    if (right - left < 2 || right - left <= bottom - top) return;
-    const edge = edgesOf([...base.values()].filter(q => q.r >= top && q.r <= bottom)).right;
-    if (!Number.isFinite(edge)) return;
-    const across = dc => new Map([...base, ...shifted(arm, 0, dc)]);
-    const distance = Math.max(0, edge - left), out = across(distance);
-    if (differing(it.squares, out, it.figure.colors) < 3) return;
-    const back = Math.min(distance, Math.floor((right - left) / 2));
-    return { out, halfway: back ? () => across(distance - back) : null };
-  }
-}
-function* punch(it) {
-  if (!mirrors(it, it.design) || !canShift(it)) return;
-  const out = extendedArm(it)?.out;
-  if (!out) return;
-  const ready = frame(shifted(it.squares, 0, -1), 180, -1);
-  for (const dc of [2, 1]) {
-    const strike = frame(shifted(out, 0, dc), 110, dc);
-    yield { shows: [restFor(it, 160), ready, strike, restFor(it, 260)], hit: 2 };
-  }
-}
-function bothArms(it, pose) {
-  const { arms } = it.parts;
-  if (it.view !== 'front' || arms.length !== 2) return;
-  const both = it.turned({ armL: pose, armR: pose }), ends = [];
-  for (const [i, arm] of arms.entries()) {
-    const without = it.turned(i ? { armL: pose, armR: 'none' } : { armL: 'none', armR: pose });
-    const visible = [...both.values()].filter(q => q.ch !== without.get(squareOf(q.c, q.r))?.ch);
-    if (visible.length < Math.max(2, arm.length / 2)) return;
-    if (pose === 'up' && Math.min(...visible.map(q => q.r)) >= Math.min(...arm.map(q => q.r))) return;
-    if (pose === 'crossed') ends.push(visible.filter(q => q.c === i - 1));
-  }
-  if (pose === 'crossed' && !ends[0].some(q => ends[1].some(other => other.r === q.r))) return;
-  if (differing(it.squares, both, it.figure.colors) >= 4) return both;
-}
-function* cheer(it) {
-  const up = bothArms(it, 'up');
-  if (!up) return;
-  const high = frame(up, 240), down = restFor(it, 180);
-  yield { shows: [down, high, down, high, restFor(it, 300)] };
-}
-function* clap(it) {
-  const { arms } = it.design.body;
-  if (arms?.style !== 'block' || arms.grip || arms.gripL) return;
-  const meet = bothArms(it, 'crossed');
-  if (!meet) return;
-  const closed = frame(meet, 100), apart = restFor(it, 160);
-  yield { shows: [apart, closed, apart, closed, restFor(it, 300)] };
-}
-
-// The legs in their entirety, even when one stands exactly behind the other.
-function straightLegs(it) {
-  const legs = it.layers.filter(one => one.leg !== undefined && one.px.length);
-  if (legs.length !== 2 || it.design.body.legs?.splay || (it.view === 'side' && it.design.body.side?.splay)) return;
-  return legs.map(({ px }) => ({ px, ...edgesOf(px.map(([c, r]) => ({ c, r }))) })).sort((a, b) => a.left - b.left);
-}
-function* sit(it) {
-  const legs = straightLegs(it), rise = it.lowest - edgesOf(it.bare.values()).bottom;
-  if (!legs || rise < 2 || rise > REACH) return;
-  const turned = new Map(), base = shifted(it.bare, rise);
-  for (const [i, { px, left, right, top, bottom }] of legs.entries()) {
-    if (bottom !== it.lowest || top !== bottom - rise + 1 || right - left > rise) return;
-    const sign = i || mirrors(it, it.design) ? 1 : -1, start = sign > 0 ? right : left;
-    const across = px.map(([c, r, ...its]) => [start + sign * (r - top), bottom - sign * (c - start) - (right - left), ...its]);
-    const foot = it.show([{ px: across }]);
-    // From the front both feet must show beyond their former edges.
-    if (!mirrors(it, it.design) && ![...foot.values()].some(q => sign * (q.c - start) >= 2 && !base.has(squareOf(q.c, q.r)))) return;
-    for (const [at, q] of foot) turned.set(at, q);
-  }
-  const toe = edgesOf(turned.values()).right;
-  if (toe <= legs[1].right || ![...turned.values()].some(q => q.c === toe && !base.has(squareOf(q.c, q.r)))) return;
-  const low = dips(it).slice(0, 1);
-  yield { shows: [restFor(it, 200), ...(low.length ? [lowFrame(low, 150)] : []), frame(new Map([...turned, ...base]), 1650, 0, rise)] };
-}
-function* kick(it) {
-  if (!mirrors(it, it.design) || !canShift(it)) return;
-  const legs = straightLegs(it);
-  if (!legs || legs.some(({ top, bottom }) => bottom !== it.lowest || bottom - top < 2)) return;
-  const [standing, { px, left, right, top }] = legs;
-  const planted = it.show([{ px: standing.px }]), base = new Map([...planted, ...it.bare]);
-  // Turn every square through a right angle, starting clear of the supporting leg.
-  const start = Math.max(right, standing.right + 1), row = Math.min(it.lowest - 1, top + right - left);
-  const across = px.map(([c, r, ...its]) => [start + r - top, row - (c - left), ...its]);
-  const out = it.show([{ px: across }]);
-  const joins = q => BESIDE.some(([dc, dr]) => base.has(squareOf(q.c + dc, q.r + dr)));
-  if (pieces(out, BESIDE).length !== 1 || ![...out.values()].some(q => q.c === start && joins(q))) return;
-  if (![...out.values()].some(q => q.c === start && [1, 2].every(n => out.has(squareOf(start + n, q.r)) && !base.has(squareOf(start + n, q.r))))) return;
-  const low = dips(it).slice(0, 1);
-  if (!low.length) return;
-  const strike = frame(new Map([...base, ...out]), 150);
-  // Recover over the same feet if both hips still meet the body. Otherwise step back with it.
-  const torso = shifted(it.bare, 0, -1);
-  const supported = legs.every(({ px, top }) => px.some(([c, r]) => r === top && torso.has(squareOf(c, r - 1))));
-  const feet = it.show(it.layers.filter(one => one.leg !== undefined));
-  const back = frame(supported ? new Map([...feet, ...torso]) : shifted(it.squares, 0, -1), 110, -1);
-  yield { shows: [restFor(it, 180), lowFrame(low, 150), strike, back, restFor(it, 300)], hit: 2 };
-}
-
 // ---------- down ----------
-const lowered = it => (it.legs.length && onLegs(it, 1)) || squeezed(it)?.shown || null;
+const lowered = it => (it.legs.length && onLegs(it, 1)) || squeezed(it);
 
 // It with all but its legs `low` rows further down, over them, and with the foot of each visible leg moved by swing(its
 // number from the left) columns: its hip stays, and between the two it goes along in proportion. null: something would
@@ -796,9 +278,7 @@ function onLegs(it, low, swing) {
     layers[layer].px = layers[layer].px.filter(([c, r]) => it.bare.has(squareOf(c, r)) || !body.has(squareOf(c + aside(r), r))).map(([c, r, ...its]) => [c + aside(r), r, ...its]);
   });
   const shown = it.show(layers), left = new Set([...shown.values()].map(q => q.layer)), seen = it.legs.filter(({ layer }) => left.has(layer)).length;
-  if (seen < it.legs.length / (swing ? 2 : 1)) return null;
-  if (low > 1) return soundPose(it, shown, 0, low) ? shown : null;
-  return isWhole(it, shown) ? shown : null;
+  return seen >= it.legs.length / (swing ? 2 : 1) && isWhole(it, shown) ? shown : null;
 }
 
 // It with one row less: that row goes and all above comes down by one. Never a row with an eye in it or between two (they
@@ -818,7 +298,7 @@ function squeezed(it) {
     const shown = without(gone), beside = by => { const rows = []; for (let r = gone + by; art[r - top] === art[gone - top]; r += by) rows.push(r); return rows; };
     if (!isWhole(it, shown) || holesIn(shown) > holesIn(squares)) continue;
     alike.set(shown, () => [...beside(-1), ...beside(1)].sort((a, b) => Math.abs(a - gone) - Math.abs(b - gone)).slice(0, OTHERS).map(without));
-    return { shown, gone };
+    return shown;
   }
   return null;
 }
@@ -828,24 +308,14 @@ const alike = new WeakMap(), OTHERS = 5;
 
 // ---------- whether a picture is sound ----------
 // Nothing came off, and its eyes are all there, moved alike and as far as the engine looks for them (lay-plays.js).
-const isWhole = (it, shown, dc) => shown.size >= LEAST && piecesIn(shown) <= it.loose && !!eyesIn(it, shown, dc);
-// The template knows how far it moved sideways. Look for its eyes in that column, as far as the engine can find them.
-function eyesIn({ eyes }, shown, dc = 0) {
-  if (Math.abs(dc) > REACH) return;
-  const dr = [0, 1, -1, -2].find(dr => eyes.every(q => shown.get(squareOf(q.c + dc, q.r + dr))?.ch === q.ch));
-  if (dr !== undefined) return [dc, dr];
-}
+const isWhole = (it, shown) => shown.size >= LEAST && piecesIn(shown) <= it.loose && eyesIn(it, shown) !== undefined;
+// How many rows further down its eyes are than at rest, or undefined when they aren't there whole.
+const eyesIn = ({ eyes }, shown) => [0, 1, -1, -2].find(by => eyes.every(q => shown.get(squareOf(q.c, q.r + by))?.ch === q.ch));
 // The engine blinks in a picture by drawing the eyes itself, and it draws them over all of it. An eye an arm lies over
 // couldn't be drawn like that, and it would stare in all of the pictures: so there the eye lies over the arm.
-function withOpenEyes(it, shown, dc) {
-  return it.covered.length ? openEyesAt(it, shown, eyesIn(it, shown, dc)) : shown;
-}
-function openEyesAt(it, shown, [dc, dr]) {
-  if (!it.covered.length) return shown;
-  return new Map([...shown, ...it.covered.map(q => {
-    const c = q.c + dc, r = q.r + dr;
-    return [squareOf(c, r), { ...q, c, r }];
-  })]);
+function withOpenEyes(it, shown) {
+  const by = eyesIn(it, shown);
+  return it.covered.length ? new Map([...shown, ...it.covered.map(q => [squareOf(q.c, q.r + by), { ...q, r: q.r + by }])]) : shown;
 }
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]], BESIDE = AROUND.filter(([c, r]) => !c || !r);
 // Its squares by the pieces they hang together in, also at a corner.
@@ -905,11 +375,11 @@ const roundMs = (pictures, back) => roundOfSteps({ steps: pictures.map(({ ms }) 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // The number that goes with a moment: as many rounds as fill about two seconds, one and a half squares for each picture
-// that shows in a round, the template's hit picture or the last picture by default. (Flying, sleeping and dancing have none.)
-function numberOf(as, pictures, back, hit = pictures.length - 1) {
+// that shows in a round, the last picture as the one that hits. (Flying, sleeping and dancing have none.)
+function numberOf(as, pictures, back) {
   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
-  return as === 'attack' || as === 'fight' ? { hit } : {};
+  return as === 'attack' || as === 'fight' ? { hit: pictures.length - 1 } : {};
 }
 
 // as: another moment it's for now (without it, the one it has). set: which of its numbers a person chose ("times",

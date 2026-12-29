@@ -550,8 +550,6 @@ pub enum HostEvent {
     MadeSaved { id: String, rev: u64, text: String },
     /// A made companion was deleted. It comes after the companion was told to vanish.
     MadeRemoved { id: String, rev: u64 },
-    /// A problem entry changed. No draft text or recovery copy goes to an overlay.
-    FileProblems { draft: bool, rev: u64 },
     /// Plugged in, on battery or saving energy: the page paces its frames for it.
     Power { mode: PowerMode },
     /// Show me (`panel::show_me`): `id` does `key` now, with the partner `with` if any; one off
@@ -1183,12 +1181,6 @@ impl Overlays {
     pub fn failures(&self) -> Vec<Failed> {
         let st = self.shared.lock();
         st.cast.members.iter().filter_map(|m| Some(Failed { id: m.id.clone(), failure: m.failed.clone()? })).collect()
-    }
-
-    pub fn file_problems(&self, draft: bool, rev: u64) {
-        for o in &mut self.shared.lock().overlays {
-            o.send(HostEvent::FileProblems { draft, rev });
-        }
     }
 
     /// A made companion is gone for every overlay's page. It has left the screen before.

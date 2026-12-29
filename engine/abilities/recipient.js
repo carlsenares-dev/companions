@@ -1,4 +1,6 @@
 // A bystander keeps its own run. Stop addressing it when it leaves or starts something else.
+import { modeOf } from '../modes.js';
+import { bystander } from '../records.js';
 import { later } from '../clock.js';
 import { isCurrent } from '../core.js';
 import { cast } from '../companion.js';
@@ -15,16 +17,20 @@ export function recipient(me) {
 // starting gaze, and only the most recent reaction may give it back.
 const gazes = new WeakMap();
 export function glance(me, eyes) {
+  if (!bystander(me, 'look')) return () => {};
   const old = gazes.get(me), here = recipient(me);
   const before = old?.here() && me.pose.eyes === old.eyes ? old.before : me.pose.eyes;
   const gaze = { here, before, eyes };
   gazes.set(me, gaze);
   me.pose.eyes = eyes;
-  return () => {
+  const restore = () => {
     if (gazes.get(me) !== gaze) return;
     gazes.delete(me);
+    if (me.restoreGaze === restore) delete me.restoreGaze;
     if (here() && me.pose.eyes === eyes) me.pose.eyes = before;
   };
+  if (modeOf(me)) me.restoreGaze = restore;
+  return restore;
 }
 
 // A gift can outlast many actions, but never a departure and return.

@@ -8,7 +8,7 @@
 // into the pocket.
 
 import { clockNow } from '../clock.js';
-import { env, animate, wait, isCurrent, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
+import { may, env, animate, wait, isCurrent, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse, handPoint, spotPoint } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { blit, colorOf } from '../pixels.js';
@@ -87,7 +87,9 @@ export async function likeness(g, { wrong = pick(['upside', 'crooked']), then = 
   let at = { x: spot.x, y: me.y };
   const ground = () => { const q = ledge.geom(); if (q) at = { x: q.x1 + dx, y: q.y }; return at; };
   const ends = ledge.geom(), back = clamp((side > 0 ? me.x - ends.x1 : ends.x2 - me.x) / s - 7, 0, BACK);
-  const work = blockWork(me, ground);
+  const calm = !may(g, 'medium');
+  if (calm) { wrong = 'crooked'; then = 'blinks'; }
+  const work = blockWork(me, ground, { on: calm ? ledge : null });
   let fig = null, tossed = null;
   try {
     setShape(me, 'normal', 'front');
@@ -118,39 +120,47 @@ export async function likeness(g, { wrong = pick(['upside', 'crooked']), then = 
     }
     // A step back, and a good look at it.
     await wait(100, g);
-    if (back > 1) await shuffle(g, -side * back, 130 + back * 36);
+    if (!calm && back > 1) await shuffle(g, -side * back, 130 + back * 36);
     await wait(260, g);
-    if (wrong === 'upside') await tiltTooFar(g, side);
-    else await measure(g, side, near);
-    // No, no.
-    await animate(290, g, t => { me.rot = 0.07 * Math.sin(t * Math.PI * 4); p.eyes = 'closed'; });
-    me.rot = 0; p.eyes = there;
-    if (back > 1) await shuffle(g, side * back, 120 + back * 36);
-    if (wrong === 'upside') {
-      await animate(140, g, t => { p[near] = 1.9 * t; });
-      await animate(330, g, t => { fig.head.rot = Math.PI * (1 + easeInOut(t)) + 0.4 * Math.sin(t * Math.PI) * t; p[near] = lerp(1.9, 1.2, t); });
-      fig.head.rot = 0;
+    if (calm) {
+      const dx = fig.head.dx;
+      await animate(380, g, t => { p[near] = 1.9 * easeInOut(t); me.rot = side * 0.12 * t; });
+      await animate(450, g, t => { fig.head.dx = dx * (1 - easeInOut(t)); p[near] = lerp(1.9, 1.4, t); me.rot = side * 0.12 * (1 - t); });
     } else {
-      // Too far. Back: too far. There.
-      let from = fig.head.dx;
-      for (const to of [-Math.sign(from) * 2, Math.sign(from), 0]) {
-        await animate(130, g, t => { p[near] = lerp(1.2, 1.9, t); });
-        await animate(110, g, t => { fig.head.dx = Math.round(lerp(from, to, t)); p[near] = lerp(1.9, 1.4, t); });
-        from = to;
-        await wait(to ? 190 : 60, g);
+      if (wrong === 'upside') await tiltTooFar(g, side);
+      else await measure(g, side, near);
+      // No, no.
+      await animate(290, g, t => { me.rot = 0.07 * Math.sin(t * Math.PI * 4); p.eyes = 'closed'; });
+      me.rot = 0; p.eyes = there;
+      if (back > 1) await shuffle(g, side * back, 120 + back * 36);
+      if (wrong === 'upside') {
+        await animate(140, g, t => { p[near] = 1.9 * t; });
+        await animate(330, g, t => { fig.head.rot = Math.PI * (1 + easeInOut(t)) + 0.4 * Math.sin(t * Math.PI) * t; p[near] = lerp(1.9, 1.2, t); });
+        fig.head.rot = 0;
+      } else {
+        // Too far. Back: too far. There.
+        let from = fig.head.dx;
+        for (const to of [-Math.sign(from) * 2, Math.sign(from), 0]) {
+          await animate(130, g, t => { p[near] = lerp(1.2, 1.9, t); });
+          await animate(110, g, t => { fig.head.dx = Math.round(lerp(from, to, t)); p[near] = lerp(1.9, 1.4, t); });
+          from = to;
+          await wait(to ? 190 : 60, g);
+        }
       }
     }
     work.tread(block);
     { const q = fig.at(); fx.star(q.x + side * 5 * s, q.y - fig.tall() + s, 380); }
     p[near] = 'side';
     await wait(80, g);
-    await shuffle(g, -side * Math.min(back, LITTLE), 210);
-    await wait(220, g);
-    // Yes! And it shows you.
-    Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' });
-    for (let k = 0; k < 2; k++) { await animate(210, g, t => { me.jump = 14 * s * t * (1 - t); }); me.jump = 0; pulse(me, 'squash'); await wait(50, g); }
-    Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
-    p[near] = 1.5;
+    if (!calm) {
+      await shuffle(g, -side * Math.min(back, LITTLE), 210);
+      await wait(220, g);
+      // Yes! And it shows you.
+      Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' });
+      for (let k = 0; k < 2; k++) { await animate(210, g, t => { me.jump = 14 * s * t * (1 - t); }); me.jump = 0; pulse(me, 'squash'); await wait(50, g); }
+      Object.assign(p, { armL: 'side', armR: 'side', eyes: 'center' });
+      p[near] = 1.5;
+    }
     await wait(380, g);
     await blinks(g, fig);
     await wait(280, g);
@@ -159,17 +169,18 @@ export async function likeness(g, { wrong = pick(['upside', 'crooked']), then = 
     p.eyes = there; p[near] = 1.2;
     await wait(130, g);
     const from = fig.at(), size = 0.45;
-    fig.at = () => from; work.letGo();
+    fig.at = () => from; if (!calm) work.letGo();
     await animate(170, g, t => { fig.low = t < 0.7 ? 1 : 0; });
     fig.pose = { armL: 'up', armR: 'up' };
+    if (calm) work.letGo({ shrink: true });
     await animate(380, g, t => { const x = me.x + side * 2 * s, y = me.y - 4 * s; fig.at = () => ({ x: lerp(from.x, x, t), y: lerp(from.y, y, t) }); fig.hop = 4 * 9 * s * t * (1 - t); fig.size = t < 0.6 ? 1 : lerp(1, size, (t - 0.6) / 0.4); p[near] = lerp(1.2, 0.3, t); });
     props.delete(fig);
-    fx.star(me.x + side * 3 * s, me.y - 5 * s, 300);
+    if (!calm) fx.star(me.x + side * 3 * s, me.y - 5 * s, 300);
     pulse(me, 'squash');
     Object.assign(p, { eyes: 'center' }); p[near] = 'side';
     await wait(300, g);
   } finally {
-    work.letGo();
+    if (calm) work.clear(); else work.letGo();
     for (const prop of [fig, tossed]) if (prop) props.delete(prop);
     if (isCurrent(g)) {
       Object.assign(me, { rot: 0, jump: 0, bob: 0 });
@@ -250,5 +261,7 @@ const ENDS = {
 
 export default {
   label: 'Builds figure',
+  size: 'small',
+  smallReach: { local: true, up: 33, left: 23, right: 23 },
   async idle(g) { await likeness(g); },
 };

@@ -10,6 +10,7 @@
 // every run token (the sheep's first), for the gallery; fenceProp() and number() are for its other
 // moves (the pest that's counted out: countout.js, the dream in woolnap.js).
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
@@ -85,6 +86,7 @@ export default {
   label: 'Counts sheep',
   size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
+  roomForPair: (me, friend) => lineUp(me, [friend]),
   partners: ['pig', 'cow'],
   async idle(g) {
     const me = g.me;
@@ -153,6 +155,7 @@ function lineUp(me, friends) {
   const fence = clamp(me.x + dir * (HALF + BEFORE * k / 2) * s, q.x1 + room(left), Math.max(q.x1 + room(left), end - room(right))) - q.x1;
   // place(-1) is just before the fence, place(0) just after it.
   const place = i => fence + (i < 0 ? -dir * (HALF - (i + 0.5) * BEFORE * k) : dir * (HALF + (i + 0.5) * AFTER * k)) * s;
+  if (!canMakeRoom([me, ...friends, { x: q.x1 + place(-1), y: q.y }, { x: q.x1 + place(0), y: q.y }], 14 * s)) return null;
   return { base, dir, fence, place };
 }
 
@@ -179,7 +182,7 @@ export async function countAll([gS, ...gF]) {
   const line = lineUp(S, gF.map(g => g.me));
   if (!line) return;
   const { base, dir, place } = line, q0 = base.geom(), here = () => all.filter(g => isCurrent(g) && g.me.anchor && baseOf(g.me.anchor).id === base.id);   // (not walking just now)
-  hooks.makeRoom?.([...all.map(g => g.me), { x: q0.x1 + place(-1), y: q0.y }, { x: q0.x1 + place(0), y: q0.y }], 14 * s);
+  if (hooks.makeRoom?.([...all.map(g => g.me), { x: q0.x1 + place(-1), y: q0.y }, { x: q0.x1 + place(0), y: q0.y }], 14 * s) === false) return;
   // They line up behind it.
   await Promise.all(all.map(async (g, i) => {
     await wait(i * 260, g);

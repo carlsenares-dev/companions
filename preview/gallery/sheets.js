@@ -116,6 +116,13 @@ import { hug as cupidHug } from '../../engine/abilities/hugmother.js';
 import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
+import { setMode } from '../../engine/modes.js';
+import { bowToYou, contest } from '../../engine/abilities/playerbows.js';
+import { likeness } from '../../engine/abilities/playerlikeness.js';
+import { sortFew, findOne } from '../../engine/abilities/playerpockets.js';
+import { swap as swapBlocks } from '../../engine/abilities/playerswap.js';
+import armorIdle from '../../engine/abilities/playerarmor.js';
+import saveTrip from '../../engine/abilities/playersave.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
 import * as playercake from '../../engine/abilities/playercake.js';
@@ -216,8 +223,8 @@ import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
-  ROPE } from '../../engine/props.js';
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, HEART, ZED, BANG, NOTES, ROPE } from '../../engine/props.js';
+import { FILE, PARTY_COLORS } from '../../engine/game-art.js';
 import { HOOK_GUN, HOOK, wormholePixels } from '../../engine/way-art.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
@@ -1788,7 +1795,7 @@ async function play(strip, row, onFrame) {
   clock.reset(START, seedOf(`${strip.id}:${row.label}`));
   resetPointer();                                    // each recording has its own pointer input
   fx.clear(); props.clear();
-  const world = makeWorld(strip, row.design);
+  const world = makeWorld({ ...strip, ...row.scene }, row.design);
   scratch.canvas.width = world.w; scratch.canvas.height = world.h;
   const me = makeCompanion(row.design, world.S);
   row.setup?.(me);
@@ -1797,7 +1804,7 @@ async function play(strip, row, onFrame) {
     arrive(c, { ledge, dx: at * world.S - ledge.geom().x1, rest: 'stand' });
     snapShape(c);
   };
-  putDown(me, strip.start);
+  putDown(me, row.scene?.start ?? strip.start);
   const others = (row.with || []).map(o => { const c = makeCompanion(o.design, world.S); putDown(c, o.start); return c; });
   const everyone = [...others, me];
   cast.splice(0, cast.length, ...everyone);           // they're the ones on screen (so they see each other)
@@ -2194,6 +2201,36 @@ const STRIPS = [
     about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
     run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
+  { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
+    about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
+    rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>
+      ['gardener', 'keeper'].map((key, i) => {
+        const x = { Hello: 39, Swap: 43, Cake: 49 }[move];
+        return { design: testDesign(key), label: move + '\n' + key, setup: me => { me.demo = move; },
+          scene: { start: [0, x ? 14 : move === 'Bridge' ? 17 : move === 'Pool' ? 51 : 29],
+            blocks: move === 'Bridge' ? [[0, 25, 34], [47, 80, 34]] : [[0, 58, 34]] },
+          with: x ? [{ design: testDesign(i ? 'gardener' : 'keeper'), start: [0, x] }] : [] };
+      })),
+    run: async (g, w, [friend]) => {
+      const me = g.me, move = me.demo;
+      setMode('ambient', cast);
+      try {
+        if (move === 'Bow') return await bowToYou(g);
+        if (move === 'Hello') return await contest([g, friend]);
+        if (move === 'Figure') return await likeness(g);
+        if (move === 'Pocket') return await findOne(g, false);
+        if (move === 'Sort') return await sortFew(g, [-11, 11]);
+        if (move === 'Swap') return await swapBlocks([g, friend]);
+        if (move === 'Cake') return await playercake.two([g, friend], playercake.tableForTwo(me, friend.me, true), true);
+        if (move === 'Armor') return await armorIdle.idle(g);
+        const bridge = move === 'Bridge', spot = bridge ? blockSpot(1, 57, w) : floorSpot(69, w);
+        const from = me.anchor.ledge;
+        Object.assign(me, { anchor: null, moving: true, dest: spot });
+        if (bridge) await buildAcross(spot, g, from, { calm: true });
+        else await saveTrip.travel(spot, g, from);
+        arrive(me, spot);
+      } finally { setMode(null); }
+    } },
   // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
   { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
     about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',

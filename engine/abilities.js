@@ -19,6 +19,8 @@
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },
 //     idle: async g => { ... },                             // something it does now and then on its own
+//     smallReach: { local: true, up: 22, left: 9, right: 9 }, // room for the small branch alone in Ambient
+//     smallTrip: (me, dx, dy) => true,                      // a near trip that has a small way in Ambient and Relaxed
 //     room: me => true,                                     // ... that says itself whether there's room for it where it is, before it is picked (idle-room.js): then
 //                                                           // nobody measures how far it reaches (tools/idle-reach.mjs). It asks the same again as it begins
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump

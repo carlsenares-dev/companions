@@ -379,7 +379,7 @@ fn display_order_scale_and_taskbar_do_not_change_which_screen_has_more_of_a_wind
 
 #[test]
 fn f11_hides_the_bars_only_while_the_browsers_own_screen_is_full() {
-    let browser = Sight { own: Some("side".into()), bars: 10, page: 20, ..Sight::default() };
+    let browser = Sight { own: Some("side".into()), bars: 10, page: 20, full: vec![] };
     let full = Sight { bars: 0, full: vec!["side".into()], ..browser.clone() };
     assert_eq!(wrong(&browser, false), None);
     assert!(wrong(&browser, true).is_some());
@@ -399,7 +399,6 @@ fn each_missing_or_extra_part_of_the_browser_picture_is_reported() {
             own: Some(own.clone()),
             bars: 1 + draw.below(100) as usize,
             page: 1 + draw.below(300) as usize,
-            maximized: false,
         };
         let video = Sight { full: vec![own.clone()], bars: 0, ..ordinary.clone() };
         assert_eq!(wrong(&ordinary, false), None);

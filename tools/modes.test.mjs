@@ -255,6 +255,62 @@ test('only a solo Relaxed medium draw rolls and the boundary is one quarter', t 
   assert.deepEqual(values, []);
 });
 
+test('a small move rolls once on its first permitted medium question', t => {
+  const a = make(), g = token(a);
+  setMode('relaxed', [a]);
+  const values = [.25, .2499];
+  t.mock.method(Math, 'random', () => { assert.ok(values.length); return values.shift(); });
+  for (const allowed of [false, true]) {
+    const r = open([g], admit(a, 'wave'));
+    a.does = { wave: false };
+    assert.equal(may(g, 'medium'), false);
+    delete a.does;
+    const what = { id: 'wave', size: 'medium', raise: true };
+    assert.ok(why(a, what));
+    assert.equal(refusal(a, what), null);
+    assert.equal(may(g, 'medium'), allowed);
+    assert.equal(may(g, 'medium'), allowed);
+    assert.equal(r.size, allowed ? 'medium' : 'small');
+    close(r, g);
+  }
+  assert.deepEqual(values, []);
+});
+
+test('no extra medium roll for a medium start, Show me, friends or full freedom', t => {
+  const a = make(), b = make(), g = token(a);
+  t.mock.method(Math, 'random', () => assert.fail('extra medium roll'));
+  for (const mode of [null, 'lively', 'wild']) {
+    setMode(mode, [a]);
+    during(g, { id: 'wave', size: 'small' }, () => assert.ok(may(g, 'medium')));
+  }
+  setMode('relaxed', [a, b]);
+  during(g, { id: 'wave', size: 'medium' }, () => assert.ok(may(g, 'medium')));
+  during(g, { id: 'wave', asked: true }, () => assert.ok(may(g, 'medium')));
+  during(g, 'wave', () => assert.ok(may(g, 'medium', [b])));
+  const pair = open([g, token(b)], admit(a, 'wave', [b]));
+  assert.ok(may(g, 'medium'));
+  close(pair, g);
+});
+
+test('a medium question with a friend never uses the solo allowance', t => {
+  const a = make(), b = make(), g = token(a);
+  setMode('relaxed', [a, b]);
+  t.mock.method(Math, 'random', () => assert.fail('rolled for a shared move'));
+  function check(others) {
+    const r = doing(a);
+    assert.equal(r.size, 'small');
+    assert.ok(may(g, 'medium', others));
+    assert.equal(r.mediumAllowed, undefined);
+  }
+  during(g, 'wave', () => check([b]));
+  const pair = open([g, token(b)], admit(a, { id: 'wave', turn: false }, [b]));
+  check();
+  close(pair, g);
+  const meeting = open([g, token(b)], admit(a, 'wave', [b]));
+  during(g, 'wave', () => check());
+  close(meeting, g);
+});
+
 test('a late friend has to fit a move that has already grown', () => {
   const a = make(), b = make('relaxed'), c = make('ambient');
   setMode('lively', [a, b, c]);

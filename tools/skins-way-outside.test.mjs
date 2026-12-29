@@ -68,10 +68,6 @@ Object.assign(globalThis, { IntersectionObserver: Watcher, ResizeObserver: SizeW
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} });
 document.defaultView.matchMedia = globalThis.matchMedia;
 mock.timers.enable({ apis: ['setTimeout'] });
-// (Whoever answers a question has read it first: the clock is that much further by then, or the click would count as a double one's second.)
-let reading = 0;
-const now = Date.now;
-Date.now = () => now() + reading;
 // (A browser takes a missing time as none. The pretended clock takes it as no number, and then a timer can come never.)
 const { setTimeout: after } = globalThis;
 globalThis.setTimeout = (does, ms = 0, ...more) => after(does, ms, ...more);
@@ -200,7 +196,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
     },
     // The button in the line of that skin: "change", "delete", "continue", "discard", "undo" …
     key(what, name) { const line = me.lines().find(one => (!name || one.text.includes(name)) && one.keys.some(key => key.startsWith(`skin:${what}:`))); return line?.keys.find(key => key.startsWith(`skin:${what}:`)) ?? null; },
-    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify([me.lines(), me.tiles()])}`); if (what === 'forgood' || what === 'cancel') reading += 1000; await me.press(key, how); },
+    async does(what, name, how) { const key = me.key(what, name); assert.ok(key, `there is “${what}” for ${name ?? 'one'} among: ${JSON.stringify([me.lines(), me.tiles()])}`); await me.press(key, how); },
     async wear(name) { const tile = me.tiles().find(one => one.name === name); assert.ok(tile, `there is ${name} among: ${me.names()}`); await me.press(`own:${tile.id}`); },
     async page(id) { me.whose = id; me.panel.choose(id); await settle(); },
 
@@ -797,7 +793,7 @@ each('With 64 colors a skin is kept and used; with one more the editor says that
   while (me.now().look === null) await me.press('undo');
   const now = me.now();
   await me.sent();
-  assert.equal(me.bar(), '', 'as it was used, so nothing is unfinished');
+  assert.equal(me.bar(), words('editor.kept'));
   await me.back();
   assert.deepEqual(me.words(), [], 'nothing is lost, so nothing is said');
   await isKept(t, me, now);
