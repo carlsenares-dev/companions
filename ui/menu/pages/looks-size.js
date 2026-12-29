@@ -30,9 +30,12 @@ function settle(now, does) {
   if (isThere && now.isOn && !now.pull && !now.isTyped) now.soon = setTimeout(show, CROSSES); else show();
 }
 
-// Who stands beside it: those on the screen, two on each side, and where nobody is there, two that everybody knows.
+// Who stands beside it: those on the screen, two on each side. With one there, or nobody, always the same three of our own: a small one, one
+// as large as most, and a large one.
+const MEASURES = ['voxel', 'bit', 'snowman'];
 export function besides(id, does) {
-  const others = [...new Set([...does.onScreen(), 'chrome', 'bit'])].filter(one => one !== id && does.runtime.inspect.all[one]).slice(0, 4);
+  const { all } = does.runtime.inspect, there = does.onScreen().filter(one => all[one]);
+  const others = (there.length > 1 ? there : MEASURES).filter(one => one !== id && all[one]).slice(0, 4);
   return [...others.slice(0, 2), id, ...others.slice(2)];
 }
 

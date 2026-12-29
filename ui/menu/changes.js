@@ -108,6 +108,13 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
+    // For an Undo that stands beside one setting of a companion (its colors: 'paint') and takes back only that. It's the same step as the one Undo
+    // has, so whichever is pressed, it goes back once. What went back is seen there; only what didn't is said.
+    canUndoOf: (id, setting) => history.canUndo(`${id} ${setting}`),
+    async undoOf(id, setting) {
+      if (await history.undo(`${id} ${setting}`) === false) say(t('made.no.failed'));
+      redraw();
+    },
   };
   // Something at the host that is on or off, or one of a few. all: { also, read, write } when it stands for more than that, which goes back as a whole.
   async function turn(key, name, now, set, next, temporary = false, all = null) {

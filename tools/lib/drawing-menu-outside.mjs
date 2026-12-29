@@ -361,7 +361,7 @@ Object.assign(cases, {
     await withMenu({}, async m => {
       const visit = await m.start();
       equal(m.files.drafts.size, 0, 'an untouched choice is not unfinished');
-      for (const key of ['start:noLegs', 'start:size:16', 'start:empty']) {
+      for (const key of ['start:size:16', 'start:empty']) {
         await until(() => m.at(key), key);
         m.click(key);
       }

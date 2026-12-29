@@ -65,7 +65,7 @@
     "recycle-bin": { "burp": 0.5, "pests:bug": 3.2 },
     "firefox": { "nightside": 4.7, "foxscarf": 5.1 },
     "steam": { "steampuff": 2.3 },
-    "tux": { "eggonfeet": 6.9, "pests:bug": 4.0, "pointer": 5.7 },
+    "tux": { "eggonfeet": 6.9, "pests:bug": 4.0, "pointer": 5.4 },
     "gopher": { "burrow": 0.7, "popup": 1.9 },
     "android": { "antennacopter": 0.8, "highfive": 2.2 },
     "duke": { "dukejuggle": 2.7, "pests:bug": 4.1 },
