@@ -90,13 +90,12 @@ function look(place, does, on) {
   does.snow(on);
   now.timer = on ? setTimeout(() => { now.timer = 0; does.snow(false); }, SEEN) : 0;
 }
-// The clock can change what can be done with the snow even while the menu stays open. (A timer takes no more than LONGEST, some weeks: after that long it is looked at again. One told of more would be over at once.)
-const LONGEST = 2 ** 31 - 1;
+// The clock can change what can be done with the snow even while the menu stays open.
 function again(place, does, at) {
   const now = place.here('everyone:again', () => ({ at: 0, timer: 0, end() { clearTimeout(this.timer); } }));
   if (now.at === at) return;
   clearTimeout(now.timer);
-  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.min(LONGEST, Math.max(0, at - Date.now()))) });
+  Object.assign(now, { at, timer: at === null ? 0 : setTimeout(() => { now.at = 0; does.redraw(); }, Math.max(0, at - Date.now())) });
 }
 
 // ---------- what happens now and then ----------

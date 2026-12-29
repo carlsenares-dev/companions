@@ -531,21 +531,6 @@ test('a copy of one of ours nobody touched isn’t kept, with or without a name,
   assert.deepEqual(keptIn(m), ['keep B']);
 });
 
-test('the draft and Use it remember a picture start unless a different beginning takes its place', async t => {
-  for (const replace of [false, true]) {
-    const starts = [], m = start(t, {
-      async keep(id, source, name, wish) { starts.push(wish?.fromPicture); return { id, became: 'kept' }; },
-      async use(id, about) { starts.push(about.fromPicture); return { id, became: 'kept' }; },
-    });
-    m.press('made:color');
-    begun(m, 'picture', A);
-    if (replace) begun(m, null, A);
-    await m.color(B);
-    await m.done(B);
-    assert.deepEqual(starts, [true, !replace, !replace]);
-  }
-});
-
 test('after an Undo back to the question, what is chosen there next counts', t => {
   for (const [way, about, kept] of [[null, A, ['keep A']], [null, { source: 'A', name: '' }, []], ['companion', A, []], ['picture', { source: 'Q', name: '' }, ['keep Q']]]) {
     const m = start(t);

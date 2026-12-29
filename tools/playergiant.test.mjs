@@ -16,11 +16,11 @@ const { makeCompanion } = await import('../engine/companion.js');
 const { default: giant, stageFor } = await import('../engine/abilities/playergiant.js'), { takeApart, giantOf } = await import('../engine/abilities/playergiantbody.js');
 
 const S = 4, skin = testDesign('gardener');
-function screen(w, h, windows = [], { keepFree } = {}) {
+function screen(w, h, windows = []) {
   env.ctx = context(); Object.assign(env, { S, W: w * S, H: h * S });
   const edges = windows.map((q, i) => ({ id: `w${i}`, ownerId: `win:${i}`, kind: 'edge', x1: q.x1 * S, x2: q.x2 * S, y: q.y * S }));
   initWorld({ snapshot: () => ({ surfaces: edges, occluders: edges.map((q, i) => ({ id: q.ownerId, l: q.x1, r: q.x2, t: q.y, b: (windows[i].bottom ?? h) * S, z: i + 1 })),
-    floor: { y: h * S - 6, x1: 0, x2: w * S }, keepFree, viewport: { width: env.W, height: env.H } }) });
+    floor: { y: h * S - 6, x1: 0, x2: w * S }, viewport: { width: env.W, height: env.H } }) });
 }
 function builder(x) {
   const me = makeCompanion(skin, S);
@@ -55,20 +55,6 @@ test('never where a window is in front of the floor', () => {
   assert.ok(span(stage, made)[0] >= 230 * S, 'beside the window');
 });
 
-test('where text is kept free, on the top of a window only where no other window is behind it', () => {
-  // The front window reaches down to the bottom, so its top is all there is; behind it, one as wide as the screen or only on its left.
-  const front = { x1: 20, x2: 380, y: 200 }, stage = (behind, keepFree) => {
-    screen(400, 260, [{ x1: 0, x2: behind, y: 30 }, front], { keepFree });
-    const me = builder(200), made = takeApart(me), it = stageFor(me, made);
-    return it && { on: it.ledge.id, left: span(it, made)[0] };
-  };
-  assert.equal(stage(400, false)?.on, 'w1', 'without that, over the one behind');
-  assert.equal(stage(400, true), null, 'no room beside the one behind');
-  const beside = stage(150, true);
-  assert.equal(beside?.on, 'w1');
-  assert.ok(beside.left >= 150 * S - 1, `beside it: from ${beside.left}`);
-});
-
 test('let go at any moment, it is gone soon and leaves nothing behind', () => {
   for (const cut of [50, 700, 1900, 2600, 4200]) {
     screen(400, 260); props.clear();
@@ -82,6 +68,37 @@ test('let go at any moment, it is gone soon and leaves nothing behind', () => {
     until(cut + 4000);
     assert.equal(props.size, 0, `let go at ${cut}`);
   }
+});
+
+test('both the flying pixels and the ones in place are plain in their own color', async t => {
+  const { bringBlocks } = await import('../engine/own-blocks.js');
+  const { readFile } = await import('node:fs/promises');
+  const { block } = JSON.parse(await readFile(new URL('./blocks/stripe.json', import.meta.url)));
+  const old = document.createElement;
+  t.after(() => { document.createElement = old; bringBlocks([]); props.clear(); });
+  screen(400, 260);
+  const me = builder(200), body = takeApart(me);
+  bringBlocks([block]);
+  function painted(kind) {
+    me.block = kind;
+    const sheets = [];
+    document.createElement = () => {
+      const ctx = context(), paint = [];
+      ctx.fillRect = (...rect) => paint.push([ctx.fillStyle, ...rect]);
+      ctx.drawImage = () => paint.push('picture');
+      sheets.push(paint);
+      return { getContext: () => ctx };
+    };
+    const big = giantOf(me, () => ({ x: 800, y: env.H - 6 }), 3, 1, body, { fly: 100, takes: 100 });
+    const parts = sheets.length;
+    big.draw(now + 50);
+    assert.ok(sheets.slice(parts).some(calls => calls.length));
+    big.draw(now + 250);
+    assert.ok(sheets.slice(0, parts).every(calls => calls.length));
+    props.delete(big);
+    return sheets;
+  }
+  assert.deepEqual(painted('block:' + block.id), painted('linen'));
 });
 
 test('its canvases stay small, however big it is and however sharp the screen', () => {

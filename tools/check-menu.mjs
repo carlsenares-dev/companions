@@ -60,7 +60,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 75, page: IN_ENGLISH },
   skins: { file: '/tools/webkit/menu-skins.js', checks: 26, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 50, page: IN_ENGLISH },
-  texts: { file: '/tools/webkit/window-texts.js', checks: 64, page: SETTINGS, long: 1800000 },
+  texts: { file: '/tools/webkit/window-texts.js', checks: 63, page: SETTINGS, long: 1800000 },
 };
 for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^page-.*\.js$/.test(file)).sort()) {
   const name = file.slice(0, -3), said = (await readFile(join(here, 'tools/webkit', file), 'utf8')).split('\n')[0].match(/^\/\/ ([\w-]+): (\d+) checks?, on (the preview|the menu alone)\b/);

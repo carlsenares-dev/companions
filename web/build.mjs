@@ -91,10 +91,6 @@ const LEFT_OUT = {
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
   drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
-  // Companions kept off text and controls (`keepFree` in a host's world): a page says itself where they may stay (`busy`, `floor.rest`).
-  'engine/occupied': 'export const lookAt = () => {}, keepsFree = () => false, covers = keepsFree, clearFloor = () => null;',
-  'engine/keep-free': 'export const goesFrom = (me, is) => is, clear = (me, ledge, y, s, lo, hi) => [[lo, hi]];',
-  'runtime/keep-free': 'export const isAway = () => false, mayComeBack = isAway, nowhere = isAway, goesAway = isAway, hideAway = null, backAgain = null, comesBack = null;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
 };
@@ -217,7 +213,7 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own module (it lists them on globalThis under SHARED), with those of its names that any part uses.
 const SHARED = 'companions.modules';
 // For these the parts bring their own code, including the real modules behind the script's stand-ins.
-const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
+const COPIED = new Set(['engine/building.js', 'engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
   ...Object.keys(SNOW_LATER).map(name => name + '.js')]);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
@@ -235,8 +231,8 @@ const PRIVATE = {
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn seatX',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove seatX',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',

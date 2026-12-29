@@ -77,7 +77,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
   function begin(file, picture) {
     asks = null; why = null; parts = null;
     clearTimeout(later);                                       // (that was about the one before)
-    its = { picture, name: nameFromFile(file.name), part: null, size: undefined, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
+    its = { picture, name: nameFromFile(file.name), part: null, size: SIZES.usual, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
     listen(); show('picture:go'); ask();
   }
   function listen() {
@@ -92,7 +92,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     working = true;
     clearTimeout(slow);
     slow = setTimeout(() => parts?.busy(true), 150);           // (most are there sooner, and a sign that only flashes is none)
-    reader.ask({ part, size: size ?? 'auto', colors, background });
+    reader.ask({ part, size, colors, background });
   }
   function came(got, isNewest) {
     its.problem = got.problem ?? null;
@@ -147,7 +147,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     const how = h('p', { class: 'ed-hint' }), about = h('p', { class: 'ed-hint' });
     const slider = (key, { least, most }, text, says) => {
       const number = h('output', {}), input = h('input', { type: 'range', min: least, max: most, step: 1, 'data-focus': `picture:${key}`, 'aria-label': text, oninput: () => { its[key] = Number(input.value); mark(); change(); } });
-      const mark = () => { const value = its[key] ?? its.drawing?.kept.size ?? SIZES.usual; input.value = String(value); number.textContent = String(value); input.setAttribute('aria-valuetext', says(value)); input.style.setProperty('--at', `${100 * (value - least) / (most - least)}%`); };
+      const mark = () => { input.value = String(its[key]); number.textContent = String(its[key]); input.setAttribute('aria-valuetext', says(its[key])); input.style.setProperty('--at', `${100 * (its[key] - least) / (most - least)}%`); };
       return { mark, element: h('label', { class: 'ed-slide' }, h('span', {}, text), input, number) };
     };
     const size = slider('size', SIZES, t('picture.size'), n => t('picture.squares', { n })), colors = slider('colors', COLORS, t('picture.colors'), n => String(n)), sliders = h('div', { class: 'ed-slides' }, size.element, colors.element), ground = h('div', { class: 'ed-behind' });

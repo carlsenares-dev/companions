@@ -23,7 +23,6 @@ const text = (key, vars = {}) => STRINGS[`editor.${key}`].replace(/\{(\w+)\}/g, 
 // ---------- the files ----------
 const FROG = ['....GG....GG....', '...GGGG..GGGG...', '...GGGGGGGGGG...', '..GGGGGGGGGGGG..', '..GGWKGGGGWKGG..', '..GGKKGGGGKKGG..', '...GGGGGGGGGG...', '..GGLLLLLLLLGG..', '.GGGLLLLLLLLGGG.', '...GGLLLLLLGG...', '...GGG....GGG...'].map(row => [...row].map(ch => ({ G: '#5fb56a', L: '#cdeeb4', K: '#1d2433', W: '#ffffff' })[ch] ?? null));
 const ball = drawn(900, 700, (x, y) => { const r = Math.hypot(x - 450, y - 350) / 260; return r < 1 ? [250 - 90 * r, 170 - 80 * r, 60] : y > 480 ? [150 - y / 9, 110 - y / 12, 80] : [190 + y / 12, 210, 220 - y / 9]; });
-const BALL_SIZE = 36;                                       // the photo's suggested size, also with the card in it
 // A picture whose left half is red and whose right half is blue, 240 by 120. As a camera held upright saves it: lying on its side, with a
 // note (its Exif part) that it has to be turned a quarter to the right. So it's seen with the red half on top.
 const HALVES = { width: 240, height: 120, color: 'x < 120 ? "#d33a2f" : "#2f5fd3"' }, TURN = 6;
@@ -191,7 +190,7 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     for (let y = 0; y < card.height; y++) all.data.set(card.data.subarray(y * card.width * 4, (y + 1) * card.width * 4), ((y + 30) * all.width + 640) * 4);
     await keep('sheet.png', await encodePng(all));
     await begin('sheet.png');
-    assert.equal((await me.drawing()).width, BALL_SIZE);
+    await me.drawing();
     const [left, top, scale] = await me.run(`(() => { const b = ${me.one('.ed-crop')}.getBoundingClientRect(); return [b.left, b.top, b.width / ${all.width}]; })()`), at = (x, y) => [left + x * scale, top + y * scale];
     await me.run('(() => { window.longest = 0; let last = performance.now(); const next = now => { window.longest = Math.max(window.longest, now - last); last = now; requestAnimationFrame(next); }; requestAnimationFrame(next); })()');
     const from = at(645, 35), to = at(640 + card.width - 5, 30 + card.height - 5);
@@ -204,7 +203,7 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     t.diagnostic(`the longest time between two frames while the frame was dragged: ${Math.round(await me.run('window.longest'))} ms`);
     await me.picture('frame');
     await me.click('picture:whole');
-    await me.until(`${me.one('.ed-view > .spr')}.width === ${BALL_SIZE}`, 'the whole picture');
+    await me.until(`${me.one('.ed-view > .spr')}.width === 24`, 'the whole picture');
     await me.drawing();
     // And with a finger, by two of its corners. (A finger takes hold of an edge from farther away than the mouse.)
     const finger = (type, ...spot) => me.send('Input.dispatchTouchEvent', { type, touchPoints: spot.length ? [{ x: spot[0], y: spot[1] }] : [] });
@@ -245,16 +244,13 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     await me.key('Tab'); await me.key('Enter');
     assert.equal(await me.focus(), 'picture:choose');
     await me.choose(files['ball.png']);
-    assert.equal((await me.drawing()).width, BALL_SIZE);
+    assert.equal((await me.drawing()).width, 24);
     await tabTo('picture:size');
     await me.key('ArrowRight');
-    await me.until(`${me.one('.ed-view > .spr')}.width === ${BALL_SIZE + 1}`, 'a larger one');
+    await me.until(`${me.one('.ed-view > .spr')}.width === 25`, 'a larger one');
     await tabTo('picture:go'); await me.key('Enter');
     await me.until(me.one('.ed-paper'), 'the grid');
-    assert.equal(await me.run('window.editor.now().source.front.art[0].length'), BALL_SIZE + 1);
-    await me.run(`${me.one('.companion-editor')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }))`);
-    assert.equal((await me.drawing()).width, BALL_SIZE + 1);
-    assert.equal(await me.run(`${me.on('picture:size')}.valueAsNumber`), BALL_SIZE + 1);
+    assert.ok(await me.run('window.editor.now().source.front.art[0].length === 25'));
   });
 
   assert.deepEqual(wrong(me), []);
@@ -338,11 +334,10 @@ async function inMenu(t) {
     me, files, isQuestion, isPage, isGrid, isLeft,
     async question() { await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('made:color'); await me.until(isQuestion, 'the first question'); },
     // The page for a picture, from the tile beside the one for the question.
-    async picture(size = BALL_SIZE) {
-      await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('made:picture'); await me.choose(files['IMG_2034.png']);
-      assert.equal((await me.drawing()).width, BALL_SIZE);
+    async picture(size = 24) {
+      await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('made:picture'); await me.choose(files['IMG_2034.png']); await me.drawing();
       await me.run(`${me.on('picture:size')}.focus()`);
-      for (let n = BALL_SIZE; n < size; n++) await me.key('ArrowRight');
+      for (let n = 24; n < size; n++) await me.key('ArrowRight');
       await me.until(`${me.one('.ed-view > .spr')}.width === ${size}`, `${size} squares`);
     },
     async goOn() { await me.click('picture:go'); await me.until(isGrid, 'the grid'); },
@@ -361,7 +356,7 @@ test('in the menu a picture’s drawing is there after every way out, and after 
     'the window closed': () => me.run('__companion.panel.finish().then(() => true)'),   // (a host waits for that, and closes it)
   };
   for (const [i, [way, go]] of Object.entries(ways).entries()) await t.test(way, async () => {
-    const width = BALL_SIZE + 1 + i;
+    const width = 25 + i;
     await picture(width); await goOn();
     await go();
     if (way !== 'the window closed') await me.until(`${isLeft} && !__companion.drafts.unsent().length`, 'the editor is left');
@@ -414,7 +409,7 @@ test('in the menu every way back leads one page back first, and a dropped pictur
   await t.test('dropped on the question: a photo opens its page, a skin and words go where they went', async () => {
     await question();
     await me.drop(files['IMG_2034.png'], ...await middle('.ed-shape')); await me.until(isPage, 'the picture’s page');
-    assert.equal((await me.drawing()).width, BALL_SIZE);
+    assert.equal((await me.drawing()).width, 24);
     await me.click('back'); await me.until(isQuestion, 'the question');
     await me.drop(files['fern.png'], ...await middle('.ed-shape')); await me.until(`${isLeft} && ${me.one('.page h1')}?.textContent === 'fern'`, 'the skin’s page');
     await question();

@@ -170,6 +170,11 @@ export function chosenPalette(design, pal, paint) {
 const UNSEEN = 0.15, LIGHT_EYE = '#F3F0EA', DARK_EYE = '#1E1A17', MOVING = ['rainbow', 'aurora'];
 export function clearEyes(design, look, pal, now, before) {
   const { eyes, art, side } = design.body, closed = Object.entries(eyes?.closed || {});
+  // A person's shared color has no hand-checked palette to compare with.
+  if (!before && (design.body.kind !== 'art' || design.body.edged)) {
+    look.eye = lightness(look.main) > 0.55 ? DARK_EYE : LIGHT_EYE;
+    return;
+  }
   // The colors a letter has, one after the other in a skin that moves.
   const around = letter => (MOVING.includes(look.fx) && !pal.keep.has(letter) ? Array.from({ length: 24 }, (_, i) => look.color('@' + letter, i % 5, i % 7, i * 410).slice(0, 7)) : [now[letter]]);
   const unseen = (eye, letter) => around(letter).some(hex => apart(eye, hex) < UNSEEN);
@@ -177,17 +182,39 @@ export function clearEyes(design, look, pal, now, before) {
   if (eyes?.style === 'none') {                                     // drawn into the picture: each view has its own
     for (const view of [art, side?.art, side?.left?.art]) {
       const its = closed.filter(([eye]) => view?.some(row => row.includes(eye)));
-      if (its.every(([, lid]) => now[lid] === before[lid])) continue;
+      if (before && its.every(([, lid]) => now[lid] === before[lid])) continue;
       for (const [eye, lid] of its) if (now[lid] === pal.colors[lid]) now[eye] = pal.colors[eye];
       if (its.every(([eye, lid]) => unseen(now[eye], lid))) for (const [eye, lid] of its) now[eye] = showing(now[eye], lid);
     }
     return;
   }
+  if (!before) {
+    // One iris has to show both from the front and from the side. Where there is a white, check
+    // against that. A bead or a notch is drawn straight on the face.
+    const resolve = tag => tag.startsWith('#') ? tag : look.color(tag, 0, 0, 0);
+    const pairs = [design.body, side].flatMap(view => {
+      const first = view === design.body ? eyes.at?.[0] : view?.eyes?.[0];
+      if (!first) return [];
+      const def = { ...eyes, ...view.eye, ...look.eyes }, iris = resolve(def.iris || (eyes.style === 'block' ? '#1A1A1A' : 'E'));
+      if (!['bead', 'notch'].includes(eyes.style)) return [[iris, resolve(def.white || '#FFFFFF')]];
+      const face = besideEye(view.art, first, def, now);
+      return now[face] ? [[iris, now[face]]] : [];
+    });
+    if (pairs.some(([iris, face]) => apart(iris, face) < UNSEEN)) {
+      const contrast = hex => Math.min(...pairs.map(([, face]) => apart(hex, face)));
+      const iris = [DARK_EYE, LIGHT_EYE, '#807A77'].sort((a, b) => contrast(b) - contrast(a))[0];
+      look.eyes = { ...look.eyes, iris };
+    }
+    return;
+  }
   if (!['bead', 'notch'].includes(eyes?.style) || !eyes.at?.length || !art) return;   // (the others have a white of their own)
-  const [c, r] = eyes.at[0], [w, h] = eyes.style === 'bead' ? [eyes.w || 2, eyes.h || 3] : [1, 1], count = {};
-  for (let y = r - 1; y <= r + h; y++) for (let x = c - 1; x <= c + w; x++) if (y < r || y === r + h || x < c || x === c + w) { const ch = art[y]?.[x]; if (now[ch]) count[ch] = (count[ch] || 0) + 1; }
-  const face = Object.keys(count).sort((a, b) => count[b] - count[a])[0], iris = look.eyes?.iris || eyes.iris;
+  const face = besideEye(art, eyes.at[0], eyes, now), iris = look.eyes?.iris || eyes.iris;
   if (!face || now[face] === before[face]) return;
   if (!iris) look.eye = showing(now[face] === pal.colors[face] ? pal.eye : look.eye, face);
   else if (iris[0] === '#') look.eyes = { ...look.eyes, iris: showing(iris, face) };
+}
+function besideEye(art, [c, r], eyes, now) {
+  const [w, h] = eyes.style === 'bead' ? [eyes.w || 2, eyes.h || 3] : [1, 1], count = {};
+  for (let y = r - 1; y <= r + h; y++) for (let x = c - 1; x <= c + w; x++) if (y < r || y === r + h || x < c || x === c + w) { const ch = art[y]?.[x]; if (now[ch]) count[ch] = (count[ch] || 0) + 1; }
+  return Object.keys(count).sort((a, b) => count[b] - count[a])[0];
 }

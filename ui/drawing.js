@@ -32,8 +32,6 @@ export function createDrawingMenu(ctx) {
   const failed = new Map();                  // id -> why it couldn't be discarded
   const places = new Map();                  // id -> its place in the lists: the order they came in
   const unnamed = () => t('made.myDrawing');
-  // An Undo to the first question can replace a picture with another beginning.
-  const withStart = (v, what) => v.canChoose ? { ...what, fromPicture: v.way === 'picture' } : what;
 
   // ---------- which ones there are ----------
   function all() {
@@ -56,15 +54,15 @@ export function createDrawingMenu(ctx) {
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
     },
-    keep: (v, source, name, wish) => drafts.keep(v.id, source, name, withStart(v, wish ?? undefined)),
-    use: (v, about) => drafts.use(v.id, withStart(v, about)),
+    keep: (v, source, name, wish) => drafts.keep(v.id, source, name, wish ?? undefined),
+    use: (v, about) => drafts.use(v.id, about),
     unsent: () => drafts.unsent().filter(({ kind }) => !kind),
     isAbout: (v, { id }) => v.id === id,
     nameOf: ({ id }) => nameOf(id),
     companion: ({ id }) => id,
     // A ready shape that has a name is kept too: choosing it was no step. A copy of one of ours that was only looked at isn't, whatever
     // its name: it's there again with one click.
-    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name, withStart(v)); },
+    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name); },
     // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
     back({ id, from, isOut, whenKept }) {
       if (isOut) ctx.show(id); else if (whenKept && find(id)) whenKept(); else redraw();
@@ -131,7 +129,7 @@ export function createDrawingMenu(ctx) {
     Object.assign(v, { way, last: null });
     if (way !== 'picture') return;
     v.last = v.editor.now();
-    drafts.keep(v.id, v.last.source, v.last.name, withStart(v));
+    drafts.keep(v.id, v.last.source, v.last.name);
     drafts.flush();                                            // (no other step comes right after it that would be worth waiting for)
   }
   const offDrafts = drafts.on((id, answer) => {

@@ -24,7 +24,7 @@ export function createStill(canvas) {
     const dpr = globalThis.devicePixelRatio || 1, unit = Number.isInteger(dpr) ? 1 : dpr, view = { width: width * unit, floor: (height - floorHigh) * unit, unit, dpr: dpr / unit };
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     boxes = [];
-    const them = cast.map(({ id, design, settings }) => dressed(id, design, settings)).filter(Boolean);
+    const them = cast.map(({ id, design, settings, trial }) => dressed(id, design, settings, trial)).filter(Boolean);
     if (!them.length || width < 1 || height < 1) return;
     const pen = canvas.getContext('2d'), before = env.ctx;
     pen.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -51,10 +51,11 @@ export function createStill(canvas) {
   return { draw, at: (x, y) => boxes.findLast(({ box }) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height) ?? null };
 }
 // One of them in what it wears, and how much room that takes, or null when it can't be drawn.
-function dressed(id, design, settings) {
+function dressed(id, design, settings, trial) {
   try {
     const one = makeCompanion(design, 1);
     applySettings(one, settings ?? {});
+    if (trial) one.look = trial(design, settings.paint);
     one.size = clamp(one.size || 0, -env.MAX_S, env.MAX_S);
     hangStill(one); snapShape(one);
     return { id, one, body: bodyOf(design, one.look, one.outfit), bare: bodyOf(design, one.look, { ...one.outfit, head: 'none' }).up };
