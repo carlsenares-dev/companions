@@ -11,7 +11,6 @@ const { duelOn } = await import('../engine/duel.js'), { loadAbilities } = await 
 const [gardener, keeper] = ['gardener', 'keeper'].map(testDesign);
 for (const design of [gardener, keeper]) designs[design.id] = design;
 await loadAbilities(designs);
-(await import('../engine/abilities/playerfight.js')).DRAWN.beds = false;     // (their duel with two beds has none: skins-bedfight.test.mjs)
 // (With nothing else along: a charm would keep the one that is struck on its feet, tools/skins-extras.test.mjs.)
 (await import('../engine/abilities/playerextras.js')).DRAWN.id = null;
 

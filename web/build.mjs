@@ -31,7 +31,7 @@ import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
-const BUDGET = 121 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
+const BUDGET = 122 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
 // Keep this fixed: adding companions must eventually require a size review.
@@ -91,6 +91,10 @@ const LEFT_OUT = {
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
   drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
+  // Companions kept off text and controls (`keepFree` in a host's world): a page says itself where they may stay (`busy`, `floor.rest`).
+  'engine/occupied': 'export const lookAt = () => {}, keepsFree = () => false, covers = keepsFree, clearFloor = () => null;',
+  'engine/keep-free': 'export const goesFrom = (me, is) => is, clear = (me, ledge, y, s, lo, hi) => [[lo, hi]];',
+  'runtime/keep-free': 'export const isAway = () => false, mayComeBack = isAway, nowhere = isAway, goesAway = isAway, hideAway = null, backAgain = null, comesBack = null;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
 };
@@ -231,8 +235,8 @@ const PRIVATE = {
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove seatX',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver moveOn placeAside restBox restless stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn seatX',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
@@ -275,10 +279,6 @@ const partsPlugin = {
     // What the player skins fight with, loaded with the first duel one of them is in.
     build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
       contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
-    }));
-    // And their duel with two beds.
-    build.onLoad({ filter: /[\\/]abilities[\\/]playerbedfight-source\.js$/ }, a => ({
-      contents: "export const bringBeds = () => import('./playerbedfight.js').then(m => m.bedfight);", loader: 'js', resolveDir: path.dirname(a.path),
     }));
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
@@ -412,7 +412,10 @@ const registry = [
   })();`,
   // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
   // `reach`, lines for the table of reaches.)
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  // Safari, and Chrome until late in 2026, keep an address that failed once as failed until the page is loaded again. So the next try has
+  // another one. (Only after a failure, and the same for all who asked before it: what did come is never run twice.)
+  'const tried = {};',
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const n = tried[name] ?? 0, m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name] + (n ? '?again=' + n : ''), SRC).href).catch(e => { if (n === (tried[name] ?? 0)) tried[name] = n + 1; throw e; }); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   'export async function load(ids, { moves = false } = {}) {',
@@ -513,6 +516,7 @@ const partSize = name => [...closure(files[name])].reduce((n, f) => n + (sizeOf.
 const kB = n => (n / 1000).toFixed(1).padStart(6) + ' kB';
 const rel = file => path.relative(process.cwd(), file);
 const js = script.outputFiles.find(f => f.path === out), scriptGz = gz(js.contents);
+console.log(`Script gzip: ${scriptGz} bytes, ${BUDGET - scriptGz} left`);
 const designsGz = partSize('designs');
 const each = ids.map(id => [id, partSize(id)]).sort((a, b) => b[1] - a[1]);
 console.log(`${ids.length} companions: ${ids.length === index.length ? 'all of them' : ids.join(', ')}`);

@@ -1,6 +1,7 @@
 // The form that lying snow takes: one or two broad hills on an edge, a thin layer between them, thicker here and thinner there, and an outline that is one calm line. Snow comes down where its flakes do
 // (field.js), and then it settles: what stands up steeply slides down at once, and what lies there moves on slowly, as the wind packs it, until each column has its share of
 // the hills of this edge. Whatever is there stays there: settling only moves snow from one column to another, so that nothing is lost and nothing is won.
+// (What is only lent there, heap.lent, lies on top of that and stays where it is: lent.js.)
 //
 // Where it goes is decided only while it snows (shape): a stretch that comes under the sky then fills up as the others did. Once a window has changed under a dry sky (hold) each edge keeps the line its
 // snow had (heap.line), until it snows again: what was covered is bare when it is uncovered, and only what stands up steeply beside it slides down there.
@@ -72,8 +73,10 @@ export function shape(field, heap, sky) {
     a = b;
   }
   // (When it begins to snow, and after windows changed under a dry sky, each run begins anew, on what lies there by then.)
-  const { held, first: place } = heap, old = held ? [] : heap.runs;
+  const { held, first: place } = heap, old = held ? [] : heap.runs, page = field.landY.length;
   heap.held = false;
+  // (Of hills further away than the page is wide the edge shows nothing again, whatever size its window gets: only moved and resized in turns it leaves them behind for good. Else there would be more of them with every turn.)
+  heap.hills = heap.hills.filter(({ at }) => at >= place - page && at < place + n + page);
   // (Where snow was laid on the bottom in front of a window, that lies as if under the open sky, beside the hills there are: its own go down toward them.)
   heap.runs = (ground && field.beneath ? [...runs, ...rest] : runs).map(({ from, to, laid, over = [endsAt(from - 1), endsAt(to)] }) => {
     const run = { from, to, laid, n: to - from, seed, at: place + from, over, ends: kind.hills.ends, mark: 0 }, open = laid ? () => true : sky;
@@ -108,9 +111,9 @@ function form(kind, heap, run, sky, ground, held) {
 // Snow that lies on a run as it is made stays as high as it is (run.base): its hills are worked out from how much there is, not from where it lies, and settling into them it would sink in one place and rise in another. Not needed
 // where they are as high as that everywhere. (If windows change while it snows, not `held`, what was on its way to somewhere lower goes on to there: heap.line.)
 function stays(run, heap, { higher }, held) {
-  const { h, trod, line } = heap, { from, n, goal } = run, units = liesOn(heap, run), most = goal.slice();
+  const { h, trod, lent, line } = heap, { from, n, goal } = run, units = liesOn(heap, run), most = goal.slice();
   if (!(units > 0)) return;
-  const scale = units / aim(run, heap, units), lies = Float64Array.from({ length: n }, (_, k) => Math.min(h[from + k] + trod[from + k], held ? Infinity : line[from + k]));
+  const scale = units / aim(run, heap, units), lies = Float64Array.from({ length: n }, (_, k) => Math.min(h[from + k] + trod[from + k] - lent[from + k], held ? Infinity : line[from + k]));
   // (It holds what sticks out of its hills besides them, however little that is: another page may have a little more there.)
   run.full = lies.reduce((sum, tall, k) => sum + Math.max(tall, most[k]), 0);
   if (lies.some((tall, k) => tall > goal[k] * scale + higher)) Object.assign(run, { base: lies, had: lies.reduce((sum, tall) => sum + tall, 0) });
@@ -196,16 +199,16 @@ export function fill(heap, more, add) {
 }
 // The same on one of its runs. (It only gets more: no column sinks for it.)
 export function raise(heap, run, comes, add) {
-  const { h, trod, limit } = heap;
+  const { h, trod, lent, limit } = heap;
   run.units = liesOn(heap, run) + comes;
-  const scale = run.units / aim(run, heap, run.units), lacks = Array.from(run.goal, (tall, c) => Math.max(0, tall * scale - h[run.from + c] - trod[run.from + c])), all = lacks.reduce((a, b) => a + b, 0);
+  const scale = run.units / aim(run, heap, run.units), lacks = Array.from(run.goal, (tall, c) => Math.max(0, tall * scale - h[run.from + c] - trod[run.from + c] + lent[run.from + c])), all = lacks.reduce((a, b) => a + b, 0);
   lacks.forEach((units, k) => { const c = run.from + k, here = Math.min(units * comes / all, limit[c] - h[c] - trod[c]); if (here > 0) add(c, here); });
 }
 // How many units it holds just now, as a share of what it holds when nobody asked for more: that goes up with how much was asked for, ever slower.
 export const moreOn = ({ more: { slower } }, { asked }, { full, stays, wide }) => (asked && full > 0 ? 1 + (stays / full - 1) * (1 - Math.exp(-asked * wide / full / slower)) : 1);
 // How many units there is room for on it at most, for whatever comes there.
 export const roomOn = ({ most, usual }, { full, tops }) => (most > usual ? tops : full);
-export function liesOn({ h, trod }, { from, to }) { let units = 0; for (let c = from; c < to; c++) units += h[c] + trod[c]; return units; }
+export function liesOn({ h, trod, lent }, { from, to }) { let units = 0; for (let c = from; c < to; c++) units += h[c] + trod[c] - lent[c]; return units; }
 
 // How different the hills of two heaps look, from 0: how far apart their highest places are, as a share of each edge, and 0.25 more for another number of hills.
 export function unlikeness(a, b) {
@@ -222,12 +225,12 @@ export const runAt = ({ runs }, c) => { for (const run of runs) if (c >= run.fro
 // It settles from `since` to `until`. `move(c, units, trod, calm)` writes down how high a column is now; `thaws(got)`: whether snow as old as that melts already: such a stretch stays as it is, and only gets lower everywhere. Gives whether
 // anything of it is still on its way that one could see. (`calm`, for move: nothing slides down just now.)
 export function slump(field, heap, since, until, move, thaws) {
-  const { kind: { hills: own } } = field, { settles, quick, slides, fades, fills, still, evens } = own, { h, trod, feet, runs, n, got, limit, cap, line, held } = heap, ms = until - since;
+  const { kind: { hills: own } } = field, { settles, quick, slides, fades, fills, still, evens } = own, { h, trod, lent, feet, runs, n, got, limit, cap, line, held } = heap, ms = until - since;
   const lays = (from, to) => { for (let c = from; c < to; c++) line[c] = lies[c]; };      // (it stays as it is there)
   let busy = false, quickly = false, next = 0;
   if (lies.length < n) { lies = new Float64Array(n + 64); off = new Float64Array(n + 64); under = new Uint8Array(n + 64); }
   under.fill(held ? 0 : 1, 0, n);
-  for (let c = 0; c < n; c++) lies[c] = h[c] + trod[c];
+  for (let c = 0; c < n; c++) lies[c] = h[c] + trod[c] - lent[c];
   // Toward the hills.
   for (const run of runs) {
     const { from, to } = run;
@@ -265,7 +268,8 @@ export function slump(field, heap, since, until, move, thaws) {
   for (let c = 0; c < n; c++) {
     let print = trod[c];
     if (stays < 1 && !(feet[c] >= since)) { print *= stays; if (print < fills.least) print = 0; }
-    const pressed = Math.min(print, lies[c] / 2), units = lies[c] - pressed;
+    if (lent[c] && lies[c] + lent[c] > cap[c]) lent[c] = Math.max(0, cap[c] - lies[c]);       // (where there is no room for both, what is only lent gives way)
+    const all = lies[c] + lent[c], pressed = Math.min(print, all / 2), units = all - pressed;
     if (units !== h[c] || pressed !== trod[c]) move(c, units, pressed, !quickly);
   }
   return busy;
@@ -311,9 +315,9 @@ function lines(heap, run, units) {
 // that was settling yet when the windows changed (some column of it is about a unit or more from its place) goes on to where it was going.
 export function hold(field, heap) {
   if (heap.held) return;
-  const { hills: { settles }, steps: { falling: ms } } = field.kind, { n, h, trod, line, limit, runs } = heap, moving = new Set();
+  const { hills: { settles }, steps: { falling: ms } } = field.kind, { n, h, trod, lent, line, limit, runs } = heap, moving = new Set();
   slump(field, heap, 0, ms, (c, units, pressed) => { if (Math.abs(units + pressed - h[c] - trod[c]) > ms / settles) moving.add(runAt(heap, c)); }, () => false);
-  for (let c = 0; c < n; c++) if (!moving.has(runAt(heap, c))) line[c] = h[c] + trod[c];
+  for (let c = 0; c < n; c++) if (!moving.has(runAt(heap, c))) line[c] = h[c] + trod[c] - lent[c];
   for (const run of runs) if (moving.has(run)) fits(line, run, limit);
   heap.held = true;
 }
