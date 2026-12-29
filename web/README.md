@@ -677,8 +677,6 @@ Known limits:
 - If you call `destroy()` while plain `setOnScreen(id, true)` is loading a companion, the call can stay open until the file comes or fails.
 - If the page moves the overlay with `translate`, snow can take clicks from a control because it looks for the control in the wrong place.
 - Playing a Show me in Still can make snow fall again while the move plays.
-- A finger's tap on a companion that is gone from there before the browser sends the click (it hops or dives just then) can also be a
-  click on the page behind it. Seen once in some 250 taps on one that moves about; they keep off links and controls, so it is mostly text.
 - If you take a custom mount off the page, `snow()` can answer `true` before anyone can see a snowy picture.
 - **A file that couldn't be had** is asked for again the next time it's needed, at another address (`?again=1`): Safari, and Chrome
   until late in 2026, keep one that failed as failed until the page is loaded again. So they do with the smaller files such a file

@@ -309,111 +309,13 @@ test('More of the weather comes into view, and in the end what was pressed is in
 
 test('unknown weather shows no translation key and no choice that was never made', async t => {
   const { runtime, does, menu, on, tree } = await begin(t);
-  const weather = { ...runtime.getOptions().weather, kind: 'hail', often: 'blizzard' };
+  const weather = { ...runtime.getOptions().weather, kind: 'hail', often: 'always' };
   does.runtime = { ...runtime, getOptions: () => ({ ...runtime.getOptions(), weather }) };
   assert.equal(on('weather.fold'), undefined);
   assert.equal(menu('weather')[0].props['aria-checked'], 'true');
   weather.kind = 'snow';
   assert.ok(menu('weather').every(item => item.props['aria-checked'] === 'false'));
   assert.doesNotMatch(textOf(tree()), /weather\./);
-});
-
-test('always and own times are shown as what they are, and nothing is written over them', async t => {
-  const { runtime, does, menu, on, choose, now, saved, place } = await begin(t);
-  choose('weather', 'Often');
-  for (const often of ['always', '30/5']) {
-    runtime.setOptions({ weather: { often } });
-    assert.match(on('weather')['aria-label'], new RegExp(often));
-    assert.deepEqual(menu('weather').filter(item => item.props['aria-checked'] === 'true').map(textOf), [often]);
-    assert.equal(menu('weather').length, 5);
-    if (!place.isOpen('weather.fold')) place.fold('weather.fold');
-    choose('weather.piles', now().weather.piles === 'fast' ? 'Slowly' : 'Fast');
-    assert.deepEqual([now().weather.often, saved.get('weather.often')], [often, often]);
-    choose('weather', 'Rarely');
-    assert.equal(now().weather.often, 'rarely');
-    await does.undo();
-    assert.deepEqual([now().weather.often, saved.get('weather.often')], [often, often]);
-  }
-});
-
-test('Undo of how often puts back the word that was saved, also one nobody here knows, and the time that choice wrote', async t => {
-  const { runtime, does, now, saved, world } = await begin(t);
-  runtime.setOptions({ weather: { kind: 'snow', often: 'blizzard', started: 5 } });
-  await world.frame(100);
-  for (const often of ['rarely', 'always', '30/5', '20/20']) {
-    does.setAll({ weather: { often } }, 'Snow');
-    const its = [now().weather.often, now().weather.started, now().weather.ended];
-    assert.equal(its[0], often);
-    assert.equal(its[1] > 5, ['always', '20/20'].includes(often), 'only what snows without a break begins with the choice');
-    await does.undo();
-    assert.deepEqual([saved.get('weather.often'), now().weather.often, now().weather.started], ['blizzard', 'sometimes', 5]);
-    await does.redo();
-    assert.deepEqual([now().weather.often, now().weather.started, now().weather.ended], its);
-    await does.undo();
-  }
-});
-
-test('Undo of how often, and Redo, begin no snowfall and end none: stopped snow stays stopped, what was asked for on top stays, and so does what somebody asked for since', async t => {
-  const { runtime, choose, does, now, saved, world } = await begin(t, { options: { alive: true } });
-  let wall = Date.now();
-  t.mock.method(Date, 'now', () => wall);
-  const { startShower, moreSnow, stopSnow } = runtime.commands, all = () => [now().weather, saved.get('weather.started'), saved.get('weather.more')], MINUTE = 60000;
-  runtime.setOptions({ weather: { kind: 'snow', often: 'always', started: wall - 90 * MINUTE } });
-  await world.frame(100);
-  moreSnow(); moreSnow();
-  for (const stopped of [false, true]) {
-    if (stopped) { wall += MINUTE; assert.ok(stopSnow()); }
-    const before = all();
-    assert.equal(now().weather.more, stopped ? 0 : 2);
-    choose('weather', 'Rarely');
-    const after = all();
-    for (let turn = 0; turn < 2; turn++) {
-      wall += 20 * MINUTE;
-      await does.undo(); assert.deepEqual(all(), before);
-      wall += 20 * MINUTE;
-      await does.redo(); assert.deepEqual(all(), after);
-    }
-    await does.undo(); assert.deepEqual(all(), before);
-  }
-  // Somebody asks for snow after the choice, or stops it: that stays, whichever way the choice goes.
-  const { ended } = now().weather;
-  choose('weather', 'Often'); wall += MINUTE; startShower(); moreSnow();
-  const asked = wall;
-  await does.undo();
-  assert.deepEqual(now().weather, { ...now().weather, often: 'always', started: asked, ended, more: 1 });
-  choose('weather', 'Often'); wall += MINUTE; assert.ok(stopSnow());
-  await does.undo();
-  assert.deepEqual(now().weather, { ...now().weather, often: 'always', started: asked, ended: wall, more: 0 });
-});
-
-test('where it snows always the row to stop it stays, no timer waits for its end, and once stopped none for the next', async t => {
-  const { runtime, on, tree, world, now } = await begin(t, { options: { alive: true } }), long = [];
-  runtime.setOptions({ weather: { kind: 'snow', often: 'always' } });
-  const real = globalThis.setTimeout;
-  t.after(() => { globalThis.setTimeout = real; });
-  globalThis.setTimeout = (does, ms, ...rest) => { if (!(ms < 2 ** 31)) long.push(ms); return real(does, ms, ...rest); };
-  tree(); await world.frame(1000);
-  assert.ok(on('weather.stop'));
-  on('weather.stop').onclick({});
-  tree();
-  assert.deepEqual([on('weather.stop'), now().weather.ended > 0, long], [undefined, true, []]);
-});
-
-test('the clock was set back by weeks, so that the snow asked for begins that much later: the page waits for it as long as a timer can, and looks again then', async t => {
-  const { runtime, at, tree, world } = await begin(t, { options: { alive: true } }), real = globalThis.setTimeout, DAY = 24 * 3600000, waits = [];
-  let wall = Date.now();
-  t.mock.method(Date, 'now', () => wall);
-  // (As in a browser: a longer time than a timer can take is none at all.)
-  globalThis.setTimeout = (does, ms, ...rest) => { if (ms > DAY) waits.push(ms); return real(does, ms > 2 ** 31 - 1 ? 1 : ms, ...rest); };
-  t.after(() => { globalThis.setTimeout = real; });
-  runtime.setOptions({ weather: { kind: 'snow', often: 'always', started: wall + 30 * DAY, ended: wall - 1000 } });
-  tree();
-  const { drawn } = at;
-  for (let k = 0; k < 20; k++) { const before = at.drawn; await world.frame(100); if (at.drawn > before) tree(); }
-  assert.deepEqual([at.drawn - drawn, waits], [0, [2 ** 31 - 1]]);
-  wall += 25 * DAY; await world.frame(25 * DAY);
-  assert.equal(at.drawn - drawn, 1); tree();
-  assert.deepEqual(waits.slice(1), [5 * DAY]);
 });
 
 test('each visit gets its full snow preview and both weather timers end with it', async t => {

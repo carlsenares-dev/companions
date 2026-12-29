@@ -2189,7 +2189,7 @@ try {
     const plays = await page.eval(`for (const id of ['bit', 'clawd']) Companions.forNow(id, null); await Companions.snow(false); await Companions.snow(true); await both();
       const fight = await Companions.ours.play('bit', { with: 'clawd', what: 'fight' }), stranger = await Companions.ours.play('bit', { with: 'frog', what: 'fight' });
       const what = await Companions.ours.play('bit', { with: 'clawd', what: 'dinner' }).then(String, e => e.message), snowman = await Companions.ours.build('bit', ${PLACE});
-      await both(); return { fight, stranger, what, snowman, on: ${CAST}.map(me => me.design.id).sort().join() };`);
+      await both(); return { fight, stranger, what, snowman, on: Companions.regions().map(r => r.id).sort().join() };`);
     check(plays.fight === true && plays.stranger === false && /dinner/.test(plays.what) && plays.on === 'bit,clawd' && files(page, 'frog') === 0, 'snow: two have a snowball fight when the page says so, and nobody comes onto the page for one', JSON.stringify(plays));
     check(plays.snowman === false && files(page, 'directed-scene') === 0, 'snow: while it lies there the page gets no snowman with a snow of its own');
 
@@ -2198,8 +2198,8 @@ try {
       const low = drawn(${T + 80}), old = drawn(); line.remove(); await wait(1000); const none = drawn(${T + 80});
       line = line.cloneNode(true); line.style.top = '${T}px'; document.body.append(line); await wait(1500);
       return { lay, low, old, none, snows: weather()?.snows() };`);
-    // (The two have thrown some of it at each other before, and of what lay there some falls off a line that jumps that far, in some snowfalls half of it.)
-    check(moved.lay > 0.3 && moved.low > 0.3 * moved.lay && moved.old < 0.3 && moved.none < 0.3 && moved.snows, 'snow: it goes along with the page\'s line, and goes with it', JSON.stringify(moved));
+    // (The two have thrown some of it at each other before, and of what lay there some falls off a line that jumps that far.)
+    check(moved.lay > 0.3 && moved.low > 0.5 * moved.lay && moved.old < 0.3 && moved.none < 0.3 && moved.snows, 'snow: it goes along with the page\'s line, and goes with it', JSON.stringify(moved));
 
     // All of it goes at once, out of the visitor's hand, too, and nothing listens on that didn't before.
     const gone = await page.eval(`const off = await Companions.snow(false); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -2496,8 +2496,7 @@ try {
   // ---------- the empty corners around a companion are the page's ----------
   for (const touching of [false, true]) {
     const label = touching ? 'corner, touch' : 'corner';
-    // (With less motion, so in Still from the start, which is no option of start(): at other times Nessie hops as she comes and goes under now and then.)
-    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion: true, ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false } });
+    const page = await openPage('/web/test/bundle.html?manual', { ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false, motion: 'still' } });
     await page.waitFor('return window.Companions && Companions.regions().length === 1;');
     await page.eval(`window.__clicks = { page: 0, companion: 0 }; Companions.on('click', () => { window.__clicks.companion++; });
       let pressed = false;                                 // (each press once: one on a form's label is a click on its field too)
@@ -2507,8 +2506,8 @@ try {
       Companions.on('hitRegions', ([r]) => { const me = ${CAST}[0], is = [r ? [r.x, r.y, r.width, r.height] : 'nowhere', me && [me.alpha, me.view, me.shape.bw, me.jump, me.sink, me.idle, me.anchor && (me.anchor.base ?? me.anchor.ledge).id]].join(' ');
         if (window.__seen.at(-1)?.is !== is) window.__seen.push({ at: Math.round(performance.now()), is }); });`);
     const seen = async () => `; seen: ${(await page.eval('return [...window.__seen.slice(-14), { at: Math.round(performance.now()), is: "now" }];')).map(({ at, is }) => `${at}: ${is}`).join(' | ')}`;
-    const [me] = await settled(page), { on, beside } = await pointsOf(page, me), { motion } = await page.eval('return Companions.getOptions();');
-    check(on && beside && motion === 'still', `${label}: its region has room beside it`, JSON.stringify({ me, on, beside, motion }));
+    const [me] = await settled(page), { on, beside } = await pointsOf(page, me);
+    check(on && beside, `${label}: its region has room beside it`, JSON.stringify({ me, on, beside }));
     if (on && beside) {
       await (touching ? tap : click)(page, beside);
       await sleep(200);
@@ -2517,7 +2516,7 @@ try {
       await (touching ? tap : click)(page, on);
       await sleep(200);
       got = await page.eval('return window.__clicks;');
-      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got) + (got.page === 1 && got.companion === 1 ? '' : await seen()));
+      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got) + (got.companion ? '' : await seen()));
       const there = await page.waitFor('return Companions.regions().length === 1;', 6000), [now] = await settled(page);
       check(there && now, `${label}: it is still there after that`, there && now ? '' : (await seen()).slice(2));
       if (touching && now) {
@@ -2697,7 +2696,7 @@ try {
       }
       return got;
     };
-    const reaches = got => got.length === 1 && !got[0].startsWith('companions-overlay'), isKept = got => got.every(t => /^companions-overlay: targets?$/.test(t));      // (a mouse's click goes to what caught its press: all the targets)
+    const reaches = got => got.length === 1 && !got[0].startsWith('companions-overlay'), isKept = got => got.every(t => t === 'companions-overlay: target');
     const about = async () => ` (settings ${await page.eval(`return ${SHADOW}.querySelector('dialog')?.open ? 'open' : 'closed';`)}; ${JSON.stringify(await regions(page))})`;
     const beside = await clickAt('beside', reaches);
     check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, (beside ? beside.join() || 'no click' : 'no spot beside one found') + (beside && reaches(beside) ? '' : await about()));
