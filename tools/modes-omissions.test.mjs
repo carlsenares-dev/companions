@@ -20,11 +20,8 @@ for (const [i, [name, suite, pattern]] of omissions.entries()) test('catches ' +
   assert.ok(changed.log.includes('Changed ' + name), changed.log);
   assert.equal(changed.code, 1, changed.log);
   assert.ok(changed.log.split('\n').some(line => line.startsWith('not ok ') && line.includes(' - ' + pattern)), changed.log);
-  // TAP can report a failed snapshot as ERR_TEST_FAILURE. Look for
-  // the specific assertion when the order of two steps matters.
-  const expected = {
-    'cut first': 'refusal must precede the cut',
-    'stand too soon': 'the trip must be judged before standing up',
-  }[name] ?? 'ERR_ASSERTION';
+  // TAP can report a failed snapshot as ERR_TEST_FAILURE. For the cut,
+  // require the specific assertion that the generation changed too soon.
+  const expected = name === 'cut first' ? 'refusal must precede the cut' : 'ERR_ASSERTION';
   assert.ok(changed.log.includes(expected), changed.log);
 });

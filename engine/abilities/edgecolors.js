@@ -7,7 +7,6 @@
 // has hit stays gold ("gold" in its body: each corner's letters, and the letter that is gold).
 
 import { clockNow } from '../clock.js';
-import { recolor } from '../travel.js';
 import { env, tick, lerp, clamp } from '../core.js';
 import * as fx from '../particles.js';
 
@@ -35,7 +34,7 @@ export const colorNow = (me, letter = 'B') => me.look.color('@' + (drawnAs(me)?.
 export const colorsOf = me => (edgesOf(me).length ? edgesOf(me) : [{}]).map(swap => me.look.color('@' + (swap.B || 'B'), 0, 0, clockNow()));
 
 // The next color.
-export function nextColor(me) { if (recolor(me)) { me.edge = (me.edge || 0) + 1; me.recolored = clockNow(); dress(me); } }
+export function nextColor(me) { me.edge = (me.edge || 0) + 1; me.recolored = clockNow(); dress(me); }
 
 // It has hit a corner with its corner `k` ('tl', 'tr', 'bl', 'br').
 export function goldCorner(me, k) { (me.goldCorners ||= new Set()).add(k); dress(me); }

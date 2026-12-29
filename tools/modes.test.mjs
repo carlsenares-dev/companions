@@ -2,7 +2,7 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { can, canByDefault } from '../engine/catalog.js';
-import { modeOf, setMode } from '../engine/modes.js';
+import { MODES, modeOf, setMode } from '../engine/modes.js';
 import { ACTIVITY, activityOf, directorPace, gatherings, pace } from '../engine/activity.js';
 
 afterEach(() => {
@@ -216,27 +216,27 @@ test('events also ask the screen, including evil with Wild participants', () => 
   assert.ok(why(a, 'fight.evil'));
 });
 
-import { MODES, losesRoll, strictest } from '../engine/mode-rules.js';
+import { losesRoll, strictest } from '../engine/mode-rules.js';
 
 test('the website waits for the size rules and uses the existing screen', async () => {
   const source = readFileSync(new URL('../web/modes-later.js', import.meta.url), 'utf8')
-    .replace("import { loadPart } from './designs.js';", `
-      import * as rules from ${JSON.stringify(new URL('../engine/mode-rules.js', import.meta.url).href)};
-      import * as records from ${JSON.stringify(new URL('../engine/records.js', import.meta.url).href)};
-      export let loads = 0;
-      const loadPart = async () => { loads++; return { ...rules, records }; };
-    `)
-    .replace(/from '([.][^']+)'/g, (_, file) => `from ${JSON.stringify(new URL(file, new URL('../web/', import.meta.url)).href)}`);
+    .replace("import { loadPart } from './designs.js';", 'export let loads = 0; const loadPart = name => { loads++; return import(' +
+      JSON.stringify(new URL('../engine/mode-rules.js', import.meta.url).href) + '); };');
   const page = await import('data:text/javascript,' + encodeURIComponent(source));
   const a = make(), b = make('ambient');
   assert.equal(page.rhythm(a), null);
   assert.equal(page.losesRoll({}), false);
   assert.equal(page.loads, 0);
   setMode('wild', [a, b]);
-  assert.equal(await page.loadModeRules(), true);
+  await page.loadModeRules();
   assert.equal(page.loads, 1);
   assert.equal(page.rhythm(a), MODES.wild);
-  assert.equal(page.modeWait(), MODES.wild.wait);
+  const last = new WeakMap();
+  assert.equal(page.modeRefusal(a, { id: 'visit' }, [b], null, doing, last), 'mode');
+  assert.equal(page.sizeWith(a, { id: 'visit' }, [b]), 'medium');
+  assert.ok(page.takesTurn({ id: 'visit' }));
+  a.does = { pests: false };
+  assert.equal(page.modeRefusal(a, { id: 'bug' }, [], null, doing, last), 'one');
   assert.equal(page.losesRoll, losesRoll);
 });
 

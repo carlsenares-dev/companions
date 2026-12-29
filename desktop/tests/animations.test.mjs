@@ -93,14 +93,11 @@ test('an animation from its first step to its delete: kept, played on the overla
   assert.deepEqual(drafts(), [3]);
 
   // A change that the app doesn't answer keeps it open too, under the name of what it's about.
-  // (It answers only once the window has said so: that takes longer on a busy computer.)
-  let answers;
-  its.app.gates.made_save = new Promise(done => { answers = done; });
+  its.app.gates.made_save = sleep(1500);
   await settings().evaluate(`void __companions.animations.rename('bit', '${id}', 'Small wave')`);
   assert.equal(await its.app.closeSettings(), false);
   await settings().until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(`Big wave: ${STRINGS['closing.notYet']}`)})`, 'what it waits for');
   delete its.app.gates.made_save;
-  answers();
   await its.until(() => !its.app.stayed, 'the app hears that all is saved');
   assert.ok(kept.files.get(id).includes('Small wave'));
 
@@ -206,12 +203,10 @@ test('deleted ones come back from the app\'s list, begun or used; one without a 
   await plays(0);
   const rows = (await ask('made.deleted')).rows, [begun, used] = [id, WALK].map(one => rows.find(row => row.id === one));
   assert.deepEqual([begun, used].map(({ kind, for: whose, name, source }) => [kind, whose, name, source.play.as]), [['companion-animation', 'bit', null, 'sleep'], ['companion-animation', 'bit', 'Strut', 'walk']]);
-  let comesBack;
-  its.app.gates.draft_restore = new Promise(done => { comesBack = done; });
+  its.app.gates.draft_restore = sleep(1500);
   await settings().evaluate(`void __companions.made.restoreDeleted(${JSON.stringify(begun)})`);
   assert.equal(await its.app.closeSettings(), false);
   await settings().until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(`${STRINGS['made.myAnimation']}: ${STRINGS['closing.notYet']}`)})`, 'what it waits for, by what it is');
-  comesBack();
   await its.until(() => kept.drafts.size === 1 && !its.app.stayed, 'it to come back, and the app hears that all is saved');
   assert.equal((await ask('made.restoreDeleted', used)).id, WALK);
   await plays(0, `walk ${WALK}`);

@@ -102,7 +102,7 @@ const inIt = bed => ({
     await inBed(g, bed, async g => {
       await tick(g);                                      // (woken by the same: the other one knows by now)
       const others = () => [...bed.sleepers.values()].filter(o => o !== q), last = others().every(o => o.awake);
-      if (!me.napState && me === bed.by && last) {
+      if (me === bed.by && last) {
         for (const t0 = clockNow(); others().length && clockNow() - t0 < 1600;) await tick(g);
         // (It has its place in it until all of that is through: taken away meanwhile, it leaves no bed behind.)
         if (!others().length) { await getUp(g, bed); bed.leaves(me); return; }
@@ -127,12 +127,9 @@ async function getOut(g, bed, { d }) {
     && !takenIn({ l: x - half * u, r: x + half * u, t: q.y - (body + legs) * u, b: q.y }, bed).length;
   const way = [d, -d].find(way => q && at(way) - half * u > Math.max(q.x1, 0) && at(way) + half * u < Math.min(q.x2, env.W) && free(at(way))), far = way === -d;
   look(me, way ?? 0); if (!mine) { sitDown(me, false); setShape(me, 'stretch'); }
-  // Keep the place until touchdown, even if both get up on this frame.
-  const timed = me.napState;
-  if (!timed) bed.leaves(me);
+  bed.leaves(me);
   await hops(g, bed, () => (way ? at(way) : x0), 0, { ms: far ? 640 : mine ? 520 : 420, over: (far ? 19 : mine ? 14 : 11) * u / me.s });
   standsUp(me); pulse(me, 'squash');
-  if (timed) bed.leaves(me);
 }
 
 // ---------- how they get there ----------
@@ -141,10 +138,7 @@ export async function share([mine, other], { ledge, x, d }, back = () => false) 
   let bed = null, asleep = false, woken = false;
   // (Somebody is back before they both lie in it, or the bed goes from under them: no bedtime, for either. back() hears a key
   // only for those who sleep already.)
-  // With individual wake times a signal during preparation waits for
-  // the two nap runs. Either sleeper can then get up immediately.
-  const timed = me.napState;
-  const [g, h] = [mine, other].map(one => stoppable(one, () => (!timed && (woken ||= back() || working())) || !!bed && !props.has(bed)));
+  const [g, h] = [mine, other].map(one => stoppable(one, () => (woken ||= back() || working()) || !!bed && !props.has(bed)));
   try {
     for (const m of [me, o]) { standHere(m); setShape(m, 'normal', 'front'); }
     if (me.over) await undress(g);

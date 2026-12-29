@@ -1122,6 +1122,7 @@
   "menu.moves.basics": "Grundaktionen",
   "menu.moves.count": "{n} von {m}",
   "menu.moves.losing": "Im Rückstand",
+  "menu.moves.beds": "Duell um die Betten",
   "menu.moves.keepOne": "Einer muss anbleiben",
   "menu.moves.offForAll": "Für alle aus",
   "menu.moves.noPreview": "Keine Vorschau",

@@ -1,5 +1,6 @@
-// The general ways come with the first design that uses them, or with the mode
-// rules for a rescue that needs one in place of a louder way of its own.
+// What the website's script has in the place of engine/generalways.js (web/build.mjs puts it there): none of our companions goes
+// by jetpack, parachute, grappling hook or wormhole, only those that a page brings itself (made.js). Their file brings the real
+// ones along, so these are here before anybody can go by them (engine/catalog.js says who can).
 let ways = null;
 export const takeWays = code => { ways = code; };
 export const jetpackTo = (...trip) => ways.jetpackTo(...trip);

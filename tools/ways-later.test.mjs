@@ -1,5 +1,5 @@
 // The website's script goes without the jetpack, the parachute, the grappling hook and the wormhole (engine/generalways.js): it has
-// web/ways-later.js in their place, and the files for modes and for companions a page brings itself ("made") have the real ones. Which file has
+// web/ways-later.js in their place, and the file for the companions a page brings itself ("made") has the real ones. Which file has
 // what, that such a companion goes by each of them with the script's own engine, how its falls end, and what is when that file can't be
 // had. (In a browser: "the general ways" in web/check.mjs.)
 // Run: node --test tools/ways-later.test.mjs
@@ -89,12 +89,9 @@ const LOOKS = {
 };
 
 // ---------- which file has what ----------
-test('only made companions and modes bring the general ways and their drawings', () => {
-  for (const module of ['engine/generalways.js', 'engine/way-art.js']) {
-    const has = files.filter(file => wholeIn(path.join(parts, file)).includes(module));
-    assert.deepEqual(has.sort(), [path.basename(madeFile), files.find(name => name.startsWith('modes-'))]);
-    assert.ok(!wholeIn(script).includes(module));
-  }
+test('the script has none of the four, "made" has them, once, and nothing the script has is in it again', () => {
+  const has = files.filter(file => wholeIn(path.join(parts, file)).includes('engine/generalways.js'));
+  assert.deepEqual(has, [path.basename(madeFile)]);
   const inScript = wholeIn(script), stateless = ['engine/clickable.js', 'engine/made-name.js', 'engine/wander.js'];    // (COPIED in web/build.mjs)
   assert.deepEqual([inScript.includes('engine/generalways.js'), inScript.includes('web/ways-later.js'), inScript.includes('engine/travel.js')], [false, true, true]);
   for (const file of files.filter(name => name.startsWith('made-'))) assert.deepEqual(wholeIn(path.join(parts, file)).filter(name => inScript.includes(name) && !stateless.includes(name)), [], file);

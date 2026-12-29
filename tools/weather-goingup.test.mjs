@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
-import { discoverLedges, FLOOR, planRoute, refreshWorld } from '../engine/world.js';
+import { refreshWorld } from '../engine/world.js';
 import { stackDesk } from './lib/stack-desk.mjs';
 import { previewDesk } from './lib/preview-desk.mjs';
 import { only } from './lib/snow-sizes.mjs';
@@ -12,6 +12,7 @@ import { pace } from '../engine/activity.js';
 import { props } from '../engine/stage.js';
 import { distanceTo } from '../engine/pointer.js';
 import { baseOf } from '../engine/travel.js';
+import { FLOOR } from '../engine/world.js';
 import { fightsBegun } from '../engine/abilities/snowballfight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { doing, during } from '../engine/records.js';
@@ -92,28 +93,8 @@ test('alone in Relaxed it goes up for a ball without the snowman weight', async 
   const plays = hooks.weather.things(me, draw);
   assert.deepEqual(plays.map(p => p[1]), [playing.falling]);
   assert.equal(draw.noSite, undefined);
-  // From the floor to these high windows Clawd has only its big to-do list.
-  assert.deepEqual(await climb(me, plays[0]), { ball: false, builders: 0 });
-  assert.equal(baseOf(me.anchor), FLOOR);
-  assert.ok(!had(me));
-
-  // The rise is only 40 px, but a window down to y=860 hides the
-  // takeoff (the floor's visibility check reaches up to y=852).
-  await page(['clawd'], { windows: [[600, 1400, 840]], options: { mode: 'relaxed' } });
-  await desk.play(101 * SECOND);
-  const walker = desk.me('clawd');
-  const edge = discoverLedges().find(l => l.id === 'w0:top');
-  assert.ok(desk.snow(600, 1400));
-  assert.equal(planRoute(FLOOR, edge, S), null);
-  // Keep the snow and the long walk. Clear just the takeoff.
-  desk.let([[600, 1400, 840, 848]]);
-  refreshWorld();
-  const route = planRoute(FLOOR, edge, S);
-  assert.equal(route?.length, 1);
-  assert.ok(route[0].takeoff - walker.x > 120);
-  assert.deepEqual(await climb(walker, hooks.weather.things(walker)[0]), { ball: true, builders: 0 });
-  assert.equal(baseOf(walker.anchor), edge);
-  assert.ok(had(walker));
+  assert.deepEqual(await climb(me, plays[0]), { ball: true, builders: 0 });
+  assert.ok(had(me));
 });
 
 test('six in Relaxed with snow on two edges climb only alone, two set out without a mode', async () => {
