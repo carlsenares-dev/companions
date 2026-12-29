@@ -14,9 +14,12 @@ import { isMadeId, isOtherKind } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
+import { createColors } from '../maker/own-colors.js';
+import { createHats } from '../maker/own-hats.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { createHatEditor } from '../maker/editor/hat-editor.js';
 import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
@@ -26,6 +29,9 @@ import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createOwnMoves } from '../ui/menu/own-moves.js';
+import { chooseColor } from '../maker/editor/chooser.js';
+import { createColorsMenu } from '../ui/colors-menu.js';
+import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
@@ -122,21 +128,21 @@ on(document, 'keydown', e => {
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
 // takes the files that are dropped. (With ?timer nobody waits for the browser's frames, which the big picture in it lives on: a still one then.)
 const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
-const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own);
+const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own), hats = createHats(own), colors = createColors(own);
 const { remove, restore, deleted, restoreDeleted } = drafts, made = { ...making, remove, restore, deleted, restoreDeleted };   // (a companion's draft goes and comes back with it)
 await made.ready;
 on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); });
 on(window, 'pagehide', () => drafts.flush());
 scene.dataset.drop = t('made.dropNow');
 const { mountSettings } = await import('../ui/menu.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
-const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor } }, dropOn: document.documentElement,
+const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor }, colors: { menu: createColorsMenu, colors, open: chooseColor }, hats: { menu: createHatsMenu, hats, open: createHatEditor } }, dropOn: document.documentElement,
   ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
 if (!local) on(window, 'beforeunload', e => {
   panel.finish();
-  const goes = drafts.unfinished().length || Object.keys(all).some(made.isMade) || skins.whose().length || animations.whose().length;
+  const goes = drafts.unfinished().length || Object.keys(all).some(made.isMade) || skins.whose().length || animations.whose().length || hats.list().hats.length || colors.list().colors.length;
   if (goes || panel.unsaved() || drafts.unsent().length) { e.preventDefault(); e.returnValue = true; }
 });
 const reopen = $('reopen');

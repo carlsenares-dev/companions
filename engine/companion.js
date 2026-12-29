@@ -130,7 +130,7 @@ function maySit(me, spot) {
   if (!g) return true;
   // (From the pixel on that the edge lies in: standing, its body ends before it; sitting, it is over all of it.)
   const s = spotScale(me, spot), legs = bodyAt(me, g.x1 + (spot.dx ?? 0), g.y, s, 'sit');
-  return !busyIn({ l: Math.min(g.x1, legs.l), r: Math.max(g.x2, legs.r), t: Math.floor(g.y), b: legs.b }, spot.ledge);
+  return !busyIn({ l: Math.min(g.x1, legs.l), r: Math.max(g.x2, legs.r), t: Math.floor(g.y), b: legs.b });
 }
 
 // Whoever is about to sleep standing on an edge sits down on it. On the floor they stay as they are, also at its end, where the ledge they have is the wall. Whether they do.
@@ -371,8 +371,6 @@ export function followRest(me) {
 export const takesPlace = o => o.alpha > 0 || o.moving;
 // The surface a spot stands on (a lean spot stands on a ledge; inside the search bar it's reached over the bar's top).
 export const baseOf = spot => spot.base || spot.ledge.base || spot.ledge;
-// ... and the one whose room it is in there (inside a search bar that is the bar's own, not its top's).
-export const roomIn = spot => (spot.ledge.kind === 'pill' ? spot.ledge : baseOf(spot));
 // The surfaces there are for one companion. One that is by hand only (`byHand` in world.js) is there for whoever a person put on it,
 // and for whoever is on it or on the way there: a line can become one, while the host doesn't know whether something lies over it.
 export function ledgesFor(me, options) {

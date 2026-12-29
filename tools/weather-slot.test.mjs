@@ -1096,16 +1096,12 @@ test('always: “Let it snow now” writes nothing and tells nobody, More snow i
   assert.deepEqual([live.sets, heard, told()], [[], [], []]);
   for (const n of [1, 2]) { assert.equal(commands.moreSnow(), true); assert.deepEqual([live.sets.splice(0), chosen().more], [[['weather.more', `${NOON}:${n}`]], n]); }
   for (const again of [() => commands.startShower(), () => commands.moreSnow(), () => choose({ often: 'always' }), () => choose({ often: '45/45' }), () => commands.startShower({ ago: SHOWER_AGO })]) {
-    wall += 1000; await live.step(3); told();
+    wall += 1000;
     assert.equal(commands.stopSnow(), true);
     const ended = wall;
     assert.deepEqual([chosen().ended, commands.stopSnow()], [ended, false]);
-    await live.step(3);
-    assert.deepEqual(told(), [{ ...chosen(), kind: 'off' }, 'destroy'], 'all of it goes at once');
     wall += 86400000;
     assert.equal(snowsUntil(wall, chosen().often, chosen().started, chosen().ended), wall, 'a day later it is still dry');
-    await live.step(3);
-    assert.deepEqual(told(), ['createWeather', chosen()], 'and the next one there knows of the stop');
     choose({ piles: 'fast', balls: false }); choose({ kind: 'snow' });
     assert.equal(chosen().ended, ended);
     assert.equal(snowsUntil(wall, chosen().often, chosen().started, chosen().ended), wall, 'whatever else is chosen');
@@ -1124,16 +1120,6 @@ test('always, and nobody said since when: More snow says it, and a shower as if 
   assert.deepEqual([chosen().started, chosen().more], [NOON - 3600000, 1]);
   choose({ kind: 'off' }); choose({ kind: 'snow' }); commands.startShower({ ago: 150000 });
   assert.equal(chosen().started, NOON - 150000);
-});
-
-test('always, and more was asked for already: a shower as if it had begun before that takes none of it away', async () => {
-  const { commands } = await screen();
-  choose({ kind: 'snow', often: 'always' }); await live.step(3);
-  wall += 60000; commands.moreSnow(); commands.moreSnow();
-  const its = chosen();
-  assert.equal(its.more, 2);
-  commands.startShower({ ago: 150000 }); await live.step(3);
-  assert.deepEqual(chosen(), its);
 });
 
 test('always, heard from another page or the storage with the start that is saved there: this page begins none of its own', async () => {

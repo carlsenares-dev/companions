@@ -9,7 +9,7 @@ import { h } from './tree.js';
 function looksOf(design) {
   const choices = ownSkinNames(design).map(pair => [...pair, 'skin']);
   for (const slot of design.outfits ?? []) for (const [key, name] of Object.entries(wardrobe(design, slot))) {
-    if (key !== 'none') choices.push(slot === 'head' ? [hatName(key), name, 'hat'] : [clothesName(key, design), name, 'clothes']);
+    if (key !== 'none') choices.push(slot === 'head' ? [hatName(key, design), name, 'hat'] : [clothesName(key, design), name, 'clothes']);
   }
   return choices;
 }

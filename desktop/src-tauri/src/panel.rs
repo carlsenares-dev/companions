@@ -49,10 +49,10 @@ const MIN_HEIGHT: f64 = 520.0;
 /// Free above the window where the screen allows it, so companions can stand on it: they show whole or
 /// don't stand there (`World::ceiling`), and at the size they start with most need 40 to 60.
 const ABOVE: f64 = 72.0;
-/// The page's background, also shown while it loads (no white flash): the ground of the menu's first
-/// color (ui/menu/css/look.js), light or dark like the system.
-const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xea, 0xf3, 0xfb, 0xff);
-const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x1a, 0x26, 0x32, 0xff);
+/// The page's background, also shown while it loads (no white flash): the ground of the menu
+/// (ui/menu/css/look.js), light or dark like the system.
+const BACKGROUND_LIGHT: tauri::window::Color = tauri::window::Color(0xf1, 0xf1, 0xf3, 0xff);
+const BACKGROUND_DARK: tauri::window::Color = tauri::window::Color(0x26, 0x26, 0x28, 0xff);
 
 /// Sent to the settings page over the channel it passed to `settings_attach`.
 #[derive(Clone, Serialize)]
@@ -1213,21 +1213,21 @@ pub async fn open_settings(
 const SHOW_ME_WAIT: std::time::Duration = std::time::Duration::from_secs(6 * 60);
 
 /// Show me (the menu's button): the companion `id` does `key` now (`runtime/showme.js`), with the
-/// partner `with` if it needs one, and just `what` of what that key can be (in the snow: `runtime/showme.js`),
-/// on the overlay that has it, or visiting the primary monitor (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
+/// partner `with` if it needs one, on the overlay that has it, or visiting the primary monitor
+/// (`Overlays::show_me`). Resolves once it is over: whether it played, and the reason why not.
 /// The settings window's own runtime never runs, so it plays on an overlay.
 #[tauri::command]
-pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>, what: Option<String>) -> Result<Shown, String> {
+pub async fn show_me(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, id: String, key: String, with: Option<String>) -> Result<Shown, String> {
     check(&window)?;
     for who in std::iter::once(&id).chain(with.as_ref()) {
         if !crate::is_companion(window.app_handle(), who) {
             return Err(format!("{who} is not a companion"));
         }
     }
-    if std::iter::once(&key).chain(what.as_ref()).any(|name| name.is_empty() || name.len() > 64 || name.chars().any(char::is_control)) {
+    if key.is_empty() || key.len() > 64 || key.chars().any(char::is_control) {
         return Err("not a Show me".into());
     }
-    let answer = overlays.show_me(&id, &key, with.as_deref(), what.as_deref())?;
+    let answer = overlays.show_me(&id, &key, with.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || answer.recv_timeout(SHOW_ME_WAIT).unwrap_or_default())
         .await
         .map_err(|e| e.to_string())

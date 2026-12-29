@@ -1,10 +1,11 @@
-// What a person made (companions of their own, and skins and animations for others): between the host, which keeps the
+// What a person made (companions of their own, skins and animations for others, and hats): between the host, which keeps the
 // files, and a runtime. The only place that brings what is kept into a runtime, the same in the menu's page and in an
 // overlay of its own.
 //
 //   const made = bindMade(runtime, host);
 //   await made.ready;                      // what was kept is here (nobody is put on screen: that's the host's)
 //   made.of('bit')                         // the person's skins and animations for it: { skins, animations }
+//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors }
 //
 // host, the same functions in every app (the contract: runtime/README.md). A change is { id, rev, text }: text null
 // when it's gone, rev higher than that of every change before it, for all companions together.
@@ -24,7 +25,8 @@
 // it are others, the companion on screen gets those and goes on with what it does (setSkins). A file whose design it already
 // shows changes nothing. Skins and animations are kept at hand by the companion they are for, and go to
 // the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears and does what was
-// chosen in place and goes on with what it does. A runtime isn't asked for that before there is one of them.
+// chosen in place and goes on with what it does. The hats are one list, whomever each is for, and go there once (setHats). A runtime isn't
+// asked for any of that before there is one of them.
 // One that can't be read or shown is left out, and problems() names it; the others go on.
 //
 // What the host has now, and what is used of it, are two things. When a change can't be read, the file before it goes on
@@ -32,14 +34,18 @@
 // it's locked, unless the new one is only damaged. A file known to be of another kind takes its place, readable or not.
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { LIMITS, MOST_MADE, isMadeId, kindOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
+import { placeOf } from '../engine/hat-place.js';
+import { EVERYONE, KINDS, LIMITS, isMadeId, kindOf, listOf, readKept, readTaken, writeMade } from '../engine/made-file.js';
 import { follow } from './follow.js';
 
 // How many of each kind a person can add (how many files a host keeps: LIMITS in engine/made-file.js).
-export const MOST_OF = { companion: MOST_MADE, 'companion-skin': 100, 'companion-animation': 50 };
+const inEach = part => Object.fromEntries(Object.entries(KINDS).filter(([, its]) => its[part]).map(([kind, its]) => [kind, its[part]]));
+export const MOST_OF = inEach('most');
 
-const LISTS = { 'companion-skin': 'skins', 'companion-animation': 'animations' };       // where `of` has each kind
-const NOTHING = Object.freeze({ skins: Object.freeze([]), animations: Object.freeze([]) });
+const LISTS = inEach('list');                                  // where `of` has each kind
+const nothingIn = isShared => Object.freeze(Object.fromEntries(Object.entries(LISTS).filter(([kind]) => !!KINDS[kind].isShared === isShared).map(([, list]) => [list, Object.freeze([])])));
+const NOTHING = nothingIn(false), NOTHING_SHARED = nothingIn(true), nothingOf = id => (id === EVERYONE ? NOTHING_SHARED : NOTHING);
+const ownerOf = file => listOf(file.kind, file.for);
 
 const bindings = new WeakMap();                                // runtime -> { host, made }: asked again, the same one
 
@@ -63,11 +69,11 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
   // design, source), its own rev and text; none when it's gone or something else has its place. locked: nothing is
   // written over what is kept. (A damaged file is made whole again by the next save.)
   const files = new Map();
-  const sets = new Map();                                      // a companion's id -> { skins, animations }: the files for it
+  const sets = new Map();                                      // a companion's id, or EVERYONE -> the files in its lists (`of`)
   const listeners = new Set();
   const unshown = new Map();                                   // id -> why the runtime doesn't show what is known (an error, or undefined)
   const turns = new Map();                                     // id -> the last thing asked of the runtime for it
-  const giving = new Map();                                    // a companion's id -> the promise that its skins and animations, as they are by then, reach the runtime
+  const giving = new Map();                                    // the same -> the promise that what is in those lists by then reaches the runtime
   let noList = null, stopped = false;
   function inTurn(id, job) {
     const turn = (turns.get(id) ?? Promise.resolve()).then(job), quiet = turn.catch(() => {});
@@ -103,25 +109,28 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
   }
   const kept = id => (files.get(id)?.kind === 'companion' ? files.get(id) : null);
 
-  // Puts the list of the files of this kind for that companion together anew. The other list stays the same one.
+  // Puts the list of the files of this kind for that companion, or for everybody, together anew. The other lists stay the same ones.
   function listAnew(kind, id) {
-    const list = [...files].filter(([, file]) => file.kind === kind && file.for === id).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, file]) => file);
-    const set = Object.freeze({ ...(sets.get(id) ?? NOTHING), [LISTS[kind]]: Object.freeze(list) });
-    if (set.skins.length || set.animations.length) sets.set(id, set); else sets.delete(id);
+    const list = [...files].filter(([, file]) => file.kind === kind && ownerOf(file) === id).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, file]) => file);
+    const set = Object.freeze({ ...(sets.get(id) ?? nothingOf(id)), [LISTS[kind]]: Object.freeze(list) });
+    if (Object.values(set).some(one => one.length)) sets.set(id, set); else sets.delete(id);
   }
 
   // firstFiles: each has its own wait for the reading, then for the fitting.
   const readingFirst = new Map(), starting = new Map();
-  for (const id of first.keys()) {
+  for (const [id, ids] of first) {
     let finish;
     const read = new Promise(done => { finish = done; });
     readingFirst.set(id, { read, finish });
-    starting.set(id, read.then(() => settled(id)));
+    starting.set(id, read.then(() => Promise.all([id, ...ids].map(settled))));   // (a hat's file goes to the runtime in a turn of its own)
   }
 
-  // Gives the runtime that companion's skins and animations as they are by its turn. (Many changes one after the other, like
+  // Gives the runtime that companion's skins and animations, or everybody's hats and colors, as they are by its turn. (Many changes one after the other, like
   // the list at the start, are given once.)
-  let reading = false, fitting = Promise.resolve();
+  let reading = false, fitting = Promise.resolve(), shared = NOTHING_SHARED;
+  // A new runtime can share the engine of the last one. Clear both lists before the first companion joins.
+  runtime.setColors?.([]);
+  runtime.setHats?.([], placeOf);
   function giveOwn(id) {
     if (!giving.has(id)) giving.set(id, inTurn(id, async () => {
       if (readingFirst.has(id)) await readingFirst.get(id).read;
@@ -132,8 +141,13 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
         await fitting;
       }
       giving.delete(id);
-      const { skins, animations } = sets.get(id) ?? NOTHING;
-      if (!stopped) await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
+      if (stopped) return;
+      const { skins, animations, hats, colors } = made.of(id);
+      if (id === EVERYONE) {
+        if (colors !== shared.colors) await runtime.setColors?.(colors.map(({ color }) => color));
+        if (hats !== shared.hats) await runtime.setHats?.(hats.map(({ for: whose, hat }) => ({ ...hat, for: whose })), placeOf);
+        shared = { colors, hats };
+      } else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
     }).catch(error => console.error(error)));
     return giving.get(id);
   }
@@ -167,7 +181,12 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       for (const [id, ids] of [...first].sort((a, b) => a[1].size - b[1].size)) {
         const batch = [];
         for (const one of ids) if (rest.has(one)) { batch.push(rest.get(one)); rest.delete(one); }
-        await read(batch);
+        // A made design can join the cast as soon as addDesign runs. Supply its shared looks first.
+        if (isMadeId(id)) {
+          await read(batch.filter(file => file.id !== id));
+          await settled(EVERYONE);
+          await read(batch.filter(file => file.id === id));
+        } else await read(batch);
         finish(id);
       }
       list = [...rest.values()];
@@ -190,10 +209,10 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     }
     if (is) files.set(id, is); else files.delete(id);
     if (is === was && was) return;
-    // (Nobody else's design is touched. No skin and no animation was ever one of the runtime's designs.)
+    // (Nobody else's design is touched. No skin, animation or hat was ever one of the runtime's designs.)
     if (isMadeId(id) && !(is && problem) && !(LISTS[was?.kind] && !kept(id))) inTurn(id, () => show(id));
     const changed = new Set();
-    for (const file of [was, is]) if (file && LISTS[file.kind]) { listAnew(file.kind, file.for); changed.add(file.for); }
+    for (const file of [was, is]) if (file && LISTS[file.kind]) { listAnew(file.kind, ownerOf(file)); changed.add(ownerOf(file)); }
     // (Whoever waits for this file waits until its companion has it.)
     for (const whose of changed) { const given = giveOwn(whose); inTurn(id, () => given); }
     for (const whose of changed) for (const fn of [...listeners]) try { fn(whose); } catch (error) { console.error(error); }
@@ -224,9 +243,10 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     now: id => newest.get(id) ?? null,                         // what the host has: { rev, text, kind, problem }, text null when it's gone; null: never heard of
     file: id => files.get(id) ?? null,                         // like kept, for a file of any kind: { rev, text, kind, locked, … its parts }
     // The person's skins and animations for this companion, also for one that isn't here: { skins, animations }, each a
-    // list of files as `file` gives them, in the order of their ids. The same objects until something about them changes.
-    of: id => sets.get(id) ?? NOTHING,
-    // fn(id) hears whose skins or animations have changed. Returns a function that ends it.
+    // list of files as `file` gives them, in the order of their ids. With EVERYONE { hats }, all of them. The same objects until something
+    // about them changes.
+    of: id => sets.get(id) ?? nothingOf(id),
+    // fn(id) hears whose skins or animations have changed, with EVERYONE the hats. Returns a function that ends it.
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     // The ones left out, [{ id, rev, problem, kind, error }]: "damaged", "newer", "refused" or "too-big" (readKept),
     // "not-shown" (its design can't be loaded), and with id null "unreadable": there was no list. kind: where it's known.

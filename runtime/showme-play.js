@@ -356,9 +356,7 @@ export function createPlayer(rt) {
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
     const asked = key === 'weather' && !!(partner || what);
-    const action = { id: key.startsWith('pests:') ? 'pests' : key, by: me, asked: true,
-      turn: ownIdle(me.design).includes(key) || !!partner && key !== 'party.join' || /^(weather$|babies$|pests:|party\.host$|fight\.)/.test(key) };
-    const session = { me, key, partner, what, action, asked, members, played: !what, reason: what ? 'nothing' : null };
+    const session = { me, key, partner, what, asked, members, played: !what, reason: what ? 'nothing' : null };
     for (const m of session.members) {
       const older = sessions.get(m);
       if (older?.key === 'fight.evil') m.evil = null;

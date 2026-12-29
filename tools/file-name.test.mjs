@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { fileNameFor } from '../maker/file-name.js';
 
 const CASES = JSON.parse(fs.readFileSync(new URL('./file-names.json', import.meta.url), 'utf8'));
-const nameOf = file => file.replace(/\.(companion|skin|animation)\.json$/, '');
+const nameOf = file => file.replace(/\.(companion|skin|animation|hat|color)\.json$/, '');
 
 test('every case of the list', () => {
   for (const { kind, name, file } of CASES) assert.equal(fileNameFor(kind, name), file, JSON.stringify(name));
