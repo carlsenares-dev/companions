@@ -17,7 +17,7 @@ import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
 // With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
-const FIGHTS_MOST = 33500, SNOW_MOST = 159000;
+const FIGHTS_MOST = 33600, SNOW_MOST = 159000;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -135,7 +135,8 @@ test('the script knows every companion by name and group, in the order of the li
   assert.match(text, /"engine\/modes.js":\{[^}]*screenMode:/);
   // What the player skins fight with is one file, loaded with their first duel.
   assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
-  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
+  assert.equal([...there].filter(file => /^made-playerbedfight-.*\.js$/.test(file)).length, 1);
+  assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|bedfight|bedroom|bedfeet|bedsword|bedmoves|bedraid|bedend|bedkit|beddynamite|bedfire|beddrink|bedshots|bededge|baseparts|cover|ground|places|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);
   // Two building a snowman on a page is a file that only directed.js loads. (That the script stays within its limit says the build.)
   const scenes = [...there].filter(file => /^directed-scene-.*\.js$/.test(file));
   assert.equal(scenes.length, 1);

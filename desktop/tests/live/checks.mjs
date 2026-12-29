@@ -2087,9 +2087,10 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       });
       await checkBall('let go standing still, it falls straight down and lies there', async () => {
         const b = await aBall(), who = await take(b), up = above(60);
-        // (Where nobody stands under it, the nearest place to that.)
-        const x = Array.from({ length: 100 }, (_, i) => b.x + (i % 2 ? 1 : -1) * 10 * Math.ceil(i / 2))
+        // (Where nobody stands under it, the nearest place to that on the whole screen: a ball that lies at one edge had none within 500 px.)
+        const x = Array.from({ length: 2 * Math.ceil(where().width / 10) }, (_, i) => b.x + (i % 2 ? 1 : -1) * 10 * Math.ceil(i / 2))
           .find(x => x > 190 && x < where().width - 190 && PLAYERS.every(id => Math.abs(here(id).x - x) > 110));
+        if (x === undefined) throw new NotTested('somebody stands under every place');
         await goes(b, { x: b.x, y: up }, { x, y: up });
         const from = app.log.read(), left = await letGo({ x, y: up });
         onlyTheBall(await who({ dragged: true }));

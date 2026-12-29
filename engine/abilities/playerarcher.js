@@ -25,7 +25,7 @@ const STAYS = 620;               // ms the needle stays in what it hit
 // ---------- the bow ----------
 // How far ahead of its hand a place on the bow is (i: -TALL to TALL), drawn so far (0 to 1).
 const bend = (i, pull) => AHEAD - ((i / TALL) ** 2) * (3.2 + 2.8 * pull) + (Math.abs(i) > TALL - 1.5 ? 0.9 : 0);
-function drawBow(me, x, y, angle, u, pull, shakes) {
+export function drawBow(me, x, y, angle, u, pull, shakes) {
   const main = ownColor(me, 'main'), second = ownColor(me, 'second'), bright = ownColor(me, 'bright'), cord = threadOf(me);
   // (Its front ahead: what points up in the hand points to the other one.)
   paint(x, y, angle - Math.PI / 2, u, box => {
@@ -46,7 +46,7 @@ function drawBow(me, x, y, angle, u, pull, shakes) {
   return { back: lerp(bend(TALL, pull), bend(TALL, pull) - 6.5, pull) };
 }
 // The needle, its point at (x, y), flying toward `angle`.
-function drawNeedle(me, x, y, angle, u) {
+export function drawNeedle(me, x, y, angle, u) {
   const bright = ownColor(me, 'bright');
   paint(x, y, angle, u, box => {
     box(-0.35, 0, 0.7, 1.4, STEEL[0]); box(-0.75, 1.2, 1.5, LONG - 4.4, STEEL[1]); box(-0.75, 1.2, 0.55, LONG - 4.4, STEEL[0]); box(0.3, 1.4, 0.45, LONG - 4.6, STEEL[2]);

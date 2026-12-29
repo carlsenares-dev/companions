@@ -38,7 +38,7 @@ V..V
 // ---------- what you see of it ----------
 // The line round it: every square that isn't its own and lies right beside one that is. A brighter stretch runs along it.
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-function veilOf(me, [color, light]) {
+export function veilOf(me, [color, light]) {
   let of = null, line = [];
   return (rig, now) => {
     if (rig !== of) {
