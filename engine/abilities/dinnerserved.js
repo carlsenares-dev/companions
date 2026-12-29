@@ -254,7 +254,6 @@ async function toYou(g, d) {
 
 export default {
   label: 'Serves dinner',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

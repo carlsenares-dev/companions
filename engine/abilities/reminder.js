@@ -84,7 +84,6 @@ export async function remind(gN, gF) {
 
 export default {
   label: 'Sticks to head',
-  size: [null, 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

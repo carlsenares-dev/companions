@@ -204,7 +204,6 @@ async function bush(g) {
 
 export default {
   label: 'Leaf trick',
-  size: 'medium',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

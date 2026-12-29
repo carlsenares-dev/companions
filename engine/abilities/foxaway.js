@@ -127,7 +127,6 @@ export async function foxOut(g) {
 
 export default {
   label: 'Fox runs off',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

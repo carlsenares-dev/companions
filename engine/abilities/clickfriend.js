@@ -106,7 +106,6 @@ export async function clickOn(gC, gF, how = null) {
 
 export default {
   label: 'Clicks friends',
-  size: ['small', 'medium'],
   async idle(g) {
     // On its own a friend only now and then (less often, or never, as the screen's pace for getting
     // together says); asked to (Show me), it always looks for one.

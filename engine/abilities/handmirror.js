@@ -17,7 +17,6 @@ const GLASS = 4;             // from her fist to the middle of the glass (its pi
 
 export default {
   label: 'Looks in mirror',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, dir = Math.random() < 0.5 ? 1 : -1;
     if (me.anchor?.rest === 'lean') return;

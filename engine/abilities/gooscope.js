@@ -11,7 +11,6 @@ const NECK = 14;                               // from this height on it's the d
 
 export default {
   label: 'Looks around',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

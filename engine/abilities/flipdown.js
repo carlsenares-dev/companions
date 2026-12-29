@@ -83,7 +83,6 @@ export async function leapTo(spot, g, from) {
 
 export default {
   label: 'Flips down',
-  size: 'medium',
   down: true,
   travel: leapTo,
 };

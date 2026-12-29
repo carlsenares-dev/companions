@@ -21,7 +21,6 @@ function gust(me, from) {
 
 export default {
   label: 'Strong wind',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, from = chance(0.5) ? 1 : -1;
     standHere(me);

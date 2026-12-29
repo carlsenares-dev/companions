@@ -18,7 +18,6 @@ const SPEED = 44;                // how fast the boat goes, its pixels per secon
 
 export default {
   label: 'River Styx',
-  size: 'big',
   async travel(spot, g0, from) {
     const g = hurried(g0, 0.4), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -148,7 +148,6 @@ async function vanish(g) {
 
 export default {
   label: 'Holds breath',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -69,7 +69,6 @@ export function handsDown(me) {
 
 export default {
   label: 'Plays ribs',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

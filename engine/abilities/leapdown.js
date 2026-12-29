@@ -14,7 +14,6 @@ const UP = 24;                   // the little leap off, its pixels per second u
 
 export default {
   label: 'Lands on feet',
-  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

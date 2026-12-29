@@ -691,7 +691,8 @@ export const STRINGS = {
   'editor.sideGoes': 'This deletes the side you colored.',
   'editor.sideGo': 'Delete it',
   'editor.sideKeep': 'Keep it',
-  'editor.sideLocked': 'This is made from the front. To change it, choose “Color it myself”.',
+  'editor.sideSuggestion': 'This is a suggestion. Color on it, or start with nothing.',
+  'editor.sideStartEmpty': 'Start empty',
   'editor.sideEmpty': 'Color the front first. Its side is made from that.',
 
   // its animations: a row for each moment, with what it does then
@@ -916,19 +917,18 @@ export const STRINGS = {
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
-  'editor.play.begins': 'What it can do',
+  'editor.play.free': 'Draw it yourself',
   'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },
   'editor.play.pictures': { one: '{n} picture', other: '{n} pictures' },
   // the beginnings: what the companion does in them
+  'editor.play.way.bump': 'Bump',
   'editor.play.way.hop': 'Hop',
   'editor.play.way.breathe': 'Breathe',
   'editor.play.way.wave': 'Wave',
   'editor.play.way.step': 'Walk',
-  'editor.play.way.still': 'As it stands',
-  'editor.play.way.stillHow': 'Move it yourself',
   'editor.play.when': 'When it plays',
   'editor.play.about': 'About this animation',
   // why it can't be for a moment
@@ -977,7 +977,7 @@ export const STRINGS = {
   // the grid, and the line over it
   'editor.play.grid': 'Picture {i} of {n}, {w} pixels wide and {h} high',
   'editor.play.before': 'Picture before',
-  'editor.play.beforeHow': 'The picture before shows through faintly, so you see what moves',
+  'editor.play.beforeHow': 'The outline of the picture before, so you see what moves',
   'editor.play.more': 'More room',
   'editor.play.moreHow': 'Make all pictures larger',
   'editor.play.moreTop': 'On top',

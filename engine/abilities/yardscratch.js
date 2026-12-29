@@ -25,7 +25,6 @@ function tip(me, dir, k) {
 
 export default {
   label: 'Finds corn',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, dir = chance(0.5) ? 1 : -1;
     standHere(me);

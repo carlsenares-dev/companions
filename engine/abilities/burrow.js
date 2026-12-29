@@ -143,7 +143,6 @@ const nose = me => clamp(1 - 6.5 / (me.shape.bh + me.shape.leg), 0, 1);
 
 export default {
   label: 'Digs in',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, there = baseOf(spot);
     let end = spotPoint(me, spot);

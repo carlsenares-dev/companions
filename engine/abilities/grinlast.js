@@ -10,7 +10,6 @@ import { inPieces, goneBy, chatter, PIECES } from './vanishing.js';
 
 export default {
   label: 'Piece by piece',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

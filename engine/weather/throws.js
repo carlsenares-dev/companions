@@ -10,7 +10,7 @@
 //
 // It never comes near the pointer nor goes through a window that is in front of both, and nobody begins while the person works, or did a moment ago. One throw at a time on a page, whoever throws: while somebody has one of
 // these, or one at the pointer, or a fight, nobody else begins, and one that was hit throws none back once a fight waits that somebody chose. The numbers are `throws` in snow.js.
-import { during, env, tick, wait, animate, chance, clamp, easeInOut, easeOut, hash, isCurrent, lerp, pick, rand, Cancelled } from '../core.js';
+import { env, tick, wait, animate, chance, clamp, easeInOut, easeOut, hash, isCurrent, lerp, pick, rand, Cancelled } from '../core.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
 import { baseOf, bodyHere, handPoint, heightOf, idleIsHeld, pulse, setShape, spotPoint, standHere } from '../companion.js';
@@ -69,15 +69,14 @@ export function createThrows({ kind, cast, hits, resting, free = () => true, oth
   function step() { if (other()) last = clockNow(); }
 
   // Asked by one that rests: its script, or null. `began`: the last snowfall.
-  function notice(me, began, plays, accept = () => true) {
+  function notice(me, began) {
     const at = clockNow();
     if (now && !busy()) { if (!now.none) { last = now.over; n++; } now = null; }
     if (began !== snowfall) { snowfall = began; n = 0; last = at; }
     if (now || began === null || at - looked < own.looksFor || idleIsHeld() || less() || !on() || !due(me) || !mayThrow(me) || !free()) return null;
+    looked = at;
     const all = cast().filter(o => goal(me, o) && !fights(me, o) && !(at - thrown.get(o) < own.same)).sort((a, b) => share(cast().indexOf(a), 24) - share(cast().indexOf(b), 24));
     const o = all.slice(0, own.tries).find(o => snowFor(me, Math.sign(o.x - me.x)) && wayTo(me, o, handOf(me), HALF * me.s));
-    if (o && !accept(o)) return null;
-    looked = at;
     if (!o) return null;
     const throwsOne = g => begins(g, o);
     return throwsOne;
@@ -384,7 +383,7 @@ export function createThrows({ kind, cast, hits, resting, free = () => true, oth
       me.pose.eyes = 'center';
     });
     if (its.count >= own.most || !chance(own.back) || !on() || !free() || less() || !me.anchor || me.moving || !stands(me) || keepsStill(me) || me.evil || !can(me, 'weather') || !snowFor(me, Math.sign(by.x - me.x)) || !goal(me, by) || !wayTo(me, by, handOf(me), HALF * me.s)) return;
-    await during(g, 'throw', () => throwsAt(g, by, its), [by]);
+    await throwsAt(g, by, its);
   }
 
   // There is no snow any more, or everything has another size: nothing is in the air.

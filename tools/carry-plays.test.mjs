@@ -52,8 +52,15 @@ function begun(source, way, { as = way === 'step' ? 'walk' : 'idle', view = 'fro
   return frozen(keepPlay(source, work.result().out).source);
 }
 const playOf = (source, n = 1) => source.plays.find(({ id }) => id === playId(n));
-// The room that a beginning leaves around its pictures: { top, side }, empty rows and columns that all of them have. And the same animation without that,
-// as somebody's who made it smaller, or one from before there was any.
+// Empty rows and columns shared by the pictures. Older files can include the editor's blank room.
+function withPadding(source) {
+  const [play, ...others] = source.plays;
+  const pictures = play.pictures.map(({ art, head, ...one }) => ({
+    ...one, art: [...Array(5).fill('.'.repeat(art[0].length + 6)), ...art.map(row => '...' + row + '...')],
+    ...(head && { head: { cols: head.cols.map(c => c + 3), top: head.top + 5 } }),
+  }));
+  return frozen(cleanSource({ ...source, plays: [{ ...play, pictures }, ...others] }));
+}
 function roomOf(source, n = 1) {
   const arts = playOf(source, n).pictures.map(({ art }) => art), rows = arts.flat().filter(row => /[^.]/.test(row));
   return { top: Math.min(...arts.map(art => art.findIndex(row => /[^.]/.test(row)))), side: Math.min(...rows.flatMap(row => [row.search(/[^.]/), row.length - row.replace(/\.+$/, '').length])) };
@@ -306,7 +313,7 @@ test('a pixel somebody colored in a picture stays, also in a color the companion
   const colors = { B: '#3db4f5', K: '#1b2a40', Y: '#efbe51', G: '#4caf50', T: '#3d5a80', O: '#33272a' }, eyes = marked([1, 1, 1, 1], [4, 1, 4, 1]);
   // Each: what is colored by hand in the second picture, in which color, and what then on the companion. (Counted without the room around it, and done with and without that.)
   const breathes = source => tight(begun(source, 'breathe')), kept = (source, hand, ch, squares, name) => {
-    const roomy = begun(source, 'breathe'), { top, side } = roomOf(roomy);
+    const roomy = withPadding(begun(source, 'breathe')), { top, side } = roomOf(roomy);
     assert.ok(top && side);
     const [one, other] = [[roomy, side, top, `${name}, with room`], [tight(roomy), 0, 0, name]].map(([plain, dc, dr, about]) => {
       const those = hand.map(([c, r]) => [c + dc, r + dr]), before = touched(plain, 1, Object.fromEntries(those.map(at => [String(at), ch]))), after = frozen(paint(before, 'front', squares, RED)), answer = carried(before, after), { art } = answer.source.plays[0].pictures[1];
@@ -483,13 +490,13 @@ test('what is erased on the companion is erased in the pictures', () => {
 // ---------- room ----------
 test('a horn: all pictures of that animation grow by the same at the same edges, and the head goes along', () => {
   for (const [way, view] of [['hop', 'front'], ['wave', 'front'], ['breathe', 'front'], ['hop', 'side']]) for (const hasRoom of [true, false]) {
-    const begins = begun(person, way, { view }), before = hasRoom ? begins : tight(begins), after = frozen(withHorn(before)), answer = carried(before, after), anew = begun(withHorn(person), way, { view }), about = `${way} ${view}${hasRoom ? ', with room' : ''}`, sizesOf = source => [...new Set(playOf(source).pictures.map(({ art }) => `${art[0].length} ${art.length}`))];
+    const begins = begun(person, way, { view }), before = hasRoom ? withPadding(begins) : tight(begins), after = frozen(withHorn(before)), answer = carried(before, after), anew = begun(withHorn(person), way, { view }), about = `${way} ${view}${hasRoom ? ', with room' : ''}`, sizesOf = source => [...new Set(playOf(source).pictures.map(({ art }) => `${art[0].length} ${art.length}`))];
     assert.equal(sizesOf(answer.source).length, 1, about);
     // (Where there is room for it they stay as large as they are.)
     assert.equal(sizesOf(answer.source)[0] === sizesOf(before)[0], hasRoom, about);
     // (A beginning leaves another number of empty rows.)
     const plain = rows => { const all = rows.map(one => one.filter(row => /#/.test(row))); return all; };
-    assert.deepEqual(plain(seen(answer.source)), plain(seen(hasRoom ? anew : tight(anew))), about);
+    assert.deepEqual(plain(seen(answer.source)), plain(seen(hasRoom ? withPadding(anew) : tight(anew))), about);
     assertKept(before, after, answer, about);
   }
   // One of them doesn't get it, as somebody colored something there: it's as large as the others all the same.
@@ -728,7 +735,7 @@ test('on a side made from the front an eye keeps its squares and what is around 
     const eyes = { how: 'painted', boxes: art === body ? [[3, 1, 4, 2], [9, 1, 10, 2]] : [[4, 1, 4, 1], [11, 1, 11, 1]] };
     const plain = art ? cleanSource(drawing(art, { kind: 'legs', colors: { B: '#3388ff', K: '#111111', W: '#eeeeee' }, eyes })) : everybody().find(([one]) => one === 'the drawing clawd')[1]();
     // (With the room around it, which stays, and without.)
-    const begins = begun(plain, 'hop', { view: 'side' }), { side } = roomOf(begins);
+    const begins = withPadding(begun(plain, 'hop', { view: 'side' })), { side } = roomOf(begins);
     for (const [before, room] of [[begins, side], [tight(begins), 0]]) {
       const after = steps.reduce((source, step) => step(source), before), { source } = carried(before, after);
       const letters = { [RED]: 'x', '#111111': 'K', '#211a16': 'K', '#eeeeee': 'W', '#7711aa': 'U' };

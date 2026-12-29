@@ -62,7 +62,6 @@ function holeX(ledge, x, dir, s) {
 
 export default {
   label: 'Rabbit hole',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, s0 = me.s;
     let end = spotPoint(me, spot);

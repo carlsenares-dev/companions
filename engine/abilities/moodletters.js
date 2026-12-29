@@ -4,7 +4,7 @@
 // yawns and nods off, then shakes itself awake. Or it shuffles through its letters like a split-flap
 // board and stops on one.
 
-import { may, wait, animate, lerp, pick, weighted } from '../core.js';
+import { wait, animate, lerp, pick, weighted } from '../core.js';
 import { pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
@@ -80,15 +80,11 @@ const MOODS = {
 
 export default {
   label: 'Shows mood',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
     turn(me, 0);
-    const weight = k => ({ puzzled: 3, fond: 2, sleepy: 1.5, shuffle: 2 })[k];
-    const moods = Object.keys(MOODS);
-    let mood = weighted(moods, weight);
-    if (mood === 'shuffle' && !may(g, 'medium')) mood = weighted(moods.filter(k => k !== 'shuffle'), weight);
+    const mood = weighted(Object.keys(MOODS), k => ({ puzzled: 3, fond: 2, sleepy: 1.5, shuffle: 2 })[k]);
     try {
       await MOODS[mood](g);
       await flipTo(g, 'A');

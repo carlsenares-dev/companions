@@ -5,7 +5,7 @@
 //
 // All of that stands on the surface it leaves, inside its ends. Where there's no room for a seesaw it burrows.
 
-import { may, env, tick, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
+import { env, tick, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { ability } from '../abilities.js';
@@ -36,13 +36,12 @@ function roomOn(me, q, base, dir) {
 
 export default {
   label: 'Seesaw',
-  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, s = me.s, p = me.pose;
     let end = spotPoint(me, spot);
     if (!end) return;
     const dir = Math.sign(end.x - me.x) || 1, place = roomOn(me, start?.geom(), start, dir);
-    if (!place || !may(g, 'big')) { await ability('burrow').travel(spot, g, start); return; }
+    if (!place) { await ability('burrow').travel(spot, g, start); return; }
     const { side } = place, dx = place.x - start.geom().x1;       // it stands at its `side` of the middle
     let tilt = 0, up = 0, gone = false;
     // The middle on the ground, where the surface is now (null when it's gone).

@@ -229,9 +229,7 @@ export function createBuilding({ kind, men, field, upToNow, lying, another, wait
     const its = all.find(({ who, beside }) => (found = fit(who, { asked, fits, beside })));
     if (!its) return null;
     const two = its.who.length > 1, big = found.big?.own ? found.big : null, script = gs => together(gs, { asked, claimed, fits, beside: big });
-    const play = g => (two ? hooks.playWith?.(me, [friend], script) ?? false : script([g]));
-    play.others = its.who.slice(1);
-    return play;
+    return g => (two ? hooks.playWith?.(me, [friend], script) ?? false : script([g]));
   }
 
   // Whether two may begin one by themselves again.

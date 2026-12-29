@@ -6,7 +6,7 @@
 // Its design's looks "lost" (one gill missing) and "bud" (a small new one), and "gill" in its body:
 // where that gill is ([col, row], its root), for the piece that falls.
 
-import { may, wait, animate, chance, easeOut } from '../core.js';
+import { wait, animate, chance, easeOut } from '../core.js';
 import { setShape, pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -24,7 +24,6 @@ const UP = GILL.map(([c, r, t]) => [r, -c, t]);   // standing up, worn like a fl
 
 export default {
   label: 'Grows back',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -67,7 +66,7 @@ export default {
 async function keepsake(g, gill) {
   const me = g.me, p = me.pose, s = me.s, x0 = gill.x, y0 = gill.y;
   const friend = friendToDress(me, NEAR);
-  if (!friend || !may(g, 'medium', [friend])) {
+  if (!friend) {
     p.armR = 'up';
     await animate(420, g, t => { gill.y = y0 - 5 * s * easeOut(t); });
     fx.burst(gill.x + 2 * s, gill.y, s, ['#FFFFFF', me.look.color('@G', 0, 0, 0), me.look.color('@o', 0, 0, 0)], 8, 7, 10, 420);

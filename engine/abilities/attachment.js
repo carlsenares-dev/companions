@@ -265,7 +265,6 @@ async function withMoth(g) {
 
 export default {
   label: 'Clips friend on',
-  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

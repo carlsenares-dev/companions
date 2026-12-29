@@ -16,8 +16,8 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-// With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
-const FIGHTS_MOST = 33500, SNOW_MOST = 159000;
+// With action ids and checks before snow notices spend their clocks, snow weighs 157,549 bytes gzip.
+const FIGHTS_MOST = 33500, SNOW_MOST = 158000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -117,15 +117,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
-  // The table and the question are in the script. Only a mode needs to
-  // consult the size and turn rules. The two use the same screen and cast.
-  for (const file of ['engine/modes.js', 'engine/records.js', 'web/modes-later.js'])
-    assert.ok(sources.some(name => name.endsWith(file)), file);
-  assert.ok(!sources.some(name => name.endsWith('engine/mode-rules.js')));
-  const rules = JSON.parse(await readFile(path.join(folder, 'companions', FILES.modes + '.map'), 'utf8'));
-  assert.ok(rules.sources.some(name => name.endsWith('engine/mode-rules.js')));
-  assert.match(text, /"engine\/modes.js":\{[^}]*screenMode:/);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   // What the player skins fight with is one file, loaded with their first duel.
   assert.equal([...there].filter(file => /^made-playerweapons-.*\.js$/.test(file)).length, 1);
   assert.deepEqual(sources.filter(name => /\/player(weapons|mace|archer|rod|tower|sewing|extras|drink|unseen|charm|suit|leap)\.js$/.test(name)), []);

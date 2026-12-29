@@ -158,7 +158,6 @@ function pairOf(me, friends) {
 
 export default {
   label: 'Makes couples',
-  size: 'big',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (!me.anchor) return;

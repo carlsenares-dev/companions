@@ -14,7 +14,6 @@ const SLURP = ['#FFFFFF', '#F7D9E0'];
 
 export default {
   label: 'Tomato juice',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

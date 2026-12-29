@@ -33,7 +33,6 @@ function whirl(me, now, { x, y, s, k, turn }) {
 
 export default {
   label: 'Arrives early',
-  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, normal = me.shapes.normal, s = me.s;
     let to = spotPoint(me, spot);

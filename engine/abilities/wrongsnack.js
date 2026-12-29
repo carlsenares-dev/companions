@@ -122,7 +122,6 @@ export async function oops(gF, gB) {
 
 export default {
   label: 'Wrong snack',
-  size: [null, 'big'],
   partners: ['bee'],
   async idle(g) {
     const me = g.me;

@@ -1,5 +1,5 @@
 // The Mouse King wants a moustache too. It tickles.
-import { may, wait, animate, easeInOut, lerp, isCurrent } from '../core.js';
+import { wait, animate, easeInOut, lerp, isCurrent } from '../core.js';
 import { standHere, setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
@@ -22,14 +22,13 @@ const BARE = { col: 0, row: 9, rows: ['WFFFFFFFFFW', '.FFWWPWWFF.'] };
 
 export default {
   label: 'Mouse King',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
     const room = roomBeside(me, 12, { gap: 4 });
-    if (!room || !may(g, 'medium')) {
+    if (!room) {
       // Only a rustle. He makes quite sure it's still there.
       for (const eyes of ['left', 'right', 'down']) { p.eyes = eyes; await wait(340, g); }
       p.armsFront = true;

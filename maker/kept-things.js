@@ -437,12 +437,14 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   // An open skin keeps its draft even while the drawing is gone.
   // why: what an editor says with null. The kind's word for nothing: everything is undone, so what was kept of this work goes (the thing itself
   // stays, when there is one), and the next step is kept as before. (With kind.onlyBegun not a draft that was there when it was opened.)
+  // 'opening' restores the draft from when the editor opened, or clears it if there was none.
   // Any other null changes nothing. With a value it says only why that can't be shown now, and the value is kept.
   const keep = answering(async (id, one, value, name, why) => {
     if (canHave(id) === false && !(isMadeId(id) && opened.has(keyOf(id, one)))) return refuse('gone');
     if (!value) {
-      const draft = why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
-      return draft && work.isHere(draft) && !(kind.onlyBegun && work.isEarlier(draft)) ? named(await work.undone(draft)) : { id: one, became: 'empty' };
+      const opening = why === 'opening';
+      const draft = opening || why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
+      return draft && work.isHere(draft) && (opening || !(kind.onlyBegun && work.isEarlier(draft))) ? withThem(named(await work.undone(draft, opening))) : { id: one, became: 'empty' };
     }
     const its = workedOn(id, one, value, name);
     return its ? withThem(named(await work.keep(its.draft, its.source, its.name))) : refuse('gone');
@@ -450,10 +452,10 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   // In this order: the draft is kept as it is now, the thing is saved, it's chosen, and then that draft goes (use in
   // maker/drafts.js). Whatever fails, it stays. Resolves to { answer, how }: how is what became of the choice, null when it didn't come to
   // that. What the answer says of that is the kind's. whose: the companion it's chosen for, when that isn't the one it's named by.
-  async function use(id, one, value, name, whose = id) {
+  async function use(id, one, value, name, whose = id, draft) {
     const pressed = { whose, number: choices.press(whose), how: null, refused: null }, its = workedOn(id, one, value, name);
     if (!its) return { answer: refuse('gone'), how: null };
-    const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }));
+    const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }, draft));
     if (answer.refused) return { answer: pressed.refused ? { ...answer, refused: pressed.refused } : withThem(answer), how: null };
     if (!first && answer.id === its.source.id) { answer.became = 'kept'; delete answer.from; delete answer.text; }   // (only the draft has another id: `again`)
     const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew');

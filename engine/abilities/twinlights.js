@@ -96,7 +96,6 @@ async function sunrise(g) {
 
 export default {
   label: 'Sun and moon',
-  size: ['small', 'medium'],
   // Who he does this with (Show me brings Artemis on screen when she isn't: runtime/showme.js).
   partners: ['artemis'],
   async idle(g) {

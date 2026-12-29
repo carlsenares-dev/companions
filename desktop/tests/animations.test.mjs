@@ -40,7 +40,7 @@ test('on the tab Moves a new one is begun, used and switched off, and the overla
   const hand = await handsOn(await its.app.openSettings());
   await hand.press('roster:bit', 'tab:moves', 'moves:new:free', '[data-opener="moves:new:free"] button:first-child');
   await hand.sees('.ed-begin', 40000);                       // (a picture of each: slow where nothing helps with drawing)
-  await hand.press('.ed-begins .ed-begin:first-child');
+  await hand.press('[data-focus="begin:hop"]');
   await its.app.windows.settings.until(`document.querySelector('[data-focus="use"]') && !document.querySelector('[data-focus="use"]').hasAttribute('aria-disabled')`, '“Use it” can be pressed', 30000);
   await hand.press('use');
   await its.until(() => [...kept.files.keys()].length === 1, 'its file');

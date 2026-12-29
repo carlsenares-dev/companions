@@ -12,7 +12,6 @@ const STROKES = 5;
 
 export default {
   label: 'Sharpens spear',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));
     setShape(me, 'normal', 'front');

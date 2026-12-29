@@ -131,7 +131,6 @@ export async function lookingFor([g, gF]) {
 
 export default {
   label: 'Finds Pip',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

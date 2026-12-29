@@ -6,7 +6,6 @@ import { panel } from './notionparts.js';
 
 export default {
   label: 'Sorts blocks',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, page = panel(me, 'blocks'); page.open = 0;
     setShape(me, 'normal', 'front');

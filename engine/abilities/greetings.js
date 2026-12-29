@@ -103,7 +103,6 @@ export async function lesson(gD, gF) {
 
 export default {
   label: 'Many hellos',
-  size: ['small', 'medium'],
   async idle(g) {
     // On its own a friend only now and then (and less often, or never, as the screen's pace for
     // getting together says); asked to (Show me), it always looks for one.

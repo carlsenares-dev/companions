@@ -12,7 +12,6 @@ import { shiver } from './scared.js';
 
 export default {
   label: 'Weak candle',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

@@ -127,7 +127,6 @@ async function anyFriend(g) {
 
 export default {
   label: 'Steals things',
-  size: [null, 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

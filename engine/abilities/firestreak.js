@@ -45,7 +45,6 @@ export const ablaze = (fire, k) => c => (c[0] === '#' ? blendHex(c.slice(0, 7), 
 
 export default {
   label: 'Fire dash',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     let end = spotPoint(me, spot);

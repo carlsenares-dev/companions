@@ -10,7 +10,6 @@ import * as fx from '../particles.js';
 const BANDS = ['#EC5671', '#E98A34', '#D6B528', '#43AD77', '#388ED6', '#7168D7', '#A45BCD'];
 export default {
   label: 'WordArt',
-  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, chars = [...spoken('Hello!').toUpperCase()];
     standHere(me); setShape(me, 'normal', 'front');
