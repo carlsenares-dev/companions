@@ -4,6 +4,8 @@
 
 `node tools/recording.mjs --compare /tmp/recording.ndjson` plays the scenes from that file against the current tree. `node tools/recording.mjs --before <commit>` extracts an available Git commit to a temporary directory and compares the same scenes against both trees. A difference exits with status 1 and prints the first changed field and the surrounding frame lines. Keep recordings outside the repository.
 
+Add `--web-records` to use the website's lightweight action records for the current tree.
+
 | Scene | Setup and events exercised |
 |---|---|
 | `lively-active` | Lively, active person, four companions, gatherings often. Show me asks for a party, duel, evil spell and bug. Bit travels from the browser window to the writer window. |

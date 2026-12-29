@@ -4,7 +4,7 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
-import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { attackMoves, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
@@ -290,15 +290,8 @@ export function createPlayer(rt) {
     switch (key) {
       case 'home': return rt.run(me, async g => { await intoSight(g); await acts.goHome(g); });
       case 'out': return rt.run(me, async g => { if (!g.me.atHome) await acts.goHome(g); await acts.comeOut(g); });
-      case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true, beds: false })));   // (that has a key of its own)
+      case 'fight.duel': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.duel(gA, gB, { shown: true })));
       case 'fight.ultra': return rt.runDuel(me, partner, both((gA, gB) => rt.fights.code.ultraOnce(gA, gB, { ultra: nextUltra(me) })));
-      // (What they do there can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
-      case 'fight.beds': return rt.runDuel(me, partner, both(async (gA, gB) => {
-        const here = await Promise.race([Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null), wait(PARTNER_WAIT, gA)]);
-        if (!isCurrent(gA)) return;
-        const why = !isCurrent(gB) ? 'partner' : !here ? 'failed' : here.fits(me, partner) ? null : 'room';
-        if (why) couldnt(me, why); else await rt.fights.code.duel(gA, gB, { shown: true, beds: true });
-      }));
       case 'fight.evil': return rt.turnEvil(me);
       case 'party.host': return rt.startParty(me);
       case 'basketball.throw': return rt.runPair(me, partner, both(rt.together.code.basketball));
@@ -367,7 +360,7 @@ export function createPlayer(rt) {
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
     // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)
-    if ((/^fight\.(duel|ultra|beds)$/.test(key) || onFoe(me, key)) && !rt.canDuel(me, partner)) return no('partner');
+    if ((key === 'fight.duel' || key === 'fight.ultra' || onFoe(me, key)) && !rt.canDuel(me, partner)) return no('partner');
     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
 
     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)

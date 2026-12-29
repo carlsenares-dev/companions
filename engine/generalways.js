@@ -10,10 +10,10 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, easeInOut, easeOut, tick, wait, animate } from './core.js';
 import { baseOf, setShape, pulse, spotPoint, spotScale, handPoint } from './companion.js';
 import { floorY, windowList, visibleOn } from './world.js';
-import { props, gunMuzzle } from './stage.js';
-import { WORMHOLE_COLORS } from './props.js';
+import { props } from './stage.js';
+import { WORMHOLE_COLORS, gunMuzzle, drawHook, drawWormhole } from './way-art.js';
 import * as fx from './particles.js';
-import { WAYS, hopTo, walkOn, touchDown } from './travel.js';
+import { WAYS, hopTo, walkOn, touchDown, substitute } from './travel.js';
 
 // ---------- flying ----------
 // Up to a cruising height above both ends, then down onto the target.
@@ -161,7 +161,7 @@ function siteBeside(ledge, nearX, s, half, tall, prefer) {
 // A little black gun shoots a hook on a rope at the spot. It bites, the rope snaps taut and
 // reels the companion over: it swings in under the edge like a pendulum on a shortening rope,
 // past and back, and climbs up. Going down, the rope lowers it down to the hook instead. The
-// gun, rope and hook are one prop (see drawHook in stage.js).
+// gun, rope and hook are one prop (see drawHook in way-art.js).
 const turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;   // an angle, the short way round
 const DUST = ['#EDE7DF', '#D8CFC2'];
 
@@ -174,7 +174,7 @@ export async function hookTo(spot, g) {
   const target = () => (end = spotPoint(me, spot) || end);   // where the hook bites, following its window
   const dir = Math.sign(end.x - me.x) || 1, arm = dir > 0 ? 'R' : 'L', armKey = 'arm' + arm, otherKey = dir > 0 ? 'armL' : 'armR';
   const down = end.y > me.y + 8 * s;
-  const gun = { kind: 'hook', owner: me, of: me, arm, aim: dir > 0 ? 0 : Math.PI, target, hook: null, sag: 0, loaded: true };
+  const gun = { kind: 'hook', drawFront(now) { drawHook(this, now); }, owner: me, of: me, arm, aim: dir > 0 ? 0 : Math.PI, target, hook: null, sag: 0, loaded: true };
   // Out comes the gun, and it takes aim.
   Object.assign(p, { [armKey]: 'hold', eyes: down ? 'down' : end.y < me.y - 10 * s ? 'up' : dir > 0 ? 'right' : 'left' });
   props.add(gun);
@@ -306,10 +306,10 @@ export function wormholeEnds(me, spot, fromLedge = me.anchor && baseOf(me.anchor
 export async function wormholeTo(spot, g, fromLedge) {
   const me = g.me, p = me.pose, s = me.s, { w, h } = wormholeSize(me);
   const { here, there } = wormholeEnds(me, spot, fromLedge);
-  if (!here || !there) return jetpackTo(spot, g);     // no room for one: fly instead
+  if (!here || !there) return WAYS[substitute(g, 'jetpack', spot)](spot, g);     // no room for one: fly instead
   setShape(me, 'normal', 'front');
   const dir = here.dir, arm = dir > 0 ? 'R' : 'L', armKey = 'arm' + arm;
-  const hole = (site, ledge) => ({ kind: 'wormhole', owner: me, ledge, dx: site.dx, x: site.x, y: site.y, s, w, h, open: 0, disc: null, seed: rand(0, 99) });
+  const hole = (site, ledge) => ({ kind: 'wormhole', draw(now) { drawWormhole(this, now); }, owner: me, ledge, dx: site.dx, x: site.x, y: site.y, s, w, h, open: 0, disc: null, seed: rand(0, 99) });
   const entry = hole(here, fromLedge), exit = hole(there, baseOf(spot));
   // Out comes the disc, and it's thrown to where the wormhole goes.
   Object.assign(p, { holdArm: arm, hold: 'disc', [armKey]: 'hold', eyes: dir > 0 ? 'right' : 'left' });

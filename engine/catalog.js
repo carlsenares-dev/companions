@@ -36,7 +36,7 @@
 
 import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
-import { screenMode } from './modes.js';
+import { modesAvailable, screenMode } from './modes.js';
 import { armsSeen } from './arms.js';
 import { isMadeId } from './made-name.js';
 import { isPlayName } from './plays-here.js';
@@ -174,7 +174,7 @@ const onByDefault = (design, action) => (action.general && readyTravel(design).l
 // defaults used to read and save a person's switches independent of it.
 function switchedOn(me, id) {
   return me.does?.[id] ?? (forEveryone(id) === true ||
-    (!!screenMode.mode && BY_ID.get(id)?.on === false && me.design.does?.[id] == null) ||
+    (modesAvailable && !!screenMode.mode && BY_ID.get(id)?.on === false && me.design.does?.[id] == null) ||
     (canByDefault(me.design, id) && !staysOff(me, id)));
 }
 

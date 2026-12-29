@@ -15,7 +15,8 @@ import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, animate } from './core.js';
 import { setShape, resetPose, heightOf, reachOf, scaleOf, spotScale, spotPoint } from './companion.js';
 import { activity } from './activity.js';
-import { travelTo, arrive } from './travel.js';
+import { travelTo, arrive, quietTrips } from './travel.js';
+import { moveOn } from './acts.js';
 import { openAir, occludersIn, floorY } from './world.js';
 import { airborne } from './catalog.js';
 
@@ -191,6 +192,10 @@ export async function wander(g, { ms = wanderMs(), area = null, land = 0.45, lan
   f.place(clockNow());                                       // its own bob goes on without a break
   const inAir = () => inOpenAir(me, me.x, me.y);
   const getAway = async () => {                             // its air isn't open any more: to a spot its usual way
+    if (quietTrips(me)) {
+      arrive(me, airSpot(me, me.x, me.y));
+      return moveOn(g, true);
+    }
     const spot = landing?.(me);
     if (spot && spotPoint(me, spot)) await travelTo(spot, g); else arrive(me, airSpot(me, me.x, me.y));
   };
