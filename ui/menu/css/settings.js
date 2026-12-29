@@ -13,6 +13,9 @@ export default `
 /* (an icon before a name, and the few words under the name, not under the icon) */
 & :is(.line, .grouprow) > .name:has(> .ic) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-2); }
 & :is(.line, .grouprow) > .name > .ic ~ small { grid-column: 2; }
+/* (one with a choice: where its name has no room beside the button, the button goes below) */
+& .line:has(> .value):has(> .name > .ic) { flex-wrap: wrap; row-gap: 0; }
+& .line > .name:has(> .ic) + .value { margin-inline-start: auto; }
 /* (a long name breaks, and what is said about its list gives way) */
 & .box > .grouprow > .name { flex: 0 1 auto; min-width: 0; padding-block: var(--space-1); line-height: 1.25; }
 & .grouprow > .name small { display: block; color: var(--ink-3); }

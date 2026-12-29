@@ -879,7 +879,7 @@ async function pushOff(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), S = standIn(D, me, foe), away = Math.sign(me.x - foe.x) || 1;
   S.fate = fateOf(D, me, foe, S, true);
   f.runAt = clockNow() + 1400;
-  await strike(D, g, pickMove(D, me, foe, push.id), S);
+  await strike(D, g, { id: push.id, blow: push }, S);
   if (roomToward(me, away, D) > 18 * env.S) await backflip(D, g, away * Math.min(roomToward(me, away, D), 26 * env.S));
   f.next = clockNow() + rand(0, 250);
 }
@@ -904,7 +904,6 @@ async function strike(D, g, m, S, how = null) {
     await strike(D, g, { ...m, blow: next }, T, 'again');
     return true;
   };
-  if (m.slow && chance(m.slow)) S.fate = 'out';                          // (one that somebody drew, and it takes long: that is easier to get away from)
   // (Nowhere to go: it lands. What strikes once more goes past it even so, or on a narrow window each of them would land.)
   if (S.fate === 'out' && !(S.way ??= wayOut(D, foe, S) ?? (how === 'again' ? 'back' : null))) S.fate = 'hit';
   S.baits = !!blow?.baits && S.fate === 'hit' && !o.flies;
@@ -1021,16 +1020,16 @@ async function gather(g, foe, ms) {
 // plain one, by each move's "duel" weight; the ones that take long rather to end it), or a plain blow (blows.js). Never the same twice
 // running, and from afar only one that reaches that far ("reach"; all of a ranged attack's do). One with a single attack of its own
 // keeps that for a special moment: not at once, twice a duel at the most and never twice running, and rather when it decides the duel.
-// id: the one that was asked for (attackOnce, pushOff): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes
-// soonest, 'big' for the strongest. drawn: one that somebody drew for a fight (fightMove in plays.js), for whoever has some.
+// id: the one that was asked for (attackOnce): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes soonest,
+// 'big' for the strongest.
 export const plains = (me, far) => blowsOf(me, weightOf(me), far).map(({ blow, w }) => ({ id: blow.id, blow, duel: w }));
 const ALL_BLOWS = [...BLOWS, ...SHOTS, push].map(blow => ({ id: blow.id, blow }));
 const powerOf = m => m.power ?? (m.blow ? PLAIN : m.own ? OWN : 1);
 function pickMove(D, me, foe, id = null, how = null) {
   const f = fighterOf(D, me), moves = movesOn(me, f), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
-  const gap = gapBetween(me, foe) / env.S, drawn = playsFor(me.design)?.fightMove(D, me, foe, gap, far, id, how), asked = id && (drawn ?? [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id));
+  const asked = id && [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id);
   if (asked) return asked;
-  const soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
+  const gap = gapBetween(me, foe) / env.S, soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
   let ok = own.filter(m => (f.kit ? f.kit.fits(m, foe, gap) : far || gap <= Math.max(DASH + 6, m.reach ?? 0)));
   if (how === 'quick') ok = ok.filter(m => soon(m) <= Math.max(900, Math.min(...ok.map(soon)) * 1.4));
   if (how === 'big' && moves) { const most = Math.max(...ok.map(m => m.power ?? 1)); ok = ok.filter(m => (m.power ?? 1) === most); }
@@ -1042,8 +1041,7 @@ function pickMove(D, me, foe, id = null, how = null) {
   // when it's about to lose, or nobody would ever see it.
   const share = !sum(ok) ? 0 : id || !plain.length ? 1 : moves ? (moves.length > 3 && !f.kit ? (far ? 1 : 0.88) : how === 'big' ? 0.85 : 0.66)
     : used >= 2 ? 0 : !used && (f.moves.length >= (how === 'quick' ? 3 : 2) || (f.hp <= OWN && how !== 'quick')) ? 1 : how === 'big' ? 0.8 : !f.moves.length || how === 'quick' ? 0.12 : used ? 0.35 : 0.5;
-  // (Beside several moves of its own a drawn one has its turn first. A single one, and what is to decide it, keep their place, and it comes in that of a plain blow.)
-  const m = drawn && moves && how !== 'big' ? drawn : chance(share) ? weighted(ok, weigh) : drawn ?? weighted(plain, weigh);
+  const m = chance(share) ? weighted(ok, weigh) : weighted(plain, weigh);
   return m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
 }
 
