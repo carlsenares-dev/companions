@@ -15,14 +15,10 @@ import { createRuntime } from '../runtime/index.js';
 import { ability } from '../engine/abilities.js';
 import { loadDesigns } from '../engine/designs.js';
 import { STILL } from '../engine/activity.js';
-import { ownFight } from '../engine/catalog.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
-import { placeOf } from '../engine/hat-place.js';
-import { EVERYONE } from '../engine/made-name.js';
 import { OUTFITS, outfitHere } from '../engine/outfits.js';
-import { hatOf } from '../engine/own-file.js';
 import { plays } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
 import { clearOf } from '../engine/pointer.js';
@@ -54,7 +50,7 @@ const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch':
 // editor; check(design): { design, notes } or an error with a `code`. bring(ids): our own companions' designs; clock: the
 // runtime's (tests).
 export function createShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
-  const world = createStageWorld(), worn = { block: null, blocks: [], skin: 'original', head: 'none', made: null };       // made: the hat that somebody makes, when it has that on
+  const world = createStageWorld(), worn = { skin: 'original', head: 'none' };
   let runtime = null, sizes = null, fit = null;
   let current = null, good = null;                             // { n, design, notes, begins, shown, off, broken }: on the stage, and the last good one
   let next = null, back = null, working = null;                // a design that came, one to bring back, and the work on them
@@ -113,7 +109,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       return;
     }
     if (gone || entry.off) return;                             // (it failed as it came)
-    runtime.setCompanion(ID, { activity: STILL, skin: worn.skin, block: worn.block, outfit: { head: worn.head, body: 'none' } });
+    runtime.setCompanion(ID, { activity: STILL, skin: worn.skin, outfit: { head: worn.head, body: 'none' } });
     refit();
     if (entry.off) return;
     back = null;
@@ -127,8 +123,6 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     runtime = await createRuntime({ canvas, world, input, clock, designs: { [ID]: running(entry.design) },
       options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
-    runtime.setBlocks(worn.blocks);
-    if (worn.made) bringIn();
     current = entry;
     runtime.on('change', change => {
       if (change.type === 'designs' && change.id === ID) { current = arriving; playing = null; carryOn(); }
@@ -255,7 +249,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     letGo();
     let result;
     try {
-      const partner = PARTNERS[key] ?? (ownFight(me().design).includes(key) ? PARTNERS['fight.duel'] : null), friend = partner ?? ability(key)?.partners?.[0];
+      const partner = PARTNERS[key], friend = partner ?? ability(key)?.partners?.[0];
       if (friend) await invite(friend).catch(e => { if (partner) throw e; console.error(e); });   // (its own thing it does alone then)
       if (mine !== ticket) { if (!gone) answer(false, 'replaced'); return; }   // (something else was asked for while the friend came)
       for (let tries = 0; ; tries++) {
@@ -441,7 +435,6 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       c.running.then(() => answer({ played: false, reason: 'replaced' }));   // (something else began before it did)
     });
   }
-  const bringIn = () => runtime.setHats(worn.made ? [{ ...worn.made, for: EVERYONE }] : [], placeOf);
   async function invite(id) {
     if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]);
   }
@@ -456,17 +449,11 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     show, play,
     loop: repeat,
     refit() { if (onStage()) refit(); },                       // (else the next design is measured as it comes)
-    wear({ hat = 'none', skin = 'original', block = null, blocks = [] } = {}) {
-      const had = worn.made;
-      worn.made = typeof hat === 'object' ? hatOf(hat) : null;
-      worn.head = worn.made?.id ?? (Object.hasOwn(OUTFITS.head, hat) ? hat : 'none');
+    wear({ hat = 'none', skin = 'original' } = {}) {
+      worn.head = Object.hasOwn(OUTFITS.head, hat) ? hat : 'none';
       worn.skin = String(skin);
-      worn.block = block;
-      worn.blocks = blocks;
-      runtime?.setBlocks(blocks);
-      if (runtime && (had || worn.made)) bringIn();
       if (!onStage()) return;
-      runtime.setCompanion(ID, { skin: worn.skin, block: worn.block, outfit: { head: worn.head } });
+      runtime.setCompanion(ID, { skin: worn.skin, outfit: { head: worn.head } });
       refit();
     },
     blink() { shutting = 0; },

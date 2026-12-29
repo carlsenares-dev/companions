@@ -12,6 +12,7 @@ const SEEN = [saying('You have too many tabs open.'), saying('You said five minu
 
 export default {
   label: 'Looks at you',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

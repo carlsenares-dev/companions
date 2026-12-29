@@ -64,6 +64,7 @@ export async function spring(g, target, { over, ms, crouch = 110, land = 90, toS
 
 export default {
   label: 'Stiff jumps',
+  size: 'medium',
 
   // A small jump: onto something close by, or on the spot.
   async hop(target, g, toScale) {

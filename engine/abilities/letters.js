@@ -192,6 +192,7 @@ async function getMail(g) {
 
 export default {
   label: 'Brings letters',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

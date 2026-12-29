@@ -12,6 +12,7 @@ const FAINT = 0.28;              // how solid it is at its shyest
 
 export default {
   label: 'Gets shy',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

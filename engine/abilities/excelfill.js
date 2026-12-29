@@ -8,6 +8,7 @@ import { selection, GREEN, PALE } from './excelparts.js';
 
 export default {
   label: 'Drags cells',
+  size: 'big',
   async travel(spot,g) {
     const me=g.me,p=me.pose,s0=me.s,x0=me.x,y0=me.y;
     let end=spotPoint(me,spot); if(!end)return;

@@ -2,10 +2,8 @@
 // and nothing beside it.
 //   node --test tools/menu-changes.test.mjs
 import { live } from './lib/live.mjs';
-import { testDesign } from './skin/test-design.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createStore, KEYS } from '../desktop/app/store.js';
 const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { snowsAlways } = await import('../engine/weather-options.js');
@@ -256,23 +254,6 @@ test('clothes that have gone since are not put back', async t => {
   design.clothes = its;
   await does.undo();
   assert.deepEqual([of('clawd').outfit.body, said.at(-1)], ['cape', 'Nothing to undo']);
-});
-
-test('a block that has gone since is not put back, one that is here is', async t => {
-  const { does, runtime, of, said } = await begin(t), builder = testDesign('gardener'), { block } = JSON.parse(readFileSync(new URL('./blocks/stripe.json', import.meta.url), 'utf8'));
-  await runtime.addDesign(builder);
-  runtime.setBlocks([block]);
-  const set = (choice, name) => does.set(builder.id, { block: choice }, name), chosen = () => of(builder.id).block;
-  set(`block:${block.id}`, 'Stripe'); set('linen', 'Linen'); set('own', 'Its own');
-  await does.undo();
-  assert.equal(chosen(), 'linen');
-  await does.undo();
-  assert.equal(chosen(), `block:${block.id}`);
-  await does.redo();
-  runtime.setBlocks([]);
-  await does.undo();
-  assert.notEqual(chosen(), `block:${block.id}`);
-  assert.notEqual(said.at(-1), 'Undone: Gardener: Linen');
 });
 
 test('a press that comes when its companion is gone changes nothing, and nothing breaks', async t => {

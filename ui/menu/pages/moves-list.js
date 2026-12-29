@@ -16,7 +16,7 @@ const BASKETBALL = 'recycle-bin';
 const THEIRS = { walk: [], sleep: ['sleep'], travel: ['travel'], free: ['idle'], dances: ['dance'], attacks: ['fight'], basics: ['games'] };
 
 // Which moments of an animation somebody made for it (engine/play-moments.js) belong in which group, and the group of a moment.
-const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['fight', 'attack', 'win', 'lose'] };
+const MOMENTS = { walk: ['walk', 'fly', 'hop'], sleep: ['sleep'], travel: ['travel'], free: ['idle', 'pointer'], dances: ['dance'], attacks: ['attack', 'win', 'lose'] };
 export const groupWith = moment => Object.keys(MOMENTS).find(key => MOMENTS[key].includes(moment)) ?? null;
 
 // The groups, in their order, also those with nothing in them: { key, title, moments, rows }.

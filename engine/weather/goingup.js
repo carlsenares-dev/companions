@@ -5,7 +5,7 @@
 // readily anybody does goes by its own level, as with everything it does next (engine/acts.js). The numbers are `up` in snow.js, lengths in units.
 //
 // And somebody may want to see a fight or a snowman, by those they name (a Show me: `plays`). Then neither the pace counts nor the pointer, and it is that or nothing.
-import { env, isCurrent, rand, tick, wait } from '../core.js';
+import { admit, during, env, isCurrent, rand, tick, wait } from '../core.js';
 import { clockNow } from '../clock.js';
 import { bodyAt, cast, fits, spotPoint, spotScale } from '../companion.js';
 import { hooks } from '../hooks.js';
@@ -148,27 +148,33 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
 
   // What two could do now. (Not a snowman when there was no place for one just now.)
   const forTwo = () => { const now = due(); return { ...now, man: now.man && clockNow() - none >= own.later }; };
-  // Where one that has the page to itself could build one, as placesForMan gives it, or null.
-  function siteAlone(me) { const spots = placesForMan([me]); if (!spots) none = clockNow(); return spots; }
+  const noSite = () => { none = clockNow(); };
   // What it could do next, for nextThings (engine/acts.js). `has`: what there is to do for it where it stands: { friend: something with a friend, man: a snowman }. It needs nobody to come up for that.
-  function things(me, share, has = {}) {
+  function things(me, share, has = {}, draw) {
     if (me.evil || !nobody() || !lies()) return [];
-    const now = forTwo(), rested = !had(me), man = now.man && !has.man, sole = man && onItsOwn(me) && !!siteAlone(me), two = (man || (now.fight && rested && !has.friend)) && friendsOf(me, man).length > 0;
-    return [...((standsInIt(me) || !rested) && !sole ? [] : [['weather', share * (sole ? own.eager : 1), goes, 2]]), ...(two ? [['weather', share * (man || now.first ? own.eager : 1), withFriend, 2]] : [])];
+    const now = forTwo(), rested = !had(me), man = now.man && !has.man, sole = man && onItsOwn(me) && placesForMan([me]), two = (man || (now.fight && rested && !has.friend)) && friendsOf(me, man).length > 0;
+    // A failed search (null) belongs to this draw, even when it picks a walk.
+    // Just looking, or refusing the draw, leaves the next search due.
+    if (sole === null && draw) draw.noSite = noSite;
+    return [...((standsInIt(me) || !rested) && !sole ? [] : [['weather', share * (sole ? own.eager : 1), goes, 2]]), ...(two ? [['weather', share * (man || now.first ? own.eager : 1), withFriend, 2, 'up', undefined, true]] : [])];
   }
 
   // ---------- what they do ----------
   const goesTo = (g, spot) => (spot === g.me.anchor ? null : travelTo(spot, g));
   // Alone: up there, and one of the things it does in the snow; with nobody else on the page to build one with, this snowfall's snowman, where there is a place for it.
   async function goes(g) {
-    const { me } = g, site = onItsOwn(me) && forTwo().man && siteAlone(me), spot = site?.[0] || (had(me) ? null : placeFor(me));
+    const { me } = g, site = onItsOwn(me) && forTwo().man && placesForMan([me]);
+    if (site === null) noSite();
+    const spot = site?.[0] || (had(me) ? null : placeFor(me));
     if (!spot) { await lookAround(g); return; }
     await onTheWay(g, async () => {
       await goesTo(g, spot);
       if (!standsInIt(me)) return;
+      const decision = admit(me, site ? 'snowman' : 'snowball');
+      if (!decision) return;
       enough(me);
-      if (site && await buildsHere([g], site.big)) return;
-      await alone(g);
+      if (site && await during(g, decision, () => buildsHere([g], site.big))) return;
+      await during(g, site ? 'snowball' : decision, alone);
     });
   }
   // The snowman, by those who have come for it, as soon as it can be. (Somebody may still be on its way out of there, or have come meanwhile.) One beside one of the person's own only for as long as that is still one for it.
@@ -183,11 +189,20 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
   }
   async function withFriend(g) {
     const { me } = g, { man, fight } = forTwo(), rested = !had(me);
-    const asks = (its, man) => friendsOf(me, man).slice(0, own.asks).some(friend => { const spots = its([me, friend]); return spots && hooks.playWith?.(me, [friend], whileAllSeen(gs => onTheWay(gs[0], () => meet(gs, spots, man)))); });
+    const asks = (its, man) => {
+      let found = false;
+      for (const friend of friendsOf(me, man).slice(0, own.asks)) {
+        const spots = its([me, friend]);
+        if (!spots) continue;
+        found = true;
+        if (hooks.playWith?.(me, [friend], whileAllSeen(gs => onTheWay(gs[0], () => meet(gs, spots, man))))) return true;
+      }
+      if (!found && man) noSite();
+      return false;
+    };
     if (man && asks(placesForMan, true)) return;
-    if (man) none = clockNow();
     if (fight && rested && asks(placesFor, false)) return;
-    await (standsInIt(me) || !rested ? lookAround(g) : goes(g));
+    await (standsInIt(me) || !rested ? lookAround(g) : during(g, 'up', goes));
   }
   // Whoever is in the way of the two on that edge, between those points and a little beyond, goes to the nearest place that isn't on it. (`anywhere`: or to any other one, where the floor below is behind the window, say.)
   function clears(gs, ledge, [a, b] = gs.map(({ me: { x, y } }) => ({ x, y })), anywhere = false) {
@@ -215,10 +230,21 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     if (man) clears(gs, baseOf(spots[0]), places);
     await gather(gs, spots); areThere(gs);
     const both = standsInIt(me) && sameSurface(me, friend) && standsInIt(friend);
-    for (const one of [me, friend]) if (standsInIt(one)) enough(one, both && !man && due().fight ? kind.playing.rematch : undefined);
-    if (both && man && await buildsHere(gs, spots.big)) return;
-    if (both && due().fight && inIt(me, friend) && bothHaveSnow(me, friend) && !across(me, friend)) { fightBegins(); await snowFight(...gs); return; }
-    await Promise.all(gs.map(g => (standsInIt(g.me) ? alone(g) : lookAround(g))));
+    const decision = both && admit(me, man ? 'snowman' : 'snowFight', [friend]);
+    if (both && !decision) return;
+    const solo = gs.map(({ me }) => !both && standsInIt(me) && admit(me, 'snowball'));
+    for (const [i, one] of [me, friend].entries()) if (both || solo[i]) enough(one, both && !man && due().fight ? kind.playing.rematch : undefined);
+    if (both && man && await during(gs[0], decision, () => buildsHere(gs, spots.big))) return;
+    if (both && due().fight && inIt(me, friend) && bothHaveSnow(me, friend) && !across(me, friend)) {
+      await during(gs[0], man ? 'snowFight' : decision, () => { fightBegins(); return snowFight(...gs); }, [friend]);
+      return;
+    }
+    await Promise.all(gs.map((g, i) => {
+      // The snow can go while they wait for room to build.
+      if (!standsInIt(g.me)) return lookAround(g);
+      const play = both ? 'snowball' : solo[i];
+      return play && during(g, play, alone);
+    }));
   }
 
   // ---------- asked for by name ----------

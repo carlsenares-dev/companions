@@ -65,6 +65,7 @@ async function flip(g, back) {
 
 export default {
   label: 'Plugs in',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

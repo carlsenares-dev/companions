@@ -30,6 +30,7 @@ function boatProp(me) {
 
 export default {
   label: 'Cucumber boat',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     const end = spotPoint(me, spot);

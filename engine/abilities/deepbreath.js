@@ -73,6 +73,7 @@ async function breathe(g, air, left) {
 
 export default {
   label: 'Deep breath',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, w = worriesOf(me);
     if (!me.anchor || (me.idle && clockNow() - (w.breathed ?? -Infinity) < AGAIN)) return;

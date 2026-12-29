@@ -112,7 +112,6 @@ export const STRINGS = {
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
   'made.myAnimation': 'My animation',   // the same for an animation
-  'made.myHat': 'My hat',   // … and for a hat
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.name': 'Name',
@@ -182,29 +181,18 @@ export const STRINGS = {
   'made.bin.older': 'There are older ones, too.',
   'made.bin.no.not-shown': 'It’s back, but this version of the app can’t show it.',
   'made.isBack': '{name} is back',
-  // A file with a companion, a skin, an animation or a hat from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
-  'made.take.no.too-big': 'This file is too big. Choose another one.',
-  'made.take.no.damaged': 'This isn’t a skin (PNG) or a file from this app, or it’s damaged. Choose another one, or ask for it again.',
+  // A file with a companion, a skin or an animation from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
+  'made.take.no.too-big': 'This file is too big to be a companion, a skin or an animation. Choose another file.',
+  'made.take.no.damaged': 'This isn’t a skin (PNG), nor a companion, a skin or an animation from this app, or the file is damaged. Ask for it again, or choose another file.',
   'made.take.no.refused': 'Something in this file can’t be used, so nothing was added. Choose another file.',
   'made.take.no.not-shown': 'This companion couldn’t be brought on screen. Choose another file.',
   'made.take.no.too-many-skins': 'You have 100 skins of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.too-many-animations': 'You have 50 animations of your own, and that’s the most. Delete one, then try again.',
-  'made.take.no.too-many-hats': 'You have 100 hats of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.no-room': 'There’s no more room for what you made. Delete something you don’t need, then try again.',
   // What became of it, or the question what to do when something is there already. {was}: the one that is there, {name}: the one in the file.
   'made.take.here': '{name} is here already.',
   'made.take.keptSkin': 'The skin {name} is kept.',
   'made.take.keptAnimation': 'The animation {name} is kept.',
-  'made.plainColor': 'Color',
-  'made.take.keptColor': 'The color {name} is kept.',
-  'made.take.no.too-many-colors': 'You have 50 colors of your own, and that’s the most. Delete one, then try again.',
-  'made.myBlock': 'My block',
-  'made.take.keptBlock': 'The block {name} is kept.',
-  'made.take.no.too-many-blocks': 'You have 50 blocks of your own, and that’s the most. Delete one, then try again.',
-  'made.block.users': 'Used by {names}',
-  'made.block.builders': 'Player skins build with these blocks.',
-  'made.block.new': 'New block',
-  'made.take.keptHat': 'The hat {name} is kept.',
   'made.take.ask': 'You have {was} already. This file is another version of it.',
   'made.take.askName': 'In the file it’s called {name}.',
   'made.take.askOther': 'You have {was} already. This file has something else, {name}, that wants the same place.',
@@ -258,15 +246,6 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
-  // A hat somebody makes (maker/own-hats.js). {name}: of the hat.
-  'made.hat.copyOne': 'Copy “{name}”',
-  'made.hat.others': { one: 'Worn by one other', other: 'Worn by {n} others' },                    // beside Change and Delete: they see the same change
-  'made.hat.wornBy': { one: 'Worn by one', other: 'Worn by {n}' },   // … in the list of everything somebody made
-  'made.hat.only': 'Only for {name}',           // name: of the companion
-  'made.hat.usedAsNew': 'It was changed or deleted meanwhile, so yours is a new hat now.',
-  'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
-  'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
-  'made.hat.no.unfinished': 'Finish {name} first.',
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
@@ -700,7 +679,6 @@ export const STRINGS = {
   'editor.when.hop': 'When it hops',
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
-  'editor.when.fight': 'In a fight',
   'editor.when.attack': 'When a bug turns up',
   'editor.when.win': 'When it wins',
   'editor.when.lose': 'When it loses',
@@ -900,19 +878,6 @@ export const STRINGS = {
   'editor.skin.lost': { one: '{name} looks different now. {n} pose to look at.', other: '{name} looks different now. {n} poses to look at.' },
   'editor.skin.lostHere': '{name} looks different now, so some of your pixels have no place any more.',
   'editor.skin.another': '{name} is another character now, so this is a new skin. The old one stays.',
-
-  // a hat's editor
-  'editor.hat.title': 'New hat',
-  'editor.hat.wear': 'Put on {name}',                    // instead of “Use it”: it's on that companion then
-  'editor.hat.save': 'Save',                             // the same for one that was there: who wears it stays as it is
-  'editor.hat.others': 'Others',                         // small pictures of other companions with it on. A click on one draws it there
-  'editor.hat.all': 'For everyone',                      // everybody can wear it, not only this one
-  'editor.hat.down': 'Onto the head',                    // moves one down that is above it
-  'editor.hat.cap': 'Cap',
-  'editor.hat.bow': 'Bow',
-  'editor.hat.wizard': 'Wizard hat',
-  'editor.hat.duck': 'Duck',
-
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
@@ -958,9 +923,6 @@ export const STRINGS = {
   'editor.play.isFirst': 'It’s the first one.',
   'editor.play.isLast': 'It’s the last one.',
   'editor.play.remove': 'Delete this picture',
-  'editor.play.hits': 'This picture hits',
-  'editor.play.touch': 'It has to touch the other companion here.',
-  'editor.play.late': 'The hit has to come within 1.5 seconds.',
   'editor.play.fast': 'How fast',
   'editor.play.mixed': 'Each picture has its own',
   'editor.play.back': 'There and back',

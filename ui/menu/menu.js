@@ -103,9 +103,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     show: (id, looks) => showOne(id, { tab: 'looks', ...(looks && { looks }) }),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
-    seesColors: () => !editor && !isCovered() && openLooks(place.id)?.key === 'skin',
-    seesBlocks: () => !editor && !isCovered() && openLooks(place.id)?.key === 'blocks',
-    seesHats: () => !editor && !isCovered() && openLooks(place.id)?.key === 'hat',
     seesCard: id => !editor && !isCovered() && openLooks(id)?.key === 'made',
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
@@ -180,13 +177,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     // Tries something on, for as long as the pointer or the focus is on it: { id, skin }, { id, outfit: { head } }, { id, parachute }.
     // null: that is over. Nothing is saved. event: what the control it is on has heard. When that goes, whatever has taken it away, it's over,
     // too. The pointer and the focus can each be on another one: what one of them has left is not over for the other.
-    tryColor() {
-      stopTrying();
-      if (playing?.isLive) stopPlaying();
-      attempt(putPicture);
-    },
     tryOn(what, event = null) {
-      if (around.ownColors?.element) return;
       const by = event && (event.type.startsWith('pointer') ? 'pointer' : 'focus');
       if (!what && triedOn && by && by !== triedOn.by) return;
       clearTimeout(tryAt);
@@ -432,7 +423,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (!editor) scrollApps();
     after();
     if (triedOn && !tree.contains(triedOn.at)) { stopTrying(); queue(); }      // (switched off or taken away elsewhere)
-    around.ownColors?.mount();
     putPop(); edges(); attempt(putPicture);
   }
   // The page with the apps: what is on it is made once and stays where it is, or the search would be gone from under whoever types in it.
@@ -468,11 +458,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
-    const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
-    const blocks = around.ownBlocks?.all() ?? [];
-    const colors = around.ownColors?.prepare(those) ?? [];
-    const hats = [...new Set(those.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
-    picture.put(spot, those.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: those, hats, colors, blocks } : null);
+    picture.put(spot, spot && cast.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.
@@ -631,7 +617,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
       stopTrying();
       if (place.step?.name === 'apps') openMake();
       stopPlaying();
-      around.ownColors?.left();
       container.hidden = true;
       picture.rest(true);
     },

@@ -134,9 +134,9 @@ export function createOffers({ kind, ball, cast, idle, resting = () => Infinity,
   }
 
   // Asked by one that rests: its script, or null.
-  function notice(me) {
+  function notice(me, began, plays, accept = () => true) {
     asked.set(me, frame);
-    if (turn?.me !== me) return null;
+    if (turn?.me !== me || !accept()) return null;
     const { side, first: its, spot } = turn, now = snowfall, p = pointerAt();
     turn = null;
     // It didn't come to that: then somebody else makes the first one, and a pointer that still rests there gets another one after a while. (`bare`: only that there was no snow any more. That is no reason to wait.)

@@ -129,6 +129,7 @@ export async function remote([g, gF]) {
 
 export default {
   label: 'Remote control',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

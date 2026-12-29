@@ -10,6 +10,7 @@ import { charge, runDown, showCharge, LOW } from './robotparts.js';
 
 export default {
   label: 'Low battery',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     showCharge(me);

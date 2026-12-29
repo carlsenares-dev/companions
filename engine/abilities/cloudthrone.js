@@ -20,6 +20,7 @@ const STROKE = [-1.05, -1.45];          // its arm's turn, hand at its beard and
 
 export default {
   label: 'Cloud throne',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), base = { x: me.x, y: me.y };
     setShape(me, 'normal', 'front');

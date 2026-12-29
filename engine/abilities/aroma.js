@@ -8,7 +8,7 @@
 // sniffed() is the visit itself, with both run tokens (Mocha's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { why, env, wait, animate, tick, stoppable, clamp, lerp, rand } from '../core.js';
+import { admit, effect, env, wait, animate, tick, stoppable, clamp, lerp, rand } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -71,7 +71,8 @@ function sniffs(me, o) {
 }
 
 // The scent finds a sleeper, and it wakes.
-export async function wakes(g, o) {
+export async function wakes(g, o, decision = admit(g.me, 'wake', [o])) {
+  if (!decision) return;
   const here = recipient(o);
   if (!here() || !o.sleeping) return;
   g = stoppable(g, () => !here());
@@ -81,7 +82,7 @@ export async function wakes(g, o) {
   try {
     await animate(scent.ms, g, t => { scent.to = t; });
     for (let k = 0; k < 3 && o.sleeping; k++) { sniffs(me, o); await wait(420, g); }
-    if (o.sleeping && o.alpha > 0 && why(o, { id: 'wake', by: me })) o.wakeRequest = true;
+    if (o.sleeping && o.alpha > 0 && effect(o, decision)) o.wakeRequest = true;
     await animate(500, g, t => { scent.from = t; });
     for (const t0 = clockNow(); o.sleeping && clockNow() - t0 < 3000;) await tick(g);
     if (!o.sleeping && o.alpha > 0) {
@@ -139,15 +140,19 @@ async function forItself(g) {
 
 export default {
   label: 'Coffee smell',
+  size: ['medium', 'big'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
+    const due = !me.idle || clockNow() - (me.aromaAt ?? -Infinity) > AGAIN * gatherings().wait;
+    const near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
+    const asleep = due && cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome).sort(near)[0];
+    const scent = asleep && admit(me, 'wake', [asleep]);
+    if (asleep && !scent) return;
     standHere(me);
     setShape(me, 'normal', 'front');
-    const near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
-    if (!me.idle || clockNow() - (me.aromaAt ?? -Infinity) > AGAIN * gatherings().wait) {
-      const asleep = cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome).sort(near)[0];
-      if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep); return; }
+    if (due) {
+      if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep, scent); return; }
       const friend = cast.filter(o => free(me, o)).sort(near)[0];
       if (friend && hooks.playWith?.(me, [friend], ([a, b]) => sniffed(a, b))) { me.aromaAt = clockNow(); return; }
     }

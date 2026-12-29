@@ -33,7 +33,8 @@ function fileOf(base, as, options) {
 }
 const exampleOf = (source, as) => fileOf({ ...build(source).design, id: 'bit' }, as);
 
-for (const as of MOMENTS) test(`the ${as} tile picks a removed choice again`, () => {
+// (The editor has no tile for an attack in a duel yet.)
+for (const as of MOMENTS.filter(as => as !== 'fight')) test(`the ${as} tile picks a removed choice again`, () => {
   const air = as === 'fly', source = small(undefined, { kind: air ? 'floats' : 'legs' });
   const file = leaningOf(design(air ? 'jellyfish' : 'bit'), as);
   const kept = keepPlay(source, file);
@@ -47,7 +48,7 @@ for (const as of MOMENTS) test(`the ${as} tile picks a removed choice again`, ()
 test('settings preserve every picked moment, with or without a file', async () => {
   const live = await startLive({ options: { companions: ['bit'], alive: false }, designs: { bit: design('bit') } });
   try {
-    const plays = Object.fromEntries(MOMENTS.map(as => [as, ID]));
+    const plays = Object.fromEntries([...PICKED, 'hop', 'pointer', 'win', 'lose', 'idle', 'dance', 'travel'].map(as => [as, ID]));
     live.runtime.setCompanion('bit', { plays });
     const expected = Object.fromEntries(PICKED.map(as => [as, ID]));
     assert.deepEqual(Object.keys(expected), ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose']);

@@ -10,6 +10,7 @@ import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
   label: 'Takes shower',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

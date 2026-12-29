@@ -11,6 +11,7 @@ import { feather, wingColors } from './pegasusflight.js';
 
 export default {
   label: 'Stretches wings',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

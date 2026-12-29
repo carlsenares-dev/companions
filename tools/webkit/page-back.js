@@ -1,4 +1,4 @@
-// page-back: 15 checks, on the preview
+// page-back: 12 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Back goes one screen back, out of every place somebody can get into, and what
 // they made meanwhile is still there. Each row says how they got there and what each press shows, one after the other. Returns a JSON list of
 // { what, saw, ok }.
@@ -11,7 +11,7 @@ const NEW = STRINGS['make.new'], MAKE = STRINGS['made.entry'];
 
 // Which screen is seen: in an editor what stands there, else the page's title (and the tab, on a companion's page).
 function screen(me) {
-  if (me.editor()) return me.one('.ed-way-picture') ? 'the picture' : me.one('.ed-play-start') ? 'the templates' : me.one('.ed-start, .ed-first') ? 'the question' : me.one('.ed-play') ? 'the pictures' : 'the grid';
+  if (me.editor()) return me.one('.ed-way-picture') ? 'the picture' : me.one('.ed-play-start') ? 'the templates' : me.one('.ed-start') ? 'the question' : me.one('.ed-play') ? 'the pictures' : 'the grid';
   if (me.one('.companions-menu, .tree') && me.seen(me.one('.list')) && !me.seen(me.one('.page h1'))) return 'the side bar';
   return `${me.title()}${me.on('tab:moves')?.getAttribute('aria-selected') === 'true' ? ', Moves' : ''}`;
 }
@@ -67,18 +67,6 @@ await part('a new companion', async () => {
   await leads('and Undo brings it back when something else was chosen there', me, async () => {}, ['the question', NEW]);
   check('it’s kept, and not empty', me.drafts.all().length, isEmpty && me.drafts.all().length === 1 && /[^.]/.test(me.drafts.all()[0].source.front.art.join('')));
   await leads('a picture’s page that was opened from the ways to begin leads back to them', me, async () => { await toNew(); await me.click('made:picture'); await until(() => me.one('.ed-way-picture'), 'its page'); }, [NEW, MAKE]);
-});
-
-await part('a new hat', async () => {
-  const cap = async () => { await me.click('makeentry'); await me.click('make:hat'); await me.click('who:bit'); await until(() => me.one('.ed-first'), 'the hats to begin with'); await me.click('start:cap'); await until(() => !me.one('.ed-first'), 'the grid'); };
-  await leads('Back: from a ready hat nobody has touched to the hats to begin with, to who it is for, to Make your own', me, cap, ['the question', STRINGS['make.hatFor'], MAKE]);
-  // (Escape is the editor's: on a page of the menu it leads nowhere.)
-  await leads('Escape: from a ready hat nobody has touched to the hats to begin with, and out of the editor to who it is for', me, cap, ['the question', STRINGS['make.hatFor']], 'Escape');
-  await cap(); await me.stroke([7, 4], [9, 4]); await me.kept();
-  await me.click('back');
-  const asked = screen(me);
-  await me.click('start:goOn');
-  check('one that was colored is still there behind them', { asked, now: screen(me) }, asked === 'the question' && screen(me) === 'the grid');
 });
 me.close(); cleared();
 

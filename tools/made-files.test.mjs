@@ -94,13 +94,6 @@ test('no more of a file is read than can be of use', async t => {
   assert.deepEqual(m.rows().map(({ says }) => says), [words('made.no.too-big'), words('made.take.no.too-big')]);
 });
 
-test('a block opened as a file says what it is and keeps its bare id', async t => {
-  const m = await open(t), text = saved('./blocks/stripe.json');
-  await m.take(file('picture.png', text));
-  assert.deepEqual(m.rows().map(({ says, buttons }) => [says, buttons]), [[words('made.take.keptBlock', { name: 'Stripe' }), []]]);
-  assert.equal(m.text(A), text);
-});
-
 test('a skin and an animation say that they are kept, also after a companion that came with them was shown', async t => {
   const m = await open(t);
   await m.take(file('sunset.json', skin(B)), file('wave.json', animation(C)));

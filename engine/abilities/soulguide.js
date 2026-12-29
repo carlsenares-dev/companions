@@ -11,6 +11,7 @@ import { sparkle } from './starlight.js';
 
 export default {
   label: 'Guides souls',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

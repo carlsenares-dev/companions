@@ -138,9 +138,9 @@ const rules = String.raw`
 /* and in a low one: the empty square with its words and sizes beside it, then the button for the templates */
 @container editor (min-width: 700px) and (max-height: 610px) {
   & .ed-start .card:not(.ed-way) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); }
-  & .ed-start .card:not(.ed-way) > * { grid-column: 1 / -1; }
-  & .ed-start .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
-  & .ed-start .card > .ed-templates { grid-column: 3; align-self: center; }
+  & .card:not(.ed-way) > * { grid-column: 1 / -1; }
+  & .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
+  & .card > .ed-templates { grid-column: 3; align-self: center; }
   & .ed-empty .ed-shape { width: auto; grid-auto-flow: column; align-items: center; gap: 12px; padding: 6px 8px; }
   & .ed-empty .ed-shape-pic { width: auto; min-width: 0; }
 }

@@ -278,6 +278,7 @@ export async function stopped([g, f]) {
 
 export default {
   label: 'Chases berry',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.design.body.side?.neck) return;

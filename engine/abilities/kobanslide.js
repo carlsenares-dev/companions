@@ -9,6 +9,7 @@ import { beckon, coin, curl, paw } from './kobanbeckon.js';
 
 export default {
   label: 'Rides a coin',
+  size: 'medium',
   async walk(ledge, toX, g, { stayTurned = false } = {}) {
     const me = g.me, q = ledge.geom();
     if (!q) return false;

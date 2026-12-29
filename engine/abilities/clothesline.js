@@ -51,6 +51,7 @@ const drip = me => fx.emit({ kind: 'square', x: me.x + rand(-2, 5) * me.face * m
 
 export default {
   label: 'Washing line',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y;
     const end = () => spotPoint(me, spot);

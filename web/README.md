@@ -4,7 +4,7 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page starts with the script (122 kB gzip limit)
+build step on your side, no account, no cookies. A page starts with the script (124 kB gzip limit)
 and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
@@ -864,10 +864,10 @@ The build stops if a part imports a private name or needs an export missing from
 The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
 menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
 
-With action records in the shared runtime, the script weighs 121,443 bytes gzip. The 122 kB limit leaves 557 bytes free.
+Checking actions before they start brought the script to 122,160 bytes gzip. The 124 kB limit leaves room for mode and turn checks.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 122 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 124 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise

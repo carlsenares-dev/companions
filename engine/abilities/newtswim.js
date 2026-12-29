@@ -13,6 +13,7 @@ const PITCH = 0.3;               // the most it noses up or down (radians)
 
 export default {
   label: 'Swims in air',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

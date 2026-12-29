@@ -41,6 +41,7 @@ function carpetProp(me) {
 
 export default {
   label: 'Flower carpet',
+  size: 'medium',
   async travel(spot, g0) {
     const g = hurried(g0), me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

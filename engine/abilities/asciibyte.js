@@ -147,6 +147,7 @@ async function ownCode(g) {
 
 export default {
   label: 'Code with Byte',
+  size: ['small', 'big'],
   // Who it does this with (Show me brings Byte on screen when it isn't: runtime/showme.js).
   partners: ['byte'],
   async idle(g) {
