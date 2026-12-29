@@ -5,7 +5,6 @@ export const make = {
   'make.companion': 'Companion',                // what somebody can make, and what something in “Yours” is (a skin: 'skin')
   'make.animation': 'Animation',
   'make.unfinished': '{what}, unfinished',      // “Skin, unfinished”
-  'make.goOn': 'Continue {name}',               // name: of something that isn’t finished
   'make.bin': 'Recently deleted',
   // What a new companion begins with.
   'make.new': 'New companion',

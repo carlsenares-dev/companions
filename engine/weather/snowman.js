@@ -443,7 +443,9 @@ export function createSnowmen({ kind, cast, gaze, upToNow, dismay = () => false 
     // (Where the ball touched it: from its middle towards the ball of the snowman it came upon, as far as it is thick.)
     const { at } = nearest(man, ball.x, ball.y), far = at ? Math.hypot(at.x - ball.x, at.y - ball.y) : 0, by = far ? Math.min(1, size * man.u / far) : 0;
     const x = ball.x + (at ? (at.x - ball.x) * by : 0), y = ball.y + (at ? (at.y - ball.y) * by : 0);
-    man.snowed.push(...man.form.snowed(man, (x - man.x) / man.s, (y - man.y) / man.s - 0.5, size));
+    // (Where some stays already there is no more of it: one that never melts can be hit any number of times.)
+    const lies = new Set(man.snowed.map(String));
+    man.snowed.push(...man.form.snowed(man, (x - man.x) / man.s, (y - man.y) / man.s - 0.5, size).filter(at => !lies.has(String(at))));
     man.picture = null;
   }
   // One of those who built it is still about and has seen that. (Not one the same ball has hit, or will.)

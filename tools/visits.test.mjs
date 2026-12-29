@@ -15,7 +15,7 @@ const FULL = { code: 'full', text: 'Full.' }, GONE = { code: 'gone', text: 'It�
 
 // One of the editors: what is on its grid, with a stroke that can still be held.
 function editorOf(v, what, given, log) {
-  let now = { ...v.opensWith }, held = null, using = null;
+  let now = { ...v.opensWith }, held = null, using = null, pages = 0;
   const tell = () => given.onChange(now[what], now.name, now.why);
   const put = (colored, { name = now.name, why } = {}) => { now = { [what]: colored, name, why }; return tell(); };
   const end = () => { if (held) { const [colored, more] = held; held = null; put(colored, more); } };
@@ -23,8 +23,9 @@ function editorOf(v, what, given, log) {
     now() { end(); return { [what]: now[what], name: now.name }; },
     using: () => using, kept: value => log.push(`bar ${value}`), focus: () => log.push(`focus ${v.id}`), destroy() { end(); log.push(`closed ${v.id}`); },
     // What somebody does: a step, and what the bar says of it; a stroke that isn't over yet; “Use it”, first still being checked.
-    color: put, hold(...stroke) { held = stroke; }, back: () => given.onBack(), others: () => given.others().map(({ name }) => name),
+    color: put, hold(...stroke) { held = stroke; }, goBack: () => given.onBack(), others: () => given.others().map(({ name }) => name),
     use(about = this.now()) { return given.onDone({ design: {}, ...about }); },   // (about: what was on the grid when it was pressed, if that was before)
+    into() { pages++; }, back: () => pages > 0 && !!pages--,     // (a page of its own over its first one, and one page back there, if there is one)
     checking(work) { using = work.finally(() => { using = null; }); },
   };
 }
@@ -77,9 +78,21 @@ test('there is one visit at a time, of whichever kind: the next one ends it, and
   m.skins.begin('s2', { for: 'bit' });
   m.did();
   m.skins.editor.hold('gold');
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual(m.did(), ['keep bit s2: gold', 'closed s2', 'flush', 'back from bit s2']);
   assert.deepEqual([m.visits.isOpen, m.places.length, m.visits.leave()], [false, 0, false]);
+});
+
+test('Back and Escape go one page back in an editor that has one, and only then out of it', t => {
+  const m = start(t);
+  for (const goes of [() => m.skins.editor.goBack(), escape]) {
+    m.skins.begin('s1', { for: 'bit' }); m.did();
+    m.skins.editor.into();
+    goes();
+    assert.deepEqual([m.visits.isOpen, m.did()], [true, []]);
+    goes();
+    assert.deepEqual([m.visits.isOpen, m.did()], [false, ['closed s1', 'flush', 'back from bit s1']]);
+  }
 });
 
 test('the colors at hand are those of the others on screen: which companion is colored, its kind says', t => {
@@ -175,7 +188,7 @@ test('why something isn’t kept stands above the menu for every kind, by its na
 });
 
 // ---------- leaving with something that isn't kept ----------
-const WAYS = { Back: m => m.skins.editor.back(), Escape: escape, 'another page': m => m.visits.leave(), 'another one is opened': m => m.drawings.begin('d1') };
+const WAYS = { Back: m => m.skins.editor.goBack(), Escape: escape, 'another page': m => m.visits.leave(), 'another one is opened': m => m.drawings.begin('d1') };
 
 test('a step there is nothing to keep of, with a reason: said when somebody leaves, whichever way, and not before', async t => {
   for (const [way, go] of Object.entries(WAYS)) for (const last of ['told', 'still held']) {
@@ -200,18 +213,18 @@ test('nothing is said when the reason is none for its kind, when the next step i
   const m = start(t);
   m.skins.begin('s1', { for: 'bit' });
   await m.skins.editor.color(null, { why: 'unchanged' });
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   m.skins.begin('s1', { for: 'bit' });
   await m.skins.editor.color(null, { why: 'colors' });
   await m.skins.editor.color('red');
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual([m.words(), m.skins.asked.filter(({ why }) => why === 'colors').length], [[], 0]);
   m.drawings.begin('d1');
   m.drawings.does.keep = async v => ({ id: v.id, refused: GONE });
   await m.drawings.editor.color(null, { why: 'colors' });
   await m.drawings.editor.color('red');
   assert.deepEqual([m.words(), m.visits.unsaved()], [[], false]);
-  m.drawings.editor.back();
+  m.drawings.editor.goBack();
   assert.deepEqual([m.words(), await m.visits.finish()], [[], null]);
 });
 
@@ -232,7 +245,7 @@ test('a step that is refused and not tried again: why, as long as the editor is 
   m.skins.begin('s1', { for: 'bit' });
   m.skins.does.keep = () => late.promise;
   m.skins.editor.hold('red', { name: 'Sunset' });
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual(m.words(), []);
   late.resolve({ refused: GONE });
   await tick();
@@ -244,7 +257,7 @@ test('a step that is refused and not tried again: why, as long as the editor is 
   m.redraws = 0;
   await m.skins.editor.color('blue');
   assert.deepEqual([m.words(), m.redraws], [[], 1]);
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual(m.words(), []);
 });
 
@@ -259,12 +272,12 @@ test('refused and tried again is nothing lost: the reason stands there by itself
   m.did();
   m.skins.heard({ id: 's1', for: 'bit', became: 'kept' });
   assert.deepEqual([m.did(), m.words()], [['bar true'], []]);
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual([m.words(), m.skins.asked], [[], []]);
   // Left before that.
   m.skins.begin('s1', { for: 'bit' });
   await m.skins.editor.color('red');
-  m.skins.editor.back();
+  m.skins.editor.goBack();
   assert.deepEqual([m.words(), m.skins.asked], [['The skin bit s1: Full.'], []]);
 });
 
@@ -278,7 +291,7 @@ test('one that goes on as another one, and is kept as that only at a later try: 
   m.did();
   skins.heard({ id: 's2', from: 's1', for: 'bit', became: 'as-new', text: 'It goes on as another one.' });
   assert.deepEqual([m.did(), m.words()], [['bar true'], ['It goes on as another one.']]);
-  skins.editor.back();
+  skins.editor.goBack();
   assert.deepEqual([m.words(), skins.asked], [['It goes on as another one.'], []]);
 });
 
@@ -324,7 +337,7 @@ test('an older step isn’t sent again after a newer one was kept, also when “
   ends.resolve({ refused: GONE });
   await over;
   m.did();
-  skins.editor.back();
+  skins.editor.goBack();
   await tick();
   assert.deepEqual([m.did(), m.words()], [['closed s1', 'flush', 'back from bit s1'], []]);
   // The same step isn't sent beside “Use it” either, which has it. A newer one is.
@@ -335,7 +348,7 @@ test('an older step isn’t sent again after a newer one was kept, also when “
     skins.editor.use();
     if (since) await skins.editor.color('blue');
     m.did();
-    skins.editor.back();
+    skins.editor.goBack();
     assert.deepEqual(m.did().filter(what => what.startsWith('keep')), since ? ['keep bit s1: blue'] : []);
   }
 });
@@ -349,7 +362,7 @@ test('sent once more when somebody leaves, what is said goes by that answer: kep
     await skins.editor.color(colored, { name: 'Sunset', why });
     skins.does.keep = async () => answer;
     m.did();
-    skins.editor.back();
+    skins.editor.goBack();
     await tick();
     assert.deepEqual([m.did()[0], m.words()], [`keep bit s1: ${colored}${why ? `, ${why}` : ''}`, says], JSON.stringify([why, answer]));
   }
@@ -361,7 +374,7 @@ test('sent once more when somebody leaves, what is said goes by that answer: kep
   document.defaultView.dispatchEvent(new CustomEvent('pagehide'));
   await skins.editor.color('blue');
   m.did();
-  skins.editor.back();
+  skins.editor.goBack();
   late.resolve({ id: 's1', became: 'kept' });
   await tick();
   assert.deepEqual([m.did()[0], m.words()], ['keep bit s1: blue', ['Sunset is lost.']]);
@@ -378,7 +391,7 @@ test('for a drawing the same: only the newest step is sent once more, and one th
     drawings.unsent = unsent;
     await drawings.editor.color('blue');
     m.did();
-    drawings.editor.back();
+    drawings.editor.goBack();
     await tick();
     assert.deepEqual(m.did().filter(what => what.startsWith('keep')), sent, JSON.stringify(unsent));
   }
@@ -430,7 +443,7 @@ test('“Use it”: the page that comes after it, or the editor with what was co
     assert.deepEqual(m.did(), ['use bit s1: as it was', told]);
     await over;
     assert.deepEqual([m.did(), m.words(), m.heard.at(-1), m.visits.isOpen], [['through bit s1'], ['bit s1 as it was then.'], 'bit s1 as it was then.', true]);
-    skins.editor.back();
+    skins.editor.goBack();
     assert.deepEqual([m.did(), m.words()], [['closed s1', 'flush', 'back from bit s1, used'], why ? ['Too many colors in Nova.'] : []]);
   }
 });
@@ -456,7 +469,7 @@ test('left while “Use it” is under way: no page and no focus, only what fail
     its.begin('x', { for: 'bit' });
     its.does.use = () => ends.promise;
     const over = its.editor.use();
-    its.editor.back();
+    its.editor.goBack();
     m.did();
     ends.resolve(answer);
     await over;
@@ -469,7 +482,7 @@ test('heard of under way: one that goes on as another one is told of once, with 
   skins.begin('s1', { for: 'bit' });
   skins.does.use = () => ends.promise;
   const over = skins.editor.use();
-  skins.editor.back();
+  skins.editor.goBack();
   skins.begin('s1', { for: 'bit' });                           // (and opened again meanwhile)
   assert.equal(skins.heard({ id: 's2', for: 'bit', became: 'as-new', from: 's1', text: 'New.' }), true);
   assert.deepEqual([skins.open().id, m.words()], ['s2', []]);
@@ -487,7 +500,7 @@ test('what could be lost is only said once “Use it” has been answered, and n
     await skins.editor.color('red', { name: 'Sunset' });
     const over = skins.editor.use();
     if (since) { skins.does.keep = null; skins.editor.color(null, { why: 'colors' }); }
-    skins.editor.back();
+    skins.editor.goBack();
     await tick();
     assert.deepEqual(m.words(), []);
     ends.resolve(answer);
@@ -573,14 +586,14 @@ test('closing hears of a picture that the companion’s editor cannot put in its
   const { visits, drawings, skins } = start(t);
   drawings.begin('d1');
   drawings.editor.loss = () => 'Too many colors.';
-  drawings.editor.back();
+  drawings.editor.goBack();
   assert.deepEqual([await visits.finish(), visits.unsaved(), visits.isOpen], ['Too many colors.', true, true]);
   assert.equal(visits.leave(), false, 'another page cannot close it');
   assert.equal(skins.begin('s1', { for: 'bit' }), null, 'another editor cannot replace it');
   assert.equal(drawings.open().id, 'd1');
   drawings.editor.loss = () => null;
   assert.deepEqual([await visits.finish(), visits.unsaved()], [null, false]);
-  drawings.editor.back();
+  drawings.editor.goBack();
   assert.equal(visits.isOpen, false);
 });
 

@@ -22,7 +22,7 @@ async function asked(chooses) {
   start.destroy();
   return begun[0];
 }
-const shape = id => asked(async page => { await until(() => page.find(at(`start:shape:${id}`)), 'the ready shapes'); page.to(`start:shape:${id}`); });
+const shape = id => asked(async page => { page.to('start:templates'); await until(() => page.find(at(`start:shape:${id}`)), 'the templates'); page.to(`start:shape:${id}`); });
 const copy = id => asked(async page => {
   page.to('start:from:companion');
   await until(() => page.find(at(`ours:${id}`)), 'the list'); page.to(`ours:${id}`);

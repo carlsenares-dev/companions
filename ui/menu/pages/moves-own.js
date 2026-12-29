@@ -70,8 +70,8 @@ export function goesOn(row) {
   const { does: can, locked, id } = row.own, key = `own:open:${id}`, label = t('made.continueWith', { name: row.label });
   return h('button', { type: 'button', key: 'check', 'data-focus': key, class: 'goes-on', 'aria-label': label, title: locked ?? label, 'aria-disabled': locked ? 'true' : null, onclick: () => { if (!locked) can.change(key); } }, icon('change'));
 }
-// What stands in the place of one that was deleted. isShort: there is no room for the word.
-export const undoOf = ({ gone: { undo } }, isShort = false) => (undo ? btn([icon('undo'), isShort ? null : t('undo')], undo.does, { focus: undo.focus, kind: 'undo', ...(isShort && { 'aria-label': t('undo'), title: t('undo') }) }) : null);
+// What stands in the place of one that was deleted.
+export const undoOf = ({ gone: { undo } }) => (undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
 // The way to a new one. kind: 'tile' or 'row'.
 export function newOne({ key, title, make, available, full }, kind, does) {
   if (!make) return null;

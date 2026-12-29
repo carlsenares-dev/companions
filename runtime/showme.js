@@ -36,7 +36,7 @@
 // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
 // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
 // their life meanwhile. What there is to show can be asked at any time, here or not.
-import { actionsFor, attackMoves, possible, can, ownDance, ownFight, ownIdle } from '../engine/catalog.js';
+import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { home } from '../engine/world.js';
 import { WEATHER_PLAYS } from '../engine/weather-options.js';
@@ -52,8 +52,8 @@ const ROLES = {
   'basketball.catch': 'basketball.throw', // catching them: one that throws
   'party.join': 'party.host',             // joining a party: one who throws it
 };
-// (An attack that takes another companion, or that somebody drew for a duel: one who fights, too.)
-const roleOf = (me, key) => ROLES[key] ?? (ownFight(me.design).includes(key) || attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
+// (An attack that takes another companion: one who fights, too.)
+const roleOf = (me, key) => ROLES[key] ?? (attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
 const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
 const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
 
@@ -145,8 +145,10 @@ export function createShowMe(rt, source) {
     const coming = new Map(), bring = part => { if (part && !part.code && !coming.has(part)) coming.set(part, part.bring()); };
     bring(plays);
     bring(partFor(key));
+    // (With `wake` a runtime that stands still would be woken for it, so that is no reason then: whatever couldn't be had is.)
+    const isPaused = () => rt.destroyed() || (!wake && !rt.started());
     const loaded = await ready(id);                            // its design and moves (a host that brings them later)
-    if (rt.destroyed() || (!wake && !rt.started())) return no('paused');
+    if (isPaused()) return no('paused');
     if (!loaded) return no('failed');
     const me = rt.all[id];
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
@@ -155,17 +157,16 @@ export function createShowMe(rt, source) {
       if (away.has(chosen) || !mayName(me, key, chosen)) return no('partner');
       partner = chosen;
     } else partner = partnerOf(me, key, away);
-    const role = roleOf(me, key);
-    if (role && !partner) return no('partner');                // a duel needs someone to fight
+    if (roleOf(me, key) && !partner) return no('partner');     // a duel needs someone to fight
     // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));
-    if (partner && !await ready(partner)) return no(rt.started() ? 'failed' : 'paused');
+    if (partner && !await ready(partner)) return no(isPaused() ? 'paused' : 'failed');
     const here = (await file(Promise.all(coming.values())))?.every(Boolean);
-    if (roleOf(me, key) !== role) return false;                // (an attack somebody drew for a duel: it can be gone by now, or for another moment)
-    if (here && !rt.destroyed()) wake?.();
-    if (!rt.started()) return no('paused');
+    if (isPaused()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had
+    wake?.();
+    if (!rt.started()) return no('paused');
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
     return player.play({ me, partner, key, what, turn, puff, step, ended });
   }
