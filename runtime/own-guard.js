@@ -9,7 +9,7 @@
 //
 // What the companion does then:
 //   walking        walks the rest of the way by itself, or in the new pictures of one that was changed
-//   a bug          fights it by itself. (A duel: this one blow comes to nothing, the next is its own again. So with one for a fight)
+//   a bug          fights it by itself. (A duel: this one blow comes to nothing, the next is its own again)
 //   asleep         sleeps on as it is
 //   in the air     the rest of the way without pictures
 //   now and then   that is over, and its life goes on
@@ -81,14 +81,6 @@ bringPlayer({
 
   attackTime: (me, play) => safely(me, play, () => player.attackTime(me, play)),
 
-  // (One for a fight: when it is out, or throws, this one blow comes to nothing, and what has landed has landed.)
-  fightMove(D, me, ...how) {
-    const move = safely(me, first(me, ({ as }) => as === 'fight'), () => player.fightMove(D, me, ...how));
-    if (!move) return null;
-    const { play, blow } = move, guarded = part => (k, ms) => inRun(k.g, play, () => blow[part](Object.create(k, { g: { value: whileIn(k.g, play) } }), ms));
-    return { ...move, blow: { ...blow, ready: guarded('ready'), strike: guarded('strike') } };
-  },
-
   // (The nap goes on between these: sleepOn in acts.js.)
   sleepIn(play) {
     const its = player.sleepIn(play);
@@ -127,7 +119,7 @@ bringPlayer({
 const guarded = new WeakSet();
 export function guardNamedPlays(design) {
   for (const { as, id } of design.plays ?? []) {
-    const name = playName(design, { id }), its = isSwitched(as) && as !== 'fight' ? ability(name) : null;   // (a fight's: fightMove, above)
+    const name = playName(design, { id }), its = isSwitched(as) ? ability(name) : null;
     if (!its || guarded.has(its)) continue;
     const safe = its.travel ? {
       ...its, travel: (spot, g, from) => its.travel(spot, g, from, fault),

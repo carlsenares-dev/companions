@@ -7,12 +7,10 @@
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
 // window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
-// (desktop icons, the taskbar's search box, windows and the inside of apps, with
-// each app's icon; an app that shows web content with its page's switch and what
-// reading it costs; on macOS also the row for the Accessibility permission, access.js,
-// which a companion's offer opens the window at), "Extra sharp" (while a screen has the
-// pixels for it), starting with the system, and (where
-// the app has it) "Show over full-screen apps", a setting the app itself follows; the version, with a look for a newer one, and
+// ("Also in full screen", where the app has it, a setting the app itself follows; desktop icons, the taskbar's search box,
+// windows and the inside of apps, and one choice for each app, with its icon; on macOS also the row for the Accessibility
+// permission, access.js, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
+// pixels for it), starting with the system; the version, with a look for a newer one, and
 // Licenses, which shows LICENSES.txt.
 //
 // A person's own companions are made and changed here (maker/companions.js) and kept by the app
@@ -27,7 +25,6 @@ import { everywhere, handOver } from './drops.js';
 import { createRuntime } from '../runtime/index.js';
 import { bindMade } from '../runtime/made.js';
 import { loadEveryone } from '../engine/designs.js';
-import { language } from '../engine/i18n.js';
 import { isMadeId, readKept, THING } from '../engine/made-file.js';
 import { keeps } from '../engine/lost.js';
 import { readIcon } from '../maker/app-icon/reader.js';
@@ -50,6 +47,7 @@ import { createDrawingMenu } from '../ui/drawing.js';
 import { createOwnMoves } from '../ui/menu/own-moves.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { versionRow } from '../ui/menu/host-rows.js';
+import { ICONS } from '../ui/menu/icons.js';
 import { h } from '../ui/dom.js';
 import { t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
@@ -238,7 +236,7 @@ async function loadIcon(app, size, key, letter) {
 
 // macOS: the places inside apps, the desktop's icons and the Dock's are found through the Accessibility
 // permission (null elsewhere: none needed), the desktop's widgets and ordinary windows without it.
-// The permission row stays below the switches when it is given, saying On.
+// The permission row stays below the switches when it is given, saying so.
 const accessRoot = h('div', { class: 'access' });
 let accessGiven = config.accessibility;
 const access = config.accessibility == null ? null : mountAccess(accessRoot, {
@@ -246,7 +244,7 @@ const access = config.accessibility == null ? null : mountAccess(accessRoot, {
   before: config.store['desktop.axGiven'] === 'true',
   state: () => invoke('accessibility_state'),
   ask: open => invoke('ask_accessibility', { open }),
-  text: key => t('access.' + key),
+  text: key => t('access.' + key), sign: ICONS.check,
   changed: given => { if (accessGiven !== given) { accessGiven = given; panel?.refresh(); } },
   report,
 });
@@ -258,7 +256,7 @@ const pictures = config.desktopPictures == null ? null : mountPictures(picturesR
   access: config.desktopPictures,
   state: () => invoke('desktop_pictures_state'),
   ask: open => invoke('ask_desktop_pictures', { open }),
-  text: key => t((['on', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key),
+  text: key => t((['on', 'off', 'allow', 'open', 'change'].includes(key) ? 'access.' : 'pictures.') + key), sign: ICONS.check,
   showing: () => picturesRoot.isConnected && !document.hidden,
   report,
 });
@@ -290,7 +288,7 @@ async function showLicenses() {
 // ---------- what the menu has from here ----------
 // How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
 let fineScreen = config.fineScreen;
-const hosts = { text: t, language, store, dock: config.dock, places: config.places, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
+const hosts = { text: t, store, dock: config.dock, places: config.places, noInside: config.noInside, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
   version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
 const settings = menuRows(hosts);

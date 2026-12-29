@@ -99,14 +99,13 @@ for (const [name, size] of Object.entries(WINDOWS)) await part(name, async () =>
   check(`${name}: back in the side bar, the keyboard is there`, where(), isHere());
 
   // ---------- the editor's first pages ----------
-  await goTo('something new'); await me.click('made:color'); await until(() => me.one('.ed-start [data-shape]'), 'the first question');
+  await goTo('something new'); await me.click('made:color'); await until(() => me.on('start:empty'), 'the first question');
   const unnamed = [];
-  for (const way of [null, 'picture', 'companion']) {
-    if (way) { await me.click(`start:from:${way}`); await until(() => me.one('.ed-way'), `the page “${way}”`); }
+  for (const way of [null, 'picture']) {
+    if (way) { me.key('Escape'); await until(() => me.on('made:picture'), 'what to begin with'); await me.click('made:picture'); await until(() => me.one('.ed-way'), `the page “${way}”`); }
     const backs = me.all('.companion-maker .ed-back').filter(me.seen);
-    if (backs.length !== (way ? 2 : 1) || !backs.every(el => { const words = el.querySelector('span:not(.ic)'); return words?.textContent === STRINGS['editor.back'] && me.seen(words); })) unnamed.push(`${way ?? 'the question'}: ${backs.map(el => el.outerHTML.slice(0, 90))}`);
+    if (backs.length !== 1 || !backs.every(el => { const words = el.querySelector('span:not(.ic)'); return words?.textContent === STRINGS['editor.back'] && me.seen(words); })) unnamed.push(`${way ?? 'the question'}: ${backs.map(el => el.outerHTML.slice(0, 90))}`);
     if (!isHere()) unnamed.push(`${way ?? 'the question'}: the keyboard is on ${where()}`);
-    if (way) { me.key('Escape'); await until(() => !me.one('.ed-way'), 'the question again'); }
   }
   check(`${name}: every way back in the editor has its name, and the keyboard is on its page`, unnamed, !unnamed.length);
   me.close();
