@@ -5,6 +5,7 @@
 // For a companion with three heads (heads.js: Cerberus) and a tail in two pieces in its side view
 // (the serpent's head on its "tip").
 
+import { during } from '../records.js';
 import { wait, animate, chance, rand } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { BANG } from '../props.js';
@@ -57,6 +58,6 @@ export default {
       p.tail = 0;
     }
     // And after it, round and round.
-    await tailchase.idle(g);
+    await during(g, 'tailchase', () => tailchase.idle(g));
   },
 };

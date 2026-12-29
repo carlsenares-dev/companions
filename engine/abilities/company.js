@@ -9,6 +9,7 @@
 // (walking, a hop, sitting). company() is the visit itself, with every run token (its own first),
 // for the gallery.
 
+import { why } from '../records.js';
 import { asOne } from '../pointer.js';
 import { clockNow } from '../clock.js';
 import { wait, rand, chance, clamp, isCurrent, still } from '../core.js';
@@ -33,7 +34,7 @@ const APART = 2, OVER = 6;            // up on it they sit this far apart, and s
 // one at Still or only visiting, nor in someone else's Show me). playWith refuses a whole group for
 // one who doesn't, so nobody else is even asked.
 export const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && o.anchor.rest !== 'hang' && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && !o.evil
-  && (hooks.joins?.(o, me) ?? true);
+  && (hooks.joins?.(o, me) ?? true) && why(o, { id: 'game', by: me });
 // ...and small enough to sit on it.
 const small = o => o.shapes.normal.bw <= BIG && o.shapes.normal.bh + o.shapes.normal.leg <= BIG;
 

@@ -298,7 +298,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         return { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
           failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, newerSettings, settingsKeptAside,
           settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
-          clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, noInside: [], dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     });

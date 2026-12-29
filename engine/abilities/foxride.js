@@ -12,6 +12,7 @@
 // moves (where it is, walking, a hop, its eyes). Where there's no room for the river, the fox gets
 // a chase instead (catchme.js).
 
+import { during } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, tick, lerp, rand, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
@@ -64,7 +65,7 @@ export async function ride(gG, gF) {
   const G = gG.me, F = gF.me, s = G.s;
   standHere(G); standHere(F);
   const river = riverFor(G, F);
-  if (!river) return chase(gG, gF);
+  if (!river) return during(gG, 'catchme', () => chase(gG, gF));
   const { ledge, x: mid, dir } = river;
   const at = x => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
   const ground = () => ledge.geom()?.y ?? G.y;

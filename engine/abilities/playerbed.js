@@ -5,6 +5,7 @@
 //
 // The bed is a thing of its own (playerbedparts.js), and what happens in it is in playerbedtime.js. Here is only which night it is.
 
+import { why, during } from '../records.js';
 import { isCurrent, tick } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -37,14 +38,14 @@ export default {
       setShape(me, 'normal', 'front');
       // Is somebody going to sleep on the bare ground? Or is there one to share with?
       const other = asked ? null : sleeperFor(me), guest = asked || other || Math.random() >= SHARE ? null : guestFor(me);
-      if (guest && asks(me, guest, awake)) await tick(g);                                       // (here this run ends)
+      if (guest && why(guest.o, { id: 'shareBed', by: me }) && asks(me, guest, awake)) await tick(g);                                       // (here this run ends)
       if (me.over) await undress(g);
       const big = !asked && !other && Math.random() < FORT && !!fortSpot(me), spot = !big && me.anchor && roomFor(me, ...roomOf(bedOfOne()));
       // (Where there's no room for a bed either, it's the smallest fort there is.)
       if (!spot || !await walkOver(g, spot.ledge, spot.x)) { inFort.add(me); await fort.sleep.fallAsleep(g, { small: !big }); return; }
       setShape(me, 'normal', 'front');
       const bed = ownBed(me, spot.ledge, bedOfOne(me.face < 0 ? -1 : 1));
-      await inBed(g, bed, g => goToBed(g, bed, other && (g => give(g, bed, other))));
+      await inBed(g, bed, g => goToBed(g, bed, other && (g => during(g, { id: 'giveBed', turn: true }, () => give(g, bed, other)))));
       bed.calm = true;
     },
     sleeping(me, now) {

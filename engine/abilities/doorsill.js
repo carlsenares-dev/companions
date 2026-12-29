@@ -5,6 +5,7 @@
 //
 // It needs room beside him; without it he loses his paper slip instead (paperslip.js).
 
+import { during } from '../records.js';
 import { wait, animate, lerp, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -100,6 +101,6 @@ export default {
     standHere(me);
     if (!me.anchor) return;
     const room = roomBeside(me, FAR + 1, { gap: 0 });
-    if (room) await overSill(g, room); else await loseSlip(g);
+    if (room) await overSill(g, room); else await during(g, 'paperslip', () => loseSlip(g));
   },
 };

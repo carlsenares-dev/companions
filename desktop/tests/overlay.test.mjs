@@ -145,6 +145,15 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
     await p.clean();
   });
 
+  await t.test('one that has no place where text is kept free counts as drawn: a move into Applications doesn\'t wait for a gap between the windows', async () => {
+    const p = await overlay([], [], [], {}, 3, [], true, { 'desktop.places.keepFree': 'true' }), frames = "bridge.calls.filter(c => c.command === 'first_frame').length";
+    await p.send({ type: 'world', world: { viewport: { width: 1200, height: 800 }, surfaces: [], floor: { x1: 0, x2: 1200, y: 800, z: 9 }, occluders: [{ id: 'win:1', z: 1, l: 0, t: 0, r: 1200, b: 800 }] } });
+    await p.send({ type: 'appear', id: 'bit' });
+    await p.until(`${frames} === 1`);
+    assert.deepEqual(await p.evaluate(`rt.inspect.cast.map(c => [c.design.id, c.alpha])`), [['bit', 0]]);
+    await p.clean();
+  });
+
   await t.test('a monitor becoming primary reports existing designs and subsequent repairs', async () => {
     const id = 'my-corners00001', files = [{ id, rev: 1, text: '{"format":"companion","version":1}' }];
     const p = await overlay([], [], [], {}, 4, files, false);
@@ -324,6 +333,14 @@ test('overlays bring designs only when their monitor needs them', { timeout: 240
       await p.clean();
     });
   }
+
+  await t.test('Show me hears what it is to be in the snow, and nothing else is played for it', async () => {
+    const p = await overlay(['bit']);
+    await p.send({ type: 'showMe', ticket: 1, id: 'bit', key: 'weather', with: null, what: 'fight', elsewhere: [] });
+    await p.until(`bridge.calls.some(c => c.command === 'shown')`);
+    assert.deepEqual(await p.evaluate(`bridge.calls.find(c => c.command === 'shown').args`), { ticket: 1, played: false, reason: 'partner' }, 'nobody is there to fight with');
+    await p.clean();
+  });
 
   await t.test('a partner moved here by the host is a member; elsewhere companions do not visit', async () => {
     const p = await overlay(['robot']);

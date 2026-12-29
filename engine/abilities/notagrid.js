@@ -1,6 +1,7 @@
 // Nine pictures, and it has to find the robots in them. Some are of whoever is about just now. It is good at this: its tick goes out of
 // its box and up to one after the other. One is missing, says the sign. It isn't that one. Then it sees which one it is.
 
+import { during } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
 import { cast, setShape, pointOf, heightOf } from '../companion.js';
@@ -214,6 +215,6 @@ export default {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    if (!await findRobots(g)) await checkItself(g);
+    if (!await findRobots(g)) await during(g, 'notaask', () => checkItself(g));
   },
 };
