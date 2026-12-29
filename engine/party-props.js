@@ -2,7 +2,7 @@
 import { env } from './core.js';
 import { mixHex } from './color.js';
 import { blit } from './pixels.js';
-import { PARTY_COLORS } from './game-art.js';
+import { PARTY_COLORS } from './props.js';
 
 // Distance of cell (c, r) from the middle of an n x n square, for drawing round speaker cones.
 const fromMiddle = (n, c, r) => Math.hypot(c - (n - 1) / 2, r - (n - 1) / 2);

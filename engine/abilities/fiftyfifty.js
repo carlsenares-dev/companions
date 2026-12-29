@@ -3,7 +3,7 @@
 // jumps. Half the time that goes well.
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, lerp, chance, rand, isCurrent } from '../core.js';
+import { env, may, wait, animate, lerp, easeInOut, chance, rand, isCurrent } from '../core.js';
 import { setShape, pulse, groundLift } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -12,7 +12,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { footing } from './footing.js';
 import { confetti } from './confetti.js';
-import { PITCH, TALL, tileRow, roomFor, hopTo, flagProp, plant, onHead, lamp } from './tiles.js';
+import { PITCH, TALL, drawTile, tileRow, roomFor, hopTo, flagProp, plant, onHead, lamp } from './tiles.js';
 import { kaboom, smoulder } from './kaboom.js';
 
 const sweat = me => { for (const d of [-1, 1]) fx.emit({ kind: 'square', x: me.x + d * 6 * me.s, y: me.y - me.jump - 12 * me.s, vx: d * rand(3, 6) * me.s, vy: -7 * me.s, g: 34 * me.s, life: 520, size: 0.9, color: '#7FC8F2', fade: 0.7 }); };
@@ -97,10 +97,44 @@ export async function guess(g, lucky = chance(0.5), first = chance(0.5) ? 1 : -1
   }
 }
 
+// It studies a single covered tile and lowers a little flag onto it.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const eyes = p.eyes;
+  if (!me.anchor) return;
+  const tall = 7, x = () => Math.round(me.x) - 4 * me.s, y = () => Math.round(me.y);
+  const tile = { kind: 'tilerow', owner: me, alpha: 0, drawFront() {
+    const ctx = env.ctx;
+    ctx.save(); ctx.translate(x(), y());
+    drawTile(ctx, me.s, { tall });
+    ctx.restore();
+  } };
+  let flag = null, up = 4;
+  props.add(tile);
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'down';
+    await animate(1250, g, t => { tile.alpha = easeInOut(t); });
+    await wait(3000, g);
+    flag = flagProp(me, () => ({ x: x() - 2 * me.s, y: y() - (tall + up) * me.s }), { height: 6, flutter: false });
+    flag.alpha = 0;
+    await animate(2000, g, t => { up = Math.round(4 * (1 - easeInOut(t))); flag.alpha = Math.min(1, t * 1.65); });
+    p.eyes = 'closed';
+    await wait(2350, g);
+    await animate(1250, g, t => { tile.alpha = flag.alpha = 1 - easeInOut(t); });
+  } finally {
+    props.delete(tile);
+    if (flag) props.delete(flag);
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Fifty-fifty',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (await roomFor(g, PITCH * 1.5 + 2)) await guess(g);

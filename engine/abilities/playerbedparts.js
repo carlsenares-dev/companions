@@ -307,6 +307,6 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne()) {
     if (inHand()) behind();
     front(now);
   };
-  props.add(bed, me);
+  props.add(bed);
   return bed;
 }

@@ -12,7 +12,7 @@
 // The friend can be anyone: whoever has no knees to bend gets squashed a little instead.
 
 import { clockNow } from '../clock.js';
-import { may, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut } from '../core.js';
+import { animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -144,8 +144,7 @@ export async function bowToYou(g, how = pick(['knock', 'faster', 'grand'])) {
   p.eyes = 'center';
   await wait(200, g);
   try {
-    if (may(g, 'medium')) await SHAPES[how](g);
-    else await bobs(g, [620, -320, 480], { deep: 0.8 });
+    await SHAPES[how](g);
     await wait(250, g);
   } finally { tidy(g); }
 }
@@ -166,7 +165,7 @@ const half = (o, to) => {
 };
 // The two walk towards each other until they stand `gap` of their pixels apart. Returns the side the second one is
 // on (1 right, -1 left), or 0 if there's no room for that or one of them didn't get there.
-export async function meet(gA, gB, gap, calm = false) {
+export async function meet(gA, gB, gap) {
   const A = gA.me, B = gB.me;
   standHere(A); standHere(B);
   if (!sameSurface(A, B)) return 0;
@@ -179,7 +178,7 @@ export async function meet(gA, gB, gap, calm = false) {
     if (!goals.every(x => visibleOn(base, x, q.y, s))) return 0;
     A.pose.eyes = side > 0 ? 'right' : 'left'; B.pose.eyes = side > 0 ? 'left' : 'right';
     await wait(140, gA);
-    A.hurry = B.hurry = !calm;
+    A.hurry = B.hurry = true;
     try { await Promise.all([gA, gB].map((g, i) => travelTo({ ledge: base, dx: goals[i] - q.x1, rest: 'stand' }, g, 'walk'))); }
     finally { A.hurry = B.hurry = false; }
   }
@@ -190,24 +189,13 @@ export const withFriend = (g, other) => stoppable(g, () => !isCurrent(other));
 
 export async function contest([ga, gb]) {
   const gA = withFriend(ga, gb), gB = withFriend(gb, ga), A = ga.me, B = gb.me;
-  const calm = !may(ga, 'medium');
-  const to = Math.sign(B.x - A.x) || 1, side = await meet(gA, gB, half(A, to) + half(B, -to) + 4.5, calm);
+  const to = Math.sign(B.x - A.x) || 1, side = await meet(gA, gB, half(A, to) + half(B, -to) + 4.5);
   if (!side) return;
   let ring = null;
   try {
     const toB = { to: side }, toA = { to: -side };
     for (const [o, to] of [[A, side], [B, -side]]) { setShape(o, 'normal', 'front'); o.pose.eyes = to > 0 ? 'right' : 'left'; }
     await wait(260, gA);
-    if (calm) {
-      for (const ms of [600, 500]) {
-        await bob(gA, ms, toB);
-        await wait(210, gA);
-        await bob(gB, ms, toA);
-        await wait(340, gB);
-      }
-      await wait(480, gA);
-      return;
-    }
     // Hello. Hello! And again, one more each time, and quicker.
     await bobs(gA, [230, 210], toB);
     pulse(B, 'stretch'); fx.star(B.x, (B.bbox?.t ?? B.y - 17 * B.s) - 3 * B.s, 320);
@@ -269,8 +257,6 @@ function leaning(L, W) {
 
 export default {
   label: 'Says hello',
-  size: 'small',
-  smallReach: { local: true, up: 19, left: 11, right: 11 },
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - metAt > AGAIN * gatherings().wait;
     if (!me.anchor) return;

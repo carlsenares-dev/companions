@@ -174,7 +174,6 @@ export async function timber(spot, g, from, plan = treeSpot(g.me, spot, from)) {
 
 export default {
   label: 'Falling tower',
-  size: 'big',
   up: true,
   often: 1.5,
   // Where there's no room for the tower it goes another way (timber).

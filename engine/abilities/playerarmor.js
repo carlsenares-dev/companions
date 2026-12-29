@@ -8,7 +8,7 @@
 // the helmet's place, the nightcap too.
 
 import { clockNow } from '../clock.js';
-import { effect, rand, may, animate, wait } from '../core.js';
+import { effect, rand } from '../core.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
 import { toLab } from '../color.js';
@@ -19,7 +19,7 @@ import { baseOf } from '../travel.js';
 import * as fx from '../particles.js';
 import { LIVES } from './playerarmorlives.js';
 import { SETS } from './playerarmorsets.js';
-import { putOn, shakeOff, worn, dust, tidy } from './playerdressing.js';
+import { putOn, shakeOff, worn, dust } from './playerdressing.js';
 import { drawWorn, swinging, comesOff, pieceOf, placeOf, colorOf } from './playerworn.js';
 
 const WEARS = [45000, 90000], AGAIN = 5 * 60000;     // how long it keeps it on, and how long until it feels like it again (ms)
@@ -126,51 +126,14 @@ export async function dress(g, set = ownSet(g.me.design)) {
 }
 export const undress = (g, set = wornBy(g.me)) => shakeOff(g, set, LIVES[set.id]);
 
-// Tries the pieces on where they belong, then packs them in reverse order.
-async function tryOn(g, set, on) {
-  const me = g.me, p = me.pose, pieces = set.pieces;
-  const suit = on ? me.over : { key: set.id, on: new Map() };
-  if (!on) me.over = suit;
-  const fit = async (piece, off) => {
-    p.eyes = piece.head ? 'up' : 'down';
-    await animate(460, g, t => {
-      p.armL = p.armR = (piece.head ? 2.6 : 0.8) * Math.sin(Math.PI * t);
-      if (t >= 0.5) {
-        if (off) suit.on.delete(piece.id);
-        else suit.on.set(piece.id, true);
-      }
-    });
-  };
-  try {
-    if (!on) for (const piece of pieces) await fit(piece, false);
-    for (const eyes of ['left', 'right', 'closed']) { p.eyes = eyes; await wait(420, g); }
-    if (suit) {
-      suit.on ??= new Map(pieces.map(piece => [piece.id, true]));
-      for (const piece of [...pieces].reverse()) await fit(piece, true);
-    }
-  } finally {
-    if (me.over === suit) me.over = null;
-    tidy(me);
-  }
-}
-
 const rested = new WeakMap();                    // until when it doesn't feel like it
 export default {
   label: 'Puts on armor',
-  size: 'small',
-  smallReach: { local: true, up: 28, left: 14, right: 14 },
   // Its own armor has been on long enough: that comes off before it does anything else of its own (acts.js).
   due: me => !!me.over?.until && !!wornBy(me) && clockNow() > me.over.until && !duelOn()?.f.has(me),
   async idle(g) {
     const me = g.me, asked = !me.idle, on = wornBy(me), now = clockNow();
     if (duelOn()?.f.has(me)) return;
-    if (!may(g, 'big')) {
-      const set = on || ownSet(me.design);
-      if (!on && !asked && (me.outfit.body !== 'none' || now <= (rested.get(me) || 0))) return;
-      standHere(me);
-      if (on || roomFor(me, set)) await tryOn(g, set, on);
-      return;
-    }
     if (me.over && on) {                         // its own: off with it when it's time, or when asked
       standHere(me);
       if (asked || now > (me.over.until || 0)) { await undress(g); rested.set(me, clockNow() + AGAIN * activityOf(me).rest); }

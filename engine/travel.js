@@ -2,11 +2,11 @@
 // Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or, going
 // down, a parachute (generalways.js), or a row of sky windows (skywindows.js).
 
-import { open, close, admit, doing } from './records.js';
+import { open, close, admit } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
-import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, windowList, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -28,11 +28,17 @@ export { parachuteTo, wormholeEnds } from './generalways.js';
 // and nobody goes where it doesn't fit (`room`). A trip there that an ability chose itself is pinned
 // to the seat, or doesn't happen when the seat is someone else's or too low: it stays where it is.
 export function allowed(me, spot, current) {
-  const l = spot.ledge, g = spot.rest !== 'lean' && l !== FLOOR && l.geom?.();
+  const l = spot.ledge, g = spot.rest !== 'lean' && l.geom?.();
   if (!g) return spot;
-  if (!fits(me, l)) return null;
-  const x = seatX(me, g, spotScale(me, { ledge: l }));
-  if (x == null) return spot;
+  if (l !== FLOOR && !fits(me, l)) return null;
+  const s = spotScale(me, spot), x = seatX(me, g, s);
+  if (x == null) {
+    // An ability can give a point of its own. Adjust the destination before
+    // setting out, so the walk and the anchor at its end agree.
+    if (!['stand', 'sit', 'lounge'].includes(spot.rest) || !spotPoint(me, spot)) return spot;
+    const dx = standsAt(me, s, g, g.x1 + spot.dx);
+    return Math.abs(dx - spot.dx) < 0.01 ? spot : { ...spot, dx };
+  }
   const taken = a => a && baseOf(current ? current(a) : a) === l;
   const mine = o => taken(o.anchor) || taken(o.dest);
   if (cast.some(o => o !== me && takesPlace(o) && mine(o))) return null;
@@ -45,9 +51,9 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
 // Return the original promise directly everywhere else.
 export function travelTo(spot, g, how, ownHop = false, purpose) {
-  return trips?.quiet(g.me, purpose) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
+  return trips?.quiet(g.me) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop);
 }
-async function journey(spot, g, how, ownHop, checked, purpose) {
+async function journey(spot, g, how, ownHop, checked) {
   still(g);
   const me = g.me;
   if (spot) spot = checked ? trips.place(me, spot) : allowed(me, spot);
@@ -86,7 +92,6 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
   trip.what.id = way.route ? 'route' : way;
   const record = open([g], trip);
-  trips?.note(record, way, spot, from, checked, purpose);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
@@ -105,17 +110,15 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
     }
     else {
       if (record) record.id = 'hop';
-      trips?.note(record, 'hop', spot, from, checked, purpose);
       ok = await hopToSpot(spot, g, ownHop) !== false || !checked;
     }
-    if (!record?.trip) close(record, g);
-    if (!ok) { if (!checked) await fallDown(g); return; }
-    // A spot below its surface (inside the search bar) takes a last small hop down.
-    const pt = spotPoint(me, spot);
-    if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
-    if (checked) return trips.land(g, spot);
-    arrive(me, spot);
   } finally { close(record, g); }
+  if (!ok) { if (!checked) await fallDown(g); return; }
+  // A spot below its surface (inside the search bar) takes a last small hop down.
+  const pt = spotPoint(me, spot);
+  if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
+  if (checked) return trips.land(g, spot);
+  arrive(me, spot);
 }
 
 // The spot of one that flies off it for something up in the air and comes back later, as its `dest` meanwhile: it lands
@@ -255,7 +258,12 @@ async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
     me.rot = 0; me.jump = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
   }
   p.legs = 'stand'; p.stride = 0; me.bob = 0; p.eyes = 'center';
-  if (profile && !stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }
+  if (profile && !stayTurned) {
+    setShape(me, 'normal', 'front');
+    await wait(160, g);
+    // A long profile may still be turning, especially at a low frame rate.
+    if (Math.min(me.x, env.W - me.x) <= me.shapes.side.bw * me.s) while (me.view === 'side' && me.target.view === 'front') await tick(g);
+  }
   return true;
 }
 
@@ -363,7 +371,7 @@ async function followRoute(route, spot, g, ownHop) {
 // it that keeps its margin from the ends (the middle of a floor too short for that); a seat's one place.
 export function spotUnder(me, { ledge, g }, rest = 'stand', x = me.x) {
   const s = spotScale(me, { ledge }), half = Math.min(marginOn(me, g, s), (g.x2 - g.x1) / 2);
-  return { ledge, dx: (seatX(me, g, s) ?? clamp(x, ...onScreen(me, s, g.x1 + half, g.x2 - half))) - g.x1, rest };
+  return { ledge, dx: (seatX(me, g, s) ?? clamp(x, ...restOnScreen(me, s, g.x1 + half, g.x2 - half, half))) - g.x1, rest };
 }
 
 // How it comes to rest on what it falls onto (one that floats hovers there).
@@ -397,9 +405,7 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  // A window can vanish during entry. Any remaining descent stays quiet too.
-  const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
-  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  const way = thrown ? 'thrown' : inLeap ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it

@@ -6,7 +6,6 @@ import { clockNow } from './clock.js';
 import { keepsStill } from './activity.js';
 import { env, pick } from './core.js';
 import { modeOf, order, screenMode } from './modes.js';
-import { isPlayName, playsFor } from './plays-here.js';
 
 export const loadModeRules = null;
 
@@ -71,10 +70,9 @@ export const naps = {
   },
   after(me, ordinary) {
     const row = MODES[modeOf(me)];
-    if (row && me.napLater && clockNow() < me.napLater) return Infinity;
     return !row ? ordinary : row.tired == null ? Infinity : Math.max(ordinary, row.tired * 60000);
   },
-  asleep(me) { if (me.napState && !me.lost) me.napState.slept = true; },
+  asleep(me) { if (me.napState) me.napState.slept = true; },
   cut(me) { if (!carrying.delete(me)) finish(me); },
   end(g, nap) { if (nap && g.n === g.me.gen && g.me.napState === nap) finish(g.me); },
   awake(me, nap) { return me.wakeRequest || nap.wakeAt != null && clockNow() >= nap.wakeAt; },
@@ -112,8 +110,8 @@ export function rhythm(me) {
 
 // Only exceptions to the big default. An ability supplies its own size.
 const sizes = {
-  jetpack: 'medium', jetpackOld: 'medium', parachute: 'medium', wormhole: 'medium', hook: 'big', skywindows: 'big',
-  shuffle: 'small', near: 'small', wander: 'small', chair: 'small', think: 'small', watch: 'small', lateReply: 'small', shower: 'small',
+  jetpack: 'medium', parachute: 'medium', wormhole: 'medium', hook: 'big', skywindows: 'big',
+  shuffle: 'small', near: 'small', wander: 'small', chair: 'small', watch: 'small', lateReply: 'small', shower: 'small',
   shareBed: 'medium', giveBed: 'medium', dream: 'medium', wake: 'medium', startle: 'medium', cheer: 'medium', 'basketball.throw': 'medium',
 };
 const snow = {
@@ -123,52 +121,24 @@ const snow = {
 const switches = { bug: 'pests', glitch: 'pests', help: 'fight.duel', hunt: 'fight.evil', shareBed: 'bed', giveBed: 'bed' };
 const switchOf = ({ id, snow: play }) => play || snow[id] ? 'weather' : switches[id] ?? id;
 export const events = new Set(['party.host', 'party.join', 'fight.duel', 'fight.evil', 'help', 'watch', 'hunt', 'flee']);
-
-function pictureSize(me, id) {
-  const player = playsFor(me.design), play = player.playOf(me, id);
-  if (play?.as !== 'idle' && play?.as !== 'travel') return;
-  const rounds = play.as === 'idle' ? play.times : 1;
-  if (player.roundMs(play) * rounds > 20000) return 'medium';
-  const edges = player.edgesIn(me, play);
-  const { bw, bh, leg } = me.shapes[play.view === 'side' ? 'side' : 'normal'];
-  const height = bh + leg, left = Math.floor(bw / 2), right = bw - left;
-  // Allow one body's width or height beyond the body on each side.
-  return edges && edges.left <= left + bw && edges.right <= right + bw &&
-    edges.up <= 2 * height && edges.down <= height ? 'small' : 'medium';
-}
-
 export function sizeOf(me, what, count = 1) {
   const { id, size } = what;
   if (count > 2 && !['watch', 'help'].includes(id)) return 'big';
   if (size) return size;
-  if (id === 'pointer') {
-    const own = ability(me?.design?.moves?.pointer)?.pointer;
-    return own ? own.size ?? 'big' : 'medium';
-  }
+  if (id === 'pointer') return ability(me?.design?.moves?.pointer)?.pointer?.size ?? 'big';
   if (id === 'company' && what.snow) return 'medium';
-  const drawn = !what.snow && me?.design?.plays?.length && id && isPlayName(id) ? pictureSize(me, id) : undefined;
-  const value = snow[id] ?? sizes[id] ?? (what.snow ? ability(id)?.snowSize : drawn ?? ability(id)?.size);
+  const value = snow[id] ?? sizes[id] ?? (what.snow ? ability(id)?.snowSize : ability(id)?.size);
   if (!Array.isArray(value)) return value ?? 'big';
   return count > 1 ? value[1] : value[0] ?? value[1];
 }
 
-export function pointerAllowed(mode, size) {
-  const row = MODES[mode];
-  if (mode === 'ambient' && screenMode.events?.pointerCalm === 'on') return !louder(size, 'medium');
-  return row.pointer && !louder(size, row.largest);
-}
-
-export function pointerRecord(record) {
-  for (let r = record; r; r = r.outer) if (r.id === 'pointer' && !r.asked) return r;
-}
-
-// Roll at the draw or when a small move asks to grow. Meetings use the friends' clock.
+// Only the two life draws roll. A meeting uses the friends' clock,
+// including a script whose only way is with a friend.
 export function losesRoll(decision, paired = false) {
   if (decision.size !== 'medium' || decision.asked || paired || decision.members.length !== 1) return false;
   const [me] = decision.members;
-  const share = MODES[modeOf(me)]?.medium ?? 1;
-  if (share >= 1 || ability(decision.what.id)?.size?.[0] === null) return false;
-  return Math.random() >= share;
+  if (modeOf(me) !== 'relaxed' || ability(decision.what.id)?.size?.[0] === null) return false;
+  return Math.random() >= MODES.relaxed.medium;
 }
 
 export function quietOne(me, ways, admit) {
@@ -196,13 +166,9 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   if (forEveryone(key) === false) return 'all';
   const row = MODES[mode];
   const size = sizeWith(me, what, others, outer);
-  if (!size || (id === 'pointer' ? !pointerAllowed(mode, size) : louder(size, row.largest)) ||
+  if (!size || louder(size, row.largest) || id === 'pointer' && !row.pointer ||
       ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil) return 'mode';
-  if (id === 'pointer' && screenMode.cast.some(o => o !== me &&
-      (mode === 'ambient' || modeOf(o) === 'ambient' || screenMode.mode === 'ambient') &&
-      pointerRecord(doing(o)))) return 'turn';
   const owner = outer?.turn?.owner;
-  if (size === 'big' && screenMode.events?.waiting && !owner?.event && !events.has(id)) return 'turn';
   if (!takesTurn(what) && !owner) return null;
   if (mode === 'ambient' && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < 600000) return 'mode';
   if (row.turn && !louder(row.turn, size)) {

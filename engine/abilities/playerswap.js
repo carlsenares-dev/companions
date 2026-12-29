@@ -6,7 +6,7 @@
 // Later that block turns up in what it builds, for as long as both are on screen (playergift.js).
 
 import { clockNow } from '../clock.js';
-import { may, animate, wait, isCurrent, clamp, lerp, pick, easeInOut, easeOut } from '../core.js';
+import { animate, wait, isCurrent, clamp, lerp, pick, easeInOut, easeOut } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -60,8 +60,7 @@ function holdOut(b, k) { b.me.pose[arm(b.to)] = HOLD + (OUT - HOLD) * k; b.me.ro
 
 export async function swap([ga, gb]) {
   const gA = withFriend(ga, gb), gB = withFriend(gb, ga), A = ga.me, B = gb.me;
-  const calm = !may(ga, 'medium');
-  const side = await meet(gA, gB, APART, calm);
+  const side = await meet(gA, gB, APART);
   if (!side) return;
   const blocks = [], both = f => Promise.all([f(gA, blocks[0], blocks[1]), f(gB, blocks[1], blocks[0])]);
   const middle = () => ({ x: (A.x + B.x) / 2, y: Math.min(A.y, B.y) - 9 * A.s });
@@ -74,68 +73,48 @@ export async function swap([ga, gb]) {
     blocks.push(carried(A, A, side), carried(B, B, -side));
     await Promise.all([bring(gA, blocks[0], 0), bring(gB, blocks[1], 140)]);
     await wait(280, gA);
-    if (calm) {
-      // One hand above the other. The cushions pass between them.
-      await both((g, b) => animate(460, g, t => {
-        holdOut(b, 0.6 * easeInOut(t));
-        b.me.pose[arm(b.to)] += (g === gA ? 0.75 : -0.65) * t;
-      }));
-      await wait(240, gA);
-      await both((g, b, other) => {
-        const from = where(b);
-        Object.assign(b, from, { held: 'free' });
-        return animate(740, g, t => {
-          const k = easeInOut(t), chest = where({ ...other, held: 'chest' });
-          b.x = lerp(from.x, chest.x, k);
-          b.y = lerp(from.y, chest.y, Math.max(0, 2 * k - 1));
-          b.me.rot = b.to * 0.09 * (1 - k);
-          b.me.pose[arm(b.to)] = lerp(g === gA ? 2 : 0.65, 0.35, k);
-        });
-      });
-    } else {
-      // Here! Bump. Here! Bump.
-      for (const [ms, pause] of [[230, 420], [180, 330]]) {
-        await both((g, b) => animate(ms, g, t => holdOut(b, t * t)));
-        const m = middle(); fx.star(m.x, m.y, 260);
-        await both((g, b) => animate(210, g, t => { holdOut(b, 1 - 1.25 * Math.sin(Math.min(1, t * 1.2) * Math.PI / 2)); b.flat = 2 * Math.sin(Math.min(1, t * 2) * Math.PI); }));
-        await both((g, b) => animate(90, g, t => { holdOut(b, -0.25 * (1 - t)); b.flat = 0; }));
-        await wait(pause, gA);
-      }
-      // After you. No, after you. They wait ...
-      for (const [g, b] of [[gA, blocks[0]], [gB, blocks[1]]]) {
-        await bob(g, 260, { deep: 0.5, to: b.to });
-        await animate(110, g, t => { b.me.pose[arm(b.to)] = HOLD * t; });
-      }
-      await wait(420, gA);
-      for (const o of [A, B]) o.pose.eyes = 'center';
-      await wait(330, gA);
-      A.pose.eyes = side > 0 ? 'right' : 'left'; B.pose.eyes = side > 0 ? 'left' : 'right';
-      // ... and both at once, with a run-up.
-      await both((g, b) => animate(240, g, t => holdOut(b, -0.7 * easeOut(t))));
-      await both((g, b) => animate(120, g, t => holdOut(b, lerp(-0.7, 1.15, t))));
-      const m = middle();
-      for (let k = 0; k < 3; k++) fx.star(m.x + (k - 1) * 5 * A.s, m.y - (k % 2 ? 4 : 0) * A.s, 340);
-      // Up they go, over each other, and arms everywhere.
-      await both((g, b, other) => {
-        const me = b.me, from = where(b), late = g === gA ? 0 : 1, high = 27 + late * 5;
-        b.held = 'free';
-        const land = () => { const q = where({ me: other.me, to: other.to, held: 'chest' }); return { x: q.x + other.to * 3 * me.s, y: q.y - 2 * me.s }; };
-        return animate(1150, g, t => {
-          const q = land(), p = me.pose;
-          b.x = lerp(from.x, q.x, easeInOut(t)); b.y = lerp(from.y, q.y, t) - 4 * high * me.s * t * (1 - t); b.rot = b.to * t * Math.PI * 4;
-          me.rot = b.to * (-0.16 * Math.sin(Math.min(1, t * 1.5) * Math.PI) + 0.04 * Math.sin(t * 40));
-          me.jump = 10 * me.s * Math.max(0, Math.min(1, t * 3.4) * (1 - Math.min(1, t * 3.4)));
-          p.armL = 1.9 + 0.95 * Math.sin(t * 33 + late); p.armR = 1.9 + 0.95 * Math.cos(t * 33 + late);
-          p.legs = t < 0.75 ? (Math.floor(t * 13) % 2 ? 'walkA' : 'walkB') : 'stand';
-          p.eyes = t > 0.25 && t < 0.7 ? (b.to > 0 ? 'left' : 'right') : 'center';
-        });
-      });
+    // Here! Bump. Here! Bump.
+    for (const [ms, pause] of [[230, 420], [180, 330]]) {
+      await both((g, b) => animate(ms, g, t => holdOut(b, t * t)));
+      const m = middle(); fx.star(m.x, m.y, 260);
+      await both((g, b) => animate(210, g, t => { holdOut(b, 1 - 1.25 * Math.sin(Math.min(1, t * 1.2) * Math.PI / 2)); b.flat = 2 * Math.sin(Math.min(1, t * 2) * Math.PI); }));
+      await both((g, b) => animate(90, g, t => { holdOut(b, -0.25 * (1 - t)); b.flat = 0; }));
+      await wait(pause, gA);
     }
+    // After you. No, after you. They wait ...
+    for (const [g, b] of [[gA, blocks[0]], [gB, blocks[1]]]) {
+      await bob(g, 260, { deep: 0.5, to: b.to });
+      await animate(110, g, t => { b.me.pose[arm(b.to)] = HOLD * t; });
+    }
+    await wait(420, gA);
+    for (const o of [A, B]) o.pose.eyes = 'center';
+    await wait(330, gA);
+    A.pose.eyes = side > 0 ? 'right' : 'left'; B.pose.eyes = side > 0 ? 'left' : 'right';
+    // ... and both at once, with a run-up.
+    await both((g, b) => animate(240, g, t => holdOut(b, -0.7 * easeOut(t))));
+    await both((g, b) => animate(120, g, t => holdOut(b, lerp(-0.7, 1.15, t))));
+    const m = middle();
+    for (let k = 0; k < 3; k++) fx.star(m.x + (k - 1) * 5 * A.s, m.y - (k % 2 ? 4 : 0) * A.s, 340);
+    // Up they go, over each other, and arms everywhere.
+    await both((g, b, other) => {
+      const me = b.me, from = where(b), late = g === gA ? 0 : 1, high = 27 + late * 5;
+      b.held = 'free';
+      const land = () => { const q = where({ me: other.me, to: other.to, held: 'chest' }); return { x: q.x + other.to * 3 * me.s, y: q.y - 2 * me.s }; };
+      return animate(1150, g, t => {
+        const q = land(), p = me.pose;
+        b.x = lerp(from.x, q.x, easeInOut(t)); b.y = lerp(from.y, q.y, t) - 4 * high * me.s * t * (1 - t); b.rot = b.to * t * Math.PI * 4;
+        me.rot = b.to * (-0.16 * Math.sin(Math.min(1, t * 1.5) * Math.PI) + 0.04 * Math.sin(t * 40));
+        me.jump = 10 * me.s * Math.max(0, Math.min(1, t * 3.4) * (1 - Math.min(1, t * 3.4)));
+        p.armL = 1.9 + 0.95 * Math.sin(t * 33 + late); p.armR = 1.9 + 0.95 * Math.cos(t * 33 + late);
+        p.legs = t < 0.75 ? (Math.floor(t * 13) % 2 ? 'walkA' : 'walkB') : 'stand';
+        p.eyes = t > 0.25 && t < 0.7 ? (b.to > 0 ? 'left' : 'right') : 'center';
+      });
+    });
     // Plop, plop. Each has the other's.
-    for (const b of blocks) { b.me = b.owner = b.me === A ? B : A; b.to = -b.to; b.held = 'chest'; b.rot = 0; Object.assign(b.me, { rot: 0, jump: 0 }); Object.assign(b.me.pose, { armL: 0.35, armR: 0.35, legs: 'stand', eyes: 'center' }); if (!calm) pulse(b.me, 'squash'); }
+    for (const b of blocks) { b.me = b.owner = b.me === A ? B : A; b.to = -b.to; b.held = 'chest'; b.rot = 0; Object.assign(b.me, { rot: 0, jump: 0 }); Object.assign(b.me.pose, { armL: 0.35, armR: 0.35, legs: 'stand', eyes: 'center' }); pulse(b.me, 'squash'); }
     exchange(A, B);
     blocks.reverse();                                        // (the one A has comes first again)
-    if (!calm) await both((g, b) => animate(170, g, t => { b.flat = 3 * Math.sin(t * Math.PI); }));
+    await both((g, b) => animate(170, g, t => { b.flat = 3 * Math.sin(t * Math.PI); }));
     await wait(430, gA);
     // Oh. Oh!
     A.pose.eyes = side > 0 ? 'right' : 'left'; B.pose.eyes = side > 0 ? 'left' : 'right';
@@ -193,8 +172,6 @@ function upright(g) {
 
 export default {
   label: 'Swaps blocks',
-  size: [null, 'small'],
-  smallReach: { local: true, up: 19, left: 11, right: 11 },
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

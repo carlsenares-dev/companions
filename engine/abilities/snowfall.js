@@ -7,8 +7,9 @@
 // snow settling on it as it sleeps (snowdrift.js), rolling up, sledding, melting.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, pick, clamp } from '../core.js';
+import { may, env, wait, animate, rand, pick, clamp } from '../core.js';
 import { setShape, pointOf } from '../companion.js';
+import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 
@@ -20,12 +21,12 @@ const FALL = 6;                  // how fast a flake drifts down, its pixels per
 export const snowBits = me => ['@L', '@W', '@w'].map(t => me.look.color(t, 0, 0, clockNow()));
 
 // A snowflake with its middle at (x, y): a dot, or a little cross with a bluish middle (big).
-export function flake(ctx, x, y, s, big, color) {
-  const u = Math.max(1, Math.round(s * (big ? 0.4 : 0.5))), X = Math.round(x - u / 2), Y = Math.round(y - u / 2);
+export function flake(ctx, x, y, s, big, color, { unit = Math.max(1, Math.round(s * (big ? 0.4 : 0.5))), center = CORE } = {}) {
+  const u = unit, X = Math.round(x - u / 2), Y = Math.round(y - u / 2);
   ctx.fillStyle = color;
   if (!big) { ctx.fillRect(X, Y, u, u); return; }
   ctx.fillRect(X - u, Y, 3 * u, u); ctx.fillRect(X, Y - u, u, 3 * u);
-  ctx.fillStyle = CORE;
+  ctx.fillStyle = center;
   ctx.fillRect(X, Y, u, u);
 }
 
@@ -77,10 +78,40 @@ function landingFlake(me, at, ms) {
   props.add(f);
 }
 
+// One flake drifts onto his carrot nose and melts while he squints at it.
+async function quiet(g) {
+  const me = g.me, p = me.pose, nose = me.design.body.nose;
+  standHere(me);
+  if (!me.anchor || !nose) return;
+  setShape(me, 'normal', 'front');
+  const f = { kind: 'flake', owner: me, alpha: 0, high: 12, drawFront() {
+    const s = me.s, tip = pointOf(me, nose);
+    const x = me.x + Math.round((tip.x - me.x) / s) * s;
+    const y = me.y + (Math.round((tip.y - me.y) / s) - 1 - f.high) * s;
+    flake(env.ctx, x + s / 2, y + s / 2, s, true, '#598AB5', { unit: s, center: '#386288' });
+  } };
+  props.add(f);
+  try {
+    p.eyes = 'up';
+    await animate(3200, g, t => {
+      f.high = Math.round(12 * (1 - t));
+      f.alpha = Math.min(1, t * 4);
+      if (t > 0.72) p.eyes = 'down';
+    });
+    p.eyes = 'closed';
+    await wait(1100, g);
+    await animate(1300, g, t => { f.alpha = 1 - t; });
+  } finally {
+    props.delete(f);
+    p.eyes = 'center';
+  }
+}
+
 export default {
   label: 'Enjoys snow',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, nose = me.design.body.nose;
     setShape(me, 'normal', 'front');
     const snow = flurries(me, { w: 42, h: 27, every: 95 });

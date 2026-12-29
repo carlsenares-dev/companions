@@ -5,13 +5,15 @@
 // again instead.
 
 import { may, env, clamp, lerp, animate, wait, easeInOut } from '../core.js';
-import { pulse } from '../companion.js';
+import { pulse, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, surfaceBelow, showsAt } from '../world.js';
 import { standHere } from '../acts.js';
+import { opaque } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { stringProp, unwind, throwLoop, windIn, spinBy, sleeper, upright, rewound, radiusOf } from './yoyostring.js';
+import { stringProp, unwind, throwLoop, windIn, spinBy, sleeper, upright, rewound, radiusOf, hubOf } from './yoyostring.js';
 
 const DEEP = 34;                 // how far down it goes, at most, and
 const ROOM = 21;                 // how much room it wants for that, its pixels
@@ -43,9 +45,53 @@ async function run(g, y, dir, speed) {
   });
 }
 
+const TOP = 7;                 // how far above it the loop of its string hangs, its pixels
+
+// It climbs up its string slowly, comes down it again, and does it once more.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { armL, armR, eyes } = p, { jump, target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  let curl = 1, str = null;
+  const rim = { make(under) {
+    return Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+      const color = under.color(tag, c, r, now, ink);
+      if (tag !== '@S' && tag !== '@s') return color;
+      return color.slice(0, 7) + Math.round(opaque(color) * curl).toString(16).padStart(2, '0');
+    } });
+  } };
+  try {
+    p.eyes = 'up';
+    layOver(me, rim);
+    await animate(1250, g, t => {
+      curl = 1 - easeInOut(t);
+      me.jump = jump + (1 - curl) * 0.8 * me.s;
+    });
+    p.armL = p.armR = 'none';
+    takeOff(me, rim);
+    str = stringProp(me, () => ({ x: hubOf(me).x, y: me.y - (me.shape.bh + me.shape.leg + TOP) * me.s }));
+    await animate(8400, g, t => {
+      str.alpha = easeInOut(Math.min(1, 9 * t, 9 * (1 - t)));
+      me.jump = jump + (0.8 + 4.7 * Math.sin(2 * Math.PI * t) ** 2) * me.s;
+    });
+    props.delete(str);
+    p.armL = armL; p.armR = armR;
+    layOver(me, rim);
+    await animate(1250, g, t => {
+      curl = easeInOut(t);
+      me.jump = jump + (1 - curl) * 0.8 * me.s;
+    });
+  } finally {
+    if (str) props.delete(str);
+    takeOff(me, rim);
+    Object.assign(p, { armL, armR, eyes });
+    Object.assign(me, { jump, target });
+  }
+}
+
 export default {
   label: 'Up and down',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
@@ -83,6 +129,7 @@ export default {
         fx.burst(me.x, me.y, s, DUST, 5, 5, 0, 280);
         await upright(g, -edge.dir);
       } else {
+        if (!may(g, 'medium')) return await quiet(g);
         const ground = () => (me.anchor && baseOf(me.anchor).geom()?.y) ?? me.y, dir = me.face || 1;
         p.eyes = 'up';
         await wait(300, g);

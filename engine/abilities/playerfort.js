@@ -122,7 +122,7 @@ function fortProp(me, big) {
     if (big) lightsOn(fort);
     if (big || fort.shut) feetOut(fort);
   };
-  props.add(fort, me);
+  props.add(fort);
   forts.set(me, fort);
   return fort;
 }

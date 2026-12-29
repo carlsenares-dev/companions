@@ -308,7 +308,6 @@ function seats(friends, i, x) {
 
 export default {
   label: 'Builds giant',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

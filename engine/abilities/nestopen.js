@@ -6,7 +6,7 @@
 //
 // Where there's no room for a row, all the lids go up and Pip jumps up in the middle, has a look, and drops back.
 
-import { may, wait, isCurrent } from '../core.js';
+import { may, easeInOut, wait, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
@@ -43,19 +43,44 @@ async function onTheSpot(g, set) {
   await score(g, [set.eyes(PIP, 0, 'down'), set.into(PIP, 2, 260, { high: 2, ms: 420 }), ...allDown(set, 640)]);
 }
 
+// Three lids lift just far enough for Pip to peer out, then settle back, smallest first.
+async function quiet(g) {
+  const me = g.me, set = dollsOf(me, true), [big, , , pip] = set.list;
+  const heights = [15, 9, 4];
+  const lids = up => heights.map((h, i) => [(up ? i : 2 - i) * 650, 1700, t => {
+    set.list[i].lid = Math.round(h * easeInOut(up ? t : 1 - t));
+  }]);
+  const peek = t => { pip.y = -3 - Math.round(2 * easeInOut(t)); };
+  try {
+    big.eyes = 'down';
+    Object.assign(pip, { home: false, behind: 2, y: -3 });
+    await score(g, [...lids(true), [2300, 1000, peek]]);
+    for (const eyes of ['left', 'right', 'center']) {
+      pip.eyes = eyes;
+      await wait(1150, g);
+    }
+    await score(g, [[0, 1000, t => peek(1 - t)], ...lids(false)]);
+    big.eyes = 'center';
+    await wait(400, g);
+  } finally { set.done(); }
+}
+
 export default {
   label: 'Opens up',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
+    const rowFits = roomBeside(me, ROW, { gap: 0, prefer: 1 });
+    const bigEnough = rowFits && may(g, 'big');
+    if (!bigEnough && !may(g, 'medium')) return quiet(g);
     const side = sideForRow(me), away = side > 0 ? 'right' : 'left', back = side > 0 ? 'left' : 'right';
     const set = dollsOf(me), [big, one, two, pip] = set.list;
     try {
       await knocked(g, set);
-      if (!side || !may(g, 'big')) { await onTheSpot(g, set); await wait(200, g); return; }
+      if (!side || !bigEnough) { await onTheSpot(g, set); await wait(200, g); return; }
       big.eyes = away;
       await score(g, set.allOut(side));
       await wait(260, g);

@@ -5,7 +5,7 @@
 //
 // tipOver(), lieThere() and rockUp() are for its other moves too (its dominoes: dominoes.js).
 
-import { wait, animate, chance, rand, easeOut, easeInOut } from '../core.js';
+import { may, wait, animate, chance, rand, easeOut, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
@@ -56,10 +56,33 @@ export async function rockUp(g, dir) {
   p.eyes = 'center';
 }
 
+// A widening sway, a long rest on one side looking at you, and slowly upright again.
+async function lieDown(g) {
+  const me = g.me, p = me.pose, dir = chance(0.5) ? 1 : -1;
+  standHere(me);
+  const { target, rot, rotAround, jump } = me, { eyes } = p;
+  setShape(me, 'normal');
+  try {
+    await wait(400, g);
+    for (const [to, ms] of [[0.1, 900], [-0.19, 1300], [0.29, 1500], [-0.36, 1600], [Math.PI / 2, 3000]]) {
+      const from = me.rot;
+      p.eyes = dir * to > 0 ? 'right' : 'left';
+      await animate(ms, g, t => lean(me, from + (dir * to - from) * easeInOut(t)));
+    }
+    p.eyes = 'center';
+    await wait(2600, g);
+    await animate(2600, g, t => lean(me, dir * Math.PI / 2 * (1 - easeInOut(t))));
+  } finally {
+    Object.assign(me, { target, rot, rotAround, jump });
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Falls over',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return lieDown(g);
     const me = g.me, p = me.pose;
     standHere(me);
     if (!me.anchor) return;

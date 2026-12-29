@@ -22,7 +22,7 @@ import { blit, sprite } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { canMeet, comeBeside } from './gatherflowers.js';
+import { comeBeside } from './gatherflowers.js';
 import { coat, spread } from './paintover.js';
 import { roomBeside } from './roombeside.js';
 import { pocket } from './goldtouch.js';
@@ -182,7 +182,7 @@ export default {
     const friends = due ? cast.filter(o => free(me, o) && !o.look.coat) : [];
     if (friends.length) {
       const friend = friends.sort((a, b) => Math.abs(a.x - me.x) + Math.abs(a.y - me.y) - Math.abs(b.x - me.x) - Math.abs(b.y - me.y))[0];
-      if (canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 2) && hooks.playWith?.(me, [friend], ([gM, gF]) => goldenTouch(gM, gF))) { me.goldenAt = now; return; }   // together from here
+      if (hooks.playWith?.(me, [friend], ([gM, gF]) => goldenTouch(gM, gF))) { me.goldenAt = now; return; }   // together from here
     }
     await goldenRose(g);
   },

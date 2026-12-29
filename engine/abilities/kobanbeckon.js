@@ -15,7 +15,7 @@ const FLAT = sprite(['.hhhgg.', 'ogggggo', '.ooooo.'].join('\n'),
   { h: GOLD[4], g: GOLD[3], o: GOLD[1] }, -3, 0);
 const napAt = new WeakMap();
 
-export function coin(me) {
+export function coin(me, whole = false) {
   const o = { kind: 'kobanCoin', owner: me, x: me.x, y: me.y, size: 1, turn: 0, alpha: 0, drawFront(now) {
     const s = Math.max(1, Math.round(o.size * me.s)), { x, y } = o.at?.() ?? o;
     const art = o.flat ? FLAT : Math.abs(Math.cos(o.turn)) < 0.48 ? RIM : COIN;
@@ -26,7 +26,7 @@ export function coin(me) {
       ctx.rotate(o.roll);
       blit(art, -s / 2, -s / 2, s, now, null);
       ctx.restore();
-    } else blit(art, x - s / 2, y - (o.flat ? 1 : 0.5) * s, s, now, null);
+    } else blit(art, whole ? x : x - s / 2, y - (o.flat ? 1 : 0.5) * s, s, now, null);
   } };
   props.add(o);
   return o;

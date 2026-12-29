@@ -2,7 +2,7 @@
 // and she's yellow with it, back over the jar, and a good shake: down it runs as honey. Three times,
 // and the jar is full. Not bad! She has a taste, only to make sure.
 
-import { env, wait, animate, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
+import { may, env, wait, animate, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere, lookAround } from '../acts.js';
 import { props } from '../stage.js';
@@ -11,14 +11,47 @@ import { roomBeside } from './roombeside.js';
 import { turnTo } from './jump.js';
 import { trailProp, loop } from './buzztrail.js';
 import { jarProp, drips, HONEY, JAR_W, JAR_H } from './honeyjar.js';
+import { roomierSide, nowhereToPut } from './endsof.js';
 
 const OVER = 9;                      // how high she hovers to fill it, her pixels
 const POLLEN = ['#FF9A1F', '#FFC83D', '#FFE98A'];
 
+// She watches the honey rise, leans over the rim for one taste and straightens up.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  if (nowhereToPut(me)) return lookAround(g);
+  const { pace, eyes } = p, { steady, rot, target } = me, side = roomierSide(me);
+  const jar = jarProp(me, () => ({ x: me.x + side * 5 * me.s, y: me.y }), { level: 0, shaded: true });
+  jar.alpha = 0;
+  const taste = k => { me.rot = side * 0.36 * k; me.target.leg = me.shapes.normal.leg - Math.round(k); };
+  try {
+    me.steady = true;
+    setShape(me, 'normal', 'front');
+    p.pace = 0;
+    p.eyes = side > 0 ? 'right' : 'left';
+    await animate(900, g, t => { jar.alpha = t; });
+    p.eyes = 'down';
+    await animate(4800, g, t => { jar.level = t; });
+    p.eyes = 'closed';
+    await animate(1100, g, t => taste(easeInOut(t)));
+    await wait(800, g);
+    await animate(1100, g, t => taste(1 - easeInOut(t)));
+    p.eyes = 'center';
+    await animate(900, g, t => { jar.alpha = 1 - t; });
+  } finally {
+    props.delete(jar);
+    Object.assign(p, { pace, eyes });
+    Object.assign(me, { steady, rot, target });
+  }
+}
+
 export default {
   label: 'Makes honey',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const room = me.anchor && roomBeside(me, JAR_W, { gap: 1 });

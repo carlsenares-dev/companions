@@ -3,7 +3,7 @@
 // sticks out so far that it tips over the end, falls and breaks into its nines, which roll away. It looks
 // after them. 99 %.
 
-import { wait, animate, rand, isCurrent } from '../core.js';
+import { wait, animate, rand, isCurrent, may } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -16,10 +16,42 @@ const MOST = 9;                  // so many nines after the point at most
 const DARK = '#23304A';
 const digit = ch => glyph(ch).flatMap((row, r) => [...row].flatMap((c, x) => (c === '#' ? [[x - 1, r - 5, DARK]] : [])));
 
+// Almost watches the nines build up on a little sign and settle back to 99%.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, variant } = p;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const tag = tagProp(me, '99.9%', { compact: true });
+  tag.alpha = 0;
+  const show = async text => {
+    tag.next = text;
+    await animate(800, g, t => { tag.blend = t; });
+    Object.assign(tag, { text, next: null, blend: 0 });
+  };
+  try {
+    p.eyes = 'up';
+    await animate(850, g, t => { tag.alpha = t; });
+    await wait(2100, g);
+    await show('99.99%');
+    p.variant = 'grin';
+    await wait(2200, g);
+    await show('99%');
+    p.variant = variant;
+    await wait(2700, g);
+    await animate(850, g, t => { tag.alpha = 1 - t; });
+  } finally {
+    props.delete(tag);
+    Object.assign(p, { eyes, variant });
+  }
+}
+
 export default {
   label: 'More nines',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);
     if (!me.anchor) return;

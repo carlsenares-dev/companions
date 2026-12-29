@@ -18,7 +18,7 @@
 // two(), all() and alone() are all of it with the run tokens, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, paced, stoppable, isCurrent, still, theirs, Cancelled, chance, lerp, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, paced, stoppable, isCurrent, still, theirs, Cancelled, chance, lerp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits, spotPoint, spotScale, bodyAt, heightOf, marginOn, resetPose } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, ceiling, newName, visibleOn } from '../world.js';
@@ -28,7 +28,7 @@ import { gatherings, activityOf } from '../activity.js';
 import { duelOn } from '../duel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { free, sameSurface } from './company.js';
+import { free } from './company.js';
 import { mouthOf } from './anybody.js';
 import { itemPx, reachOf, shove, holdAt, along, fist, gripAngle } from './weapons.js';
 import { WIDE, UP, TOP, MID, BITES, CHERRY, flavorsOf, cakeArt, sliceArt, tipOf, show, crumbs } from './playercakeparts.js';
@@ -98,14 +98,13 @@ function roomOn(me, base, way, o = null) {
 // Room for the two of them with the cake between them, on the friend's surface or else its own, the friend moving as
 // little as can be: { base, d (from it to its friend: 1 right, -1 left), and from the surface's left end cake, baker,
 // start (from where it carries the cake) and guest }, or null.
-export function tableForTwo(me, o, calm = false) {
-  if (calm && !sameSurface(me, o)) return null;
+export function tableForTwo(me, o) {
   const own = baseOf(me.anchor);
   for (const base of new Set([baseOf(o.anchor), own])) {
     const q = roomOn(me, base, 'two', o);
     if (!q) continue;
     const s = sizeOn(me, base), its = sizeOn(o, base), half = halfOn(o, base), body = bodyAt(o, 0, q.y, its), top = Math.min(q.y - HIGH.two * s, bodyAt(me, 0, q.y, s).t);
-    const far = (WIDE + (calm ? 3 : GAP)) * s + half, clear = freeBeside(me, { but: [o] }), clears = freeBeside(o, { but: [me] }), near = Math.sign(o.x - me.x) || 1, tables = [];
+    const far = (WIDE + GAP) * s + half, clear = freeBeside(me, { but: [o] }), clears = freeBeside(o, { but: [me] }), near = Math.sign(o.x - me.x) || 1, tables = [];
     for (const d of [near, -near]) {
       const box = d > 0 ? { l: -(NEXT + HALF) * s, r: far + half } : { l: -far - half, r: (NEXT + HALF) * s };
       const lo = Math.max(0, q.x1) + 2 * s - box.l, hi = Math.min(env.W, base === FLOOR ? Math.min(q.x2, castleLeft()) : q.x2) - 2 * s - box.r;
@@ -115,8 +114,7 @@ export function tableForTwo(me, o, calm = false) {
       const x = closestIn(clear(lo, hi, q.y, s, { ...box, t: top, b: q.y }).flatMap(([a, b]) => beside.map(([m, n]) => [Math.max(a, m), Math.min(b, n)]).filter(([i, k]) => i <= k)), wish);
       if (x === null || ![x - d * NEXT * s, x, x + d * far].every(at => visibleOn(base, at, q.y, s))) continue;
       // It comes with the cake from a few steps further off, if nothing is in its way there.
-      if (calm && (Math.abs(x + d * far - o.x) > s || Math.abs(x - d * NEXT * s - me.x) > Math.min(WALK * s, 120 * env.unit))) continue;
-      const run = calm ? 0 : [RUN, RUN / 2, 0].find(n => { const from = x - d * (NEXT + n) * s; return !n || (from > Math.max(0, q.x1) + 9 * s && from < Math.min(env.W, q.x2) - 9 * s && clear(from, from, q.y, s, { l: -HALF * s, r: HALF * s, t: q.y - 16 * s, b: q.y }).length); });
+      const run = [RUN, RUN / 2, 0].find(n => { const from = x - d * (NEXT + n) * s; return !n || (from > Math.max(0, q.x1) + 9 * s && from < Math.min(env.W, q.x2) - 9 * s && clear(from, from, q.y, s, { l: -HALF * s, r: HALF * s, t: q.y - 16 * s, b: q.y }).length); });
       tables.push({ moves: Math.abs(x - wish) + (d === near ? 0 : 6 * s), base, d, cake: x - q.x1, baker: x - d * NEXT * s - q.x1, start: x - d * (NEXT + run) * s - q.x1, guest: x + d * far - q.x1 });
     }
     if (tables.length) return tables.sort((a, b) => a.moves - b.moves)[0];
@@ -270,14 +268,14 @@ async function draws(g, d) {
   Object.assign(p, { holdArm: 'R', grip: swordOf(me), wrist: WRIST });
   await animate(190, g, t => { p.armR = lerp(0, HELD, easeOut(t)); });
 }
-async function cuts(g, c, d, quick = 1, gentle = false) {
+async function cuts(g, c, d, quick = 1) {
   const me = g.me, p = me.pose, s = me.s, from = p.armR;
   await animate(190 * quick, g, t => { p.armR = lerp(from, RAISED, easeOut(t)); me.rot = -d * 0.08 * t; });
   await wait(110 * quick, g);
-  await animate(gentle ? 300 : 75, g, t => { p.armR = lerp(RAISED, LOW, t * t); me.rot = d * lerp(-0.08, 0.09, t); });
+  await animate(75, g, t => { p.armR = lerp(RAISED, LOW, t * t); me.rot = d * lerp(-0.08, 0.09, t); });
   const { x: mid, y } = c.at(), x = mid - d * (c.gone === c.of - 1 ? 5 : 2) * s;
   c.hit = clockNow();
-  if (!gentle) for (let k = 0; k < 7; k++) fx.emit({ kind: 'square', x, y: y - (UP + k * 1.5) * s, life: 170, size: 0.8, color: FLASH[k % 2], shrink: true, fade: 1 });
+  for (let k = 0; k < 7; k++) fx.emit({ kind: 'square', x, y: y - (UP + k * 1.5) * s, life: 170, size: 0.8, color: FLASH[k % 2], shrink: true, fade: 1 });
   crumbs(c.f, x - d * s, y - TOP * s, s, 5);
 }
 // The slice it has cut comes up onto the blade, and it holds that out: over the cake, for whoever is there.
@@ -351,7 +349,7 @@ function serves(me, c) {
   const far = (me.x - c.at().x) * c.side / c.s;
   return me.moving || c.up > 0 || (far > NEXT - 3 && far < NEXT + BACK + 3);
 }
-export async function two([ga, gb], table, calm = false) {
+export async function two([ga, gb], table) {
   const { base, d } = table, from = at(base, table.start), seat = at(base, table.guest), late = clockNow() + TRIP;
   let c = null;
   // (It's over for both when one of them leaves or takes too long to get there, and after that when one is put somewhere
@@ -369,24 +367,6 @@ export async function two([ga, gb], table, calm = false) {
     faces(o, -d);
     c = cakeFor(me, base, d);
     await brings(g, c, table);
-    if (calm) {
-      me.rot = 0; p.armR = 'side';
-      await wait(420, g);
-      await draws(g, d);
-      await cuts(g, c, d, 1.5, true);
-      c.gone = 2;
-      sheathes(me);
-      const ours = sliceOf(c, d, { dx: -d * 4 }), yours = sliceOf(c, -d, { dx: d * 4 });
-      await Promise.all([flies(g, ours, atMouth(me, ours, d), 480, 3), flies(gF, yours, atMouth(o, yours, -d), 480, 3)]);
-      p.eyes = f.eyes = 'closed';
-      await Promise.all([eats(g, ours, 380), eats(gF, yours, 380)]);
-      fx.heart((me.x + o.x) / 2, me.y - 17 * s, s);
-      await wait(640, g);
-      p.eyes = f.eyes = 'center';
-      await packs(g, c, d);
-      await wait(320, g);
-      return;
-    }
     // For you! The friend has never seen such a cake.
     hop(gF, 2.5).catch(() => {});
     f.eyes = 'wide';
@@ -673,7 +653,7 @@ export async function alone(ga, table) {
     await wait(420, g);
     p.armL = p.armR = 'side';
     await draws(g, d);
-    await cuts(g, c, d, 1, !may(ga, 'medium'));
+    await cuts(g, c, d);
     c.gone = 1;
     await eatsOne(g, c, d);
     fx.heart(me.x, me.y - 18 * me.s, me.s);
@@ -694,15 +674,13 @@ const ateAt = new WeakMap();                      // when it last had one by its
 // Whether it's having a cake of its own: nobody is asked away from that.
 const bakes = o => [...props].some(q => q.kind === 'playercake' && q.owner === o);
 // The one place that chooses: for everybody, for one friend, or for itself (null).
-function whichWay(g, asked) {
-  const me = g.me;
+function whichWay(me, asked) {
   const far = o => Math.hypot(o.x - me.x, o.y - me.y), near = cast.filter(o => free(me, o) && !bakes(o)).sort((a, b) => far(a) - far(b));
   const many = near.length > 1 ? tableForAll(me, near) : null;
-  if (many?.guests.length > 1 && chance(asked ? OFTEN * 2 : OFTEN) && may(g, 'big', many.guests.map(({ o }) => o))) return { table: many, friends: many.guests.map(({ o }) => o), script: all };
+  if (many?.guests.length > 1 && chance(asked ? OFTEN * 2 : OFTEN)) return { table: many, friends: many.guests.map(({ o }) => o), script: all };
   for (const o of near) if (asked || far(o) < ASKS * me.s) {
-    const calm = !may(g, 'medium', [o]);
-    const table = tableForTwo(me, o, calm);
-    if (table) return { table, friends: [o], script: calm ? (gs, t) => two(gs, t, true) : two };
+    const table = tableForTwo(me, o);
+    if (table) return { table, friends: [o], script: two };
   }
   return null;
 }
@@ -718,12 +696,10 @@ function together(me, { table, friends, script }, asked) {
 }
 export default {
   label: 'Shares cake',
-  smallReach: { local: true, up: HIGH.alone, left: 30, right: 30 },
-  size: 'small',
   async idle(g) {
     const me = g.me, asked = !me.idle, now = clockNow();
     if (g.together || !me.anchor || duelOn()?.f.has(me)) return;
-    const due = hooks.playWith && (asked || now - (sharedAt.get(hooks.playWith) ?? -Infinity) > AGAIN * gatherings().wait), way = due ? whichWay(g, asked) : null;
+    const due = hooks.playWith && (asked || now - (sharedAt.get(hooks.playWith) ?? -Infinity) > AGAIN * gatherings().wait), way = due ? whichWay(me, asked) : null;
     if (way && together(me, way, asked)) return;
     if (!asked && now - (ateAt.get(me) ?? -Infinity) < HUNGRY * activityOf(me).rest) return;
     standHere(me);

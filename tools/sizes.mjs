@@ -4,7 +4,7 @@
 //   node tools/sizes.mjs              a line for each: kind, name, alone, with one friend, who has it
 //   node tools/sizes.mjs <id>,<id>    only what these have
 import { readFile } from 'node:fs/promises';
-import { allAbilities, partsOf, both, ownThings, quiet } from './lib/sizes.mjs';
+import { allAbilities, partsOf, sized, both, ownThings, quiet } from './lib/sizes.mjs';
 
 const root = new URL('../', import.meta.url), json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
 const everyone = await json('companions/index.json'), only = process.argv[2]?.split(',') ?? null;
@@ -17,7 +17,7 @@ for (const id of everyone) {
   for (const { kind, name } of things) owners.set(`${kind} ${name}`, [...(owners.get(`${kind} ${name}`) ?? []), id]);
 }
 const count = {}, lines = [];
-for (const [name, ability] of abilities) for (const { kind, size } of partsOf(ability)) {
+for (const [name, ability] of abilities) for (const { kind, size } of sized(name) ? partsOf(ability) : []) {
   const has = owners.get(`${kind} ${name}`) ?? [];
   if (only && !has.some(id => only.includes(id))) continue;
   const said = size == null ? ['?', '?'] : both(size).map(s => s ?? '-');

@@ -5,7 +5,8 @@
 // keeps that face (a form, shapeshift.js's way) until it carves the next one, and shows it off.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, pick } from '../core.js';
+import { env, wait, animate, rand, pick, may, easeInOut } from '../core.js';
+import { blendHex } from '../color.js';
 import { setShape, handPoint } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
@@ -37,10 +38,47 @@ function knifeProp(me) {
   return k;
 }
 
+// The candle dims with its eyes shut, then comes up on a new face.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, form, swap } = p, tint = me.tint;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const candle = light(me, 'steady');
+  let done = false;
+  const burn = level => {
+    const now = clockNow(), [hot] = lightColors(me), dark = me.look.color('@k', 0, 0, now);
+    const flame = blendHex(dark, hot, level);
+    me.tint = c => {
+      const color = c === hot ? flame : c;
+      return tint ? tint(color) : color;
+    };
+  };
+  try {
+    await animate(2400, g, t => { burn(1 - easeInOut(t)); });
+    p.eyes = 'closed';
+    await wait(950, g);
+    p.form = pick(FACES.filter(f => f !== (form || null)));
+    await wait(750, g);
+    p.eyes = eyes;
+    await animate(2450, g, t => { burn(easeInOut(t)); });
+    await wait(2300, g);
+    done = true;
+  } finally {
+    candle.done();
+    p.swap = swap;
+    p.eyes = eyes;
+    if (!done) p.form = form;
+    me.tint = tint;
+  }
+}
+
 export default {
   label: 'New face',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     setShape(me, 'normal', 'front');

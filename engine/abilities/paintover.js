@@ -9,8 +9,6 @@
 // meantime simply washes the paint off (look-over.js: it's a layer over the skin). The held brush (brushProp()) is shared with Painty's other
 // moves; while it's in its hand, its drawing's own brush is hidden (its "nobrush" look).
 
-import { modeOf } from '../modes.js';
-import { bystander } from '../records.js';
 import { clockNow, later } from '../clock.js';
 import { may, env, wait, animate, rand, clamp, hash, lerp, weighted, isCurrent, stoppable } from '../core.js';
 import { recipient, standingBy } from './recipient.js';
@@ -172,7 +170,7 @@ function besideOf(me, o) {
 // The nearest companion it can go and paint, and where it'll stand: one that's standing around
 // (not moving, carried, asleep, home or dancing), isn't freshly painted, and has room beside it.
 function friendToPaint(me) {
-  const free = cast.filter(o => standingBy(me, o) && bystander(o, 'pose') && o.anchor.rest && o.anchor.rest !== 'lean' && !o.look.coat && baseOf(o.anchor).geom());
+  const free = cast.filter(o => standingBy(me, o) && o.anchor.rest && o.anchor.rest !== 'lean' && !o.look.coat && baseOf(o.anchor).geom());
   free.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
   for (const o of free) { const at = besideOf(me, o); if (at) return { o, at, here: recipient(o) }; }
   return null;
@@ -221,7 +219,7 @@ export default {
     const candidate = friendToPaint(me);
     const friend = candidate && may(g, 'medium', [candidate.o]) && candidate;
     let o = me, toward = -1;
-    const ready = () => !friend || (friend.here() && sameSurface(me, o) && standingBy(me, o) && bystander(o, 'pose') && o.anchor.rest !== 'lean'
+    const ready = () => !friend || (friend.here() && sameSurface(me, o) && standingBy(me, o) && o.anchor.rest !== 'lean'
       && Math.abs(o.x - me.x) <= ((o.shape.bw + me.shape.bw) / 2 + 8) * me.s && Math.abs(o.y - me.y) <= 4 * me.s);
     if (friend) {
       o = friend.o;
@@ -239,7 +237,6 @@ export default {
       if (!ready() || (friend && o.look.coat)) { await brush.put(); await shrug(g); return; }
       // (A friend that walks on meanwhile gets the rest of its coat all the same: only one that is taken away keeps none of it.)
       const state = coat(o, key, rand(14000, 22000));
-      if (friend && modeOf(o)) state.remove = () => takeOff(o, state);
       await strokes(stoppable(g, () => (friend && !friend.here()) || !liesOn(o, state)), brush, o, state, toward);
       // Done: brush up, a sparkle or two on the fresh paint, and a good look at it.
       brush.angle = 0;

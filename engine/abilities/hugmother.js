@@ -10,7 +10,7 @@
 // has (where it is, a pose, hopping, its tint), so it works whatever she wears.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, rand, easeOut } from '../core.js';
+import { may, easeInOut, wait, animate, lerp, rand, easeOut } from '../core.js';
 import { cast, setShape, pulse, pointOf, fits } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -19,7 +19,7 @@ import { props } from '../stage.js';
 import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { free, beside } from './company.js';
-import { heartProp, heartBurst, floatHeart, petals, petalsOf } from './hearts.js';
+import { heartProp, heartBurst, floatHeart, petals, petalsOf, heartColors } from './hearts.js';
 import { lower, putAway } from './archery.js';
 import { shootLove } from './lovearrow.js';
 import { takeWing, flyAt, wingbeat } from './wingflight.js';
@@ -131,9 +131,41 @@ async function blowKiss(g) {
   await wait(200, g);
 }
 
+// He blows one kiss into his palm and smiles after the heart as it floats off.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const kiss = heartProp(me, { size: 1, colors: heartColors(me, true), pixel: 1 });
+  kiss.alpha = 0;
+  const place = (up, out, alpha) => {
+    const s = me.s, lips = pointOf(me, [5, 7]), dir = me.face;
+    kiss.x = me.x + dir * (3 + out) * s;
+    kiss.y = me.y + (Math.round((lips.y - me.y) / s) - 2 - up) * s;
+    kiss.alpha = alpha;
+  };
+  try {
+    p.eyes = 'closed';
+    await animate(1000, g, t => { p.armR = lerp(0.3, -2.5, easeInOut(t)); });
+    await animate(900, g, t => { place(0, 0, t); });
+    p.eyes = 'up';
+    await animate(2650, g, t => {
+      p.armR = lerp(-2.5, 1.6, easeInOut(Math.min(1, t * 2)));
+      place(Math.round(5 * t), Math.round(3 * t), 1);
+    });
+    await animate(1350, g, t => { place(5, 3, 1 - t); p.armR = lerp(1.6, 0.3, easeInOut(t)); });
+    p.eyes = 'closed';
+    await wait(950, g);
+  } finally {
+    props.delete(kiss);
+    Object.assign(p, { armR: 'side', eyes: 'center' });
+  }
+}
+
 export default {
   label: 'Hugs mother',
-  size: ['medium', 'big'],
+  size: ['small', 'big'],
   // Who it does this with (Show me brings her on screen when she isn't: runtime/showme.js).
   partners: ['aphrodite'],
   async idle(g) {
@@ -142,7 +174,8 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.huggedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const mom = due && cast.find(o => o.design.id === 'aphrodite' && free(me, o));
-    if (mom && hooks.playWith?.(me, [mom], ([gC, gA]) => hug(gC, gA))) { me.huggedAt = clockNow(); return; }   // together from here
+    if (mom && hooks.playWith && may(g, 'big', [mom]) && hooks.playWith?.(me, [mom], ([gC, gA]) => hug(gC, gA))) { me.huggedAt = clockNow(); return; }   // together from here
+    if (!may(g, 'medium')) return quiet(g);
     await blowKiss(g);
   },
 };

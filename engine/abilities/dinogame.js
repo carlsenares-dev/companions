@@ -18,10 +18,9 @@
 // what every companion has. game() and together() are the game alone and with a friend (both run
 // tokens, Dino's first), for the gallery to show.
 
-import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, tick, wait, animate, rand, chance, isCurrent } from '../core.js';
-import { cast, setShape, fits } from '../companion.js';
+import { cast, setShape, fits, groundLift } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -280,20 +279,46 @@ async function gameOver(g, sc, texts, { gC, key }) {
   await wait(250, g);
 }
 
+// Two low hops, then it leans forward to see where the cactus went.
+async function lowHops(g) {
+  const me = g.me, p = me.pose;
+  const { target, rot, rotAround, jump } = me, { eyes } = p;
+  setShape(me, 'side', 'side');
+  try {
+    await wait(600, g);
+    for (const height of [3, 5]) {
+      await animate(1500, g, t => { me.jump = height * me.s * Math.sin(Math.PI * t) ** 2; });
+      me.jump = 0;
+      await wait(900, g);
+    }
+    me.rotAround = 'center';
+    p.eyes = 'down';
+    await animate(3000, g, t => {
+      me.rot = me.face * 0.24 * Math.sin(Math.PI * t);
+      me.jump = groundLift(me, me.rot) * me.s;
+    });
+    me.target = target;
+    await wait(400, g);
+  } finally {
+    Object.assign(me, { target, rot, rotAround, jump });
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Dino game',
   size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
-    if (!may(g, 'big')) return spriteJump(g, { x: me.x, y: me.y }, { over: 12 });
+    if (!may(g, 'big')) return lowHops(g);
     const base = me.anchor && baseOf(me.anchor);
     // With a friend about now and then (asked to, by Show me, it always tries): the nearest one.
     const due = !me.idle || clockNow() - (me.dinoGameAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friends = !due || g.together || !base || !trackFor(me, base, true) ? []
       : cast.filter(o => free(me, o) && !APART.includes(o.design.id) && fits(o, base))
         .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
-    if (friends.some(o => roomToPlay(me, o, trackFor(me, base, true)) && hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
+    if (friends.some(o => hooks.playWith?.(me, [o], ([gD, gC]) => together(gD, gC)))) {
       me.dinoGameAt = clockNow();
       return;                                              // the game takes over from here
     }
@@ -308,11 +333,6 @@ export async function game(g, { crash = chance(1 / 3) } = {}) {
   await play(g, track, { crash });
 }
 
-function roomToPlay(D, C, track) {
-  const s = D.s, spot = D.x - track.dir * FRIEND * s;
-  return canMakeRoom([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
-}
-
 // The game with a friend: it comes and stands behind Dino, and they play (mode: the friend
 // 'press'es space for it or 'cheer's it on).
 export async function together(gD, gC, { mode = chance(0.6) ? 'press' : 'cheer', crash = chance(0.4) } = {}) {
@@ -321,7 +341,7 @@ export async function together(gD, gC, { mode = chance(0.6) ? 'press' : 'cheer',
   const base = D.anchor && baseOf(D.anchor), track = trackFor(D, base, true);
   if (!track || !fits(C, base)) return;
   const spot = D.x - track.dir * FRIEND * s;
-  if (hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s) === false) return;
+  hooks.makeRoom?.([D, C, { x: spot, y: D.y }, { x: D.x + track.dir * AHEAD / 2 * s, y: D.y }, { x: D.x + track.dir * AHEAD * s, y: D.y }], 14 * s);
   D.pose.eyes = 'center';
   await travelTo(at(base, spot), gC);
   if (!C.anchor || baseOf(C.anchor).id !== base.id) return;    // it couldn't get there

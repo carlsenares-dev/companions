@@ -22,7 +22,8 @@
 // that was and the text. A delete needs room for the time, an undo gives it back. The newest ones
 // of each kind keep their text (MOST_LISTED), as long as there is room.
 // A draft that was used, or in which nothing was left, stays in the same way with 0 for the time, "-8 0 { ... }": no list has it, but whoever
-// knows its number can bring it back.
+// knows its number can bring it back. That is only the page it was used in, which has its text itself: from the storage that goes
+// when a page is opened the next time, where there are locks.
 //
 // When the storage is full, room is made only from what is over: first the texts of drafts that were used, then those of what was deleted
 // longest ago. (Of both kinds, so both have one lock.) A companion (or a skin, an animation) and what was unfinished for it went together, and
@@ -238,6 +239,10 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     page?.addEventListener('storage', ({ key, storageArea }) => {
       if (storageArea === storage && (key === null || idIn(key))) inTurn(() => {}).catch(error => console.error(error));
     });
+    // (Without locks another tab could write one of them between the look at it and this.)
+    if (locks) inTurn(() => {
+      for (const [key, { was }] of textsIn(storage)) if (was.at === 0 && idIn(key)) withoutText(storage, key);
+    }).catch(error => console.error(error));
   }
   function checkRemoval(id, on) {
     mayChange(id);

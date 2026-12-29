@@ -6,7 +6,7 @@
 // ("paws" in a variant: lying on its back, its paws on its chest; [[col, row], [col, row]] for
 // each paw on its own, apart).
 
-import { lerp, animate } from '../core.js';
+import { env, lerp, animate, easeInOut } from '../core.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -35,11 +35,20 @@ export function pawsOf(me, which = null) {
 
 // A thing it has (the pebble, a clam) as a prop in front of it: at its paws (held: true), or at
 // x, y (thrown, falling). look: 'pebble', 'clam' or 'open'.
-export function thing(me, look = 'pebble') {
-  const o = { kind: 'otterThing', owner: me, look, held: true, x: me.x, y: me.y, alpha: 1, lift: 0 };
+export function thing(me, look = 'pebble', open = null) {
+  const o = { kind: 'otterThing', owner: me, look, open, held: true, x: me.x, y: me.y, alpha: 1, lift: 0 };
   o.drawFront = now => {
     if (me.alpha <= 0 && o.held) return;
     const q = o.held ? pawsOf(me) : o;
+    if (o.open) {
+      const ctx = env.ctx, alpha = ctx.globalAlpha, x = q.x - me.s / 2, y = q.y - (o.lift + 0.5) * me.s;
+      ctx.globalAlpha = alpha * (1 - o.open);
+      blit(CLAM, x, y, me.s, now, null);
+      ctx.globalAlpha = alpha * o.open;
+      blit(OPEN, x, y, me.s, now, null);
+      ctx.globalAlpha = alpha;
+      return;
+    }
     blit(o.look === 'pebble' ? PEBBLE : o.look === 'open' ? OPEN : CLAM, q.x - me.s / 2, q.y - me.s / 2 - o.lift * me.s, me.s, now, null);
   };
   props.add(o);
@@ -48,12 +57,12 @@ export function thing(me, look = 'pebble') {
 
 // It flies from a to b (screen points, or functions giving them live) in an arc `height` of its
 // pixels high, over ms.
-export async function arc(g, o, a, b, ms, height = 10) {
+export async function arc(g, o, a, b, ms, height = 10, gentle = false) {
   const s = g.me.s, at = p => (typeof p === 'function' ? p() : p);
   o.held = false;
   await animate(ms, g, t => {
-    const p = at(a), q = at(b);
-    o.x = lerp(p.x, q.x, t); o.y = lerp(p.y, q.y, t) - 4 * height * s * t * (1 - t);
+    const p = at(a), q = at(b), u = gentle ? easeInOut(t) : t;
+    o.x = lerp(p.x, q.x, u); o.y = lerp(p.y, q.y, u) - 4 * height * s * u * (1 - u);
   });
 }
 

@@ -5,7 +5,7 @@
 // startle() and settleDown() are shared with her other moves (crumbs.js, cooing.js).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, rand, chance, isCurrent, easeOut, easeInOut } from '../core.js';
+import { may, wait, animate, lerp, rand, chance, isCurrent, easeOut, easeInOut } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
@@ -16,12 +16,12 @@ const HIGH = 20;                            // how high she goes, her pixels
 const CRUMB = ['#E9C48A', '#C99A5B'];
 
 // A peck at the ground in front of her, side-on: her head goes down, and up again.
-export async function peckAt(g, { ms = 260, onHit = null } = {}) {
+export async function peckAt(g, { ms = 260, onHit = null, depth = 1 } = {}) {
   const p = g.me.pose;
-  await animate(ms * 0.4, g, t => { p.nod = t * t; });
+  await animate(ms * 0.4, g, t => { p.nod = depth * t * t; });
   onHit?.();
   await wait(ms * 0.2, g);
-  await animate(ms * 0.4, g, t => { p.nod = 1 - t; });
+  await animate(ms * 0.4, g, t => { p.nod = depth * (1 - t); });
   p.nod = 0;
 }
 
@@ -67,10 +67,50 @@ export function foldUp(g) {
   Object.assign(me.pose, { variant: null, eyes: 'center', nod: 0 });
 }
 
+// She stops pecking, looks both ways, fluffs up and goes back to her crumbs.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  const { target, face } = me, { eyes, nod, variant } = p;
+  const peck = () => peckAt(g, { ms: 1400, depth: 0.86 });
+  try {
+    setShape(me, 'side', 'side', face);
+    await wait(600, g);
+    await peck();
+    await wait(500, g);
+    await peck();
+    setShape(me, 'normal', 'front');
+    await wait(600, g);
+    for (const way of ['left', 'right']) {
+      p.eyes = way;
+      await wait(2000, g);
+    }
+    p.eyes = 'closed';
+    p.variant = 'fluff';
+    await animate(2000, g, t => {
+      const k = Math.sin(Math.PI * t) ** 2;
+      me.target.bw = 13 + Math.round(2 * k);
+      me.target.bh = 12 - Math.round(k);
+    });
+    p.variant = null;
+    p.eyes = 'center';
+    setShape(me, 'side', 'side', face);
+    await wait(600, g);
+    await peck();
+    setShape(me, 'normal', 'front');
+    await wait(600, g);
+  } finally {
+    me.target = target;
+    Object.assign(p, { eyes, nod, variant });
+  }
+}
+
 export default {
   label: 'Gets scared',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

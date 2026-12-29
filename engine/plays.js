@@ -540,20 +540,17 @@ export async function flying(me, trip) {
 }
 
 // ---------- how far they reach ----------
-// What can be seen of each that plays now, in the skin it wears: [[play, { left, right, up, down }], ...], in squares from the
+// What can be seen of each that plays now, in the skin it wears: [[play, { left, right, up }], ...], in squares from the
 // middle of its feet. plain: the pose it stands in (reachOf in companion.js).
 function edgesSeen(me, plain) {
   const { look } = me, design = look.design || me.design;
   // (Not of those for a fight: only in a duel it is ever so wide, and there it isn't at rest.)
   return playsOf(me).filter(({ as }) => as !== 'fight').map(play => {
-    const edges = { left: 0, right: 0, up: 0, down: 0 };
+    const edges = { left: 0, right: 0, up: 0 };
     play.steps.forEach(([variant], i) => {
       if (play.steps.findIndex(([look]) => look === variant) < i) return;
       const b = seenBox(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px, look, 0);
-      edges.left = Math.max(edges.left, -b.c0);
-      edges.right = Math.max(edges.right, b.c1 + 1);
-      edges.up = Math.max(edges.up, -b.r0);
-      edges.down = Math.max(edges.down, b.r1 + 1);
+      Object.assign(edges, { left: Math.max(edges.left, -b.c0), right: Math.max(edges.right, b.c1 + 1), up: Math.max(edges.up, -b.r0) });
     });
     return [play, edges];
   });
@@ -581,4 +578,4 @@ export function withPlays(design) {
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesIn, edgesSeen, fightMove, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, roundMs, settingsChanged, sleepIn, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, fightMove, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });

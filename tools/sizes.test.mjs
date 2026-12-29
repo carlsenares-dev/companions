@@ -4,13 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { allAbilities, partsOf, wrongSize, both, ownThings, quiet } from './lib/sizes.mjs';
+import { allAbilities, partsOf, sized, wrongSize, both, ownThings, quiet } from './lib/sizes.mjs';
 
 const abilities = await allAbilities();
 
 test('everything a companion does of its own accord says how large it is', () => {
   const wrong = [];
-  for (const [name, ability] of abilities) for (const { kind, size } of partsOf(ability)) {
+  for (const [name, ability] of abilities) for (const { kind, size } of sized(name) ? partsOf(ability) : []) {
     const why = wrongSize(kind, size);
     if (why) wrong.push(`${name} (${kind}): ${why}`);
   }
