@@ -816,7 +816,7 @@ fn a_taken_id_is_omitted_and_restore_keeps_both_files() {
 #[test]
 fn a_full_store_keeps_the_deleted_copy_until_there_is_room() {
     let folder = Folder::new();
-    for n in 2..=201 {
+    for n in 2..=2001 {
         folder.write(&active(&numbered(n)), SECOND);
     }
     folder.write(&deleted(A), FIRST);
@@ -1371,6 +1371,9 @@ fn names_offered_by_the_picker_match_the_shared_cases() {
             }
             "companion-animation" => {
                 json!({ "format": kind, "version": 1, "for": "bit", "play": { "name": name } })
+            }
+            "companion-hat" => {
+                json!({ "format": kind, "version": 1, "for": "everyone", "hat": { "name": name } })
             }
             _ => panic!("unknown kind {kind}"),
         };

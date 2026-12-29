@@ -7,6 +7,7 @@ export const hasOf = ({ runtime, made, drawing, apps, appIcons, everyone, opens,
   copy: !!(made && drawing?.copy),           // one of ours can be copied
   skins: !!(made && drawing?.skins),         // skins of one's own, for any companion
   animations: !!(made && drawing?.animations),
+  hats: !!(made && drawing?.hats),            // hats of one's own, for everybody
   apps: !!(made && apps && appIcons),        // one can be made of an app's icon
   hide: !!everyone,                          // everyone can be hidden for a while
   opens: !!opens,                            // a click on a companion can open this menu

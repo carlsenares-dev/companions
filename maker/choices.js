@@ -1,14 +1,15 @@
-// What a person has chosen for a companion of all that somebody made for it: which skin it wears, which animation it has for
+// What a person has chosen for a companion of all that somebody made for it: which skin and which hat it wears, which animation it has for
 // walking or sleeping, and which of those for now and then and of its dances are switched on. Chosen, saved, and taken back when that couldn't be
 // saved. No page in here; kept-things.js and own-animations.js ask for it.
 //
-//   const choices = choicesOf(runtime);                       // one for a runtime, for skins and animations together
+//   const choices = choicesOf(runtime);                       // one for a runtime, for everything together
 //   const number = choices.press('bit');                      // right when it's clicked: a choice counts from then on
 //   await choices.choose('bit', number, [['walk', id]])       // → { walk: 'saved' }
 //   choices.saving()                                          // ['bit'] while it isn't known yet whether that is saved
 //
 // A choice is a list of [slot, value] with one number. The slots:
 //   skin                          the key of a skin
+//   hat                           the key of a hat
 //   chute                         the color of its parachute, which can be a skin's key. It has no number (below)
 //   a picked moment              the id of an animation, or null: what it does by itself
 //   does:bit.my-…                 whether one of its switched animations is on (switchOf)
@@ -35,7 +36,7 @@
 import { PICKED } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 
-const SKIN = 'skin', CHUTE = 'chute', SWITCH = 'does:', POINTER = 'does:pointer';
+const SKIN = 'skin', HAT = 'hat', CHUTE = 'chute', SWITCH = 'does:', POINTER = 'does:pointer';
 export const switchOf = (companion, id) => SWITCH + playName({ id: companion }, { id });
 const nameIn = slot => slot.slice(SWITCH.length);
 
@@ -51,16 +52,18 @@ export function inLines() {
 }
 
 // What a slot has in these settings, and those settings with others in some slots, as setCompanion takes them.
-function valueIn({ skin, parachute, plays, does }, slot) {
+function valueIn({ skin, outfit, parachute, plays, does }, slot) {
   if (slot === SKIN) return skin;
+  if (slot === HAT) return outfit.head;
   if (slot === CHUTE) return parachute.color;
   if (slot === POINTER) return does.pointer ?? null;
   return slot.startsWith(SWITCH) ? does[nameIn(slot)] !== false : plays[slot] ?? null;
 }
-function withSlots({ plays, does }, entries) {
+function withSlots({ outfit, plays, does }, entries) {
   const next = {};
   for (const [slot, value] of entries) {
     if (slot === SKIN) next.skin = value;
+    else if (slot === HAT) next.outfit = { ...outfit, head: value };
     else if (slot === CHUTE) next.parachute = { color: value };
     else if (slot.startsWith(SWITCH)) {
       const { [nameIn(slot)]: was, ...others } = next.does ?? does;
@@ -97,7 +100,7 @@ function createChoices(runtime) {
   function look(id) {
     const state = stateOf(id), settings = settingsOf(id), isFirst = !state.slots, slots = state.slots ??= new Map();
     const off = Object.keys(settings.does).filter(name => name.startsWith(`${id}.my-`)).map(name => SWITCH + name), others = [];
-    for (const slot of new Set([SKIN, POINTER, ...PICKED, ...slots.keys(), ...off])) {
+    for (const slot of new Set([SKIN, HAT, POINTER, ...PICKED, ...slots.keys(), ...off])) {
       const value = valueIn(settings, slot);
       if (!slots.has(slot)) slots.set(slot, isFirst ? { now: value, sure: value, done: 0 } : { ...ON });
       if (slots.get(slot).now !== value) others.push([slot, value]);

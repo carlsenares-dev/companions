@@ -3,8 +3,9 @@
 //
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
+import { wardrobe } from '../../engine/outfits.js';
 import { wornOf } from '../../engine/settings.js';
-import { beginsSnow } from '../../engine/weather-options.js';
+import { beginsSnow, isAlways, snowsAlways } from '../../engine/weather-options.js';
 import { companionName } from '../content.js';
 import { t } from '../strings.js';
 import { readLook, saveLook } from '../theme.js';
@@ -42,8 +43,8 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
   }
   // What of these settings it can't wear: a skin somebody deleted, or whose file can't be read, and a hat, clothes or a pattern that isn't here.
   function missing(id, { skin, outfit = {}, parachute: { color: chute, pattern } = {} }) {
-    const here = wornOf({ design: all[id].design, chosen: { skin, chute, outfit, pattern } });
-    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, here.outfit[slot]])];
+    const { design } = all[id], here = wornOf({ design, chosen: { skin, chute, outfit, pattern } });
+    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, key != null && Object.hasOwn(wardrobe(design, slot), key) ? key : 'none'])];
     return isGone.filter(([, key, worn]) => key != null && key !== worn).map(([what, key]) => `${what} ${key}`);
   }
 
@@ -72,10 +73,13 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
     setAll(partial, what, { pull = null } = {}) {
       // Switching snow on starts a shower, and so does snow without a break. Its time belongs to that press, a later Stop doesn't.
       const weather = partial.weather && beginsSnow(runtime.getOptions().weather, partial.weather) ? { ...partial.weather, started: true } : partial.weather;
+      // Where somebody has stopped the snow since it last began, snow without a break comes back stopped, with that time: without one it would begin anew.
+      function write(value) {
+        const now = runtime.getOptions().weather, often = value.weather?.often;
+        return runtime.setOptions(isAlways(often) && !snowsAlways({ ...now, often }) ? { ...value, weather: { started: now.started, ...value.weather } } : value);
+      }
       // (No level chosen is something of its own: Undo leads back to that.)
       const now = () => { const all = runtime.getOptions(); return Object.fromEntries(Object.keys(partial).map(key => [key, key === 'weather' ? pick(runtime.inspect.weatherChoice(), weather) : key === 'activity' && !all.activityChosen ? null : all[key] ?? null])); };
-      // (Put back or done again it begins no snowfall by itself: where the choice set no time, the one there is by then stays, with the stop and what was asked for on top.)
-      const write = value => runtime.setOptions(value.weather ? { ...value, weather: { started: runtime.getOptions().weather.started, ...value.weather } } : value);
       changing(what, { keys: keysOf('all', weather ? { ...partial, weather } : partial, ['weather']), read: now, write, pull }, () => runtime.setOptions(partial));
     },
     // How the menu looks (LOOK in theme.js): setLook('density', 'compact', 'Compact list').
@@ -108,6 +112,13 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
+    // For an Undo that stands beside one setting of a companion (its colors: 'paint') and takes back only that. It's the same step as the one Undo
+    // has, so whichever is pressed, it goes back once. What went back is seen there; only what didn't is said.
+    canUndoOf: (id, setting) => history.canUndo(`${id} ${setting}`),
+    async undoOf(id, setting) {
+      if (await history.undo(`${id} ${setting}`) === false) say(t('made.no.failed'));
+      redraw();
+    },
   };
   // Something at the host that is on or off, or one of a few. all: { also, read, write } when it stands for more than that, which goes back as a whole.
   async function turn(key, name, now, set, next, temporary = false, all = null) {

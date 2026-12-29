@@ -1,13 +1,16 @@
 // A person's own companions in the menu (menu/menu.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
-import { newMadeId } from '../engine/made-name.js';
+import { newMadeId, wordOf } from '../engine/made-name.js';
 import { t } from './strings.js';
+import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
 import { bytesOf } from './files.js';
 import { answerRow, problemRows, question } from './file-answers.js';
+import { bothEyes } from './eyes.js';
 import { cardFacts, madeCard } from './made-card.js';
+import { eyesFacts, madeEyes } from './made-eyes.js';
 import { createDeleted } from './made-deleted.js';
 import { askForGood } from './for-good.js';
 
@@ -20,8 +23,8 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id, 'made') opens a companion's page, at its card, showMake() the
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
-//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null, moves() the one for
-//   animations (menu/own-moves.js), or null,
+//   menu's, hold(on) keeps the page from being drawn, partFor(kind) gives the part for things of that kind ("companion-skin": skins-menu.js,
+//   "companion-animation": menu/own-moves.js), or null,
 //   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, "make", or
 //   "bin" for where what was deleted lately stands, seesCard(id) the same for the card of one of them, on its page,
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
@@ -36,7 +39,8 @@ export function createMadeMenu(ctx) {
     notes: new Map(),                        // id -> what didn't work, said in its card
     offScreen: new Map(),                    // id -> { text, on }: the same about putting it on screen, under its switch until it goes on (or off)
     eyesOpen: new Map(),                     // id -> whether its eyes' part is open
-    draft: null,                             // { id, box }: its eyes, changed but not kept yet
+    eyesBy: new Map(),                       // id -> the half of its face in which its eyes were chosen last (eyes.js: withEye)
+    draft: null,                             // { id, eyes, by }: its eyes, changed but not kept yet
     asked: null,                             // { id, bytes, on }: another file for it, which may not be a skin
     name: null,                              // { id, field, keep() }: the name's text field on the page (made-card.js)
     deleted: new Map(),                      // id -> { id, rev, name, wasOn, isHere, file, failed, over }: for its row, while it has an Undo, or says that there is none (over).
@@ -162,7 +166,7 @@ export function createMadeMenu(ctx) {
       const { id, rev, name, stays } = a.replaced;
       return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
     }
-    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : a.kind === 'companion-skin' ? 'made.take.keptSkin' : 'made.take.keptAnimation', { name: made.nameOf(a.id) });
+    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: made.nameOf(a.id) });
     if (a.same) return t('made.take.here', { name: nameOf(a.id) });
     return t(!isOn(a.id) ? 'made.addedOff' : state.offScreen.has(a.id) ? 'made.addedUnsaved' : 'made.added', { name: nameOf(a.id) });
   }
@@ -324,24 +328,26 @@ export function createMadeMenu(ctx) {
     ctx.focus('made:yes');
   });
   let typed = 0;                             // the timer of a choice that waits for more keys
-  function pickEyes(id, eyes, { typed: more = false } = {}) {
+  function pickEyes(id, eyes, { typed: more = false, by = 0 } = {}) {
     if (typed && state.draft.id !== id) sendEyes();
     clearTimeout(typed);
     if (!typed) {
       const draft = state.draft = { id };
       if (ctx.did) edit(id, { eyes }, () => new Promise(done => { draft.sent = done; }));
     }
-    state.draft.box = eyes;
+    Object.assign(state.draft, { eyes, by });
+    state.eyesBy.set(id, by);
     if (more) typed = setTimeout(sendEyes, TYPING); else sendEyes();
   }
   const sendEyes = during(async () => {
     clearTimeout(typed);
     typed = 0;
-    const { draft } = state, { id, box } = draft, saving = made.change(id, { eyes: box }, { history: true });
+    const { draft } = state, { id, eyes, by } = draft, saving = made.change(id, { eyes }, { history: true });
     draft.sent?.(saving);
     const answer = await saving;
     if (state.draft === draft) state.draft = null;
-    changed(id, answer, typeof box === 'string' ? undefined : t('made.eyesAt', { ...box, c: box.c + 1, r: box.r + 1 }));
+    const { c, r, w, h } = typeof eyes === 'string' ? {} : bothEyes(eyes)[by];
+    changed(id, answer, typeof eyes === 'string' ? undefined : t(by ? 'made.eyeRight' : 'made.eyeLeft', { c: c + 1, r: r + 1, w, h }));
     return !answer.refused;
   });
 
@@ -381,9 +387,8 @@ export function createMadeMenu(ctx) {
     const from = visit, held = ctx.held?.();
     return () => visit === from && held?.() !== false;
   }
-  const itsSkins = () => ctx.skins?.() ?? null, itsMoves = () => ctx.moves?.() ?? null;
-  const partOf = row => row.kind === 'companion-skin' ? itsSkins() : itsMoves();
-  const bin = createDeleted({ made, runtime, redraw, during, stillHere, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, skins: itsSkins, moves: itsMoves,
+  const itsSkins = () => ctx.partFor?.('companion-skin') ?? null, partOf = row => ctx.partFor?.(row.kind) ?? null;
+  const bin = createDeleted({ made, runtime, redraw, during, stillHere, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, partFor: ctx.partFor,
     isBack(row, back, isHere) {
       if (row.kind) {
         if (state.deleted.get(row.id)?.file) {
@@ -476,8 +481,8 @@ export function createMadeMenu(ctx) {
     if (words) undo.say(words);
     return words;
   }
-  // What of its page is to be seen first, if there is something to look at in its card: it isn't back as it was, or its eyes weren't found for sure.
-  const wants = id => (state.halfBack.has(id) || made.get(id, { picture: true })?.notes?.eyes === 'unsure' ? 'made' : undefined);
+  // What of its page is to be seen first, if there is something to look at: it isn't back as it was, or its eyes weren't found for sure.
+  const wants = id => (state.halfBack.has(id) ? 'made' : made.get(id, { picture: true })?.notes?.eyes === 'unsure' ? 'skin' : undefined);
   // (Its switch is in the list where its page has none.)
   const placeOf = id => [...state.halfBack.has(id) ? ['made:draftBack'] : [], 'hero:onScreen', `onscreen:${id}`];
   const draftBack = during(async id => {
@@ -505,7 +510,8 @@ export function createMadeMenu(ctx) {
   });
   // Whether its file goes without something, of itself or of a skin that belongs to it, as that isn't finished: said wherever the file is saved.
   const goesWithout = (id, coloring) => !!coloring?.list().changed.has(id) || !!itsSkins()?.hasUnfinished(id);
-  const fileKind = file => file.kind === 'companion-skin' ? 'skin' : 'animation';
+  // Whether to offer its file: not of a player skin that nobody changed (whoever has it has that file).
+  const offersFile = id => !!made.canSave?.(id) && !made.isOnlySkin?.(id);
   const save = (id, file) => say => saveFile(id, ({ refused }, text) => { if (refused) tellOf(id, refused.text, file?.name); else say(text); }, file);
   // Even without a page the file can be saved as it came, and deleted.
   function withoutPage() {
@@ -513,7 +519,7 @@ export function createMadeMenu(ctx) {
       const { id, name } = file, part = partOf(file);
       if (part?.canShow(file)) return [];
       const why = t(part && !all[file.for] ? 'made.no.companion' : 'made.no.editor');
-      return [{ kind: fileKind(file), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
+      return [{ kind: wordOf(file.kind), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
         does: { save: save(id, file), remove: byKey => remove(id, byKey, true, file) } }];
     });
   }
@@ -521,7 +527,7 @@ export function createMadeMenu(ctx) {
     return [...state.deleted.values()].flatMap(({ id, name, failed, isHere, file }) => {
       if (!isHere || (file ? made.nameOf(id) : all[id])) return [];
       const offer = undo.offered(`deleted:${id}`);
-      return offer ? [{ kind: file ? fileKind(file) : 'companion', id, for: file ? null : id, name, gone: { text: failed ?? t('made.deleted', { name }), undo: offer.does ? { focus: offer.key, does: offer.does } : null } }] : [];
+      return offer ? [{ kind: file ? wordOf(file.kind) : 'companion', id, for: file ? null : id, name, gone: { text: failed ?? t('made.deleted', { name }), undo: offer.does ? { focus: offer.key, does: offer.does } : null } }] : [];
     });
   }
   function theirs(coloring) {
@@ -530,7 +536,7 @@ export function createMadeMenu(ctx) {
       return { kind: 'companion', id, for: id, name: nameOf(id), isNew: false, isUnfinished: !!way?.isUnfinished, focus: `yours:${id}`, look: null, picture: null, says: way?.says ?? null, locked: isFixed ? t('made.no.newer') : way?.locked ?? null,
         noFile: isFromIcon ? t('made.saveIcon') : null, goesWithout: goesWithout(id, coloring),
         does: { ...(way && !isFixed && { open: way.open }), ...(way?.discard && { discard: way.discard }), ...(!isFixed && { rename: name => rename(id, name) }),
-          ...((isFromIcon || made.canSave?.(id)) && { save: save(id) }), remove: byKey => remove(id, byKey, true) } };
+          ...((isFromIcon || offersFile(id)) && { save: save(id) }), remove: byKey => remove(id, byKey, true) } };
     };
     const kept = inOrder(Object.values(all).filter(({ design }) => made.isMade(design.id))).map(row);
     const unfinished = coloring?.theirs() ?? { rows: [], lines: [] };
@@ -568,7 +574,8 @@ export function createMadeMenu(ctx) {
     return null;
   }
 
-  const cardOf = coloring => ({ state, made, goesWithout: id => goesWithout(id, coloring), change, pickEyes, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const cardOf = coloring => ({ state, made, offersFile, goesWithout: id => goesWithout(id, coloring), change, useFile, remove, saveFile, draftBack, redraw, hold: ctx.hold, focus: ctx.focus, chooseOther });
+  const eyesCtx = { state, made, pickEyes, redraw, hold: ctx.hold };
   const offNotes = made.on(redraw);          // what its picture says is known now
   const offFiles = made.onFiles?.(() => { state.answers = state.answers.filter(isHere); redraw(); });
   const offChanges = runtime.on('change', ({ type, id, on }) => {
@@ -584,6 +591,8 @@ export function createMadeMenu(ctx) {
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
     card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
+    eyes: (me, idPrefix) => madeEyes(eyesCtx, me, idPrefix),                 // where its eyes are, or null
+    eyesFacts: me => eyesFacts(eyesCtx, me),
     download,                                // (text, file): a file that this page gives away itself, for a host that saves none
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {

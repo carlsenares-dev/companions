@@ -9,7 +9,7 @@ import { createKept } from '../preview/kept.js';
 import { bindMade } from '../runtime/made.js';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
-const FILE = 256 * 1024, COUNT = 200, TOTAL = 16 * 1024 * 1024;
+const FILE = 256 * 1024, COUNT = 2000, TOTAL = 16 * 1024 * 1024;
 const id = slot => `my-${String(slot).padStart(12, '0')}`;
 const key = slot => `made.${id(slot)}`;
 const change = (slot, rev, text) => ({ id: id(slot), rev, text });
@@ -32,10 +32,11 @@ function sized(bytes, text = companion(0)) {
 }
 
 test('the kinds table and byte limits are available before any file is read', () => {
-  assert.deepEqual(madeFile.KINDS, {
+  assert.deepEqual(Object.fromEntries(Object.entries(madeFile.KINDS).map(([kind, { version, onScreen }]) => [kind, { version, onScreen }])), {
     companion: { version: 1, onScreen: true },
     'companion-skin': { version: 1, onScreen: false },
     'companion-animation': { version: 1, onScreen: false },
+    'companion-hat': { version: 1, onScreen: false },
   });
   assert.deepEqual(madeFile.LIMITS, { file: FILE, count: COUNT, together: TOTAL });
   assert.equal(madeFile.bytesIn('é界🦊'), 9);

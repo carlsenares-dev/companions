@@ -5,13 +5,13 @@
 
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
-import { arrive, baseOf, roomIn, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, hopTo, fallDown, hopStop } from './travel.js';
 import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
-  floorFree, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
+  floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
 import * as fx from './particles.js';
 import { hooks } from './hooks.js';
@@ -24,8 +24,6 @@ import { killMite, miteTo } from './pests.js';
 import { spawnPest, pestAppears, pestsReady } from './pestkinds.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
 import { hiddenOn, unseen } from './cover.js';
-import { clear, goesFrom } from './keep-free.js';
-import { keepsFree } from './occupied.js';
 import { wander, aloft, canWander } from './wander.js';
 export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and move a pest with these
 
@@ -79,7 +77,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
     if (standOnly(spot)) continue;                                   // (a line of text: see standOnly)
     const pt = spotPoint(me, spot), own = spotScale(me, spot);
-    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins, wallOf(spot.ledge)) || busyIn(bodyAt(me, pt.x, pt.y, own), roomIn(spot))) continue;
+    if (!pt || !fits(me, w.base, own) || !visibleOn(w.base, pt.x, pt.y, own, wins, wallOf(spot.ledge)) || busyIn(bodyAt(me, pt.x, pt.y, own))) continue;
     if (w.base === FLOOR && !restsOnFloor(pt.x - 9 * own, pt.x + 9 * own)) continue;   // (as restless asks it)
     const room = body => besides(pt.x, pt.x, pt.y, env.S, body).length > 0;
     if (!room()) continue;
@@ -99,18 +97,17 @@ function inReach(me, cands) {
 // others, else (tight) where it only isn't too close to them. A few looks before the surface is left out: a window over
 // one place, or something of the world's own under it (bodyAt, at the size it has there), doesn't mean that of all of it.
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
-// applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen. Where the world keeps
-// text and controls free, it looks only where nothing is: at every gap there is (clear in keep-free.js).
+// applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen.
 function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
   const stretches = stretchesOf(l, lo, hi, half);
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
-    const free = last => stretches.flatMap(([a, b]) => clear(me, l, g.y, own, ...restOnScreen(me, own, a, b, half, last))).flatMap(([a, b]) => besides(a, b, g.y, s, body));
+    const free = last => stretches.flatMap(([a, b]) => besides(...restOnScreen(me, own, a, b, half, last), g.y, s, body));
     let pieces = lo < hi ? free(false) : null;
     for (let tries = lo === hi ? 1 : near ? 2 : 4; tries > 0; tries--) {
       if (tries === 1) pieces = free(true);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own), l)) return { x, tight: !body };
+      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)
@@ -120,7 +117,7 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
 
 // Where on [lo, hi] of a surface its middle may be at all: on the floor only within the stretches where it may stay
 // (floor.rest), keeping its margin from their ends.
-const stretchesOf = (l, lo, hi, half) => (l === FLOOR && floorFree()
+const stretchesOf = (l, lo, hi, half) => (l === FLOOR && floorRest()
   ? floorStretches(lo - half, hi + half, 2 * half).map(([a, b]) => [a + half, b - half]) : [[lo, hi]]);
 // A place in one of these pieces: anywhere, or as close as it gets to `near`; null when there are none.
 function spotIn(pieces, near) {
@@ -148,15 +145,13 @@ export function boxesAhead(me) {
 // Whether it may not stay where it is: its body is over something of the world's own (busyIn), or it is on a part of the
 // floor with something under it (floor.rest). There it only passes by. (Past the floor's ends there is nothing under it.
 // Up in the air its room is the open air's to say, which keeps off the same things: wander.js, and follow in the runtime.)
-export function isOver(me) {
+export function restless(me) {
   if (!me.anchor) return false;
-  if (me.anchor.ledge.kind !== 'air' && busyIn(bodyHere(me), roomIn(me.anchor))) return true;
-  if (baseOf(me.anchor) !== FLOOR || !floorFree()) return false;
+  if (me.anchor.ledge.kind !== 'air' && busyIn(bodyHere(me))) return true;
+  if (baseOf(me.anchor) !== FLOOR || !floorRest()) return false;
   const g = FLOOR.geom();
   return !restsOnFloor(Math.max(me.x - 9 * me.s, g.x1), Math.min(me.x + 9 * me.s, g.x2));
 }
-// ... and whether it goes because of that now. (At once, but where windows come under it: keep-free.js.)
-export const restless = me => goesFrom(me, isOver(me));
 
 const notHere = me => l => !me.anchor || (l.base || l).id !== baseOf(me.anchor).id;
 export const spots = {
@@ -205,7 +200,7 @@ export async function shuffle(g) {
   let x = null;
   for (let tries = 4; tries > 0 && x === null; tries--) {
     const side = wayFrom(chance(0.5) ? 1 : -1), far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
-    if (at !== null && !busyIn(bodyAt(me, at, geo.y, s), roomIn(a))) x = at;
+    if (at !== null && !busyIn(bodyAt(me, at, geo.y, s))) x = at;
   }
   if (x === null) return lookAround(g);
   if (!visibleOn(a.ledge, x, geo.y, s)) return;
@@ -218,7 +213,7 @@ export async function shuffle(g) {
 // it may stay on. Null where it isn't on one.
 function stretchOf(me, ledge, geo, half) {
   const lo = geo.x1 + half, hi = geo.x2 - half;
-  if (ledge !== FLOOR || !floorFree()) return [lo, hi];
+  if (ledge !== FLOOR || !floorRest()) return [lo, hi];
   const piece = floorStretches(lo - half, hi + half).find(([p, q]) => me.x >= p + half - 1 && me.x <= q - half + 1);
   return piece ? [Math.max(lo, piece[0] + half), Math.min(hi, piece[1] - half)] : null;
 }
@@ -250,7 +245,7 @@ export function placeAside(me) {
   for (const [from, to] of free) {
     const start = clamp(me.x, from, to), way = start > me.x ? s : -s;
     for (let x = start; x >= from && x <= to && (best === null || Math.abs(x - me.x) < Math.abs(best - me.x)); x += way) {
-      if (visibleOn(ledge, x, geo.y, s) && !busyIn(bodyAt(me, x, geo.y, s), ledge)) best = x;
+      if (visibleOn(ledge, x, geo.y, s) && !busyIn(bodyAt(me, x, geo.y, s))) best = x;
     }
   }
   return best === null ? null : { ledge, dx: best - geo.x1, rest: a.rest === 'lean' ? 'stand' : a.rest };
@@ -320,13 +315,12 @@ export const furnitureLedge = (me, key, row, dx = 0) => ({ id: `${key}:${me.desi
   } });
 
 // A floor spot with room for a piece of furniture `w` crab pixels wide beside it. Where the floor lies
-// over content, only in a stretch with nothing under it (floor.rest), up to as high as one lies or sits in it; null when there is none.
-const TALL = 16;
+// over content, only in a stretch with nothing under it (floor.rest); null when there is none.
 export async function toFloorWithRoom(g, w) {
   const me = g.me, s = env.S, lo = 12 * s, hi = castleLeft() - 12 * s, room = (w + 10) * s;
   if (hi - lo < 2 * room) return null;
-  if (floorFree()) {
-    const pieces = floorStretches(lo, hi, 2 * room, TALL);
+  if (floorRest()) {
+    const pieces = floorStretches(lo, hi, 2 * room);
     const here = me.anchor?.ledge === FLOOR && pieces.find(([a, b]) => me.x - room >= a && me.x + room <= b);
     if (!here) {
       if (!pieces.length) return null;
@@ -737,8 +731,6 @@ export async function goHome(g) {
 export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
-  const back = hooks.backAgain?.(g);                         // (out of sight for want of a place: runtime/keep-free.js)
-  if (back) return back;
   me.atHome = false;
   if (import.meta.companionsEmbed || !home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
@@ -810,7 +802,7 @@ export async function aliveLoop(g, state) {
     if (me.aside && !me.lost && !restless(me)) { await stepAside(g); continue; }
     left = null;
     // (Not on a part of the floor with something under it: it moves on first.)
-    if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !isOver(me)) {
+    if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
       if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // up in the air (wander.js): down onto something first
       await nap(g, state); after = 1; continue;
     }
@@ -843,22 +835,18 @@ export async function nap(g, state, how = unseen(g.me) ? { bed: false } : undefi
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
 // nearest stretch it may stay on, or along what it's on. Where the others leave no room anywhere it squeezes in between
 // two of them: one that is out of sight until somebody leaves would stay away for as long as they rest.
-const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || anyPlace(me);
-export const anyPlace = me => chooseSpot(me) || chooseSpot(me, { apart: 8 });
-// The nearest place to a point ({ x, y }) there is, for where text and controls are kept free (keep-free.js): it is off them soonest there.
-export const closest = (me, near = me) => chooseSpot(me, { near }) || chooseSpot(me, { near, apart: 8 });
-// `from`: where a person let go of it, for the place nearest to that.
-export async function moveOn(g, covered = false, from = undefined) {
+const elsewhere = me => spots.far(me) || chooseSpot(me, { only: 'floor', near: me }) || chooseSpot(me) || chooseSpot(me, { apart: 8 });
+export async function moveOn(g, covered = false) {
   const me = g.me;
   // Only its legs hang over it, from an edge it sits on: it stands up there, and may stay. As long as that is known under
   // the edge one only stands on it, also for a nap and after a walk along it (applyRest, which may have stood it up already
   // as this run began).
-  if (['sit', 'lounge'].includes(me.anchor?.rest) && busyIn(bodyHere(me), me.anchor.ledge) && !busyIn(bodyAt(me, me.x, me.y), me.anchor.ledge)) standHere(me);
-  if (!covered && !isOver(me)) return;
+  if (['sit', 'lounge'].includes(me.anchor?.rest) && busyIn(bodyHere(me)) && !busyIn(bodyAt(me, me.x, me.y))) standHere(me);
+  if (!covered && !restless(me)) return;
   if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
-  const kept = keepsFree(), spot = kept ? closest(me, from) : spots.near(me) || elsewhere(me);
+  const spot = spots.near(me) || elsewhere(me);
   if (spot) await travelTo(spot, g, undefined, true);
-  else if (isOver(me) || aloft(me)) await (kept ? hooks.hideAway : awayUntilFree)(g);   // nowhere it may stay: out of sight until there is
+  else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
 }
 
 // Staying where it is: a companion at Still (its own last behavior level, activity.js), and one

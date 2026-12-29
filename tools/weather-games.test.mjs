@@ -323,7 +323,7 @@ test('where it snows always there are four an hour: a fifth one waits for the ne
   };
   await tries(8);
   assert.deepEqual([fights, Date.now() - started < 50 * MINUTE], [4, true]);
-  await lets(world, 60 * MINUTE - (Date.now() - started));
+  await lets(world, 60 * MINUTE - (Date.now() - NOON) % (60 * MINUTE));
   await tries(6);
   assert.equal(fights, 8, 'the next hour of the same snowfall');
 }));
