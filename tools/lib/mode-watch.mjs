@@ -23,17 +23,12 @@ export function observe(observer) {
         change('return h.start(() => {', '$& modeWatch.attempt?.(timer);');
         change('timer.last = clockNow();', '$& modeWatch.spend?.(timer, visible, ended, events.opening?.due.has(kind));');
         break;
-      case 'mode-rules.js':
-        change('return Math.random() >= share;', `const lost = Math.random() >= share;
-          modeWatch.medium?.(decision, !lost);
-          return lost;`);
-        break;
       case 'records.js':
         change('return limits(me, what, others, outer);', 'return modeWatch.answer(limits(me, what, others, outer));');
         change('active.set(g.me, r);\n  }', '$& modeWatch.begin(r, decision, continued);');
         change('r.over = true;', 'modeWatch.end(r); $&');
         change('r.runs.clear();', 'modeWatch.closed(r); $&');
-        change('if (!allowed) return false;', 'modeWatch.branch(g, size, allowed); $&');
+        change('if (!yes) return false;', 'modeWatch.branch(g, size, !!yes); $&');
         change('raise(yes.owner, yes.size);', '$& modeWatch.grew(r, yes);');
         change('raise(decision.owner, decision.size);', '$& modeWatch.effect(me, decision);');
         break;

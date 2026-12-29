@@ -6,6 +6,7 @@ import { spotUnder } from '../engine/travel.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
 import { MODES, strictest, louder } from '../engine/mode-rules.js';
 import { doing } from '../engine/records.js';
+import { modeWeather } from './mode-weather.js';
 import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
 
@@ -29,6 +30,7 @@ function permitted(h) {
 
 export function changes(events, rt) {
   const seen = new WeakMap();
+  const weather = rt.weather?.follow(modeWeather, me => { stop(me); rt.restoreHit(me, me.gen); });
   function remember(now) {
     for (const me of cast) {
       if (!me.held && me.alpha >= .5) seen.set(me, { x: me.x, y: me.y - me.jump + me.bob });
@@ -76,6 +78,7 @@ export function changes(events, rt) {
     events.revision++;
     events.reserved = false;
     events.reset(mode, !gently);
+    weather?.(mode);
     const cuts = new Map();
     for (const h of events.active) {
       if (permitted(h)) continue;

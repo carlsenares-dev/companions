@@ -133,13 +133,13 @@ export function sizeOf(me, what, count = 1) {
   return count > 1 ? value[1] : value[0] ?? value[1];
 }
 
-// Roll at the draw or when a small move asks to grow. Meetings use the friends' clock.
+// Only the two life draws roll. A meeting uses the friends' clock,
+// including a script whose only way is with a friend.
 export function losesRoll(decision, paired = false) {
   if (decision.size !== 'medium' || decision.asked || paired || decision.members.length !== 1) return false;
   const [me] = decision.members;
-  const share = MODES[modeOf(me)]?.medium ?? 1;
-  if (share >= 1 || ability(decision.what.id)?.size?.[0] === null) return false;
-  return Math.random() >= share;
+  if (modeOf(me) !== 'relaxed' || ability(decision.what.id)?.size?.[0] === null) return false;
+  return Math.random() >= MODES.relaxed.medium;
 }
 
 export function quietOne(me, ways, admit) {

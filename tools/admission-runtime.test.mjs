@@ -680,16 +680,13 @@ test('the idle interval for sitting does not give a standing companion another o
   await task;
 });
 
-for (const [mode, roll, gate] of [['ambient', 0, false], ['relaxed', .25, false], ['relaxed', .24, true]])
-test('the shrine shows its jewel in ' + mode + ' with roll ' + roll + (gate ? ' and a gate' : ' without a gate'), async t => {
+for (const mode of ['ambient', 'relaxed']) test('the shrine shows its jewel in ' + mode + ' and adds its gate only with room for a medium turn', async t => {
   const { w, rt, people: [me] } = await desk(t, ['kitsune'], { mode });
   const { default: shrine } = await import('../engine/abilities/inarishrine.js');
-  const random = t.mock.method(Math, 'random', () => roll);
   const task = during(startRun(me), { id: 'inarishrine', turn: true }, shrine.idle);
-  random.mock.restore();
   const has = kind => [...rt.props].some(p => p.owner === me && p.kind === kind);
-  assert.equal(has('torii'), gate);
-  assert.equal(doing(me).size, gate ? 'medium' : 'small');
+  assert.equal(has('torii'), mode === 'relaxed');
+  assert.equal(doing(me).size, mode === 'relaxed' ? 'medium' : 'small');
   await w.until(() => has('hoju'), 3000);
   await w.play(7000);
   await task;

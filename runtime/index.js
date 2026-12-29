@@ -49,7 +49,7 @@ import theShows from './showme-source.js';
 import { createEvents } from './mode-events.js';
 import { createShowMe } from './showme.js';
 import { followOwn } from './follow-own.js';
-import { createWeatherSlot, WEATHER_GONE } from './weather.js';
+import * as weatherSlot from './weather.js';
 import { createOverTop } from './over-top.js';
 import { createGesture } from './gesture.js';
 import { createThings } from './things.js';
@@ -272,7 +272,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const things = createThings({ gesture, shown: () => started && cast.length > 0, release: pointerId => input?.release?.(pointerId),
       changed: () => { if (!destroyed) emit('hitRegions', hitRegions()); }, gaveWay: () => { gaveWay = true; } });
     let gaveWay = false;                                       // ... for the input that is being answered
-    const weather = createWeatherSlot({ load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, dances: () => (together.ready() ? together.code : null), things: things.group,
+    const weather = weatherSlot.createWeatherSlot({ ...(!import.meta.companionsEmbed && { controls: weatherSlot.weatherControls }), load: loadWeather, store, idle: state.idleFor, resting: () => clockNow() - work.at(), saving, hinting, dances: () => (together.ready() ? together.code : null), things: things.group,
       hittable: (me, at) => strikes.hittable(me, at), strike: (...hit) => strikes.strike(...hit),
       failed: text => emit('change', { type: 'weather-failed', text }) });
 
@@ -1031,7 +1031,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         weather.draw('drawFront', now);
         return true;
       } catch (e) {
-        if (e === WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
+        if (e === weatherSlot.WEATHER_GONE || ownFiles.fault(who, e)) return false;   // (a picture somebody drew for it: that one is off now)
         if (!who && stage && drawing) { props.delete(drawing); who = drawing.owner; }
         if (cast.includes(who)) fail(who, e);
         else { (clock?.onError ?? report)(e); if (!stage) fx.clear(); }     // (nobody's: an effect, or a thing of someone who left)
@@ -1081,6 +1081,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
     const direct = modeEvents?.direct({
+      ...(!import.meta.companionsEmbed && options.snowByMode && loadWeather && { weather, restoreHit: strikes.putBack }),
       state, together, fights, own, joins, free, join, joinsParty, joinParty, staysAway, runs, visitors, under, emit,
       run, startParty, startDuel, turnEvil, runPair, hunting, inGroup, shown: showMe.of,
     }) ?? director;
@@ -1933,7 +1934,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents }),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
+        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); } }),
       getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
@@ -1958,6 +1960,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
       inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
+        ...(!import.meta.companionsEmbed && { inForce: weather.inForce }),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

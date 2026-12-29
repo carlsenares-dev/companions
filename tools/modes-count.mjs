@@ -250,15 +250,6 @@ async function run(cast, seed) {
       if (own) for (const member of r.runs.keys()) own.members.add(member.design.id);
     },
     branch() {},
-    medium(d, passed) {
-      const m = row.medium;
-      m.rolls++;
-      if (passed) m.passed++;
-      if (d.what.raise) {
-        m.late++;
-        if (passed) m.grew++;
-      }
-    },
     grew(r, d) {
       check(r, d);
       const own = origins.get(r);
@@ -266,7 +257,6 @@ async function run(cast, seed) {
     },
     effect(me, d) { check(null, d); },
     end(r) {
-      if (r.mediumAllowed === false && r.size === 'small') row.medium.stayedSmall++;
       liveRecords.delete(r);
       owners.delete(r);
       const own = origins.get(r);

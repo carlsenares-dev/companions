@@ -86,7 +86,7 @@ const runtime = await createRuntime({ canvas, designs: await loadEveryone(), wor
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { mode: params.get('mode'), companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { mode: params.get('mode'), snowByMode: true, companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
@@ -203,14 +203,16 @@ windows.forEach(win => {
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
 // Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the menu the snow is on the page Everyone, too.)
-const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom, overFull = $('snow-over-full'), over = () => runtime.getOptions().weather.overFull;
+const snowChoice = value => runtime.setOptions({ weather: { [runtime.inspect.mode === 'ambient' ? 'calm' : 'kind']: value } });
+const snowing = () => runtime.inspect.inForce().kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.inspect.inForce().bottom, overFull = $('snow-over-full'), over = () => runtime.inspect.inForce().overFull;
 const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = overFull.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; overFull.textContent = over() ? 'No snow over full-screen windows' : 'Snow over full-screen windows'; };
-on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
+on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else snowChoice('snow'); });
 on(more, 'click', () => runtime.commands.moreSnow());
-on(thaw, 'click', () => runtime.setOptions({ weather: { kind: 'off' } }));
+on(thaw, 'click', () => snowChoice('off'));
 on(bottom, 'click', () => runtime.setOptions({ weather: { bottom: !below() } }));
 on(overFull, 'click', () => runtime.setOptions({ weather: { overFull: !over() } }));
 runtime.on('change', offerThaw);
+runtime.on('mode', offerThaw);
 offerThaw();
 
 

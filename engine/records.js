@@ -2,7 +2,7 @@
 import { clockNow } from './clock.js';
 import { Cancelled } from './core.js';
 import { screenMode } from './modes.js';
-import { louder, losesRoll, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
+import { louder, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
 import { number } from './record-settling.js';
 export { cleans, settling } from './record-settling.js';
 
@@ -76,10 +76,7 @@ export function may(g, size, others = []) {
   const r = doing(g.me);
   if (g.n !== g.me.gen || !r) return false;
   const yes = admit(g.me, { id: r.id, size, raise: true, snow: r.snow, turn: !!r.turn }, others, r);
-  const solo = !others.length && r.runs.size === 1 && !(r.turn?.owner?.runs.size > 1);
-  const roll = solo && r.size === 'small' && size === 'medium';
-  const allowed = !!yes && (!roll || (r.mediumAllowed ??= !losesRoll(yes)));
-  if (!allowed) return false;
+  if (!yes) return false;
   raise(r, yes.size);
   raise(yes.owner, yes.size);
   return true;
