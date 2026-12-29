@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve, sep } from 'node:path';
 import { Canvas, coordinate } from './canvas.mjs';
-import { byName, plain } from './state.mjs';
 import { installLoader, hearRandom, observers } from './observe.mjs';
 import { watchRecords } from '../lib/watch-records.mjs';
 import { snowSteps } from './snow.mjs';
@@ -17,7 +16,7 @@ const spec = scenes[scene], maximum = Number(seconds) * fps;
 const canvas = new Canvas(), moves = [], random = [], stored = [], sounds = [], inputLog = [], errors = [];
 const sight = observers(canvas, moves);
 const records = watchRecords(root);
-installLoader(root, path && { path, file });
+installLoader(root, path && { path, file }, process.env.RECORD_WEB_RECORDS === '1');
 const app = path => import(new URL(path, root).href);
 const read = path => JSON.parse(readFileSync(new URL(path, root), 'utf8'));
 
@@ -127,6 +126,7 @@ const first = {}, typeOf = new WeakMap(), propIds = new WeakMap(), switchCache =
 let propNumber = 0, crossFrom, lastParty = null, picture = null;
 const mark = (event, id) => { first[event] ??= [index, id]; };
 const surface = spot => spot ? baseOf(spot)?.id ?? null : null;
+const byName = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const sort = entries => entries.sort(([a], [b]) => byName(a, b));
 
 function switches(me, events) {
@@ -138,6 +138,24 @@ function switches(me, events) {
   return value;
 }
 
+// Prop objects can point back to their owners, surfaces, and to one another.
+// The picture also observes effects whose live coordinates are in closures.
+function plain(value, depth = 4) {
+  if (typeof value === 'number') return coordinate(value);
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (!value || typeof value !== 'object' || !depth) return undefined;
+  if (value.design?.id && value.pose) return value.design.id;
+  if (value.geom && value.id) return value.id;
+  if (Array.isArray(value)) return value.map(item => plain(item, depth - 1));
+  if (value instanceof Map) return [...value].map(([key, data]) => [plain(key, depth - 1), plain(data, depth - 1)]);
+  if (value instanceof Set) return [...value].map(item => plain(item, depth - 1));
+  const result = {};
+  for (const key of Object.keys(value).sort(byName)) {
+    const field = plain(value[key], depth - 1);
+    if (field !== undefined) result[key] = field;
+  }
+  return result;
+}
 function companion(me, events) {
   return {
     x: coordinate(me.x), y: coordinate(me.y), jump: coordinate(me.jump), tilt: coordinate(me.rot),

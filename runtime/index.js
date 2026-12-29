@@ -131,7 +131,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (at >= 0) listed.splice(at, 1);
     };
     setMode(options.mode, cast);
-    if (modeOf() && loadModeRules) await waitForStart(loadModeRules());
+    if (modeOf() && loadModeRules && !await waitForStart(loadModeRules())) setMode(null, cast);
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {
       if (known.has(id)) looks.set(id, settings);
@@ -703,7 +703,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // it's still there: isCurrent), and is over for all when the asker leaves. `alone`: so it is with one friend, too.
     const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     Object.assign(acts.hooks, { intoSight, hideAway, backAgain });
-    acts.hooks.lostTrip = g => { if (g.n === g.me.gen && cast.includes(g.me)) goOn(g.me); };
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
     function recruit(me, others, script, alone, what) {
       // Another run may already own the asker while this one's continuation is queued in the same frame.
@@ -1939,7 +1938,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame', 'lostTrip']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

@@ -31,7 +31,7 @@ import { packedTimes } from './packed-times.mjs';
 import { ABILITIES, ROOT, WITHOUT_CARE, WITHOUT_OWN, WITHOUT_SHAKE, companionIds, companionParts, languageParts, madeParts } from './parts.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
-const BUDGET = 124 * 1000;                       // bytes of gzip for the script, however many companions (why it is that: web/README.md)
+const BUDGET = 122400;                          // bytes of gzip for the script, however many companions (why it is that: web/README.md)
 // (GitHub's Node 24 packs it about 0.8 kB larger than Node 26 does: what counts is what it says there.)
 // 190.4 kB for 127 companions, plus 40 at that average, rounded up to 255 kB.
 // Keep this fixed: adding companions must eventually require a size review.
@@ -126,7 +126,7 @@ const MENU_WITHOUT = {
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 
 addPart('colors', `export * from './${PAINT}';`);
-addPart('modes', "export { modeRefusal, sizeWith, takesTurn, rhythm, losesRoll } from './engine/mode-rules.js'; export { trips } from './engine/mode-trips.js';");
+addPart('modes', "export { modeWait, rhythm, losesRoll } from './engine/mode-rules.js'; export * as records from './engine/records.js';");
 // The settings sheet and its menu (web/menu.js loads it).
 addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint from './${PAINT}';`);
 // The fights, what companions play together, and what plays a Show me: a part of their own each (the runtime asks for it when a
@@ -178,7 +178,8 @@ const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'imp
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
-    b.onResolve({ filter: /[\\/]mode-(rules|trips)\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
+    b.onResolve({ filter: /[\\/]mode-rules\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
+    b.onResolve({ filter: /[\\/]records\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, 'engine/records.js') ? { path: path.join(WEB, 'records-later.js') } : null));
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
@@ -213,6 +214,7 @@ const scriptAlone = await build({
   })],
 });
 const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => path.resolve(file)));
+inScript.add(path.join(ROOT, 'engine/records.js'));   // the parts take the stand-in by the real module's name
 
 // The parts import the engine (core.js, companion.js, ...) from the script, not a copy of their
 // own: one engine, one state. Each such import becomes a small module that takes the script's
@@ -293,6 +295,7 @@ const partsPlugin = {
       if (file.startsWith(ABILITIES + path.sep) || !file.startsWith(ROOT + path.sep)) return null;
       const rel = relative(file), no = notYours(a);
       if (no) return no;
+      if (rel === 'engine/records.js' && a.namespace === 'entry' && a.importer === 'modes') return null;
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
       return { path: rel, namespace: 'shared', sideEffects: false };
     });
