@@ -21,7 +21,6 @@ export async function scratch(g, ms = 1400) {
 
 export default {
   label: 'Scratches ear',
-  size: 'small',
   async idle(g) {
     await sitUp(g);
     await scratch(g, rand(1100, 1800));

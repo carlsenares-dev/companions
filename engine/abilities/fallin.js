@@ -169,7 +169,6 @@ async function alone(g) {
 
 export default {
   label: 'Down the hole',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

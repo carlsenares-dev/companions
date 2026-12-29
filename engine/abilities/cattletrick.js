@@ -28,7 +28,6 @@ const FAR_LEG = LEG.map(([c, r, col]) => [c, r, col === '#F4EEDD' ? '#C1B9A7' : 
 
 export default {
   label: 'Hides tracks',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

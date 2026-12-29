@@ -8,6 +8,7 @@ import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
 import { ownParts } from './own-moves.js';
 import { playParts } from './play-editor.js';
+import { hatParts } from './hat-editor.js';
 import { skinParts } from './skin-editor.js';
 
 const results = [], place = document.getElementById('place');
@@ -24,6 +25,8 @@ function tellWhere() {
 const until = async (done, ms = 8000) => { const end = performance.now() + ms; while (!done() && performance.now() < end) await pause(20); return !!done(); };
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
+
+const still = new Set();                                       // the editors that are open
 
 // An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
 function open({ size = [1040, 782], double = false, host = async () => {}, create = createEditor, ...options } = {}) {
@@ -54,11 +57,12 @@ function open({ size = [1040, 782], double = false, host = async () => {}, creat
     async key(key, more = {}) { (el => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...more })))(place.contains(document.activeElement) ? document.activeElement : paper()); await frame(); },
     async start(kind = 'legs', n = 16) { await this.click(`[data-focus="start:size:${n}"]`); await this.click('[data-focus="start:empty"]'); if (kind !== 'legs') { await this.click(`[data-focus="kind:${kind}"]`); paper().focus(); } },
     // The templates, once their button is pressed.
-    async templates() { if (one('[data-focus="start:templates"]').getAttribute('aria-expanded') !== 'true') await this.click('[data-focus="start:templates"]'); await until(() => one('[data-shape]'), 'the templates'); },
+    async templates() { if (one('[data-focus="start:templates"]').getAttribute('aria-expanded') !== 'true') await this.click('[data-focus="start:templates"]'); await until(() => one('[data-shape]')); },
     color: async hex => { if (!one(`[data-color="${hex}"]`)?.classList.contains('on')) await me.click(`[data-color="${hex}"]`); },
     companion: () => one('iframe')?.contentWindow.document && place.querySelector('iframe'),
-    close() { editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
+    close() { still.delete(me); editor.destroy(); if (double) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(sheet => sheet !== large); },
   };
+  still.add(me);
   return me;
 }
 // Someone with two legs, two eyes and arms, on 16 squares.
@@ -911,7 +915,7 @@ const PARTS = {
     const right = card(); await me.key('Home'); const home = card(); await me.key('End');
     check('two tabs, and the arrow keys, Home and End open them', right.chosen === 'tab:moves' && right.body && !right.moves && home.chosen === 'tab:body' && !home.body && card().chosen === 'tab:moves' && me.on() === me.one(tab('moves')), { right, home });
     await until(() => me.one(`${sleep} small`).textContent);
-    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down; When a bug turns up: Stomp; When it wins: As it does by itself; When it loses: As it does by itself; Now and then: Hide and peek + 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
+    check('a row for each moment says what it does then', me.all('.ed-moves .ed-known-head').map(one => [...one.querySelectorAll('span:not(.ic), small')].map(part => part.textContent).join(': ')).join('; ') === 'When it walks: Walks; When it hops: Hops; When it goes far: Jetpack, hook and more; When it sleeps: Lies down; In a fight: As it does by itself; When a bug turns up: Stomp; When it wins: As it does by itself; When it loses: As it does by itself; Now and then: Hide and peek + 2 more; Dances: As it does by itself; With the mouse pointer: Jumps up at it', { said: me.one('.ed-moves').textContent });
     check('and no worker is there before a row is open', running.workers.size === 0 && !me.told.length);
 
     // The pictures.
@@ -1565,7 +1569,7 @@ const PARTS = {
         await me.click('[data-focus="known:arms"]'); await me.click('[data-focus="ready:arms:block"]'); look('arms that are added'); await me.click('[data-focus="both:arms"]'); look('one side alone'); await me.click('[data-focus="both:arms"]'); await me.key('z', { metaKey: true }); await me.key('b');
         await me.click('[data-focus="tool:select"]'); await me.stroke([[4, 10], [5, 12]]); await me.click('[data-focus="do:copy"]'); look('a selection'); await me.key('Escape'); look('something to paste');
         await me.click('[data-focus="tab:moves"]'); await until(() => me.one('[data-focus="moment:walk"] small').textContent); look('its animations');
-        for (const as of ['walk', 'hop', 'travel', 'sleep', 'attack', 'idle', 'dance', 'pointer', 'win', 'lose']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
+        for (const as of ['walk', 'hop', 'travel', 'sleep', 'fight', 'attack', 'idle', 'dance', 'pointer', 'win', 'lose']) { await me.click(`[data-focus="moment:${as}"]`); await until(() => me.all('.ed-tile canvas').every(one => one.matches('.ed-drawn'))); look(`its animations: ${as}`); if (size[1] >= 520 || !stacked) { const head = me.one(`[data-focus="moment:${as}"]`); head.click(); head.click(); await frame(); seen(`[data-focus="moment:${as}"]`, 'when it opens'); } }
         me.one('.ed-body').scrollTop = 0; await me.click('[data-focus="tab:body"]');
         await me.click('[data-focus="tool:size"]'); look('its size');
         for (let i = 0; i < 5; i++) await me.click('[data-edge="top"][data-way="less"]');
@@ -1774,10 +1778,10 @@ export default async function all() {
   const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
-  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
+  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...hatParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
     at(name);
-    try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }
+    try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); for (const one of still) one.close(); place.replaceChildren(); }   // (left open, its styles would change what comes after)
   }
   clearInterval(telling);
   return JSON.stringify(results);

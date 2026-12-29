@@ -23,7 +23,6 @@ async function stamp(g, high, land) {
 
 export default {
   label: 'Loses word',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

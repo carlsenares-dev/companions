@@ -70,6 +70,7 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 | `design` | `id`, `n`: which one of its designs this is, `text`: the design as JSON | `ready` | its code is loaded |
 | `show` | `scene`, `cast`: `[{ id, settings }]`, `front`, `size`, `hidden`, `call` | `beat` | every second, unless it rests |
 | `wear` | `id`, `settings` | `shown` | `call`, `missing`: the scene has been drawn, without those |
+| `hats` | `hats`: those that people made and that somebody in it has on, each as in its file with its `for`. Before the `show` or `wear` that puts one on | | |
 | `play` | `id`, `key`, `how`, `call` | `played` | `call`, `played`, `reason`, `moved`: whether they stand elsewhere now than was wanted |
 | `halt` | | `halted` | `moved` |
 | `dress` | `values`: the look's colors and two heights | `refused`, `failed` | `id`, `text`: a design didn't get through the check, or threw |

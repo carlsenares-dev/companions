@@ -3,7 +3,7 @@
 // a reply. Playing with others (file basketball, the party) is in together.js.
 // Every action takes a run token g; g.me is the companion it moves.
 
-import { admit, during, cleans } from './records.js';
+import { during, cleans } from './records.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
 import { arrive, baseOf, roomIn, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
@@ -775,14 +775,8 @@ async function dwell(ms, g, state) {
     // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end && !me.aside;) {
       const noticed = hooks.weather?.notice(me);
-      const decision = noticed?.decision ?? (noticed ? admit(me, { id: noticed.id, turn: true })
-        : noticed !== false && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
-      if (decision) {
-        me.idle = false;
-        await during(g, decision, noticed || playWithPointer);
-        if (cleans(g)) me.idle = true;
-        break;
-      }
+      if (noticed) { me.idle = false; await during(g, { id: 'weather', kind: noticed.id, turn: true }, noticed); me.idle = true; break; }
+      if (pointerCalls(me) && !hooks.weather?.waits?.(me)) { me.idle = false; await during(g, 'pointer', playWithPointer); me.idle = true; break; }
       await tick(g);
     }
   }
@@ -794,11 +788,9 @@ async function dwell(ms, g, state) {
 async function somethingOfItsOwn(g) {
   const { me } = g, ways = ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
   if (!ways.length) return;
-  const id = ways.find(id => ability(id).due?.(me)) ?? ways[Math.floor(Math.random() * ways.length)];
-  const decision = admit(me, { id, turn: true });
-  if (!decision) return;
   me.atIt = g.n;
-  await during(g, decision, () => ability(id).idle(g));
+  const id = ways.find(id => ability(id).due?.(me)) ?? ways[Math.floor(Math.random() * ways.length)];
+  await during(g, { id, turn: true }, () => ability(id).idle(g));
   if (cleans(g)) me.atIt = 0;
 }
 
@@ -818,35 +810,26 @@ export async function aliveLoop(g, state) {
     if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; const ms = rand(4000, 9000) * activityOf(me).rest; await during(g, 'hang', () => wait(ms, g)); await during(g, 'letGo', hooks.comeDown); continue; }
     me.idle = true; me.living = g.n;                 // (for the runtime: what it does now is of its own choice)
     left = await dwell(left ?? rand(4000, 9000) * after, g, state);
-    if (me.aside && !me.lost && !restless(me)) { me.idle = false; await during(g, 'aside', stepAside); continue; }
+    me.idle = false;
+    if (me.aside && !me.lost && !restless(me)) { await during(g, 'aside', stepAside); continue; }
     left = null;
     // (Not on a part of the floor with something under it: it moves on first.)
     if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !isOver(me)) {
-      const sleeping = admit(me, 'nap'), down = aloft(me) && admit(me, 'down');
-      after = 1;
-      if (!sleeping) continue;
-      me.idle = false;
-      if (down) await during(g, down, () => travelTo(spots.near(me) || spots.far(me), g));   // up in the air (wander.js): down onto something first
-      await during(g, sleeping, () => nap(g, state)); continue;
+      if (aloft(me)) await during(g, 'down', () => travelTo(spots.near(me) || spots.far(me), g));   // up in the air (wander.js): down onto something first
+      await during(g, 'nap', () => nap(g, state)); after = 1; continue;
     }
     if (me.lost || restless(me)) {
       const covered = me.lost;
-      me.idle = false;
       me.lost = false; me.living = 0;
       await during(g, 'moveOn', () => moveOn(g, covered));
       after = 1; continue;
     }
     // (The one that waited comes once its code is here and it can. Whoever is taken from this life of its own meanwhile, by a hand, say, meets none.)
-    const draw = {};
-    const things = nextThings(me, draw), waited = due && pestsReady() && things.find(([, weight, act]) => weight && act === due);
-    const [id, , act, big, name, others] = waited || weighted(things, t => t[1]);
-    const decision = admit(me, { id: name ?? id, turn: ['weather', 'babies', 'pests'].includes(id) }, others);
-    if (!decision) { after = 1; continue; }
-    draw.noSite?.();
-    me.idle = false;
+    const things = nextThings(me), waited = due && pestsReady() && things.find(([, weight, act]) => weight && act === due);
+    const [id, , act, big, name] = waited || weighted(things, t => t[1]);
     if ((act === aBug || act === aGlitch) && !pestsReady()) { due ??= act; after = 1; continue; }
     if (waited) due = null;
-    await during(g, decision, act);
+    await during(g, id ? { id, kind: name, turn: ['weather', 'babies', 'pests'].includes(id) } : name, act);
     after = big;
   }
 }
@@ -917,7 +900,7 @@ async function awayUntilFree(g) {
 // floats flies around about a third of the time, when there's open air above it (wander.js); up in
 // the air, no pest turns up for it (they come out of a surface). While windows cover all of it, it only does what it can do
 // where it is, by itself.
-function nextThings(me, draw) {
+function nextThings(me) {
   const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
   return [
     [null, 36, shuffle, 1, 'shuffle'],
@@ -927,10 +910,10 @@ function nextThings(me, draw) {
     ['sunglasses', 5, sunglasses, 1.3],
     ['chair', kids || here ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up || here ? 0 : 1, aBug, 2, 'bug'],
-    ['pests', up || here ? 0 : 1 / 6, aGlitch, 2, 'glitch'],
+    ['pests', up || here ? 0 : 1, aBug, 2],
+    ['pests', up || here ? 0 : 1 / 6, aGlitch, 2],
     ['babies', kids || here ? 0 : 3, spawnBabies, 2],
-    ...(hooks.weather?.things?.(me, draw) ?? []),       // (in the snow it stands in: engine/weather/moves.js)
+    ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));
 }
 

@@ -12,7 +12,6 @@ const BALLS = [['#EF3340', '#FFAAA6', '#B91B32'], ['#448FCA', '#A9E3FF', '#28629
 
 export default {
   label: 'Juggles',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me); setShape(me, 'normal', 'front');

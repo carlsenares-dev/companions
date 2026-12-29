@@ -864,7 +864,7 @@ The build stops if a part imports a private name or needs an export missing from
 The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
 menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
 
-Tracking actions in the shared runtime brought the script to 121,129 bytes gzip, so the 122 kB limit leaves 871 bytes free.
+With action records in the shared runtime, the script weighs 121,443 bytes gzip. The 122 kB limit leaves 557 bytes free.
 
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
 shares and each language) and fails on any esbuild warning or when the script exceeds 122 kB gzip

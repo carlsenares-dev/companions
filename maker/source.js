@@ -543,8 +543,7 @@ export function uncounted(skin) {
 }
 
 // ---------- its animations ----------
-// Those that are picked for their moment, in the order they are laid into the design: walk, fly, sleep, attack, then those for now and
-// then and the dances, each as they were picked.
+// Those that are picked for their moment, in the order they are laid into the design. Within a moment the order of the picks counts.
 export function pickedOf({ plays = [], picks }) {
   const byId = new Map(plays.map(play => [play.id, play]));
   return PLAYED.flatMap(as => [picks[as] ?? []].flat().map(id => byId.get(id)).filter(play => play?.as === as));
@@ -594,7 +593,7 @@ export function playToOpen(source, whole, id = null) {
 // the one with its id. Gives { source, picked, problem }.
 //   pick      true: it's picked for its moment, false: it isn't. Without it a new one is, and one whose moment has changed;
 //             any other stays as it was. One whose moment has changed leaves the pick of the old one in any case
-//   picked    whether it's picked now. Not when there are MOST.idle for now and then already, or as many dances: it's kept all the same
+//   picked    whether it's picked now. Not when there are MOST.idle already for this moment: it's kept all the same
 //   problem   null, or why nothing has changed: "most" (there are MOST.plays), "colors" (there is no letter left for one of
 //             its colors) or "wrong" (it isn't an animation, or a skin has its id)
 // Whether the file has room for it is for room.js to say, as with skins.

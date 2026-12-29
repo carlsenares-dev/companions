@@ -18,7 +18,6 @@ const fadeOut = (g, o) => animate(300, g, t => { o.alpha = 1 - t; }).finally(() 
 
 export default {
   label: 'Big jump',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     const end = spotPoint(me, spot);

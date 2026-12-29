@@ -106,7 +106,6 @@ async function byEagle(g, spot, end, from) {
 
 export default {
   label: 'Eagle flight',
-  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

@@ -209,7 +209,6 @@ function half(g, x, y, s, k) {
 
 export default {
   label: 'Carries egg',
-  size: 'big',
   async idle(g) {
     if (itsTurn(g.me, 'egg', 12, 24)) await hatch(g);
   },

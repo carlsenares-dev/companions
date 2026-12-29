@@ -187,7 +187,6 @@ async function byRope(spot, end, g, start) {
 
 export default {
   label: 'Rope and arrow',
-  size: 'big',
   goes: (me, spot) => tripLength(me, spot) >= SHORT,
   async travel(spot, g, start) {
     const me = g.me, end = spotPoint(me, spot);

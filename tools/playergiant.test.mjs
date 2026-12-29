@@ -84,6 +84,37 @@ test('let go at any moment, it is gone soon and leaves nothing behind', () => {
   }
 });
 
+test('both the flying pixels and the ones in place are plain in their own color', async t => {
+  const { bringBlocks } = await import('../engine/own-blocks.js');
+  const { readFile } = await import('node:fs/promises');
+  const { block } = JSON.parse(await readFile(new URL('./blocks/stripe.json', import.meta.url)));
+  const old = document.createElement;
+  t.after(() => { document.createElement = old; bringBlocks([]); props.clear(); });
+  screen(400, 260);
+  const me = builder(200), body = takeApart(me);
+  bringBlocks([block]);
+  function painted(kind) {
+    me.block = kind;
+    const sheets = [];
+    document.createElement = () => {
+      const ctx = context(), paint = [];
+      ctx.fillRect = (...rect) => paint.push([ctx.fillStyle, ...rect]);
+      ctx.drawImage = () => paint.push('picture');
+      sheets.push(paint);
+      return { getContext: () => ctx };
+    };
+    const big = giantOf(me, () => ({ x: 800, y: env.H - 6 }), 3, 1, body, { fly: 100, takes: 100 });
+    const parts = sheets.length;
+    big.draw(now + 50);
+    assert.ok(sheets.slice(parts).some(calls => calls.length));
+    big.draw(now + 250);
+    assert.ok(sheets.slice(0, parts).every(calls => calls.length));
+    props.delete(big);
+    return sheets;
+  }
+  assert.deepEqual(painted('block:' + block.id), painted('linen'));
+});
+
 test('its canvases stay small, however big it is and however sharp the screen', () => {
   const made = [], real = document.createElement;
   document.createElement = () => { const c = real(); made.push(c); return c; };

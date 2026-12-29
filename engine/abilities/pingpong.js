@@ -35,7 +35,6 @@ async function fly(g, tiny, a, b, ms, high) {
 
 export default {
   label: 'Pings friends',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

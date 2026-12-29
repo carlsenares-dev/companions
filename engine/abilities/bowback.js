@@ -202,7 +202,6 @@ export const bout = tokens => (tokens.length > 1 ? sumo(tokens) : wagtail(tokens
 
 export default {
   label: 'Bows back',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

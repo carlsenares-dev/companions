@@ -96,7 +96,6 @@ async function selfHug(g) {
 
 export default {
   label: 'Big hug',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, now = clockNow();
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.

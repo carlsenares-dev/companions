@@ -210,7 +210,6 @@ export async function findRobots(g) {
 
 export default {
   label: 'Finds robots',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -126,7 +126,6 @@ export async function asking([g, gF]) {
 
 export default {
   label: 'Asks first',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

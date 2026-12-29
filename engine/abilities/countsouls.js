@@ -22,7 +22,6 @@ const RUNAWAY = 3;               // which one sneaks off (it's counted last)
 
 export default {
   label: 'Counts souls',
-  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me), dir = Math.random() < 0.5 ? 1 : -1;
     const weapon = weaponOf(me), reach = reachOf(itemPx(me, weapon));

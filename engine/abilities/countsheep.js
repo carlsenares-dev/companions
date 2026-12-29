@@ -83,7 +83,6 @@ async function nodOff(g, ms) {
 
 export default {
   label: 'Counts sheep',
-  size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['pig', 'cow'],
   async idle(g) {

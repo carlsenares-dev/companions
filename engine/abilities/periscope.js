@@ -40,7 +40,6 @@ async function lookOut(g, eyes, looks) {
 
 export default {
   label: 'Nobody home',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (!me.anchor) return;

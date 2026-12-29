@@ -188,7 +188,6 @@ async function statue(g) {
 
 export default {
   label: 'Almost caught',
-  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

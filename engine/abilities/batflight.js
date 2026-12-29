@@ -37,7 +37,6 @@ export async function touchDown(g) {
 
 export default {
   label: 'Bat flight',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, hang = spot.rest === 'hang';
     const target = () => (hang ? belowHang(me, spot) : spotPoint(me, spot));

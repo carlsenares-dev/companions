@@ -251,7 +251,6 @@ onNaughty.add((santa, evil) => {
 
 export default {
   label: 'Joins Santa',
-  size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['santa'],
   async idle(g) {

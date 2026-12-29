@@ -14,7 +14,6 @@ const SPEED = 30;               // how fast it glides along its slant, its pixel
 
 export default {
   label: 'Fire glide',
-  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, fire = fireOf(me);

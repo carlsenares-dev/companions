@@ -32,7 +32,6 @@ const FROM = 6.5, TO = 7.5;       // the pools: how far before and after the rin
 
 export default {
   label: 'Dolphin jump',
-  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me);
     // To the side with more room on its surface (either, if both have it).

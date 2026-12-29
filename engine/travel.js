@@ -2,7 +2,7 @@
 // Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or, going
 // down, a parachute (generalways.js), or a row of sky windows (skywindows.js).
 
-import { open, close, admit } from './records.js';
+import { open, close, why } from './records.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
 import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
@@ -43,9 +43,7 @@ export async function travelTo(spot, g, how, ownHop = false) {
   still(g);
   const me = g.me;
   if (spot) spot = allowed(me, spot);
-  if (!spot || !spotPoint(me, spot)) return;
-  const trip = admit(me, 'travel');
-  if (!trip) return;
+  if (!spot || !spotPoint(me, spot) || !why(me, 'travel')) return;
   const from = me.anchor;
   me.dest = spot; me.moving = true; me.anchor = null;
   const wasSitting = me.pose.sit;
@@ -71,8 +69,7 @@ export async function travelTo(spot, g, how, ownHop = false) {
   // hopping from surface to surface.
   const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
-  trip.what.id = way.route ? 'route' : way;
-  const record = open([g], trip);
+  const record = open([g], way.route ? 'route' : way);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);

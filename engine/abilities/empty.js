@@ -26,7 +26,6 @@ const turn = (g, from, to, ms) => animate(ms, g, t => {
 
 export default {
   label: 'Empties out',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, base = me.anchor && baseOf(me.anchor), geo = base?.geom();
     if (!geo || me.anchor.rest === 'lean') return;

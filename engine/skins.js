@@ -47,7 +47,7 @@
 import { RIGHT_COLORS, forBoth, limbColors } from './arms.js';
 import { LETTER } from './block-shape.js';
 import { hash, rand } from './core.js';
-import { mixHex, hslToHex, lightness, opaque, ramp } from './color.js';
+import { mixHex, hslToHex, lightness, opaque, ramp, toLab, fromLab } from './color.js';
 import { HERE, chosenPalette, clearEyes, inSquares, namesOf } from './paint.js';
 import * as fx from './particles.js';
 import { LIMB_LETTERS, PICTURE_LETTERS } from './plays-here.js';
@@ -74,6 +74,33 @@ export const SKINS = {
   aurora:   { label: 'Aurora', color: '#2FD39A', eye: '#08201A', fx: 'aurora' },
 };
 
+// A file id can also belong to a drawn skin. Only the choice carries the prefix.
+export const colorChoice = id => 'color:' + id;
+export const colorId = choice => typeof choice === 'string' && /^color:my-[a-z0-9]{12}$/.test(choice) ? choice.slice(6) : null;
+let brought = {};
+export const recipe = key => SKINS[key] ?? (import.meta.companionsEmbed ? undefined : brought[key]);
+
+// Each recipe owns its caches. Replacing the list releases them, including the previous shade tried in a preview.
+export function bringColors(list) {
+  brought = Object.fromEntries(list.map(({ id, name, colors: [hex] }) => {
+    const choice = colorChoice(id), before = brought[choice];
+    if (before?.hex === hex && before.label === name) return [choice, before];
+    const [l, a, b] = toLab(hex), floor = lightness(SKINS.black.color);
+    const like = Math.hypot(a, b) > 0.04 ? null : l >= 0.93 ? 'white' : l <= 0.30 ? 'black' : null;
+    const color = l < floor ? fromLab([floor, a, b]) : hex;
+    return [choice, { ...SKINS[like], like, color, hex, label: name ?? hex, looks: new WeakMap(), painted: new WeakMap() }];
+  }));
+}
+
+// A still picture has no frame of its own. Only its synchronous look calculation sees this color.
+export function tryingColor(design, color, paint) {
+  const saved = brought;
+  try {
+    bringColors([color]);
+    return lookFor(design, colorChoice(color.id), paint);
+  } finally { brought = saved; }
+}
+
 // Lava: veins of molten rock flowing through a dark crust, hotter toward their middle.
 const LAVA = [[1.45, '#FFE680'], [1.05, '#FFA024'], [0.7, '#E04A14']];
 // A color this much lighter or darker than the body is one of its features (eyes, a mouth, a
@@ -84,8 +111,8 @@ const BUSY = new Set(['sparkle', 'lava', 'galaxy']);
 // Every skin a companion can wear: the shared ones it doesn't leave out, then its own.
 export function skinsFor(design) {
   const mine = design.skins || {};
-  const own = Object.entries(mine).filter(([k, s]) => !SKINS[k] && s.label).map(([k]) => k);
-  return [...Object.keys(SKINS).filter(k => !mine[k]?.off), ...own];
+  const own = Object.entries(mine).filter(([k, s]) => !recipe(k) && s.label).map(([k]) => k);
+  return [...Object.keys(SKINS).filter(k => !mine[k]?.off), ...own, ...import.meta.companionsEmbed ? [] : Object.keys(brought)];
 }
 
 // The Matrix effect: green code running down the body, from the bright head of a drop to its
@@ -153,7 +180,7 @@ export function choicesOf(design) {
 }
 
 // And which of them stay with nothing chosen, in each of the shared skins it can wear: a design can have other colors for one.
-export const usualIn = design => skinsFor(design).filter(key => SKINS[key]?.color).map(key => lookFor(design, key).keep);
+export const usualIn = design => skinsFor(design).filter(key => recipe(key)?.color).map(key => lookFor(design, key).keep);
 
 // How much of the drawing each color covers, largest first: [[color, share], ...]. For swatches.
 function sharesOf(design, colors, main) {
@@ -248,9 +275,10 @@ const looks = new WeakMap();
 // paint: what a person chose to take a shared skin's color (paint.js). Where the code for that isn't here (yet), it's as
 // without a choice.
 export function lookFor(design, key = 'original', paint = null) {
-  if (HERE && paint && SKINS[key]?.color && Object.keys(paint).length) return chosenLook(design, key, paint);
-  let byKey = looks.get(design);
-  if (!byKey) looks.set(design, (byKey = new Map()));
+  if (HERE && paint && recipe(key)?.color && Object.keys(paint).length) return chosenLook(design, key, paint);
+  const cache = import.meta.companionsEmbed ? looks : recipe(key)?.looks ?? looks;
+  let byKey = cache.get(design);
+  if (!byKey) cache.set(design, (byKey = new Map()));
   if (!byKey.has(key)) byKey.set(key, makeLook(design, key));
   return byKey.get(key);
 }
@@ -261,9 +289,10 @@ export function lookFor(design, key = 'original', paint = null) {
 const chosenLooks = new WeakMap(), KEPT = 6;
 let made = 0;
 function chosenLook(design, key, paint) {
-  if (!chosenLooks.has(design)) chosenLooks.set(design, new Map());
-  const kept = chosenLooks.get(design), choice = key + JSON.stringify(paint);
-  const look = kept.get(choice) ?? Object.assign(lookIn(design, key, paint), { id: `${key}+${++made}`, paint });
+  const cache = import.meta.companionsEmbed ? chosenLooks : recipe(key)?.painted ?? chosenLooks;
+  if (!cache.has(design)) cache.set(design, new Map());
+  const kept = cache.get(design), choice = key + JSON.stringify(paint);
+  const look = kept.get(choice) ?? Object.assign(lookIn(design, key, paint), { id: `${key}${recipe(key)?.hex ?? ''}+${++made}`, paint });
   kept.delete(choice); kept.set(choice, look);
   if (kept.size > KEPT) kept.delete(kept.keys().next().value);
   return look;
@@ -325,7 +354,7 @@ function besidePaint(extra, { drawings }) {
 function colorsIn(design, skin, pal, own) {
   const colors = { ...pal.colors, ...pal.added };
   if (skin.color) {
-    const tones = skin.stops ? ramp(skin.stops) : ramp(['#000000', skin.color, '#FFFFFF']), at = place(design, pal, lightness(skin.color));
+    const tones = skin.stops ? ramp(skin.stops) : ramp(['#000000', skin.color, '#FFFFFF']), at = (!import.meta.companionsEmbed && skin.hex ? placeAll : place)(design, pal, lightness(skin.color));
     for (const [middle, letters] of pal.around) for (const k of letters) if (!pal.keep.has(k)) colors[k] = colors[k] === pal.colors[middle] ? skin.color : tones.at(at.get(k));
     for (const k of Object.keys(pal.added)) if (!pal.keep.has(k)) colors[k] = tones.at(at.get(k));
   }
@@ -341,17 +370,17 @@ function featuresOf(pal) {
 }
 
 function makeLook(design, key, paint = null) {
-  const own = design.skins?.[key];
+  const skin = recipe(key) ?? SKINS.original, hex = !import.meta.companionsEmbed && skin.hex;
+  const own = design.skins?.[import.meta.companionsEmbed ? key : skin.like || key];
   const drawn = own && (own.body || own.items || own.ink) ? outfitOf(design, own) : null;
-  const shared = SKINS[key] ? key : 'original';
-  const skin = SKINS[shared], pal = paint ? chosenPalette(design, paletteOf(design), paint) : paletteOf(design), main = pal.main, its = forBoth(own?.colors);
+  const pal = paint ? chosenPalette(design, paletteOf(design), paint) : paletteOf(design), main = pal.main, its = forBoth(own?.colors);
   // The skin's static color for every key of the palette. (Its own last: chosen for both arms, a color goes over the one a
   // skin of ours has for the right arm alone.)
   const colors = colorsIn(design, skin, pal, own), chosen = chosenIn(key, own), painted = forBoth(own?.ink?.plain) || {};
   Object.assign(colors, chosen);
   // Painted square by square: the colors of its squares, and those its letters have where there is no such paint. (Paint in
   // the body has none of those, and outside its original look only the letters it goes along with.)
-  const inBody = own?.ink ? null : design.body.ink, isOriginal = !own && shared === 'original';
+  const inBody = own?.ink ? null : design.body.ink, isOriginal = !own && skin === SKINS.original;
   const inks = (isOriginal ? inBody : own?.ink)?.colors, follows = isOriginal ? null : inBody?.follows, plain = own?.ink ? { ...colors, ...painted, ...chosen } : colors;
   // The letters no effect moves over: chosen or painted by the person.
   const still = new Map([[colors, new Set(Object.keys(chosen))], [plain, new Set(Object.keys({ ...painted, ...chosen }))]]);
@@ -370,10 +399,10 @@ function makeLook(design, key, paint = null) {
   const shut = color => mixHex(color, skinOf(main).closed ?? 0.6);
   let shares = null;
   const look = {
-    key, id: key, label: own?.label || skin.label, fx: kind,
+    key, id: hex ? key + hex : key, label: own?.label || skin.label, fx: kind,
     main: plain[main],
     // A shared color skin's own color (for its swatch); null for the design's own colors and its own skins.
-    skinColor: SKINS[key] && skin.color ? skin.color : null,
+    skinColor: hex || skin.color || null,
     get shares() { return shares ??= sharesOf(drawn || design, plain, main); },
     eye: bodyEye,
     closed: shut(plain[main]),
@@ -508,7 +537,7 @@ function makeLook(design, key, paint = null) {
     const color = all ? solid(tag, 0, 0, 0, '.') : staticColor(k, role, colors);
     return opaque(opacity ? through(tag, color) : color);
   };
-  if (paint) clearEyes(design, look, pal, colors, colorsIn(design, skin, paletteOf(design), own));
+  if (paint || hex) clearEyes(design, look, pal, colors, hex ? null : colorsIn(design, skin, paletteOf(design), own));
   return look;
 }
 

@@ -152,7 +152,6 @@ export async function checkItself(g) {
 
 export default {
   label: 'Robot test',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

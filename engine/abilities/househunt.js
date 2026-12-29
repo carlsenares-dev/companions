@@ -331,7 +331,6 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
 
 export default {
   label: 'Tries houses',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     me.movedAt ??= clockNow() - KEEPS * 0.6;

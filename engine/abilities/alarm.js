@@ -11,7 +11,7 @@
 // then the other), shown in turn; without them it still shakes.
 
 import { clockNow } from '../clock.js';
-import { admit, effect, during, wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
+import { why, during, wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
 import { cast, pointOf, setShape, sitsToSleep } from '../companion.js';
 import { BANG } from '../props.js';
 import { props } from '../stage.js';
@@ -72,7 +72,7 @@ export async function ring(g) {
   const me = g.me, s = me.s, p = me.pose;
   me.nextRing = clockNow() + RING_AGAIN;
   for (const o of cast) {
-    if (o === me || !o.sleeping || o.alpha <= 0 || !effect(o, { id: 'wake', by: me }, [me])) continue;
+    if (o === me || !o.sleeping || o.alpha <= 0 || !why(o, { id: 'wake', by: me })) continue;
     o.wakeRequest = true;
     fx.emit({ kind: 'sprite', art: BANG, x: o.x, y: (o.bbox ? o.bbox.t : o.y - 14 * o.s) - 4 * o.s, vy: -3 * o.s, life: 800, scale: Math.max(1, Math.round(o.s * 0.8)) });
   }
@@ -95,11 +95,8 @@ export async function ring(g) {
   p.armR = 'side'; p.eyes = 'center';
 }
 
-const alarms = new WeakMap();
-
 export default {
   label: 'Rings alarm',
-  size: 'big',
   range: 'far',
   async idle(g) {
     const me = g.me;
@@ -116,7 +113,6 @@ export default {
       const me = g.me;
       sitsToSleep(me);
       me.alarmDue = false;
-      alarms.delete(me);
       me.pose.eyes = 'closed';
       me.rotAround = 'feet';
       try {
@@ -132,18 +128,13 @@ export default {
         const [, at] = bells(me)[second % 2];
         fx.emit({ kind: 'square', x: at.x, y: at.y - 2 * me.s, vy: -3 * me.s, life: 300, size: 0.5, color: '#C9CED6', fade: 0.7 });
       }
-      if (!me.alarmDue && due(me) && new Date(Date.now()).getMinutes() < 2) {
-        const alarm = admit(me, { id: 'alarm', turn: true });
-        if (alarm) { alarms.set(me, alarm); me.alarmDue = true; me.wakeRequest = true; }
-      }
+      if (!me.alarmDue && due(me) && new Date(Date.now()).getMinutes() < 2 && why(me, 'alarm')) { me.alarmDue = true; me.wakeRequest = true; }
     },
     zeds: me => ({ x: me.x + 5 * me.s, y: (me.bbox ? me.bbox.t : me.y - 14 * me.s) + 2 * me.s }),
     async wakeUp(g) {
       if (!g.me.alarmDue) return;
-      const alarm = alarms.get(g.me);
-      alarms.delete(g.me);
       g.me.alarmDue = false;
-      if (alarm) await during(g, alarm, ring);
+      await during(g, { id: 'alarm', turn: true }, ring);
     },
   },
   // Rung at: the pest comes closer, the alarm goes off right at it, and rings of sound pound

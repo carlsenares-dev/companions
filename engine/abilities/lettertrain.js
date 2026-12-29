@@ -59,7 +59,6 @@ export function lay(a, b, s) {
 
 export default {
   label: 'Letter train',
-  size: 'big',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, u = Math.max(1, Math.round(s0 * 0.45));
     let end = spotPoint(me, spot);

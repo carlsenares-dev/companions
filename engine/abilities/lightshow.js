@@ -18,7 +18,6 @@ const SHOW = 3600;               // ms
 
 export default {
   label: 'Light show',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

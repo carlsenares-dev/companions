@@ -17,7 +17,6 @@ const FALL = 150;                // how fast he falls, at the end (his pixels pe
 
 export default {
   label: 'Gold landing',
-  size: 'big',
   down: true,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

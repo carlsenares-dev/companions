@@ -201,7 +201,6 @@ async function letDown({ face }, spot, g, from, how = {}) {
 
 export default {
   label: 'Climbs walls',
-  size: 'big',
   // Up a wall straight onto the spot's surface, or down (or across) a thread.
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);

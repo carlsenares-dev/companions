@@ -149,7 +149,6 @@ async function alone(g, set) {
 
 export default {
   label: 'Incognito',
-  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

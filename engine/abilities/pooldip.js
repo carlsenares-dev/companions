@@ -28,7 +28,6 @@ const LILY = thing(['...P...', '.P.W.P.', 'PWPYPWP', '.PWWWP.', 'gGGGGGg'], { P:
 
 export default {
   label: 'Goes fishing',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

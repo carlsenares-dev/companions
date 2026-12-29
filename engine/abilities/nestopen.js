@@ -45,7 +45,6 @@ async function onTheSpot(g, set) {
 
 export default {
   label: 'Opens up',
-  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);
