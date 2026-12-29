@@ -16,6 +16,7 @@ import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface } from './company.js';
+import { restingX } from './anybody.js';
 import { onFeet } from './catposes.js';
 import { sitDown, standUp } from './sitdown.js';
 
@@ -68,7 +69,7 @@ export async function headbunt(gC, gF) {
     p.eyes = 'closed';
     await wait(350, gC);
     p.eyes = 'center';
-    const x0 = C.x, to = clamp(F.x + side * 36 * s, lo, hi);
+    const x0 = C.x, to = restingX(C, base, clamp(F.x + side * 36 * s, lo, hi));
     onFeet(C, side);
     p.legs = 'walk';
     await animate(clamp(Math.abs(to - x0) / (12 * s), 0.3, 3) * 1000, gC, t => { C.x = lerp(x0, to, t); p.stride = Math.abs(C.x - x0) / (2 * s); p.tail = 0.25 * Math.sin(t * 14); });

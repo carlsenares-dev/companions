@@ -110,13 +110,25 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
   function choose(one, place) { savers.splice(savers.indexOf(one), 1); at(50, () => one.chosen(place)); }
   let watched = null, animations = !is('the system shows no animations'), touched = -200 * 60000;
   // Windows' scale; whether its taskbar hides itself, and is out then; the window somebody has by its title bar: { w, x, y: where, is: how it goes }.
-  let scaled = 1, hides = false, isOut = false, turned = 0, grabbed = null;   // (turned: when it came out or went)
+  let scaled = 1, hides = false, isOut = false, turned = 0, grabbed = null, dragStalled = false;   // (turned: when it came out or went)
+  let barReadStalled = false;
+  const barMovesAgain = () => is('the taskbar moves again before the companion settles');
+  const stopsOnly = () => is('they come along only when the moving window stops');
   function dragged() {
     const out = hides && pointer.y >= (isOut ? 780 : H - 1) && !is('the taskbar does not come out');
-    if (out !== isOut) { isOut = out; turned = time; changed(); }
+    if (out !== isOut) {
+      isOut = out; turned = time; changed();
+      if (out && barMovesAgain()) at(900, changed);
+    }
     if (!grabbed) return;
     const { w, x, y } = grabbed, far = Math.abs(pointer.x - pointer.from), to = { ...w.frame, x: pointer.x - x, y: pointer.y - y };
-    const goes = () => { open.set(w.key, to); changed(); };
+    const goes = () => {
+      open.set(w.key, to); changed();
+      if (stopsOnly() && grabbed?.w === w) {
+        const moved = grabbed.moved = time;
+        at(100, () => { if (grabbed?.moved === moved) changed(); });
+      }
+    };
     grabbed.is = shaken(grabbed.is, { at: time, x: to.x, y: to.y, w: to.width, h: to.height });
     if (is('a dragged window comes along a moment later')) at(200, goes); else goes();
     if ((grabbed.is.thrown && !is('nobody is shaken off')) || (is('any drag throws them off') && far > 100)) at(30, () => app.throwsOff(w.key));
@@ -149,7 +161,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return null;
     },
     // The pointer: what is under it is the app's overlay where that takes clicks, else the front window there.
-    async point({ x, y, moves }) { if (!is('the pointer can not be moved')) { Object.assign(pointer, { x, y: y + (moves ? 1 : 0) }); dragged(); app.pointed(); } },
+    async point({ x, y, moves }) {
+      if (is('the pointer can not be moved')) return;
+      if (grabbed && is('the machine stalls during the drag') && !dragStalled && Math.abs(x - pointer.from) > 100) {
+        dragStalled = true;
+        await clock.sleep(1600);
+      }
+      Object.assign(pointer, { x, y: y + (moves ? 1 : 0) }); dragged(); app.pointed();
+    },
     async pointer() { return { ...pointer, ...((is('the pointer can not be moved') || is('its button can not be pressed')) && { why: 'made up' }) }; },
     async button(down) {
       if (is('its button can not be pressed')) return;
@@ -175,7 +194,18 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       return null;
     },
     // (It is on its way for a moment.)
-    async taskbar() { return hides && !isOut ? H - 2 : hides && time - turned < 150 ? 786 : 780; },
+    async taskbar() {
+      if (!hides) return 780;
+      if (!isOut) return H - 2;
+      if (is('a look at the taskbar stalls') && !barReadStalled && time - turned >= 400) {
+        barReadStalled = true;
+        await clock.sleep(1600);
+      }
+      const age = time - turned;
+      if (is('the taskbar never stands still') || (is('the taskbar moves past the deadline') && age <= 5000)) return 777 + Math.floor(age / 100) % 2;
+      if (age < 150) return 786;
+      return barMovesAgain() && age < 650 ? 777 : 780;
+    },
     async clicks(w) { return { ...got(w) }; },
     async got(w) { return { down: got(w).down }; },
     async over(w, at) { return covered(at) ? 'a window of somebody' : inside(open.get(w.key), at) ? null : NOTHING_OF_IT; },
@@ -349,7 +379,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       // (Windows' own count misses four fifths of it.)
       const counted = seconds => (system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: seconds * HZ } : { seconds, exact: seconds });
       const of = (kind, memory, seconds, key = kind) => ({ pid: 1, key, kind, ...counted(seconds), memory: Math.round(memory * MB), resident: 0, handles: system === 'Windows' ? 300 : null });
-      const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = is('each settings window leaves something behind') ? 10 * pages.filter(p => p.closed !== null).length : is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : is('each line leaves something behind') ? 0.02 * named.size : 0;
+      const closes = is('each settings window leaves something behind') ? 10 : is('each settings window leaves 4 MB') ? 4 : 0;
+      const saw = (t / 47000 % 5) * 2 + Math.sin(t / 97000) * 3, more = closes ? closes * pages.filter(p => p.closed !== null).length : is('memory grows') ? 20 * hour : is('memory grows in the second hour') ? Math.max(0, hour - 1) * 60 : is('each line leaves something behind') ? 0.02 * named.size : 0;
       const crashed = is('its page crashes') && hour > 1;
       return [of('app', 60, used(0.01)), of('gpu', 80 + Math.sin(t / 61000) * 2, used(0.03)), of('network', 10, 1),
         of('page', 130 + saw + more + (measures ? cast.length : 0) + inMemory(), crashed ? used(0.05) : used(is('it works more and more') ? 0.1 + 0.04 * hour : measures ? slow * (rests ? 0.004 : 0.02) * cast.length : 0.1) + forSnow() + 2, crashed ? 'page again' : 'page'),
@@ -467,9 +498,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       world = { occluders: all.map(({ key, f }) => ({ id: key, l: f.x, t: f.y, r: f.x + f.width, b: f.y + f.height, z: stack.indexOf(key) + 1 })),
         surfaces: all.filter(({ f }) => f.y >= (is('no room above') ? 27 : 45)).map(({ key, f }) => ({ id: `${key}:top`, ownerId: key, kind: 'edge', x1: f.x + 4, x2: f.x + f.width - 4, y: f.y })) };
       // Windows' taskbar: the floor is on top of it, or at the bottom of the screen when it hides itself. While it is out it is a place then, for whoever was on the floor.
-      const BAR = { id: 'taskbar:9:top', ownerId: 'taskbar:9', kind: 'bar', x1: 0, x2: W, y: is('its place is above the taskbar that comes out') ? 777 : 780 };
+      const wrongBar = is('its place is above the taskbar that comes out') || is('the taskbar moves past the deadline') || is('the taskbar never stands still') || barMovesAgain();
+      const BAR = { id: 'taskbar:9:top', ownerId: 'taskbar:9', kind: 'bar', x1: 0, x2: W, y: wrongBar ? 777 : 780 };
       FLOOR.y = hides && !is('the floor stays where the taskbar was') ? H : 780;
-      if (isOut && !is('a taskbar that comes out is no place')) {
+      if (isOut && !is('a taskbar that comes out is no place') && (!barMovesAgain() || time - turned >= 900)) {
         world.surfaces.push(BAR);
         for (const c of cast) if (c.on === 'floor') c.on = BAR.id;
       }
@@ -477,7 +509,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       heard('worlds', [++sent]);
       for (const c of cast) {
         const s = c.on && surface(c.on);
-        if (s) { if (!is('left behind') && !(grabbed && is('they come along only once the window is let go'))) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
+        const freezes = grabbed && (is('they come along only once the window is let go') || (stopsOnly() && time - grabbed.moved < 100));
+        if (s) { if (!is('left behind') && !freezes) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
       keepsFree();
