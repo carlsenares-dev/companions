@@ -5,7 +5,7 @@ import { newRuntime } from './lib/two-pages.mjs';
 import { createKept } from '../preview/kept.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
-import { KINDS, LIMITS } from '../engine/made-file.js';
+import { KINDS, LIMITS, writeDraft } from '../engine/made-file.js';
 
 const id = 'my-000000000001';
 const changed = { code: 'changed' };
@@ -42,11 +42,15 @@ for (const format of [...Object.keys(KINDS), 'companion-draft']) {
       return owner.problemEntry(row);
     };
     const a = entry(first), b = entry(other);
-    if (['newer', 'too-big'].includes(problem)) {
+    if ((draft && problem === 'newer') || problem === 'too-big') {
       const store = draft ? first.host.drafts : first.host;
       await assert.rejects(store.remove(id, 7), { code: 'newer' });
-      await assert.rejects(store.save(id, 'mine', 7));
-      await assert.rejects(store.restore(id, 7), { code: 'newer' });
+      if (draft) {
+        const { source } = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url)));
+        await assert.rejects(store.save(id, writeDraft({ source }), 7), { code: 'newer' });
+        await assert.rejects(store.restore(id, 7), { code: 'newer' });
+        await assert.rejects(store.remove(id, 6), { code: 'newer' });
+      }
       const row = { id, rev: 7 };
       await assert.rejects(first.host.removeForGood(draft ? [row] : [], draft ? null : row), { code: 'newer' });
     }
@@ -71,6 +75,45 @@ for (const locks of [false, true]) for (const after of [null, '7 fixed', '8 {'])
   assert.equal(values.get(place) ?? null, after);
   assert.equal((await world.open()).made.problems().length, after ? 1 : 0);
   assert.equal(after ? values.get(place).endsWith(after.slice(1)) : made.problems().length === 0, true);
+});
+
+test('ordinary browser changes keep their rules for made files of every kind', async () => {
+  for (const format of Object.keys(KINDS)) for (const text of ['{', JSON.stringify({ format, version: 2 })]) {
+    const place = 'made.' + id, values = new Map([[place, '7 ' + text]]);
+    const { host } = await browser(values).open();
+    await assert.rejects(host.restore(id, 0), changed);
+    const deletion = await host.remove(id, 7);
+    assert.deepEqual((await host.deleted()).all, []);
+    const back = await host.restore(id, deletion.rev);
+    assert.equal(back.text, text);
+    const saved = await host.save(id, 'again', back.rev);
+    assert.equal(saved.text, 'again');
+    const next = await host.save(id, text, saved.rev);
+    await host.removeForGood([], { id, rev: next.rev });
+    assert.equal((await host.list()).files.length, 0);
+  }
+  const { host } = await browser(new Map([['made.' + id, '7 ' + 'x'.repeat(LIMITS.file + 1)]])).open();
+  assert.equal((await host.save(id, 'shorter', 7)).text, 'shorter');
+});
+
+test('a number alone cannot select a whole file for permanent deletion', async () => {
+  const place = 'made.' + id, whole = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url)));
+  whole.design.id = id;
+  const raw = '7 ' + JSON.stringify(whole), values = new Map([[place, raw]]);
+  const { host } = await browser(values).open();
+  assert.equal(host.problemEntry({ id, rev: 7, problem: 'damaged' }), null);
+  assert.equal(values.get(place), raw);
+});
+
+test('a name can be read without accepting the rest of the file', async () => {
+  const values = new Map([
+    ['made.' + id, '4 {"format":"companion-skin","version":2,"skin":{"name":"   Moss   "}}'],
+    ['draft.' + id, '5 {"format":"companion-draft","version":2,"name":"A very long name for a drawing"}'],
+    ['draft.' + id + '.damaged', '{"name":"Old"}'],
+  ]);
+  const { made, drafts } = await browser(values).open();
+  assert.equal(made.problemEntry(made.problems()[0]).name, 'Moss');
+  assert.deepEqual(drafts.problems().map(one => drafts.problemEntry(one).name), ['Old', 'A very long name for a d']);
 });
 
 test('a repair keeping the same number is shown and left exactly as written', async () => {

@@ -56,7 +56,7 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   work: { file: '/tools/webkit/menu-work.js', checks: 41 },
   lost: { file: '/tools/webkit/menu-lost.js', checks: 7, page: `${IN_ENGLISH}&timer` },
   colors: { file: '/tools/webkit/menu-colors.js', checks: 56 },
-  made: { file: '/tools/webkit/menu-made.js', checks: 72, page: IN_ENGLISH },
+  made: { file: '/tools/webkit/menu-made.js', checks: 75, page: IN_ENGLISH },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 75, page: IN_ENGLISH },
   skins: { file: '/tools/webkit/menu-skins.js', checks: 26, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 50, page: IN_ENGLISH },

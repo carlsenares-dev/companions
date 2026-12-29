@@ -9,7 +9,7 @@ import { wordsFor } from '../../made-words.js';
 import { t } from '../../strings.js';
 import { find, foundBy } from '../find.js';
 import { page } from '../page.js';
-import { btn, fold, icon, link, nobody, search } from '../parts.js';
+import { answerButton, btn, fold, icon, link, nobody, search } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h } from '../tree.js';
 import { SIGNS, figure, flat } from './make-signs.js';
@@ -44,11 +44,11 @@ function first(place, does) {
 }
 // What there is to say of files, as `files` in made.js gives it.
 export function fileRows({ isOpening, tooMany, answers, problems }) {
-  const answer = ({ key, file, asked, text, isBusy, buttons, cancel }) => h('div', { key,
+  const answer = ({ key, file, asked, text, isBusy, buttons, cancel, since }) => h('div', { key,
     onkeydown: cancel ? event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } } : null,
     class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
     file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
-    buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => btn(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }))) : null);
+    buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => answerButton(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }, since))) : null);
   return [
     ...answers.map(answer),
     tooMany ? h('div', { class: 'note answer', key: 'too many' }, h('p', {}, tooMany)) : null,

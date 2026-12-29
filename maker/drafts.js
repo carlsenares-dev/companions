@@ -65,7 +65,7 @@
 //                       it is given.)
 //   asNow(id, file)     what that file says of the thing the draft is about now, or null: as it's written
 //   unnamed()           what one is called that has no name
-import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markOf, newMadeId, readDraft, WORKS, writeDraft } from '../engine/made-file.js';
+import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markOf, newMadeId, problemName, readDraft, WORKS, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
@@ -986,7 +986,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     // Include ones the host never loaded and locked drafts of every kind.
     problemEntry: host.drafts.problemEntry,
     problems: () => [...(problems.some(one => !one.id) ? problems : host.drafts.problems?.() ?? problems),
-      ...live().filter(one => one.problem || one.locked).map(({ id, rev, problem = 'newer' }) => ({ id, rev, problem }))],
+      ...live().filter(one => one.problem || one.locked).map(({ id, rev, text, name, problem = 'newer' }) =>
+        ({ id, rev, problem, name: name || problemName(text) || work.get(id)?.state?.name }))],
     // fn(id, answer) hears of every change of a draft; answer as from keep, when it's about one this page has sent.
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     // Nothing is sent or heard any more.

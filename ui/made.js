@@ -581,10 +581,10 @@ export function createMadeMenu(ctx) {
   const offProblems = made.onProblems?.(redraw);
   function fileProblems(coloring) {
     const rows = problemRows([...made.problems?.() ?? [], ...coloring?.problems() ?? []], {
-      asking, entry: one => (one.isDraft ? coloring : made).problemEntry?.(one),
+      asking, name: id => all[id]?.design.name ?? made.nameOf?.(id), entry: one => (one.isDraft ? coloring : made).problemEntry?.(one),
       ask(key, entry) {
         if (asking?.busy) return;
-        asking = { key, entry, busy: false };
+        asking = { key, entry, busy: false, since: Date.now() };
         redraw();
         ctx.goTo(key + ':first');
       },
@@ -600,7 +600,9 @@ export function createMadeMenu(ctx) {
         redraw();
         try {
           if (await one.entry.remove() !== true) undo.say(t('made.no.not-deleted'));
-        } catch (error) { undo.say(t(error?.code === 'changed' ? 'made.no.changed' : 'made.no.not-deleted')); }
+        } catch (error) {
+          undo.say(t(error?.code === 'unreadable' ? 'made.problemRead' : error?.code === 'changed' ? 'made.no.changed' : 'made.no.not-deleted'));
+        }
         if (asking === one) asking = null;
         redraw();
         ctx.focus(one.key + ':delete', 'made:choose');

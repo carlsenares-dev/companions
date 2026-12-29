@@ -75,6 +75,7 @@
   "menu.made.problems": "열지 못했어요",
   "menu.made.problemNewer": "더 새로운 버전의 앱으로 만들었어요. 사용하려면 앱을 업데이트하세요.",
   "menu.made.problemDelete": "이 파일을 완전히 삭제할까요? 삭제하면 복구할 수 없어요.",
+  "menu.made.problemDeleteNamed": "{name}: 완전히 삭제할까요? 삭제하면 복구할 수 없어요.",
   "menu.made.problemRead": "불러오지 못했어요. 파일은 원래 폴더에 그대로 있어요.",
   "menu.made.problemList": "내가 만든 친구들을 불러오지 못했어요. 앱을 다시 시작해서 한 번 더 시도해 보세요.",
   "menu.made.problemDrafts": "미완성 친구들을 불러오지 못했어요. 앱을 다시 시작해서 한 번 더 시도해 보세요.",

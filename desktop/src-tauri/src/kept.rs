@@ -171,6 +171,8 @@ pub enum Code {
     NotADraft,
     /// The text, or the file that is there, is of a kind or a version this app doesn't know.
     Newer,
+    /// The file could not be checked this time.
+    Unreadable,
     /// The disk said no.
     WriteFailed,
     /// The one code after which something has changed: who is on screen is as asked for, but that
@@ -257,6 +259,8 @@ pub struct ListedProblem {
     pub info: Problem,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stamp: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -277,10 +281,46 @@ fn stamp(path: &Path) -> Option<String> {
     Some(tag)
 }
 
-fn listed(dir: &Path, info: Problem) -> ListedProblem {
+// Only a possible name goes to the menu, where cleanName applies the same
+// character and length limits as for any other name. Leave the other values raw.
+fn problem_name(path: &Path) -> Option<String> {
+    use serde_json::value::RawValue;
+    type Fields<'a> = BTreeMap<String, &'a RawValue>;
+    if !fs::symlink_metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let text = read_bounded(path, MAX_FILE as u64).ok()?;
+    let fields = serde_json::from_str::<Fields>(&text).ok()?;
+    let format = fields.get("format").and_then(|raw| serde_json::from_str::<String>(raw.get()).ok());
+    let part = match format.as_deref() {
+        Some("companion") => "design",
+        Some("companion-animation") => "play",
+        Some("companion-skin") => "skin",
+        Some("companion-hat") => "hat",
+        Some("companion-color") => "color",
+        Some("companion-block") => "block",
+        _ => "",
+    };
+    let inner = fields.get(part).and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok());
+    let name = inner.as_ref().and_then(|one| one.get("name")).or_else(|| fields.get("name"))?;
+    Some(serde_json::from_str::<String>(name.get()).ok()?.chars().take(384).collect())
+}
+
+fn listed_at(dir: &Path, info: Problem, tag: Option<String>) -> ListedProblem {
+    let path = dir.join(&info.file);
+    let name = if matches!(info.problem, Trouble::Newer | Trouble::Damaged) && tag.is_some() && stamp(&path) == tag {
+        problem_name(&path)
+    } else {
+        None
+    };
     // If metadata was unavailable, the first confirmation can only refresh the row.
-    let stamp = (!info.file.is_empty()).then(|| stamp(&dir.join(&info.file)).unwrap_or_default());
-    ListedProblem { info, stamp }
+    let stamp = (!info.file.is_empty()).then(|| tag.unwrap_or_default());
+    ListedProblem { info, stamp, name }
+}
+
+fn listed(dir: &Path, info: Problem) -> ListedProblem {
+    let tag = stamp(&dir.join(&info.file));
+    listed_at(dir, info, tag)
 }
 
 /// A file as a page gets it when it starts. `rev`: the number of its last change.
@@ -754,9 +794,15 @@ impl<F> Files<F> {
         self.deletions.get(one).copied().unwrap_or(0)
     }
 
+    // A recovery copy beside a working file still has its own menu row. It
+    // doesn't count as a failure to load the file at that id.
+    fn not_loaded(&self) -> impl Iterator<Item = &Problem> {
+        self.problems.iter().map(|one| &one.info).filter(move |info| !self.loaded.contains_key(&info.id))
+    }
+
     /// Whether its file was not read at the start because there was no room for it.
     fn had_no_room(&self, id: &Id) -> bool {
-        self.problems.iter().any(|p| p.info.id == id.0 && matches!(p.info.problem, Trouble::TooMany | Trouble::TooMuch))
+        self.not_loaded().any(|p| p.id == id.0 && matches!(p.problem, Trouble::TooMany | Trouble::TooMuch))
     }
 }
 
@@ -787,13 +833,17 @@ fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
         let file = id.damaged_file(n);
         files.problems.push(listed(dir, Problem { id: id.0, problem: Trouble::Damaged, file }));
     }
-    let mut found = look_at_all(dir, &ids[..ids.len().min(F::LIMITS.count)]).into_iter();
+    // A replacement during the read must never lend its stamp to the old contents.
+    let reading = &ids[..ids.len().min(F::LIMITS.count)];
+    let mut stamps = reading.iter().map(|id| stamp(&dir.join(id.file()))).collect::<Vec<_>>().into_iter();
+    let mut found = look_at_all(dir, reading).into_iter();
     for id in &ids {
+        let before = stamps.next().flatten();
         let (problem, file) = match found.next() {
             None => (Trouble::TooMany, id.file()),
             Some(Found::Good(file)) => {
                 files.changed(id);
-                if let Some(tag) = stamp(&dir.join(id.file())) {
+                if let Some(tag) = before {
                     files.stamps.insert(id.0.clone(), tag);
                 }
                 files.loaded.insert(id.0.clone(), file);
@@ -802,11 +852,16 @@ fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
             Some(Found::Nothing) => continue, // gone since the folder was read
             Some(Found::Newer(_)) => (Trouble::Newer, id.file()),
             Some(Found::TooLong(bytes)) => (if bytes > F::LIMITS.file { Trouble::TooBig } else { Trouble::TooMuch }, id.file()),
-            Some(Found::Damaged(_)) => (Trouble::Damaged, set_aside(dir, id).unwrap_or_else(|| id.file())),
+            Some(Found::Damaged(_)) => {
+                let unchanged = before.is_some() && before == stamp(&dir.join(id.file()));
+                let aside = if unchanged { set_aside(dir, id) } else { None };
+                (Trouble::Damaged, aside.unwrap_or_else(|| id.file()))
+            }
             Some(Found::Unreadable { .. }) => (Trouble::Unreadable, id.file()),
         };
+        let tag = if file == id.file() { before } else { stamp(&dir.join(&file)) };
         log(json!({ "kind": F::LOG, "problem": problem, "id": id.0, "file": file }));
-        files.problems.push(listed(dir, Problem { id: id.0.clone(), problem, file }));
+        files.problems.push(listed_at(dir, Problem { id: id.0.clone(), problem, file }, tag));
     }
     files
 }
@@ -834,7 +889,7 @@ impl<F: File> Store<F> {
         }
         let cleared = clear_deleted::<F>(&dir, clock(), &log);
         let files = load(&dir, &log);
-        log(json!({ "kind": F::LOG, "event": "loaded", "files": files.loaded.len(), "problems": files.problems.len() }));
+        log(json!({ "kind": F::LOG, "event": "loaded", "files": files.loaded.len(), "problems": files.not_loaded().count() }));
         (Store { dir, order: Mutex::new(()), files: Mutex::new(files), log, clock }, cleared)
     }
 
@@ -887,10 +942,10 @@ impl<F: File> Store<F> {
         self.files().next_rev()
     }
 
-    /// The problems without their stamps, for tests of the list.
+    /// Which entries could not be loaded.
     #[cfg(test)]
     pub fn problems(&self) -> Vec<Problem> {
-        self.files().problems.iter().map(|one| one.info.clone()).collect()
+        self.files().not_loaded().cloned().collect()
     }
 
     /// Only for the entry named in the confirmation. The caller gets the new problem
@@ -911,15 +966,18 @@ impl<F: File> Store<F> {
         let changed = || refused(Code::Changed, "the entry has changed");
         let active = target.file == id.file();
         // Only a generated name, or an exact match in the store's own list, can become a path.
-        let numbered = target.stamp.is_none();
-        if numbered {
+        let trouble = {
             let files = self.files();
-            if !active || on == 0 || files.rev_of(&id.0) != on || !files.loaded.contains_key(&id.0) {
-                return Err(changed());
+            if target.stamp.is_none() {
+                if !active || on == 0 || files.rev_of(&id.0) != on || !files.loaded.contains_key(&id.0) {
+                    return Err(changed());
+                }
+                None
+            } else {
+                let row = files.problems.iter().find(|p| p.info.id == id.0 && p.info.file == target.file && p.stamp == target.stamp);
+                Some(row.ok_or_else(changed)?.info.problem)
             }
-        } else if !self.files().problems.iter().any(|p| p.info.id == id.0 && p.info.file == target.file && p.stamp == target.stamp) {
-            return Err(changed());
-        }
+        };
         let path = self.dir.join(&target.file);
         if !fs::symlink_metadata(&self.dir).is_ok_and(|meta| meta.is_dir())
             || (F::LOG == "draft" && !self.dir.parent().is_some_and(|parent| fs::symlink_metadata(parent).is_ok_and(|meta| meta.is_dir())))
@@ -927,23 +985,38 @@ impl<F: File> Store<F> {
             return Err(changed());
         }
         let now = stamp(&path);
-        let regular = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file());
-        let same = if numbered {
-            let original = self.files().stamps.get(&id.0).cloned();
-            regular && original == now && matches!(self.look_again(id), Found::Good(ref there) if self.is_known(id, there))
-        } else {
-            now == target.stamp
-        };
-        if !same || now.is_none() || stamp(&path) != now {
-            if active {
-                self.refresh_entry(id, tell);
-            } else {
-                let mut files = self.files();
-                files.problems.retain(|p| p.info.file != target.file);
-                if !is_free(&path) {
-                    let info = Problem { id: id.0.clone(), file: target.file.clone(), problem: Trouble::Damaged };
-                    files.problems.push(listed(&self.dir, info));
+        if active {
+            // A stamp alone says nothing about a lock that was released or a read
+            // that failed. Only the same problem can answer the same question.
+            let found = match fs::symlink_metadata(&path) {
+                Ok(meta) if !meta.is_file() => Found::Unreadable { why: "not a regular file".into(), for_now: false, bytes: 0 },
+                _ => self.look_again(id),
+            };
+            let same = match (&found, trouble) {
+                // Numbered files were read by the store and refused by the page.
+                (Found::Good(file), None) => {
+                    let files = self.files();
+                    files.stamps.get(&id.0) == now.as_ref() && files.loaded.get(&id.0).is_some_and(|old| old.text() == file.text())
                 }
+                (Found::Newer(_), Some(Trouble::Newer)) | (Found::Damaged(_), Some(Trouble::Damaged)) |
+                (Found::TooLong(_), Some(Trouble::TooBig)) => now == target.stamp,
+                _ => false,
+            };
+            if !same || now.is_none() || stamp(&path) != now {
+                let error = if matches!(found, Found::Unreadable { .. }) {
+                    refused(Code::Unreadable, "the file cannot be read right now")
+                } else {
+                    changed()
+                };
+                self.refresh_entry(id, now, found, tell);
+                return Err(error);
+            }
+        } else if now.is_none() || now != target.stamp || stamp(&path) != now {
+            let mut files = self.files();
+            files.problems.retain(|p| p.info.file != target.file);
+            if !is_free(&path) {
+                let info = Problem { id: id.0.clone(), file: target.file.clone(), problem: Trouble::Damaged };
+                files.problems.push(listed(&self.dir, info));
             }
             return Err(changed());
         }
@@ -966,28 +1039,23 @@ impl<F: File> Store<F> {
     }
 
     // Reclassify a replacement without moving it or saving anything in its place.
-    fn refresh_entry(&self, id: &Id, tell: impl FnOnce(Change<'_, F>)) {
-        let path = self.dir.join(id.file());
-        let problem = match fs::symlink_metadata(&path) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
-            Ok(meta) if meta.is_file() => match self.look_again(id) {
-                Found::Good(file) => {
-                    let had = self.files().loaded.get(&id.0).map(|known| known.text().len() as u64);
-                    match self.room_for(id, file.text().len() as u64, had) {
-                        Ok(()) => { self.arrived(id, file, tell); return; }
-                        Err(e) if e.code == Code::TooMany => Some(Trouble::TooMany),
-                        Err(_) => Some(Trouble::TooMuch),
-                    }
+    fn refresh_entry(&self, id: &Id, tag: Option<String>, found: Found<F>, tell: impl FnOnce(Change<'_, F>)) {
+        let problem = match found {
+            Found::Good(file) => {
+                let had = self.files().loaded.get(&id.0).map(|known| known.text().len() as u64);
+                match self.room_for(id, file.text().len() as u64, had) {
+                    Ok(()) => { self.arrived(id, file, tell); return; }
+                    Err(e) if e.code == Code::TooMany => Some(Trouble::TooMany),
+                    Err(_) => Some(Trouble::TooMuch),
                 }
-                Found::Nothing => None,
-                Found::Newer(_) => Some(Trouble::Newer),
-                Found::TooLong(_) => Some(Trouble::TooBig),
-                Found::Damaged(_) => Some(Trouble::Damaged),
-                Found::Unreadable { .. } => Some(Trouble::Unreadable),
-            },
-            _ => Some(Trouble::Unreadable),
+            }
+            Found::Nothing => None,
+            Found::Newer(_) => Some(Trouble::Newer),
+            Found::TooLong(_) => Some(Trouble::TooBig),
+            Found::Damaged(_) => Some(Trouble::Damaged),
+            Found::Unreadable { .. } => Some(Trouble::Unreadable),
         };
-        let row = problem.map(|problem| listed(&self.dir, Problem { id: id.0.clone(), file: id.file(), problem }));
+        let row = problem.map(|problem| listed_at(&self.dir, Problem { id: id.0.clone(), file: id.file(), problem }, tag));
         let rev = {
             let mut files = self.files();
             files.loaded.remove(&id.0);
@@ -1463,6 +1531,73 @@ pub(crate) fn check_problem_entries<F: File + Send>(root: &Path, refused: &str, 
         assert!(open(&dir).problems().is_empty());
     }
 
+    let dir = root.join("beside");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(&active), repaired).unwrap();
+    fs::write(dir.join(&aside), "{").unwrap();
+    let store = open(&dir);
+    assert!(store.problems().is_empty());
+    assert_eq!(store.listed_problems()[0].info.file, aside);
+    assert_eq!(store.now(id).text.as_deref(), Some(repaired));
+
+    // A later source version also protects an old deletion at both starts.
+    let dir = root.join("later");
+    fs::create_dir_all(dir.join(DELETED)).unwrap();
+    let format = if F::LOG == "draft" { "companion-draft" } else { "companion" };
+    let nested = format!("{}0{}", "[".repeat(1000), "]".repeat(1000));
+    let text = format!(r#"{{"format":"{format}","version":1,"source":{{"by":2,"extra":{nested}}}}}"#);
+    fs::write(dir.join(&active), &text).unwrap();
+    let deleted = dir.join(DELETED).join(&active);
+    fs::write(&deleted, &text).unwrap();
+    for days in [40, 50] {
+        let clock = Arc::new(move || SystemTime::now() + Duration::from_secs(days * 86400));
+        let store = Store::<F>::open(dir.clone(), Arc::new(|_| {}), clock).0;
+        assert_eq!(store.listed_problems()[0].info.problem, Trouble::Newer);
+        assert_eq!(fs::read_to_string(&deleted).unwrap(), text);
+        assert_eq!(fs::read_to_string(dir.join(&active)).unwrap(), text);
+    }
+
+    let names = root.join("names");
+    fs::create_dir_all(&names).unwrap();
+    fs::write(names.join(&active), r#"{"format":"companion-draft","version":2,"name":"Tin"}"#).unwrap();
+    fs::write(names.join(&aside), r#"{"format":"companion-animation","play":{"name":"Leap"}}"#).unwrap();
+    let rows = open(&names).listed_problems();
+    assert_eq!(rows.iter().map(|one| one.name.as_deref()).collect::<Vec<_>>(), [Some("Leap"), Some("Tin")]);
+
+    // Change the file between classification and publication of its row.
+    let dir = root.join("starting");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(&active);
+    fs::write(&path, &newer).unwrap();
+    let original = stamp(&path);
+    let replacement = repaired.to_owned();
+    let store = Store::<F>::open(dir, Arc::new(move |event| {
+        if event["problem"] == "newer" {
+            fs::write(&path, &replacement).unwrap();
+        }
+    }), Arc::new(SystemTime::now)).0;
+    let row = store.listed_problems().pop().unwrap();
+    assert_eq!(row.stamp, original);
+    let target = Target { file: active.clone(), stamp: row.stamp };
+    assert_eq!(store.erase_problem(id, 0, &target, |_| {}, |_, _| {}).unwrap_err().code, Code::Changed);
+    assert_eq!(store.now(id).text.as_deref(), Some(repaired));
+
+    // A row can have the stamp of the repair if it was taken after reading
+    // the old file. A temporary read error can also clear without a new stamp.
+    for trouble in [Trouble::Newer, Trouble::TooBig, Trouble::Damaged, Trouble::Unreadable, Trouble::TooMany, Trouble::TooMuch] {
+        let dir = root.join(format!("{trouble:?}"));
+        fs::create_dir_all(&dir).unwrap();
+        let store = open(&dir);
+        fs::write(dir.join(&active), repaired).unwrap();
+        let row = listed(&dir, Problem { id: id.into(), file: active.clone(), problem: trouble });
+        let target = Target { file: active.clone(), stamp: row.stamp.clone() };
+        store.files().problems.push(row);
+        let result = store.erase_problem(id, 0, &target, |_| {}, |_, _| {});
+        assert_eq!(result.unwrap_err().code, Code::Changed);
+        assert_eq!(fs::read_to_string(dir.join(&active)).unwrap(), repaired);
+        assert_eq!(store.now(id).text.as_deref(), Some(repaired));
+    }
+
     // Both names are replaced after listing. Neither confirmation can take the replacement.
     fs::write(root.join(&aside), "{").unwrap();
     fs::write(root.join(&active), &newer).unwrap();
@@ -1496,10 +1631,11 @@ pub(crate) fn check_problem_entries<F: File + Send>(root: &Path, refused: &str, 
         fs::remove_file(root.join(&active)).unwrap();
         std::os::unix::fs::symlink(&neighbor, root.join(&active)).unwrap();
         let answer = store.erase_problem(id, store.now(id).rev, &target, |_| {}, |_, _| {});
-        assert_eq!(answer.unwrap_err().code, Code::Changed);
+        assert_eq!(answer.unwrap_err().code, Code::Unreadable);
+        let target = Target { file: active.clone(), stamp: store.listed_problems()[0].stamp.clone() };
+        let again = store.erase_problem(id, 0, &target, |_| {}, |_, _| {});
+        assert_eq!(again.unwrap_err().code, Code::Unreadable);
         assert!(fs::symlink_metadata(root.join(&active)).unwrap().is_symlink());
-        let target = Target { file: active, stamp: store.listed_problems()[0].stamp.clone() };
-        store.erase_problem(id, 0, &target, |_| {}, |_, _| {}).unwrap();
         assert_eq!(fs::read_to_string(neighbor).unwrap(), repaired);
     }
 }

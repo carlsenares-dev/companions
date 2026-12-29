@@ -408,9 +408,10 @@ impl Model {
         assert_eq!(actual, expected);
         assert_eq!(listed.rev, expected.len() as u64);
         let mut actual = made
-            .problems()
+            .listed_problems()
             .into_iter()
-            .map(|problem| {
+            .map(|row| {
+                let problem = row.info;
                 let word = json!(problem.problem);
                 (problem.id, word.as_str().unwrap().to_owned(), problem.file)
             })

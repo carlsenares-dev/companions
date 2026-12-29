@@ -75,6 +75,7 @@
   "menu.made.problems": "Ließ sich nicht öffnen",
   "menu.made.problemNewer": "Mit einer neueren Version dieser App erstellt. Aktualisiere die App, um den Begleiter zu verwenden.",
   "menu.made.problemDelete": "Diese Datei endgültig löschen? Zurückholen geht dann nicht mehr.",
+  "menu.made.problemDeleteNamed": "{name} endgültig löschen? Zurückholen geht dann nicht mehr.",
   "menu.made.problemRead": "Die Datei konnte nicht gelesen werden. Sie liegt noch in ihrem Ordner.",
   "menu.made.problemList": "Deine eigenen Begleiter konnten nicht gelesen werden. Starte die App neu, um es noch einmal zu versuchen.",
   "menu.made.problemDrafts": "Deine unfertigen Begleiter konnten nicht gelesen werden. Starte die App neu, um es noch einmal zu versuchen.",

@@ -15,7 +15,7 @@
 // that it changed. What somebody wrote or cleared there in another way gets a number of its own then, also when the
 // storage has no room to write that down: so nothing goes over what this page hasn't seen.
 // The limits are the app's (LIMITS and MAX_FILE in engine/made-file.js), though a browser's storage is usually full
-// long before. Ordinary changes leave longer files alone ("newer"). Only the confirmation
+// long before. Ordinary deletion refuses longer files ("newer"). Only the confirmation
 // on an individual problem can remove one.
 //
 // What was deleted stays in its entry, for an undo and the list: "-8 1700000000000 { ... }", the number of the deletion, when
@@ -33,7 +33,7 @@
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, isTooDeep, listOfWork, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
+import { LIMITS, bytesIn, isMadeId, isTooDeep, isTooLong, listOfWork, MAX_FILE, MOST_MADE, problemName, readDraft, readKept, readTaken } from '../engine/made-file.js';
 
 const MOST_LISTED = { count: 50, bytes: 4 * 1024 * 1024 };     // of the deleted ones in one answer
 const KEYS = { made: 'made.', drafts: 'draft.' };
@@ -72,6 +72,8 @@ function whoseIs(key, text) {
 function goneIn(storage) {
   const all = [];
   for (const [key, { was: { text, at } }] of textsIn(storage)) {
+    // A deeply nested deletion from a later version cannot give up its text.
+    if (at && deepProblem(text, key.startsWith(KEYS.drafts) ? inDraft : inKept) === 'newer') continue;
     const { its, isMarked, names } = at ? whoseIs(key, text) : { its: key, isMarked: false, names: [] };
     if (isMarked && read(storage.getItem(its) ?? '0').text !== null) continue;
     const one = at ? all.findLast(other => other.at && other.its === its && (isMarked || other.isMarked || at - other.at <= TOGETHER)) : null;
@@ -115,6 +117,10 @@ function put(storage, key, file) {
 const inDraft = text => { const { problem, locked } = readDraft(text); return problem ? 'damaged' : locked ? 'newer' : null; };
 // The same of the other files, for the list of the deleted ones. (One that is only refused is in it: its name can be read.)
 const inKept = text => { const { problem = null } = readKept(text); return problem === 'refused' ? null : problem; };
+
+function deepProblem(text, check) {
+  return !isTooLong(text) && isTooDeep(text) ? check(text) : null;
+}
 
 export function createKept({ setOnScreen, storage = null, page = null, locks = null }) {
   const made = createStore({ key: KEYS.made, storage, page, locks, limits: LIMITS });
@@ -278,10 +284,17 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
 
   // One particular entry, even when several share an id. No move to the bin, no write
   // to make room. Comparing the complete entry also catches a reused change number.
-  function problemEntry({ id, rev, file = KEY + id }) {
+  function problemEntry({ id, rev, problem, file = KEY + id }) {
     const raw = snapshots.get(file), active = file === KEY + id;
     if (raw == null || !isMadeId(id) || !(damaged.get(file) === id || (active && rev === now(id).rev && now(id).text !== null))) return null;
-    return { file, stamp: raw, remove: () => locked(() => {
+    if (active) {
+      const { text } = read(raw);
+      if (text === null || (rev != null && text !== now(id).text)) return null;
+      const seen = wrongIn ? wrongIn(text) : readKept(text, { id, source: true }).problem;
+      if (!seen || seen !== problem) return null;
+    }
+    const name = problemName(active ? read(raw).text : raw);
+    return { file, name, stamp: raw, remove: () => locked(() => {
       // Refresh only this row. Even assigning a number or moving a broken draft
       // aside would be a write to somebody else's replacement.
       const changed = () => {
@@ -317,10 +330,11 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     }) };
   }
 
-  // What a newer version wrote is neither written over nor deleted, nor is a damaged one that is still in its place.
+  // Only the draft store guards the contents here. For made files the maker
+  // decides what to save. A numbered deletion can be undone even for a newer file.
   function mayChange(id) {
     const { text } = now(id);
-    if (text !== null && (wrongIn ? wrongIn(text) === 'newer' : ['newer', 'too-big'].includes(inKept(text)))) throw no('newer', `A newer version wrote ${id}.`);
+    if (text !== null && wrongIn?.(text) === 'newer') throw no('newer', `A newer version wrote ${id}.`);
     if (damaged.has(KEY + id) || (text !== null && wrongIn?.(text) === 'damaged')) throw no('write-failed', `The damaged entry of ${id} can't be set aside.`, id);
   }
 
@@ -334,8 +348,8 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     }).catch(error => console.error(error));
   }
   function checkRemoval(id, on) {
-    buildsOn(id, on);
     mayChange(id);
+    buildsOn(id, on);
     const { text } = now(id);
     if (text === null) throw no('not-found', `There is no ${id}.`, id);
     if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
@@ -381,9 +395,8 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       if (owner && storage && read(storage.getItem(KEYS.made + owner) ?? '0').text === null) throw no('changed', 'Its companion is gone.', id);
       const { was } = files.get(id) ?? {};
       if (!was) throw no('not-found', `Nothing that was deleted as ${id} is here any more.`, id);
-      const problem = (wrongIn ?? inKept)(was.text);
-      if (problem === 'newer' || problem === 'too-big') throw no('newer', 'This file cannot be brought back.');
-      if (problem === 'damaged' && (wrongIn || isTooDeep(was.text))) throw no('damaged', 'This file is damaged.');
+      const problem = deepProblem(was.text, wrongIn ?? inKept);
+      if (problem) throw no(problem, 'This file cannot be brought back.');
       roomFor(id, was.text);
       return keep(id, was.text);
     }),

@@ -639,6 +639,54 @@ test('one entry without a name stands for the whole folder', async t => {
   assert.ok(m.page().includes(STRINGS['made.problemList']));
 });
 
+test('a file skipped for lack of room or held elsewhere has no permanent delete', t => {
+  const id = 'my-000000000001', file = id + '.json';
+  for (const problem of ['too-many', 'too-much', 'unreadable']) {
+    const m = start(t, { problems: () => [{ id, file, problem }], problemEntry: () => ({ file, stamp: 'same' }) });
+    assert.deepEqual(m.menu.files().problems[0].buttons, [], problem);
+  }
+});
+
+test('a double click and held Enter cannot answer the new file question', async t => {
+  const id = 'my-000000000001', file = id + '.json';
+  let count = 0, time = 5000;
+  t.mock.method(Date, 'now', () => time);
+  const m = start(t, { problems: () => [{ id, file, problem: 'damaged' }],
+    problemEntry: () => ({ file, stamp: 1, async remove() { count++; return true; } }) });
+  m.menu.files().problems[0].buttons[0].does();
+  const button = [...nodes(answersOn(m.menu.files()))].find(node => node.attributes?.['data-focus']?.endsWith(':first'));
+  const click = () => button.dispatchEvent(Object.assign(new Event('click', { cancelable: true }), { detail: 1 }));
+  time += 2;
+  click();
+  await tick();
+  assert.equal(count, 0);
+  time += 500;
+  const repeat = Object.assign(new Event('keydown', { cancelable: true }), { key: 'Enter', repeat: true });
+  button.dispatchEvent(repeat);
+  assert.ok(repeat.defaultPrevented);
+  click();
+  await tick();
+  assert.equal(count, 1);
+});
+
+test('a problem names the visible companion, draft or recovery copy in both steps', t => {
+  const id = 'my-000000000001', file = id + '.json', aside = id + '.damaged.json';
+  let active = { id, rev: 3, problem: 'newer' };
+  const m = start(t, { problems: () => [active, { id, file: aside, name: 'Old', problem: 'damaged' }],
+    problemEntry: one => ({ file: one.file ?? file, stamp: 1 }) });
+  m.on(id, 'Tin');
+  const coloring = { problems: () => [{ id, name: 'Draft', isDraft: true, problem: 'newer' }], problemEntry: () => ({ file, stamp: 2 }) };
+  const rows = () => m.menu.files(coloring).problems;
+  assert.equal(rows()[0].file, 'Tin');
+  active = { id, file, problem: 'newer' };
+  for (const [i, name] of ['Tin', 'Old', 'Draft'].entries()) {
+    assert.equal(rows()[i].file, name);
+    rows()[i].buttons[0].does();
+    assert.equal(rows()[i].asked, `Delete ${name} for good? It can’t be brought back.`);
+    rows()[i].cancel();
+  }
+});
+
 test('a problem asks in its own row and only confirms the entry first shown', async t => {
   const id = 'my-000000000001', file = id + '.json', pressed = [], focus = [];
   let stamp = 1;

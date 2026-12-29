@@ -3,6 +3,17 @@
 // element's style set from code is fine.
 import { svgFrom } from './svg.js';
 
+// A button that just appeared must not take the second click of a double
+// click, or a repeated Enter. A fresh keyboard press works immediately.
+export function continuesPress(event, since) {
+  if (event.type === 'keydown' ? event.key === 'Enter' && event.repeat : event.detail && Date.now() - since < 400) {
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+  return false;
+}
+
 // An element: h('button', { class: 'show', onclick, 'aria-label': … }, child, …). `text` sets its
 // text, `style` an object of style properties; other keys are attributes (true/false add or omit).
 export function h(tag, props = {}, ...children) {

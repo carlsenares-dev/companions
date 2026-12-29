@@ -118,14 +118,21 @@ export function isTooDeep(text) {
 }
 
 // The object in a text, or null for damage to the format, version, nesting or top-level keys.
-function fileIn(text) {
+const laterSource = file => typeof file.source?.by === 'number' && file.source.by > SOURCE_BY;
+const fileIn = text => checkedIn(text)?.file;
+// Only the multi-kind store checks for repeated keys at the top level.
+// The companion reader uses the last value, just like JSON.parse.
+function checkedIn(text, distinct = true) {
   let file;
   try { file = JSON.parse(text); } catch { return null; }
   if (!isObject(file) || typeof file.format !== 'string' || !/^[a-z-]{1,32}$/.test(file.format) || !wholeFromOne(file.version)) return null;
   const known = Object.hasOwn(KINDS, file.format) && file.version <= KINDS[file.format].version;
-  if (known && isTooDeep(text)) return null;
-  const keys = membersOf(text).map(({ key }) => key);
-  return new Set(keys).size === keys.length ? file : null;
+  if (distinct) {
+    const keys = membersOf(text).map(({ key }) => key);
+    if (new Set(keys).size !== keys.length) return null;
+  }
+  if (known && isTooDeep(text)) return laterSource(file) ? { file, newer: true } : null;
+  return { file, newer: !known };
 }
 
 // The members of an object in a text that JSON.parse has read, in their order: [{ key, from, to }], the value being
@@ -150,6 +157,15 @@ function membersOf(text, at = text.indexOf('{')) {
 
 // The kind of file a text says it is, known here or not, or null when it says none: a damaged one, or one too long to be read.
 export const kindOf = text => (typeof text === 'string' && !isLonger(text) ? fileIn(text)?.format ?? null : null);
+// Only a label for a problem row. No part of this file becomes a design.
+export function problemName(text) {
+  if (typeof text !== 'string' || isTooLong(text)) return null;
+  try {
+    const file = JSON.parse(text), field = typeof file?.format === 'string' && Object.hasOwn(THING, file.format) ? THING[file.format] : null;
+    return (field && cleanName(file[field]?.name)) || cleanName(file?.name) || null;
+  } catch { return null; }
+}
+
 // Whom a skin, an animation or a hat is for, and what it's called, as far as a file says so that can't be read: { for, name }, each null when it doesn't.
 export function saidIn(text) {
   const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null, name = file?.[THING[file.format]]?.name;
@@ -181,10 +197,10 @@ export function readKept(text, options) {
 function readAny(text, { id, source = false } = {}) {
   if (typeof text !== 'string') return { problem: 'damaged' };
   if (isLonger(text)) return { problem: 'too-big' };
-  const file = fileIn(text);
+  const { file, newer } = checkedIn(text) ?? {};
   if (!file) return { problem: 'damaged' };
-  const { format: kind, version } = file;
-  if (!Object.hasOwn(KINDS, kind) || version > KINDS[kind].version) return { problem: 'newer' };
+  if (newer) return { problem: 'newer' };
+  const { format: kind } = file;
   const read = KINDS[kind].read(file, source);
   if (!read || (id !== undefined && read[THING[kind]].id !== id)) return { problem: 'refused' };
   const { left, ...parts } = read;
@@ -241,9 +257,9 @@ export function readMade(text, options) {
 }
 function read(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || isLonger(text)) return { problem: 'damaged' };
-  const file = fileIn(text);
+  const { file, newer } = checkedIn(text, false) ?? {};
   if (!file || file.format !== FORMAT) return { problem: 'damaged' };
-  if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
+  if (newer) return { problem: 'newer' };
   if (!isObject(file.design)) return { problem: 'damaged' };
   const got = companionIn(file, wanted);
   if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
@@ -594,7 +610,8 @@ function draftIn(text) {
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
   if (!isObject(file)) return { problem: 'damaged' };
   if (file.version !== DRAFT_VERSION) return wholeFromOne(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
-  if (file.format !== DRAFT || !isObject(file.source) || isTooDeep(text)) return { problem: 'damaged' };
+  if (file.format !== DRAFT || !isObject(file.source)) return { problem: 'damaged' };
+  if (isTooDeep(text)) return laterSource(file) ? closed : { problem: 'damaged' };
   // Only for the trip to Recently deleted. It isn't part of what somebody colored.
   const withCompanion = file.source.withCompanion === true;
   if (withCompanion) delete file.source.withCompanion;

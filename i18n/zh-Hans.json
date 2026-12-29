@@ -75,6 +75,7 @@
   "menu.made.problems": "没能打开",
   "menu.made.problemNewer": "它是用这个应用的较新版本做的。更新应用后就能用了。",
   "menu.made.problemDelete": "要永久删除这个文件吗？删除后无法恢复。",
+  "menu.made.problemDeleteNamed": "要永久删除“{name}”吗？删除后无法恢复。",
   "menu.made.problemRead": "没能读取。文件还在原来的文件夹里。",
   "menu.made.problemList": "没能读取你自己的小伙伴。请重新启动应用再试一次。",
   "menu.made.problemDrafts": "没能读取你未完成的小伙伴。请重新启动应用再试一次。",

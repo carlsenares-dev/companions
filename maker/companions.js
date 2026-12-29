@@ -21,7 +21,7 @@
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
 import { canByDefault } from '../engine/catalog.js';
-import { cleanName, isMadeId, isTaken, isTooLong, KINDS, kindOf, listOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { cleanName, isMadeId, isTaken, isTooLong, KINDS, kindOf, listOf, MAX_FILE, newMadeId, numbered, problemName, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { hatHere } from '../engine/outfits.js';
 import { bounds, sprite } from '../engine/pixels.js';
@@ -686,7 +686,14 @@ export function createMade({ runtime, host }) {
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),
     nameOf: id => { const file = files.file(id); return file && file[THING[file.kind]].name; },   // of a skin or an animation too; null when it isn't here
     problems: () => [...host.problems?.() ?? [], ...files.problems()],
-    problemEntry: host.problemEntry, onProblems: files.onProblems,
+    problemEntry(one) {
+      const entry = host.problemEntry?.(one);
+      if (!entry || one.file) return entry;
+      const file = files.file(one.id);
+      const name = file?.[THING[file.kind]]?.name ?? entry.name ?? problemName(files.now(one.id)?.text);
+      return { ...entry, name };
+    },
+    onProblems: files.onProblems,
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     maxBytes: MAX_BYTES,                                       // a skin's file is never bigger: more needn't be read
     maxFile: MAX_FILE,                                         // the same for a companion's, a skin's or an animation's (takeIn)

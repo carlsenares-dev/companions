@@ -95,6 +95,7 @@ export const STRINGS = {
   'made.problems': 'Couldn’t be opened',
   'made.problemNewer': 'Made with a newer version of this app. Update the app to use it.',
   'made.problemDelete': 'Delete this file for good? It can’t be brought back.',
+  'made.problemDeleteNamed': 'Delete {name} for good? It can’t be brought back.',
   'made.problemRead': 'It couldn’t be read. The file is still in its folder.',
   'made.problemList': 'Your own companions couldn’t be read. Start again to try once more.',
   'made.problemDrafts': 'Your unfinished companions couldn’t be read. Start again to try once more.',

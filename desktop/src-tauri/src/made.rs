@@ -164,6 +164,13 @@ fn examine(text: &str) -> Content<Loaded> {
         return Content::Newer;
     };
     if kept::too_deep(text) {
+        // A shallow design with a later source can still be shown. A deep one
+        // must stay intact for the version that knows how to open it.
+        let source = value("source").and_then(|raw| serde_json::from_str::<BTreeMap<String, &RawValue>>(raw).ok());
+        let by = source.as_ref().and_then(|s| s.get("by")).and_then(|by| by.get().parse::<f64>().ok());
+        if by.is_some_and(|by| by > 1.0) {
+            return Content::Newer;
+        }
         return Content::Damaged("nested too deeply".into());
     }
     let shown = places.get("source").map_or_else(|| text.to_string(), |&place| without(text, &members, place));

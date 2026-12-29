@@ -152,19 +152,21 @@ fn examine(text: &str) -> Content {
         Content::Good => {}
         other => return other,
     }
-    if kept::too_deep(text) {
-        return Content::Damaged("nested too deeply".into());
-    }
     if value(&fields, "format").as_str() != Some(FORMAT) {
         return Content::Damaged(format!("its format is not {FORMAT:?}"));
     }
     let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) else {
         return Content::Damaged("its source is not an object".into());
     };
+    if source.get("by").and_then(|by| by.get().parse::<f64>().ok()).is_some_and(|by| by > BY as f64) {
+        return Content::Newer;
+    }
+    if kept::too_deep(text) {
+        return Content::Damaged("nested too deeply".into());
+    }
     let knows_all = fields.keys().all(|name| FIELDS.contains(&name.as_str()));
     let reads = |name: &str| matches!(value(&fields, name), Value::Null | Value::String(_));
-    let by_newer = value(&source, "by").as_f64().is_some_and(|by| by > BY as f64);
-    if knows_all && reads("name") && reads("was") && !by_newer {
+    if knows_all && reads("name") && reads("was") {
         Content::Good
     } else {
         Content::Newer

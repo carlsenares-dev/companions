@@ -75,6 +75,7 @@
   "menu.made.problems": "No se pudo abrir",
   "menu.made.problemNewer": "Se creó con una versión más reciente de esta app. Actualiza la app para usarlo.",
   "menu.made.problemDelete": "¿Eliminar este archivo para siempre? No se podrá recuperar.",
+  "menu.made.problemDeleteNamed": "¿Eliminar {name} para siempre? No se podrá recuperar.",
   "menu.made.problemRead": "No se pudo leer. El archivo sigue en su carpeta.",
   "menu.made.problemList": "No se pudieron cargar los compañeros que creaste. Reinicia la app para volver a intentarlo.",
   "menu.made.problemDrafts": "No se pudieron leer tus compañeros sin terminar. Reinicia la app para volver a intentarlo.",

@@ -73,6 +73,30 @@ test('repeated deeply nested imports leave all the room for the next drawing', a
   assert.equal((await world.open()).files.kept(id(1)).locked, true);
 });
 
+test('a later source version keeps its deep file and its deletion intact', async () => {
+  for (const draft of [true, false]) {
+    const format = draft ? 'companion-draft' : 'companion';
+    const text = `{"format":"${format}","version":1,"source":{"by":2,"extra":${deep(1000)}}}`;
+    if (draft) assert.equal(readDraft(text).locked, true);
+    else for (const read of [readMade, readKept]) assert.deepEqual(read(text), { problem: 'newer' });
+    const prefix = draft ? 'draft.' : 'made.';
+    const entries = new Map([[prefix + id(1), '5 ' + text], [prefix + id(2), '-7 123 ' + text]]);
+    const storage = { length: 2, key: i => [...entries.keys()][i], getItem: at => entries.get(at) ?? null, setItem: () => assert.fail('unexpected write') };
+    const host = createKept({ storage }), store = draft ? host.drafts : host;
+    assert.equal((await store.list()).files[0].text, text);
+    assert.deepEqual((await store.deleted()).all, []);
+    await assert.rejects(store.restore(id(2), 7), { code: 'newer' });
+    // The next save only fits if the old deletion gives up its text.
+    const deleted = prefix + id(2), before = entries.get(deleted);
+    storage.setItem = (key, value) => {
+      if (key === 'made.' + id(3) && entries.get(deleted) === before) throw Object.assign(new Error(), { name: 'QuotaExceededError' });
+      entries.set(key, value);
+    };
+    await assert.rejects(host.save(id(3), 'another', 0), { code: 'write-failed' });
+    assert.equal(entries.get(deleted), before);
+  }
+});
+
 test('Undo leaves a deep file in place, even with its deletion number', async () => {
   for (const [version, code] of [[1, 'damaged'], [2, 'newer']]) {
     const key = 'made.' + id(1), raw = '-7 123 ' + file(6000, 1, version);

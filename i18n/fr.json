@@ -75,6 +75,7 @@
   "menu.made.problems": "Impossible à ouvrir",
   "menu.made.problemNewer": "Créé avec une version plus récente de cette app. Mets l’app à jour pour l’utiliser.",
   "menu.made.problemDelete": "Supprimer définitivement ce fichier ? Tu ne pourras pas le restaurer.",
+  "menu.made.problemDeleteNamed": "Supprimer définitivement « {name} » ? Tu ne pourras pas restaurer cet élément.",
   "menu.made.problemRead": "Impossible de lire le fichier. Il est toujours dans son dossier.",
   "menu.made.problemList": "Impossible de lire tes propres compagnons. Redémarre l’app pour réessayer.",
   "menu.made.problemDrafts": "Impossible de lire tes compagnons à terminer. Redémarre l’app pour réessayer.",

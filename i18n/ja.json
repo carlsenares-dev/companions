@@ -75,6 +75,7 @@
   "menu.made.problems": "開けませんでした",
   "menu.made.problemNewer": "今より新しいバージョンのアプリで作られています。使うには、アプリをアップデートしてください。",
   "menu.made.problemDelete": "このファイルを完全に削除しますか？あとから復元できません。",
+  "menu.made.problemDeleteNamed": "{name}を完全に削除しますか？あとから復元できません。",
   "menu.made.problemRead": "読み込めませんでした。ファイルは元のフォルダに残っています。",
   "menu.made.problemList": "自分で作ったなかまを読み込めませんでした。アプリを起動し直して、もう一度試してください。",
   "menu.made.problemDrafts": "作りかけのなかまを読み込めませんでした。アプリを起動し直して、もう一度試してください。",
