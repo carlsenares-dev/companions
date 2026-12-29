@@ -657,24 +657,15 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       return true;
     }
-    // All gods share one count. Another screen may have finished a fight since this one began.
-    function godWins() {
-      const value = store.get('gods.wins');
-      return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
-    }
     const startDuel = (A, B, asked) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
       shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
-      wins: godWins(),
+      ...fights.code.godScore(store),
       canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me)
         && admit(me, { id: 'help', by: A, asked: modeEvents ? false : undefined }, [A, B], doing(A)),
       runHelper: (me, action, decision) => run(me, decision, async g => {
         try { await action(g); }
         finally { if (me.gen === g.n && !destroyed && cast.includes(me)) goOn(me); }
       }),
-      onGodResult(won) {
-        const before = godWins();
-        store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
-      },
     }), asked);
     const turnEvil = (me, asked, decision) => run(me, decision ?? event(me, 'fight.evil', asked), async g => {
       await acts.comeOut(g);
@@ -1072,10 +1063,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Busy players can keep a game due. Only free ones need a decision.
     function gameChoice(me, id, ready, other) {
       const others = other && [other];
-      if (!joins(me) || other && !joins(other)) return why(me, id, others, null);
+      if (!joins(me) || other && !joins(other)) return;
       const yes = admit(me, { id, turn: true }, others, null);
       if (yes) ready.push(yes);
-      return !!yes;
     }
     const staysAway = me => me.riding || isAway(me) || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
@@ -1103,18 +1093,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       clocks.play += dt;
       if (clocks.play < clocks.playDue * directorPace().wait) return;
       const games = [], parties = [];
-      let host = false, allowed = false, ball = false;
+      let host = false, ball = false;
       for (const me of cast) if (own(me) && hosts(me)) {
-        const yes = gameChoice(me, 'party.host', parties);
-        if (!staysAway(me)) { host = true; allowed ||= yes; }
+        gameChoice(me, 'party.host', parties);
+        if (!staysAway(me)) host = true;
       }
       const players = cast.filter(playsAlong), catchers = players.filter(catches);
       for (const a of players.filter(throws)) for (const b of catchers) if (a !== b) {
-        if (gameChoice(a, 'basketball.throw', games, b) || !modesAvailable || !modeOf()) ball = true;
+        gameChoice(a, 'basketball.throw', games, b);
+        ball = true;
       }
-      const barred = host && !allowed;
-      if (!ball && (barred || (modesAvailable && !host && modeOf()))) return;
-      const turn = barred ? 'ball' : whoseTurn(host, ball), passes = turn === 'party' && !host;
+      const turn = whoseTurn(host, ball), passes = turn === 'party' && !host;
       const ready = turn === 'party' ? parties : games;
       if (!passes && !(ready.length && together.ready())) return;   // due: it starts once players are free (and the code is here)
       // Draw the next interval in its usual place, spend it only on a start

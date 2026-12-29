@@ -292,6 +292,25 @@ test('no extra medium roll for a medium start, Show me, friends or full freedom'
   close(pair, g);
 });
 
+test('a medium question with a friend never uses the solo allowance', t => {
+  const a = make(), b = make(), g = token(a);
+  setMode('relaxed', [a, b]);
+  t.mock.method(Math, 'random', () => assert.fail('rolled for a shared move'));
+  function check(others) {
+    const r = doing(a);
+    assert.equal(r.size, 'small');
+    assert.ok(may(g, 'medium', others));
+    assert.equal(r.mediumAllowed, undefined);
+  }
+  during(g, 'wave', () => check([b]));
+  const pair = open([g, token(b)], admit(a, { id: 'wave', turn: false }, [b]));
+  check();
+  close(pair, g);
+  const meeting = open([g, token(b)], admit(a, 'wave', [b]));
+  during(g, 'wave', () => check());
+  close(meeting, g);
+});
+
 test('a late friend has to fit a move that has already grown', () => {
   const a = make(), b = make('relaxed'), c = make('ambient');
   setMode('lively', [a, b, c]);

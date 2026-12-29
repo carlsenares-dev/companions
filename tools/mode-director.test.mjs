@@ -15,6 +15,7 @@ const { live } = await import('./lib/live.mjs');
 const { screenMode } = await import('../engine/modes.js');
 const { why, doing, during } = await import('../engine/records.js');
 const { wait } = await import('../engine/core.js');
+const { ownIdle } = await import('../engine/catalog.js');
 const together = await import('../engine/together.js');
 
 async function desk(t, mode = 'lively', extra = {}, ids = ['clawd', 'explorer', 'bit']) {
@@ -259,6 +260,24 @@ for (const next of ['duel', 'solo']) test('a host still walking yields the Wild 
   if (next === 'duel') assert.equal(active()?.kind, 'duel');
   else assert.ok(screenMode.events.opening.busy);
   await w.until(() => !screenMode.events.opening, 3000);
+});
+
+test('a walking host keeps the Wild opening when no other move can start', async t => {
+  const { w, advance, active, cast } = await desk(t, 'lively');
+  w.place('clawd', 'floor', 48);
+  for (const me of cast) {
+    me.does = { ...me.does, 'party.host': me === cast[0], 'fight.duel': false, pests: false };
+    for (const id of ownIdle(me.design)) me.does[id] = false;
+  }
+  w.runtime.commands.setMode('wild');
+  advance();
+  const party = active();
+  await w.until(() => doing(party.parent)?.id === 'walk', 1000);
+  advance(10000);
+  assert.ok(screenMode.events.opening.due.has('own'));
+  assert.ok(!party.over && !party.visible && party.parent.hosting);
+  await w.until(() => party.visible, 15000);
+  assert.ok(!screenMode.events.opening);
 });
 
 test('a solo opening without pests starts a big move directly', async t => {

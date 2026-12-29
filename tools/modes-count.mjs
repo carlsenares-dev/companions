@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { observe, audio, displays, flash, sound } from './lib/mode-watch.mjs';
 import { observeTrips } from './lib/trip-watch.mjs';
-import { add, meeting, totals, print, sourceOf, gameTime, expectedGames } from './lib/mode-table.mjs';
+import { add, meeting, totals, print, sourceOf, startClocks, gameTime, expectedGames } from './lib/mode-table.mjs';
 
 const observer = {};
 const travel = {};
@@ -347,6 +347,7 @@ async function run(cast, seed) {
   const w = await live(ids, { alive: !day, size: 3, start, seed: label, surfaces: [window], restingPointer,
     home: { x: 1300, doorX: 1400, scale: 3 }, weather: () => import('../engine/weather/index.js'), options: { mode, looks, snowByMode: day } });
   const { commands, inspect, showMe } = w.runtime;
+  if (cast === 'games') startClocks(inspect.clocks, MODES[mode], random);
   const restore = displays(inspect.props, observer.display);
   Date.now = () => 1800000000000 + w.now;
   const returning = new Map();

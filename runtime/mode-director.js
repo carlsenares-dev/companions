@@ -123,7 +123,7 @@ export function createDirector(events, rt) {
     }
   }
 
-  function solo(opening) {
+  function solo(opening, checkOnly = false) {
     if (opening.busy) return;
     const bug = opening.due.has('bug') && pestsReady();
     for (const me of cast) {
@@ -131,6 +131,7 @@ export function createDirector(events, rt) {
       const own = opening.due.has('own') && ownWays(me).find(id => sizeOf(me, { id }) === 'big' && why(me, id, [], null));
       const id = own || (bug && can(me, 'pests') && why(me, 'bug', [], null) && 'bug');
       if (!id) continue;
+      if (checkOnly) return true;
       if (run(me, { id, turn: true }, g => {
         if (opening !== events.opening) return;
         // A move can return without showing anything. Only a start that
@@ -203,12 +204,13 @@ export function createDirector(events, rt) {
     let paused = !alive || chat, blocked = false;
     for (const h of events.active) if (h.record && h.kind !== 'babies') {
       // The walk to a party spot can take longer than the whole opening.
-      // Keep walking until a duel is ready or the solo attempts are due.
+      // Keep walking until another opening has a ready player.
       const opening = events.opening;
       if (!paused && opening?.party === h) {
         openWild(now, opening);
         const { due } = opening;
-        if (due.has('bug') || due.has('own') || due.has('duel') && fights.ready() && players('duel', true).length) {
+        const duelReady = due.has('duel') && fights.ready() && players('duel', true).length;
+        if (duelReady || (due.has('bug') || due.has('own')) && solo(opening, true)) {
           due.delete('party');
           h.end();
           continue;

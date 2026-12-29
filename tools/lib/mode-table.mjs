@@ -39,6 +39,21 @@ export function add(to, from) {
   }
   return to;
 }
+// Sample an ongoing clock at a random instant. An interval twice as
+// long is twice as likely to contain that instant, so for a uniform
+// range the squared length is uniform. Parties have their own opening.
+export function startClocks(clocks, rules, random) {
+  for (const timer of clocks) {
+    if (timer.kind === 'party') continue;
+    const range = rules[timer.kind];
+    if (Array.isArray(range)) {
+      const [lo, hi] = range;
+      timer.interval = 60000 * Math.sqrt(lo ** 2 + random() * (hi ** 2 - lo ** 2));
+    }
+    timer.elapsed = random() * timer.interval;
+  }
+}
+
 // A due clock keeps ticking. Discount only the part of this frame
 // inside the gap when the file and a cast were otherwise ready.
 export function gameTime(sample, timer, dt, gapLeft, ready) {

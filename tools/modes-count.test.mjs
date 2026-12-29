@@ -2,7 +2,7 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { displays } from './lib/mode-watch.mjs';
 import assert from 'node:assert/strict';
-import { add, meeting, gameTime, expectedGames, hour, problems, starved, longWaits, totals, sourceOf } from './lib/mode-table.mjs';
+import { add, meeting, startClocks, gameTime, expectedGames, hour, problems, starved, longWaits, totals, sourceOf } from './lib/mode-table.mjs';
 
 test('Ambient excludes only requested effects and travel, including nested steps', () => {
   const trip = { id: 'walk' }, trips = new Set([trip]);
@@ -27,6 +27,14 @@ test('seed totals add hours, reasons and meetings but keep the longest quiet int
   const combined = add(add(totals(), part), part);
   assert.deepEqual([combined.awake, combined.ms, combined.no.turn, combined.longest, combined.starts.small, combined.friends.medium],
     [6 * hour, 2 * hour, 34, 3400, 68, 6]);
+});
+
+test('frequency samples start inside recurring intervals and keep the first party', () => {
+  const minute = 60000;
+  const clocks = ['party', 'duel', 'evil'].map((kind, i) => ({ kind, interval: [5, 30, 15][i] * minute, elapsed: 0 }));
+  const draws = [5 / 12, .75, .5];
+  startClocks(clocks, { party: [20, 30], duel: [30, 60], evil: 15 }, () => draws.shift());
+  assert.deepEqual(clocks.map(c => [c.interval / minute, c.elapsed / minute]), [[5, 0], [45, 33.75], [15, 7.5]]);
 });
 
 test('only ready time after the deadline and inside the gap reduces the expectation', () => {

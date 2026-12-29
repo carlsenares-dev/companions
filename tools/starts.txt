@@ -1677,11 +1677,10 @@ runtime/index.js follow effect( 1d45164fb74c
 runtime/index.js moveOn run 82e9d219f3b5
 runtime/index.js moveOn run b2f985f259a0
 runtime/index.js scene gameChoice feb01c910000
-runtime/index.js scene why( db2fe51b21ce
 runtime/index.js scene admit( b408a4adf480
 runtime/index.js scene run 0b4459fd75c2
-runtime/index.js party.host gameChoice 89cb810c8f16
-runtime/index.js basketball.throw gameChoice 0347f702491a
+runtime/index.js party.host gameChoice c3c74a546c03
+runtime/index.js basketball.throw gameChoice acf9a6bb2417
 runtime/index.js scene startParty 578c2ea15a09
 runtime/index.js scene runPair 5ddaf20c81db
 runtime/index.js watch join 78fcc0af421c

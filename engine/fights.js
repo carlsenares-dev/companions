@@ -412,6 +412,15 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
     if (f.feet < me.y - 2 || Math.abs(f.x - me.x) > 4 * me.s) Object.assign(me, { x: f.x, y: f.feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
   };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
+  D.inFront = () => {
+    if (D.beds?.sides) return D.fighters;
+    const U = D.ultra;
+    return U ? [U.by, ...(U.friendRun && isCurrent(U.friendRun) ? [U.friend] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : null;
+  };
+  D.beforeDraw = now => {
+    // Keep the first fault available even if the next frame succeeds.
+    try { D.apart(now); } catch (error) { D.apartError ??= error ?? new Error('Duel frame failed'); }
+  };
   const apart = keeper(gA.me, gB.me, { free: () => inHand(D, gA.me, gB.me) || !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
   // (In every frame, right before they're drawn. Keep where the fighters were last seen if an attack is interrupted.)
   D.apart = now => {
@@ -457,6 +466,21 @@ const late = D => clockNow() >= D.endAt;
 const fighting = D => D.live() && !D.stop && !D.favor?.lastHit && !D.gods?.due && D.fighters.every(me => fighterOf(D, me).hp > 0) && (!late(D) || !!D.ultra?.on || D.fighters.some(me => fighterOf(D, me).attack || losing(D, me)));
 // 0 as it begins, 1 when it has gone on for long: they tire, and get out of the way less often.
 const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
+
+// All gods share one count. Another screen may have finished a fight since this one began.
+export function godScore(store) {
+  function wins() {
+    const value = store.get('gods.wins');
+    return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
+  }
+  return {
+    wins: wins(),
+    onGodResult(won) {
+      const before = wins();
+      store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
+    },
+  };
+}
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),

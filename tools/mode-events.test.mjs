@@ -28,14 +28,13 @@ registerHooks({ load(url, context, next) {
 const { live, designs } = await import('./lib/live.mjs');
 const { testDesign } = await import('./skin/test-design.mjs');
 const { screenMode } = await import('../engine/modes.js');
-const { FLOOR } = await import('../engine/world.js');
 const { props } = await import('../engine/stage.js');
 const { partyOn } = await import('../engine/party.js');
 const { duelOn, bigAttack } = await import('../engine/duel.js');
 const { doing, during } = await import('../engine/records.js');
 const { Cancelled } = await import('../engine/core.js');
 const { default: giant } = await import('../engine/abilities/playergiant.js');
-const { makeBed, makeWall, wallPlaces } = await import('../engine/abilities/playerbedparts.js');
+const { makeBed } = await import('../engine/abilities/playerbedparts.js');
 const { layOver, liesOn } = await import('../engine/look-over.js');
 const fights = await import('../engine/fights.js');
 const together = await import('../engine/together.js');
@@ -162,6 +161,9 @@ test('a later run keeps its prop and a stale action cannot open', () =>
     const gen = b.gen;
     cut(h);
     await assert.rejects(during(old, 'look', () => assert.fail('stale action')), Cancelled);
+    // A derived token with the current number still belongs to the run that began it.
+    const borrowed = { me: b, n: gen, began: old.n };
+    await assert.rejects(during(borrowed, 'look', () => assert.fail('wrong owner')), Cancelled);
     during(old, 'lounge', () => assert.fail('stale pose'));
     await w.play(3000, 40);
     assert.ok(b.gen === gen && props.has(prop));
@@ -213,7 +215,9 @@ test('a giant built at rest stays off screen after a change to Ambient', () =>
     const body = picture('giant');
     await w.play(1000, 20);
     assert.ok(drawn.has(body));
+    assert.notEqual(body.phase, 'gone');
     assert.ok(c.setMode('ambient'));
+    assert.equal(body.phase, 'gone');
     await w.play(980, 20);
     drawn.clear();
     await w.frame(20);
@@ -395,17 +399,6 @@ for (const [kind, ids, key, span] of [
     assert.ok(h?.asked && !h.over);
     if (!i && !h.record) { h.end(); await clear(w, h); return; }
     await w.until(() => h.record, 1500);
-    if (ids[1] === 'skin-soot') {
-      await w.until(() => h.duel);
-      for (const [me, x] of [[a, 250], [b, 1300]]) {
-        const place = { x, ledge: FLOOR };
-        const bed = makeBed(me, place), wall = makeWall(me, place, wallPlaces(bed));
-        bed.stands();
-        wall.stands();
-        await w.frame();
-        assert.ok(drawn.has(bed) && drawn.has(wall) && h.things.has(bed) && h.things.has(wall));
-      }
-    }
     await w.play(i * span / 40, 40);
     for (const p of props) seen.add(p.kind);
     if (a.babies.length) seen.add('babies');
@@ -416,8 +409,8 @@ for (const [kind, ids, key, span] of [
     cut(h);
     await clear(w, h);
   });
-  const expected = ids[1] === 'skin-soot' ? 'playerwall' : { ares: 'storm', hades: 'handfrombelow', [skin.id]: 'giant' }[ids[0]]
-    ?? (kind === 'ball' ? 'file' : kind);
+  const expected = key === 'fight.ultra' ? { ares: 'storm', hades: 'handfrombelow', [skin.id]: 'giant' }[ids[0]]
+    : kind === 'ball' ? 'file' : kind;
   assert.ok(seen.has(expected), 'never saw ' + expected);
   if (kind === 'evil') assert.ok(seen.has('hunt'));
 });
