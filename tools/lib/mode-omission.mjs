@@ -43,6 +43,7 @@ export const omissions = [
   ['saved snow', 'mode-weather', 'only the active switch', 'runtime/weather', 'const wall = Date.now(), now = inForce(wall);', 'const wall = Date.now(), now = options(wall);'],
   ['saving a mode change', 'mode-weather', 'only the active switch', 'runtime/weather', 'rules.mode(mode, wall);', '$& set({ kind: inForce(wall).kind });'],
   ['unasked crossing', 'mode-monitors', 'a loud outside leg', 'runtime/index', "plan.size ? { id: 'leave', kind: 'crossing', size: plan.size, turn: true, raise: true } : "],
+  ['late crossing', 'mode-monitors', 'leave left with a change every tenth frame', 'runtime/mode-change', "r.kind === 'crossing' && (modeOf(me) === 'ambient' || !allowed(r)) ||"],
   ['unchecked finish', 'mode-bystanders', 'race from lively past ambient', 'engine/abilities/race', 'if (!canMakeRoom([players[1], players[0]], 14 * s, points)) continue;'],
   ...['own?.cutShort', '{ g.me.napGear', 'me.atIt = 0', 'me.napping = me.wakeRequest'].map(line =>
     ['late ' + line, 'records', 'late idle and nap cleanup', 'engine/acts', 'if (cleans(g)) ' + line, line]),

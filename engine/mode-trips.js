@@ -14,6 +14,7 @@ import { allowed, fallDown, hopStop, waysFor, openSky, wormholeEnds, travelTo } 
 import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
 import { showsWholeAt, unseen } from './cover.js';
+import { isPlayName } from './plays-here.js';
 
 function quiet(me, purpose) {
   const row = MODES[modeOf(me)];
@@ -47,6 +48,7 @@ function context(g, how, purpose, furniture, outer) {
   for (let r = record; r; r = r.outer) {
     if (['scene', 'leave', 'enter', 'fall'].includes(r.id)) return { ...check, unlimited: true };
     if (['nap', 'bed', 'down'].includes(r.id)) return { ...check, limit: 'small' };
+    if (r.id === 'pointer' && row === MODES.ambient) return { ...check, limit: 'small' };
     if (r.size) return { ...check, limit: r.size };
     if (purpose === 'life' && ['near', 'far', 'shuffle'].includes(r.id)) break;
   }
@@ -97,7 +99,7 @@ function path(me, spot, from, after, exit, measuring = false) {
     const local = same && ['walk', 'hop'].includes(name) && style !== 'fly' && style !== 'none';
     distance = points(distance);
     const near = local || nearby(distance, hops);
-    const small = ['walk', 'hop', 'route'].includes(name) || near && (style === 'none' && ability(name)?.travel ||
+    const small = ['walk', 'hop', 'route'].includes(name) || near && !isPlayName(name) && (style === 'none' && ability(name)?.travel ||
       quiet(me) && ability(name)?.smallTrip?.(me, goal.x - x, dy));
     const size = small ? 'small' : sizeOf(me, { id: name });
     return { way, name, size, distance, hops, near };

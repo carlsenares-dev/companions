@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live } from './lib/live.mjs';
+import { live, ids } from './lib/live.mjs';
 import { randomFrom } from '../preview/gallery/random.js';
 import { doing } from '../engine/records.js';
 import { ability } from '../engine/abilities.js';
@@ -84,6 +84,29 @@ test('losing the selected flight before takeoff cancels the crossing', async () 
   });
 });
 
+test('every design can leave over every edge in Lively and Wild', async () => {
+  for (const id of ids) await screen('lively', async (w, me, c, cast) => {
+    const spot = me.anchor;
+    for (const mode of ['lively', 'wild']) {
+      c.setMode(mode);
+      for (const side of ['top', 'left', 'bottom', 'right']) {
+        const label = [mode, id, side].join(' ');
+        if (!cast.includes(me)) {
+          assert.ok(c.enter(id, { spot }), label);
+          await w.until(() => me.idle, 2000);
+        }
+        w.place(id, 'floor', side === 'right' ? 1440 : 160);
+        await w.frame();
+        if (id === 'ziggy' && side === 'top') assert.equal(planExit(me, side, false).leg.name, 'hop');
+        let answer;
+        c.leave(id, side).then(at => { answer = at; });
+        for (let i = 0; i < 400 && answer === undefined; i++) await w.frame(100);
+        assert.ok(answer && !cast.includes(me), label);
+      }
+    }
+  }, id);
+});
+
 // Each side runs in a fresh host. At the removal frame ownership has
 // already passed, even if the answer reaches the host one tick later.
 async function course(mode, side, entering, cut = Infinity) {
@@ -92,6 +115,10 @@ async function course(mode, side, entering, cut = Infinity) {
     Math.random = randomFrom(927);
     let answer, frame = 0, stayed;
     const points = [];
+    const distance = () => side === 'left' ? me.x : side === 'right' ? 1600 - me.x :
+      side === 'top' ? me.y - me.jump + me.bob : 900 - (me.y - me.jump + me.bob);
+    let drawn = distance(), limit;
+    w.runtime.on('draw', () => { drawn = distance(); });
     if (entering) {
       w.runtime.setOnScreen('clawd', false);
       assert.ok(c.enter('clawd', { side }));
@@ -103,10 +130,13 @@ async function course(mode, side, entering, cut = Infinity) {
     while (frame < 1200) {
       if (frame === cut) {
         stayed = cast.includes(me);
+        // The last drawing and the next step can straddle the command.
+        if (stayed && !entering) limit = Math.min(drawn, distance());
         assert.ok(c.setMode('ambient'));
       }
       if (entering ? me.idle : answer !== undefined && (!cast.includes(me) || me.idle)) break;
       await w.frame(40);
+      if (limit != null) assert.ok(distance() >= limit, 'a stopped crossing moved toward ' + side + ' at frame ' + frame);
       points.push([me.x, me.y, me.alpha]);
       frame++;
     }

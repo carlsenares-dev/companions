@@ -57,7 +57,8 @@ export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, 
     if (snowsAlways({ ...now, often })) {
       restart = wall;
       after = wall - 1;
-      if (melt) melt = wall;
+      // A same-frame restart is fresh. Once melting has begun let it finish.
+      if (melt === wall + times.clearing.heaps) melt = wall;
       until = 0;
     } else {
       const to = Math.max(until, wall + 1);
@@ -81,20 +82,30 @@ export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, 
       on = kind() === 'snow';
       if (was && !on) {
         pause(stop);
-        if (!edit && present) melt = wall + times.clearing.heaps;
+        if (!edit && present && !melt) melt = wall + times.clearing.heaps;
       }
       if (!edit) return;
       const now = options(wall);
       // A relay can repeat the entire snapshot for a single changed field.
-      if ((!received && edit.started != null) || now.started !== previous.started || now.ended !== previous.ended || saved.often !== lastOften) {
+      if ((!received && edit.started != null) || now.started !== previous.started || now.ended !== previous.ended) {
         retired = null;
         after = restart = until = 0;
         if (melt) melt = wall;
+      }
+      if (saved.often !== lastOften && retired !== null) {
+        until = 0;
+        resume(wall);
       }
       previous = now;
       lastOften = saved.often;
     },
     clearing: wall => wall < melt,
+    over() { if (!on) melt = Date.now() + times.clearing.heaps; },
+    thaw(next, wall, ended) {
+      // The local cutoff excludes an old shower. It isn't the time
+      // when the heaps began melting on this screen.
+      if (wall < melt) { next.ended = ended; next.thaw = melt; }
+    },
     melted(wall) {
       if (!melt || wall < melt) return false;
       melt = 0;

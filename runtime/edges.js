@@ -71,7 +71,7 @@ export function planExit(me, side, away) {
   const goal = top ? past(clamp(x, 0, width), -tallOf(me) - 6 * s)
     : bottom ? past(x + (x < width / 2 ? 1 : -1) * 12 * s, height + tallOf(me) + 4 * s)
     : past(right ? width + outside(me) : -outside(me), floorY());
-  const way = top ? (can(me, 'jetpack') && 'jetpack') || ownWay(me, a => !a.down) || 'hop'
+  const way = top ? (can(me, 'jetpack') && 'jetpack') || ownWay(me, a => !a.down && (!a.goes || a.goes(me, goal))) || 'hop'
     : bottom ? 'hop' : walkStyle(me.design) === 'none' ? ownWay(me) || 'hop' : 'walk';
   const leg = trips.edgeLeg(me, goal, way, spot);
   if (!leg) return null;

@@ -44,7 +44,7 @@ export function observe(observer) {
       case 'acts.js':
         change('const r = Math.random(), a = me.anchor, level = activityOf(me)', 'modeWatch.chance(me, ownWays); $&');
         change('const { me } = g, ways = ownWays(me);', '$& modeWatch.draw(me, ways, small);');
-        change('decision = admit(me, { id, turn: true });', 'modeWatch.picked(id); $&');
+        change('decision = admit(me, { id, turn: true });', 'modeWatch.picked(me, id); $&');
         change('const { id } = decision.what;', '$& modeWatch.selected(decision);');
         break;
       case 'travel.js':

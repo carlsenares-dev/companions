@@ -1102,6 +1102,15 @@ excludes. Pass `{ gently: true }` as the second argument to let those actions fi
 new name. Repeating the current mode returns `true` without an event. An unknown name
 returns `false`. A runtime started without a mode reports `null` and returns `false` from `setMode`.
 
+Pointer play in Ambient is off by default. A host that starts with a mode can use
+`runtime.setOptions({ pointer: { calm: 'on' } })` to allow small and medium pointer play in
+Ambient. Use `'off'` to switch it off or `''` to clear the choice. The runtime saves the string
+as `pointer.calm` in the host's storage and reads it at startup. The current choice is
+`runtime.getOptions().pointer.calm`. To relay a change from another screen or tab, call
+`runtime.readPointer({ calm: savedString })` with the stored string (or `''` for a removal).
+A relay applies the change without writing it back. The companion's own mode takes precedence
+over the screen mode. The everyone and companion Pointer play switches still apply.
+
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):

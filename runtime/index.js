@@ -1073,7 +1073,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const direct = modeEvents?.direct({
       ...(!import.meta.companionsEmbed && options.snowByMode && loadWeather && { weather, restoreHit: strikes.putBack }),
       state, together, fights, own, joins, free, join, joinsParty, joinParty, staysAway, runs, visitors, under, emit,
-      run, startParty, startDuel, turnEvil, runPair, hunting, inGroup, shown: showMe.of,
+      run, startParty, startDuel, turnEvil, runPair, hunting, inGroup, shown: showMe.of, store, checkLive,
     }) ?? director;
     function director(now) {
       const dt = Math.min(1000, now - (clocks.last ?? now));
@@ -1238,6 +1238,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const did = pointerInput(e, now);                        // where the pointer is and what the person does with it (pointer.js)
       gaveWay = false;
       const took = answer(e, now, did);
+      modeEvents?.pointerInput(now);
       work.heard(e, now, took, gaveWay);
       return took;
     }
@@ -1740,6 +1741,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         } else console.warn(`Companions: language "${next.language}" is unknown; ignored.`);
       }
       if (next.weather) weather.set(next.weather);
+      modeEvents?.setPointer(next.pointer);
       emit('change', { type: 'options' });
     }
     // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
@@ -1772,7 +1774,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // systemLanguageFrom: whether the 'page' says so or the 'system'.
     // activityChosen: whether somebody chose the level. With reducedMotion and without a choice they keep still.
     const getOptions = () => ({ size, alive, activity: pace.activity, activityChosen, reducedMotion, gatherings: pace.gatherings, events: { ...forAll.events }, companions: members(), weather: weather.options(),
-      language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom() });
+      language: lang.choice, languageInUse: lang.inUse(), systemLanguage: lang.system(), systemLanguageFrom: lang.systemFrom(), ...modeEvents?.pointerOptions() });
 
     // ---------- moving between runtimes ----------
     // A host with one runtime per screen (the desktop app, one per monitor) moves companions
@@ -1932,7 +1934,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function stopSnow() { const next = weather.stops(); if (next) setOptions({ weather: next }); return next !== null; }
     const showsNoMore = shows(drawAgain);
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
-      showMe: showMe.api,
+      showMe: showMe.api, ...modeEvents?.relay,
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
         readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); } }),

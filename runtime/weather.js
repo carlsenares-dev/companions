@@ -66,7 +66,7 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
       if (since !== null) Object.assign(next, { started: since, more: 0 });
       if (!on()) Object.assign(next, { kind: 'snow', often: 'rarely', balls: false });
       if (rules) rules.show(next, wall);
-    }
+    } else rules?.thaw(next, wall, toldEnd);
     return next;
   }
 
@@ -160,7 +160,14 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     return {
       falls(me) { if (!over && since === null && !it?.lies?.(me) && !hooks.weather?.snows?.()) snows(); },
       // (Switched off meanwhile, it was told of snow as long as that lasted.)
-      over() { if (!over && !--shows) { if (rules || since !== null || !on()) told = false; since = null; } over = true; },
+      over() {
+        if (!over && !--shows) {
+          rules?.over();
+          if (rules || since !== null || !on()) told = false;
+          since = null;
+        }
+        over = true;
+      },
     };
   }
   // Each frame, once the world was read and before anybody moves.
@@ -173,7 +180,7 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     stepped = now;
     try {
       // When nobody saw it clear away, begin with a clean field. A new shower can have fallen in the meantime.
-      if (!(rules && shows) && (rules?.melted(wall) || it && (newStop || wasClearing) && ended > 0 && wall >= ended + clearsIn)) end();
+      if (!(rules && shows) && (rules?.melted(wall) || it && !clearing && (newStop || wasClearing) && ended > 0 && wall >= ended + clearsIn)) end();
       if (rules && !it && !wanted()) return;
       const offFirst = it && newStop && !clearing && !(rules && shows);
       it ??= begin();

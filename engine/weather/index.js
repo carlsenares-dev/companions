@@ -161,7 +161,7 @@ export function createWeather(host) {
     if (field) { setBottom(field, !!chosen.bottom); setOverFull(field, !!chosen.overFull); }
     if (on()) stoppedAt = 0;
     else {
-      blocked = false; shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
+      blocked = false; shower = null; left = field !== null; if (!chosen.thaw) caps.clear(); helpings.stops(); below = null;
       men.endsAside(); company.stops();
       if (was) lost = wallNow();                           // (some of it goes from now on, also when it is on again before anybody saw that)
       if (quick) { quick = null; field.at = wallNow(); }   // (what hasn't settled by now never fell)
@@ -463,7 +463,7 @@ export function createWeather(host) {
   };
   const drawFeet = () => {
     if (!field) return;
-    if (on()) caps.draw(cast(), wall, shower !== null && !unseen(), inside);
+    if (on() || chosen.thaw) caps.draw(cast(), wall, shower !== null && !unseen(), inside, chosen.thaw);
     drawFeetRow(field, cast(), deepIn);
   };
   function drawFront(now) {
@@ -474,7 +474,7 @@ export function createWeather(host) {
     pace.spent = clockNow() - pace.start;
   }
 
-  const over = () => !on() && !left && !falling() && !anyClumps(clumps) && !men.any();
+  const over = () => !on() && !left && !falling() && !anyClumps(clumps) && !men.any() && !(chosen.thaw && cast().some(caps.has));
   // Snow falls off a window or is about to, or all of it is being cleared away: active. Only flakes are in the air: drift, they need fewer
   // frames. (Everything here moves by the time that went by, however many frames that were.)
   function level() {

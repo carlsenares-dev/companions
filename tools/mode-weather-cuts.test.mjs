@@ -160,6 +160,7 @@ for (const phase of ['falling', 'melting', ...ballGames, 'climb', 'snowman', 'fi
     }
     await d.world.play(second, 40);
     assert.ok(!hooks.weather?.snows());
+    if (done) assert.ok(d.runtime.inspect.weatherCounts()?.heaps > 0, 'snow melts after the requested fight');
     await d.world.play(2 * second, 40);
     if (climb) {
       assert.ok(climb.over && !action(me, 'up'));

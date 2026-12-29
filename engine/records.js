@@ -30,7 +30,7 @@ export function apart(gs, begin) {
 // A replacement starts afresh (outer = null). An action inside a script
 // inherits the request, even on a friend's token.
 const always = new Set([
-  'look', 'lounge', 'sunglasses', 'think', 'hang', 'letGo', 'aside', 'makeRoom', 'keepAway',
+  'look', 'lounge', 'sunglasses', 'hang', 'letGo', 'aside', 'makeRoom', 'keepAway',
   'pause', 'settle', 'stop', 'fall', 'follow', 'moveOn', 'hide', 'ride', 'hit', 'shake',
   'return', 'intoSight', 'arrive', 'enter', 'click', 'pickUp', 'drop', 'firstWords', 'scene',
 ]);

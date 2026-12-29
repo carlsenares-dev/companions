@@ -24,6 +24,7 @@ for (const [i, [name, suite, pattern]] of omissions.entries()) test('catches ' +
   // the specific assertion when the order of two steps matters.
   const expected = {
     'unasked flinch': 'ask before startling the neighbor',
+    'late crossing': 'a stopped crossing moved toward left',
     'cut first': 'refusal must precede the cut',
     'stand too soon': 'the trip must be judged before standing up',
   }[name] ?? 'ERR_ASSERTION';

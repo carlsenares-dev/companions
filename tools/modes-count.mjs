@@ -29,9 +29,12 @@ const casts = {
   winter: 'skin-gardener bit cat clawd fox clock baku terminal panda red-panda dino hermit-crab',
 };
 const [mode, count, minutes, ...parts] = process.argv.slice(2);
+const calmPointer = parts.at(-1) === '--pointer-calm';
+if (calmPointer) parts.pop();
 const day = parts.at(-1) === '--day';
-const restingPointer = day || parts.at(-1) === '--pointer';
-if (restingPointer) parts.pop();
+const pointer = parts.at(-1) === '--pointer';
+if (day || pointer) parts.pop();
+const restingPointer = day || pointer || calmPointer;
 const n = Number(count), duration = Number(minutes) * 60000;
 assert.ok(Object.hasOwn(MODES, mode) && [2, 4, 6, 12].includes(n) && duration > 0 && parts.length && parts.length % 2 === 0);
 if (day) assert.ok(parts.length === 2 && n >= 4 && duration <= 80 * 60000 && Number.isInteger(Number(parts[1])));
@@ -52,6 +55,7 @@ async function run(cast, seed) {
   const missed = new WeakMap();
   const current = new Map(), pending = new WeakMap(), last = new WeakMap(), liveRecords = new Set(), owners = new Set();
   const names = new Map(), problems = new Map(), roomChecks = {};
+  const pointerPlays = { small: 0, medium: 0, big: 0 };
   const signals = new Map(), made = new WeakMap();
   let shadow = false, picked = false, fallback = false, quiet = 0;
   function fault(message) {
@@ -127,8 +131,9 @@ async function run(cast, seed) {
   function check(r, d) {
     if (d.asked || trips.has(d) || !d.size) return;
     const members = new Set([...d.members, ...r?.runs.keys() ?? []]);
-    const limit = MODES[strictest(members, events.has(d.what.id))];
-    if (louder(d.size, limit.largest) || d.what.id === 'pointer' && !limit.pointer ||
+    const effective = strictest(members, events.has(d.what.id)), limit = MODES[effective];
+    const pointer = d.what.id === 'pointer', calm = pointer && effective === 'ambient' && calmPointer;
+    if (louder(d.size, calm ? 'medium' : limit.largest) || pointer && !calm && !limit.pointer ||
         ['fight.evil', 'hunt', 'flee'].includes(d.what.id) && !limit.evil || members.size > 2 && !['watch', 'help'].includes(d.what.id) && d.size !== 'big')
       fault('size ' + d.what.id + ' ' + d.size + ' ' + members.size);
     const owner = r?.turn?.owner ?? d.owner;
@@ -211,7 +216,7 @@ async function run(cast, seed) {
       row.draws++;
       if (!ways.length && modeOf(me) !== 'ambient') row.empty++;
     },
-    picked(id) { picked = true; row.drawn[sizeOf(null, { id })]++; },
+    picked(me, id) { picked = true; row.drawn[sizeOf(me, { id })]++; },
     selected(d) {
       if (d.what.id !== 'look') {
         selected.add(d);
@@ -237,6 +242,11 @@ async function run(cast, seed) {
     },
     begin(r, d, continued) {
       const me = r.asker, id = me.design.id;
+      if (r.id === 'pointer' && !d.asked && !continued) {
+        pointerPlays[d.size]++;
+        for (const other of liveRecords) if (other !== r && other.id === 'pointer' && !other.asked &&
+          (mode === 'ambient' || modeOf(me) === 'ambient' || modeOf(other.asker) === 'ambient')) fault('overlapping pointer play');
+      }
       if (trips.has(d)) {
         trips.add(r);
         const info = leaving.get(me);
@@ -347,6 +357,7 @@ async function run(cast, seed) {
   const w = await live(ids, { alive: !day, size: 3, start, seed: label, surfaces: [window], restingPointer,
     home: { x: 1300, doorX: 1400, scale: 3 }, weather: () => import('../engine/weather/index.js'), options: { mode, looks, snowByMode: day } });
   const { commands, inspect, showMe } = w.runtime;
+  if (calmPointer) w.runtime.setOptions({ pointer: { calm: 'on' } });
   if (cast === 'games') startClocks(inspect.clocks, MODES[mode], random);
   const restore = displays(inspect.props, observer.display);
   Date.now = () => 1800000000000 + w.now;
@@ -454,6 +465,7 @@ async function run(cast, seed) {
   print(label, row);
   for (const [key, count] of signals) console.log('SIGNAL', label, key, count);
   console.log('actions by final size and participants', [...names].map(([key, k]) => key + '=' + k).join(' '));
+  if (restingPointer) console.log('pointer play', pointerPlays);
   for (const [kind, sample] of Object.entries(games)) {
     const first = kind === 'party' && MODES[mode].first || sample.mean;
     sample.expected = expectedGames(sample, first);

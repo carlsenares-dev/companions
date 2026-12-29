@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import { live, WINDOW } from './lib/live.mjs';
 import { randomFrom } from '../preview/gallery/random.js';
 import { hooks } from '../engine/hooks.js';
@@ -147,6 +148,72 @@ test('a relay cannot revive an interrupted request, but More can start another',
   await d.w.until(() => hooks.weather?.snows(), 2000);
 });
 
+test('changing only the frequency cannot bring back a cut request', async t => {
+  const started = dry - 30000;
+  const d = await screen(t, { saved: { 'weather.started': String(started) } });
+  await d.w.until(() => hooks.weather?.snows(), 2000);
+  d.setMode('ambient');
+  d.at(dry + 20000);
+  d.setMode('lively');
+  await d.w.play(200);
+  assert.ok(!hooks.weather.snows());
+  d.edit({ often: 'often' });
+  await d.w.play(200);
+  assert.equal(d.saved().started, started);
+  assert.equal(d.now().started, 0);
+  assert.ok(!hooks.weather.snows());
+  assert.deepEqual(d.writes, [['weather.often', 'often']]);
+  d.at(next(Date.now(), 'often') + minute);
+  await d.w.until(() => hooks.weather.snows(), 2000);
+});
+
+// depthAt is for playing in the snow and reads zero as soon as play
+// stops. Measure what remains in the heaps used by the drawing.
+test('trying modes during a thaw keeps the same melt on the ground and on Bit', async t => {
+  const tap = registerHooks({ load(url, context, next) {
+    const result = next(url, context);
+    if (!url.endsWith('weather/index.js?thaw')) return result;
+    return { ...result, source: result.source.toString().replace('const counts = () => ({', `$&
+      depth: field && [...field.heaps.values()].reduce((sum, heap) => sum + heap.h.reduce((a, b) => a + b, 0), 0),`) };
+  } });
+  const measured = await import('../engine/weather/index.js?thaw').finally(() => tap.deregister());
+  const reference = [];
+  async function melt(t, mode, returns) {
+    const wall = first + 4 * minute;
+    const d = await screen(t, { wall: wall - minute, weather: async () => measured,
+      saved: { 'weather.started': String(first), 'weather.bottom': 'true' } });
+    const bit = d.w.me('bit');
+    await d.w.until(() => bit.idle && hooks.weather?.snows(), 8000);
+    d.w.place('bit', WINDOW.id, 600);
+    await d.w.play(200);
+    d.at(wall);
+    await d.w.frame(40);
+    const sample = () => [d.rt.inspect.weatherCounts()?.depth ?? 0, hooks.weather?.cap(bit).length ?? 0];
+    const before = sample();
+    assert.ok(before[0] > 0 && before[1] > 3);
+    d.setMode('ambient');
+    for (let ms = 40; ms <= 10000; ms += 40) {
+      d.at(wall + ms);
+      if (returns.includes(ms)) d.setMode(mode);
+      if (returns.length > 1 && ms === 3000) d.setMode('ambient');
+      await d.w.frame(40);
+      const now = sample();
+      if (!mode) reference.push(now);
+      else assert.deepEqual(now, reference[ms / 40 - 1], mode + ' at ' + ms);
+      if (ms === 40) assert.ok(now[0] > 0 && now[1] === before[1]);
+      if (ms === 10000) assert.deepEqual(now, [0, 0]);
+    }
+    assert.deepEqual(d.writes, []);
+  }
+  await t.test('uninterrupted', t => melt(t, null, []));
+  assert.ok(reference.some(([, cap]) => cap > 0 && cap < reference[0][1]), 'the cap melts a little at a time');
+  for (const mode of ['lively', 'relaxed', 'wild']) {
+    for (const times of [[1000], [3000], [5000], [9000], [1000, 5000]]) {
+      await t.test(mode + ' after ' + times.join(' and '), t => melt(t, mode, times));
+    }
+  }
+});
+
 for (const often of ['rarely', '10/6']) for (const overlap of [false, true]) {
   test(often + ' retires the whole ' + (overlap ? 'overlap' : 'natural shower') + ' through pause and resize', async t => {
     const start = next(noon, often), wall = start + minute;
@@ -189,6 +256,21 @@ for (const often of ['rarely', '10/6']) for (const overlap of [false, true]) {
     assert.deepEqual(d.writes, []);
   });
 }
+
+test('continuous snow starts again after a visible thaw', async t => {
+  const d = await screen(t, { saved: { 'weather.often': 'always', 'weather.started': String(dry - 4 * minute) } });
+  const heaps = () => d.rt.inspect.weatherCounts()?.heaps;
+  await d.w.until(heaps, 2000);
+  d.setMode('ambient');
+  d.at(dry + 1000);
+  await d.w.play(200);
+  assert.ok(heaps());
+  d.setMode('lively');
+  await d.w.play(200);
+  assert.ok(heaps());
+  d.at(dry + 10000);
+  await d.w.until(() => hooks.weather?.snows(), 2000);
+});
 
 for (const often of ['always', '30/30']) test(often + ' starts afresh and More publishes the matching time', async t => {
   const started = dry - minute;

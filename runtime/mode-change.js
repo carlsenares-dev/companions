@@ -4,14 +4,15 @@ import { clockNow, tick } from '../engine/core.js';
 import { cast, arrive } from '../engine/companion.js';
 import { spotUnder } from '../engine/travel.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
-import { MODES, strictest, louder } from '../engine/mode-rules.js';
+import { MODES, strictest, louder, pointerAllowed, pointerRecord } from '../engine/mode-rules.js';
 import { doing, bystander } from '../engine/records.js';
+import { working } from '../engine/pointer.js';
 import { modeWeather } from './mode-weather.js';
 import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
 
 function allowed(r) {
-  const row = MODES[strictest(r.runs.keys())];
+  const mode = strictest(r.runs.keys()), row = MODES[mode];
   if (r.trip) {
     if (row.largest === 'big') return true;
     let limit = row.largest;
@@ -19,7 +20,7 @@ function allowed(r) {
       if (parent.size && louder(limit, parent.size)) limit = parent.size;
     return !louder(r.trip.size, limit) && (limit !== 'small' || r.trip.near);
   }
-  return !louder(r.size, row.largest) && (r.id !== 'pointer' || row.pointer);
+  return r.id === 'pointer' ? pointerAllowed(mode, r.size) : !louder(r.size, row.largest);
 }
 
 function permitted(h) {
@@ -30,6 +31,8 @@ function permitted(h) {
 
 export function changes(events, rt) {
   const seen = new WeakMap();
+  const pointerKey = 'pointer.calm';
+  events.pointerCalm = rt.store.get(pointerKey, '');
   const weather = rt.weather?.follow(modeWeather, me => { stop(me); rt.restoreHit(me, me.gen); });
   function remember(now) {
     for (const me of cast) {
@@ -60,6 +63,42 @@ export function changes(events, rt) {
         await tick(g);
       }
     }, { snap: false });
+  }
+
+  function cutRun(me, n) {
+    for (let r = doing(me); r; r = r.outer) if (r.things) for (const p of r.things) {
+      if (p.kind === 'giant') p.end();
+      else props.delete(p);
+    }
+    if (me.playingPointer) {
+      me.pointerCut = n;
+      me.playingPointer = false;
+      me.hurry = false;
+    }
+    stop(me);
+  }
+
+  function cutPointers(cut) {
+    let stopped = false;
+    for (const me of cast) {
+      const r = pointerRecord(doing(me));
+      if (!r || !cut(me)) continue;
+      cutRun(me, me.gen);
+      stopped = true;
+    }
+    return stopped;
+  }
+
+  function setPointer(next, received = false) {
+    const calm = next?.calm;
+    if (typeof calm !== 'string') return;
+    const wasOn = events.pointerCalm === 'on';
+    events.pointerCalm = calm;
+    if (!received) rt.store.set(pointerKey, calm);
+    if (wasOn && calm !== 'on') {
+      events.revision++;
+      if (cutPointers(me => modeOf(me) === 'ambient')) fx.clear();
+    }
   }
 
   // A trip may have been decided before standing up, or substituted
@@ -122,17 +161,28 @@ export function changes(events, rt) {
         break;
       }
     }
-    for (const [me, n] of cuts) if (me.gen === n) {
-      for (let r = doing(me); r; r = r.outer) if (r.things) for (const p of r.things) {
-        if (p.kind === 'giant') p.end();
-        else props.delete(p);
-      }
-      if (me.playingPointer) { me.pointerCut = n; me.playingPointer = false; me.hurry = false; }
-      stop(me);
+    for (const [me, n] of cuts) if (me.gen === n) cutRun(me, n);
+    let overlap = false;
+    if (!gently && mode === 'ambient') {
+      let first = true;
+      overlap = cutPointers(() => { const keep = first; first = false; return !keep; });
     }
-    if (cuts.size) fx.clear();
+    if (cuts.size || overlap) fx.clear();
     rt.emit('mode', mode);
     return true;
   }
-  Object.assign(events, { remember, change, stop, beforeWay, revision: 0 });
+  Object.assign(events, {
+    remember, change, stop, beforeWay, revision: 0, setPointer,
+    pointerOptions: () => ({ pointer: { calm: events.pointerCalm } }),
+    pointerInput(now) {
+      if (working(now)) cutPointers(me => modeOf(me) === 'ambient');
+    },
+    relay: {
+      readPointer(snapshot) {
+        rt.checkLive();
+        setPointer(snapshot, true);
+        rt.emit('change', { type: 'options' });
+      },
+    },
+  });
 }

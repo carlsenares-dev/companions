@@ -737,6 +737,7 @@ engine/abilities/playerarmor.js playerarmor LIVES 3733f05abe8b
 engine/abilities/playerarmor.js playerarmor LIVES 738f530f1bfb
 engine/abilities/playerarmor.js playerarmor LIVES c7dfb4871273
 engine/abilities/playerarmor.js playerarmor LIVES 255930b2cf43
+engine/abilities/playerarmor.js playerarmor may b925b32792c3
 engine/abilities/playerarmor.js playerarmor LIVES e9bead92424f
 engine/abilities/playerarmor.js playerarmor LIVES f653a4fe28e9
 engine/abilities/playerarmorlives.js playerarmorlives startle 1067a7248792
@@ -778,19 +779,24 @@ engine/abilities/playerbedshare.js playerarmor script 63966ccfdd11
 engine/abilities/playerbedshare.js playerbedshare napApart 26cb02331ae0
 engine/abilities/playerbedtime.js playerbedtime wakeRequest = af752abe7c8e
 engine/abilities/playerbows.js company import b2370cbf2c08
+engine/abilities/playerbows.js playerbows may 3aa5f6d226e9
+engine/abilities/playerbows.js playerbows may c7949b9f13a6
 engine/abilities/playerbows.js playerbows playWith 8a1ab04907e7
 engine/abilities/playerbox.js company import bc668c24dd0b
 engine/abilities/playerbridge.js playerbridge startle 31d3a9136ac0
 engine/abilities/playerbubble.js playerbubble .travel( 40c3745ace2a
-engine/abilities/playercake.js company import 7261bc6775b8
+engine/abilities/playercake.js company import b2370cbf2c08
 engine/abilities/playercake.js playercake comesBack( 1523b3e3b734
 engine/abilities/playercake.js playercake comesBack( 973302b004b3
 engine/abilities/playercake.js playercake comesBack( 92fe4c496b84
+engine/abilities/playercake.js playercake may 98f8769489c2
+engine/abilities/playercake.js playercake may c3165861176c
+engine/abilities/playercake.js playercake may 17e686a1b3dd
 engine/abilities/playercake.js playercake playWith 6f011ea8b824
 engine/abilities/playercake.js playercake playWith 23b7174a654c
 engine/abilities/playercake.js playercake playWith 9e14ac841d40
 engine/abilities/playercake.js playercake playWith c0135f5e2473
-engine/abilities/playercake.js playercake playWith f70157f470bc
+engine/abilities/playercake.js playercake playWith 3c157952a57d
 engine/abilities/playerfight.js playerfight later 7aad250a364e
 engine/abilities/playerfight.js playerfight later 91bffcaf06de
 engine/abilities/playerfight.js playerfight later 7ad4f9b529d8
@@ -804,6 +810,7 @@ engine/abilities/playergiant.js company import 7261bc6775b8
 engine/abilities/playergiant.js playergiant playWith 02ff8f7cc74a
 engine/abilities/playerhide.js playerhide playWith f286f04df148
 engine/abilities/playerlikeness.js playerbows import 40cba9e90fa0
+engine/abilities/playerlikeness.js playerlikeness may 1c05ea5bc7f6
 engine/abilities/playerlikeness.js playerbows script c235cf87cbbd
 engine/abilities/playerpillows.js company import 7261bc6775b8
 engine/abilities/playerpillows.js playerpillows playWith 6287d70b6073
@@ -816,6 +823,7 @@ engine/abilities/playerplunge.js playerplunge later c96a198deb98
 engine/abilities/playerplunge.js playerplunge later aae96eca5849
 engine/abilities/playerplunge.js playerplunge later 651993b57dd0
 engine/abilities/playerpockets.js playerbows import 5e0174ebf86d
+engine/abilities/playerpockets.js playerpockets may b925b32792c3
 engine/abilities/playerrace.js company import 7261bc6775b8
 engine/abilities/playerrace.js playerrace playWith ecc6cef024ec
 engine/abilities/playersuit.js playerarmor import 4d53662a99ea
@@ -823,7 +831,8 @@ engine/abilities/playersuit.js playersuit LIVES 65a84f15622f
 engine/abilities/playerswap.js company import b2370cbf2c08
 engine/abilities/playerswap.js playerbows import 20eab0a575f4
 engine/abilities/playerswap.js playerbows script 4874e6b3e4a3
-engine/abilities/playerswap.js playerbows script 20f3c630c644
+engine/abilities/playerswap.js playerswap may c7949b9f13a6
+engine/abilities/playerswap.js playerbows script 4d1305d32e45
 engine/abilities/playerswap.js playerbows script 3233b6fcce57
 engine/abilities/playerswap.js playerbows script 873900801576
 engine/abilities/playerswap.js playerbows script ffe3ac85ad02
@@ -1340,7 +1349,7 @@ engine/paint-squares.js scene later 9b1cd8c2814f
 engine/paint-squares.js scene later 2b9ab78f04c8
 engine/pointer.js scene .pointerIn( c27dfe1a623a
 engine/pointer.js scene .play( b274cc4d8086
-engine/records.js scene makeRoom fda613bc1bb8
+engine/records.js scene makeRoom 825b623ae2d4
 engine/records.js scene admit( d7ca5203bb24
 engine/records.js scene admit( 7b53074cc382
 engine/records.js scene why( c9a5c1a2ebb0
@@ -1678,7 +1687,7 @@ runtime/index.js moveOn run 82e9d219f3b5
 runtime/index.js moveOn run b2f985f259a0
 runtime/index.js scene gameChoice feb01c910000
 runtime/index.js scene admit( b408a4adf480
-runtime/index.js scene run 0b4459fd75c2
+runtime/index.js scene run 119e6960b0f7
 runtime/index.js party.host gameChoice c3c74a546c03
 runtime/index.js basketball.throw gameChoice acf9a6bb2417
 runtime/index.js scene startParty 578c2ea15a09

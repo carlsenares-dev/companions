@@ -215,6 +215,15 @@ runtime.on('change', offerThaw);
 runtime.on('mode', offerThaw);
 offerThaw();
 
+const pointerCalm = $('pointer-calm');
+const ambientPointerOn = () => runtime.getOptions().pointer?.calm === 'on';
+function offerPointer() {
+  pointerCalm.hidden = !runtime.inspect.mode;
+  pointerCalm.setAttribute('aria-pressed', ambientPointerOn());
+}
+on(pointerCalm, 'click', () => runtime.setOptions({ pointer: { calm: ambientPointerOn() ? 'off' : 'on' } }));
+runtime.on('change', offerPointer);
+offerPointer();
 
 runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
 
