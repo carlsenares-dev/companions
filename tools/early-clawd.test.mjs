@@ -139,7 +139,7 @@ for (const [id, scene, long] of SCENES) {
         await world.play(300);
         asBefore(me, `${scene.name}, ${taken} taken after ${ms} ms`); asBefore(F, `the friend, ${taken} taken after ${ms} ms`);
         assert.equal(F.outfit.head, 'none', `the friend keeps the hat (${ms} ms)`);
-        assert.equal('restoreHead' in F, false);
+        assert.equal(F.wornForNow, null);
         assert.equal(me.look, lookFor(me.design), `${id} is still drawn as somebody else (${ms} ms)`);
         assert.deepEqual(world.errors, []);
       } finally { await world.close(); }
@@ -254,21 +254,21 @@ test('the picture that loads has room', async () => {
   } finally { await world.close(); }
 });
 
-// Their own way to travel is one of several.
-test('Clawd and Chromie keep the general ways to travel beside their own', async () => {
+// (The general ones are for whoever has none of its own: tools/catalog.test.mjs.)
+test('Clawd and Chromie travel their own way', async () => {
   for (const [id, own] of [['clawd', 'todosteps'], ['chrome', 'skipstone']]) {
     const world = await live([id], { surfaces: [WINDOW, { id: 'high', kind: 'edge', x1: 900, x2: 1400, y: 200 }], seed: `ways ${id}` });
     try {
       await world.play(500);
       const me = world.me(id);
       assert.deepEqual(ownTravel(me.design), [own]);
-      for (const way of [own, 'jetpack', 'hook', 'wormhole', 'skywindows', 'parachute']) assert.ok(can(me, way), `${id} can't use ${way}`);
-      // Sent up there again and again, it goes its own way at times and at others one of theirs.
+      assert.ok(can(me, own), `${id} can't use ${own}`);
+      // Sent up there again and again, it goes that way every time.
       const travel = ability(own).travel;
       let went = 0, trips = 0;
       ability(own).travel = (...a) => { went++; return travel(...a); };
       try {
-        for (; trips < 14; trips++) {
+        for (; trips < 4; trips++) {
           world.place(id, 'floor', 300);
           world.runtime.commands.run(me, g => travelTo({ ledge: discoverLedges().find(l => l.id === 'high'), dx: 250, rest: 'stand' }, g));
           await world.play(100);
@@ -276,7 +276,7 @@ test('Clawd and Chromie keep the general ways to travel beside their own', async
           assert.equal(me.anchor.ledge.id, 'high');
         }
       } finally { ability(own).travel = travel; }
-      assert.ok(went > 0 && went < trips, `${own} on ${went} of ${trips} trips`);
+      assert.equal(went, trips, `${own} on ${went} of ${trips} trips`);
       assert.deepEqual(world.errors, []);
     } finally { await world.close(); }
   }
@@ -316,7 +316,7 @@ test('Chromie closes the tab on a pest, and takes it along when it is picked up'
       await world.play(500);
       const me = world.me('chrome');
       world.place('chrome', 'window', 700);
-      const { spawnPest } = await import('../engine/pests.js');
+      const { spawnPest } = await import('../engine/pestkinds.js');
       let mite = null;
       world.runtime.commands.run(me, async g => { mite = spawnPest(g, me.anchor, 'bug'); delete mite.rise; await ability('closetab').attack(g, mite); });
       if (cut) { await world.play(cut); const drop = world.pickUp('chrome'); await world.play(300); drop(); }
@@ -330,7 +330,7 @@ test('Chromie closes the tab on a pest, and takes it along when it is picked up'
   }
 });
 test('with the pest right beside it, Chromie hops back to the cross, but not past the end of the window', async () => {
-  const { spawnPest } = await import('../engine/pests.js');
+  const { spawnPest } = await import('../engine/pestkinds.js');
   for (const [x, dir] of [[WINDOW.x1 + 24, 1], [WINDOW.x2 - 24, -1]]) {
     const world = await live(['chrome'], { seed: `end ${dir}` });
     try {

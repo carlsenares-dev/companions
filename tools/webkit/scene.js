@@ -129,10 +129,13 @@ const PARTS = {
   },
 
   async moves() {
+    // One that somebody made: only those go by the ways to travel that everyone shares.
+    const made = 'my-abcdefghijkl';
+    designs[made] = { ...designs.bit, id: made, name: 'Nova', moves: { ...designs.bit.moves, travel: [] } };
     const view = open(), moves = [
-      ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', 'bit', 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
+      ['a walk', 'bit', 'near', {}, s => s.x > 200], ['a trip through the air', 'bit', 'scatter', {}, s => s.up > 60], ['a trip by jetpack', made, 'jetpack', {}, s => s.up > 60], ['a nap', 'bit', 'nap', {}, s => s.slept], ['the deck chair', 'bit', 'lounge', {}, s => s.up > 20],
       ['something in its free time', 'clawd', null, {}, () => true], ['an attack', 'bit', 'attack', {}, s => s.pest], ['one move of an attack made of several', 'ares', 'attack', { attack: null }, s => s.pest],
-      ['down by parachute', 'bit', 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.sat], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
+      ['down by parachute', made, 'parachute', {}, s => s.chute], ['a duel', 'fox', 'fight.duel', {}, s => s.others.has('bit')], ['the last resort', 'ares', 'fight.ultra', {}, s => s.others.has('bit') && s.sat], ['something with a friend', 'fox', 'tailtap', {}, s => s.others.has('bit')], ['with the pointer', 'cat', 'pointer', {}, s => s.arrow],
     ];
     for (const [what, id, asked, how, saw] of moves) {
       if (!await view.shows(wants('wide', [id]))) { check(`${what}: the scene comes`, false, { said: said(view) }); continue; }
@@ -274,13 +277,16 @@ const PARTS = {
   },
 
   async rest() {
+    const timers = running.timers.size;
     const view = open(), { picture } = view, line = wants('line', ['clawd', 'bit', 'fox']);
     await view.shows(line); await pause(300);
     const { seen } = view.win(), counted = async ms => { const from = seen.frames; await pause(ms); return seen.frames - from; };
     picture.rest(true); await pause(300);
     const covered = await counted(1000);
+    check('neither end checks for life while covered', running.timers.size === timers && !seen.intervals.size);
     picture.rest(false);
     check('covered it draws nothing, uncovered it goes on', covered === 0 && await counted(800) > 5, { covered });
+    check('both ends check for life again, once each', running.timers.size === timers + 1 && seen.intervals.size === 1);
     picture.put(null, null); await pause(300);
     check('on a page without a picture it draws nothing, and isn\'t seen', await counted(1000) === 0 && getComputedStyle(view.host).visibility === 'hidden');
     check('... and is there again on the next one, without being loaded anew', await view.shows(wants('close', ['fox'])) && view.states.filter(({ state }) => state === 'loading').length === 1, { said: said(view) });

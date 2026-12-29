@@ -1,15 +1,15 @@
 // What a companion does on its own: choosing spots, little gimmicks, the deck chair, sleeping,
-// fighting pests (bugs and glitches: pests.js), baby crabs, being picked up and writing
+// fighting pests (bugs and glitches: pestkinds.js), baby crabs, being picked up and writing
 // a reply. Playing with others (file basketball, the party) is in together.js.
 // Every action takes a run token g; g.me is the companion it moves.
 
 import { clockNow, later } from './clock.js';
-import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted } from './core.js';
-import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, onScreen, seatX, resetPose, makeCompanion, morph } from './companion.js';
+import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
+import { arrive, baseOf, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
 import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
 import { CHAIR_SEAT, BED, BANG } from './props.js';
 import { activityOf } from './activity.js';
-import { travelTo, hopTo, fallDown } from './travel.js';
+import { travelTo, hopTo, fallDown, hopStop } from './travel.js';
 import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
   floorRest, floorStretches, restsOnFloor, busyIn, wallOf } from './world.js';
 import { props } from './stage.js';
@@ -17,9 +17,11 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
+import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
-import { spawnPest, pestAppears, killMite, miteTo } from './pests.js';
+import { killMite, miteTo } from './pests.js';
+import { spawnPest, pestAppears, pestsReady } from './pestkinds.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
 import { hiddenOn, unseen } from './cover.js';
 import { wander, aloft, canWander } from './wander.js';
@@ -35,6 +37,7 @@ export { hooks, killMite, miteTo };   // the attacks (abilities/) finish and mov
 // companion somewhere without a trip (the website's Still).
 // `only: 'text'` or `only: 'lean'` asks for that kind of spot whatever its switch says (a Show me:
 // runtime/showme.js); otherwise text and walls are only for those that sit on text and lean.
+// With lean: false the host excludes walls up front, before any are looked for.
 export function chooseSpot(me, options = {}) {
   const { near = null } = options, list = roomiest(findSpots(me, options));
   if (near) {
@@ -48,7 +51,7 @@ const anyOf = list => weighted(list, c => c.w)?.spot ?? null;
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
-export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart } = {}) {
+export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
   const besides = freeBeside(me, { least: apart });
   for (const l of only === 'lean' ? [] : ledges) {
@@ -68,7 +71,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
     cands.push({ spot: { ledge: l, dx: at.x - g.x1, rest }, w: l.weight, y: g.y, ...at });
   }
-  const walls = only === 'lean' || (!only && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
+  const walls = only === 'lean' || (!only && lean && can(me, 'lean')) ? discoverWalls(ledges, wins) : [];
   for (const w of walls) {
     if (!filter(w.base) || !filter(w)) continue;
     const spot = { ledge: w.inside || w, rest: 'lean', wallSide: w.wallSide, base: w.base };
@@ -86,7 +89,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
 const unitOn = geo => Math.min(env.S, geo.s ?? env.S);
 function inReach(me, cands) {
   if (!me.anchor) return cands;
-  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3);
+  const there = inHops(baseOf(me.anchor), [...new Set(cands.map(c => baseOf(c.spot)))], env.S, 3, hopStop(me));
   return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
@@ -94,14 +97,14 @@ function inReach(me, cands) {
 // others, else (tight) where it only isn't too close to them. A few looks before the surface is left out: a window over
 // one place, or something of the world's own under it (bodyAt, at the size it has there), doesn't mean that of all of it.
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
-// applyRest.) The last look is at all of it, also where a wide one is partly off the screen: better there than nowhere.
+// applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen.
 function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
   const stretches = stretchesOf(l, lo, hi, half);
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
-    const free = within => stretches.flatMap(([a, b]) => besides(...within(a, b), g.y, s, body));
-    let pieces = lo < hi ? free((a, b) => onScreen(me, own, a, b)) : null;
+    const free = last => stretches.flatMap(([a, b]) => besides(...restOnScreen(me, own, a, b, half, last), g.y, s, body));
+    let pieces = lo < hi ? free(false) : null;
     for (let tries = lo === hi ? 1 : near ? 2 : 4; tries > 0; tries--) {
-      if (tries === 1) pieces = free((a, b) => [a, b]);
+      if (tries === 1) pieces = free(true);
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
       if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own))) return { x, tight: !body };
@@ -167,23 +170,23 @@ export const spots = {
 export async function goNear(g) {
   const me = g.me, onFloor = me.anchor && baseOf(me.anchor) === FLOOR;
   const spot = onFloor ? spots.far(me) : spots.near(me);
-  if (spot) await travelTo(spot, g); else await shuffle(g);
+  if (spot) await travelTo(spot, g, undefined, true); else await shuffle(g);
 }
 
 // A short walk along what it's on. Where there is nothing to walk along (a seat at a line's end, a
 // box too short for a walk) it stays a while instead and looks around: it came to be there, and
 // leaves with its next trip (goNear, a far trip), not at its first little move. (Nor does it leave while windows cover it.)
 export async function shuffle(g) {
-  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g));
+  const me = g.me, a = me.anchor, leave = () => (unseen(me) ? lookAround(g) : travelTo(spots.near(me) || spots.far(me), g, undefined, true));
   if (!a || a.rest === 'lean' || a.rest === 'chair' || a.rest === 'bed' || a.rest === 'air' || a.ledge.kind === 'caret') return leave();
   const geo = a.ledge.geom();
   if (!geo) return;
   if (geo.at) return lookAround(g);   // a seat: nothing to walk along
-  const s = me.s, ends = stretchOf(me, a.ledge, geo, s);
+  const s = me.s, half = marginOn(me, geo, s), ends = stretchOf(me, a.ledge, geo, half);
   if (!ends) return leave();
   let [lo, hi] = ends;
   if (hi - lo < 12 * s) return lookAround(g);
-  [lo, hi] = onScreen(me, s, lo, hi);
+  [lo, hi] = restOnScreen(me, s, lo, hi, half);
   if (hi - lo < 12 * s && me.x >= lo - 1 && me.x <= hi + 1) return lookAround(g);
   // To where the others leave it room, on one side or else on the other. (A few tries: beside it there may be something
   // nobody stays over, and it doesn't walk there to leave again.)
@@ -192,9 +195,11 @@ export async function shuffle(g) {
     const [p, q] = [8, 30].map(d => clamp(here + side * d * s, lo, hi)).sort((m, n) => m - n);
     return closestIn(besides(p, q, geo.y, unitOn(geo), body), clamp(here + side * far, lo, hi));
   };
+  // (Not the few steps that are left to an end when there is more room the other way.)
+  const room = side => Math.abs(clamp(here + side * 30 * s, lo, hi) - here), wayFrom = side => (room(side) < 8 * s && room(-side) > room(side) ? -side : side);
   let x = null;
   for (let tries = 4; tries > 0 && x === null; tries--) {
-    const side = chance(0.5) ? 1 : -1, far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
+    const side = wayFrom(chance(0.5) ? 1 : -1), far = rand(8 * s, 30 * s), at = toward(side, far) ?? toward(-side, far);
     if (at !== null && !busyIn(bodyAt(me, at, geo.y, s))) x = at;
   }
   if (x === null) return lookAround(g);
@@ -206,8 +211,8 @@ export async function shuffle(g) {
 
 // From where to where its middle may be on what it is on: with its margins from the ends, and on the floor along the stretch
 // it may stay on. Null where it isn't on one.
-function stretchOf(me, ledge, geo, s) {
-  const half = marginOn(me, geo, s), lo = geo.x1 + half, hi = geo.x2 - half;
+function stretchOf(me, ledge, geo, half) {
+  const lo = geo.x1 + half, hi = geo.x2 - half;
   if (ledge !== FLOOR || !floorRest()) return [lo, hi];
   const piece = floorStretches(lo - half, hi + half).find(([p, q]) => me.x >= p + half - 1 && me.x <= q - half + 1);
   return piece ? [Math.max(lo, piece[0] + half), Math.min(hi, piece[1] - half)] : null;
@@ -229,12 +234,12 @@ export async function stepAside(g) {
 export function placeAside(me) {
   const a = me.anchor, ledge = a && baseOf(a), geo = ledge?.geom();
   if (!geo || geo.at || Math.abs(geo.y - me.y) > 2) return null;   // (a seat has one place; inside a search bar it leans below that)
-  const s = spotScale(me, { ledge }), ends = stretchOf(me, ledge, geo, s);
+  const s = spotScale(me, { ledge }), half = marginOn(me, geo, s), ends = stretchOf(me, ledge, geo, half);
   if (!ends) return null;
-  if (ledge === FLOOR) ends[1] = Math.min(ends[1], castleLeft() - marginOn(me, geo, s) - 8);
+  if (ledge === FLOOR) ends[1] = Math.min(ends[1], castleLeft() - half - 8);
   if (ends[1] < ends[0]) return null;
   // From the near end of each free stretch on, to where it shows and may stay.
-  const free = freeBeside(me)(...onScreen(me, s, ...ends), geo.y, unitOn(geo), bodyAt(me, 0, geo.y, s));
+  const free = freeBeside(me)(...restOnScreen(me, s, ...ends, half), geo.y, unitOn(geo), bodyAt(me, 0, geo.y, s));
   if (free.some(([from, to]) => from <= me.x && me.x <= to)) return null;
   let best = null;
   for (const [from, to] of free) {
@@ -256,9 +261,11 @@ export async function lookAround(g) {
 }
 
 export async function happyHop(g, hops = 2) {
-  const me = g.me, own = ability(me.design.moves?.hop)?.hop, here = { x: me.x, y: me.y };
+  const me = g.me, own = ability(me.design.moves?.hop)?.hop;
+  // The host can place it while it springs, or move the window under it.
+  const here = () => (me.anchor && spotPoint(me, me.anchor)) || { x: me.x, y: me.y };
   for (let k = 0; k < hops; k++) {
-    if (own) { await own(() => here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
+    if (own) { await own(here, g, me.s); continue; }   // its own hop, on the spot (Bit's bounce)
     await animate(260, g, t => { me.jump = 4 * 2.2 * me.s * t * (1 - t); });
     me.jump = 0;
     await wait(60, g);
@@ -268,7 +275,9 @@ export async function happyHop(g, hops = 2) {
 export async function clicked(g) {
   const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
   p.eyes = 'closed';
-  for (let k = 0; k < 3; k++) later(() => fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s), k * 160);
+  for (let k = 0; k < 3; k++) later(() => {
+    if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
+  }, k * 160);
   await happyHop(g, me.pose.sit ? 1 : 2);
   p.eyes = eyes === 'closed' ? 'closed' : 'center';
 }
@@ -296,9 +305,14 @@ export async function think(g) {
 }
 
 // ---------- furniture it pulls out: the deck chair and the bed ----------
-// Each is a prop on the floor plus a one-point "ledge" to sit or lie on.
+// The seat exists only while its prop is on stage and still on the floor.
 export const furnitureLedge = (me, key, row, dx = 0) => ({ id: `${key}:${me.design.id}`, kind: key, win: null, weight: 0,
-  geom: () => { const f = me[key]; return f ? { x1: f.x + dx * f.s, x2: f.x + dx * f.s, y: f.y + row * f.s, s: f.s } : null; } });
+  geom() {
+    const f = me[key];
+    if (!f || !props.has(f) || f.y !== floorY() || f.y > env.H) return null;
+    const x = f.x + dx * f.s, y = f.y + row * f.s;
+    return x >= 0 && x <= env.W && y >= 0 ? { x1: x, x2: x, y, s: f.s } : null;
+  } });
 
 // A floor spot with room for a piece of furniture `w` crab pixels wide beside it. Where the floor lies
 // over content, only in a stretch with nothing under it (floor.rest); null when there is none.
@@ -362,26 +376,30 @@ export async function chairBreak(g) {
 // nightcap, pulled down over its eyes (where there's no room for that above its head, it sleeps
 // without one). It sleeps at least minMs, and until awake() says so.
 // bed: true asks for the bed whatever its switch says (a Show me); 'maybe' is its own choice.
+// way: it lies there already, and sleeps on this way ({ sleeping, zeds, wakeUp, cutShort }, as an ability's `sleep`), without a yawn.
 export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
   // What it keeps at hand for the night (me.napGear), and at whose feet it lies (me.beneath), goes with the nap, however that ends.
   // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
   const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
-  const own = play ? plays.sleepIn(play) : BUILT_IN.has(style) ? null : ability(style)?.sleep;
+  // (Its own way may not be for tonight: one that is a bed, with that switched off. Then it sleeps as one without a way of its own.)
+  const its = BUILT_IN.has(style) ? null : ability(style)?.sleep;
+  const own = how?.way ? how.way : play ? plays.sleepIn(play) : its?.tonight?.(g.me, how) === false ? null : its;
   try { await sleepOn(g, awake, own, how); } catch (e) { own?.cutShort?.(g.me); throw e; } finally { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
-async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
-  const me = g.me, p = me.pose, s = me.s, t0 = clockNow(), keepHead = me.outfit.head;
+async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null } = {}) {
+  const me = g.me, p = me.pose, s = me.s, t0 = clockNow();
   let nightcap = !own;
-  if (nightcap) me.restoreHead = keepHead;            // put back if the nap is interrupted
-  // A big yawn and a stretch.
-  Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
-  await wait(800, g);
-  if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   let inBed = false;
-  if (own) await own.fallAsleep(g, { bed });
+  if (!way) {
+    // A big yawn and a stretch.
+    Object.assign(p, { armL: 'up', armR: 'up', eyes: 'closed' }); setShape(me, 'tall');
+    await wait(800, g);
+    if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
+  }
+  if (own) { if (!way) await own.fallAsleep(g, { bed, awake }); }
   else {
     sitsToSleep(me);
     // The bed, when it sleeps in one and there's room on the floor.
@@ -392,17 +410,18 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     nightcap = !me.anchor || fitsWearing(me, baseOf(me.anchor), 'nightcap');
     if (nightcap) {
       p.armR = 'up'; await wait(300, g);
-      me.outfit = { ...me.outfit, head: 'nightcap' };
+      wearForNow(me, { head: 'nightcap' });
       fx.star(me.x + 3 * s, me.y - 8 * s, 400);
       await wait(300, g);
       p.capDown = true; await wait(350, g);
-    } else delete me.restoreHead;
+    }
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
-  let nextZ = 0, nextBreath = 0;
-  while (clockNow() - t0 < minMs || !awake()) {
+  let nextZ = 0, nextBreath = 0, woken = false;
+  while (clockNow() - t0 < minMs || !(woken || awake())) {
     await tick(g);
+    if (way) woken ||= awake();                            // (what wakes it in its shortest sleep isn't lost)
     const now = clockNow();
     if (now > nextBreath) {                                // slow breathing: the blanket or the body rises and falls
       if (inBed) me.bed.breathIn = !me.bed.breathIn; else p.breath = !p.breath;
@@ -411,7 +430,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
     own?.sleeping?.(me, now);                              // its own way of sleeping may move it as it sleeps
     if (now > nextZ) {                                     // z's above its head (its own way of sleeping may say where that is,
       nextZ = now + 1700;                                  // or false: none, it shows its sleep its own way: Beep's sparks)
-      const at = own?.zeds?.(me), z = at || { x: me.x + (me.view === 'side' ? me.face : 1) * 5 * s, y: me.y - (inBed ? 9 : 7) * s };
+      const at = own?.zeds?.(me), z = at || { x: me.x + (me.view === 'side' ? me.face : 1) * 5 * s, y: me.y - liftOf(me) - (inBed ? 9 : 7) * s };
       if (at !== false) fx.zed(z.x, z.y, s);
     }
   }
@@ -429,7 +448,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe' } = {}) {
   Object.assign(p, { sit: false, legs: 'stand', armL: 'up', armR: 'up' }); setShape(me, 'tall');
   await wait(560, g);
   p.armR = 'up'; await wait(200, g);
-  if (nightcap) { me.outfit = { ...me.outfit, head: keepHead }; delete me.restoreHead; }
+  if (nightcap) wearChosen(me);
   fx.puff(me.x, Math.min(me.y - 7 * s, topOf(me) + 3 * s), s);   // by its head, on a tall one too
   if (me.anchor) applyRest(me, me.anchor); else setShape(me, 'normal');
   await lookAround(g);
@@ -447,7 +466,7 @@ async function getIntoBed(g) {
 // ---------- pests ----------
 // A bug turns up now and then (a glitch, rarely). How the companion deals with one is its attack
 // style (see catalog.js): the sword, or its own attack (an ability, like Discord's ban hammer).
-// The pests themselves (how they look, turn up, move and go) are in pests.js.
+// The pests themselves (how they look, turn up, move and go) are in pestkinds.js.
 
 // The top of a companion as last drawn (hat and all), so what appears over its head clears a
 // tall one too, not just the small ones.
@@ -475,6 +494,10 @@ export async function pestFight(g, spot, type, attack = null) {
   await happyHop(g);
 }
 
+// One as a thing it might do next (nextThings).
+const pest = type => g => (g.me.anchor ? pestFight(g, g.me.anchor, type) : null);
+const aBug = pest('bug'), aGlitch = pest('glitch');
+
 // A companion's attack by its style (a duel aims it at the other companion: fights.js).
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
 // The one it has now: one that somebody drew for it (plays.js), or its style's, with some of those off one of the others.
@@ -485,17 +508,17 @@ export function attackOf(me) {
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));
 }
 // An attack with one of these moves of an ability, picked much as the abilities pick among all of theirs: each as often as its numbers
-// say ("pest", or "near" and "far"), and never the same twice running where there are two.
+// say ("pest", or "near" and "far"), and never the same twice running where there are two that go for a pest.
 const FAR = 20;                  // far: more than so many of its pixels away
 export const oneOf = moves => async (g, mite) => {
-  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, others = moves.filter(m => m.id !== me.lastMove), from = others.length ? others : moves;
+  const me = g.me, far = Math.abs(mite.x - me.x) > FAR * me.s, weigh = m => m.pest ?? (far ? m.far : m.near) ?? 1;
   standHere(me);                 // (up off an edge it sat on)
-  const m = weighted(from, m => m.pest ?? (far ? m.far : m.near) ?? 1) ?? pick(from);
+  const m = weighted(moves.filter(m => m.id !== me.lastMove), weigh) ?? weighted(moves, weigh) ?? pick(moves);
   me.lastMove = m.id;
   await m.move.attack(g, mite);
 };
 
-// The sword: it draws it, the pest comes at it, two swings and it's gone.
+// The sword: it draws it, the pest comes at it, two swings and it's gone. (In a duel one: nobody is there for a second one.)
 async function swordAttack(g, mite) {
   const me = g.me, s = me.s, p = me.pose, side = Math.sign(mite.x - me.x) || 1;
   // (With no arm on that side it turns to the pest: then the one it has is in front.)
@@ -506,13 +529,15 @@ async function swordAttack(g, mite) {
   await wait(280, g);
   const close = me.x + side * 14 * s;
   await miteTo(g, mite, close, 650);
-  for (let k = 0; k < 2 && mite.alive; k++) {
+  for (let k = 0; k < (mite.foe ? 1 : 2) && mite.alive; k++) {
     Object.assign(p, { hold: 'swordUp', [key]: 'reach' }); await wait(120, g);
     Object.assign(p, { hold: 'swordDiag', [key]: 'hold' }); await wait(60, g);
     Object.assign(p, { hold: 'swordForward', [key]: 'hold' });
     for (let i = 0; i < 5; i++) fx.emit({ kind: 'square', x: me.x + side * (9 + i) * s, y: me.y - (6 - i) * s, vx: side * 6 * s, life: 220, size: 0.5, color: '#FFFFFF', fade: 0.8 });
     mite.hit = 1;
-    if (k === 0) {
+    if (mite.foe) {
+      await wait(60, g);
+    } else if (k === 0) {
       const back = mite.x + side * 5 * s;
       await miteTo(g, mite, back, 160);
       mite.hit = 0;
@@ -695,7 +720,7 @@ export async function answer(text, g) {
 // ---------- its home ----------
 export async function goHome(g) {
   const me = g.me;
-  if (me.atHome || !home()) return;
+  if (import.meta.companionsEmbed || me.atHome || !home()) return;
   if (me.anchor?.ledge !== FLOOR) await travelTo({ ledge: FLOOR, dx: castleLeft() - 30 * env.S, rest: 'stand' }, g);
   await travelTo({ ledge: FLOOR, dx: castleDoorX(), rest: 'stand' }, g, 'walk');
   await animate(220, g, t => { me.alpha = 1 - t; });
@@ -707,7 +732,7 @@ export async function comeOut(g) {
   const me = g.me;
   if (!me.atHome) return;
   me.atHome = false;
-  if (!home()) { me.alpha = 1; return goNear(g); }
+  if (import.meta.companionsEmbed || !home()) { me.alpha = 1; return goNear(g); }
   arrive(me, { ledge: FLOOR, dx: castleDoorX(), rest: 'stand' });
   me.moving = true;
   await animate(220, g, t => { me.alpha = t; });
@@ -747,12 +772,13 @@ async function dwell(ms, g, state) {
   return ms - (clockNow() - start) / activityOf(me).rest;
 }
 
-// One of its own things to do (an ability, like a capybara grazing), if it has any.
+// One of its own things to do (an ability, like a capybara grazing), if it has any: first one that has something to
+// finish (`due(me)`: the armor a player skin has worn long enough), else any of them.
 async function somethingOfItsOwn(g) {
   const { me } = g, ways = ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
   if (!ways.length) return;
   me.atIt = g.n;
-  await ability(ways[Math.floor(Math.random() * ways.length)]).idle(g);
+  await ability(ways.find(id => ability(id).due?.(me)) ?? ways[Math.floor(Math.random() * ways.length)]).idle(g);
   me.atIt = 0;
 }
 
@@ -763,9 +789,10 @@ async function somethingOfItsOwn(g) {
 export async function aliveLoop(g, state) {
   const me = g.me;
   let after = 1, left = null;                        // how much longer it rests after what it just did; what is left of a rest it broke off
+  let due = null;                                    // the pest that waits for its code: a website brings that with the first one (web/pests-later.js)
   // (Between two turns a frame passes, whatever they did: a rest can be over at once, a trip refused, a thing to do
   // not possible where it is, and turns that take no time stop the whole page.)
-  for (; state.alive() && !state.chatOpen(); await tick(g)) {
+  for (; state.alive(); await tick(g)) {
     if (me.atHome) { me.idle = true; await wait(500, g); continue; }
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
     if (me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; await wait(rand(4000, 9000) * activityOf(me).rest, g); await hooks.comeDown(g); continue; }
@@ -775,7 +802,7 @@ export async function aliveLoop(g, state) {
     if (me.aside && !me.lost && !restless(me)) { await stepAside(g); continue; }
     left = null;
     // (Not on a part of the floor with something under it: it moves on first.)
-    if (state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
+    if (!me.lost && state.idleFor() >= sleepAfter() && can(me, 'nap') && !restless(me)) {
       if (aloft(me)) await travelTo(spots.near(me) || spots.far(me), g);   // up in the air (wander.js): down onto something first
       await nap(g, state); after = 1; continue;
     }
@@ -785,7 +812,11 @@ export async function aliveLoop(g, state) {
       await moveOn(g, covered);
       after = 1; continue;
     }
-    const [, , act, big] = weighted(nextThings(me), t => t[1]);
+    // (The one that waited comes once its code is here and it can. Whoever is taken from this life of its own meanwhile, by a hand, say, meets none.)
+    const things = nextThings(me), waited = due && pestsReady() && things.find(([, weight, act]) => weight && act === due);
+    const [, , act, big] = waited || weighted(things, t => t[1]);
+    if ((act === aBug || act === aGlitch) && !pestsReady()) { due ??= act; after = 1; continue; }
+    if (waited) due = null;
     await act(g);
     after = big;
   }
@@ -794,10 +825,11 @@ export async function aliveLoop(g, state) {
 // The nap it takes by itself when nobody has been at the computer for a while. `napping` tells that one from any other
 // sleep (dozing off for a moment, a Show me's), so that the weather wakes only this one, by the same request a click
 // makes. A request goes with its nap, however that ends: the next one isn't cut short by it.
-async function nap(g, state) {
+// how: another way than its usual one (sleep).
+export async function nap(g, state, how = unseen(g.me) ? { bed: false } : undefined) {
   const { me } = g;
   me.napping = true;
-  try { await sleep(g, () => state.wakeUp(me), unseen(me) ? { bed: false } : undefined); } finally { me.napping = me.wakeRequest = false; }
+  try { await sleep(g, () => me.lost || state.wakeUp(me), how); } finally { me.napping = me.wakeRequest = false; }
 }
 
 // From where it can't stay (`covered`, or restless) to somewhere it can: onto something else, or along the floor to the
@@ -813,7 +845,7 @@ export async function moveOn(g, covered = false) {
   if (!covered && !restless(me)) return;
   if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const spot = spots.near(me) || elsewhere(me);
-  if (spot) await travelTo(spot, g);
+  if (spot) await travelTo(spot, g, undefined, true);
   else if (restless(me) || aloft(me)) await awayUntilFree(g);   // nowhere it may stay: out of sight until there is
 }
 
@@ -854,17 +886,16 @@ async function awayUntilFree(g) {
 // where it is, by itself.
 function nextThings(me) {
   const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
-  const pest = type => g => (me.anchor ? pestFight(g, me.anchor, type) : null);
   return [
     [null, 36, shuffle, 1],
     [null, here ? 0 : 34, goNear, 1.2],
-    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g), 2],
+    [null, kids || here ? 0 : 14, g => travelTo(spots.far(me), g, undefined, true), 2],
     ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
     ['chair', kids || here ? 0 : 4, chairBreak, 2],
     ['think', 4, think, 1.3],
-    ['pests', up || here ? 0 : 1, pest('bug'), 2],
-    ['pests', up || here ? 0 : 1 / 6, pest('glitch'), 2],
+    ['pests', up || here ? 0 : 1, aBug, 2],
+    ['pests', up || here ? 0 : 1 / 6, aGlitch, 2],
     ['babies', kids || here ? 0 : 3, spawnBabies, 2],
     ...(hooks.weather?.things?.(me) ?? []),             // (in the snow it stands in: engine/weather/moves.js)
   ].filter(([id]) => !id || can(me, id));

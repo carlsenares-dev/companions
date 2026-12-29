@@ -16,16 +16,17 @@ const person = (id, design = DESIGNS[id]) => { const me = makeCompanion(design, 
 const EVERYBODY = Object.fromEntries(IDS.map(id => [id, person(id)]));
 const mine = () => person(MINE, { ...DESIGNS.bit, id: MINE, name: 'Pip', group: 'Yours', kind: undefined, about: '' });
 
-// A computer with these companions, who is on its screen, and what is saved on it. open(): the menu is there, as after a start of the app.
-function computer({ all = { ...EVERYBODY }, on = ['bit'], saved = {} } = {}) {
+// A computer with these companions, who is on its screen, and what is saved on it. open(): the menu is there, as after a start of the app,
+// which writes down at once whom it has known (atOnce). A website doesn't: visitor(), further down.
+function computer({ all = { ...EVERYBODY }, on = ['bit'], saved = {}, atOnce = true } = {}) {
   const store = new Map(Object.entries(saved)), at = { all, on: [...on] };
   return {
     at, store, list: key => JSON.parse(store.get(`panel.${key}`)),
     open() {
       const runtime = { inspect: { get all() { return at.all; } }, getCompanions: () => Object.keys(at.all), getPreference: (key, fallback = null) => store.get(key) ?? fallback, setPreference: (key, value) => { store.set(key, value); } };
-      const place = createPlace(), known = createKnown(runtime), did = [];
+      const place = createPlace(), known = createKnown(runtime, { atOnce }), did = [];
       const does = { place, runtime, known, onScreen: () => at.on, isHidden: () => false, isNarrow: () => false, notices: () => [], around: { onScreen: me => ({ on: at.on.includes(me.design.id) }) },
-        put(id, on) { at.on = on ? [...at.on, id] : at.on.filter(one => one !== id); draw(); }, companion(id) { did.push(id); place.into('one', { id }); draw(); }, turn(more) { place.turn(more); draw(); }, goTo: key => did.push(key), along() {}, redraw() {}, back() {} };
+        put(id, on) { at.on = on ? [...at.on, id] : at.on.filter(one => one !== id); draw(); }, companion(id, looks) { did.push(id); place.into('one', { id, ...(looks && { looks }) }); draw(); }, turn(more) { place.turn(more); draw(); }, goTo: key => did.push(key), along() {}, redraw() {}, back() {} };
       const draw = () => known.note(at.on, place.page === 'one' ? place.id : null);
       draw();
       const go = (...where) => { place.go(...where); draw(); };
@@ -107,6 +108,20 @@ test('whoever was on the screen once is used for good', () => {
   assert.deepEqual([later.kind('before'), later.kind('never').includes('dog')], [['dog'], false]);
 });
 
+test('only texts count in older lists, and drawing the menu again never grows them', () => {
+  const old = '["dog",{},["cat"],null,1,false,"bit"]', here = computer({ saved: { 'panel.known': old, 'panel.used': old } });
+  const menu = here.open(), { set } = here.store;
+  let writes = 0;
+  here.store.set = function (...what) { writes++; return set.apply(this, what); };
+  for (let i = 0; i < 6; i++) menu.does.known.note(['bit']);
+  assert.equal(writes, 0);
+  for (const list of ['known', 'used']) assert.deepEqual(here.list(list), ['dog', 'bit']);
+  here.store.set('panel.used', '["cat",{}]');
+  menu.does.known.note(['bit']);
+  assert.deepEqual(here.list('used'), ['cat', 'dog', 'bit'], 'also what another window wrote since');
+  assert.ok(here.open().does.known.isUsed('cat'));
+});
+
 test('what is in the lists is written only when it changes', () => {
   const here = computer(), menu = here.open();
   let writes = 0;
@@ -116,6 +131,86 @@ test('what is in the lists is written only when it changes', () => {
   assert.equal(writes, 0);
   menu.does.put('dog', true);
   assert.equal(writes, 1, 'used, and known already');
+});
+
+// ---------- what is written, and when ----------
+// Somebody on a website, which keeps nothing before they have changed something (known.js).
+const visitor = (how = {}) => computer({ ...how, atOnce: false });
+const lists = here => [...here.store.keys()].filter(key => key.startsWith('panel.'));
+
+test('whoever only looks around on a website leaves nothing behind', () => {
+  const here = visitor({ on: ['bit', 'clawd'] }), menu = here.open();
+  menu.go('add'); menu.find('dog'); menu.does.companion('dog'); menu.back(); menu.go('settings'); menu.go('one', { id: 'cat' }); menu.go('everyone');
+  assert.deepEqual([...here.store.keys()], []);
+  assert.deepEqual([menu.fresh(), menu.does.known.isUsed('bit'), menu.does.known.isUsed('dog')], [[], true, false], 'the menu knows it all the same');
+});
+
+test('for whoever comes again without having changed anything nobody is new, also in a later version', () => {
+  const here = visitor({ all: without('dog', 'cat') });
+  here.open().go('add');
+  here.at.all = { ...EVERYBODY };
+  const menu = here.open();
+  menu.go('add');
+  assert.deepEqual([menu.fresh(), menu.kind('new'), lists(here)], [[], null, []]);
+});
+
+test('with the first change both lists are written, as they are by then', () => {
+  const here = visitor({ all: without('dog', 'cat'), on: ['bit', 'clawd'] }), menu = here.open();
+  menu.does.put('fox', true);
+  menu.does.put('clawd', false);
+  assert.deepEqual(lists(here), [], 'who comes and goes some other way is no change in the menu');
+  menu.does.known.keep();
+  assert.deepEqual([here.list('known').length, here.list('used').sort()], [IDS.length - 2, ['bit', 'clawd', 'fox']], 'also one that has gone again');
+  menu.does.put('tux', true);
+  assert.ok(here.list('used').includes('tux'), 'and from then on they follow');
+  here.at.all = { ...EVERYBODY };
+  const later = here.open();
+  assert.deepEqual(later.fresh(), ['dog', 'cat'], 'who comes later is new now');
+  later.does.companion('dog');
+  assert.deepEqual([later.fresh(), here.list('known').includes('dog'), here.open().fresh()], [['cat'], true, ['cat']]);
+});
+
+test('a second change writes nothing more, and what is there already is never written over', () => {
+  const here = visitor({ saved: { 'panel.known': '["bit"]' } }), menu = here.open();
+  menu.does.known.keep();
+  assert.deepEqual([here.list('known'), here.list('used')], [['bit'], ['bit']]);
+  const set = here.store.set;
+  let writes = 0;
+  here.store.set = function (...what) { writes++; return set.apply(this, what); };
+  menu.does.known.keep();
+  assert.equal(writes, 0);
+});
+
+test('what one window has seen stays, also when another one writes its lists first', () => {
+  const here = visitor(), one = here.open(), other = here.open();
+  other.does.put('dog', true);
+  other.does.put('dog', false);
+  one.does.known.keep();                                       // (something was changed there, and that one knows nothing of the dog)
+  assert.ok(!here.list('used').includes('dog'));
+  other.go('add');
+  assert.deepEqual([other.kind('never').includes('dog'), here.list('used').includes('dog')], [false, true]);
+});
+
+test('whom somebody has opened isn’t new again while nothing can be written, and is written as soon as that goes', () => {
+  const here = computer({ all: without('dog', 'cat') });
+  here.open();
+  here.at.all = { ...EVERYBODY };
+  const menu = here.open(), { store } = here;
+  store.set = () => store;                                     // (storage that takes nothing, and says nothing)
+  menu.does.companion('dog');
+  menu.back(); menu.go('add');
+  assert.deepEqual([menu.fresh(), here.list('known').includes('dog')], [['cat'], false]);
+  delete store.set;
+  menu.go('everyone');
+  assert.deepEqual([menu.fresh(), here.list('known').includes('dog'), here.open().fresh()], [['cat'], true, ['cat']]);
+});
+
+test('the app writes them at once, so whoever never changed anything also sees who is new in a later version', () => {
+  const here = computer({ all: without('dog') });
+  here.open();
+  assert.deepEqual(lists(here).sort(), ['panel.known', 'panel.used']);
+  here.at.all = { ...EVERYBODY };
+  assert.deepEqual(here.open().fresh(), ['dog']);
 });
 
 // ---------- in which order ----------
@@ -203,6 +298,53 @@ test('in another language it finds that one’s words and the English ones', t =
   assert.ok(menu.find('ペンギン').includes('tux'), 'without spaces between words, anywhere');
 });
 
+test('the picture and switch say what matched, including a skin or something it can wear', t => {
+  t.after(() => setLanguage('en'));
+  const menu = computer().open();
+  menu.go('add');
+  function reason(query, id) {
+    assert.ok(menu.find(query).includes(id), query);
+    const tree = menu.tree(), pick = control(tree, `add:${id}`), put = control(tree, `put:${id}`), ref = put.props['aria-describedby'];
+    assert.ok(ref && pick.props['aria-describedby'] === ref, query);
+    const [hint] = every(tree, props => props.id === ref);
+    assert.equal(hint.tag, 'small');
+    return textOf(hint);
+  }
+  assert.equal(reason('Neptune', 'poseidon'), 'Skin: Neptune');
+  assert.equal(reason('Poseidon Nept', 'poseidon'), 'Skin: Neptune');
+  assert.equal(reason('earthquakes', 'poseidon'), 'Found in the description');
+  assert.equal(reason('hoodie', 'clawd'), 'Clothes: Hoodie');
+  assert.ok(!menu.find('hoodie').includes('poseidon'));
+  assert.equal(reason('fedora', 'poseidon'), 'Hat: Fedora');
+  setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer', 'menu.skin': 'Haut', 'hat.fedora': 'Filzhut' });
+  for (const query of ['römer', 'neptune']) assert.equal(reason(query, 'poseidon'), 'Haut: Neptun der Römer');
+  assert.equal(reason('filzhut', 'poseidon'), 'Hat: Filzhut');
+});
+
+test('one that was found by a hat, by clothes or by a skin has those open on its page; by its name or a tile of a kind it’s as it was left', () => {
+  const menu = computer().open(), opened = (query, id) => { menu.go('add'); menu.find(query); control(menu.tree(), `add:${id}`).props.onclick(); const { page, looks } = menu.place; assert.deepEqual([page, menu.place.id], ['one', id]); return looks; };
+  assert.deepEqual([opened('fedora', 'poseidon'), opened('hoodie', 'clawd'), opened('neptune', 'poseidon'), opened('poseidon', 'poseidon'), opened('', 'clawd')], ['hat', 'clothes', 'skin', 'skin', 'skin']);
+  menu.go('one', { id: 'clawd', looks: 'hat' });
+  menu.place.into('add');
+  menu.find('clawd');
+  control(menu.tree(), 'add:clawd').props.onclick();
+  assert.equal(menu.place.looks, 'hat');
+});
+
+test('the search finds one by a skin that only it has, in the menu’s language and in English', t => {
+  t.after(() => setLanguage('en'));
+  const menu = computer().open();
+  menu.go('add');
+  assert.ok(menu.find('husky').includes('dog') && menu.find('neptune').includes('poseidon'));
+  setLanguage('de', { 'skin.poseidon.neptune': 'Neptun der Römer' });
+  for (const query of ['römer', 'neptune']) assert.ok(menu.find(query).includes('poseidon'), query);
+});
+
+// The page shows them as pictures with their names: a list of them in words would only be another place that can go out of date.
+test('no description lists the skins', () => {
+  for (const id of IDS) assert.doesNotMatch(DESIGNS[id].about, /\b(?:own (?:outfits|skins|looks|coats|colors|typefaces)|(?:outfits|skins) of (?:his|her|its|their) own)\b/i, id);
+});
+
 test('nobody found: it says so, and one press shows everybody again', () => {
   const menu = computer().open();
   menu.go('add', { kind: 'group:Apps' });
@@ -223,8 +365,10 @@ test('each has a picture that leads to its page and a switch, and both say whose
   assert.deepEqual([picks.length, switches.length], [IDS.length, IDS.length]);
   assert.deepEqual([control(tree, 'add:ferris').props['aria-label'], control(tree, 'add:snowman').props['aria-label']], ['Ferris, crab', 'Snowman']);
   assert.deepEqual([control(tree, 'put:bit').props['aria-checked'], control(tree, 'put:dog').props['aria-checked']], ['true', 'false']);
+  const named = tree => ['aria-label', 'title'].map(what => control(tree, 'put:dog').props[what]), before = named(tree);
   control(tree, 'put:dog').props.onclick({ stopPropagation() {} });
   assert.equal(control(menu.tree(), 'put:dog').props['aria-checked'], 'true');
+  assert.deepEqual([before, named(menu.tree())], [['On screen: Barley', 'Put Barley on screen'], ['On screen: Barley', 'Take Barley off screen']], 'the switch keeps its name, and its title says what a click does');
   control(tree, 'add:dog').props.onclick();
   assert.deepEqual([menu.did, menu.place.page, menu.place.id], [['dog'], 'one', 'dog']);
   const keys = every(tree, props => props['data-focus']).map(node => node.props['data-focus']);

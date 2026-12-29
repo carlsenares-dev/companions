@@ -5,7 +5,7 @@
 import { colored, crossing, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOMENTS, inPlay, inPlayDraft, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
+import { MOMENTS, inPlay, inPlayDraft, isSwitched, madeId, moved, sixes, whichPlay } from './lib/play-windows.mjs';
 import { design } from './live-runtime.mjs';
 import { animationWork, readDraft, readKept, skinWork, writeDraft } from '../engine/made-file.js';
 import { writeAnimation } from '../engine/own-file.js';
@@ -13,6 +13,7 @@ import { onToday } from '../engine/own-play.js';
 import { createAnimations } from '../maker/own-animations.js';
 import { createPlayWork } from '../maker/editor/play-work.js';
 import { MOST_OF } from '../runtime/made.js';
+import { effective } from '../runtime/own.js';
 import { STRINGS } from '../ui/strings.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
@@ -188,17 +189,17 @@ test('the editor never gets the others: one more than has room is kept all the s
 });
 
 // ---------- picked and switched on ----------
-test('"Use it" chooses it for its moment, for each of the six, and the one before stays kept', async () => {
+test('"Use it" chooses it for its moment and the one before stays kept', async () => {
   const at = await begun(), { world, animations, row } = at, first = {}, second = {};
   for (const [i, as] of MOMENTS.entries()) first[as] = await made(at, 1 + i, as);
-  const { idle, dance, ...plays } = first;
-  assert.deepEqual(setIn(world), { plays, does: {} });
+  const picked = all => Object.fromEntries(Object.entries(all).filter(([as]) => !isSwitched(as)));
+  assert.deepEqual(setIn(world), { plays: picked(first), does: { pointer: true } });
   assert.deepEqual(MOMENTS.map(as => [row(first[as]).on, row(first[as]).rests]), MOMENTS.map(as => [true, as === 'fly' ? 'kind' : null]), 'Bit never flies: that one is picked, and rests');
   for (const [i, as] of MOMENTS.entries()) second[as] = await made(at, 11 + i, as);
-  const { idle: other, dance: another, ...others } = second;
-  assert.deepEqual(setIn(world), { plays: others, does: {} });
-  assert.deepEqual([MOMENTS.map(as => row(first[as]).on), MOMENTS.map(as => row(second[as]).on)], [[false, false, false, false, true, true], [true, true, true, true, true, true]], 'those for now and then and the dances are all on');
-  assert.equal(world.files.made.size, 12);
+  assert.deepEqual(setIn(world), { plays: picked(second), does: { pointer: true } });
+  assert.deepEqual(MOMENTS.map(as => row(first[as]).on), MOMENTS.map(isSwitched));
+  assert.ok(MOMENTS.every(as => row(second[as]).on));
+  assert.equal(world.files.made.size, MOMENTS.length * 2);
 });
 
 test('pick: what somebody clicks counts for that moment alone, and null is what the companion does by itself', async () => {
@@ -221,6 +222,18 @@ test('pick and turn refuse what isn\'t for that, what isn\'t finished and what i
   assert.deepEqual([codeOf(await animations.pick('bit', 'walk', C)), codeOf(await animations.turn('bit', C, true))], ['gone', 'gone']);
   assert.deepEqual([codeOf(await animations.pick('bit', 'idle', null)), codeOf(await animations.pick('bit', 'jump', null))], ['gone', 'gone'], 'there is no such choice');
   assert.equal(world.settings.size, 0);
+});
+
+test('picked again as it was before, also one that was deleted meanwhile: it plays as soon as it\'s back', async () => {
+  const { world, animations, row } = await begun([[A, 'walk', 'Strut'], [B, 'walk', 'Limp'], [C, 'idle', 'Hop']]), again = { evenGone: true };
+  await animations.pick('bit', 'walk', A);
+  const { rev } = await animations.remove('bit', A);
+  await animations.pick('bit', 'walk', B);
+  assert.deepEqual(await animations.pick('bit', 'walk', A, again), { id: A, on: false, why: null, pushed: [] });
+  assert.deepEqual([setIn(world).plays, animations.list('bit').missing], [{ walk: A }, [{ moment: 'walk', id: A, name: 'Strut', why: 'gone' }]]);
+  await animations.restore('bit', A, rev);
+  assert.deepEqual([row(A).on, animations.list('bit').missing], [true, []]);
+  assert.deepEqual([codeOf(await animations.pick('bit', 'walk', C, again)), setIn(world).plays], ['moment', { walk: A }], 'nothing else is let through');
 });
 
 test('the switch of one for now and then: off is kept, on takes it away again', async () => {
@@ -501,6 +514,33 @@ test('one that is picked and isn\'t here has its name in the list, and one that 
   assert.equal(next.animations.list('bit').missing[0].name, null);
   await settle();
   assert.deepEqual([next.animations.list('bit').missing[0], told.includes('bit')], [{ moment: 'walk', id: A, name: 'Strut', why: 'gone' }, true]);
+});
+
+test('those that can\'t be read are named, each for the companion it says it is for', async () => {
+  const { window, animations } = await begun([[A, 'walk', 'Strut']]), as = (id, more) => JSON.stringify({ ...JSON.parse(file(5, id, 'idle', 'Hop')), ...more });
+  await window.host.save(B, as(B, { version: 99 }), 0);
+  await window.host.save(C, as(C, { play: { name: 'Roll', as: 'idle' } }), 0);
+  await window.host.save(D, as(D, { version: 99, for: 'jellyfish' }), 0);
+  await settle();
+  assert.deepEqual([animations.unreadable('bit'), animations.unreadable('jellyfish')], [[{ id: B, name: 'Hop', problem: 'newer' }, { id: C, name: 'Roll', problem: 'refused' }], [{ id: D, name: 'Hop', problem: 'newer' }]]);
+  assert.deepEqual(animations.list('bit').animations.map(({ id }) => id), [A]);
+});
+
+test('by itself: the companion with just that one, whether it\'s on or not, or with none, and what is laid into it stays as it is', async () => {
+  const { window, animations } = await begun([[A, 'walk', 'Strut'], [B, 'walk', 'Limp'], [C, 'idle', 'Hop'], [D, 'fly', 'Soar']]), ids = ({ design: { plays = [] } }) => plays.map(({ id }) => id);
+  await animations.pick('bit', 'walk', A);
+  const was = window.runtime.inspect.all.bit.design, playing = () => animations.list('bit').animations.filter(({ on, rests }) => on && !rests).map(({ id }) => id);
+  assert.deepEqual(playing().sort(), [A, C]);
+  const one = animations.byItself('bit', B);
+  assert.deepEqual([ids(one), one.why, one.design.id, one.design === was], [[B], null, 'bit', false]);
+  assert.deepEqual([ids(animations.byItself('bit', C)), ids(animations.byItself('bit', null)), ids(animations.byItself('bit', moved(7, madeId(9), 'walk')))], [[C], [], [madeId(9)]]);
+  assert.deepEqual([animations.byItself('bit', D).why, ids(animations.byItself('bit', D))], ['kind', []], 'this one can\'t fly');
+  assert.deepEqual([animations.byItself('bit', madeId(8)), animations.byItself('nobody', null)], [{ design: null, why: 'gone' }, { design: null, why: 'gone' }]);
+  assert.deepEqual([playing().sort(), window.runtime.inspect.all.bit.design === was], [[A, C], true]);
+  // (What plays on the screen stays the same object, or it would begin anew.)
+  const lay = () => effective(window.runtime.baseOf('bit'), { animations: [moved(1, A, 'walk', 'Strut')], plays: { walk: A } }).design.plays[0], first = lay();
+  animations.byItself('bit', B);
+  assert.equal(lay(), first);
 });
 
 // ---------- deleted, brought back, replaced ----------

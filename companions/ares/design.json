@@ -3,7 +3,7 @@
   "name": "Ares",
   "group": "Mythology",
   "kind": "war god",
-  "about": "Ares, the Greek god of war: a bronze Corinthian helmet with a tall crimson crest and glowing eyes, a muscle cuirass, a red cape, his spear and his round shield. Six outfits of his own: Mars, Golden God, Spartan, Shadow of War, Olympian and Emperor.",
+  "about": "Ares, the Greek god of war: a bronze Corinthian helmet with a tall crimson crest and glowing eyes, a muscle cuirass, a red cape, his spear and his round shield.",
   "body": {
     "kind": "art",
     "art": [
@@ -305,7 +305,7 @@
     "sleep": "shieldnap",
     "idle": ["whet", "polish", "warcry", "vulture"]
   },
-  "fight": { "hits": [6, 7], "tempo": 0.6, "ultra": "wrath" },
+  "fight": { "god": true, "hits": [6, 7], "tempo": 0.6, "ultra": "wrath" },
   "skins": {
     "mars": {
       "label": "Mars",
@@ -645,22 +645,22 @@
               -4,
               -3,
               [
-                "........YYY........",
-                "....YY..YYY..YY....",
-                "....YYyyyyyyyYY....",
-                "...yyy.......yyy...",
-                ".YYy...........yYY.",
-                ".YYy...........yYY.",
-                "..y.............y..",
-                "..y.............y..",
-                "YYy.............yYY",
-                "YYy.............yYY",
-                "YYy.............yYY",
-                "..y.............y..",
-                "..y.............y..",
-                ".YYy...........yYY.",
-                ".YYy...........yYY.",
-                "...yyy.......yyy..."
+                "......YY......",
+                "...YY.YY.YY...",
+                "...YYyyyyYY...",
+                "....y....y....",
+                ".YYy......yYY.",
+                ".YYy......yYY.",
+                "..y........y..",
+                "..y........y..",
+                "YYy........yYY",
+                "YYy........yYY",
+                "YYy........yYY",
+                "..y........y..",
+                "..y........y..",
+                ".YYy......yYY.",
+                ".YYy......yYY.",
+                "....y....y...."
               ]
             ]
           ]

@@ -12,13 +12,13 @@
 //!   most two seconds after the first unsaved one), written to a temporary file in the same folder
 //!   that then replaces `settings.json`: a crash or a power cut leaves the old file or the new one,
 //!   never half of one. `flush` saves at once (Quit, and Windows ending the session).
-//! - A damaged file is kept aside as `settings.corrupt.json`, one written by a newer version as
-//!   `settings.v<N>.json`; the app then starts from the defaults. Nothing here ever stops the app:
+//! - A damaged file is kept aside as `settings.corrupt.json`. A newer format stays in place and the
+//!   app uses defaults without saving changes. Nothing here ever stops the app:
 //!   problems are logged and a failed save is tried again later.
 //! - A file that is there but can't be read (another program holds it, access is denied) is tried
 //!   again for a moment (`patiently`). If that doesn't help, the app starts from the defaults and
 //!   leaves it alone, since its settings may be fine: nothing is saved until the app starts again and
-//!   reads it. The same for a damaged or newer file that can't be kept aside. No file is written over
+//!   reads it. The same for a damaged file that can't be kept aside. No file is written over
 //!   that was neither read nor kept.
 //! - Keys it doesn't know are kept, and so are fields of the file it doesn't know. Keys, values
 //!   and the number of keys are bounded, so a page can't fill the disk.
@@ -31,31 +31,40 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use serde_json::{json, Map, Value};
+use serde_json::{json, value::RawValue, Value};
+#[cfg(test)]
+use serde_json::Map;
 use tauri::{Manager, WebviewWindow};
 
+use crate::made::Members;
 use crate::overlay::Overlays;
 use crate::panel::Panel;
 
 /// The file format this app writes and reads.
 pub const VERSION: u64 = 1;
 pub const FILE: &str = "settings.json";
+#[cfg(test)]
 const TEMPORARY: &str = "settings.json.tmp";
-const CORRUPT: &str = "settings.corrupt.json";
+const MAX_CORRUPT: usize = 5;
+/// A temporary file older than this was left by a writer that is gone (`clear_temporaries`).
+const OLD_TEMPORARY: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's
-/// settings are a few hundred bytes; there are about fifty companions.
+/// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's settings are a few
+/// hundred bytes and have two keys, and there is room for every companion there is, all that somebody may make, and five
+/// times as many deleted ones, whose settings stay until they are gone for good (desktop/tests/kinds.test.mjs counts them):
+/// what comes after the last key is not kept.
 pub const MAX_KEY: usize = 128;
 pub const MAX_VALUE: usize = 16 * 1024;
-pub const MAX_KEYS: usize = 512;
-/// A bigger file than the bounds allow (about 8 MiB) is not read.
-const MAX_FILE: u64 = 16 * 1024 * 1024;
+pub const MAX_KEYS: usize = 4096;
+/// A bigger file than the bounds allow (about 64 MiB) is not read.
+const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
-/// the list of apps companions have been in, nor what macOS allowed.
-const NATIVE_ONLY: [&str; 4] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED];
+/// the list of apps companions have been in, what macOS allowed, the settings window's look
+/// (`panel::settings_look`) or the first-start hint's record (`overlay::first_start`).
+const NATIVE_ONLY: [&str; 6] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -118,54 +127,90 @@ fn check(key: &str, value: &str) -> Result<(), Rejected> {
 
 // ---------- the file ----------
 
+type Extra = BTreeMap<String, Box<RawValue>>;
+
 /// What is in a settings file, as far as it can be used.
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 enum Parsed {
-    /// The values, the file's fields this version doesn't know, and entries that were dropped
-    /// (not strings, or out of bounds).
-    Good { values: BTreeMap<String, String>, extra: Map<String, Value>, dropped: Vec<String> },
-    /// Not a settings file this app can read.
+    Good { values: BTreeMap<String, String>, extra: Extra, dropped: usize },
     Corrupt(String),
-    /// Written by a newer version.
     Newer(u64),
 }
 
 fn parse(text: &str) -> Parsed {
-    let mut file = match serde_json::from_str::<Value>(text) {
-        Ok(Value::Object(map)) => map,
-        Ok(_) => return Parsed::Corrupt("not a JSON object".into()),
-        Err(e) => return Parsed::Corrupt(format!("not JSON: {e}")),
-    };
-    match file.remove("version").and_then(|v| v.as_u64()) {
-        Some(VERSION) => {}
-        Some(newer) if newer > VERSION => return Parsed::Newer(newer),
-        Some(other) => return Parsed::Corrupt(format!("unknown version {other}")),
-        None => return Parsed::Corrupt("no version".into()),
+    // Identify newer files even if their other fields exceed this version's limits.
+    #[derive(serde::Deserialize)]
+    struct Header<'a> {
+        #[serde(borrow)]
+        version: &'a RawValue,
     }
-    let entries = match file.remove("values") {
-        Some(Value::Object(entries)) => entries,
-        None => Map::new(),
-        Some(_) => return Parsed::Corrupt("values is not an object".into()),
-    };
-    let mut values = BTreeMap::new();
-    let mut dropped = Vec::new();
-    for (key, value) in entries {
-        let Value::String(value) = value else {
-            dropped.push(format!("{key}: not a string"));
-            continue;
-        };
-        if let Err(why) = check(&key, &value) {
-            dropped.push(format!("{}: {why}", short(&key)));
-        } else if values.len() >= MAX_KEYS {
-            dropped.push(format!("{}: {}", short(&key), Rejected::Full));
-        } else {
-            values.insert(key, value);
+    if let Ok(Header { version }) = serde_json::from_str(text) {
+        if let Some(version) = crate::made::whole_from_one(version.get()).filter(|v| *v > VERSION as f64) {
+            return Parsed::Newer(version as u64);
         }
     }
-    Parsed::Good { values, extra: file, dropped }
+    match parse_current(text) {
+        Ok(file) => file,
+        Err(why) => Parsed::Corrupt(why),
+    }
 }
 
-/// A key as it may appear in a log line.
+fn parse_current(text: &str) -> Result<Parsed, String> {
+    let json_location = |e: serde_json::Error| format!("invalid JSON object at line {}, column {}", e.line(), e.column());
+    let Members(fields) = serde_json::from_str::<Members<'_, { MAX_KEYS + 2 }>>(text).map_err(json_location)?;
+    let mut extra = BTreeMap::new();
+    let (mut version, mut entries) = (None, None);
+    for field in fields {
+        let key: String = serde_json::from_str(field.key).map_err(json_location)?;
+        let duplicate = match key.as_str() {
+            "version" => version.replace(field.value).is_some(),
+            "values" => entries.replace(field.value).is_some(),
+            _ => extra.insert(key, field.value.to_owned()).is_some(),
+        };
+        if duplicate {
+            return Err("a file field is there twice".into());
+        }
+    }
+    if extra.len() > MAX_KEYS {
+        return Err("too many extra fields".into());
+    }
+    match version.and_then(|v| v.get().parse::<u64>().ok()) {
+        Some(VERSION) => {}
+        Some(other) => return Err(format!("unknown version {other}")),
+        None => return Err("no version".into()),
+    }
+    let entries = match entries {
+        Some(raw) => serde_json::from_str::<Members<'_, { 2 * MAX_KEYS }>>(raw.get()).map_err(json_location)?.0,
+        None => Vec::new(),
+    };
+    let mut values = BTreeMap::new();
+    let mut dropped = 0;
+    for entry in entries {
+        // A JSON string can spend six bytes on one byte of decoded text.
+        // Look only at strings small enough to become usable.
+        let key = bounded_string(entry.key, MAX_KEY);
+        let value = bounded_string(entry.value.get(), MAX_VALUE);
+        if let (Some(key), Some(value)) = (key, value) {
+            if check(&key, &value).is_ok() && (values.len() < MAX_KEYS || values.contains_key(&key)) {
+                if values.insert(key, value).is_some() {
+                    dropped += 1;
+                }
+                continue;
+            }
+        }
+        dropped += 1;
+    }
+    Ok(Parsed::Good { values, extra, dropped })
+}
+
+fn bounded_string(raw: &str, max: usize) -> Option<String> {
+    if !raw.starts_with('"') || raw.len() > 6 * max + 2 {
+        return None;
+    }
+    serde_json::from_str(raw).ok()
+}
+
+/// A key as it may appear in a command refusal.
 fn short(key: &str) -> String {
     let mut s: String = key.chars().filter(|c| !c.is_control()).take(40).collect();
     if s.len() < key.len() {
@@ -174,41 +219,122 @@ fn short(key: &str) -> String {
     s
 }
 
-fn serialize(values: &BTreeMap<String, String>, extra: &Map<String, Value>) -> String {
-    let mut file = extra.clone();
-    file.insert("version".into(), json!(VERSION));
-    file.insert("values".into(), json!(values));
-    let mut text = serde_json::to_string_pretty(&Value::Object(file)).unwrap_or_default();
-    text.push('\n');
-    text
+fn serialize(values: &BTreeMap<String, String>, extra: &Extra, max: u64) -> io::Result<String> {
+    #[derive(serde::Serialize)]
+    struct File<'a> {
+        version: u64,
+        values: &'a BTreeMap<String, String>,
+        #[serde(flatten)]
+        extra: &'a Extra,
+    }
+    struct Bounded {
+        text: Vec<u8>,
+        max: u64,
+    }
+    impl Write for Bounded {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.text.len() as u64 + bytes.len() as u64 > self.max {
+                return Err(io::ErrorKind::FileTooLarge.into());
+            }
+            self.text.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut out = Bounded { text: Vec::new(), max };
+    serde_json::to_writer(&mut out, &File { version: VERSION, values, extra }).map_err(io::Error::other)?;
+    out.write_all(b"\n")?;
+    String::from_utf8(out.text).map_err(io::Error::other)
 }
 
-/// Writes the file `name` in `dir` whole into the file `temporary` next to it, then replaces it with
-/// that (one rename, which Windows and macOS do atomically on one volume). `temporary` is always a new
-/// file: one a crash left there goes first, and what a link in its place points to is never written to.
-pub(crate) fn write_atomic(dir: &Path, temporary: &str, name: &str, text: &str) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    let temporary = dir.join(temporary);
-    {
-        match fs::remove_file(&temporary) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-        let mut file = fs::File::options().write(true).create_new(true).open(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
+/// Each writer claims a new sibling. Even two writers in the same process
+/// cannot claim the same name, and a leftover from a crash keeps its name.
+fn temporary_files(dir: &Path) -> impl Iterator<Item = PathBuf> + '_ {
+    (1..=100).map(move |n| dir.join(format!(".companions-{}-{n}.tmp", std::process::id())))
+}
+
+pub(crate) fn replace_with(dir: &Path, place: &Path, text: &str, sync: impl FnOnce(&fs::File) -> io::Result<()>) -> io::Result<()> {
+    with_temporary(dir, text.as_bytes(), sync, |path| fs::rename(path, place))
+}
+
+/// A synced sibling is ready to publish. On failure only that writer's file is removed.
+fn with_temporary(
+    dir: &Path, bytes: &[u8], sync: impl FnOnce(&fs::File) -> io::Result<()>, publish: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<()> {
+    for path in temporary_files(dir) {
+        let mut file = match fs::File::options().write(true).create_new(true).open(&path) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            opened => opened?,
+        };
+        let written = file.write_all(bytes).and_then(|()| sync(&file));
+        drop(file);
+        return written.and_then(|()| publish(&path)).inspect_err(|_| {
+            let _ = fs::remove_file(&path);
+        });
     }
-    fs::rename(&temporary, dir.join(name))
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+pub(crate) fn write_atomic(dir: &Path, name: &str, text: &str) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    replace_with(dir, &dir.join(name), text, fs::File::sync_all)
+}
+
+pub(crate) fn write_new_atomic_bytes(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    with_temporary(dir, bytes, fs::File::sync_all, |path| {
+        fs::hard_link(path, dir.join(name))?;
+        let _ = fs::remove_file(path);
+        Ok(())
+    })
+}
+
+/// Removes from `dir` what a writer left there that ended in the middle of a save. Only files with our own
+/// temporary names, and only old ones: another running app may be writing one right now.
+pub(crate) fn clear_temporaries(dir: &Path) {
+    let now = SystemTime::now();
+    let number = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let ours = name.to_str().and_then(|name| name.strip_prefix(".companions-")?.strip_suffix(".tmp")?.split_once('-'))
+            .is_some_and(|(pid, n)| number(pid) && number(n));
+        // (Not through a link: this is the entry itself.)
+        let old = || entry.metadata().is_ok_and(|about| {
+            about.is_file() && about.modified().is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age > OLD_TEMPORARY))
+        });
+        if ours && old() {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn block_writes(dir: &Path, block: bool) {
+    for path in temporary_files(dir) {
+        if block {
+            fs::File::create_new(path).unwrap();
+        } else {
+            fs::remove_file(path).unwrap();
+        }
+    }
 }
 
 /// What loading found.
 struct Loaded {
     values: BTreeMap<String, String>,
-    extra: Map<String, Value>,
+    extra: Extra,
     /// There was no settings file: the first start.
     fresh: bool,
     /// The file is still there, neither read nor kept aside: it must not be written over.
     left_alone: bool,
+    /// Left alone because a newer version of the app wrote it.
+    newer: bool,
+    /// The name a damaged file was kept aside under.
+    kept_as: Option<String>,
+    /// The bytes that may be replaced, or none if the path was free.
+    original: Option<String>,
     notes: Vec<Value>,
 }
 
@@ -218,7 +344,10 @@ fn load(dir: &Path) -> Loaded {
 
 /// `load`, with the reading of settings.json given: a test decides what each try finds.
 fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
-    let mut loaded = Loaded { values: BTreeMap::new(), extra: Map::new(), fresh: false, left_alone: false, notes: Vec::new() };
+    let mut loaded = Loaded {
+        values: BTreeMap::new(), extra: Extra::new(), fresh: false, left_alone: false,
+        newer: false, kept_as: None, original: None, notes: Vec::new(),
+    };
     // It was there in an earlier try: gone now, it may be back in a moment (a file being replaced), so
     // this isn't a first start.
     let mut seen = false;
@@ -234,29 +363,36 @@ fn load_with(dir: &Path, read: impl FnMut() -> io::Result<String>) -> Loaded {
         }
         Err(e) => {
             // One that may be readable again stays where the next start looks for it.
-            let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir, CORRUPT) } else { None };
+            let aside = if e.kind() == io::ErrorKind::InvalidData { keep_aside(dir) } else { None };
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "unreadable", "error": e.to_string(), "kept_as": aside, "saving": !loaded.left_alone }));
+            loaded.kept_as = aside;
             return loaded;
         }
     };
     match parse(&text) {
         Parsed::Good { values, extra, dropped } => {
-            if !dropped.is_empty() {
-                loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "entries": dropped }));
+            if dropped != 0 {
+                let aside = keep_aside(dir);
+                loaded.left_alone = aside.is_none();
+                loaded.notes.push(json!({ "kind": "settings", "problem": "dropped", "count": dropped, "kept_as": aside, "saving": !loaded.left_alone }));
+                loaded.kept_as = aside;
+            } else {
+                loaded.original = Some(text);
             }
             loaded.values = values;
             loaded.extra = extra;
         }
         Parsed::Corrupt(why) => {
-            let aside = keep_aside(dir, CORRUPT);
+            let aside = keep_aside(dir);
             loaded.left_alone = aside.is_none();
             loaded.notes.push(json!({ "kind": "settings", "problem": "corrupt", "error": why, "kept_as": aside, "saving": !loaded.left_alone }));
+            loaded.kept_as = aside;
         }
         Parsed::Newer(version) => {
-            let aside = keep_aside(dir, &format!("settings.v{version}.json"));
-            loaded.left_alone = aside.is_none();
-            loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "kept_as": aside, "saving": !loaded.left_alone }));
+            loaded.left_alone = true;
+            loaded.newer = true;
+            loaded.notes.push(json!({ "kind": "settings", "problem": "newer", "version": version, "saving": false }));
         }
     }
     loaded
@@ -282,27 +418,80 @@ pub(crate) fn patiently<T>(mut attempt: impl FnMut() -> T, mut may_pass: impl Fn
 /// Whether a file that could not be read may be readable a moment later: it is there, and what is
 /// wrong isn't in it.
 pub(crate) fn may_pass(error: &io::Error) -> bool {
-    !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData)
+    !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData | io::ErrorKind::InvalidInput | io::ErrorKind::FileTooLarge)
 }
 
-/// The text of a file of at most `max` bytes. A bigger one, and one that isn't UTF-8, is an
-/// `InvalidData` error.
-pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<String> {
-    let file = fs::File::open(path)?;
-    if file.metadata()?.len() > max {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "the file is too big"));
+/// Open without waiting for a pipe's writer, and check the opened file in case
+/// another process replaced the path after the first check.
+pub(crate) fn open_regular(path: &Path) -> io::Result<fs::File> {
+    let not_regular = || io::Error::new(io::ErrorKind::InvalidInput, "not a regular file");
+    match fs::metadata(path) {
+        Ok(meta) if !meta.is_file() => return Err(not_regular()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound && !crate::kept::is_free(path) => return Err(not_regular()),
+        meta => { meta?; }
     }
-    let mut text = String::new();
-    file.take(max + 1).read_to_string(&mut text)?;
-    Ok(text)
+    let mut options = fs::File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options.open(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(not_regular());
+    }
+    Ok(file)
 }
 
-/// Moves settings.json out of the way under `name` (replacing an older copy); returns that name,
-/// or None when it couldn't (then it is left alone).
-fn keep_aside(dir: &Path, name: &str) -> Option<String> {
-    let (from, to) = (dir.join(FILE), dir.join(name));
-    let moved = fs::rename(&from, &to).or_else(|_| fs::copy(&from, &to).map(|_| ()));
-    moved.ok().map(|_| name.to_string())
+/// A bigger file may belong to a newer version. Only invalid UTF-8 counts as damaged.
+pub(crate) fn read_bounded(path: &Path, max: u64) -> io::Result<String> {
+    String::from_utf8(read_bounded_bytes(path, max)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.utf8_error()))
+}
+
+pub(crate) fn read_bounded_bytes(path: &Path, max: u64) -> io::Result<Vec<u8>> {
+    let file = open_regular(path)?;
+    if file.metadata()?.len() > max {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    let mut bytes = Vec::new();
+    file.take(max + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(bytes)
+}
+
+fn keep_aside(dir: &Path) -> Option<String> {
+    crate::kept::keep_damaged(dir, FILE, MAX_CORRUPT, recovery_name)
+}
+
+fn recovery_name(n: usize) -> String {
+    crate::kept::numbered("settings.corrupt", n)
+}
+
+/// Compare bytes from the open file without building another copy in memory.
+fn still_at(path: &Path, expected: Option<&str>) -> io::Result<bool> {
+    let mut file = match open_regular(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(expected.is_none() && crate::kept::is_free(path)),
+        Err(e) => return Err(e),
+    };
+    let Some(expected) = expected else { return Ok(false) };
+    if file.metadata()?.len() != expected.len() as u64 {
+        return Ok(false);
+    }
+    let mut buf = [0; 8192];
+    for chunk in expected.as_bytes().chunks(buf.len()) {
+        let bytes = &mut buf[..chunk.len()];
+        match file.read_exact(bytes) {
+            Ok(()) if &*bytes == chunk => {}
+            Ok(()) => return Ok(false),
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(file.read(&mut buf[..1])? == 0)
 }
 
 // ---------- the store ----------
@@ -331,11 +520,27 @@ impl Pending {
 
 pub(crate) type Log = Arc<dyn Fn(Value) + Send + Sync>;
 
+/// A flush answer and a writer event can reach the page in either order.
+#[derive(Clone, Copy, Default, serde::Serialize)]
+pub struct WriteStatus {
+    rev: u64,
+    pub failed: bool,
+}
+
 struct State {
     values: BTreeMap<String, String>,
-    extra: Map<String, Value>,
+    extra: Extra,
     pending: Pending,
+    status: WriteStatus,
     stop: bool,
+}
+
+/// What this run has read or written itself, and so may replace.
+struct Saving {
+    /// The text of settings.json, or none if the path was free.
+    original: Option<String>,
+    /// This run's recovery file, once settings.json was changed outside the app: its name and its text.
+    recovery: Option<(String, String)>,
 }
 
 struct Inner {
@@ -343,10 +548,13 @@ struct Inner {
     timing: Timing,
     /// Nothing is saved: the file that is there was neither read nor kept aside (`Loaded`).
     left_alone: bool,
+    newer: bool,
+    kept_as: Option<String>,
     state: Mutex<State>,
     wake: Condvar,
     /// One save at a time (the writer thread and `flush`), so an older copy never lands last.
-    saving: Mutex<()>,
+    saving: Mutex<Saving>,
+    panel: Panel,
     log: Log,
 }
 
@@ -356,8 +564,8 @@ impl Inner {
     }
 
     /// Saves what is unsaved, if anything. Always an error when the file is left alone.
-    fn save(&self) -> io::Result<()> {
-        let _one = self.saving.lock().unwrap_or_else(|e| e.into_inner());
+    fn save(&self, max: u64) -> io::Result<()> {
+        let mut saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
         if self.left_alone {
             // Nothing may be due any more, or the writer would try without a pause.
             self.lock().pending = Pending::default();
@@ -366,18 +574,59 @@ impl Inner {
         let text = {
             let mut st = self.lock();
             if st.pending.first.is_none() {
-                return Ok(());
+                return if st.status.failed { Err(io::Error::other("settings changed outside the app")) } else { Ok(()) };
             }
             st.pending = Pending::default();
-            serialize(&st.values, &st.extra)
+            serialize(&st.values, &st.extra, max)
         };
-        let written = write_atomic(&self.dir, TEMPORARY, FILE, &text);
-        if let Err(e) = &written {
-            let now = Instant::now();
+        let place = self.dir.join(FILE);
+        let mut kept_as = None;
+        let written = text.and_then(|text| {
+            fs::create_dir_all(&self.dir)?;
+            let result = with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
+                // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
+                if crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
+                    return fs::rename(path, &place);
+                }
+                // One recovery file for each run: a later save takes the place of what this run left there.
+                let name = match &saving.recovery {
+                    Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
+                        fs::rename(path, self.dir.join(name))?;
+                        name.clone()
+                    }
+                    _ => crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?,
+                };
+                kept_as = Some(name);
+                Err(io::Error::other("settings changed outside the app"))
+            });
+            if let Some(name) = &kept_as {
+                saving.recovery = Some((name.clone(), text));
+            } else if result.is_ok() {
+                saving.original = Some(text);
+            }
+            result
+        });
+        let changed = {
             let mut st = self.lock();
-            st.pending.touch(now);
-            st.pending.retry_at = Some(now + self.timing.retry);
-            (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string() }));
+            if written.is_err() && kept_as.is_none() {
+                let now = Instant::now();
+                st.pending.touch(now);
+                st.pending.retry_at = Some(now + self.timing.retry);
+                // A flush may have taken the pending work just as the writer went to sleep.
+                self.wake.notify_all();
+            }
+            if st.status.failed != written.is_err() {
+                st.status = WriteStatus { rev: st.status.rev + 1, failed: written.is_err() };
+                Some(st.status)
+            } else {
+                None
+            }
+        };
+        if let Some(status) = changed {
+            self.panel.settings_write(status);
+        }
+        if let Err(e) = &written {
+            (self.log)(json!({ "kind": "settings", "problem": "save failed", "error": e.to_string(), "kept_as": kept_as }));
         }
         written
     }
@@ -396,20 +645,29 @@ pub struct Opened {
 }
 
 impl Settings {
-    /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
+    #[cfg(test)]
     pub fn open(dir: &Path, timing: Timing, log: Log) -> Opened {
+        Self::open_with_panel(dir, timing, log, Panel::default())
+    }
+
+    /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
+    pub fn open_with_panel(dir: &Path, timing: Timing, log: Log, panel: Panel) -> Opened {
+        clear_temporaries(dir);
         let loaded = load(dir);
         for note in loaded.notes {
             log(note);
         }
-        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), stop: false };
+        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), status: WriteStatus::default(), stop: false };
         let inner = Arc::new(Inner {
             dir: dir.to_path_buf(),
             timing,
             left_alone: loaded.left_alone,
+            newer: loaded.newer,
+            kept_as: loaded.kept_as,
             state: Mutex::new(state),
             wake: Condvar::new(),
-            saving: Mutex::new(()),
+            saving: Mutex::new(Saving { original: loaded.original, recovery: None }),
+            panel,
             log,
         });
         let writing = Arc::clone(&inner);
@@ -420,10 +678,32 @@ impl Settings {
         Opened { settings: Settings { inner, writer: Mutex::new(writer.ok()) }, fresh: loaded.fresh }
     }
 
-    /// Whether what changes is saved in this run. It isn't when the file that is there could be neither
-    /// read nor kept aside (`Loaded::left_alone`).
+    /// Whether what changes is saved in this run (`Loaded::left_alone`).
     pub fn saves(&self) -> bool {
         !self.inner.left_alone
+    }
+
+    /// Whether that is because a newer version of the app wrote the file: then only an update helps.
+    pub fn from_newer_app(&self) -> bool {
+        self.inner.newer
+    }
+
+    /// The name under which this start kept a damaged settings.json, for the settings window to say so.
+    pub fn kept_aside(&self) -> Option<&str> {
+        self.inner.kept_as.as_deref()
+    }
+
+    pub fn write_status(&self) -> WriteStatus {
+        self.inner.lock().status
+    }
+
+    /// An automatic update can wait for another quiet moment. During the write the pending
+    /// list is already empty, and only the writer knows whether the file will reach the disk.
+    /// A store that saves nothing has nothing to lose either: an update may be what it waits for.
+    pub fn saved(&self) -> bool {
+        let Ok(_writer) = self.inner.saving.try_lock() else { return false };
+        let state = self.inner.lock();
+        self.inner.left_alone || (!state.status.failed && state.pending.first.is_none())
     }
 
     pub fn get(&self, key: &str) -> Option<String> {
@@ -470,7 +750,7 @@ impl Settings {
 
     /// Saves now whatever is unsaved.
     pub fn flush(&self) -> io::Result<()> {
-        self.inner.save()
+        self.inner.save(MAX_FILE)
     }
 
     /// Saves now and stops the writer (Quit). Later changes stay in memory only.
@@ -503,7 +783,7 @@ fn write_loop(inner: &Inner) {
                 }
             }
         }
-        let _ = inner.save(); // a failure is logged and retried
+        let _ = inner.save(MAX_FILE); // a failure is logged and retried
     }
 }
 
@@ -529,7 +809,7 @@ pub async fn store_set(
     if !settings.set_from_page(&key, &value).map_err(|e| format!("{}: {e}", short(&key)))? {
         return Ok(());
     }
-    follow(&key, || overlays.set_places(crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
+    follow(&key, || overlays.set_places(|| crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
     overlays.stored(from, &key, &value);
     app.state::<Panel>().stored(from, &key, &value);
     Ok(())
@@ -652,7 +932,7 @@ mod tests {
         file["values"].clone()
     }
 
-    fn wait_for(what: impl Fn() -> bool, within: Duration) -> bool {
+    fn wait_for(mut what: impl FnMut() -> bool, within: Duration) -> bool {
         let end = Instant::now() + within;
         while Instant::now() < end {
             if what() {
@@ -661,6 +941,54 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         what()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn startup_files_do_not_wait_for_a_pipe_writer() {
+        use std::os::unix::{ffi::OsStrExt, fs::FileTypeExt};
+        const CASE: &str = "COMPANIONS_STARTUP_PIPE_CASE";
+        const PATHS: [&str; 4] = [FILE, crate::starts::FILE, "made/deleted/too-old.json", "made/drafts/deleted/too-old.json"];
+        if let Ok(name) = std::env::var(CASE) {
+            let dir = Folder::new("startup-pipe");
+            let path = dir.file(&name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            let c_path = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+            // SAFETY: the C string is a live, unused path in the test folder.
+            assert_eq!(unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) }, 0);
+            match name.as_str() {
+                FILE => {
+                    let settings = open(&dir).settings;
+                    assert!(!settings.saves());
+                    settings.close();
+                }
+                crate::starts::FILE => {
+                    let start = crate::starts::Starts::begin(&dir.0);
+                    assert!(!start.needs_repair());
+                    assert!(!start.clear());
+                }
+                name if name == PATHS[2] => { crate::made::Made::open(&dir.0, quiet_log()); }
+                _ => { crate::drafts::Drafts::open(&dir.0, quiet_log()); }
+            }
+            assert!(fs::symlink_metadata(path).unwrap().file_type().is_fifo());
+            return;
+        }
+        for path in PATHS {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "settings::tests::startup_files_do_not_wait_for_a_pipe_writer"])
+                .env(CASE, path)
+                .stdout(std::process::Stdio::piped())
+                .spawn().unwrap();
+            if !wait_for(|| child.try_wait().unwrap().is_some(), Duration::from_secs(5)) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("{path} held up startup");
+            }
+            let ended = child.wait_with_output().unwrap();
+            assert!(ended.status.success(), "{path}");
+            // (A name that no test has runs none, and that ends well too.)
+            assert!(String::from_utf8_lossy(&ended.stdout).contains("1 passed"), "{path}: the case has to run");
+        }
     }
 
     #[test]
@@ -734,6 +1062,79 @@ mod tests {
     }
 
     #[test]
+    fn the_history_writer_keeps_an_external_settings_replacement_and_its_own_save() {
+        for external in [
+            r#"{"version":1,"values":{"activity":"still"}}"#,
+            r#"{"version":2,"values":{"activity":"still"}}"#,
+        ] {
+            let dir = Folder::new("external");
+            dir.write(FILE, r#"{"version":1,"values":{"activity":"quiet"}}"#);
+            dir.write(CORRUPT, "earlier recovery");
+            let (log, lines) = recording();
+            let timing = Timing { quiet: Duration::from_millis(20), at_most: Duration::from_millis(100), retry: Duration::from_millis(100) };
+            let s = Settings::open(&dir.0, timing, log).settings;
+            dir.write("replacement.json", external);
+            fs::rename(dir.file("replacement.json"), dir.file(FILE)).unwrap();
+            s.set(crate::places::SEEN, "[]").unwrap();
+            assert!(wait_for(|| !lines.lock().unwrap().is_empty(), Duration::from_secs(5)));
+            assert!(s.write_status().failed && !s.saved());
+            assert_eq!(lines.lock().unwrap()[0]["kept_as"], recovery_name(2));
+            assert!(s.flush().is_err());
+            s.set("activity", "calm").unwrap();
+            assert!(s.flush().is_err());
+            s.close();
+            assert_eq!(dir.read(FILE).as_deref(), Some(external));
+            assert_eq!(dir.read(CORRUPT).as_deref(), Some("earlier recovery"));
+            let recovered: Value = serde_json::from_str(&dir.read(&recovery_name(2)).unwrap()).unwrap();
+            assert_eq!(recovered["values"]["activity"], "calm");
+            assert_eq!(recovered["values"][crate::places::SEEN], "[]");
+            assert_eq!(dir.read(&recovery_name(3)), None, "a second edit reused this run's recovery");
+        }
+    }
+
+    #[test]
+    fn a_save_recreates_settings_deleted_during_the_run() {
+        let dir = Folder::new("settings-deleted");
+        dir.write(FILE, r#"{"version":1,"values":{"language":"en"}}"#);
+        let settings = open(&dir).settings;
+        fs::remove_file(dir.file(FILE)).unwrap();
+        settings.set("activity", "calm").unwrap();
+        settings.flush().unwrap();
+        assert_eq!(saved_values(&dir), json!({ "language": "en", "activity": "calm" }));
+        assert_eq!(dir.read(CORRUPT), None);
+        settings.close();
+    }
+
+    #[test]
+    fn a_start_removes_old_temporary_files_of_ours_and_nothing_else() {
+        let dir = Folder::new("temporaries");
+        let now = SystemTime::now();
+        let old = now - OLD_TEMPORARY - Duration::from_secs(60);
+        for (name, at) in [(".companions-7-1.tmp", old), (".companions-7-2.tmp", now), (".companions-7.tmp", old), (".companions-me-1.tmp", old), (TEMPORARY, old)] {
+            dir.write(name, "half");
+            fs::File::options().write(true).open(dir.file(name)).unwrap().set_modified(at).unwrap();
+        }
+        open(&dir).settings.close();
+        let mut left: Vec<String> = fs::read_dir(&dir.0).unwrap().map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [".companions-7-2.tmp", ".companions-7.tmp", ".companions-me-1.tmp", TEMPORARY]);
+    }
+
+    #[test]
+    fn a_failed_write_cleans_only_its_own_file_while_another_save_is_under_way() {
+        let dir = Folder::new("two-writers");
+        dir.write(FILE, "previous");
+        let result = replace_with(&dir.0, &dir.file(FILE), "first", |_| {
+            write_atomic(&dir.0, "other.json", "second")?;
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
+        assert_eq!(dir.read(FILE).as_deref(), Some("previous"));
+        assert_eq!(dir.read("other.json").as_deref(), Some("second"));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 2);
+    }
+
+    #[test]
     fn the_file_is_replaced_whole() {
         let dir = Folder::new("atomic");
         let s = open(&dir).settings;
@@ -742,22 +1143,22 @@ mod tests {
         assert_eq!(dir.read(TEMPORARY), None, "no temporary file is left behind");
 
         // A crash between writing the temporary file and replacing: the old file is intact and the
-        // leftover is ignored, then overwritten by the next save.
+        // leftover is ignored, even by the next save.
         dir.write(TEMPORARY, "{ half a fi");
         let s = open(&dir).settings;
         assert_eq!(s.get("activity").as_deref(), Some("calm"));
         s.set("activity", "lively").unwrap();
         s.flush().unwrap();
         assert_eq!(saved_values(&dir)["activity"], json!("lively"));
-        assert_eq!(dir.read(TEMPORARY), None);
+        assert_eq!(dir.read(TEMPORARY).as_deref(), Some("{ half a fi"));
 
-        // The temporary file can't be written (a folder is in its way): the save fails, the old
+        // All temporary names are taken: the save fails, the old
         // file stays as it was, and the change is saved once that is fixed.
-        fs::create_dir(dir.file(TEMPORARY)).unwrap();
+        block_writes(&dir.0, true);
         s.set("activity", "sleepy").unwrap();
         assert!(s.flush().is_err());
         assert_eq!(saved_values(&dir)["activity"], json!("lively"));
-        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
+        block_writes(&dir.0, false);
         s.flush().unwrap();
         assert_eq!(saved_values(&dir)["activity"], json!("sleepy"));
     }
@@ -767,13 +1168,50 @@ mod tests {
         let dir = Folder::new("retry");
         let (log, lines) = recording();
         let timing = Timing { quiet: Duration::from_millis(20), at_most: Duration::from_millis(100), retry: Duration::from_millis(150) };
-        let s = Settings::open(&dir.0, timing, log).settings;
-        fs::create_dir(dir.file(TEMPORARY)).unwrap();
-        s.set("activity", "calm").unwrap();
+        let panel = Panel::default();
+        let heard = panel.listen();
+        let s = Settings::open_with_panel(&dir.0, timing, log, panel).settings;
+        fs::create_dir(dir.file(FILE)).unwrap();
+        assert!(s.set_from_page("activity", "calm").unwrap());
         assert!(wait_for(|| !lines.lock().unwrap().is_empty(), Duration::from_secs(2)));
         assert_eq!(lines.lock().unwrap()[0]["problem"], json!("save failed"));
-        fs::remove_dir(dir.file(TEMPORARY)).unwrap();
-        assert!(wait_for(|| dir.read(FILE).is_some(), Duration::from_secs(2)), "saved on the retry");
+        let failure = json!({ "type": "settingsWrite", "rev": 1, "failed": true });
+        assert_eq!(*heard.lock().unwrap(), [failure.clone()]);
+        assert!(s.set_from_page("activity", "still").unwrap());
+        assert!(s.flush().is_err());
+        assert!(s.write_status().failed, "the failed close still leaves a warning for the next window");
+        fs::remove_dir(dir.file(FILE)).unwrap();
+        assert!(wait_for(|| heard.lock().unwrap().len() >= 2, Duration::from_secs(2)));
+        assert_eq!(*heard.lock().unwrap(), [failure, json!({ "type": "settingsWrite", "rev": 2, "failed": false })]);
+        assert!(!s.write_status().failed);
+        s.close();
+        let again = open(&dir).settings;
+        assert_eq!(again.get("activity").as_deref(), Some("still"));
+        again.close();
+    }
+
+    const CORRUPT: &str = "settings.corrupt.json";
+
+    #[test]
+    fn successive_damaged_files_keep_their_own_bytes_even_when_all_names_are_taken() {
+        let dir = Folder::new("successive");
+        let names = [CORRUPT, "settings.corrupt-2.json", "settings.corrupt-3.json", "settings.corrupt-4.json", "settings.corrupt-5.json"];
+        let damaged = |n: usize| if n < 2 { format!("{{\"version\":{n},").into_bytes() } else { vec![0xff, n as u8] };
+        for n in 0..=names.len() {
+            fs::write(dir.file(FILE), damaged(n)).unwrap();
+            let s = open(&dir).settings;
+            s.set("activity", "calm").unwrap();
+            assert_eq!(s.flush().is_ok(), n < names.len());
+            s.close();
+            for (i, name) in names.iter().enumerate().take(n + 1) {
+                assert_eq!(fs::read(dir.file(name)).unwrap(), damaged(i));
+            }
+        }
+        assert_eq!(fs::read(dir.file(FILE)).unwrap(), damaged(5));
+        fs::remove_file(dir.file(names[2])).unwrap();
+        let s = open(&dir).settings;
+        assert!(s.saves());
+        assert_eq!(fs::read(dir.file(names[2])).unwrap(), damaged(5));
         s.close();
     }
 
@@ -888,28 +1326,25 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_or_newer_file_that_cannot_be_kept_aside_is_left_alone_too() {
-        for (name, text, aside) in [
-            ("damaged-stays", "{ half a fi", CORRUPT),
-            ("newer-stays", r#"{ "version": 2, "values": {} }"#, "settings.v2.json"),
-        ] {
-            let dir = Folder::new(name);
-            dir.write(FILE, text);
-            fs::create_dir(dir.file(aside)).unwrap();
-            fs::write(dir.file(aside).join("in the way"), "").unwrap();
-            let s = open(&dir).settings;
-            s.set("activity", "calm").unwrap();
-            assert!(s.flush().is_err(), "{name}");
-            s.close();
-            assert_eq!(dir.read(FILE).as_deref(), Some(text), "{name}");
-            // Once there is room for it, it is kept aside and saving goes on.
-            fs::remove_dir_all(dir.file(aside)).unwrap();
-            let s = open(&dir).settings;
-            assert_eq!(dir.read(aside).as_deref(), Some(text), "{name}");
-            s.set("activity", "calm").unwrap();
-            s.flush().unwrap();
-            assert_eq!(saved_values(&dir)["activity"], json!("calm"), "{name}");
+    fn a_damaged_file_that_cannot_be_kept_aside_is_left_alone_too() {
+        let dir = Folder::new("damaged-stays");
+        let text = "{ half a fi";
+        dir.write(FILE, text);
+        for n in 1..=MAX_CORRUPT {
+            fs::create_dir(dir.file(&crate::kept::numbered("settings.corrupt", n))).unwrap();
         }
+        let s = open(&dir).settings;
+        s.set("activity", "calm").unwrap();
+        assert!(s.flush().is_err());
+        s.close();
+        assert_eq!(dir.read(FILE).as_deref(), Some(text));
+        // Once there is room for it, it is kept aside and saving goes on.
+        fs::remove_dir_all(dir.file(CORRUPT)).unwrap();
+        let s = open(&dir).settings;
+        assert_eq!(dir.read(CORRUPT).as_deref(), Some(text));
+        s.set("activity", "calm").unwrap();
+        s.flush().unwrap();
+        assert_eq!(saved_values(&dir)["activity"], json!("calm"));
     }
 
     #[test]
@@ -917,10 +1352,25 @@ mod tests {
         let dir = Folder::new("newer");
         let text = r#"{ "version": 2, "values": { "activity": { "level": "calm" } } }"#;
         dir.write(FILE, text);
-        let opened = open(&dir);
-        assert!(opened.settings.values().is_empty());
-        assert_eq!(dir.read("settings.v2.json").as_deref(), Some(text));
-        assert_eq!(parse(r#"{ "version": 0, "values": {} }"#), Parsed::Corrupt("unknown version 0".into()));
+        dir.write("settings.v2.json", "earlier backup");
+        for _ in 0..2 {
+            let (log, lines) = recording();
+            let opened = Settings::open(&dir.0, manual(), log);
+            let s = opened.settings;
+            assert!(!opened.fresh && s.values().is_empty());
+            assert!(!s.saves() && s.from_newer_app());
+            assert_eq!(lines.lock().unwrap()[0]["saving"], false);
+            assert_eq!(s.set("activity", "lively"), Ok(true));
+            assert!(s.flush().is_err());
+            s.close();
+            assert_eq!(dir.read(FILE).as_deref(), Some(text));
+            assert_eq!(dir.read("settings.v2.json").as_deref(), Some("earlier backup"));
+        }
+        let newer: Value = serde_json::from_str(&dir.read(FILE).unwrap()).unwrap();
+        assert_eq!(newer["values"]["activity"]["level"], "calm");
+        assert!(matches!(parse(r#"{"values":1e400,"version":2.0}"#), Parsed::Newer(2)));
+        assert!(matches!(parse(r#"{"version":1e400}"#), Parsed::Newer(_)));
+        assert!(matches!(parse(r#"{ "version": 0, "values": {} }"#), Parsed::Corrupt(why) if why == "unknown version 0"));
         assert!(matches!(parse(r#"{ "version": 1 }"#), Parsed::Good { .. }), "no values yet is fine");
     }
 
@@ -935,6 +1385,65 @@ mod tests {
         assert_eq!(file["values"]["future.thing"], json!("x"));
         assert_eq!(file["values"]["activity"], json!("lively"));
         assert_eq!(file["written_by"], json!({ "app": "0.9" }));
+    }
+
+    #[test]
+    fn dense_unknown_fields_remain_small_enough_to_save_and_reopen() {
+        let dir = Folder::new("dense-extra");
+        let dense = format!("{}[{}0]{}", "[".repeat(60), "0,".repeat(500), "]".repeat(60));
+        dir.write(FILE, &format!(r#"{{"version":1,"values":{{}},"future":{dense}}}"#));
+        let settings = open(&dir).settings;
+        settings.set("activity", "calm").unwrap();
+        settings.inner.save(2048).unwrap();
+        settings.close();
+        let saved = dir.read(FILE).unwrap();
+        assert!(saved.len() <= 2048);
+        assert!(saved.contains(&dense));
+        assert_eq!(open(&dir).settings.get("activity").as_deref(), Some("calm"));
+    }
+
+    #[test]
+    fn dense_invalid_entries_are_kept_aside_when_the_member_limit_is_hit() {
+        let dir = Folder::new("dense-entries");
+        let entries = (0..=2 * MAX_KEYS).map(|i| format!(r#""key.{i}":[0,0,0,0]"#)).collect::<Vec<_>>().join(",");
+        let text = format!(r#"{{"version":1,"values":{{{entries}}}}}"#);
+        dir.write(FILE, &text);
+        let (log, lines) = recording();
+        let settings = Settings::open(&dir.0, manual(), log).settings;
+        assert!(settings.values().is_empty());
+        assert_eq!(lines.lock().unwrap()[0]["problem"], "corrupt");
+        assert_eq!(dir.read("settings.corrupt.json").as_deref(), Some(text.as_str()));
+    }
+
+    #[test]
+    fn a_recovery_log_does_not_quote_the_malformed_values_field() {
+        let dir = Folder::new("log-values");
+        let text = r#"{"version":1,"values":"Private settings text"}"#;
+        dir.write(FILE, text);
+        let (log, lines) = recording();
+        let opened = Settings::open(&dir.0, manual(), log);
+        assert!(opened.settings.values().is_empty());
+        let report = &lines.lock().unwrap()[0];
+        assert_eq!(report["kept_as"], recovery_name(1));
+        assert_eq!(opened.settings.kept_aside(), Some(CORRUPT));
+        assert!(!report.to_string().contains("Private settings text"));
+        assert!(!report.to_string().contains(dir.0.to_str().unwrap()));
+        assert_eq!(dir.read(&recovery_name(1)).as_deref(), Some(text));
+        opened.settings.close();
+    }
+
+    #[test]
+    fn an_over_limit_save_leaves_the_previous_settings_in_place() {
+        let dir = Folder::new("output-limit");
+        let original = r#"{"version":1,"values":{"activity":"calm"}}"#;
+        dir.write(FILE, original);
+        let settings = open(&dir).settings;
+        settings.set("extra", &"x".repeat(200)).unwrap();
+        assert!(settings.inner.save(128).is_err());
+        assert_eq!(dir.read(FILE).as_deref(), Some(original));
+        assert!(settings.write_status().failed);
+        settings.flush().unwrap();
+        assert_eq!(saved_values(&dir)["extra"], "x".repeat(200));
     }
 
     #[test]
@@ -958,6 +1467,8 @@ mod tests {
         assert_eq!(s.set_from_page("onScreen", "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::cast::SAVED_KEY, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
+        assert_eq!(s.set_from_page(crate::look::KEY, "{}"), Err(Rejected::NativeOnly), "its look has a command of its own");
+        assert_eq!(s.set_from_page(crate::overlay::HINTED, "1"), Err(Rejected::NativeOnly), "the hint has a command of its own");
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
 
@@ -981,7 +1492,8 @@ mod tests {
         assert_eq!(s.get("huge"), None);
         let line = lines.lock().unwrap()[0].clone();
         assert_eq!(line["problem"], json!("dropped"));
-        assert!(line["entries"].as_array().unwrap().len() >= 13);
+        assert!(line["count"].as_u64().unwrap() >= 13);
+        assert_eq!(dir.read("settings.corrupt.json").unwrap(), json!({ "version": 1, "values": values }).to_string());
 
         // A file far too big is not read at all.
         let dir = Folder::new("too-big");
@@ -990,7 +1502,20 @@ mod tests {
         drop(file);
         let opened = open(&dir);
         assert!(opened.settings.values().is_empty());
-        assert!(dir.file(CORRUPT).exists());
+        assert!(!opened.settings.saves());
+        assert_eq!(dir.file(FILE).metadata().unwrap().len(), MAX_FILE + 1);
+    }
+
+    #[test]
+    fn a_write_in_progress_is_not_saved_even_with_an_empty_pending_list() {
+        let dir = Folder::new("writing");
+        let s = open(&dir).settings;
+        assert!(s.saved());
+        let writing = s.inner.saving.lock().unwrap();
+        assert!(!s.saved());
+        drop(writing);
+        assert!(s.saved());
+        s.close();
     }
 
     #[test]

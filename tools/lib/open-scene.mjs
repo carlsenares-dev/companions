@@ -11,9 +11,9 @@ export async function open(t, [width, height] = [866, 284], { unit = 1, dpr = 1,
   const { clock, step, until } = pretendClock(), told = [], errors = [], random = Math.random, consoleError = console.error;
   Math.random = randomFrom(seedOf(`${t.name}${width}`));
   console.error = e => { errors.push(e); };
-  const space = { width: width * unit, height: height * unit, dpr, unit, floorHigh: 18 * unit }, scenery = {};
+  const space = { width: width * unit, height: height * unit, dpr, unit, floorHigh: 18 * unit }, scenery = {}, dark = [];
   let calls = 0, count = 0, arrow = null;
-  const show = createSceneShow({ canvas: new PaintedCanvas(), clock, check, view: () => space, scenery: (boxes, floor) => Object.assign(scenery, { boxes, floor }), pretend: at => { arrow = at; },
+  const show = createSceneShow({ canvas: new PaintedCanvas(), clock, check, view: () => space, scenery: (boxes, floor) => Object.assign(scenery, { boxes, floor }), pretend: at => { arrow = at; }, darkens: on => dark.push(on),
     tell: (type, data) => told.push({ type, ...data }), bring });
   t.after(async () => {
     const gone = show.destroy();
@@ -21,7 +21,7 @@ export async function open(t, [width, height] = [866, 284], { unit = 1, dpr = 1,
     Object.assign(console, { error: consoleError }); Math.random = random;
   });
   const answerTo = call => told.find(m => m.call === call), me = id => show.runtime()?.inspect.all[id];
-  const it = { show, step, until, told, errors, space, scenery, me, arrow: () => arrow, cast: () => show.runtime()?.inspect.cast.map(c => c.design.id) ?? [], last: type => told.findLast(m => m.type === type),
+  const it = { show, step, until, told, errors, space, scenery, dark, me, arrow: () => arrow, cast: () => show.runtime()?.inspect.cast.map(c => c.design.id) ?? [], last: type => told.findLast(m => m.type === type),
     put(...designs) { for (const one of designs) show.design(one.id, ++count, JSON.stringify(one)); },
     asks(scene, cast, more = {}) { const call = ++calls; show.show({ scene, cast: cast.map(one => (Array.isArray(one) ? { id: one[0], settings: one[1] } : { id: one, settings: {} })), ...more, call }); return call; },
     async shows(...wants) { const call = it.asks(...wants); await until(() => answerTo(call)); return answerTo(call); },

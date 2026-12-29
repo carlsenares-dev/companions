@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { play, skinsFor } from './lib/play-companion.mjs';   // (before the engine)
-import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readMade, writeMade } from '../engine/made-file.js';
+import { checkPlayer, cleanName, isMadeId, isOtherKind, kindOf, newMadeId, readKept, readMade, saidIn, writeMade } from '../engine/made-file.js';
 import { applyPlan, PLANS } from '../engine/plans.js';
 import { build } from '../maker/plans/player.js';
 import { encodePng, normalize, openSkin, readSkin, SKIN_BY } from '../maker/skin/index.js';
@@ -390,6 +390,13 @@ test('damaged, newer, refused', () => {
   assert.equal(problem(name('é'.repeat((room >> 1) + 1))), 'damaged');
 });
 
+test('whom a skin or an animation is for, and what it\'s called, as far as a file says so that can\'t be read', () => {
+  const said = its => { const { for: whose, name } = saidIn(typeof its === 'string' ? its : JSON.stringify({ version: 99, ...its })); return [whose, name]; };
+  assert.deepEqual([said({ format: 'companion-animation', for: 'bit', play: { name: ' Hop ' } }), said({ format: 'companion-skin', for: 'bit', skin: { name: 'Sunset' } })], [['bit', 'Hop'], ['bit', 'Sunset']]);
+  assert.deepEqual([said({ format: 'companion-animation', for: 5, play: null }), said({ format: 'companion-animation', for: 'bit', play: { name: '\n' } }), said({ format: 'later', play: { name: 'Hop' } })], [[null, null], ['bit', null], [null, null]]);
+  for (const text of ['', '{', 'null', '{}', undefined]) assert.deepEqual(saidIn(text), { for: null, name: null }, String(text));
+});
+
 test('what kind of file it is, and whether that is another kind than a companion', () => {
   const others = ['{"format":"companion-skin","version":1}', '{"format":"later","version":9}'], damaged = ['', '{', '{}', '{"format":"companion"}', '{"format":"Skin","version":1}'];
   assert.deepEqual([...others, ...damaged, '{"format":"companion","version":2}'].map(isOtherKind), [true, true, false, false, false, false, false, false]);
@@ -437,6 +444,26 @@ test('what this version would lose by writing the file again locks it', async ()
   assert.deepEqual(readMade(JSON.stringify(beside(file, '__proto__')), { source: true }), { design, source, locked: true });
   // Also for a page that doesn't ask for the source.
   assert.deepEqual(read({ source: { ...source, by: SKIN_BY + 1 } }, {}), { design, source: null, locked: true });
+});
+
+test('what the build gave: the file says it, and knows when somebody changed that', async () => {
+  const { design, source } = await opened('courier'), text = writeMade({ design, source, built: true }), file = JSON.parse(text), read = its => readMade(JSON.stringify(its), { source: true });
+  assert.deepEqual(Object.keys(file), ['format', 'version', 'design', 'built', 'source']);
+  assert.match(file.built, /^[a-z0-9]{11}$/);
+  assert.deepEqual(readMade(text, { source: true }), { design, source, built: true });
+  assert.equal(writeMade(readMade(text, { source: true })), text);
+  // Without the field it is as it always was, and nobody who doesn't ask for the source hears of it.
+  assert.equal(writeMade({ design, source }), text.replace(`"built":"${file.built}",`, ''));
+  assert.deepEqual([readMade(writeMade({ design, source }), { source: true }), readMade(text)], [{ design, source }, { design, source: null }]);
+  // Another order of its fields, another id, another name and another source are the same build. Any other change isn't.
+  const turned = value => (Array.isArray(value) ? value.map(turned) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, its]) => [key, turned(its)])) : value);
+  for (const its of [turned(file), { ...file, design: { ...design, id: 'my-000000000001', name: 'Ada' } }, { ...file, source: { ...source, arms: 'slim' } }]) assert.equal(read(its).built, true);
+  const [letter] = Object.keys(design.body.palette), other = { ...design, body: { ...design.body, palette: { ...design.body.palette, [letter]: '#123456' } } }, changed = read({ ...file, design: other });
+  assert.deepEqual(changed, { design: other, source, built: file.built });
+  assert.equal(writeMade(changed), JSON.stringify({ ...file, design: JSON.parse(writeMade({ design: other })).design }));
+  // What can't be such a mark says nothing, and is no reason to leave the file alone. A second one is.
+  for (const built of [null, true, 5, '', 'A', 'a'.repeat(17), {}, [file.built]]) assert.deepEqual(read({ ...file, built }), { design, source }, JSON.stringify(built));
+  assert.deepEqual(readKept(text.replace('"built":', '"built":"a","built":')), { problem: 'damaged' });
 });
 
 test('a source\'s eyes are taken exactly where the import takes them', async () => {

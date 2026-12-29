@@ -18,7 +18,7 @@ test.after(() => browser.close());
 
 test('its box goes to the app inside its own, a grab names nobody, and every end lets go once', { timeout: 120000 }, async t => {
   const server = await servePages({ instead: { [MODULE]: BALL } });
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { weather: 'snow' }, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); });
   const win = await app.openOverlay(0);
   const mouse = (type, { x, y }, buttons = 0) => win.page.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
@@ -83,6 +83,7 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
   await win.evaluate('new Promise(done => setTimeout(done, 900))');
   assert.equal(sent('set_hit_regions').length, length, 'paused it tells nothing');
   win.send({ type: 'resume', stretch: 1 });
+  for (const end = Date.now() + 30000; sent('set_hit_regions').length === length && Date.now() < end;) await settle();
   await settle();
   assert.deepEqual(captures(), letGo);
   const first = sent('set_hit_regions')[length];
@@ -125,7 +126,7 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
 
 test('a window that moved brings the next frames soon while a thing that gives way has a box, and only then', { timeout: 120000 }, async t => {
   const server = await servePages({ instead: { [MODULE]: `${BALL}\nplan.level = () => 'still';` } });
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', weather: 'snow' }, cast: ['bit'] } });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { weather: 'snow' }, cast: ['bit'] } });
   t.after(async () => { await app.close(); server.close(); });
   const win = await app.openOverlay(0);
   const ball = script => win.evaluate(`import('/${MODULE}').then(({ ball, calls }) => { const things = calls.find(([name]) => name === 'createWeather')?.[1].things; return ${script}; })`);
@@ -148,7 +149,8 @@ test('a window that moved brings the next frames soon while a thing that gives w
   assert.equal(await moved(), 0, 'one that gives no way');
   await ball('(ball.lets = true)');
   const frames = await moved();
-  assert.ok(frames >= 2 && frames <= 9, `${frames} frames for one that does, and then it rests again`);
+  // (For 150 ms, WORLD_BOOST in app/overlay.js, 60 a second at most: 9 of them, or 10 with one at both ends.)
+  assert.ok(frames >= 2 && frames <= 10, `${frames} frames for one that does, and then it rests again`);
   assert.equal(await typed(), 0, 'a line of text grew, and the windows stand where they stood');
   over = [{ l: 280, t: 190, r: 380, b: 260 }];
   assert.ok(await changed() >= 2, 'something came to lie over the windows');

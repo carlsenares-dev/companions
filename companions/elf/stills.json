@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"bcb73a7c"},
+  "nap": {"at":1,"of":"1c530374"},
+  "lightslide": {"at":2,"of":"cd5de1fc"},
+  "pogo": {"at":3,"of":"9c081751"},
+  "workshop": {"at":4,"of":"2e50ea33"},
+  "stringlights": {"at":5,"of":"5a6abc7c"},
+  "heelclick": {"at":6,"of":"01b0c696"},
+  "helpsanta": {"at":7,"of":"f568d216"},
+  "pointer": {"at":8,"of":"7a34b38a"},
+  "pests:bug": {"at":9,"of":"8b6cd0c7"},
+  "fight.duel": {"at":10,"of":"d9a5e557"},
+  "lounge": {"at":11,"of":"275dc685"},
+  "lean": {"at":12,"of":"d9a5e557"},
+  "text": {"at":13,"of":"72c2d060"},
+  "sunglasses": {"at":14,"of":"11a8ccd9"},
+  "chair": {"at":15,"of":"a2d3608e"},
+  "think": {"at":16,"of":"d9a5e557"},
+  "party.host": {"at":17,"of":"d9a5e557"},
+  "party.join": {"at":18,"of":"d9a5e557"},
+  "fight.evil": {"at":19,"of":"70e29865"},
+  "weather": {"at":20,"of":"7a34b38a"}
+}

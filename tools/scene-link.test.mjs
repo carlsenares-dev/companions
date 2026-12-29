@@ -2,8 +2,10 @@
 // with the frame's answers given by the test. The real frame is checked in the browsers: check-scene.mjs.
 //   node --test tools/scene-link.test.mjs
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
+import { checkInScene } from '../maker/scene-check.js';
 import { createScene } from '../maker/scene-link.js';
 
 // A page with one picture, in a pretended time. frames: each with what it `got`, without the signs of rest.
@@ -47,6 +49,24 @@ const one = (design, settings = {}) => ({ id: design.id, design, settings });
 const close = (design, settings) => ({ scene: 'close', cast: [one(design, settings)] });
 const line = (...cast) => ({ scene: 'line', cast: cast.map(design => one(design)), size: 5 });
 
+test('the hats somebody made go out before whoever has them on, only when they are others, and again to another frame', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t), hat = { id: 'my-1', for: 'everyone', name: 'One', colors: { a: '#112233' }, rows: ['a'] }, on = { outfit: { head: 'my-1' } };
+  const wants = (settings, hats) => ({ ...close(BIT, settings), hats });
+  await begin(wants({}, []));
+  assert.deepEqual([types(), 'hats' in got('show')[0] && got('show')[0].hats], [['design', 'show'], undefined]);
+  scene.show(wants(on, [hat])); await settle();
+  const news = () => types().filter(type => ['hats', 'wear'].includes(type));
+  assert.deepEqual([news(), got('hats')[0].hats], [['hats', 'wear'], [hat]]);
+  scene.show(wants(on, [hat])); await settle();
+  scene.show(wants(on, [{ ...hat, rows: ['aa'] }])); await settle();
+  assert.deepEqual(news(), ['hats', 'wear', 'hats'], 'one that was changed goes out alone');
+  scene.show(wants({}, [])); await settle();
+  assert.deepEqual([news().slice(3), got('hats').at(-1).hats, got('wear').at(-1).settings], [['hats', 'wear'], [], {}]);
+  scene.show(wants(on, [hat])); await settle();
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'hats', 'show']);
+});
+
 test('nothing is loaded before something is to be seen; then the designs go out before the scene', async t => {
   const { scene, frames, states, types, got, say, shown, settle } = open(t);
   scene.dress({ stage: '#112233' });
@@ -74,6 +94,28 @@ test('only what differs is sent: clothes are worn at once, another size is anoth
   scene.show(line(BIT, FOX)); await shown();
   fresh(); scene.show({ ...line(BIT, FOX), size: 6 }); await shown();
   assert.deepEqual([last('show').size, states], [6, []], 'nobody goes out of sight for another size');
+});
+
+test('with more skins than the preview takes, it gets the ones worn or tried on, also for the parachute', async t => {
+  const bit = JSON.parse(await readFile(new URL('../companions/bit/design.json', import.meta.url), 'utf8'));
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => bit }));
+  const ids = Array.from({ length: 25 }, (_, i) => `my-${String(i + 1).padStart(12, '0')}`), skins = { ...bit.skins };
+  for (const id of ids) skins[id] = { label: id, colors: { B: '#ff0000' } };
+  const design = { ...bit, skins }, { scene, begin, last, checked, settle, lost, say, shown } = open(t, checkInScene);
+  const sent = () => JSON.parse(last('design').text).skins, first = ids[0], end = ids.at(-1);
+  await begin(close(design, { skin: end }));
+  assert.deepEqual(sent(), { ...bit.skins, [end]: skins[end] });
+  scene.show(close(design, { skin: first })); await settle();
+  assert.deepEqual(sent(), { ...bit.skins, [first]: skins[first] });
+  const settings = { skin: first, parachute: { color: end } };
+  scene.show(close(design, settings)); await settle();
+  const both = { ...bit.skins, [first]: skins[first], [end]: skins[end] };
+  assert.deepEqual(sent(), both);
+  scene.show(close(design, { ...settings, size: 2 })); await settle();
+  assert.equal(checked.length, 3, 'another size keeps the same check');
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(sent(), both);
+  assert.equal(last('show').cast[0].settings.parachute.color, end);
 });
 
 test('of many changes at once the newest is what comes', async t => {
@@ -261,6 +303,46 @@ test('nobody sees it: it rests, and of all that was wanted meanwhile the newest 
   assert.deepEqual([got('show').length, last('show').scene], [3, 'line']);
   seen(false); await pass(40);
   assert.equal(last('rest').on, true, 'scrolled out of sight');
+});
+
+test('covered during a fade, no scene goes out until it is seen again', async t => {
+  const { scene, begin, got, pass, settle, last } = open(t);
+  await begin(close(BIT));
+  scene.show(close(FOX)); await settle();
+  scene.rest(true); await pass(200);
+  assert.deepEqual([got('design').length, got('show').length], [1, 1]);
+  scene.rest(false); await settle();
+  assert.equal(last('show').cast[0].id, 'fox', 'without a second fade');
+});
+
+test('a retry after a refusal gives the same scene one fresh frame', async t => {
+  const { scene, begin, frames, say, shown, got, states } = open(t);
+  await begin(line(BIT, FOX));
+  scene.retry();
+  assert.equal(frames.length, 1);
+  await say('refused', { id: 'fox', n: 1, text: 'its moves did not come' });
+  scene.retry();
+  await say('ready');
+  assert.deepEqual(got('design').map(({ id }) => id), ['bit', 'fox']);
+  await say('refused', { id: 'fox', n: 2, text: 'still missing' });
+  await shown({ missing: ['fox'] });
+  assert.deepEqual([frames.length, states.at(-1)], [2, 'shown without fox']);
+  scene.retry();
+  await say('ready'); await shown();
+  scene.retry();
+  assert.deepEqual([frames.length, states.at(-1)], [3, 'shown']);
+});
+
+test('opening again leaves a move playing when the refusal was for somebody on another page', async t => {
+  const { scene, begin, frames, say, shown, last, pass } = open(t);
+  await begin(line(BIT, FOX));
+  await say('refused', { id: 'fox', n: 1, text: 'its moves did not come' });
+  scene.show(close(BIT)); await shown();
+  const answer = scene.play('bit', 'nap'); await pass(40);
+  scene.retry();
+  assert.equal(frames.length, 1);
+  await say('played', { call: last('play').call, played: true, reason: null, moved: false });
+  assert.equal((await answer).played, true);
 });
 
 test('one that the frame refused is asked for once more with another scene, and not before', async t => {

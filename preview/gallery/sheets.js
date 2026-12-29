@@ -14,13 +14,14 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spotPoint, setShape, snapShape, applyRest, holdIdle, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spanOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
 import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
-import { travelTo, arrive, fallDown, generalWay } from '../../engine/travel.js';
+import { findWay, getAway } from '../../engine/getaway.js';
+import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
@@ -32,19 +33,41 @@ import { createClumps, drop, stepClumps, drawClumps } from '../../engine/weather
 import { hangSpot } from '../../engine/abilities/hang.js';
 import * as acts from '../../engine/acts.js';
 import { hooks } from '../../engine/hooks.js';
+import { later } from '../../engine/clock.js';
 import { basketball, dance, movesFor, BPM } from '../../engine/together.js';
 import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
+import { playsFor } from '../../engine/plays-here.js';
 import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
 import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
-import { ability } from '../../engine/abilities.js';
+import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
+import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
 import wrath from '../../engine/abilities/wrath.js';
+import heartquake from '../../engine/abilities/heartquake.js';
+import sunwheel from '../../engine/abilities/sunwheel.js';
+import heartscale from '../../engine/abilities/heartscale.js';
+import heartloop from '../../engine/abilities/heartloop.js';
+import express from '../../engine/abilities/express.js';
+import owlfall from '../../engine/abilities/owlfall.js';
+import ultracode from '../../engine/abilities/ultracode.js';
+import ultrathink from '../../engine/abilities/ultrathink.js';
+import playergiantfight from '../../engine/abilities/playergiantfight.js';
+import playerfight from '../../engine/abilities/playerfight.js';
+import { RISE } from '../../engine/abilities/playermace.js';
+import { DRAWN } from '../../engine/abilities/playerextras.js';
+import whitehorses from '../../engine/abilities/whitehorses.js';
+import skybreak from '../../engine/abilities/skybreak.js';
+import handfrombelow from '../../engine/abilities/handfrombelow.js';
+import moonbow from '../../engine/abilities/moonbow.js';
+import greatpaw from '../../engine/abilities/greatpaw.js';
+import queenbloom from '../../engine/abilities/queenbloom.js';
 import { effective } from '../../runtime/own.js';
+import { createShake } from '../../runtime/shake.js';
 import { spar, glare } from '../../engine/abilities/rivals.js';
 import { sweethearts } from '../../engine/abilities/sweethearts.js';
 import { visit } from '../../engine/abilities/gatherflowers.js';
@@ -74,8 +97,10 @@ import { ride as foxRide } from '../../engine/abilities/foxride.js';
 import { shieldUp } from '../../engine/abilities/reflection.js';
 import { ride as snailRide } from '../../engine/abilities/hitchhike.js';
 import { visit as monaVisit } from '../../engine/abilities/monastill.js';
+import { welcome as kobanWelcome } from '../../engine/abilities/kobancall.js';
 import { steal as monaSteal } from '../../engine/abilities/monastolen.js';
 import { portrait as monaPortrait } from '../../engine/abilities/monapaints.js';
+import { shareWalnut } from '../../engine/abilities/walnut.js';
 import { SLOTH as slothRide } from '../../engine/abilities/piggyback.js';
 import { rainyDay } from '../../engine/abilities/rainshower.js';
 import { highFive as androidHighFive, waveTo as androidWave } from '../../engine/abilities/highfive.js';
@@ -86,6 +111,9 @@ import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
+import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
+import * as playercake from '../../engine/abilities/playercake.js';
+import balconyIdle from '../../engine/abilities/playerbalcony.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -181,12 +209,13 @@ import { peekaboo } from '../../engine/abilities/nobodyatall.js';
 import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, speakerPixels, standPixels, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
+import { speakerPixels, standPixels } from '../../engine/party-props.js';
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
   HOOK_GUN, HOOK, ROPE, wormholePixels } from '../../engine/props.js';
-import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pests.js';
+import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
-import { madeOf } from '../../tools/lib/our-plays.mjs';
+import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
 import castleagain from '../../engine/abilities/castleagain.js';
@@ -223,14 +252,22 @@ import { seek } from '../../engine/abilities/minefield.js';
 import { ask } from '../../engine/abilities/notaask.js';
 import { summoned } from '../../engine/abilities/oldonecall.js';
 import { tapped } from '../../engine/abilities/oldonetap.js';
+import { followed } from '../../engine/abilities/fallin.js';
+import { trial as tartTrial } from '../../engine/abilities/herald.js';
+import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
+import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
+import { share as robinShares } from '../../engine/abilities/robinshare.js';
+import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
-// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld).
+// An empty desktop: no windows, only the floor (and a shelf to hang from, for one that hangs: makeWorld; or a window that is dragged: dragTo).
 // Behind everything is the sheet's paper (colorAt: the octopus's camouflage).
 const desk = createPreviewWorld(document.createElement('div'), { viewport: () => ({ width: env.W, height: env.H }) });
-let shelf = null, whole = false;
-const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(whole && { home: null }) }), colorAt: () => PAPER };
+let shelf = null, dragged = null, whole = false;
+const onDragged = ({ l, t, r, b }) => ({ occluders: [dragged], surfaces: [{ id: 'dragged:top', ownerId: 'dragged', kind: 'edge', x1: l, x2: r, y: t }],
+  undersides: [{ id: 'dragged:under', ownerId: 'dragged', x1: l, x2: r, y: b, room: floorY() - b }] });
+const emptyDesk = { ...desk, snapshot: () => ({ ...desk.snapshot(), undersides: shelf ? [shelf] : [], ...(dragged && onDragged(dragged)), ...(whole && { home: null }) }), colorAt: () => PAPER };
 initWorld(emptyDesk);
 env.READ_S = 0;             // (its pictures are as small as they have to be, words and all)
 
@@ -372,7 +409,7 @@ function posesOf(design, S) {
     ['picked up', d({ pose: { legs: 'kick', armL: 'up', armR: 'up', eyes: 'wide' }, rot: 0.3, rotAround: 'top' })],
     ['dancing', d({ pose: { armL: 'up', armR: 'up', legs: 'spread', glasses: true }, rot: 0.14 })],
   ];
-  list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
+  if (Object.hasOwn(wardrobe(design, 'body'), 'suit')) list.push(['suit and top hat', d({ outfit: { body: 'suit', head: 'tophat' } })]);   // every outfit is on the outfits sheet
   // Its looks, but not the frames of its idle animation or pieces drawn as part of something else
   // (the Kitsune's tails behind a disguise): those show in its moves.
   const pieces = Object.keys(design.body.variants || {}).filter(v => design.body.variants[v].piece);
@@ -708,11 +745,11 @@ async function snowfallsSheet(designs) {
 }
 // What a person chooses who wants a lot of it: more snow now, press after press, on two windows and in front of one as wide as the screen; and how fast it piles up by itself.
 async function snowMoreSheet(designs) {
-  const desk = { ...SNOWY, S: 3, w: 132, h: 80, floor: 73 }, SECOND = 1000, two = { a: [8, 30, 74, 48], b: [88, 26, 124, 44] }, wide = { a: [0, 30, desk.w, 58] }, first = 10 * SECOND, lasts = [20, 40, 60, 120, 300];
-  const presses = [['as it began', 0, 0], ['a press, after half a second', 1, 500], ['after two', 1, 1500], ['three presses', 3, 2000], ['eight, as many as there are', 8, 2000]];
+  const desk = { ...SNOWY, S: 3, w: 132, h: 80, floor: 73 }, SECOND = 1000, two = { a: [8, 30, 74, 48], b: [88, 26, 124, 44] }, wide = { a: [0, 30, desk.w, 58] }, first = 10 * SECOND, lasts = [20, 40, 60, 120, 180, 300];
+  const presses = [['as it began', 0, 0], ['a press, after half a second', 1, 500], ['after two', 1, 1500], ['three presses', 3, 2000], ['eight presses', 8, 2000], ['forty', 40, 2000]];
   const rows = [['More snow\nnow', two, {}, 'fox', 'b', 18], ['A window as\nwide as the\nscreen', wide, {}, 'clawd', 'a', 62], ['Slowly', two, { piles: 'slowly' }, 'fox', 'b', 18], ['Fast', two, { piles: 'fast' }, 'fox', 'b', 18]];
   const sheet = makeSheet({ file: 'weather-snow-more.png', group: 'Weather', title: 'A lot of snow', rows: rows.length, cols: presses.length, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: rows.map(([label]) => label),
-    about: 'More snow now brings as much at once as falls in two minutes, up to eight times in a shower: where snow lies at the bottom of the screen, in front of windows, too, that catch what falls. How fast it piles up by itself is a choice, slowly or fast: with as many flakes, that bring three times as much.' });
+    about: 'More snow now brings as much at once as falls in two minutes, as often as somebody asks: the hills get higher for it than by themselves, up to a point, and what there is no more room for slides over the ends. Where snow lies at the bottom of the screen it comes in front of windows, too, that catch what falls. How fast it piles up by itself is a choice, slowly or fast: with as many flakes, that bring three times as much.' });
   for (const [r, [label, windows, choice, id, on, x]] of rows.entries()) await snowScene(designs, `snow-more:${choice.piles ? 'by itself' : label}`, windows, [[id, on, x]], async o => {
     const shows = (c, said) => { const cell = sheet.open(r, c); inCell(sheet.ctx, cell, o.show); drawText(sheet.ctx, said, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
     if (choice.piles) { o.choose(choice); for (const [c, s] of lasts.entries()) { await o.pass((s - (lasts[c - 1] ?? 0) - 1) * SECOND); await o.play(SECOND); shows(c, s < 60 ? `after ${s} seconds` : s > 60 ? `after ${s / 60} minutes` : 'after a minute'); } }
@@ -1317,13 +1354,9 @@ async function snowmanPairSheet(designs) {
   }, { a, b }, 'a');
   return sheet;
 }
-// One of the person's own: balls set on one another, with a hand that does it.
-async function snowmanOwnSheet(designs) {
-  const S = 3, w = 92, h = 74, cols = 9, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, { stack, ball: { sits } } = SNOW_WEATHER, x = 150, up = units => desk.floor - units;
-  const rows = ['Set on it', 'Looks', 'A third', 'Its head\ntaken off', 'Too far\nbeside', 'Bit has a\nhat for it', 'Any size', 'It melts'];
-  const sheet = makeSheet({ file: 'weather-snowman-own.png', group: 'Weather', title: 'A snowman of one\'s own', rows: rows.length, cols, cellW: w * S, cellH: h * S, rowLabels: rows,
-    about: 'A snowball set down in the snow stays there, and another one set on it stays on that. Then it comes to life: two eyes, a carrot, buttons and arms. It looks after the pointer, gets a third ball and a new face on that, and is only balls again without its head. Too far beside, a ball rolls off. Somebody who stands about brings it a hat or a scarf, once.' });
-  const own = () => hooks.weather.snowmen().men.filter(man => man.own), shows = (o, r, c) => inCell(sheet.ctx, sheet.open(r, c), ctx => { ctx.translate(-(x - w / 2) * S, -(desk.h - h) * S); o.show(ctx); });
+// A hand that sets balls on one another at x on such a desk (the floor is at `floor`).
+function stacking(desk, x) {
+  const { S } = desk, { stack, ball: { sits } } = SNOW_WEATHER, up = units => desk.floor - units, own = () => hooks.weather.snowmen().men.filter(man => man.own);
   // One of `r` units out of the hill nearest to there, held at (at, high).
   async function takes(o, r, at, high) {
     const hill = o.hills().sort((a, b) => Math.abs(b.x - x) - Math.abs(a.x - x))[0];
@@ -1342,7 +1375,18 @@ async function snowmanOwnSheet(designs) {
     for (const r of rs.slice(1)) { await takes(o, r, x + 20, up(70)); await setsOn(o, own()[0], r); o.drop(); await o.play(400, 16); }
     return own()[0];
   }
-  const scene = (r, does, standing = []) => snowScene(designs, `snowman-own:${rows[r]}`, {}, standing, does, desk), awake = o => o.play(stack.wakes.after + stack.wakes.lasts, 16);
+  // It comes to life.
+  const awake = o => o.play(stack.wakes.after + stack.wakes.lasts, 16);
+  return { own, takes, over, setsOn, begins, awake };
+}
+// One of the person's own: balls set on one another, with a hand that does it.
+async function snowmanOwnSheet(designs) {
+  const S = 3, w = 92, h = 74, cols = 9, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, x = 150, up = units => desk.floor - units;
+  const rows = ['Set on it', 'Looks', 'A third', 'Its head\ntaken off', 'Too far\nbeside', 'Bit has a\nhat for it', 'Any size', 'It melts'];
+  const sheet = makeSheet({ file: 'weather-snowman-own.png', group: 'Weather', title: 'A snowman of one\'s own', rows: rows.length, cols, cellW: w * S, cellH: h * S, rowLabels: rows,
+    about: 'A snowball set down in the snow stays there, and another one set on it stays on that. Then it comes to life: two eyes, a carrot, buttons and arms. It looks after the pointer, gets a third ball and a new face on that, and is only balls again without its head. Too far beside, a ball rolls off. Somebody who stands about brings it a hat or a scarf, once.' });
+  const { own, takes, over, setsOn, begins, awake } = stacking(desk, x), shows = (o, r, c) => inCell(sheet.ctx, sheet.open(r, c), ctx => { ctx.translate(-(x - w / 2) * S, -(desk.h - h) * S); o.show(ctx); });
+  const scene = (r, does, standing = []) => snowScene(designs, `snowman-own:${rows[r]}`, {}, standing, does, desk);
   await scene(0, async o => {
     const man = await begins(o, [11]);
     await takes(o, 8, x + 26, up(64)); shows(o, 0, 0);
@@ -1393,6 +1437,38 @@ async function snowmanOwnSheet(designs) {
     while (own().length) await o.pass(20 * 1000);
     shows(o, 7, 8);
   });
+  return sheet;
+}
+// Somebody keeps it company (engine/weather/company.js, moments.js), and builds a tiny one beside it (parents.js): what, how a row says it, and who.
+const COMPANY = [['greets', 'greets it'], ['hugs', 'hugs it'], ['sits', 'sits down\nbeside it'], ['dances', 'dances']].flatMap(([what, does]) => ['clawd', 'dog', 'jellyfish'].map(id => [what, does, id])).concat(['bit', 'dog', 'snail'].map(id => ['child', 'builds a\ntiny one', id]));
+async function snowmanCompanySheet(designs) {
+  const S = 3, w = 92, h = 62, cols = 12, desk = { ...SNOWY, S, w: 260, h: 240, floor: 234, ground: true, ball: true, sparks: true }, { company, building: { beside } } = SNOW_WEATHER, x = 150, { begins, awake } = stacking(desk, x);
+  const sheet = makeSheet({ file: 'weather-snowman-company.png', group: 'Weather', title: 'Company for a snowman of one\'s own', rows: COMPANY.length, cols, cellW: w * S, cellH: h * S, rowLabels: COMPANY.map(([, does, id]) => `${designs[id].name}\n${does}`),
+    about: 'Now and then somebody keeps a snowman company. It stops beside it and waves or nods, and the snowman winks and looks after it. It hugs it and has snow on its front. It sits down and looks where the snowman looks. Or it dances, and the hat hops along. Two of three snowmen that somebody has stacked also get a tiny one beside them, built by whoever is free.' });
+  const shows = (o, r, c, from) => { const cell = sheet.open(r, c); inCell(sheet.ctx, cell, ctx => { ctx.translate(-(x - w * 0.58) * S, -(desk.h - h) * S); o.show(ctx); }); drawText(sheet.ctx, `${((o.now() - from) / 1000).toFixed(1)}s`, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF'); };
+  const names = ['greets', 'hugs', 'sits', 'dances'], often = names.map(name => company[name].often), { every } = company, { share, after } = beside.own;
+  // Only that one is ever due, and at once.
+  const only = what => { Object.assign(beside.own, { share: 1, after: [0, 0] }); company.every = [1, 1]; for (const name of names) company[name].often = name === what ? 1 : 0; };
+  const asEver = () => { Object.assign(beside.own, { share, after }); company.every = every; names.forEach((name, i) => { company[name].often = often[i]; }); };
+  for (const [r, [what, , id]] of COMPANY.entries()) {
+    // Once to see how long it takes, and again for the pictures.
+    let whole = null;
+    only(what);
+    for (const shown of [false, true]) await snowScene(designs, `snowman-company:${what}:${id}`, {}, [[id, 'floor', x - 42]], async o => {
+      const man = await begins(o, [10, 8, 6]); await awake(o);
+      await o.moves(x + 75, desk.floor - 120, 100);
+      man.gets = { what: 'top', color: '#D2483E', at: null }; man.has.add('hat');
+      await o.play(3600);
+      const me = o.stands(id);
+      let script = null, over = false;
+      for (let k = 0; !script; k++) { if (k > 400) throw new Error(`${id} never ${what} it`); script = what === 'child' ? hooks.weather.builds(me, null) : hooks.weather.company().turn?.me === me ? hooks.weather.notice(me) : null; if (!script) await o.play(16, 16); }
+      o.plays(me, async g => { await script(g); over = true; });
+      const from = o.now();
+      if (!shown) { while (!over) { if (o.now() - from > LONGEST) throw new Error(`${id} never ends`); await o.play(16, 16); } whole = o.now() - from; return; }
+      for (let c = 0; c < cols; c++) { while (o.now() - from < whole * c / (cols - 1)) await o.play(16, 16); shows(o, r, c, from); }
+    }, desk);
+  }
+  asEver();
   return sheet;
 }
 // What some do in it that only they do ("weather" in their moves): where it lies as after a shower, and without any, as a Show me plays it there. [about, width of a picture, from where]
@@ -1570,7 +1646,7 @@ async function snowScene(designs, seed, windows, standing, scene, desk = SNOWY) 
   // (Who stands on a window that isn't there isn't there either.)
   const who = standing.map(([id, on, dx, size = 0]) => { const me = makeCompanion(designs[id], S); me.size = size; me.s = scaleOf(me); return { me, on, dx }; }), walking = new Set();
   const here = () => who.filter(({ on }) => on === 'floor' || o.windows[on]).map(({ me, on, dx }) => { if (!walking.has(me)) { const [l, t] = o.windows[on] ?? [0, floor]; me.x = Math.round((l + dx) * S); me.y = t * S; } return me; });
-  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, report: e => { throw e; },
+  const weather = createWeather({ cast: here, idle: () => 0, saving: () => false, wallNow: () => wall, dances: () => ({ dance, BPM }), report: e => { throw e; },
     ...(desk.ball && { things: { add: thing => { hand.things.set(thing.id, thing); }, remove: thing => { hand.things.delete(thing.id); }, open: () => false, lets() {} }, hittable: () => 'yes', hintDue: () => true, resting: () => Infinity,
       // (One on its way stands there then.)
       strike(me, { start }) { if (!me.anchor && me.along) arrive(me, { ledge: me.along, dx: me.x - me.along.geom().x1, rest: 'stand' }); plays(me, g => start(g, { anchor: me.anchor, inAir: !me.anchor })); return true; } }) });
@@ -1614,12 +1690,28 @@ function makeWorld(strip, design = null) {
   env.S = S; env.W = strip.w * S + (whole ? 0 : 200 * S); env.H = strip.h * S;   // the sandcastle stays outside the picture
   const [a, b, rise] = SHELF.map(v => v * k * S);
   shelf = design && strip.hangs?.(design) ? { id: 'shelf', ownerId: null, x1: a, x2: b, y: floorY() - rise, room: rise } : null;
-  refreshWorld();
+  dragged = null;
+  if (strip.drags) dragTo(strip, 0); else refreshWorld();
   const blocks = (strip.blocks || []).map(([x1, x2, rise], i) => ({
     x1: x1 * S, x2: x2 * S, rise: rise * S,
     ledge: { id: `block${i}`, ownerId: null, kind: 'edge', weight: 1, geom: () => ({ x1: x1 * S, x2: x2 * S, y: floorY() - rise * S }) },
   }));
   return { S, k, w: strip.w * S, h: strip.h * S, sky: strip.sky, blocks, floor: FLOOR, shelf };
+}
+
+// A window that a person drags (`drags` in a strip): from and to, and how high its top and its bottom are above the floor, at first, and
+// how far to the side it is after so many ms (`way`). What becomes of who is on it is up to the runtime (runtime/shake.js), whose
+// runs and settling are only this much here.
+const LIFE = 5;                  // a desktop is so many times as wide as such a picture, and windows are dragged so much further there
+function dragTo({ drags: { window: [x1, x2, top, bottom], way } }, ms) {
+  const { S } = env, x = way(ms) * S;
+  dragged = { id: 'dragged', z: 5, l: x1 * S + x, t: floorY() - top * S, r: x2 * S + x, b: floorY() - bottom * S, look: { at: clock.now(), x: x * LIFE, y: 0, w: null, h: null } };
+  refreshWorld();
+}
+function shakes(failed) {
+  const run = (c, action, { settling }) => { const g = startRun(c); tick(g).then(() => { settling(); return action(g); }).catch(e => { if (!(e instanceof Cancelled)) failed(e); }); };
+  const settle = c => { Object.assign(c, { moving: false, dest: null, along: null, sleeping: false, bob: 0, alpha: 1 }); resetPose(c); setShape(c, 'normal'); snapShape(c); };
+  return createShake({ run, settle, here: () => true, mates: () => [], stood: () => null });
 }
 
 // A strip's world made k times bigger (in companion pixels) for a big companion, drawn with
@@ -1638,10 +1730,18 @@ function drawWorld(ctx, world) {
     ctx.fillStyle = BLOCK; ctx.fillRect(b.x1, top, b.x2 - b.x1, b.rise);
     ctx.fillStyle = BLOCK_TOP; ctx.fillRect(b.x1, top, b.x2 - b.x1, 2 * world.S);
   }
+  if (dragged) {
+    const { l, t, r, b } = dragged;
+    ctx.fillStyle = BLOCK; ctx.fillRect(l, t, r - l, b - t);
+    ctx.fillStyle = BLOCK_TOP; ctx.fillRect(l, t, r - l, 2 * world.S);
+  }
   const q = world.shelf;
   if (q) { ctx.fillStyle = BLOCK; ctx.fillRect(q.x1, q.y - 3 * world.S, q.x2 - q.x1, 3 * world.S); ctx.fillStyle = BLOCK_TOP; ctx.fillRect(q.x1, q.y - world.S, q.x2 - q.x1, world.S); }
   ctx.fillStyle = GROUND; ctx.fillRect(0, floorY(), world.w, 2);
 }
+
+// Where the pictures of a strip begin (ms): at its start, or where its run says so (world.begins()).
+let begins = 0;
 
 // Runs one recording from the start. onFrame(elapsed, draw) is called on every frame; draw(ctx)
 // paints the moment. A row can bring others along (row.with: [{ design, start }], put down at
@@ -1657,7 +1757,7 @@ async function play(strip, row, onFrame) {
   const me = makeCompanion(row.design, world.S);
   row.setup?.(me);
   const putDown = (c, [ledgeName, at]) => {
-    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName].ledge;
+    const ledge = ledgeName === 'floor' ? FLOOR : world.blocks[ledgeName]?.ledge ?? discoverLedges().find(l => l.id === ledgeName);
     arrive(c, { ledge, dx: at * world.S - ledge.geom().x1, rest: 'stand' });
     snapShape(c);
   };
@@ -1665,18 +1765,22 @@ async function play(strip, row, onFrame) {
   const others = (row.with || []).map(o => { const c = makeCompanion(o.design, world.S); putDown(c, o.start); return c; });
   const everyone = [...others, me];
   cast.splice(0, cast.length, ...everyone);           // they're the ones on screen (so they see each other)
-  const g = startRun(me);
+  const g = startRun(me), t0 = clock.now();
+  begins = 0;
+  world.begins = () => { begins = clock.now() - t0; };
   let done = false, failed = null;
   (async () => {
     try { await strip.run(g, world, others.map(startRun)); } catch (e) { if (!(e instanceof Cancelled)) failed = e; }
     done = true;
   })();
+  const shake = strip.drags && shakes(e => { failed = e; });
   const draw = ctx => {
+    const letUp = shake?.braces();
     env.ctx = ctx; drawWorld(ctx, world); drawStage(clock.now());
     for (const c of everyone) drawCompanion(c, clock.now());
     drawStageFront(clock.now()); fx.draw(clock.now());
+    letUp?.();
   };
-  const t0 = clock.now();
   let doneAt = null;
   for (;;) {
     const elapsed = clock.now() - t0;
@@ -1685,9 +1789,10 @@ async function play(strip, row, onFrame) {
     if (failed) throw new Error(`${strip.id}, ${row.label}: ${failed.message}`);
     if (done && doneAt === null) doneAt = elapsed;
     const end = strip.ms ?? (doneAt !== null ? doneAt + TAIL : Infinity);
-    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); return end; }
+    if (elapsed >= end) { for (const c of everyone) c.gen++; await clock.step(FRAME); dragged = null; return end; }
     if (elapsed > (strip.longest ?? LONGEST)) throw new Error(`${strip.id}, ${row.label}: still running after ${(strip.longest ?? LONGEST) / 1000} s`);
     await clock.step(FRAME);
+    if (shake) { dragTo(strip, clock.now() - t0); shake.step(); for (const c of everyone) fallOn(c, clock.now()); }
     for (const c of everyone) {
       morph(c, clock.now());
       if (c.anchor && !c.moving) { const pt = spotPoint(c, c.anchor); if (pt) { c.x = pt.x; c.y = pt.y; } }
@@ -1700,8 +1805,8 @@ async function play(strip, row, onFrame) {
 // length; the others across the whole action. The world sits on the bottom of each cell, so
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
-  const total = strip.ms ?? await play(strip, row, () => false);
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : (i * total) / (n - 1)));
+  const total = strip.ms ?? await play(strip, row, () => false), from = begins;
+  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : from + (i * (total - from)) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -1717,6 +1822,7 @@ async function recordRow(sheet, r, strip, row, n, per = n) {
 // wraps its frames onto several rows (`wrap`: frames to a row).
 async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
   const rows = strip.rows ? strip.rows(designs) : Object.values(designs).map(design => ({ design, label: design.name }));
+  await importMoves(rows.map(row => row.design).filter(Boolean));           // (a test skin is in no folder: its moves come here)
   const per = strip.wrap || strip.frames, lines = Math.ceil(strip.frames / per);
   const sheet = makeSheet({
     file, group: 'Animations', title: strip.title, about: strip.about,
@@ -1790,10 +1896,57 @@ function music() {
 }
 
 const ACT = { S: 4, w: 36, h: 28, frames: 8, start: ['floor', 18] };
+
+// One attack with a weapon of the player skins, on another companion that far off: options are attackOnce's (engine/fights.js), and odds how
+// likely the mace's second and third landing hit.
+const weaponRow = (move, skin, what, foe, at, options = {}) => ({ design: testDesign(skin), label: `${{ gardener: 'Gardener', keeper: 'Lighthouse\nkeeper', knight: 'Knight' }[skin]}\n${what}`,
+  with: [{ design: foe, start: ['floor', at] }], setup: me => { registerAbilities({ playerfight }); me.shows = { move, after: 200, ...options }; } });
+const WEAPON = { S: 3, frames: 24, wrap: 8, longest: 20000,
+  async run(g, w, [foe]) {
+    const { odds, ...options } = g.me.shows, usual = RISE.odds;
+    RISE.odds = odds ?? usual;
+    try { await fights.attackOnce(g, foe, { ...options, area: pictureOf(w), ledges: () => [FLOOR] }); } finally { RISE.odds = usual; }
+  } };
+// What a player skin has with it beside its weapons (abilities/playerextras.js), in a duel of its own. begins and shown: from when the
+// pictures are, and when all of it has been seen (after: ms more); hits: how many each of them takes.
+const extraRow = (extra, skin, what, foe, at, options) => ({ ...weaponRow(null, skin, what, foe, at), setup: me => { registerAbilities({ playerfight }); me.shows = { extra, after: 500, ...options }; } });
+const EXTRA = { S: 3, longest: 60000,
+  async run(g, w, [foe]) {
+    const { extra, hits = [3, 3], begins = () => false, shown, after } = g.me.shows, usual = { ...DRAWN };
+    Object.assign(DRAWN, { id: { [g.me.design.id]: extra }, late: false });
+    try {
+      const fight = fights.duel(g, foe, { hits, area: pictureOf(w), ledges: () => [FLOOR] }), D = fights.duelOn(), me = g.me, tell = D.f.get(me).kit.extra;
+      fight.catch(() => {});
+      let was = false, at = Infinity;
+      while (D.live() && clock.now() < at + after) {
+        const now = begins(D, me, foe.me);
+        if (now && !was && at === Infinity) w.begins();       // (what comes after it is still part of it)
+        was = now;
+        if (at === Infinity && shown(D, me, foe.me, tell)) at = clock.now();
+        await tick(g);
+      }
+      if (at === Infinity) throw new Error(`Never used: ${extra}`);
+      D.over = true;                                 // (nobody waits for how it ends)
+      if (extra === 'armor') await wait(700, g);
+    } finally { Object.assign(DRAWN, usual); }
+  } };
 const TRAVEL_UP = { S: 3, w: 64, h: 60, frames: 7, start: ['floor', 8], blocks: [[30, 62, 32]] };
 const DUEL = { S: 3, w: 100, h: 46, frames: 18, wrap: 6, start: ['floor', 26], longest: 100000 };   // a whole fight, over three rows
+// A quick drag to the left, then to and fro three times a second for half a second. Then the window stands still.
+const jerked = ms => { const t = ms - 150, k = Math.min(Math.max(0, t - 350), 500) * 3 / 1000 % 1; return t < 350 ? -40 * Math.max(0, t) / 350 : -40 + 48 * Math.min(k, 1 - k); };
+const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dragged:top', 86], drags: { window: [66, 106, 30, 22], way: jerked },
+  run: async (g, w) => { const { me } = g; if (me.stripRest === 'hang') { arrive(me, hangSpot(me, { near: me })); snapShape(me); } await wait(60000, g); } };
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
+// Cupid as his love arrows show him: without his big attack, which has strips of its own.
+const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
+
+// A night of a player skin in its own bed, woken so many ms after it fell asleep.
+const WOKEN = { wakeUp: me => !!me.wakeRequest };
+const bedNight = (g, ms, then = () => {}) => {
+  let slept = 0;
+  return acts.nap(g, { wakeUp: () => { if (!slept) { slept = clock.now(); then(); } return clock.now() - slept > ms; } }, { minMs: 0 });
+};
 const STRIPS = [
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
@@ -1909,6 +2062,11 @@ const STRIPS = [
     cast: ['clawd', 'cat', 'zeus', 'ghost', 'docker', 'snail', 'snowman', 'spider', 'almost', 'bit'], rows: ds => hitRows(Object.keys(ds).map(id => [id]))(ds),
     about: 'What falls off a window comes down on it: a heap up to its eyes. It waits in there, only its eyes moving, then it digs itself out with a jump, the heap falls apart, and it shakes itself.',
     run: async (g, w) => { hitAs(g.me, g.me.stripRest, w); await wait(60, g); await hitBy(g); } },
+  { ...JERKED, id: 'shaken-off', title: 'Shaken off a window',
+    about: 'A window that is dragged too quickly: they hold on, leaning back with their arms out. Jerked to and fro it throws them off: they turn over in the air, come down, and shake their heads.' },
+  { ...JERKED, id: 'shaken-off-ways', title: 'Shaken off, each in its own way', ms: 3600, cast: ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'],
+    rows: ds => ['bit', 'snail', 'snake', 'cthulhu', 'zeus', 'bat', 'ghost'].map(id => ({ design: ds[id], label: id === 'bat' ? `${ds[id].name}\nhanging` : ds[id].name, setup: me => { me.stripRest = id === 'bat' ? 'hang' : ''; } })),
+    about: 'Who has no arms leans lower. Who hangs there holds on by the feet, and comes down upright. One that floats isn\'t thrown: it is carried off a little, hovers, and goes back to its place.' },
   { ...ACT, id: 'wave', title: 'Wave', about: 'Three waves with one arm.', run: g => acts.wave(g) },
   { ...ACT, id: 'look-around', title: 'Look around', about: 'Looks left, ahead, right and ahead again.', run: g => acts.lookAround(g) },
   { ...ACT, id: 'think', title: 'Think', about: 'A thought bubble with dots that take turns.', run: g => acts.think(g) },
@@ -1942,6 +2100,45 @@ const STRIPS = [
       await buildAcross(spot, g, from, { slip: true });
       arrive(g.me, spot);
     } },
+  // Their nights (abilities/playerbed.js): alone, for two, and with a bed for somebody else.
+  { id: 'player-bed', title: 'Player skins: to bed', S: 4, w: 48, h: 34, frames: 24, wrap: 8, start: ['floor', 24], cast: ['bit'],
+    about: 'A companion made from a player skin has a bed in its pocket. Put down it grows, plop, and it slips under the blanket: only its face looks out. Woken, it hops down, and the bed is small again and goes back into the pocket. Now and then it builds its fort instead.',
+    rows: () => ['gardener', 'keeper'].map(key => ({ design: testDesign(key), label: 'A test skin' })), run: g => bedNight(g, 5000) },
+  { id: 'player-bed-shared', title: 'Player skins: sharing the bed', S: 4, w: 66, h: 34, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd'], longest: 60000,
+    about: 'Somebody comes and looks, so it makes its bed wider, and the other one hops in and has the blanket. It has it back. They both have it, and pull, until it is big enough for two. They sleep side by side, and each wakes by itself; the one left in it has the whole blanket.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 54] }] }],
+    run: async (g, w, [other]) => {
+      const naps = [], { napApart, joins } = hooks, up = who => { who.wakeRequest = true; };
+      hooks.joins = () => true;
+      hooks.napApart = (gs, how) => { for (const { me } of gs) naps.push(acts.nap(startRun(me), WOKEN, { ...how(me), minMs: 0 })); return true; };
+      try {
+        await shareBed([g, other], bedGuest(g.me));
+        later(() => up(g.me), 4500); later(() => up(other.me), 8000);
+        await Promise.all(naps);
+      } finally { Object.assign(hooks, { napApart, joins }); }
+    } },
+  { id: 'player-bed-given', title: 'Player skins: a bed for somebody', S: 4, w: 78, h: 38, frames: 30, wrap: 5, start: ['floor', 20], cast: ['chrome'], longest: 60000,
+    about: 'With its own bed made it sees somebody asleep on the bare ground. It has another one, brings it on tiptoe and throws it under the sleeper, where it grows very softly. It stands very still when that one stirs. Then the blanket, and back into its own bed. The bed it gave is there until its sleeper wakes.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.chrome, start: ['floor', 56] }] }],
+    run: async (g, w, [other]) => {
+      const nap = acts.nap(other, WOKEN, { minMs: 0, bed: false });
+      await bedNight(g, 3000, () => { other.me.wakeRequest = true; });
+      await nap;
+    } },
+  // ... and their cake (abilities/playercake.js), for one friend and for everybody.
+  { id: 'player-cake', title: 'Player skins: a cake for two', S: 3, w: 92, h: 38, frames: 24, wrap: 6, longest: 20000, start: ['floor', 14], cast: ['clawd'],
+    about: 'It brings a friend a big round cake on its hands, iced in its own main color. It cuts one slice and holds it out, and eats that itself. Then it pushes all the rest over: that is for you. The friend eats up to the last slice and pushes that back, and they share it.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 64] }] }],
+    run: (g, w, [friend]) => playercake.two([g, friend], playercake.tableForTwo(g.me, friend.me)) },
+  { id: 'player-cake-all', title: 'Player skins: cake for everybody', S: 3, w: 180, h: 78, frames: 20, wrap: 4, longest: 30000, start: ['floor', 80], blocks: [[4, 50, 38], [128, 176, 44]], cast: ['clawd', 'duck', 'chrome', 'cat', 'ghost'],
+    about: 'It rings on the plate with its sword, and up to five come from wherever they are. Each gets a slice, eats it and goes back to its place. The last slice was to be its own, but somebody hasn\'t had any. So what is left for the baker is the cherry.',
+    rows: ds => [{ design: testDesign('keeper'), label: 'Lighthouse keeper\n(a test skin)', with: [[ds.clawd, 'floor', 57], [ds.duck, 'floor', 122], [ds.chrome, 0, 26], [ds.cat, 1, 162], [ds.ghost, 1, 138]].map(([design, ...start]) => ({ design, start })) }],
+    run: (g, w, others) => { const table = playercake.tableForAll(g.me, others.map(o => o.me)); return playercake.all([g, ...table.guests.map(({ o }) => others.find(one => one.me === o))], table); } },
+  // ... and their balcony (abilities/playerbalcony.js), with somebody near to wave to.
+  { id: 'player-balcony', title: 'Player skins: a balcony', S: 3, w: 110, h: 66, frames: 24, wrap: 6, longest: 40000, start: [0, 40], blocks: [[4, 60, 34]], cast: ['clawd'],
+    about: 'It builds itself three blocks out into the open, crouched and backwards, each right under its own heels. Out there it turns round, leans over to look down, and straightens up with a start: that is high. It stands for a while, looks about, waves to a friend, and takes the blocks up again on its way back.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
+    run: g => balconyIdle.idle(g) },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
@@ -1979,12 +2176,234 @@ const STRIPS = [
     about: 'Each attack as it lands on another companion in a duel (here the other just stands there): it lights up, the blow that costs it a hit knocks it back a little, and an attack that takes hold of the other throws it about, swallows, mails or ships it away (it pops back a moment later). Ranged attackers shoot from afar.',
     rows: ds => attackRows(ds),
     run: (g, w, [foe]) => fights.attackOnce(g, foe, { area: pictureOf(w), ledges: () => [FLOOR] }) },
+  { ...DUEL, id: 'heartscale', title: 'Final weighing', S: 2, w: 220, h: 124, frames: 24, whole: true, start: ['floor', 76], cast: ['anubis', 'terminal', 'clawd', 'duck'],
+    about: 'Anubis calls for silence. His golden scales lift his opponent in one pan. Into the other he drops a single feather. For a moment they balance. Then the feather wins. Up goes his opponent, down comes the pan, and Anubis writes down the verdict.',
+    rows: ds => [{ design: ds.anubis, label: 'Anubis\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.anubis, label: 'Anubis\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 170] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 122] }] }],
+    run: (g, w, others) => heartscale.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(heartscale, 'heartscale', 'Final weighing', 'anubis', 76, 220, 124,
+    'The pan drops to scoop up the other god. It hits bare ground and spins away empty.',
+    [['ares', 154, 'vs Ares'], ['zeus', 204, 'vs Zeus,\nat the edge']]),
   // Ares's wrath (abilities/wrath.js), what he unleashes when he's losing a fight: on his opponent, and on everyone.
   { ...DUEL, id: 'wrath', title: 'Wrath of Ares', S: 2, w: 170, h: 90, start: ['floor', 70], cast: ['ares', 'terminal', 'clawd', 'duck'],
-    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls a burning spear at his opponent, or now and then at everyone on screen. Then he floats back down.',
+    about: 'When Ares is losing a fight he unleashes his wrath: he gathers his power, rises into a storm of ash and fire, and his war god form towers up in the clouds and hurls its burning spear straight up into them. It comes back as tall as the sky, down on his opponent, or now and then one on everyone on screen, and the ground burns and breaks. Then he floats back down.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
       { design: ds.ares, label: 'Ares\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
     run: (g, w, others) => wrath.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(wrath, 'wrath', 'Wrath of Ares', 'ares', 50, 210, 110,
+    'Another god sees the spear come and leaps out from under it at the last moment, each in its own way. The spear comes down on the bare ground, and the war god is gone sooner than he came.',
+    [['zeus', 135, 'vs Zeus'], ['hermes', 120, 'vs Hermes']]),
+  { ...DUEL, id: 'heartquake', title: 'Crushing kiss', S: 2, w: 224, h: 124, frames: 24, whole: true, start: ['floor', 52], cast: ['aphrodite', 'terminal', 'clawd', 'duck'],
+    about: 'Aphrodite checks her reflection and blows a kiss. It floats. It lands. Thump thump. Thump THUMP. She files a nail. Her admirers peel themselves off the floor, each quite sure the kiss was meant for them.',
+    rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite\nvs one', with: [{ design: ds.terminal, start: ['floor', 119] }] },
+      { design: ds.aphrodite, label: 'Aphrodite\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 166] }, { design: ds.clawd, start: ['floor', 98] }, { design: ds.duck, start: ['floor', 132] }] }],
+    run: (g, w, others) => heartquake.ultra(g, others.map(o => o.me), () => true) },
+  missedStrip(heartquake, 'heartquake', 'Crushing kiss', 'aphrodite', 52, 224, 124,
+    'The other god is gone before the kiss is there. It grows up in the air, comes down on nobody and breaks, and one petal of it finds its way back into her hand.',
+    [['ares', 130, 'vs Ares'], ['hades', 200, 'vs Hades']]),
+  { ...DUEL, id: 'sunwheel', title: 'Sun wheel', S: 2, w: 240, h: 136, whole: true, frames: 24, start: ['floor', 80], cast: ['apollo', 'terminal', 'clawd', 'duck'],
+    about: 'Apollo whistles. Four horses of fire gallop across the sky, pulling the sun. He catches the reins and swings aboard. One turn, the horses split and the sun rolls right over his opponent, or sometimes everyone. Evening falls. Apollo plays two notes.',
+    rows: ds => [{ design: ds.apollo, label: 'Apollo\nvs one', with: [{ design: ds.terminal, start: ['floor', 164] }] },
+      { design: ds.apollo, label: 'Apollo\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 202] }, { design: ds.clawd, start: ['floor', 24] }, { design: ds.duck, start: ['floor', 128] }] }],
+    run: (g, w, others) => sunwheel.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(sunwheel, 'sunwheel', 'Sun wheel', 'apollo', 80, 240, 136,
+    'The other god leaps right over the sun and Apollo on top of it, and it rolls on over the bare ground and out.',
+    [['artemis', 164, 'vs Artemis'], ['aphrodite', 60, 'vs Aphrodite']]),
+  { ...DUEL, id: 'heartloop', title: 'Heart loop', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['cupid', 'terminal', 'clawd', 'duck'],
+    about: 'Cupid pulls the wrong arrow out of his quiver. It takes him along for the ride! One enormous heart, a turn and a dive, and he lands on his opponent’s head.',
+    rows: ds => [{ design: ds.cupid, label: 'Cupid\nvs one', with: [{ design: ds.terminal, start: ['floor', 162] }] },
+      { design: ds.cupid, label: 'Cupid\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 162] }, { design: ds.clawd, start: ['floor', 46] }, { design: ds.duck, start: ['floor', 112] }] }],
+    // The friendly opponent stays sitting under him. Only the spectators pop.
+    run: (g, w, others) => heartloop.ultra(g, others.map(o => o.me), target => {
+      if (target !== others[0].me) return knockedOut(others)(target);
+      setShape(target, 'squash', 'front');
+      Object.assign(target.pose, { eyes: 'closed', sit: true });
+      return true;
+    }) },
+  missedStrip(heartloop, 'heartloop', 'Heart loop', 'cupid', 76, 240, 136,
+    'The other god slips out of the thread. The arrow pins the empty spot to the ground and Cupid flaps backwards.',
+    [['zeus', 150, 'vs Zeus'], ['hermes', 50, 'vs Hermes']]),
+  { ...DUEL, id: 'express', title: 'Special delivery', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['hermes', 'terminal', 'clawd', 'duck'],
+    about: 'Hermes yawns and vanishes. His paths hang in the air like a pair of wings. He takes his time tying a sandal. When he pulls the knot tight, all the blows arrive together. One last parcel needs a signature.',
+    rows: ds => [{ design: ds.hermes, label: 'Hermes\nvs one', with: [{ design: ds.terminal, start: ['floor', 172] }] },
+      { design: ds.hermes, label: 'Hermes\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 196] }, { design: ds.clawd, start: ['floor', 25] }, { design: ds.duck, start: ['floor', 131] }] }],
+    run: (g, w, others) => express.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(express, 'express', 'Special delivery', 'hermes', 76, 240, 136,
+    'The other god leaps clear as Hermes pulls the knot. The parcel bounces off the empty spot and flies away unsigned.',
+    [['zeus', 148, 'vs Zeus'], ['artemis', 218, 'vs Artemis,\nat the edge']]),
+  { ...DUEL, id: 'owlfall', title: 'Night Watch', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['athena', 'terminal', 'clawd', 'duck'],
+    about: 'Athena marks a spot with her spear. Two moons open over the battlefield and blink. Her owl sweeps down in silence and drops its catch on her shield. One golden peal for each opponent. Exactly as planned.',
+    rows: ds => [{ design: ds.athena, label: 'Athena\nvs one', with: [{ design: ds.terminal, start: ['floor', 180] }] },
+      { design: ds.athena, label: 'Athena\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 130] }] }],
+    run: (g, w, others) => owlfall.ultra(g, others.map(o => o.me), () => true) },
+  missedStrip(owlfall, 'owlfall', 'Night Watch', 'athena', 76, 240, 136,
+    'The other god darts out from under the talons. They close on bare ground and the owl flies off empty.',
+    [['ares', 148, 'vs Ares'], ['hermes', 190, 'vs Hermes']]),
+  // Clawd's ultracode (abilities/ultracode.js), its last resort in a fight: on its opponent, and on everyone.
+  { ...DUEL, id: 'ultracode', title: 'Clawd: ultracode', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
+    about: 'It types one word, and presses Enter. The screen is its terminal: code shoots across the sky, Clawd goes up in all colors with its sunglasses on, and windows pop open everywhere, in each of them a little one that types like mad. Then they all jump out and juggle its opponent up into the sky (or now and then everyone on screen), while the others climb onto each other behind it and are one Clawd as high as the screen. One blow, straight down. Done, and ticked off. One of them is late.',
+    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
+      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
+    run: (g, w, others) => ultracode.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(ultracode, 'ultracode', 'Clawd: ultracode', 'clawd', 80, 240, 136,
+    'All the little ones jump out at once, and there is nobody there: they bump into each other in the air and come down on a heap.',
+    [['ares', 170, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
+  // Clawd's ultrathink (abilities/ultrathink.js), its other last resort: on its opponent, and on everyone.
+  { ...DUEL, id: 'ultrathink', title: 'Clawd: ultrathink', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 80], cast: ['clawd', 'terminal', 'chrome', 'duck'],
+    about: 'It closes its eyes and thinks. It rises, and its little ones come from everywhere, ring after ring round it, and each of them sends a ray into it. Think, think hard, think harder: with every ray it is larger and hotter, and the wheel of rays turns quicker. Ultrathink: they all go into it, it opens its eyes, and all of it goes out of it in one beam of every color, through its opponent (or now and then through everyone on screen). Then nothing is left in it, and it sinks down as small as one of them. The last one comes running and gives it its ray.',
+    rows: ds => [{ design: ds.clawd, label: 'Clawd\nvs one', with: [{ design: ds.terminal, start: ['floor', 184] }] },
+      { design: ds.clawd, label: 'Clawd\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 200] }, { design: ds.chrome, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 138] }] }],
+    run: (g, w, others) => ultrathink.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(ultrathink, 'ultrathink', 'Clawd: ultrathink', 'clawd', 80, 240, 136,
+    'The beam pours down where the other one stood. Clawd has spent its last ray and floats down like a leaf.',
+    [['ares', 160, 'vs Ares'], ['hermes', 130, 'vs Hermes']]),
+  // The giant of the player skins (abilities/playergiantfight.js), their last resort: on an opponent, on everyone, and two of them.
+  { ...DUEL, id: 'giant-fight', title: 'Player skins: the giant that fights', S: 2, w: 240, h: 146, frames: 30, whole: true, start: ['floor', 84], cast: ['clawd', 'terminal', 'duck'],
+    about: 'A leap back, a hand in its pockets, and cushions fly together under its feet into a giant of cushions that looks just like it. From then on it stands on the giant\'s head and steers: whatever the small one does up there, the mountain of cushions does in the same moment. Two steps that shake the ground, a sweep that its opponent ducks under, a hand that scoops it up, and one great arc down to the ground. Then the giant sits down, holds its hand up to its head, and its builder rides down on it.',
+    rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)\nvs one', with: [{ design: ds.clawd, start: ['floor', 150] }] },
+      { design: testDesign('gardener'), label: 'Gardener\nvs everyone', with: [{ design: ds.clawd, start: ['floor', 146] }, { design: ds.terminal, start: ['floor', 20] }, { design: ds.duck, start: ['floor', 222] }] }],
+    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  { ...DUEL, id: 'giant-fight-two', title: 'Player skins: two giants', S: 2, w: 330, h: 146, frames: 30, wrap: 5, whole: true, start: ['floor', 138],
+    about: 'Two player skins, and both let their giant loose. One hits first, so hard that an arm of the other flies off. That one leans back out of the way of the next blow, takes a foot away with the arm it has left, and brings it up from below. The beaten one comes down in a heap of its own cushions, and the giant that still stands holds its hand out to it.',
+    rows: () => [{ design: testDesign('gardener'), label: 'Gardener\nvs Lighthouse\nkeeper', with: [{ design: testDesign('keeper'), start: ['floor', 192] }] },
+      { design: testDesign('knight'), label: 'Knight\nvs the same\nonce more', with: [{ design: { ...testDesign('knight'), id: 'skin-knight-2' }, start: ['floor', 192] }] }],
+    run: (g, w, others) => playergiantfight.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  // The weapons of the player skins (abilities/playermace.js, playerarcher.js, playerrod.js, playertower.js), each hitting and missing.
+  { ...WEAPON, id: 'player-mace', title: 'Player skins: the mace', w: 92, h: 100, start: ['floor', 24], cast: ['clawd', 'duck'],
+    about: 'A pincushion as big as a head on a short stick, so heavy that it takes a wind to get it off the ground. High over the other one it turns over and comes down head first. The air it presses out throws it up again, and it comes down once more, and once more, less and less likely each time. Beside the other one it sticks fast in the ground, stands on its hands up there, topples over and sits in its own dust.',
+    rows: ds => [weaponRow('mace', 'gardener', 'three times', ds.clawd, 50, { odds: [1, 1] }), weaponRow('mace', 'keeper', 'once, and past it', ds.duck, 50, { odds: [0, 0] }), weaponRow('mace', 'knight', 'past it', ds.clawd, 50, { fate: 'out' })] },
+  { ...WEAPON, id: 'player-bow', title: 'Player skins: the bow', w: 112, h: 48, start: ['floor', 26], cast: ['clawd', 'terminal', 'duck'],
+    about: 'A bow taller than its archer, wrapped in strips of its own cloth. What it shoots is a needle as long as an arm, with a thread through its eye. It stays in what it hits for a moment, and the thread sinks down. With the other one close by it leaps back first and shoots from up there.',
+    rows: ds => [weaponRow('bow', 'gardener', 'from far off', ds.clawd, 90), weaponRow('bow', 'keeper', 'close by', ds.terminal, 50), weaponRow('bow', 'knight', 'past it', ds.duck, 84, { fate: 'out' }),
+      weaponRow('bow', 'gardener', 'stopped', testDesign('keeper'), 84, { fate: 'out', way: 'block' })] },
+  { ...WEAPON, id: 'player-rod', title: 'Player skins: the fishing rod', w: 104, h: 54, start: ['floor', 30], cast: ['clawd', 'duck', 'docker'],
+    about: 'The hook goes round over its head and off it flies. One pull, and the other one stands right in front of it, for as long as it takes to blink. Somebody much heavier stays where they are, and then it is the rod that pulls. With nothing on the hook it falls on its bottom, and the hook comes back and lands on its own head.',
+    rows: ds => [weaponRow('rod', 'keeper', 'caught', ds.clawd, 78), weaponRow('rod', 'knight', 'somebody heavy', ds.docker, 78), weaponRow('rod', 'gardener', 'nothing on it', ds.duck, 74, { fate: 'out' }),
+      weaponRow('rod', 'knight', 'a cushion on it', testDesign('gardener'), 76, { fate: 'out', way: 'block' })] },
+  { ...WEAPON, id: 'player-blocks', title: 'Player skins: cushions in a fight', w: 88, h: 100, start: ['floor', 30], cast: ['clawd', 'terminal', 'duck'],
+    about: 'Three cushions under its own feet, and down it comes from up there, sitting on the biggest of all. Beside the other one that throws it off again, right back into its own tower. And in the last moment before a blow it holds two of them up, or one over its head: there it lands, and feathers fly.',
+    rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
+      { ...weaponRow('charge', 'knight', 'stopped', testDesign('knight'), 62, { fate: 'out', way: 'block' }), design: ds.clawd, label: 'Clawd\nstopped' },
+      weaponRow('mace', 'knight', 'stopped from\nabove', testDesign('keeper'), 58, { fate: 'out', way: 'block' })] },
+  // What they have with them beside those (abilities/playersuit.js, playerdrink.js, playerunseen.js, playercharm.js), each in a duel.
+  { ...EXTRA, id: 'player-suit', title: 'Player skins: armor for a duel', w: 92, h: 50, frames: 16, wrap: 8, start: ['floor', 24], cast: ['clawd', 'duck', 'terminal'],
+    about: 'A nod in the place of a bow, and its own armor comes clattering down on it, piece after piece, in little more than a second. The other one steps back and has a look at it. What is left of it after the duel falls off it again.',
+    rows: ds => [['gardener', ds.clawd], ['keeper', ds.duck], ['knight', ds.terminal]].map(([skin, foe]) => extraRow('armor', skin, 'its own set', foe, 70, { shown: (D, me, foe, tell) => tell.used })) },
+  { ...EXTRA, id: 'player-drinks', title: 'Player skins: something to drink', w: 116, h: 78, frames: 30, wrap: 6, start: ['floor', 26], cast: ['clawd', 'duck'],
+    about: 'A cup sewn of cloth with a cushion for a lid, one long sip through the straw, and over its shoulder it goes. The orange one makes it quick, with a trail behind its feet. The green one lets it jump twice as high, right over the other one. Somebody who gets there in time knocks the cup out of its hand.',
+    rows: ds => [extraRow('quick', 'keeper', 'quick', ds.clawd, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 }),
+      extraRow('high', 'gardener', 'over it', ds.duck, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.used, after: 5200 })] },
+  { ...EXTRA, id: 'player-unseen', title: 'Player skins: gone from sight', w: 116, h: 52, frames: 36, wrap: 6, start: ['floor', 26], cast: ['clawd', 'dino'],
+    about: 'The violet one, and the other one can\'t see it any more. You still can: a thin line of light shows where it is. The other one looks for it, walks up to where it was and strikes at nothing. Meanwhile it has tiptoed over its head, stands right behind it with its hands to its mouth, and gives it one from there. With that it is back.',
+    rows: ds => [['gardener', ds.clawd], ['knight', ds.dino]].map(([skin, foe]) => extraRow('unseen', skin, 'unseen', foe, 88, { begins: D => D.f.get(D.fighters[0]).doing === 'drinks', shown: (D, me, foe, tell) => tell.seen, after: 700 })) },
+  { ...EXTRA, id: 'player-charm', title: 'Player skins: the charm', w: 124, h: 70, frames: 28, wrap: 7, start: ['floor', 44], cast: ['terminal', 'dino'],
+    about: 'A tiny figure of itself, all of gold, hangs on a cord at its neck. The blow that would beat it breaks that instead: the figure stands behind it, larger than life, in turning rays, and bursts into its squares. It is up again, with a single hit left. The other one leaps back and can\'t believe it. Then it goes on.',
+    rows: ds => [['keeper', ds.terminal], ['gardener', ds.dino]].map(([skin, foe]) => extraRow('charm', skin, 'its last hit', foe, 84, { hits: [0.75, 4], begins: (D, me, foe) => !!D.f.get(foe).attack, shown: (D, me, foe, tell) => tell.used, after: 2100 })) },
+  // Poseidon's white horses (abilities/whitehorses.js), his last resort: on his opponent, and on everyone.
+  { ...DUEL, id: 'whitehorses', title: 'White horses', S: 2, w: 170, h: 90, frames: 24, start: ['floor', 70], cast: ['poseidon', 'terminal', 'clawd', 'duck'], whole: true,
+    about: 'When Poseidon is losing a fight he calls the whole sea: it runs off to the side of the screen, stands up there as high as the screen, and horses of foam gallop out of it. The first comes down on his opponent, and now and then the wave takes everyone on screen. It parts around him, runs off, and leaves a rainbow.',
+    rows: ds => [{ design: ds.poseidon, label: 'Poseidon\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
+      { design: ds.poseidon, label: 'Poseidon\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
+    run: (g, w, others) => whitehorses.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(whitehorses, 'whitehorses', 'White horses', 'poseidon', 60, 216, 114,
+    'The other god leaps ahead of the wave, or over it where there is no room. The hooves come down on the bare ground, and the whole wave falls after them.',
+    [['apollo', 114, 'vs Apollo'], ['zeus', 192, 'vs Zeus,\nat the edge']]),
+  // Zeus's last resort (abilities/skybreak.js): on his opponent, and on everyone.
+  { ...DUEL, id: 'skybreak', title: 'Skybreaker', S: 2, w: 170, h: 90, whole: true, start: ['floor', 70], cast: ['zeus', 'terminal', 'clawd', 'duck'],
+    about: 'When Zeus is losing a fight he breaks the sky: he hurls his thunderbolt up, it sticks there, and cracks run out from it to above his opponent, or now and then above everyone on screen. He turns away and strokes his beard, and behind him the sky breaks open from top to bottom in the shape of a thunderbolt, with Olympus behind it. Then it closes, and his thunderbolt drops back into his hand.',
+    rows: ds => [{ design: ds.zeus, label: 'Zeus\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
+      { design: ds.zeus, label: 'Zeus\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
+    run: (g, w, others) => skybreak.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(skybreak, 'skybreak', 'Skybreaker', 'zeus', 50, 200, 106,
+    'Zeus closes his eyes and strokes his beard a moment too long. The sky comes down where nobody is any more. He opens one eye.',
+    [['poseidon', 120, 'vs Poseidon'], ['clawd', 84, 'vs Clawd,\nclose by']]),
+  // Artemis's last resort (abilities/moonbow.js): on her opponent, and on everyone.
+  { ...DUEL, id: 'moonbow', title: 'Moon bow', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['artemis', 'terminal', 'clawd', 'duck'],
+    about: 'When Artemis is losing a fight she calls the moon with one finger. It comes down out of the sky, a crescent as high as the screen, she leaps up into it, and it turns onto its side and is her bow. She lays on an arrow of moonlight, draws, and the moon bends with it. For one breath nothing moves. Then she lets go, and at once the arrow is through her opponent (now and then through everyone on screen) and stands in the ground behind it, trembling. Out of its trail leaps a whole hunt, stags and hounds of silver light, and runs after it on a path of stars, over her opponent and past it, and away. Small white flowers grow out of the arrow. One fawn is late.',
+    rows: ds => [{ design: ds.artemis, label: 'Artemis\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
+      { design: ds.artemis, label: 'Artemis\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
+    run: (g, w, others) => moonbow.ultra(g, others.map(o => o.me), knockedOut(others)) },
+  missedStrip(moonbow, 'moonbow', 'Moon bow', 'artemis', 70, 220, 124,
+    'In the breath before she lets go the other god dives away, low under the arrow. It stands in the bare ground and trembles, and the hunt rushes on, after nobody.',
+    [['clawd', 140, 'vs Clawd'], ['apollo', 200, 'vs Apollo,\nat the edge']]),
+  // Hades's last resort (abilities/handfrombelow.js): on his opponent, and on everyone.
+  { ...DUEL, id: 'handfrombelow', title: 'Hand from below', S: 2, w: 200, h: 112, frames: 24, whole: true, start: ['floor', 70], cast: ['hades', 'terminal', 'clawd', 'duck'],
+    about: 'When Hades is losing a fight he taps the ground, once. A soul runs off along the floor, the ground opens, and a hand of shadow as high as the screen comes out, finger by finger. It closes around his opponent (when it is for everyone on screen, each of the others gets a finger) and pulls it under. He looks at his nails. Then the ground burps and spits it out, pale, a small soul on its head, and he whistles that one back.',
+    rows: ds => [{ design: ds.hades, label: 'Hades\nvs one', with: [{ design: ds.terminal, start: ['floor', 140] }] },
+      { design: ds.hades, label: 'Hades\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 140] }, { design: ds.clawd, start: ['floor', 18] }, { design: ds.duck, start: ['floor', 112] }] }],
+    run: (g, w, others) => handfrombelow.ultra(g, others.map(o => o.me), knockedOut(others, true)) },
+  missedStrip(handfrombelow, 'handfrombelow', 'Hand from below', 'hades', 64, 224, 124,
+    'The other god leaps away as the fingers spread. The hand closes on air, opens to see what it caught and sinks back into the ground.',
+    [['zeus', 128, 'vs Zeus'], ['clawd', 192, 'vs Clawd,\nat the edge']]),
+  // Bastet's last resort (abilities/greatpaw.js): on her opponent, and on everyone.
+  { ...DUEL, id: 'greatpaw', title: 'Paw of Bastet', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 84], cast: ['bastet', 'terminal', 'clawd', 'duck'],
+    about: 'When Bastet is losing a fight she yawns, stretches, sits down and lifts one small paw. And out of the top of the screen comes a cat\'s paw as high as the screen, which does whatever her small one does. She bats her opponent away and pulls it back like a toy (or now and then everyone on screen, one after the other), draws her paw far back, and slaps: once, flat, from the side, and it flies off the other side of the screen in one line, the colors of her bracelet behind it. A little later it looks round the edge and hops back in, dizzy.',
+    rows: ds => [{ design: ds.bastet, label: 'Bastet\nvs one', with: [{ design: ds.terminal, start: ['floor', 170] }] },
+      { design: ds.bastet, label: 'Bastet\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 180] }, { design: ds.clawd, start: ['floor', 22] }, { design: ds.duck, start: ['floor', 134] }] }],
+    run: (g, w, others) => greatpaw.ultra(g, others.map(o => o.me), () => {}) },
+  missedStrip(greatpaw, 'greatpaw', 'Paw of Bastet', 'bastet', 84, 240, 136,
+    'The other god leaps away. Bastet bats at thin air, turns her paw over and looks at it.',
+    [['zeus', 160, 'vs Zeus'], ['ares', 38, 'vs Ares']]),
+  { ...DUEL, id: 'queenbloom', title: 'Queen of spring', S: 2, w: 240, h: 136, frames: 24, whole: true, start: ['floor', 76], cast: ['persephone', 'terminal', 'clawd', 'duck'],
+    about: 'Persephone breathes winter over the ground and plants a single seed. Nothing. Then spring comes all at once. A flower lifts her opponent into the sun. Its petals fold up, chew twice and spit out the guest with a seed on its head. Now and then everyone gets a flower.',
+    rows: ds => [{ design: ds.persephone, label: 'Persephone\nvs one', with: [{ design: ds.terminal, start: ['floor', 166] }] },
+      { design: ds.persephone, label: 'Persephone\nvs everyone', with: [{ design: ds.terminal, start: ['floor', 166] }, { design: ds.clawd, start: ['floor', 26] }, { design: ds.duck, start: ['floor', 109] }] }],
+    run: (g, w, others) => queenbloom.ultra(g, others.map(o => o.me), () => true) },
+  missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
+    'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
+    [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
+  ...['bit', 'ares'].map(winner => ({
+    ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
+    S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
+    about: winner === 'bit' ? 'Byte runs in from behind Ares. As he turns, Bit lands the last blow.' :
+      'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.',
+    rows: ds => [{ design: ds.ares, label: 'Ares\nvs Bit', with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.byte, start: ['floor', 16] }] }],
+    async run(g, w, [foe, friend]) {
+      friend.me.idle = true;
+      let helping;
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4,
+        runHelper(me, action) { helping = action(friend); } });
+      const D = fights.duelOn();
+      D.favor.roll = winner === 'bit' ? .5 : .5001;
+      while (!D.over) {
+        await tick(g);
+        D.apart(clock.now());
+        if (Number.isFinite(D.endAt)) D.endAt = clock.now();
+      }
+      await Promise.all([fight, helping]);
+      if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
+    },
+  })),
+  ...[false, true].map(wide => {
+    const strip = togetherStrip({
+      id: wide ? 'roselance-wide' : 'roselance', title: wide ? 'The winged spear against Zeus' : 'The winged spear',
+      pair: ['aphrodite', 'ares'], foe: wide ? 'zeus' : 'bit', stand: 'across', frames: 28, wrap: 4,
+      about: 'The opponent lunges at Aphrodite, but Ares leaps over it and takes the shot on his shield. She blows a kiss onto his spear, and when he throws it a pair of white wings opens out. The spear dives and flies back into his hand. The next kiss is for him.',
+    });
+    if (!wide) return strip;
+    return { ...strip, S: 2, w: 240, h: 135, start: ['floor', 180],
+      rows: ds => [{ design: ds.aphrodite, label: 'Aphrodite and Ares', with: [
+        { design: ds.ares, start: ['floor', 16] }, { design: ds.zeus, start: ['floor', 60] },
+      ] }] };
+  }),
+  togetherStrip({ id: 'overflow', title: 'One bit too many', pair: ['bit', 'byte'], foe: 'ares', S: 2, w: 190, h: 120, frames: 30,
+    sky: '#FFFFFF',
+    about: 'Byte lights all eight cells. Bit jumps in at 255. The counter rolls over to zero and takes Ares with it.' }),
+  { ...togetherStrip({ id: 'overflow-close', title: 'One bit too many, up close', pair: ['byte', 'bit'], foe: 'ares',
+    S: 3, w: 164, h: 94, frames: 30, start: ['floor', 88], sky: '#1E1F24',
+    about: 'This time Byte wears the paint box and Bit comes to help. One last pixel jumps back to Bit.' }),
+    rows: ds => [{ design: ds.byte, label: 'Byte and Bit', setup: me => { me.look = lookFor(ds.byte, 'paintbox'); },
+      with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.ares, start: ['floor', 44] }] }] },
+  togetherStrip({ id: 'duel-together', title: 'Two friends end a duel', pair: ['bit', 'byte'], foe: 'ares',
+    about: 'Bit and Byte hop together and land a single blow. Ares is knocked out and the friends cheer.',
+    // (An attack made for the tests, which has no file: it is registered before stripSheet brings the moves.)
+    design: ds => { registerAbilities({ [hopWithFriendName]: hopWithFriend() }); return withAttack(ds.bit, 'byte'); } }),
+  togetherStrip({ id: 'eclipse', title: 'Eclipse', pair: ['apollo', 'artemis'], stand: 'across', foe: 'terminal',
+    S: 2, w: 208, h: 116, frames: 30,
+    about: 'Apollo raises the sun and Artemis draws the moon across it. Their arrows meet inside the ring and bring it down. Their opponent turns a somersault. Apollo catches the moon and Artemis catches the sun.' }),
+  togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
+    S: 3, w: 208, h: 90, frames: 28, wrap: 4,
+    about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',
@@ -2248,8 +2667,8 @@ const STRIPS = [
     rows: ds => [{ design: ds.cupid, label: 'Love arrows', with: [{ design: ds.clawd, start: ['floor', 36] }, { design: ds.duck, start: ['floor', 130] }] },
       { design: ds.cupid, label: 'A hug for\nAphrodite', with: [{ design: ds.aphrodite, start: ['floor', 130] }] },
       { design: ds.cupid, label: 'Curing an\nevil one', with: [{ design: ds.terminal, start: ['floor', 136] }] },
-      { design: ds.cupid, label: 'A duel\nwith Ares', with: [{ design: ds.ares, start: ['floor', 136] }] },
-      { design: ds.terminal, label: 'Evil Termi\ngoes after\nCupid', with: [{ design: ds.cupid, start: ['floor', 136] }] }],
+      { design: onlyArrows(ds.cupid), label: 'A duel\nwith Ares', with: [{ design: ds.ares, start: ['floor', 136] }] },
+      { design: ds.terminal, label: 'Evil Termi\ngoes after\nCupid', with: [{ design: onlyArrows(ds.cupid), start: ['floor', 136] }] }],
     run: (g, w, [a, b]) => {
       if (g.me.design.id === 'terminal') return evilIn(g, a, w);
       if (b) return match(g, a, b);
@@ -2352,6 +2771,13 @@ const STRIPS = [
     about: 'Back it tips, then forward, and a slosh of coffee flies over the rim and comes down on the bug.',
     rows: ds => [{ design: ds.coffee, label: '' }],
     run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('coffeesplash').attack(g, mite); } } },
+  { ...ACT, id: 'mocha-balloon', title: 'Mocha goes by balloon', S: 3, w: 104, h: 104, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['coffee'],
+    about: 'Its steam draws a hot-air balloon, and this one holds. Slowly up, then across. It nods off, the balloon goes limp like a nightcap, and one big puff catches it.',
+    rows: ds => [{ design: ds.coffee, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'steamballoon') },
+  // Ferris (abilities/alwayssideways.js).
+  { ...ACT, id: 'ferris-sideways', title: 'Ferris only goes sideways', S: 3, w: 104, h: 70, frames: 24, wrap: 6, start: ['floor', 14], blocks: [[64, 102, 36]], cast: ['ferris'],
+    about: 'It turns until the way there is sideways, one click too far and back, and scuttles off through thin air. Half way it feels for the ground. There is none.',
+    rows: ds => [{ design: ds.ferris, label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'alwayssideways') },
   // The Kasa-obake's prank on a friend, its umbrella tricks (abilities/licksurprise.js, umbrellaspin.js,
   // umbrelladrift.js, gustride.js) and its nap in an umbrella stand (umbrellastand.js).
   { ...ACT, id: 'kasa-prank', title: 'Kasa-obake: a lick and a boo', S: 3, w: 84, h: 40, frames: 16, wrap: 8, start: ['floor', 16], cast: ['kasa-obake', 'clawd', 'duck'],
@@ -3507,6 +3933,139 @@ const STRIPS = [
   { ...ACT, id: 'mona-sleep', title: 'Mona Lisa asleep', S: 4, w: 48, h: 42, frames: 40, wrap: 8, start: ['floor', 24], cast: ['mona-lisa'],
     about: 'On the wall, and it is night in the picture, too. One eye stays on duty.',
     rows: ds => [{ design: ds['mona-lisa'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // The White Rabbit (abilities/lateparts.js, hurry.js, bylate.js, downwell.js, fallin.js, herald.js, eatme.js, umbrellanap.js).
+  { ...ACT, id: 'rabbit-late', title: 'The White Rabbit checks the time', S: 3, w: 84, h: 44, frames: 64, wrap: 8, start: ['floor', 28], longest: 45000, cast: ['white-rabbit'],
+    about: 'His watch is right. He loses a glove, runs back for it, loses the watch, runs back for it. And then it was yesterday.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: g => ability('bylate').idle(g) },
+  { ...ACT, id: 'rabbit-well', title: 'The White Rabbit goes down the rabbit hole', S: 3, w: 104, h: 76, frames: 40, wrap: 8, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['white-rabbit'],
+    about: 'He has no time to look where he is going. Then he comes down over there, slowly, past the shelves.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'downwell') },
+  { ...ACT, id: 'rabbit-followed', title: 'Somebody follows the White Rabbit', S: 3, w: 84, h: 46, frames: 72, wrap: 8, start: ['floor', 24], longest: 45000, cast: ['white-rabbit', 'clawd', 'fox'],
+    about: 'So slowly that there is time to look into a jar. It is empty. Alone, he comes out where he was before.',
+    rows: ds => [{ design: ds['white-rabbit'], label: 'With a\nfriend', with: [{ design: ds.fox, start: ['floor', 60] }] }, { design: ds['white-rabbit'], label: 'Alone' }],
+    run: (g, w, friends) => (friends.length ? followed([g, ...friends]) : ability('fallin').idle(g)) },
+  { ...ACT, id: 'rabbit-court', title: 'The White Rabbit holds court', S: 3, w: 84, h: 40, frames: 72, wrap: 8, start: ['floor', 24], longest: 45000, cast: ['white-rabbit', 'chrome'],
+    about: 'Who stole the tarts? Alone, he announces somebody who is late.',
+    rows: ds => [{ design: ds['white-rabbit'], label: 'With a\nfriend', with: [{ design: ds.chrome, start: ['floor', 60] }] }, { design: ds['white-rabbit'], label: 'Alone' }],
+    run: (g, w, friends) => tartTrial([g, ...friends]) },
+  { ...ACT, id: 'rabbit-walk', title: 'The White Rabbit in a hurry', S: 4, w: 76, h: 28, frames: 18, wrap: 6, start: ['floor', 12], cast: ['white-rabbit'],
+    about: 'Halfway he sees what time it is.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: (g, w) => travelTo(floorSpot(62, w), g, 'walk') },
+  { ...ACT, id: 'rabbit-pest', title: 'The White Rabbit and a bug', S: 3, w: 84, h: 34, frames: 32, wrap: 8, start: ['floor', 26], cast: ['white-rabbit'],
+    about: 'A small cake. It makes whoever eats it smaller.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('eatme').attack(g, mite); } } },
+  { ...ACT, id: 'rabbit-sleep', title: 'The White Rabbit asleep', S: 4, w: 48, h: 44, frames: 40, wrap: 8, start: ['floor', 24], cast: ['white-rabbit'],
+    about: 'In his umbrella, under his watch. He runs in his sleep, too.',
+    rows: ds => [{ design: ds['white-rabbit'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 12000, bed: false }) },
+  // Humpty Dumpty (abilities/humptyparts.js, greatfall.js, paysextra.js, grinmeets.js, kingshorse.js, offthewall.js, eggcup.js, eggwaddle.js).
+  { ...ACT, id: 'humpty-falls', title: 'Humpty Dumpty never falls', S: 3, w: 84, h: 46, frames: 80, wrap: 8, start: ['floor', 42], longest: 60000, cast: ['humpty-dumpty', 'fox', 'chrome'],
+    about: 'With two friends, and with the King\'s men. His face is the wrong way up at first.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'With two\nfriends', with: [{ design: ds.fox, start: ['floor', 12] }, { design: ds.chrome, start: ['floor', 72] }] }, { design: ds['humpty-dumpty'], label: 'Alone' }],
+    run: (g, w, friends) => humptyFalls([g, ...friends]) },
+  { ...ACT, id: 'humpty-word', title: 'Humpty Dumpty pays a word extra', S: 3, w: 92, h: 40, frames: 80, wrap: 8, start: ['floor', 18], longest: 60000, cast: ['humpty-dumpty', 'clawd'],
+    about: 'It had no idea that it means that. Whoever watches isn\'t a word.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 76] }] }, { design: ds['humpty-dumpty'], label: 'Alone' }],
+    run: (g, w, friends) => aWordPaid([g, ...friends]) },
+  { ...ACT, id: 'humpty-smile', title: 'Humpty Dumpty smiles too much', S: 4, w: 48, h: 40, frames: 48, wrap: 8, start: ['floor', 24], longest: 30000, cast: ['humpty-dumpty'],
+    about: 'The ends of it meet behind, and the top comes off. Somebody lives in there.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: g => ability('grinmeets').idle(g) },
+  { ...ACT, id: 'humpty-horse', title: 'Humpty Dumpty on the King\'s horse', S: 3, w: 104, h: 76, frames: 32, wrap: 8, start: ['floor', 18], blocks: [[66, 102, 26]], cast: ['humpty-dumpty'],
+    about: 'It goes as it does in chess, and never straight there.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'kingshorse') },
+  { ...ACT, id: 'humpty-walk', title: 'Humpty Dumpty gets along', S: 3, w: 84, h: 28, frames: 24, wrap: 8, start: ['floor', 12], cast: ['humpty-dumpty'],
+    about: 'A short way he waddles, a longer one he rolls.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: 'Short', setup: me => { me.goal = 34; } }, { design: ds['humpty-dumpty'], label: 'Longer', setup: me => { me.goal = 70; } }], run: (g, w) => travelTo(floorSpot(g.me.goal, w), g, 'walk') },
+  { ...ACT, id: 'humpty-pest', title: 'Humpty Dumpty and a bug', S: 3, w: 84, h: 44, frames: 32, wrap: 8, start: ['floor', 26], cast: ['humpty-dumpty'],
+    about: 'This once he falls on purpose.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('offthewall').attack(g, mite); } } },
+  { ...ACT, id: 'humpty-sleep', title: 'Humpty Dumpty asleep', S: 4, w: 48, h: 40, frames: 48, wrap: 8, start: ['floor', 24], cast: ['humpty-dumpty'],
+    about: 'In an egg cup, between two soldiers of toast. One of them keeps looking at him.',
+    rows: ds => [{ design: ds['humpty-dumpty'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 14000, bed: false }) },
+  { ...ACT, id: 'koban-windfall', title: 'Koban calls a windfall', S: 3, w: 77, h: 42, frames: 30, wrap: 6, start: ['floor', 25],
+    cast: ['lucky-cat', 'midas'], previewFor: 'lucky-cat',
+    about: 'A coin for a guest. Then another. Then one they both have to make room for.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '', with: [{ design: ds.midas, start: ['floor', 60] }] }],
+    run: (g, w, friends) => kobanWelcome([g, ...friends]) },
+  { ...ACT, id: 'koban-repair', title: 'Koban mends a crack with gold', S: 4, w: 46, h: 29, frames: 24, wrap: 6, start: ['floor', 24],
+    cast: ['lucky-cat'], previewFor: 'lucky-cat',
+    about: 'The gold climbs the crack from the foot up.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '' }], run: g => ability('kobanrepair').idle(g) },
+  { ...ACT, id: 'koban-travel', title: 'Koban hails a coin', S: 3, w: 85, h: 55, frames: 24, wrap: 6, start: ['floor', 30], blocks: [[57, 84, 23]],
+    cast: ['lucky-cat'], previewFor: 'lucky-cat',
+    about: 'One gold coin arrives edge-on and lifts the whole little statue to the next shelf.',
+    rows: ds => [{ design: ds['lucky-cat'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 70, w), g, 'kobanslide') },
+
+  { ...ACT, id: 'nutcracker-march', title: 'The Nutcracker on parade', S: 4, w: 60, h: 26, frames: 16, wrap: 4, start: ['floor', 12], cast: ['nutcracker'],
+    about: 'Right up to the stop, and down come the boots together.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(floorSpot(46, w), g, 'walk') },
+  { ...ACT, id: 'nutcracker-walnut', title: 'The Nutcracker cracks a walnut', S: 4, w: 64, h: 36, frames: 24, wrap: 6, start: ['floor', 18], cast: ['nutcracker', 'bit'],
+    about: 'Up goes the lever, down comes the jaw. Bit gets the kernel.',
+    rows: ds => [{ design: ds.nutcracker, label: 'Bit', with: [{ design: ds.bit, start: ['floor', 46] }] }, { design: ds.nutcracker, label: 'Alone' }],
+    run: (g, w, friends) => shareWalnut([g, ...friends]) },
+  { ...ACT, id: 'nutcracker-king', title: 'The Nutcracker and the Mouse King', S: 4, w: 54, h: 36, frames: 36, wrap: 6, start: ['floor', 27], cast: ['nutcracker'],
+    about: 'The Mouse King steals his moustache. It tickles.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => ability('mouseking').idle(g) },
+  { ...ACT, id: 'nutcracker-shot', title: 'The Nutcracker and a pest', S: 3, w: 80, h: 32, frames: 24, wrap: 6, start: ['floor', 22], cast: ['nutcracker'],
+    about: 'He loads a walnut and fires the kernel.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('walnutshot').attack(g, mite); } } },
+  { ...ACT, id: 'nutcracker-cannon', title: 'The Nutcracker and his toy cannon', S: 3, w: 104, h: 84, frames: 30, wrap: 6, start: ['floor', 16], blocks: [[64, 102, 36]], cast: ['nutcracker'],
+    about: 'A salute, in he climbs, and nothing. He has a look. Boom! His moustache comes after him by itself.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'toycannon') },
+  { ...ACT, id: 'nutcracker-nap', title: 'The Nutcracker asleep on duty', S: 5, w: 40, h: 28, frames: 24, wrap: 6, start: ['floor', 19], cast: ['nutcracker'],
+    about: 'A snore comes out, falls back in and cracks in two.',
+    rows: ds => [{ design: ds.nutcracker, label: '' }], run: g => acts.sleep(g, () => true, { minMs: 6400, bed: false }) },
+  // Robin Hood (abilities/robinparts.js, robinshare.js, robinbush.js, robingold.js, robinrope.js, robinshots.js, robinnap.js).
+  { ...ACT, id: 'robin-share', title: 'Robin Hood takes from the rich and gives to the poor', S: 2, w: 132, h: 46, frames: 84, wrap: 7, start: ['floor', 88], longest: 60000, cast: ['robin-hood', 'leprechaun', 'duck', 'fox'],
+    about: 'A bush comes creeping up to whoever has the most, and an arrow says thanks. But then the other one is rich. With one friend he finds out sooner, and alone he has two hands.',
+    rows: ds => [{ design: ds['robin-hood'], label: 'Rich\nand poor', with: [{ design: ds.leprechaun, start: ['floor', 40] }, { design: ds.duck, start: ['floor', 118] }] },
+      { design: ds['robin-hood'], label: 'With one\nfriend', with: [{ design: ds.fox, start: ['floor', 40] }] }, { design: ds['robin-hood'], label: 'Alone' }],
+    run: (g, w, friends) => robinShares([g, ...friends]) },
+  { ...ACT, id: 'robin-bush', title: 'Robin Hood is a bush', S: 3, w: 84, h: 34, frames: 40, wrap: 8, start: ['floor', 18], longest: 30000, cast: ['robin-hood'],
+    about: 'He carries it with him. It creeps along as long as nobody looks.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => ability('robinbush').idle(g) },
+  { ...ACT, id: 'robin-gold', title: 'Robin Hood practises', S: 3, w: 68, h: 46, frames: 56, wrap: 8, start: ['floor', 16], longest: 30000, cast: ['robin-hood'],
+    about: 'Every arrow goes into the end of the one before, until it is too much for the target. He wins the golden arrow. Again.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => ability('robingold').idle(g) },
+  { ...ACT, id: 'robin-up', title: 'Robin Hood shoots straight up', S: 3, w: 44, h: 60, frames: 30, wrap: 10, start: [0, 17], blocks: [[2, 40, 8]], longest: 30000, cast: ['robin-hood'],
+    about: 'Without room for a target. It takes a while.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => ability('robingold').idle(g) },
+  { ...ACT, id: 'robin-climbs', title: 'Robin Hood climbs his rope', S: 3, w: 76, h: 74, frames: 32, wrap: 8, start: ['floor', 12], blocks: [[34, 74, 46]], cast: ['robin-hood'],
+    about: 'An arrow with a rope on it, and up he goes, hand over hand.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 54, w), g, 'robinrope') },
+  { ...ACT, id: 'robin-balances', title: 'Robin Hood walks along his rope', S: 3, w: 104, h: 56, frames: 36, wrap: 6, start: ['floor', 12], blocks: [[70, 102, 20]], cast: ['robin-hood'],
+    about: 'Where it is not steep, with his bow for balance. Nearly.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'robinrope') },
+  { ...ACT, id: 'robin-slides', title: 'Robin Hood slides down his rope', S: 3, w: 104, h: 70, frames: 30, wrap: 6, start: [0, 16], blocks: [[2, 30, 44]], cast: ['robin-hood'],
+    about: 'Hanging from his bow, until his heels are on the ground.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: (g, w) => travelTo(floorSpot(84, w), g, 'robinrope') },
+  { ...ACT, id: 'robin-sleep', title: 'Robin Hood asleep', S: 4, w: 48, h: 36, frames: 40, wrap: 8, start: ['floor', 24], cast: ['robin-hood'],
+    about: 'Nobody would look for him there. The feather goes up and down.',
+    rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // Red Riding Hood (abilities/wolfparts.js, baddisguise.js, bigeyes.js, wolfride.js, wolfgulp.js, wolfpillow.js).
+  { ...ACT, id: 'red-disguises', title: 'Red Riding Hood and the bad disguises', S: 3, w: 76, h: 40, frames: 56, wrap: 8, start: ['floor', 26], longest: 45000, cast: ['red-hood', 'duck', 'bit'],
+    about: 'Her grandmother, somebody else, a tree. She knows every time. Trees like cake, too.',
+    rows: ds => [{ design: ds['red-hood'], label: 'With a\nfriend\nabout', with: [{ design: ds.duck, start: ['floor', 66] }] }, { design: ds['red-hood'], label: 'Alone' }],
+    run: g => ability('baddisguise').idle(g) },
+  { ...ACT, id: 'red-eyes', title: 'Red Riding Hood says what big eyes', S: 3, w: 96, h: 42, frames: 48, wrap: 6, start: ['floor', 62], longest: 45000, cast: ['red-hood', 'duo', 'clawd'],
+    about: 'She has met somebody in a nightcap before, so she makes sure. Alone, it is him.',
+    rows: ds => [{ design: ds['red-hood'], label: 'With a\nfriend', with: [{ design: ds.duo, start: ['floor', 24] }] }, { design: ds['red-hood'], label: 'A flat\none', with: [{ design: ds.clawd, start: ['floor', 24] }] }, { design: ds['red-hood'], label: 'Alone' }],
+    run: (g, w, friends) => redLooks([g, ...friends]) },
+  { ...ACT, id: 'red-ride', title: 'Red Riding Hood rides the wolf', S: 3, w: 104, h: 76, frames: 30, wrap: 6, start: ['floor', 18], blocks: [[66, 102, 30]], cast: ['red-hood'],
+    about: 'She whistles, and he comes up right under her.',
+    rows: ds => [{ design: ds['red-hood'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'wolfride') },
+  { ...ACT, id: 'red-ride-along', title: 'Red Riding Hood rides along the ground', S: 2, w: 140, h: 44, frames: 28, wrap: 7, start: ['floor', 16], cast: ['red-hood'],
+    about: 'In a few leaps.',
+    rows: ds => [{ design: ds['red-hood'], label: '' }], run: (g, w) => travelTo(floorSpot(122, w), g, 'wolfride') },
+  { ...ACT, id: 'red-pest', title: 'Red Riding Hood, the wolf and a bug', S: 3, w: 104, h: 48, frames: 42, wrap: 6, start: ['floor', 32], cast: ['red-hood'],
+    about: 'He has swallowed it before she has said anything. He drops it.',
+    rows: ds => [{ design: ds['red-hood'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('wolfgulp').attack(g, mite); } } },
+  { ...ACT, id: 'red-sleep', title: 'Red Riding Hood asleep', S: 4, w: 56, h: 36, frames: 32, wrap: 8, start: ['floor', 24], cast: ['red-hood'],
+    about: 'He is her pillow, and his tail is the blanket.',
+    rows: ds => [{ design: ds['red-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,
@@ -3514,15 +4073,63 @@ const STRIPS = [
 const duelists = (ds, a, b, fan = null, at = 74) => ({ design: ds[a], label: `${ds[a].name}\nvs ${ds[b].name}`,
   with: [{ design: ds[b], start: ['floor', at] }, ...(fan ? [{ design: ds[fan], start: ['floor', 7] }] : [])] });
 const pictureOf = world => ({ x1: 6 * world.S, x2: world.w - 6 * world.S });
+
+// Each pair has its own strip. The ability's stand determines the third mark.
+export function togetherStrip({ id, title, pair: [a, b], foe, stand = 'beside', design, ...options }) {
+  return {
+    ...DUEL, id, title, S: 3, w: 168, h: 82, frames: 18, whole: true,
+    start: ['floor', 66], cast: [a, b, foe], ...options,
+    rows: ds => [{ design: design?.(ds) ?? ds[a], label: `${ds[a].name} and ${ds[b].name}`, with: [
+      { design: ds[b], start: ['floor', stand === 'across' ? 141 : 24] }, { design: ds[foe], start: ['floor', 104] },
+    ] }],
+    run: async (g, w, [friend, opponent]) => {
+      if (!await fights.togetherOnce(g, friend, opponent, { area: pictureOf(w), ledges: () => [FLOOR] })) {
+        throw new Error('The pair could not start its attack');
+      }
+    },
+  };
+}
 async function duelIn(g, foe, fan, world) {
   const fight = fights.duel(g, foe, { hits: [3, 3], area: pictureOf(world), ledges: () => [FLOOR] });
   await Promise.all([fight, fan && fights.watch(fan, fights.duelOn())]);
 }
-// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel.
-const knockedOut = tokens => target => {
+// Struck by an attack outside a fight (Ares's wrath in its strip): it goes down like one beaten in a duel. held: the attack has hold
+// of it, or takes hold of it now, and it goes down once it is let go of and stands on something again.
+const knockedOut = (tokens, held = false) => target => {
   const g = tokens.find(t => t.me === target);
-  if (g) fights.goDown(g).catch(() => {});
+  if (!g) return false;
+  const down = async () => {
+    if (held) do await tick(g); while (target.moving || !target.anchor);
+    await fights.goDown(g);
+  };
+  down().catch(() => {});
+  return true;
 };
+// The big attack of one god on another, who gets away (getaway.js). The pictures begin right before that.
+async function missedBy(move, g, foe, world) {
+  const { me } = foe, S = env.S, here = () => ({ x: me.x, y: me.y });
+  const span = () => { const room = Math.max(...spanOf(me).map(Math.abs)) * me.s + 2 * S; return { lo: room, hi: world.w - room, g: FLOOR.geom() }; };
+  const face = (c, o) => { const dir = Math.sign(o.x - c.x) || 1; if (c.design.body.side?.art) setShape(c, 'side', 'side', dir); c.pose.eyes = dir > 0 ? 'right' : 'left'; };
+  const ways = move.clear(g.me, me), home = { x: g.me.x, y: g.me.y }, way = () => findWay(me, g.me, here(), ways, { span, crowded: () => false, home, ledges: [FLOOR] });
+  let gone = null;
+  if (!way()) throw new Error(`${me.design.name} has no way out`);
+  Object.assign(me.pose, { eyes: 'wide', armL: 'up', armR: 'up' });
+  await move.ultra(g, [me], () => { throw new Error('It struck one that has got away'); }, (target, ms) => {
+    const place = here();
+    world.begins();
+    gone = getAway(foe, g.me, place, way(), ms, { face, drop: run => fallDown(run, { dropped: true }) });
+    gone.catch(() => {});
+    return place;
+  });
+  if (!gone) throw new Error('It never asked');
+  await gone;
+}
+// Its strip: `at` is where the one with the attack stands, and rows are [who gets away, where from, what the row is called].
+function missedStrip(move, id, title, who, at, w, h, about, rows) {
+  return { ...DUEL, id: `${id}-missed`, title: `${title}: missed`, S: 2, w, h, frames: 18, whole: true, start: ['floor', at], cast: [who, ...new Set(rows.map(([foe]) => foe))], about,
+    rows: ds => rows.map(([foe, from, label]) => ({ design: ds[who], label: `${ds[who].name}\n${label}`, with: [{ design: ds[foe], start: ['floor', from] }] })),
+    run: (g, world, [foe]) => missedBy(move, g, foe, world) };
+}
 // One row per attack (the first companion with it), the target close by or, for one that
 // attacks from afar, further off.
 function attackRows(ds) {
@@ -3581,6 +4188,37 @@ const danceMadeStrip = {
   }),
   run: (g, world, [friend]) => { const party = music(); return Promise.all([dance(g, party, 8), dance(friend, party, 8)]); },
 };
+
+function momentStrip(as, title, about, run, options = {}) {
+  const { way, view = 'front', sample = 'bit', ...strip } = options;
+  return {
+    ...ACT, id: `${as}-made`, title, about, cast: [sample], w: 70, h: 42, start: ['floor', 17], run, ...strip,
+    rows: designs => {
+      const base = designs[sample], animation = way ? madeOf(base, way, as, { view }) : leaningOf(base, as, { view });
+      const { design, rests } = effective(base, { animations: [animation], plays: { [as]: animation.play.id } }, error => { throw error; });
+      if (rests.length) throw new Error(`${as}: the animation rests (${rests[0].why})`);
+      return [{ design, label: design.name }];
+    },
+  };
+}
+const momentStrips = [
+  momentStrip('hop', 'A hop somebody made', 'The picture follows the small jump between two spots.',
+    g => travelTo({ ledge: FLOOR, dx: 38 * g.me.s, rest: 'stand' }, g, 'hop', true), { frames: 8, ms: 750 }),
+  momentStrip('travel', 'A trip somebody made', 'The pictures repeat as it glides up to a ledge.',
+    (g, world) => travelTo(blockSpot(0, 52, world), g, ownTravel(g.me.design).at(-1)),
+    { way: 'breathe', view: 'side', h: 58, blocks: [[36, 68, 23]], frames: 12, ms: 2900 }),
+  momentStrip('pointer', 'Pointer play somebody made', 'It goes beside the pointer, faces it and plays its pictures.',
+    async (g, world) => {
+      resetPointer();
+      pretendPointer(g, world, [[0, 42, 24], [0.01, 42.01, 24], [60, 42.01, 24]]).catch(() => {});
+      await playWithPointer(g, { shown: true });
+    }, { way: 'hop', frames: 14, wrap: 7, ms: 6600 }),
+  momentStrip('win', 'A victory somebody made', 'It plays whole rounds of its victory animation.',
+    g => playsFor(g.me.design).winIn(playNow(g.me, 'win'), g, 1),
+    { sample: 'clawd', way: 'wave', frames: 10, ms: 2120 }),
+  momentStrip('lose', 'A defeat somebody made', 'Its pictures play once before it pops.',
+    g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
+];
 
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
@@ -3736,9 +4374,46 @@ function sizeSheet(design, refs) {
   return sheet;
 }
 
+async function kobanProof() {
+  const ds = await loadDesigns(['lucky-cat', 'clawd', 'bit', 'midas']), design = ds['lucky-cat'];
+  const strips = STRIPS.filter(s => s.previewFor === design.id);
+  const cols = 5, cellW = Math.max(...strips.map(s => s.w * s.S)), cellH = Math.max(...strips.map(s => s.h * s.S));
+  const sheet = makeSheet({ file: 'lucky-cat/proof.png', group: 'Preview', title: 'Koban',
+    about: 'A porcelain beckoning cat', rows: strips.length + 1, cols, cellW, cellH,
+    rowLabels: ['', 'Windfall', 'Golden repair', 'Coin ride'] });
+  const demos = [
+    { label: 'Front', figures: [design], s: 8 },
+    { label: 'Profile', figures: [design], s: 8, view: 'side' },
+    { label: 'Desktop size', figures: [ds.clawd, design, ds.bit], s: 3 },
+    { label: 'Desktop size', figures: [ds.clawd, design, ds.bit], s: 3, dark: true },
+    { label: 'Profile at desktop size', figures: [ds.clawd, design, ds.bit], s: 3, view: 'side' },
+  ];
+  demos.forEach(({ label, figures, s, view, dark }, col) => {
+    const cell = sheet.open(0, col);
+    env.S = s;
+    inCell(sheet.ctx, cell, ctx => {
+      if (dark) { ctx.fillStyle = '#28333B'; ctx.fillRect(0, 0, cell.w, cell.h); }
+      const y = cell.h - 18;
+      ctx.fillStyle = dark ? '#768584' : GROUND;
+      ctx.fillRect(12, y, cell.w - 24, 2);
+      figures.forEach((figure, i) => drawStill(figure, s, figure === design ? { view } : {}, Math.round(cell.w * (i + 1) / (figures.length + 1)), y));
+      drawText(ctx, label, 10, 9, SMALL, dark ? '#DBE0DB' : MUTED);
+    });
+  });
+  for (const [i, strip] of strips.entries()) {
+    const row = { ...strip.rows(ds)[0], label: '' };
+    const center = { ...sheet, open(r, c) {
+      const cell = sheet.open(r, c), w = strip.w * strip.S;
+      return { ...cell, x: cell.x + Math.floor((cell.w - w) / 2), w };
+    } };
+    await recordRow(center, i + 1, strip, row, cols);
+  }
+  return sheet;
+}
+
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -3751,9 +4426,13 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     await add(() => ({ ...companionSheet(design), file: `${design.id}/poses.png` }));
     await add(() => ({ ...skinsSheet(design), file: `${design.id}/skins.png` }));
     if (design.body.kind === 'block') for (const [make, name] of [[paintedSheet, 'painted'], [ownMovesSheet, 'own-moves']]) await add(() => ({ ...make(design), file: `${design.id}/${name}.png` }));
-    await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
+    if (design.outfits?.length) await add(() => ({ ...outfitsSheet(design), file: `${design.id}/outfits.png` }));
     await add(async () => ({ ...await movesSheet(design), file: `${design.id}/moves.png` }));
     for (const id of ['walk', 'sleep']) await add(async () => stripSheet(zoomed(STRIPS.find(s => s.id === id), zoomFor(design)), one, `${design.id}/${id}.png`));
+    for (const strip of STRIPS.filter(s => s.previewFor === design.id)) {
+      await add(async () => stripSheet(strip, await loadDesigns(strip.cast), `${design.id}/${strip.id}.png`));
+    }
+    if (design.id === 'lucky-cat') await add(kobanProof);
   }
   return sheets;
 }
@@ -3772,7 +4451,7 @@ export async function buildSheets(onProgress = () => {}) {
     await add(() => companionSheet(design));
     await add(() => skinsSheet(design));
     if (design.body.kind === 'block') for (const make of [paintedSheet, ownMovesSheet]) await add(() => make(design));
-    await add(() => outfitsSheet(design));
+    if (design.outfits?.length) await add(() => outfitsSheet(design));
     await add(() => movesSheet(design));
   }
   await add(() => whatColorsSheet());
@@ -3800,10 +4479,11 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowmanSizesSheet(designs));
   await add(() => snowmanPairSheet(designs));
   await add(() => snowmanOwnSheet(designs));
+  await add(() => snowmanCompanySheet(designs));
   for (const id of Object.keys(OWN_WAYS)) await add(() => ownWaySheet(designs, id));
   await add(() => snowballFightsSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

@@ -83,7 +83,9 @@ test('the start screen shows and hands over just these', async () => {
   globalThis.fetch = async url => { assert.equal(String(url), String(new URL('../maker/shapes.json', import.meta.url))); return new Response(text); };
   try {
     const shapes = await loadShapes();
-    assert.deepEqual(shapes.map(({ id, source }) => [id, source]), SHAPES);
+    // (In the plain color of a template, whatever colors they have here.)
+    assert.deepEqual(shapes.map(({ id, source }) => [id, { ...source, colors: null }]), SHAPES.map(([id, source]) => [id, { ...source, colors: null }]));
+    for (const [i, { source: { colors } }] of shapes.entries()) assert.deepEqual([Object.keys(colors), colors.A, colors.B, colors.C], [Object.keys(SHAPES[i][1].colors), shapes[0].source.colors.A, SHAPES[i][1].colors.B, SHAPES[i][1].colors.C]);
     for (const { id, source, design } of shapes) assert.deepEqual(design, build(source, { name: id }).design);
   } finally { globalThis.fetch = fetch; }
 });

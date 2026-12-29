@@ -5,8 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{mpsc, LazyLock, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread::{self, JoinHandle, LocalKey};
 use std::time::{Duration, Instant};
 
 use ::windows::core::{w, BOOL, HSTRING, PCWSTR, PWSTR};
@@ -37,17 +38,18 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetLayeredWindowAttributes,
     GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     MsgWaitForMultipleObjectsEx, PeekMessageW, PostThreadMessageW, CHILDID_SELF, EVENT_OBJECT_CLOAKED,
-    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_REORDER,
+    EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_REORDER,
     EVENT_OBJECT_UNCLOAKED, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART,
     EVENT_OBJECT_VALUECHANGE, EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZESTART, EVENT_SYSTEM_SCROLLINGEND,
-    EVENT_SYSTEM_SCROLLINGSTART, GA_PARENT, GA_ROOT,
+    EVENT_SYSTEM_SCROLLINGSTART, GA_PARENT, GA_ROOT, GA_ROOTOWNER,
     GWL_EXSTYLE, GWL_STYLE, GW_OWNER, LAYERED_WINDOW_ATTRIBUTES_FLAGS, LWA_ALPHA, MONITORINFOF_PRIMARY, MSG,
     MWMO_INPUTAVAILABLE, OBJID_CLIENT, OBJID_CURSOR, OBJID_WINDOW, PM_NOREMOVE, PM_REMOVE, QS_ALLINPUT, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_QUIT,
     SW_SHOWNORMAL, WM_USER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
-use super::windows_apps::Apps;
-use super::{AppWindow, Edge, Monitor, Power, Rect, Snapshot, Taskbar, WatchOptions};
+use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
+use super::windows_apps::{Apps, Heard};
+use super::{programs, AppWindow, AppsControl, AppsPace, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -58,10 +60,6 @@ const FRAME: Duration = Duration::from_micros(16_667);
 /// activation, anything a hook missed.
 const RECONCILE: Duration = Duration::from_secs(2);
 
-const DESKTOP_CLASSES: [&str; 2] = ["Progman", "WorkerW"];
-const TASKBAR: &str = "Shell_TrayWnd";
-const SECONDARY_TASKBAR: &str = "Shell_SecondaryTrayWnd";
-
 // ---------- snapshot ----------
 
 pub fn snapshot() -> Snapshot {
@@ -71,15 +69,17 @@ pub fn snapshot() -> Snapshot {
         let monitors = monitors();
         let mut scan = Scan::new(&monitors);
         let mut windows: Vec<AppWindow> = Vec::new();
-        let mut captioned: Vec<bool> = Vec::new();
+        let (mut captioned, mut on_top): (Vec<bool>, Vec<bool>) = Default::default();
         let mut taskbars: Vec<Taskbar> = Vec::new();
         let mut order: Vec<Slot> = Vec::new();
+        let seen = Seen::now();
         for hwnd in top_level_windows() {
             match scan.classify(hwnd) {
-                Verdict::Window(w, title_bar) => {
+                Verdict::Window(w, how) => {
                     order.push(Slot::Window(windows.len()));
                     windows.push(w);
-                    captioned.push(title_bar);
+                    captioned.push(how.title_bar);
+                    on_top.push(how.on_top);
                 }
                 Verdict::Taskbar(t) => {
                     order.push(Slot::Taskbar(taskbars.len()));
@@ -100,15 +100,20 @@ pub fn snapshot() -> Snapshot {
             }
         }
         let fg = GetForegroundWindow();
-        let foreground = windows.iter().find(|w| w.id == key(fg)).map(|w| w.id);
-        // Where the focus is, the focused window decides; elsewhere what covers the monitor.
+        let foreground = in_front(&windows, &on_top, IN_FRONT.load(Relaxed), key(fg), key(GetAncestor(fg, GA_ROOTOWNER)), whose(&class_name(fg)));
+        if let Some(id) = foreground {
+            IN_FRONT.store(id, Relaxed);
+        }
+        // Presentation mode applies to the whole desktop, even when the shell has the focus.
+        let notification = match SHQueryUserNotificationState().unwrap_or(QUERY_USER_NOTIFICATION_STATE(0)) {
+            QUNS_PRESENTATION_MODE => Notification::Presenting,
+            QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN => Notification::Busy,
+            _ => Notification::Other,
+        };
         let focus = focused_monitor(fg, own_pid, &monitors);
         let fullscreen = monitors
             .iter()
-            .filter(|(_, m)| match &focus {
-                Some((id, full)) if *id == m.id => *full,
-                _ => full_screen_behind_focus(m, &windows, &captioned, &taskbars),
-            })
+            .filter(|(_, m)| full_screen(m, notification, focus.as_ref(), &windows, &captioned, &taskbars))
             .map(|(_, m)| m.id.clone())
             .collect();
         let active = (!fg.0.is_null()).then(|| key(fg));
@@ -119,16 +124,18 @@ pub fn snapshot() -> Snapshot {
             foreground,
             active,
             fullscreen,
+            seen,
             // (The watcher adds the spots. Windows over the others lie above our overlays here, and no widgets lie on the desktop.)
             ..Snapshot::default()
         }
     }
 }
 
-/// One line per visible top-level window: its id, class, program, frame and what the snapshot
-/// made of it ("window", "taskbar" or why it was left out). Never titles. For diagnostics.
-#[allow(dead_code)]
-pub(crate) fn survey() -> Vec<(u64, String, String, Rect, &'static str)> {
+/// One line per top-level window that shows (the shell's are always there, cloaked while they are closed): its id,
+/// class, program, frame and what the snapshot made of it ("window", "taskbar" or why it was left out). Never titles.
+/// Only a test asks (`live_what_windows_opens_over_the_screen`).
+#[cfg_attr(not(test), allow(dead_code))]
+pub(super) fn survey() -> Vec<(u64, String, String, Rect, &'static str)> {
     let _dpi = DpiScope::per_monitor_v2();
     // SAFETY: as in `snapshot`.
     unsafe {
@@ -136,7 +143,7 @@ pub(crate) fn survey() -> Vec<(u64, String, String, Rect, &'static str)> {
         let mut scan = Scan::new(&monitors);
         let mut lines = Vec::new();
         for hwnd in top_level_windows() {
-            if !IsWindowVisible(hwnd).as_bool() {
+            if !IsWindowVisible(hwnd).as_bool() || is_cloaked(hwnd) {
                 continue;
             }
             let verdict = match scan.classify(hwnd) {
@@ -157,15 +164,24 @@ enum Slot {
 }
 
 enum Verdict {
-    /// The window, and whether it has a title bar.
-    Window(AppWindow, bool),
+    Window(AppWindow, How),
     Taskbar(Taskbar),
     Skip(&'static str),
+}
+
+/// How a window is made, for whoever decides by that (`shell.rs`).
+struct How {
+    title_bar: bool,
+    /// Kept in front of the others.
+    on_top: bool,
 }
 
 /// Program names by (window, process) from the last scan: asking a process for its name takes
 /// about 17 us, and a window never changes process.
 static PROGRAMS: LazyLock<Mutex<HashMap<(u64, u32), String>>> = LazyLock::new(Default::default);
+
+/// The window in front in the last snapshot that had one, 0 before that: while the shell has the focus it stays that one.
+static IN_FRONT: AtomicU64 = AtomicU64::new(0);
 
 struct Scan<'a> {
     own_pid: u32,
@@ -192,11 +208,11 @@ impl<'a> Scan<'a> {
             return Verdict::Skip("hidden");
         }
         let class = class_name(hwnd);
-        if class == TASKBAR || class == SECONDARY_TASKBAR {
-            return self.taskbar(hwnd);
-        }
-        if DESKTOP_CLASSES.contains(&class.as_str()) {
-            return Verdict::Skip("desktop");
+        match whose(&class) {
+            Whose::Taskbar => return self.taskbar(hwnd),
+            Whose::Desktop => return Verdict::Skip("desktop"),
+            Whose::PopUp => return Verdict::Skip("shell"),
+            Whose::App => {}
         }
         if IsIconic(hwnd).as_bool() {
             return Verdict::Skip("minimized");
@@ -228,11 +244,12 @@ impl<'a> Scan<'a> {
         }
         // A see-through layer over a whole screen that stays on top: another app's overlay
         // drawing with per-pixel alpha, which GetLayeredWindowAttributes can't tell us about.
-        if layered && has(ex, WS_EX_TOPMOST.0) && self.monitors.iter().any(|(_, m)| bounds.contains(&m.bounds)) {
+        let on_top = has(ex, WS_EX_TOPMOST.0);
+        if layered && on_top && self.monitors.iter().any(|(_, m)| bounds.contains(&m.bounds)) {
             return Verdict::Skip("overlay");
         }
         let owner = self.exe(hwnd, pid);
-        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0 }, captioned)
+        Verdict::Window(AppWindow { id: key(hwnd), pid, owner, class, bounds, z: 0, in_parts: None }, How { title_bar: captioned, on_top })
     }
 
     unsafe fn taskbar(&mut self, hwnd: HWND) -> Verdict {
@@ -249,7 +266,7 @@ impl<'a> Scan<'a> {
         // and is a round trip to Explorer (about 0.2 ms).
         let edge = edge_of(&bounds, &m.bounds);
         let auto_hide = *self.auto_hide.get_or_insert_with(|| auto_hide());
-        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0 })
+        Verdict::Taskbar(Taskbar { id: key(hwnd), monitor: m.id.clone(), bounds, edge, auto_hide, z: 0, slide: None })
     }
 
     fn exe(&mut self, hwnd: HWND, pid: u32) -> String {
@@ -280,17 +297,13 @@ fn not_a_window(ex: u32) -> Option<&'static str> {
     (has(ex, WS_EX_TOOLWINDOW.0) && !has(ex, WS_EX_APPWINDOW.0)).then_some("tool window")
 }
 
-/// The monitor the focus is on, and whether the focused window fills it: a borderless window
-/// covering the whole monitor (a video, a game, a slide show). The shell's notification state
-/// adds exclusive Direct3D and windows with a title bar it calls busy. `None` when the focus is
-/// on the desktop, a taskbar, our own windows or nothing.
-unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor)]) -> Option<(String, bool)> {
+/// The focused window and its monitor. `None` when the focus is
+/// on the desktop, a taskbar, a pop-up of the shell (Alt+Tab covers the monitor too), our own windows or nothing.
+unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor)]) -> Option<Focus<'_>> {
     if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() || is_cloaked(fg) {
         return None;
     }
-    let class = class_name(fg);
-    let shell = DESKTOP_CLASSES.contains(&class.as_str()) || class == TASKBAR || class == SECONDARY_TASKBAR;
-    if shell || pid_of(fg) == own_pid {
+    if whose(&class_name(fg)) != Whose::App || pid_of(fg) == own_pid {
         return None;
     }
     if has(GetWindowLongPtrW(fg, GWL_EXSTYLE) as u32, WS_EX_TRANSPARENT.0) {
@@ -299,48 +312,7 @@ unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor
     let captioned = GetWindowLongPtrW(fg, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
     let handle = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
     let (_, m) = monitors.iter().find(|(h, _)| *h == handle)?;
-    // The shell is asked only when it matters (it takes about 0.1 ms).
-    let shell_says_so = || {
-        let state = SHQueryUserNotificationState().unwrap_or(QUERY_USER_NOTIFICATION_STATE(0));
-        state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE || state == QUNS_RUNNING_D3D_FULL_SCREEN
-    };
-    Some((m.id.clone(), looks_full_screen(&frame_bounds(fg), &m.bounds, captioned, shell_says_so)))
-}
-
-/// A window covering the whole monitor is full screen when it has no title bar (a maximized
-/// window with an auto-hidden taskbar also covers it), or when the shell says so (busy,
-/// presentation mode, exclusive Direct3D).
-fn looks_full_screen(window: &Rect, monitor: &Rect, captioned: bool, shell_says_so: impl FnOnce() -> bool) -> bool {
-    window.contains(monitor) && (!captioned || shell_says_so())
-}
-
-/// Full screen on a monitor without the focus (a video on the second screen while working on
-/// the first). When a window goes full screen the shell puts that monitor's taskbar behind it,
-/// and it stays there after the focus moves on. So: the front-most window covering the whole
-/// monitor is borderless and in front of the monitor's taskbar, and nothing in front of it
-/// takes half the monitor or more (a small window on top, like picture-in-picture, is fine).
-/// `windows` are front to back; `captioned` says which have a title bar.
-fn full_screen_behind_focus(
-    monitor: &Monitor,
-    windows: &[AppWindow],
-    captioned: &[bool],
-    taskbars: &[Taskbar],
-) -> bool {
-    let Some(bar) = taskbars.iter().find(|t| t.monitor == monitor.id) else { return false };
-    let screen = area(&monitor.bounds);
-    for (w, &title_bar) in windows.iter().zip(captioned) {
-        if w.bounds.contains(&monitor.bounds) {
-            return !title_bar && w.z > bar.z;
-        }
-        if w.bounds.intersect(&monitor.bounds).map_or(0, |r| area(&r)) * 2 >= screen {
-            return false;
-        }
-    }
-    false
-}
-
-fn area(r: &Rect) -> i64 {
-    r.width().max(0) as i64 * r.height().max(0) as i64
+    Some(Focus { monitor: &m.id, bounds: frame_bounds(fg), captioned })
 }
 
 /// Which side of its monitor a taskbar is on, from where it is.
@@ -423,7 +395,7 @@ unsafe fn top_level_windows() -> Vec<HWND> {
     list
 }
 
-unsafe fn class_name(hwnd: HWND) -> String {
+pub(super) unsafe fn class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
     let n = GetClassNameW(hwnd, &mut buf).max(0) as usize;
     String::from_utf16_lossy(&buf[..n])
@@ -599,8 +571,8 @@ where
     }
 }
 
-/// The apps thread found new spots (posted to the watch thread).
-const WM_SPOTS: u32 = WM_USER + 1;
+/// The apps thread found new spots, or the switches for where companions go changed (posted to the watch thread): look again.
+const WM_LOOK: u32 = WM_USER + 1;
 
 /// Besides, while spots inside apps are looked for: a value changed (a scroll bar moved), the
 /// selection or the text changed, the content scrolled, scrolling started or ended (a web page
@@ -654,6 +626,25 @@ thread_local! {
     /// ones that scrolled.
     static INSIDE: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
     static SCROLLED: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+    /// Windows that got another title since then.
+    static TITLED: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+}
+
+/// Notes one of the last snapshot's windows for the apps thread. (Any other means nothing to it.)
+fn note(windows: &'static LocalKey<RefCell<HashSet<u64>>>, window: u64) {
+    if KNOWN.with(|k| k.try_borrow().is_ok_and(|known| known.contains(&window))) {
+        windows.with(|w| {
+            if let Ok(mut noted) = w.try_borrow_mut() {
+                noted.insert(window);
+            }
+        });
+    }
+}
+
+/// The window whose titles are worth hearing, and its process: the one in front, while its page is read.
+fn whose_titles(snap: &Snapshot, control: &AppsControl) -> Option<(u64, u32)> {
+    let web = snap.web.iter().find(|x| x.front).filter(|x| control.pace() != AppsPace::Off && control.rules().page_on(&x.app, x.engine))?;
+    snap.windows.iter().find(|w| w.id == web.id).map(|w| (w.id, w.pid))
 }
 
 fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) + Send>, ready: mpsc::Sender<u32>) {
@@ -667,16 +658,20 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         let _ = ready.send(me);
         drop(ready);
 
+        let _follower = options.control.on_rules(move || {
+            let _ = PostThreadMessageW(me, WM_LOOK, WPARAM(0), LPARAM(0));
+        });
         // Spots inside apps come from a thread of their own, which wakes this one when it has
         // new ones; it stops (within a second, a call's timeout) when this thread ends.
         let apps = options.apps.map(|parts| {
             Apps::start(parts, options.control.clone(), move || {
                 // Posting to a thread id is harmless if the thread is gone.
-                let _ = PostThreadMessageW(me, WM_SPOTS, WPARAM(0), LPARAM(0));
+                let _ = PostThreadMessageW(me, WM_LOOK, WPARAM(0), LPARAM(0));
             })
         });
         APPS.with(|a| a.set(apps.is_some()));
         let _hooks = Hooks::install(apps.is_some());
+        let mut titles: Option<((u64, u32), Hooks)> = None;
         let timer = Timer::new();
         let mut last: Option<Snapshot> = None;
         let mut last_look = Instant::now();
@@ -698,12 +693,20 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 next_look = None;
                 last_look = now;
                 next_reconcile = now + RECONCILE;
+                let refresh = options.control.take_refresh();
                 let mut snap = snapshot();
+                programs::follow(&mut snap, &options.control.rules());
                 if let Some(apps) = &apps {
                     apps.see(&snap);
                     snap.spots = apps.place(&snap);
                     snap.web = apps.web(&snap);
                     snap.by_hand = options.control.rules().by_hand;
+                    let wanted = whose_titles(&snap, &options.control);
+                    if titles.as_ref().map(|(of, _)| *of) != wanted {
+                        titles = wanted.map(|(window, pid)| ((window, pid), Hooks::titles(pid)));
+                        // Nobody heard what came before: that counts as another title once.
+                        apps.nudge(Heard { titled: wanted.iter().map(|w| w.0).collect(), ..Heard::default() });
+                    }
                 }
                 KNOWN.with(|k| {
                     if let Ok(mut known) = k.try_borrow_mut() {
@@ -711,7 +714,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                         known.extend(snap.windows.iter().map(|w| w.id).chain(snap.taskbars.iter().map(|t| t.id)));
                     }
                 });
-                if last.as_ref() != Some(&snap) {
+                if refresh || last.as_ref() != Some(&snap) {
                     on_change(&snap);
                     last = Some(snap);
                 }
@@ -730,14 +733,12 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                 if msg.message == WM_QUIT {
                     return;
                 }
-                if msg.message == WM_SPOTS {
+                if msg.message == WM_LOOK {
                     DIRTY.with(|d| d.set(true));
                 }
             }
             if let Some(apps) = &apps {
-                let inside = INSIDE.with(|i| std::mem::take(&mut *i.borrow_mut()));
-                let scrolled = SCROLLED.with(|i| std::mem::take(&mut *i.borrow_mut()));
-                apps.nudge(&inside, &scrolled);
+                apps.nudge(Heard { changed: INSIDE.take(), scrolled: SCROLLED.take(), titled: TITLED.take() });
             }
             busy = EVENTS.with(Cell::get) != seen;
         }
@@ -761,16 +762,9 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, obj
         if APPS.with(Cell::get) && !hwnd.0.is_null() && object != OBJID_CURSOR.0 {
             // SAFETY: a read-only query on a window handle.
             let root = key(unsafe { GetAncestor(hwnd, GA_ROOT) });
-            if KNOWN.with(|k| k.try_borrow().is_ok_and(|known| known.contains(&root))) {
-                let set = match change(event) {
-                    Change::Changed => &INSIDE,
-                    Change::Scrolled => &SCROLLED,
-                };
-                set.with(|i| {
-                    if let Ok(mut inside) = i.try_borrow_mut() {
-                        inside.insert(root);
-                    }
-                });
+            match change(event) {
+                Change::Changed => note(&INSIDE, root),
+                Change::Scrolled => note(&SCROLLED, root),
             }
         }
         return;
@@ -790,6 +784,14 @@ unsafe extern "system" fn on_event(_: HWINEVENTHOOK, event: u32, hwnd: HWND, obj
         };
     if relevant {
         DIRTY.with(|d| d.set(true));
+    }
+}
+
+/// Something got another name: a window's is its title. (Which one nobody asks, and what in it has another name doesn't matter here.)
+unsafe extern "system" fn on_name(_: HWINEVENTHOOK, _: u32, hwnd: HWND, object: i32, child: i32, _: u32, _: u32) {
+    EVENTS.with(|n| n.set(n.get().wrapping_add(1)));
+    if object == OBJID_WINDOW.0 && child == CHILDID_SELF as i32 {
+        note(&TITLED, key(hwnd));
     }
 }
 
@@ -818,6 +820,12 @@ impl Hooks {
                 .filter(|h| !h.is_invalid())
                 .collect(),
         )
+    }
+
+    /// Hears when a window of this process has another title.
+    unsafe fn titles(pid: u32) -> Hooks {
+        let hook = SetWinEventHook(EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_NAMECHANGE, None, Some(on_name), pid, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
+        Hooks(if hook.is_invalid() { Vec::new() } else { vec![hook] })
     }
 }
 
@@ -912,40 +920,24 @@ mod tests {
     }
 
     #[test]
-    fn full_screen_needs_the_whole_monitor_and_no_title_bar() {
-        let never = || -> bool { panic!("the shell is asked only when it matters") };
-        assert!(looks_full_screen(&SCREEN, &SCREEN, false, never));
-        assert!(looks_full_screen(&Rect::new(-1, -1, 1921, 1081), &SCREEN, false, never));
-        // Maximized with a title bar and the taskbar showing: the work area only.
-        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1032), &SCREEN, true, never));
-        // Maximized with an auto-hidden taskbar covers everything but has a title bar; the shell decides.
-        assert!(!looks_full_screen(&SCREEN, &SCREEN, true, || false));
-        assert!(looks_full_screen(&SCREEN, &SCREEN, true, || true));
-        // One pixel short (apps leave room to reveal an auto-hidden taskbar).
-        assert!(!looks_full_screen(&Rect::new(0, 0, 1920, 1079), &SCREEN, false, never));
-    }
-
-    #[test]
-    fn full_screen_behind_the_focus_needs_the_taskbar_behind_it() {
-        let work = Rect::new(0, 0, 1920, 1032);
-        let m = Monitor { id: "M".into(), primary: true, bounds: SCREEN, work, scale: 1.0, dpr: 1.0, cutouts: Vec::new() };
-        let win = |id, z, bounds| AppWindow { id, pid: 1, owner: String::new(), class: String::new(), bounds, z };
-        let bounds = Rect::new(0, 1032, 1920, 1080);
-        let bar = |z| vec![Taskbar { id: 9, monitor: "M".into(), bounds, edge: Edge::Bottom, auto_hide: false, z }];
-        let video = win(1, 5, SCREEN);
-        let small = win(2, 6, Rect::new(100, 100, 400, 300));
-        let maximized = win(3, 7, Rect::new(0, 0, 1920, 1032));
-        // The shell put the taskbar (z 2) behind the video (z 5); a small window on top doesn't matter.
-        assert!(full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(2)));
-        // A maximized window in front of it: that is what people see.
-        assert!(!full_screen_behind_focus(&m, &[maximized, video.clone()], &[true, false], &bar(2)));
-        // The taskbar is back in front.
-        assert!(!full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(7)));
-        // A window with a title bar covering the monitor (maximized, auto-hide taskbar).
-        assert!(!full_screen_behind_focus(&m, &[video.clone()], &[true], &bar(2)));
-        // No taskbar on this monitor: nothing to compare with.
-        assert!(!full_screen_behind_focus(&m, &[video], &[false], &[]));
-        assert!(!full_screen_behind_focus(&m, &[small], &[false], &bar(2)));
+    fn titles_are_heard_of_the_window_in_front_while_its_page_is_read() {
+        use crate::system::{Engine, SpotRules, WebWindow};
+        let window = |id: u64, pid| AppWindow { id, pid, owner: "browser.exe".into(), class: String::new(), bounds: SCREEN, z: 1, in_parts: None };
+        let web = |id, front| WebWindow { id, app: "browser.exe".into(), app_name: "Browser".into(), engine: Engine::Chromium, browser: true, front };
+        let with = |web| Snapshot { windows: vec![window(1, 41), window(2, 42)], web, ..Snapshot::default() };
+        let control = AppsControl::default();
+        assert_eq!(whose_titles(&with(vec![web(1, false), web(2, true)]), &control), Some((2, 42)));
+        // Another app's window is in front, or one that shows nothing of the web.
+        assert_eq!(whose_titles(&with(vec![web(1, false), web(2, false)]), &control), None);
+        assert_eq!(whose_titles(&with(vec![]), &control), None);
+        // Nothing is looked at, or its page is switched off.
+        let snap = with(vec![web(2, true)]);
+        control.set_pace(AppsPace::Off);
+        assert_eq!(whose_titles(&snap, &control), None);
+        control.set_pace(AppsPace::Battery);
+        assert_eq!(whose_titles(&snap, &control), Some((2, 42)));
+        control.set_rules(SpotRules::default().with_pages_off(["browser.exe"]));
+        assert_eq!(whose_titles(&snap, &control), None);
     }
 
     #[test]

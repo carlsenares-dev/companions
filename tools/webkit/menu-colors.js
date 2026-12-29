@@ -1,9 +1,9 @@
 // Runs inside menu.html (tools/check-menu.mjs): choosing which parts of a companion take the picked color, on its page
-// (ui/recolor.js), with the mouse, by touch and with the keyboard. In today's menu, and with --menu new in the new one.
+// (ui/recolor.js), with the mouse, by touch and with the keyboard.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
-const { colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
-const { isNew } = await import('/preview/menu-here.js'), { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
+const { asShown, colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
+const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { marksOn } = await import('/engine/paint-squares.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -28,7 +28,7 @@ const RED = '#C03A2E', BLUE = '#2E5AC0', ARMS = { wide: 'my-armswide0000', thin:
 }
 await frames();
 const companions = runtime.inspect.all, paintOf = id => runtime.getCompanion(id).paint;
-const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one(isNew ? '.told' : '.said').textContent;
+const picker = () => one('.recolor-pick'), says = () => one('.recolor-says').textContent, heard = () => one('.told').textContent;
 
 // ---------- what a person does ----------
 const figure = id => colorGroups(companions[id].design);
@@ -56,7 +56,7 @@ async function open(id, skin) {
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
 const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return c.toDataURL(); };
-const pictures = id => [one(isNew ? '.little canvas' : '.portrait canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
+const pictures = id => [one('.little canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
 const colorsNow = id => { const { look, design } = companions[id]; return Object.fromEntries(figure(id).groups.map(g => [g.letters.join(''), g.letters.map(ch => look.color('@' + ch, 0, 0, 0)).join()])); };
 const differing = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);
 
@@ -64,10 +64,10 @@ await part('the line', async () => {
   await openPage(SKIN);
   check('it is there, closed, and nothing is drawn for it', `${focusOn('recolor').textContent}, ${all('.recolor-pick').length}`, focusOn('recolor').getAttribute('aria-expanded') === 'false' && !picker());
   await open(SKIN, 'original');
-  check('in its own colors it says what to do first', one('.recolor').textContent, !picker() && one('.recolor .hint').textContent.length > 20);
+  check('in its own colors its pictures are there as well', all('.recolor-pic').length, picker() && !focusOn('recolor:reset'));
   runtime.setCompanion(SKIN, { skin: 'red' });
   await frames();
-  check('with a color picked there are its pictures, and nothing is changed', `${all('.recolor-pic').length}, ${focusOn('recolor:back')}`, all('.recolor-pic').length === 2 && !focusOn('recolor:back') && !says());
+  check('with a color picked there are its pictures, and nothing is changed', `${all('.recolor-pic').length}, ${focusOn('recolor:reset')}`, all('.recolor-pic').length === 3 && !focusOn('recolor:reset') && !says());
   await openPage('tux');
   await openPage(SKIN);
   check('on another page and back it is closed again', focusOn('recolor').getAttribute('aria-expanded'), !picker());
@@ -91,7 +91,7 @@ await part('the pictures', async () => {
     for (const key of ['original', 'red']) {
       if (key !== 'original' && !skinsFor(design).includes(key)) continue;
       const look = lookFor(design, key);
-      const drawn = () => sprites(views.map(({ view }) => [design, look, undefined, undefined, view])).map(({ canvas, w, h, x, y }) => ({ w, h, x, y, px: canvas.getContext('2d').getImageData(0, 0, w, h).data }));
+      const drawn = () => sprites(views.map(({ view }) => [asShown(design), look, undefined, undefined, view])).map(({ canvas, w, h, x, y }) => ({ w, h, x, y, px: canvas.getContext('2d').getImageData(0, 0, w, h).data }));
       (await read(drawn, all => all.every(({ px }) => px.some(v => v)))).forEach(({ px, w, h, x, y }, i) => {
         const its = views[i], { view } = its;
         for (let k = 0; k < w * h; k++) {
@@ -131,15 +131,15 @@ await part('with the mouse', async () => {
   await open(SKIN, 'red');
   const hair = groupWith(SKIN, HAIR), before = colorsNow(SKIN), was = pictures(SKIN);
   send('pointermove', on(SKIN, hair));
-  check('the pointer over its hair: a line around it, and what it does', says(), says() === 'Head: stays as it is' && all('.recolor-line svg').length === 2 && picker().classList.contains('on'));
+  check('the pointer over its hair: a line around it, and what it does', says(), says() === 'Head: stays as it is' && all('.recolor-line svg').length === 3 && picker().classList.contains('on'));
   await click(on(SKIN, hair));
   const after = colorsNow(SKIN), now = pictures(SKIN);
   check('a click colors its hair and nothing else', differing(before, after).join(' and '), differing(before, after).join() === hair.letters.join(''));
-  check('it says so, to be read and to be heard', `${says()}; ${heard()}`, says() === 'Head: takes the color' && heard() === says());
+  check('it says so beside the pictures, and nothing covers them', `${says()}; ${heard()}`, says() === 'Head: takes the color' && !heard());
   check('its pictures on the page and in the list show it', now.map((p, i) => p !== was[i]).join(), now.every((p, i) => p !== was[i]));
   check('it is saved', window.saved.get(`companion.${SKIN}`), JSON.parse(window.saved.get(`companion.${SKIN}`)).paint[`head${HAIR}`] === true);
   await click(on(SKIN, hair));
-  check('a second click takes it back, and then nothing is changed', JSON.stringify(paintOf(SKIN)), JSON.stringify(paintOf(SKIN)) === '{}' && !focusOn('recolor:back') && !differing(before, colorsNow(SKIN)).length);
+  check('a second click takes it back, and then nothing is changed', JSON.stringify(paintOf(SKIN)), JSON.stringify(paintOf(SKIN)) === '{}' && !focusOn('recolor:reset') && !differing(before, colorsNow(SKIN)).length);
   const face = groupWith(SKIN, FACE), eye = seenOn(companions[SKIN].design)[0], k = eye.at.indexOf(-1);
   await click(spot(SKIN, [eye.x + k % eye.w, eye.y + Math.floor(k / eye.w)]));
   await click(spot(SKIN, [eye.x, eye.y]));
@@ -171,6 +171,53 @@ await part('by touch', async () => {
   check('its parachute still has the picked color', companions[SKIN].look.whole?.key, companions[SKIN].look.whole?.key === 'gold');
 });
 
+await part('before a color is chosen, and after the design changes', async () => {
+  const { recolorRow } = await import('/ui/recolor.js'), recolor = { open: true }, changes = [];
+  const row = id => recolorRow({ recolor, room: 400, undo: null, say() {}, set: paint => changes.push(paint) }, companions[id]);
+  const press = (line, key) => line.querySelector('.recolor-pick').dispatchEvent(new KeyboardEvent('keydown', { key }));
+  for (const id of [SKIN, 'skin-knight']) runtime.setCompanion(id, { skin: 'red', paint: {} });
+  const first = row(SKIN);
+  press(first, 'ArrowRight');
+  press(first, 'Enter');
+  check('the first arrow without a previous choice goes to the first color', recolor.at, recolor.at === 0 && changes[0]?.[`head${HAIR}`] === true);
+  press(first, 'Home');
+  changes.length = 0;
+  const next = row('skin-knight');
+  press(next, 'Enter');
+  check('the same number in another design neither marks nor changes a color', next.querySelector('.recolor-says').textContent, !next.querySelector('.recolor-pick.on') && !changes.length);
+});
+
+// One square at a time, with nothing but its own colors on: what is chosen is seen, and takes the next color.
+await part('single squares', async () => {
+  await open('ghost', 'original');
+  await press(focusOn('recolor:by:pixels'), () => picker().classList.contains('pixels'));
+  const { squares: [body] } = seenOn(companions.ghost.design)[0], row = body.filter(([c, r]) => r === -14 && Math.abs(c) < 4).sort((a, b) => a[0] - b[0]), last = row.at(-1), marks = () => marksOn(companions.ghost.design.body, paintOf('ghost').squares, 'front') ?? [], count = () => marks().join('').replace(/\./g, '').length;
+  const pale = square => { const [, chosen] = all('.recolor-pic')[0].querySelectorAll('canvas'), { x, y, w } = seenOn(companions.ghost.design)[0], k = chosen.width / w; return !chosen.getContext('2d').getImageData((square[0] - x + 0.5) * k, (square[1] - y + 0.5) * k, 1, 1).data[3]; };
+  await click(spot('ghost', row[0]));
+  check('a click on one: only that one stays, and is pale', `${count()}, ${says()}, ${pale(row[0])}, ${pale(row[1])}`, count() === 1 && marks().join('').includes('-') && pale(row[0]) && !pale(row[1]) && says() === 'Stays as it is');
+  await click(spot('ghost', row[0]));
+  check('a second one takes it back', JSON.stringify(paintOf('ghost')), JSON.stringify(paintOf('ghost')) === '{}' && !pale(row[0]));
+  send('pointerdown', spot('ghost', row[0]));
+  send('pointermove', spot('ghost', last));
+  check('a pull is seen at once', row.map(pale).join(), row.every(pale) && JSON.stringify(paintOf('ghost')) === '{}');
+  send('pointerup', spot('ghost', last));
+  await frames();
+  check('and does with every square on its way what it did with the first', `${count()} of ${row.length}`, count() === row.length && row.length > 3 && row.every(pale));
+  runtime.setCompanion('ghost', { skin: 'red' });
+  await frames();
+  const { look } = companions.ghost, { body: { ink } } = look.design, at = marks().findIndex(line => line.includes('-')), ink1 = ink.drawings.front[at].find(one => one.on === false);
+  check('the next color is on all of it but those', `${look.color('@W', 0, 0, 0)}, ${look.color('@W', 0, 0, 0, ink1)}`, look.color('@W', 0, 0, 0) !== '#F7F5FC' && look.color('@W', 0, 0, 0, ink1) === '#F7F5FC');
+  await press(focusOn('recolor:undo'), () => count() !== row.length);
+  check('one Undo for the whole pull', JSON.stringify(paintOf('ghost')), JSON.stringify(paintOf('ghost')) === '{}');
+  picker().focus();
+  for (const name of ['ArrowRight', 'ArrowRight', ' ']) await key(name);
+  check('the arrow keys and the space bar do the same', `${count()}, ${heard()}`, count() === 1);
+  await press(focusOn('recolor:by:areas'), () => !picker().classList.contains('pixels'));
+  await click(on('ghost', figure('ghost').groups[0]));
+  check('a click on the area takes all of it, also that square', JSON.stringify(paintOf('ghost')), !paintOf('ghost').squares);
+  runtime.setCompanion('ghost', { skin: 'original', paint: {} });
+});
+
 await part('with the keyboard', async () => {
   await open(SKIN, 'red');
   const { groups } = figure(SKIN);
@@ -193,16 +240,16 @@ await part('with the keyboard', async () => {
   check('a key that is held down or meant for something else does nothing', JSON.stringify(paintOf(SKIN)), JSON.stringify(paintOf(SKIN)) === '{}');
 });
 
-await part('As it was', async () => {
+await part('Reset and Undo', async () => {
   await open(SKIN, 'red');
   await click(on(SKIN, groupWith(SKIN, HAIR)));
   await click(on(SKIN, groupWith(SKIN, FACE)));
   const chosen = JSON.stringify(paintOf(SKIN));
-  await press(focusOn('recolor:back'), () => !focusOn('recolor:back'));
-  check('it takes all of it back, and Undo stands in its place', `${JSON.stringify(paintOf(SKIN))}, ${words(focusOn('undo'))}`, JSON.stringify(paintOf(SKIN)) === '{}' && one('.recolor').contains(focusOn('undo')));
+  await press(focusOn('recolor:reset'), () => !focusOn('recolor:reset'));
+  check('Reset takes all of it back, and Undo says its word', `${JSON.stringify(paintOf(SKIN))}, ${words(focusOn('recolor:undo'))}`, JSON.stringify(paintOf(SKIN)) === '{}' && one('.recolor').contains(focusOn('recolor:undo')) && focusOn('recolor:undo').textContent === 'Undo');
   check('the focus is on the pictures then, not lost', document.activeElement.dataset.focus, document.activeElement === picker());
-  await press(focusOn('undo'), () => !focusOn('undo'));
-  check('Undo brings the choice back', JSON.stringify(paintOf(SKIN)) === chosen, JSON.stringify(paintOf(SKIN)) === chosen && focusOn('recolor:back') && document.activeElement === picker());
+  await press(focusOn('recolor:undo'), () => focusOn('recolor:reset'));
+  check('Undo brings the choice back', JSON.stringify(paintOf(SKIN)) === chosen, JSON.stringify(paintOf(SKIN)) === chosen);
   runtime.setCompanion(SKIN, { skin: 'blue' });
   await frames();
   check('another color takes the same parts', companions[SKIN].look.key, JSON.stringify(paintOf(SKIN)) === chosen && !companions[SKIN].look.keep.has(groupWith(SKIN, HAIR).letters[0]));

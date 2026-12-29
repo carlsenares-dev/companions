@@ -3,7 +3,7 @@
 // so closing one, opening it again and two at once are what they are; they share what the browser keeps.
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { markOf, newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js');
-const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/preview/menu-here.js');
+const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/ui/menu.js');
 const { check, keyOf, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
 const draftOf = id => sourceOf(id)?.front.art.join('/') ?? '';
 const drawingOf = (me, id) => me.made.drawing(id)?.source.front.art.join('/') ?? '';
@@ -11,6 +11,7 @@ const hasSquare = (art, [c, r]) => (art.split('/')[r]?.[c] ?? '.') !== '.';
 
 document.querySelector('#settings').scrollIntoView();
 let id = null, me = null;
+const NOTE = '.page .note', SETTINGS = STRINGS['frame.settings'], onItsPage = () => me.focus() === (`onscreen:${id}`);
 
 await part('a menu without the editor', async () => {
   const root = document.createElement('div');
@@ -19,9 +20,10 @@ await part('a menu without the editor', async () => {
   const { runtime, made } = window.__companion, panel = mountSettings({ root, runtime, made });
   panel.openMake({ draw: true });                              // (the page is as far as it goes)
   await pause(60);
-  const text = root.querySelector('.page').textContent, small = root.querySelector('[data-focus="makeentry"] small').textContent;
-  check('without `drawing` nothing of it is there', `${small}; ${text.slice(0, 120)}`, small === STRINGS['made.entrySub'] && text.includes(STRINGS['made.about']) && !text.includes(STRINGS['made.color'])
-    && root.querySelector('[data-focus="made:choose"]').classList.contains('primary') && !root.querySelector('.color, .unready, .companion-maker'));
+  const text = root.querySelector('.page').textContent;
+  root.querySelector('[data-focus="make:companion"]').click(); await pause(60);
+  const ways = [...root.querySelectorAll('.page .tile')].map(node => node.dataset.focus);
+  check('without `drawing` nothing of it is there', `${text.slice(0, 120)}; ${ways}`, text.includes(STRINGS['make.star']) && !text.includes(STRINGS['make.animation']) && ways.join() === 'made:choose,make:file' && !root.querySelector('.companion-maker'));
   panel.destroy();
   root.remove();
 });
@@ -30,13 +32,14 @@ await part('coloring a new one', async () => {
   me = await openWindow();
   await me.click('makeentry');
   const buttons = me.all('.page .btn.primary').map(b => b.textContent);
-  check('“Make your own” begins with coloring one, its main button', buttons, buttons.join() === STRINGS['made.colorStart'] && me.one('.page').textContent.includes(STRINGS['made.drop']));
+  check('“Make your own” begins with a button to choose a file', buttons, buttons.join() === STRINGS['make.choose']);
   await me.click('made:color');
-  const place = me.editor(), box = place.getBoundingClientRect(), body = me.one('.body').getBoundingClientRect();
-  check('the editor is over the list and the page, under the top bar', [box.left, box.top, box.width, box.height, body.top], box.left === 0 && box.width === 1040 && box.top === body.top && box.top > 40 && Math.abs(box.bottom - 782) < 1 && me.seen(me.on('pause')) && !me.seen(me.one('.list')) && !me.seen(me.one('.page')));
-  check('it has a name, and the keyboard is on the first choice', `${place.getAttribute('aria-label')}; ${me.focus()}`, place.getAttribute('aria-label') === STRINGS['made.color'] && me.focus() === 'start:legs');
-  await me.click('start:noLegs'); await me.click('start:empty');
+  const place = me.editor(), box = place.getBoundingClientRect(), body = menu(me).getBoundingClientRect();
+  check('the editor is over the list and the page, across the whole menu', [box.left, box.top, box.width, box.height, body.top], box.left === 0 && box.width === 1040 && box.top === body.top && box.top === 0 && Math.abs(box.bottom - 782) < 1 && !me.seen(me.one('.list')) && !me.seen(me.one('.page')));
+  check('it has a name, and the keyboard is on the first choice', `${place.getAttribute('aria-label')}; ${me.focus()}`, place.getAttribute('aria-label') === STRINGS['made.color'] && me.focus() === 'start:empty');
+  await me.click('start:empty');
   check('then on the grid', me.focus(), me.focus() === 'grid');
+  await me.click('kind:noLegs');
   await me.body();
   const field = me.one('.ed-name');
   field.value = 'Nova'; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -49,13 +52,13 @@ await part('coloring a new one', async () => {
   const seen = new me.w.MutationObserver(() => {});
   seen.observe(me.one('.companion-editor'), { childList: true, subtree: true, attributes: true, characterData: true });
   seen.observe(me.editor(), { childList: true, attributes: true });
-  const top = me.one('.top').firstElementChild;
+  const top = me.one('.top')?.firstElementChild;
   me.panel.refresh(); me.runtime.setOptions({ size: 6 }); await pause(60);
   me.runtime.setOptions({ companions: ['bit', 'spark'] }); await pause(60);
   for (const lang of ['de', 'en']) { me.runtime.setOptions({ language: lang }); await until(() => menu(me).lang === lang, lang); }
   me.runtime.setOptions({ alive: false }); await pause(60); me.runtime.setOptions({ alive: true, size: 5, companions: ['bit'] }); await pause(60);
   const changes = seen.takeRecords().map(({ type, target }) => `${type} ${target.className ?? ''}`);
-  check('drawing the menu again never touches the editor', changes, !changes.length && place === me.editor() && me.focus() === 'grid' && me.one('.top').firstElementChild !== top);
+  check('drawing the menu again never touches the editor', changes, !changes.length && place === me.editor() && me.focus() === 'grid');
   seen.disconnect();
   me.close();
 });
@@ -63,19 +66,14 @@ await part('coloring a new one', async () => {
 await part('the window is opened again', async () => {
   me = await openWindow();
   await me.click('makeentry');
-  const row = me.row(id), count = me.on('filter:all').textContent;
-  check('it is in the list as unfinished, and counts as nobody', `${row.textContent}; ${count}`, row.textContent.includes('Nova') && row.textContent.includes(STRINGS['made.unfinished']) && !row.querySelector('.sw') && count === `All · ${Object.keys(me.runtime.inspect.all).length}`);
-  await until(() => { const c = me.row(id).querySelector('canvas'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); return data.some(v => v); }, 'its picture');
-  check('and under the first card, with its picture', me.one('.unfinished').textContent, me.one('.unfinished').textContent.includes('Nova') && !!me.one('.unfinished canvas'));
-  const find = me.one('.search input'), search = async text => { find.value = text; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(40); };
-  await search('nov');
-  const found = !!me.row(id);
-  await search('novel');
-  check('the search finds it by its name', found, found && !me.row(id));
-  await search('');
-  await me.click('filter:on');
-  check('it isn’t among those on screen', me.all('.pick').length, !me.row(id));
-  await me.click('filter:all');
+  {                                                 // (there it stands in "Yours", a page of its own, with everything else somebody made)
+    const goOn = me.one('.go-on')?.textContent, count = me.on('make:yours').textContent;
+    await me.click('make:yours');
+    const its = me.row(id);
+    check('it is in the list as unfinished, and counts as nobody', `${its.textContent}; ${count}`, its.textContent.includes('Nova') && its.textContent.includes(STRINGS['make.unfinished'].replace('{what}', STRINGS['make.companion'])) && !its.querySelector('.sw') && !me.on(`roster:${id}`) && count.endsWith('1'));
+    await until(() => { const c = me.row(id).querySelector('canvas'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); return data.some(v => v); }, 'its picture');
+    check('and the first page leads on with it', goOn, goOn === STRINGS['made.continue']);
+  }
   await me.click(`continue:${id}`);
   await until(() => me.one('.ed-paper'), 'the grid');
   check('Continue goes on with it', `${me.one('.ed-name').value}; ${me.editor().getAttribute('aria-label')}; ${me.focus()}`, me.one('.ed-name').value === 'Nova' && me.editor().getAttribute('aria-label') === 'Coloring Nova' && me.focus() === 'grid');
@@ -84,7 +82,7 @@ await part('the window is opened again', async () => {
   me.on('use').click(); me.on('use').click();                  // (quickly, twice)
   await me.gone(); await pause(300);
   check('“Use it”, pressed twice, makes one companion', Object.keys(me.runtime.inspect.all).length - had, Object.keys(me.runtime.inspect.all).length === had + 1 && me.made.isMade(id) && !me.drafts.all().length && !draftOf(id));
-  check('it is on screen, and its page is open', `${me.title()}; ${me.focus()}`, me.runtime.getOptions().companions.includes(id) && me.cast.some(c => c.design.id === id) && me.title() === 'Nova' && me.focus() === 'hero:onScreen' && me.row(id).querySelector('.sw.on'));
+  check('it is on screen, and its page is open', `${me.title()}; ${me.focus()}`, me.runtime.getOptions().companions.includes(id) && me.cast.some(c => c.design.id === id) && me.title() === 'Nova' && onItsPage() && me.row(id).querySelector('.sw.on'));
 });
 
 await part('changing it', async () => {
@@ -94,7 +92,7 @@ await part('changing it', async () => {
   await me.stroke([2, 2], [6, 2]);
   await me.click('back');                                      // (long before a draft is sent by itself)
   await until(() => hasSquare(draftOf(id), [2, 2]), 'the draft');
-  const note = () => me.one('.hero .note')?.textContent ?? '';
+  const note = () => me.one(NOTE)?.textContent ?? '';
   check('Back: its page says that there are unfinished changes', `${note()}; ${me.focus()}`, note().includes(STRINGS['made.unfinishedChanges']) && me.focus() === `continue:${id}` && !me.on('made:edit') && me.title() === 'Nova');
   check('its row has a pencil, and it is still a companion', me.row(id).innerHTML.includes(STRINGS['made.unfinishedChanges']), me.row(id).querySelector(`[aria-label="${STRINGS['made.unfinishedChanges']}"]`) && me.row(id).querySelector('.sw') && drawingOf(me, id) === before);
   await me.click(`discard:${id}`);
@@ -129,9 +127,9 @@ await part('every way out', async () => {
     Back: { go: () => me.click('back'), to: () => me.title() === 'Nova' },
     Escape: { go: () => { me.key('Escape', {}, me.one('.ed-paper')); }, to: () => me.title() === 'Nova', takesBack: true },
     'another page': { go: () => me.panel.choose('bit'), to: () => me.title() !== 'Nova' },
-    'App settings': { go: () => me.panel.openApp(), to: () => me.title() === STRINGS.lookAndLanguage },
+    'App settings': { go: () => me.panel.openApp(), to: () => me.title() === SETTINGS },
     'the menu closed': { go: () => { me.panel.hide(); me.panel.show(); }, to: () => me.seen(me.one('.list')) && me.title() === 'Nova' },
-    'a new one, asked for by the host': { go: async () => { me.panel.openMake({ draw: true }); if (me.focus() !== 'start:legs') wrong.push(`the host's way to a new one is at ${me.focus()}`); await me.click('back'); }, to: () => me.title() === STRINGS['made.entry'] && me.focus() === 'made:color' },
+    'a new one, asked for by the host': { go: async () => { me.panel.openMake({ draw: true }); if (me.focus() !== 'start:empty') wrong.push(`the host's way to a new one is at ${me.focus()}`); await me.click('back'); }, to: () => me.title() === STRINGS['make.new'] && me.focus() === 'made:color' },
     'a skin dropped on the preview': { go: async () => { await me.canUse(); await dropOn(me.one('.ed-stage iframe'), await skin('Fern.png')); }, to: () => me.title() === 'Fern' },
   };
   for (const [name, { go, to, takesBack }] of Object.entries(ways)) {
@@ -208,13 +206,14 @@ await part('answers that come late', async () => {
   check('colored since “Use it”: the editor stays and says so, and that isn’t part of the companion', me.notices(), me.editor() && me.notices().join() === STRINGS['made.sinceOn'] && !hasSquare(drawingOf(me, id), [9, 13]) && hasSquare(drawingOf(me, id), [8, 1]));
   await me.click('back');
   await until(() => hasSquare(draftOf(id), [9, 13]), 'the new draft');
-  check('it is a draft of the companion', `${me.one('.hero .note')?.textContent}; ${me.notices()}`, me.on(`continue:${id}`) && !me.notices().length);
+  check('it is a draft of the companion', `${me.one(NOTE)?.textContent}; ${me.notices()}`, me.on(`continue:${id}`) && !me.notices().length);
   await me.click(`continue:${id}`); await until(() => me.one('.ed-paper'), 'the grid'); await me.canUse();
   me.on('use').click(); await until(() => me.on('use').getAttribute('aria-busy'), 'a busy button');
   await me.click('back');
-  me.panel.openApp(); me.one('.search input').focus();
+  const field = () => me.one('[data-focus="appentry"]');
+  me.panel.openApp(); field().focus();
   await until(() => hasSquare(drawingOf(me, id), [9, 13]), 'the companion'); await pause(600);
-  check('left meanwhile: no page opens and the focus stays, but it was used', `${me.title()}; ${me.d.activeElement.type}`, me.title() === STRINGS.lookAndLanguage && me.d.activeElement === me.one('.search input') && !me.editor());
+  check('left meanwhile: no page opens and the focus stays, but it was used', `${me.title()}; ${me.d.activeElement.type}`, me.title() === SETTINGS && me.d.activeElement === field() && !me.editor());
   // The window begins to close and stays open after all, and by then the editor is gone.
   me.panel.choose(id); await pause(60);
   await me.click('made:edit'); await until(() => me.one('.ed-paper'), 'the grid');
@@ -223,13 +222,18 @@ await part('answers that come late', async () => {
   me.panel.lock(true);
   await finished; await until(() => !me.editor(), 'its page');
   me.panel.lock(false); await pause(60);
-  check('used while the menu was locked: afterwards the keyboard is on its page', me.focus(), me.focus() === 'hero:onScreen');
+  check('used while the menu was locked: afterwards the keyboard is on its page', me.focus(), onItsPage());
   ends();
 });
 
+// The other window can know Nova long before it hears about the draft that goes with her.
+const bothThere = other => other.made.isMade(id) && other.drafts.all().some(one =>
+  one.id === id && one.source && hasSquare(one.source.front.art.join('/'), [10, 13]));
 await part('what can’t be kept', async () => {
   me.panel.choose(id); await pause(60);
   await me.click('made:edit'); await until(() => me.one('.ed-paper'), 'the grid');
+  await until(() => window.__companion.made.isMade(id), 'the companion in the other window');
+  if (bothThere(window.__companion)) throw new Error('the companion alone counted as having the new draft');
   const real = me.w.Storage.prototype.setItem;
   me.w.Storage.prototype.setItem = function (key, value) { if (key.includes('draft.')) throw new Error('full'); return real.call(this, key, value); };
   await me.stroke([10, 13]);
@@ -242,10 +246,10 @@ await part('what can’t be kept', async () => {
 
 await part('in two windows', async () => {
   const place = me.editor(), other = window.__companion;
-  await until(() => other.made.isMade(id), 'the companion in the other window');
-  await other.made.remove(id);
-  await until(() => !me.made.isMade(id), 'that it’s gone here');
-  await pause(100);
+  await until(() => bothThere(other), 'the companion and its latest stroke in the other window');
+  const removed = await other.made.remove(id);
+  if (removed.id !== id) throw new Error(`deleting the companion: ${JSON.stringify(removed)}`);
+  await until(() => !me.made.isMade(id) && !me.drafts.isKept(id), 'both the companion and its draft to go here');
   check('deleted in another window: the editor stays open', me.title(), place === me.editor() && me.one('.ed-paper'));
   await me.stroke([11, 13]);
   await until(() => me.notices().length, 'what became of it');
@@ -253,20 +257,26 @@ await part('in two windows', async () => {
   const [left] = me.drafts.all().filter(one => one.new);
   check('coloring goes on as one of its own, said once', me.notices(), me.notices().join() === STRINGS['made.draft.keptAsNew'] && place === me.editor() && left.id !== id && hasSquare(draftOf(left.id), [12, 13]));
   await me.click('back');
-  check('and Back finds it in the list', `${me.focus()}; ${me.row(left.id)?.textContent}`, me.row(left.id)?.textContent.includes(STRINGS['made.unfinished']));
+  await me.click('makeentry'); await me.click('make:yours');     // (there its companion's page is gone, and it stands with the others that aren't finished)
+  check('and Back finds it in the list', `${me.focus()}; ${me.row(left.id)?.textContent}`, me.row(left.id)?.textContent.includes(STRINGS['make.unfinished'].replace('{what}', STRINGS['make.companion'])));
   await me.click(me.one('.notices button'));
   check('its words go with OK', me.notices(), !me.notices().length);
   id = left.id;
+}, () => {
+  const state = win => ({ made: win.made.isMade(id), drafts: win.drafts.all().map(one => one.id), unsent: win.drafts.unsent() });
+  return { id, here: state(me), other: state(window.__companion), editor: !!me.editor(), bar: me.bar(), focus: me.focus(), notices: me.notices() };
 });
 
 await part('keys, and a narrow window', async () => {
+  const OPENS = `continue:${id}`;
   await me.click(`roster:${id}`); await until(() => me.one('.ed-paper'), 'the grid');
   await me.stroke([13, 14]); await me.kept();
-  me.on('pause').focus();
+  // (Without a bar on top there is nothing else that could have the keyboard: then it's nowhere.)
+  me.d.activeElement.blur();
   const undone = me.key('z', { metaKey: true }); await me.kept(); await until(() => !hasSquare(draftOf(id), [13, 14]), 'the undo');
-  check('Undo belongs to the editor, also from the top bar', undone.defaultPrevented, undone.defaultPrevented && me.focus() === 'pause');
+  check('Undo belongs to the editor, also from the top bar', undone.defaultPrevented, undone.defaultPrevented);
   await me.click('back');
-  check('Back goes to what opened it', me.focus(), me.focus() === `roster:${id}` || me.focus() === 'pause');
+  check('Back goes to what opened it', me.focus(), me.focus() === OPENS || me.focus() === 'pause');
   me.close();
   me = await openWindow([420, 760]);
   await me.click(me.one('.back'));                             // (the file preview.js drops has opened “Make your own”)
@@ -274,12 +284,14 @@ await part('keys, and a narrow window', async () => {
   const box = me.editor().getBoundingClientRect();
   check('in a narrow window the editor has it all, without the list', [box.width, box.height], Math.round(box.width) === 420 && box.height > 650 && !me.seen(me.one('.list')));
   await me.click('back');
-  check('and Back is the way to the list', me.focus(), me.seen(me.one('.list')) && me.focus() === `roster:${id}`);
+  check('and Back is the way to the list', me.focus(), me.seen(me.row(id)) && me.focus() === OPENS);
   const all = me.drafts.all().length;
-  await me.click('makeentry'); await me.click('made:color'); me.key('Escape'); await me.gone();
+
+  await me.click('made:color'); me.key('Escape'); await me.gone();
   check('Escape at the first question goes back, and nothing is kept of it', me.focus(), me.drafts.all().length === all && me.focus() === 'made:color');
   // Used, and left on the page of the companion that came out of it: the row that opened it isn't to be seen there.
-  await me.click(me.one('.back')); await me.click(`roster:${id}`); await until(() => me.one('.ed-paper'), 'the grid'); await me.canUse();
+
+  await me.click(`roster:${id}`); await until(() => me.one('.ed-paper'), 'the grid'); await me.canUse();
   const ends = slowly('use', 0, 300);
   me.on('use').click(); await until(() => me.on('use').getAttribute('aria-busy'), 'a busy button');
   await me.stroke([14, 14]);
@@ -295,12 +307,12 @@ await part('a ready shape', async () => {
   me = await openWindow();
   const names = () => me.drafts.all().map(one => one.name), had = names().length;
   const rename = name => { const field = me.one('.ed-name'); field.focus(); field.value = name; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); };
-  const shape = async name => { await me.click('makeentry'); await me.click('made:color'); rename(name); await until(() => me.one('[data-shape]'), 'the shapes'); await me.click(me.one('[data-shape]')); await me.click('back'); await pause(60); };
+  const shape = async name => { await me.click('makeentry'); await me.click('made:color'); rename(name); await me.click('start:templates'); await until(() => me.one('[data-shape]'), 'the templates'); await me.click(me.one('[data-shape]')); await me.click('back'); await me.click('back'); await pause(60); };
   await shape('');
   check('without a name it was only tried: nothing is kept', names(), names().length === had);
   await shape('Kiwi');
   const mine = me.drafts.all().find(one => one.name === 'Kiwi')?.id;
-  check('with a name it is there to go on with', names(), names().length === had + 1 && mine && me.row(mine).textContent.includes('Kiwi') && me.focus() === 'made:color');
+  check('with a name it is there to go on with', names(), names().length === had + 1 && mine && me.focus() === 'made:color');
   await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
   rename(''); await me.click('back'); await pause(60);
   const listed = me.row(mine).textContent;
@@ -310,8 +322,7 @@ await part('a ready shape', async () => {
   me.close();
 });
 
-// The list draws only what changed (roster.js), so whatever a row of an unfinished one shows has to reach it. The other
-// window changes them here, while this one shows the list.
+// The pictures under "Yours" follow changes to unfinished drawings in another window.
 const square = (source, squares, color) => paint(source, 'front', squares, color), block = (from, to) => Array.from({ length: (to - from + 1) ** 2 }, (_, i) => [from + i % (to - from + 1), from + Math.floor(i / (to - from + 1))]);
 await part('the list while unfinished ones change', async () => {
   me = await openWindow();
@@ -323,34 +334,25 @@ await part('the list while unfinished ones change', async () => {
   }, BLUE = [61, 180, 245], RED = [229, 72, 77];
   // (A picture is drawn when it comes into view.)
   const pictured = (color, what) => until(() => { row()?.scrollIntoView({ block: 'nearest' }); return row() && inIt(color); }, what);
+  let other = 'tux';                                           // (not one on screen: some change their colors for fun)
+  other = newMadeId(); await there.keep(other, square(emptySource('noLegs', 16, 16), block(4, 9), '#40a060'), 'Moss'); await until(() => me.drafts.all().length, 'the first one here'); await me.click('makeentry'); await me.click('make:yours');
   await there.keep(luma, blue, 'Luma');
   await pictured(BLUE, 'its row, with its picture');
-  const first = row(), tux = me.row('tux');                    // (not one on screen: some change their colors for fun)
-  check('one that is begun in another window comes into the list', first.textContent, first.textContent === `Luma${STRINGS['made.unfinished']}` && first.closest('.group').querySelector('h3').textContent.startsWith('Yours'));
-  me.panel.refresh(); await pause(60); await me.click('roster:bit');
-  check('nothing changed: its row stays the element it is, and its picture too', me.focus(), row() === first && me.row('tux') === tux && inIt(BLUE));
+  const first = row(), tux = me.row(other);
+  check('one that is begun in another window comes into the list', first.textContent, first.querySelector('.name').textContent === `Luma${STRINGS['make.unfinished'].replace('{what}', STRINGS['make.companion'])}`);
+  me.panel.refresh(); await pause(60);
+  check('nothing changed: its row stays the element it is, and its picture too', me.focus(), row() === first && me.row(other) === tux && inIt(BLUE));
   await there.keep(luma, red, 'Luma');
   await pictured(RED, 'the new picture');
-  check('colored on: the list shows how it looks now, and makes nobody else anew', { before: inIt(BLUE), its: row() !== first, others: me.row('tux') === tux }, !inIt(BLUE) && row() !== first && me.row('tux') === tux);
+  check('colored on: the list shows how it looks now, and makes nobody else anew', { before: inIt(BLUE), its: row() !== first, others: me.row(other) === tux }, !inIt(BLUE) && me.row(other) === tux);
   await there.keep(luma, red, 'Lumen');
   await until(() => row()?.textContent.startsWith('Lumen'), 'the new name');
   await pictured(RED, 'its picture');
-  check('renamed: the new name, on its button too', row().querySelector('button').title, row().querySelector('button').title === 'Lumen');
+  const called = () => (row().querySelector('button').getAttribute('aria-label').split(',')[0]);
+  check('renamed: the new name, on its button too', called(), called() === 'Lumen');
 
   // A search, with both kinds in the list.
-  const find = me.one('.search input'), search = async text => { find.value = text; find.dispatchEvent(new me.w.Event('input', { bubbles: true })); await pause(60); };
-  const shown = () => me.all('.pick').map(b => b.dataset.focus.slice(7)), stops = () => me.all('.pick').filter(b => b.tabIndex === 0).length, everyone = shown().join();
-  await search('lume');
-  check('a search that finds only it: it is there, and nothing says that there is nobody', shown(), shown().join() === luma && !me.one('.list .empty') && stops() === 1);
-  await search('penguin');
-  check('one that finds others leaves it out', shown(), shown().length > 0 && !shown().includes(luma));
-  await search('');
-  await pictured(RED, 'its picture');
-  check('and after it all are there again, in their order, with one stop for the Tab key', shown().length, shown().join() === everyone && stops() === 1);
-  await me.click('list:grid');
-  await until(() => me.one('.tile.unready canvas'), 'the pictures');
-  check('as pictures too', me.one('.tile.unready').textContent, me.all('.tile.unready').some(tile => tile.textContent === `Lumen${STRINGS['made.unfinished']}`));
-  await me.click('list:list'); await pictured(RED, 'the rows');
+  const shown = () => me.all('.page .tile .name > span').map(b => (b.textContent)), everyone = shown().join();
 
   // Discarded there, and here.
   await there.discard(luma);
@@ -358,7 +360,8 @@ await part('the list while unfinished ones change', async () => {
   await there.undoDiscard(luma);
   await pictured(RED, 'it to come back');
   check('discarded in another window it goes, and comes back with its picture', row().textContent, row().textContent.startsWith('Lumen') && shown().join() === everyone);
-  await me.click('makeentry'); await me.click(`discard:${luma}`);
+  await me.click(`more:companion ${luma}`);
+  await me.click(me.all('.pop button').find(node => node.textContent === STRINGS['made.discard']));
   await until(() => !row(), 'it to go');
   await me.click(`undo:draft:${luma}`);
   await pictured(RED, 'it to come back');
@@ -368,13 +371,16 @@ await part('the list while unfinished ones change', async () => {
   const newer = newMadeId();
   localStorage.setItem(keyOf(luma).replace(luma, newer), `1 ${JSON.stringify({ format: 'companion-draft', version: 99 })}`);
   me.close(); me = await openWindow();
+  await me.click('makeentry'); await me.click('make:yours');
   await until(() => me.row(newer) && row(), 'both rows');
   const locked = me.row(newer);
   me.panel.refresh(); await pause(60);
   locked.querySelector('button').click(); await pause(60);
-  check('one from a newer version says so, stays the element it is, and doesn’t open', locked.textContent, locked.textContent.includes(STRINGS['made.newerDraft']) && me.row(newer) === locked && !me.editor());
+  const says = locked.querySelector('button').title;
+  check('one from a newer version says so, stays the element it is, and doesn’t open', says, says.includes(STRINGS['made.draft.no.locked']) && me.row(newer) === locked && !me.editor());
   localStorage.removeItem(keyOf(newer));
   for (let i = 0; i < 2; i++) await there.discard(luma);      // (the first time it says that the other window has changed it)
+  await there.discard(other);
   me.close();
 });
 
@@ -382,7 +388,7 @@ await part('the list while unfinished ones change', async () => {
 await part('eyes, arms and legs', async () => {
   me = await openWindow();
   const had = new Set(me.drafts.all().map(one => one.id));
-  await me.click('makeentry'); await me.click('made:color'); await me.click('start:legs'); await me.click('start:empty');
+  await me.click('makeentry'); await me.click('made:color'); await me.click('start:empty');
   for (let r = 4; r < 12; r++) await me.stroke([4, r], [7, r]);
   await me.click(me.one('[data-color="#1b2a40"]')); await me.stroke([6, 6], [6, 7]);
   await me.kept();
@@ -394,7 +400,7 @@ await part('eyes, arms and legs', async () => {
   const was = front().arms.row, box = me.one('.ed-mark.added').getBoundingClientRect(), sq = parseFloat(me.one('.ed-paper').style.getPropertyValue('--sq'));
   const drag = (type, dy) => me.one('.ed-paper').dispatchEvent(new me.w.PointerEvent(type, { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 + dy, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: 1, isPrimary: true, bubbles: true, cancelable: true }));
   drag('pointerdown', 0); drag('pointermove', sq);
-  await me.click('back');
+  await me.click('back'); await me.click('back');              // (over the first question)
   await until(() => front().arms.row === was + 1, 'the arms where they were dragged');
   check('left while the arms were dragged: they are kept where they were by then, with its eyes and legs', { eyes: front().eyes, arms: front().arms.how, legs: front().legs.how },
     String(front().eyes.boxes) === '6,6,6,7,9,6,9,7' && front().legs.how === 'added' && !me.editor());
@@ -431,7 +437,7 @@ await part('Bit and Clawd', async () => {
     else { field.value = code; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); }
     await me.click('chooser:done');
   };
-  const start = async kind => { await me.click('makeentry'); await me.click('made:color'); await me.click(`start:${kind}`); await me.click('start:empty'); };
+  const start = async kind => { await me.click('makeentry'); await me.click('made:color'); await me.click('start:empty'); await me.click(`kind:${kind}`); };
   const name = async text => { const field = me.one('.ed-name'); field.value = text; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await pause(40); };
   const use = async () => { await me.canUse(); await me.click('use'); await me.gone(); await pause(200); };
   const idOf = called => Object.values(me.runtime.inspect.all).find(({ design }) => design.name === called && me.made.isMade(design.id))?.design.id;
@@ -462,7 +468,7 @@ await part('Bit and Clawd', async () => {
   await me.stroke([7, 5], [2, 5], [2, 6], [7, 6], [7, 7], [0, 7], [2, 7], [2, 8], [7, 8]);
   await me.stroke([3, 9]); await me.stroke([5, 9]);
   await color('#211A16'); await me.stroke([4, 6]);
-  await me.click('blink:click'); await me.stroke([4, 6]);
+  await me.click('known:eyes'); await me.stroke([4, 6]);
   await name('Clay'); await use();
 
   const ids = [idOf('Pixel'), idOf('Clay')], [pixel, clay] = ids.map(one => me.runtime.inspect.all[one]?.design.body), files = ids.map(fileOf);
@@ -491,7 +497,7 @@ await part('Bit and Clawd', async () => {
 await part('its animations, in the smallest window', async () => {
   me = await openWindow([760, 520]);
   const had = new Set(me.drafts.all().map(one => one.id));
-  await me.click('makeentry'); await me.click('made:color'); await me.click('start:legs'); await me.click('start:empty');
+  await me.click('makeentry'); await me.click('made:color'); await me.click('start:empty');
   for (let r = 4; r < 12; r++) await me.stroke([4, r], [7, r]);
   await me.kept();
   const mine = me.drafts.all().find(one => !had.has(one.id)).id, now = as => me.on(`moment:${as}`)?.querySelector('small').textContent;
@@ -507,12 +513,14 @@ await part('its animations, in the smallest window', async () => {
   await me.click('moment:pointer'); await until(() => me.on('move:pointer:nekochase'), 'its tiles');
   await me.click('move:pointer:nekochase'); await until(() => sourceOf(mine)?.picks.pointer === 'nekochase', 'the pick is in the draft');
   const off = me.one('.ed-known[data-part="pointer"] > .ed-words'), words = off.textContent, line = off.getBoundingClientRect();
-  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === '“Pointer play” is off. You can switch it on under “Pastimes” on its page.' && line.height > 0);
+  const group = STRINGS['moves.free'];
+  check('the row for the pointer says that its switch is off, and where that is', `${words}; ${Math.round(line.height)} px`, words === `“Pointer play” is off. You can switch it on under “${group}” on its page.` && line.height > 0);
   me.key('Escape', {}, me.on('move:pointer:nekochase')); await pause(40);
-  me.key('Escape'); await me.gone();
+  me.key('Escape'); await pause(60); me.key('Escape'); await me.gone();      // (over the first question: it was begun in here)
   await me.click(`continue:${mine}`); await until(() => me.one('.ed-paper'), 'the grid');
   await me.click('tab:moves'); await until(() => now('sleep'), 'what it does in each moment');
-  check('left and gone on with, it still has it', `${now('sleep')}; ${now('pointer')}`, now('sleep') === said && now('pointer') === 'Chases pointer');
+  check('left and gone on with, it still has both, and the row for the pointer names nothing while its switch is off', `${now('sleep')}; ${now('pointer')}; ${sourceOf(mine)?.picks.pointer}`,
+    now('sleep') === said && now('pointer') === STRINGS['editor.noMoves'] && sourceOf(mine)?.picks.pointer === 'nekochase');
   await me.click('back'); await me.drafts.discard(mine);
   me.close();
 });
@@ -522,7 +530,7 @@ await part('its animations, in the smallest window', async () => {
 await part('an animation of its own', async () => {
   me = await openWindow([760, 520]);
   const had = new Set(me.drafts.all().map(one => one.id));
-  await me.click('makeentry'); await me.click('made:color'); await me.click('start:legs'); await me.click('start:empty');
+  await me.click('makeentry'); await me.click('made:color'); await me.click('start:empty');
   for (let r = 4; r < 12; r++) await me.stroke([4, r], [7, r]);
   await me.kept();
   const mine = me.drafts.all().find(one => !had.has(one.id)).id, plays = () => sourceOf(mine)?.plays ?? [], isOpen = () => !!me.one('.companion-editor.ed-play') && !me.one('.ed-play-start');
@@ -534,7 +542,8 @@ await part('an animation of its own', async () => {
 
   // Keys from the top bar.
   await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
-  me.on('pause').focus(); const first = me.key('Escape'); await pause(60);
+  const above = () => (me.d.activeElement.blur());     // (without a bar on top the keyboard is nowhere then)
+  above(); const first = me.key('Escape'); await pause(60);
   check('Escape from the top bar goes back to the companion, not out', me.focus(), first.defaultPrevented && !me.one('.ed-play') && !!me.editor() && !me.one('.ed-moves').hidden);
   await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
   me.key('Escape'); await pause(60);
@@ -542,14 +551,15 @@ await part('an animation of its own', async () => {
   await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
   await me.click('when:sleep'); await me.click('begin:still'); await until(() => plays().length === 1, 'its first draft');
   await color('#e5484d'); await me.stroke([6, 6]); await until(() => inIt('#e5484d'), 'the stroke');
-  me.on('pause').focus(); const undone = me.key('z', { metaKey: true }); await until(() => !inIt('#e5484d'), 'the undo');
-  check('Undo from the top bar goes to the animation', me.focus(), undone.defaultPrevented && isOpen() && me.focus() === 'pause' && plays().length === 1);
+  above(); const undone = me.key('z', { metaKey: true }); await until(() => !inIt('#e5484d'), 'the undo');
+  check('Undo from the top bar goes to the animation', me.focus(), undone.defaultPrevented && isOpen() && plays().length === 1);
   me.send('pointerdown', [6, 6]); hide(); await until(() => inIt('#e5484d'), 'the stroke');
   check('a page that is hidden keeps the stroke that is held, and stays there', isOpen(), isOpen());
   const [{ id: its }] = plays();
   me.one('.ed-paper').focus(); me.key('Escape'); await pause(60);
-  check('Escape goes back to the companion, on that animation', me.focus(), !me.one('.ed-play') && !!me.editor() && me.focus() === `own:${its}`);
-  me.key('Escape'); await pause(40); const closed = me.focus(); me.key('Escape'); await me.gone();
+  const asks = !!me.one('.ed-play-start'); me.key('Escape'); await pause(60);
+  check('Escape goes back over its beginnings to the companion, on that animation', `${asks}; ${me.focus()}`, asks && !me.one('.ed-play') && !!me.editor() && me.focus() === `own:${its}`);
+  me.key('Escape'); await pause(40); const closed = me.focus(); me.key('Escape'); await pause(60); me.key('Escape'); await me.gone();
   check('the next one closes the row, and only then the editor', closed, closed === 'moment:sleep' && plays().length === 1);
 
   // Every way out while its screen is open.

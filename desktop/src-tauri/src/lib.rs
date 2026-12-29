@@ -9,12 +9,14 @@ mod cast;
 mod drafts;
 mod geometry;
 mod identity;
+mod instance;
 mod installed;
 mod kept;
 #[cfg(test)]
 mod deleted_tests;
 #[cfg(test)]
 mod kept_outside_tests;
+mod look;
 #[cfg(target_os = "macos")]
 mod macos;
 mod made;
@@ -122,22 +124,29 @@ pub(crate) fn complain(mut to: impl std::io::Write, entry: impl std::fmt::Displa
     let _ = writeln!(to, "companions: {entry}");
 }
 
-/// Where `settings.json` and the folder `made` live: the app's config folder
-/// (`%APPDATA%\io.github.ares-empire.companions` on Windows, `...companions.dev` for a copy that
-/// isn't installed: `identity.rs`), or `COMPANIONS_DEBUG_CONFIG` for tests.
-fn config_dir(app: &AppHandle) -> PathBuf {
-    if let Some(dir) = std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()) {
-        return PathBuf::from(dir);
-    }
-    app.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
+/// A test can keep its settings, made companions and drafts in a folder of its own.
+fn debug_config() -> Option<PathBuf> {
+    std::env::var_os("COMPANIONS_DEBUG_CONFIG").filter(|d| !d.is_empty()).map(PathBuf::from)
 }
 
 /// What keeps the desktop watched; taken and dropped when the app quits (the watchers stop).
 struct Watching(Mutex<Option<overlay::Running>>);
 
+// release-build.mjs reads this same version from each executable without starting it.
+// Keep the entire delimited string through link-time optimization.
+#[cfg(any(not(debug_assertions), test))]
+fn release_version() -> &'static str {
+    let record = std::hint::black_box(concat!("Companions/version/", env!("CARGO_PKG_VERSION"), "\0"));
+    record.strip_prefix("Companions/version/").unwrap().strip_suffix('\0').unwrap()
+}
+
 pub fn run() {
     mistakes::end_the_app();
     let mut context = tauri::generate_context!();
+    #[cfg(not(debug_assertions))]
+    {
+        context.package_info_mut().version = release_version().parse().unwrap();
+    }
     // Which copy this is, decided once and first: a copy that isn't installed gets an identifier
     // of its own here, before anything reads it (the single-instance lock, folders, webviews).
     let identity = identity::decide(context.config_mut());
@@ -151,14 +160,17 @@ pub fn run() {
     // at once. (Windows: `overlay/windows.rs`.)
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(|webview| {
-        if webview.state::<Overlays>().page_ended(webview.label()) {
-            let _ = webview.reload();
-        }
+        webview.state::<Overlays>().page_ended(&webview.state::<panel::Panel>(), webview.label(), true);
     });
+    // The plugin goes by app identifier. Live checks have independent folders even with
+    // the same identifier, so there only the folder decides.
+    let config = debug_config();
+    let builder = if config.is_none() {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| panel::open(app)))
+    } else {
+        builder
+    };
     let app = builder
-        // First, so a second launch exits before anything else starts: it opens the settings
-        // window of the running app instead.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| panel::open(app)))
         // Updates are native only: no page has the updater's permissions.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(identity)
@@ -169,6 +181,11 @@ pub fn run() {
         .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
             overlay::attach,
+            #[cfg(target_os = "macos")]
+            overlay::first_frame,
+            overlay::made_ready,
+            overlay::first_start,
+            overlay::page_alive,
             overlay::set_hit_regions,
             overlay::set_capture,
             overlay::wandered,
@@ -186,7 +203,9 @@ pub fn run() {
             drafts::draft_deleted,
             save_as::save_as_file,
             panel::settings_attach,
+            panel::settings_flush,
             panel::settings_sent,
+            panel::settings_look,
             panel::set_on_screen,
             panel::set_hidden,
             panel::set_start_with_windows,
@@ -202,24 +221,15 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             macos::accessibility::ask_accessibility,
             #[cfg(target_os = "macos")]
-            macos::accessibility::offer_accessibility,
-            #[cfg(target_os = "macos")]
             macos::desktop_pictures::desktop_pictures_state,
             #[cfg(target_os = "macos")]
             macos::desktop_pictures::ask_desktop_pictures,
         ])
         .setup(move |app| {
-            // macOS: no Dock icon and no menu bar of its own, like any menu bar app (the bundle's
-            // Info.plist says so from the start: LSUIElement).
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let handle = app.handle();
-            let dir = config_dir(handle);
-            // Before everything that can fail: a version that didn't start properly lately looks for an
-            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
-            if updater::repair(handle, &updates, &dir) {
-                return Ok(());
-            }
+            let dir = config.unwrap_or_else(|| {
+                handle.path().app_config_dir().unwrap_or_else(|_| std::env::temp_dir().join("companions"))
+            });
             let overlays = handle.state::<Overlays>();
             let log = overlays.logger();
             let report: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |entry: Value| {
@@ -228,7 +238,14 @@ pub fn run() {
                 }
                 log(entry);
             });
-            let opened = Settings::open(&dir, settings::Timing::default(), Arc::clone(&report));
+            let Some(only) = instance::Instance::start(&dir, &report) else { std::process::exit(0) };
+            app.manage(only);
+            // Before everything that can fail: a version that didn't start properly lately looks for an
+            // update first (`starts.rs`). With a new one in place the app only ends, and starts again.
+            if updater::repair(handle, &updates, &dir) {
+                return Ok(());
+            }
+            let opened = Settings::open_with_panel(&dir, settings::Timing::default(), Arc::clone(&report), handle.state::<panel::Panel>().inner().clone());
             // What a person made is known before who is on screen is restored.
             let made = Made::open(&dir, Arc::clone(&report));
             let drafts = Drafts::open(&dir, report);
@@ -236,14 +253,14 @@ pub fn run() {
             let companions = Companions::of(handle);
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({
-                "kind": "settings", "dir": dir, "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen,
+                "kind": "settings", "fresh": opened.fresh, "values": opened.settings.values().len(), "on_screen": on_screen.len(),
                 "identity": handle.state::<Identity>().describe(),
             }));
             if opened.fresh {
                 overlays.offer_hint(overlay::Hint { click: panel::CLICK_HINT, tray: tray::HINT });
             }
             // Where companions go, before anything is looked at.
-            overlays.set_places(places::rules(|k| opened.settings.get(k)));
+            overlays.set_places(|| places::rules(|k| opened.settings.get(k)));
             #[cfg(target_os = "macos")]
             macos::desktop_pictures::start(&opened.settings);
             app.manage(opened.settings);
@@ -267,15 +284,21 @@ pub fn run() {
             let running = overlay::open(handle, on_screen)?;
             app.manage(Watching(Mutex::new(Some(running))));
             tray::create(handle)?;
+            panel::started(handle);
+            #[cfg(target_os = "macos")]
+            macos::dock_quit::start(handle);
             updater::start(handle, updates);
             test_commands::start(handle);
             // macOS: the copy it was moved from goes only now that this one runs.
             #[cfg(target_os = "macos")]
             macos::moving::arrived(handle, &dir);
+            overlay::watch_input_windows()?;
             Ok(())
         })
         .build(context)
         .expect("Companions could not start");
+    #[cfg(target_os = "macos")]
+    let app = macos::front::start(app);
     app.run(|app, event| match event {
         // Only Quit ends the app: not the settings window closing, nor the overlays being
         // rebuilt for new monitors (for a moment there may be no window at all).
@@ -298,7 +321,7 @@ pub fn run() {
             shut_down(app)
         }
         // macOS: the app opened again (Finder, Spotlight) while it runs opens the settings, as a
-        // second launch does elsewhere (the single-instance plugin).
+        // second launch does elsewhere (the single-instance plugin). So does a click on its icon in the Dock.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => panel::open(app),
         _ => {}
@@ -313,8 +336,8 @@ pub(crate) fn save_all(app: &AppHandle) {
     });
 }
 
-/// `save_all`, with `write` for the last write of the settings.
-fn save_with(app: &AppHandle, write: fn(&Settings)) {
+/// `save_all`, with `write` for the last write of the settings. Whether everything was done in time.
+fn save_with(app: &AppHandle, write: fn(&Settings)) -> bool {
     let saving = app.clone();
     let save = move || {
         write_all(saving.try_state::<Settings>().as_deref(), saving.try_state::<Made>().as_deref(), write);
@@ -326,10 +349,16 @@ fn save_with(app: &AppHandle, write: fn(&Settings)) {
         saving.state::<SaveAs>().finish();
     };
     match within(app.state::<panel::Panel>().quit_by(), save.clone()) {
-        Ok(true) => {}
-        Ok(false) => app.state::<Overlays>().logger()(json!({ "kind": "quit", "problem": "the disk took too long: what was still being saved may be lost" })),
+        Ok(true) => true,
+        Ok(false) => {
+            app.state::<Overlays>().logger()(json!({ "kind": "quit", "problem": "the disk took too long: what was still being saved may be lost" }));
+            false
+        }
         // No thread to be had: then without the limit.
-        Err(_) => save(),
+        Err(_) => {
+            save();
+            true
+        }
     }
 }
 
@@ -361,7 +390,7 @@ const WATCHERS_STOP: Duration = Duration::from_millis(500);
 
 /// Saves what is left and stops the settings' writer, the watchers, the cursor tracker and the tick.
 fn shut_down(app: &AppHandle) {
-    save_with(app, Settings::close);
+    let saved = save_with(app, Settings::close);
     let overlays = app.state::<Overlays>();
     overlays.stop();
     // Dropping them waits for their threads, and one of those may be waiting for this one, the UI thread
@@ -372,11 +401,21 @@ fn shut_down(app: &AppHandle) {
     }
     overlays.logger()(json!({ "kind": "quit" }));
     overlays.finish_log();
+    // Last: after an update the new app is started as soon as this returns.
+    if let (true, Some(only)) = (saved, app.try_state::<instance::Instance>()) {
+        only.release();
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_version_read_from_the_program_matches_the_release_configuration() {
+        let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(config["version"], release_version());
+    }
 
     #[test]
     fn work_that_hangs_is_not_waited_for_longer_than_its_limit() {

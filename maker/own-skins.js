@@ -11,14 +11,15 @@
 // says whether it can have any. What the answers say, and what holds whatever happens: kept-things.js, which does all of this for skins
 // and animations alike. In here is what only a skin has: how it fits, what is worn, and the list.
 //
-// When there is no room to keep a deleted one, remove is refused with "no-undo", and nothing has changed. removeForGood(companion, skin)
-// deletes it all the same, without a way back: a menu asks before (made.skin.forGood…  in ui/strings.js).
+// When there is no room to keep a deleted one, remove is refused with "no-undo", and nothing has changed. removeForGood(companion, skin, was)
+// deletes it all the same, without a way back: a menu asks before (made.skin.forGood…  in ui/strings.js). was: what there was of it
+// when it asked, as asItIs(companion, skin) gave it. When that has changed since, nothing is deleted, and the answer is "changed".
 //
 // use says worn, too: whether it's on now (not when the companion is another character by now: then it's kept and chosen). When it's
 // kept but couldn't be put on, the answer has both, the id and refused.
 //
 // Where they are: one of ours has a file for each (ourPlace in kept-things.js; writeSkin in engine/own-file.js), and those of one that somebody
-// made are in its drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
+// drew are in its file, in the drawing (theirPlace in skins-in-drawing.js). The runtime gets them from there by itself (runtime/made.js). A chosen one that
 // isn't here, or doesn't fit any more, stays chosen, and is worn as soon as it's there again. A choice that couldn't be saved is taken
 // back, so what is seen is what is kept (choices.js, with what isn't solved there).
 //
@@ -56,7 +57,7 @@ const SKIN = {
   given: (skin, name) => ({ thing: { ...uncounted(skin), name: cleanName(skin.name) || t('made.mySkin') }, name: name ?? skin.name ?? null }),
   whenUsed: (companion, skin, id) => [['skin', id]],
 };
-const FILES = { format: SKIN.format, idOf: SKIN.idOf, thingIn: file => file.skin, write: (companion, skin) => writeSkin({ for: companion, skin }), tooMany: 'made.take.no.too-many-skins' };
+const FILES = { format: SKIN.format, idOf: SKIN.idOf, thingIn: file => file.skin, write: (companion, skin) => writeSkin({ for: companion, skin }) };
 
 const known = new WeakMap();                                   // runtime -> { host, skins }: asked again, the same one
 
@@ -147,9 +148,11 @@ export function createSkins({ runtime, made, drafts, host }) {
       missing: !isOwnSkin(chosen) || isThere?.worn || (!isThere && all[id].design.skins?.[chosen]) ? null : { id: chosen, name: isThere?.name ?? its.get(chosen)?.name ?? kept.nameOf(id, chosen), why: isThere ? 'another' : 'gone' } };
   }
 
-  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile } = kept;
+  const { keep, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
   const skins = {
     ready, canHave,
+    // A companion can be gone while its unfinished skins are still here.
+    draftsOf: id => [...kept.unfinishedOf(id)].map(([one, { name, locked, source }]) => ({ id: one, name: name ?? source?.skin.name, locked })),
     // The companions for which `list` has something: for a menu that shows all of them.
     whose: () => kept.whose(list, id => isOwnSkin(runtime.getCompanion(id).skin)),
     // Why "Use it" would have no room for one more skin of this companion, { code, text }, or null: for a menu, before somebody colors one.
@@ -157,7 +160,7 @@ export function createSkins({ runtime, made, drafts, host }) {
     noMore: id => (canHave(id) ? placeOf(id).noMore(id) : null),
     // (skin as it counts on that companion's drawing of today, to be looked at: maker/source.js, counted. Never to be kept.)
     counts: countsIn,
-    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile,
+    list, open, keep, use, wear, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
   };
   known.set(runtime, { host, skins });
   return skins;

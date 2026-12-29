@@ -3,7 +3,7 @@
 <!-- macOS only: merged into the app bundle's Info.plist (and embedded in development builds). -->
 <plist version="1.0">
 <dict>
-	<!-- A menu bar app: no Dock icon and no menu bar of its own, from the first moment. -->
+	<!-- A menu bar app: no Dock icon and no menu bar of its own, from the first moment (until its settings window opens: src/macos/front.rs). -->
 	<key>LSUIElement</key>
 	<true/>
 	<!-- The reason macOS gives when it asks whether the app may open the files on the desktop, and asks only after the

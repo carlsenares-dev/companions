@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"90774950"},
+  "nap": {"at":1,"of":"d17b3148"},
+  "excelfill": {"at":2,"of":"ae8d10d3"},
+  "excelflash": {"at":3,"of":"accc86bf"},
+  "excelsum": {"at":4,"of":"10822530"},
+  "excelpattern": {"at":5,"of":"39511bfc"},
+  "excelerror": {"at":6,"of":"b9c74684"},
+  "excelchart": {"at":7,"of":"82f77155"},
+  "pointer": {"at":8,"of":"58b6157f"},
+  "pests:bug": {"at":9,"of":"e6f49683"},
+  "fight.duel": {"at":10,"of":"8e280181"},
+  "lounge": {"at":11,"of":"77c654c8"},
+  "lean": {"at":12,"of":"8e280181"},
+  "text": {"at":13,"of":"fe3377a4"},
+  "sunglasses": {"at":14,"of":"651e1fc6"},
+  "chair": {"at":15,"of":"b1256cba"},
+  "think": {"at":16,"of":"8e280181"},
+  "party.host": {"at":17,"of":"8e280181"},
+  "party.join": {"at":18,"of":"8e280181"},
+  "fight.evil": {"at":19,"of":"01a7bbc1"},
+  "weather": {"at":20,"of":"58b6157f"}
+}

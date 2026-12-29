@@ -25,7 +25,7 @@ const ANYWHERE = [
   { text: saying("It looks like you're busy. Would you like help?"), options: [saying('Yes please'), saying('No thanks')] },
   { text: saying("It looks like you're taking a break. Can I help?"), options: [saying('Sure'), saying('Not now')] },
 ];
-// What it says to a pest, by its kind (pests.js), and in a duel.
+// What it says to a pest, by its kind (pestkinds.js), and in a duel.
 const AT_PEST = {
   bug: saying('It looks like you have a bug. Would you like help?'),
   glitch: saying('It looks like you have a glitch. Would you like help?'),

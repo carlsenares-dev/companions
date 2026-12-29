@@ -47,10 +47,24 @@ test('no ball lies about that the person never had, but one that was thrown back
       assert.deepEqual(page.errors, [], `seed ${seed}`);
     } finally { await page.close(); }
   });
+  // A page may see just one return. Also exercise taking one with a clear place to put it down.
+  await withReturn(async ({ desk, mouse, play }, back) => {
+    await desk.grab();
+    assert.equal(desk.ball(), back);
+    assert.equal(back.state, 'inHand');
+    assert.equal(back.from, null);
+    mouse.up();
+    await play(SECOND);
+    const mine = desk.one();
+    assert.equal(mine?.state, 'lying');
+    await play(19 * SECOND);
+    assert.equal(desk.one(), mine, 'the person can still take it after the return would have crumbled');
+    total(sum, { 'taken up': 1 });
+  });
   some(sum, 'thrown back', 'whole', 'taken up');
 });
 
-test('nor does one that was thrown back at the person lie about any longer when the window under it is closed', async () => {
+async function withReturn(check) {
   const page = await open(['fox'], { numbers: NEVER, windows: [[200, 1400, 620], [600, 1300, 400, 480]] }), { desk, mouse } = page;
   try {
     page.stand('fox', 0, 420); await page.play(500);
@@ -59,14 +73,22 @@ test('nor does one that was thrown back at the person lie about any longer when 
     // (The pointer rests above the second window, so the ball comes to lie on that.)
     for (let n = 0; n < 4 && !back; n++) { await desk.aBall(); await desk.grab(); await desk.throwsAt('fox', { r: 5, from: 700 }); mouse.to({ x: 950, y: 380 }); await page.until(() => back, 9 * SECOND); }
     assert.ok(back && await page.until(() => from !== null, 9 * SECOND), 'one is thrown back and comes to lie there');
+    await check(page, back, from);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); }
+}
+
+test('nor does one that was thrown back at the person lie about any longer when the window under it is closed', () =>
+  withReturn(async (page, back, from) => {
+    const { desk } = page;
     await page.play(4 * SECOND);
     desk.let([[200, 1400, 620], []]);
     assert.ok(await page.until(() => desk.ball() !== back, 30 * SECOND), `it still lies there ${(page.t - from).toFixed(1)} s after it came`);
     assert.ok(page.t - from <= 13.2, `it lay there for ${(page.t - from).toFixed(1)} s`);
-  } finally { await page.close(); }
-});
+  }));
 
-test('a ball is made only where at least one unit of snow is drawn, and at the bottom of the screen only while snow is switched on there', async () => {
+// (Three quarters of a unit: so much was drawn as a whole one for as long as the snow was drawn in halves, and it can be seen just as well.)
+test('a ball is made only where at least three quarters of a unit of snow are drawn, and at the bottom of the screen only while snow is switched on there', async () => {
   const sum = { least: Infinity };
   await eachSeed(4, async seed => {
     // (It begins to snow as the page opens, so for a while there is too little everywhere. Whoever stands on the second window or at the bottom has another amount there.)
@@ -87,7 +109,7 @@ test('a ball is made only where at least one unit of snow is drawn, and at the b
         if (offer?.offer && !offers.has(offer)) { offers.add(offer); made.push(page.name(offer.offer.g.me)); }
         for (const id of made) {
           const before = was.get(id);
-          assert.ok(before && before.most >= 0.99, `seed ${seed}: ${id} makes one at ${page.t.toFixed(1)} s where at most ${before?.most} units were drawn in the second before on ${before?.ledge.id}`);
+          assert.ok(before && before.most >= 0.74, `seed ${seed}: ${id} makes one at ${page.t.toFixed(1)} s where at most ${before?.most} units were drawn in the second before on ${before?.ledge.id}`);
           const down = before.ledge.id === 'floor';
           assert.ok(bottom || !down, `seed ${seed}: ${id} makes one at the bottom at ${page.t.toFixed(1)} s`);
           total(sum, { made: 1, 'at the bottom': down ? 1 : 0 });
@@ -104,5 +126,5 @@ test('a ball is made only where at least one unit of snow is drawn, and at the b
     } finally { await page.close(); }
   });
   some(sum, 'made', 'at the bottom', 'at the bottom while it is off', 'in too little');
-  assert.ok(sum.least < 1.3, `and as soon as there is one unit they do: the least was ${sum.least}`);
+  assert.ok(sum.least < 1.3, `and as soon as there is about one unit they do: the least was ${sum.least}`);
 });

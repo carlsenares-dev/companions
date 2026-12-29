@@ -40,3 +40,15 @@ test('a check that ends closes its browser and ends itself', async () => {
   assert.equal(await ended, 0);
   assert.ok(!alive(pid), 'the browser is gone');
 });
+
+// (Frozen, it can't answer the friendly end, like one that is stuck. Windows can't freeze a process, and ends one for good at once.)
+test('a check that ends takes along a browser that is stuck', { skip: process.platform === 'win32' }, async () => {
+  const { check, pid } = await started();
+  try {
+    process.kill(pid, 'SIGSTOP');
+    const ended = new Promise(resolve => check.once('exit', resolve));
+    check.stdin.write('end');
+    assert.equal(await ended, 0);
+    assert.ok(await until(() => !alive(pid), 2000), 'the browser is gone');
+  } finally { if (alive(pid)) process.kill(pid, 'SIGKILL'); }
+});

@@ -50,21 +50,34 @@ function start(t, own = {}) {
     made: { drawing: own.drawing ?? (() => null), isMade: own.isMade ?? (() => true) }, runtime: { getOptions: () => ({ companions: ['my-1', 'clawd', 'my-2', 'gone'] }), inspect: { all: worn } },
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
-  const nodes = function* (node) { yield node; for (const child of node.children ?? []) yield* nodes(child); };
   return {
-    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
+    menu, editor, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
     // "Use it" is pressed, and what the editor hands over is still being checked.
     checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
-    on: key => [...nodes(menu.card())].find(node => node.attributes?.['data-focus'] === key), card: () => menu.card().textContent,
-    press(key) { this.on(key).dispatchEvent(new Event('click')); },
+    on(key) {
+      if (key === 'made:color') return menu.draw;
+      const row = menu.theirs().rows.find(one => one.gone?.undo?.focus === key || `discard:${one.id}` === key);
+      return row.gone?.undo?.does ?? row.does.discard;
+    },
+    card: () => menu.theirs().rows.map(row => row.says ?? row.gone?.text).join(' '),
+    press(key) { this.on(key)(false); },
     done: about => options.onDone({ design: {}, ...about }), color(about) { state = about; return options.onChange(about.source, about.name); }, back: () => options.onBack(),
     tell(answer) { for (const fn of listeners) fn(answer.id, answer); },
     words: theirs => menu.notices(theirs).map(({ text }) => text),
     async open(id = 'my-1') { await menu.openDraft(id); log.length = 0; },
-    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action), used: () => options.used,
+    did: () => log.splice(0), others: () => options.others(), isOn: action => options.isOn(action), used: () => options.used, options: () => options,
   };
 }
+
+test('what a draft asks for besides its drawing goes into the editor, and back with each step', async t => {
+  const wish = { enablePointer: true }, kept = [], m = start(t, { open: async id => ({ ...A, ...wish, from: 'draft', id }), keep(id, ...step) { kept.push(step); return Promise.resolve({ id, became: 'kept' }); } });
+  await m.open();
+  assert.equal(m.options().enablePointer, true);
+  await m.options().onChange(B.source, B.name, wish);
+  await m.options().onChange(A.source, A.name);
+  assert.deepEqual(kept, [[B.source, B.name, wish], [A.source, A.name, undefined]]);
+});
 
 test('what is colored after the press on "Use it" is kept behind it, and then the editor stays', async t => {
   const answer = Promise.withResolvers(), m = start(t, { use(id, { source }) { m.log.push(`use ${id} ${source}`); return answer.promise; } });
@@ -326,7 +339,7 @@ test('Discard pressed twice discards once and says nothing wrong, and Undo clear
   let times = 0, answer = { refused: { code: 'gone', text: 'Not there.' } };
   const m = start(t, { all: () => [...list], discard: async () => { if (times++) return answer; list.length = 0; return { id: 'my-1' }; }, undoDiscard: async () => { list.push(one); return { id: 'my-1' }; } });
   const button = m.on('discard:my-1');
-  for (let i = 0; i < 2; i++) button.dispatchEvent(new Event('click'));
+  for (let i = 0; i < 2; i++) button(false);
   await tick();
   assert.deepEqual([times, m.card().includes('Not there.')], [1, false]);
   // Another window brings it back, a Discard here fails, and it's discarded there: the Undo here is still the first one's.
@@ -340,7 +353,22 @@ test('Discard pressed twice discards once and says nothing wrong, and Undo clear
   assert.deepEqual([list.length, m.card().includes('Not there.')], [1, false]);
 });
 
-test('a menu whose Undo has a list hears of a coloring that is discarded, and takes it back and discards it again there', async t => {
+test('Undo in Yours waits for a new drawing to be discarded and brings it back', async t => {
+  const history = createHistory(), answer = Promise.withResolvers(), nova = { ...A, id: 'my-1', new: true };
+  let list = [nova];
+  const m = start(t, { did: history.add, all: () => [...list],
+    discard: async id => { await answer.promise; list = []; return { id }; },
+    undoDiscard: async id => { list = [nova]; return { id }; } });
+  m.press('discard:my-1');
+  const back = history.undo();
+  await tick();
+  answer.resolve();
+  assert.equal(await back, STRINGS['made.discardOne'].replace('{name}', nova.name));
+  assert.deepEqual(m.menu.theirs().rows.map(one => [one.name, one.isUnfinished]), [['Nova', true]]);
+  assert.equal(await history.redo(), null);
+});
+
+test('a menu whose Undo has a list hears of a coloring that is discarded, and takes it back there; Redo never discards it again', async t => {
   const history = createHistory(), nova = { id: 'my-1', name: 'Nova', new: false, locked: false, source: { front: ['A'] } }, name = STRINGS['made.discardOne'].replace('{name}', 'Nova');
   let list = [nova], under = 'my-1', refused = null;
   const m = start(t, { did: history.add, all: () => [...list], discard: async id => { list = list.filter(one => one.id !== id); return { id }; },
@@ -351,19 +379,24 @@ test('a menu whose Undo has a list hears of a coloring that is discarded, and ta
   await discard('my-1');
   assert.deepEqual(ids(), []);
   for (let i = 0; i < 2; i++) {
+    assert.ok(button('my-1', 'undo:draft:my-1'));
     assert.deepEqual([await history.undo(), ids()], [name, ['my-1']]);
     assert.equal(button('my-1', 'undo:draft:my-1'), undefined, 'and its Undo beside it is gone, too');
-    assert.deepEqual([await history.redo(), ids()], [name, []]);
-    assert.ok(button('my-1', 'undo:draft:my-1'));
+    assert.deepEqual([await history.redo(), ids()], [null, ['my-1']], 'whoever wants it gone discards it again');
+    await discard('my-1');
+    assert.deepEqual(ids(), []);
   }
-  // Its own id is somebody else's by now: it's back under another, and it is that one from there on.
+  // Its own id is somebody else's by now: it's back under another, and stays there.
   under = 'my-2';
-  await history.undo();
-  assert.deepEqual([await history.redo(), ids()], [name, []]);
-  await history.undo();
-  // What was colored since stays, and so does one that was taken back beside its place.
-  list = [{ ...nova, id: 'my-2', source: { front: ['AB'] } }];
-  assert.deepEqual([await history.redo(), ids()], [null, ['my-2']]);
+  assert.deepEqual([await history.undo(), await history.redo(), ids()], [name, null, ['my-2']]);
+  // Whatever became of it since stays, too: colored, or with another name.
+  for (const newer of [{ source: { front: ['AB'] } }, { name: 'Vega' }]) {
+    await discard('my-2');
+    await history.undo();
+    list = [{ ...nova, id: 'my-2', ...newer }];
+    assert.deepEqual([await history.redo(), list], [null, [{ ...nova, id: 'my-2', ...newer }]]);
+  }
+  list = [{ ...nova, id: 'my-2' }];
   await discard('my-2');
   button('my-2', 'undo:draft:my-2').does();
   await tick();
@@ -385,8 +418,8 @@ test('an editor that can not be opened leaves the menu as it was, and says so', 
 });
 
 test('a host without the editor loads nothing of it: the menu imports neither this part nor anything from maker/', () => {
-  const ui = new URL('../ui/', import.meta.url), files = readdirSync(ui).filter(name => name.endsWith('.js'));
-  assert.ok(files.includes('drawing.js') && files.includes('panel.js'));
+  const ui = new URL('../ui/', import.meta.url), files = readdirSync(ui, { recursive: true }).filter(name => name.endsWith('.js'));
+  assert.ok(files.includes('drawing.js') && files.includes('menu.js'));
   const wrong = files.flatMap(name => [...readFileSync(new URL(name, ui), 'utf8').matchAll(/(?:from|import\()\s*'([^']+)'/g)].map(([, from]) => `${name}: ${from}`))
     .filter(line => /\/drawing\.js$|\/maker\//.test(line));
   assert.deepEqual(wrong, []);
@@ -515,8 +548,8 @@ test('Escape and the editor’s Back go one page back first, wherever the keyboa
   const ways = { 'the editor’s Back': m => m.back(), 'Escape in the editor': m => m.places[0].dispatchEvent(escape()), 'Escape with the focus on nothing': () => document.dispatchEvent(escape()) };
   for (const [way, go] of Object.entries(ways)) {
     const m = start(t);
-    let page = true;                                           // (one of the question's pages is there)
-    m.question.addEventListener('companions:back', e => { if (page) e.preventDefault(); page = false; });
+    let page = true;                                           // (there is a screen before this one in the editor)
+    m.editor.back = () => { const was = page; page = false; return was; };
     m.press('made:color');
     m.did();
     go(m);
@@ -550,7 +583,6 @@ test('what stands on its page is there as plain data too: the button that change
   assert.equal(menu.edit(worn['my-1']), null, 'one with something unfinished goes on with that');
   const said = menu.about(worn['my-1']);
   assert.deepEqual([said.bold, said.text, buttons(said)], [STRINGS['made.unfinishedChanges'], '', [['continue:my-1', STRINGS['made.continue']], ['discard:my-1', STRINGS['made.discard']]]]);
-  assert.equal(menu.unfinishedNote(worn['my-1']).textContent, `${said.bold}${said.buttons.map(({ text }) => text).join('')}`, 'today’s menu says the same');
 
   said.buttons[1].does(true);
   await tick();
@@ -573,6 +605,6 @@ test('whether files that are held over the menu would be taken for a picture to 
   m.menu.openNew(null, 'made:color');
   const [place] = m.places;
   assert.equal(m.menu.takesPicture(), false, 'something is on the grid');
-  place.found = { '.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture': m.question };
+  place.found = { '.ed-start:not(.ed-play-start, .ed-at-way), .ed-start .ed-way-picture': m.question };
   assert.equal(m.menu.takesPicture(), true);
 });

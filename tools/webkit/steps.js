@@ -1,31 +1,35 @@
-// What a person does in the menu, for the scripts that run inside it (menu-scroll.js and
-// menu-nav.js, as window.steps). Every step makes sure that it had its effect and throws otherwise:
+// What a person does in the menu (window.steps). Every step checks its effect and throws otherwise:
 // a check that only looks at the menu afterwards could pass although nothing happened. menu-steps.js
 // checks the steps themselves.
 import { companionName } from '/ui/content.js';
 import { STRINGS } from '/ui/strings.js';
 
-// Where the same thing is in today's menu and in the new one: the menu itself, its page, and whatever scrolls in it.
-// (As preview/menu-here.js has it, but not from there: that one waits for the menu, the preview loads it at the same time, and in WebKit one
-// of the two then sometimes never gets it.)
-const isNew = new URLSearchParams(location.search).get('menu') === 'new';
-const MENU = isNew ? '.companions-menu' : '.companion-settings', PAGE = isNew ? '.page' : '.main', PANES = isNew ? '.scroll, .them' : '.main, .list, .side';
+const MENU = '.companions-menu', PAGE = '.page', PANES = '.scroll';
 export const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 export const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-export const focusOn = key => one(`[data-focus="${key}"]`);
+export const focusOn = key => one(`[data-focus="${CSS.escape(key)}"]`);
 // Its name for people: its label or text, that of the picture in it, or that of the <label> around it.
 export const words = node => (node.getAttribute('aria-label') || node.textContent).trim()
   || (node.querySelector('[aria-label]')?.getAttribute('aria-label') ?? node.closest('label')?.textContent ?? '').trim();
-// Whether a click on its middle gets to it. One that is scrolled out of view would first be scrolled
-// to, which a script does itself where it matters: there only that it takes clicks at all.
-export function hit(node) {
+// What a click on its middle meets instead of it, in words for whoever reads the check, or null: it gets to it. One that is scrolled
+// out of view would first be scrolled to, which a script does itself where it matters: there only that it takes clicks at all.
+export function missed(node) {
   const r = node.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, at = document.elementFromPoint(x, y);
-  if (node === at || node.contains(at)) return true;
-  const pane = node.closest(isNew ? '.pop, .them, .scroll' : '.pop, .list, .main')?.getBoundingClientRect();
-  return Boolean(pane) && (y < pane.top || y > pane.bottom || x < pane.left || x > pane.right) && getComputedStyle(node).pointerEvents !== 'none';
+  if (node === at || node.contains(at)) return null;
+  const pane = node.closest('.pop, .them, .scroll'), its = pane?.getBoundingClientRect();
+  if (its && (y < its.top || y > its.bottom || x < its.left || x > its.right) && getComputedStyle(node).pointerEvents !== 'none') return null;
+  const place = n => Math.round(n * 10) / 10, held = pane ? `, in ${nameOf(pane)} from ${place(its.top)} to ${place(its.bottom)}, scrolled to ${place(pane.scrollTop)} of ${pane.scrollHeight - pane.clientHeight}` : '';
+  return `at ${place(x)}, ${place(y)} lies ${at ? chainOf(at) : 'nothing'}; it is ${place(r.width)} x ${place(r.height)} px from ${place(r.left)}, ${place(r.top)}${held}`;
+}
+// An element as a style sheet would name it, and with the ones around it.
+const nameOf = node => node.localName + [...node.classList].map(name => `.${name}`).join('') + (node.dataset?.focus ? `[data-focus="${node.dataset.focus}"]` : '');
+function chainOf(node) {
+  const chain = [];
+  for (let up = node; up && chain.length < 4; up = up.parentElement) chain.push(nameOf(up));
+  return chain.join(' in ');
 }
 // The companions the list shows, by id.
-export const found = () => all('.pick, .tile-pick').map(b => b.dataset.focus.split(':')[1]);
+export const found = () => all('.tile-pick').map(b => b.dataset.focus.split(':')[1]);
 
 function sure(done, otherwise) { if (!done) throw new Error(otherwise); }
 
@@ -35,7 +39,8 @@ export async function press(button, done) {
   sure(button, 'the button to press is missing');
   const label = words(button);
   sure(label, 'the button to press has no name');
-  sure(hit(button), `a click on “${label}” misses it`);
+  const instead = missed(button);
+  sure(!instead, `a click on “${label}” misses it: ${instead}`);
   sure(!done(), `“${label}” has nothing to do: it is so already`);
   button.focus({ preventScroll: true });
   button.click();
@@ -75,20 +80,21 @@ export async function scroll(node, top) {
 }
 // The menu in another language: its own texts, not only the language it says it has.
 export async function speak(code) {
-  const text = code === 'en' ? STRINGS.find : (await (await fetch(`/i18n/${code}.json`)).json())['menu.find'];
-  const spoken = () => one(MENU).lang === code && one('.search input').placeholder === text;
+  const [key, now] = ['everyone', () => focusOn('everyone').textContent];     // (a text that is on every page)
+  const text = code === 'en' ? STRINGS[key] : (await (await fetch(`/i18n/${code}.json`)).json())[`menu.${key}`];
+  const spoken = () => one(MENU).lang === code && now() === text;
   runtime.setOptions({ language: code });
   for (let i = 0; i < 200 && !spoken(); i++) await new Promise(done => setTimeout(done, 25));
   await frames();
   sure(spoken(), `the menu isn't in “${code}”`);
 }
-// The menu's colors: light, dark or the system's, blue or neutral.
+// The menu's colors: light, dark or the system's, and the chosen color.
 export async function dress(theme, colors) {
   runtime.setPreference('panel.theme', theme);
-  runtime.setPreference('panel.colors', colors);
+  runtime.setPreference('panel.color', colors);
   await openAgain();
   const { dataset } = one(MENU), { colorScheme } = getComputedStyle(one(MENU));
-  sure(dataset.theme === theme && dataset.colors === colors && [colorScheme, 'system'].includes(theme), `the menu isn't in ${theme} ${colors}`);
+  sure(dataset.theme === theme && dataset.color === colors && [colorScheme, 'system'].includes(theme), `the menu isn't in ${theme} ${colors}`);
 }
 export async function onScreen(ids) {
   runtime.setOptions({ companions: ids });

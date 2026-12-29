@@ -33,7 +33,7 @@ const { env } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
 const { makeCompanion, drawCompanion, holdIdle, resetPose, rigOf } = await import('../engine/companion.js');
 const { lookFor, skinsFor } = await import('../engine/skins.js');
-const { OUTFITS } = await import('../engine/outfits.js');
+const { OUTFITS, wardrobe } = await import('../engine/outfits.js');
 const { ITEMS } = await import('../engine/props.js');
 const { registerDesigns, loadAbilities } = await import('../engine/abilities.js');
 const { clickBoxes } = await import('../engine/clickable.js');
@@ -41,7 +41,6 @@ const { camouflage } = await import('../engine/abilities/camouflage.js');
 const { layOver, takeOff } = await import('../engine/look-over.js');
 await import('../engine/plays.js');
 await import('../engine/abilities/playerarmor.js');
-await import('../engine/abilities/playerkitchen.js');
 
 const read = file => JSON.parse(readFileSync(new URL(`../companions/${file}`, import.meta.url), 'utf8'));
 const everyone = read('index.json'), KEPT = process.env.KEPT || '';
@@ -95,7 +94,7 @@ function* through(me) {
   p.wrist = 0.4; yield ['and turns it', [16, 16]];
   over();
   for (const head of Object.keys(OUTFITS.head)) { me.outfit.head = head; yield [`puts on ${head}`, [16, 16]]; }              // (its outfit is changed in place)
-  for (const cloth of [...Object.keys(OUTFITS.body), ...Object.keys(me.design.clothes ?? {})]) { me.outfit.body = cloth; yield [`puts on ${cloth}`, [16, 16, 400]]; }
+  for (const cloth of Object.keys(wardrobe(me.design, 'body'))) { me.outfit.body = cloth; yield [`puts on ${cloth}`, [16, 16, 400]]; }
   over();
   for (const cap of [true, false]) { me.outfit.head = 'nightcap'; p.capDown = cap; yield [`a nightcap, ${cap}`, [16, 16]]; }
   over();
@@ -270,6 +269,21 @@ function* clicksOf(me) {
   }
 }
 const still = id => { const me = Object.assign(makeCompanion(designs[id], 4), { x: 400, y: 600 }); me.pose.pace = 0; return me; };
+
+test('a function that a page has given every object is none of a pose: it is never called, and the drawing is the same', () => {
+  const me = makeCompanion(designs.clawd);
+  const drawn = () => { const canvas = new Canvas(); env.ctx = canvas.getContext(); drawCompanion(me, now); return canvas.context.said; };
+  now += 16;
+  const before = drawn();
+  let calls = 0;
+  Object.prototype.each = function () { calls++; throw new Error('nobody asked for it'); };
+  try {
+    me.pose.blink = !me.pose.blink; drawn();                  // (made anew)
+    me.pose.blink = !me.pose.blink;
+    assert.deepEqual(drawn(), before);
+  } finally { delete Object.prototype.each; }
+  assert.equal(calls, 0);
+});
 
 test('what somebody keeping still takes clicks with goes by its colors in every frame: a camouflage goes on and off', () => {
   for (const color of ['#3A7A52', null]) {

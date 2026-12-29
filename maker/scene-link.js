@@ -10,6 +10,7 @@
 //       cast     [{ id, design, settings }], in the order they stand in. A design is a new object when it's another one
 //       front    in a 'line': the one the page is about. The others are gray shapes
 //       size     in a 'line': the size on the screen, 2 to 8
+//       hats     those that people made and that somebody in it has on, each as in its file with its `for` (may be left out)
 //       hidden   they are hidden on the screen, and pale here
 //   scene.play(id, key, how)   a move now, once: resolves to { played, reason } when it's over, with the words of Show me
 //                              (runtime/showme.js), and 'elsewhere' for one that needs more of a screen, 'empty' when nobody is
@@ -23,6 +24,7 @@
 //   scene.points([x, y])       where the person's pointer is over the picture, null when it isn't. The frame itself takes none
 //   scene.at([x, y])           resolves to who is there in a line: { id, box: { x, y, width, height } }, or null
 //   scene.rest(on)             covered by something, or in the background
+//   scene.retry()              on opening again, another frame if this one refused a design
 //   scene.destroy()
 //
 //   check(design) → the design that may be sent, or it throws (scene-check.js). Each is checked by itself: a bad one is missing
@@ -33,6 +35,7 @@
 //
 // All that is wanted is kept here, so a frame that is lost is followed by another one that is told all of it. What was playing
 // has ended then.
+import { isMadeId } from '../engine/made-name.js';
 import { createFrameLink } from './frame-link.js';
 import { checkInScene } from './scene-check.js';
 import { showsHere } from './scene-keys.js';
@@ -45,8 +48,17 @@ const ASKED = 1000;                                            // ms until a que
 const inOrder = cast => String(cast.map(({ id }) => id));
 // Another size or the like is only a change, not another scene.
 const isSameScene = (a, b) => a.scene === b.scene && inOrder(a.cast) === inOrder(b.cast);
-const rest = ({ cast, ...others }) => JSON.stringify(others);
+const rest = ({ cast, hats, ...others }) => JSON.stringify(others);
 const pause = ms => new Promise(done => setTimeout(done, ms));
+
+// More skins can fit a companion than the preview takes. Of somebody's own it needs only what is worn or tried on.
+function withWorn(design, worn) {
+  const { skins, ...rest } = design;
+  if (!skins) return design;
+  const all = Object.entries(skins), keep = all.filter(([id]) => !isMadeId(id) || worn.includes(id));
+  if (keep.length === all.length) return design;
+  return keep.length ? { ...rest, skins: Object.fromEntries(keep) } : rest;
+}
 
 export function createScene(parent, { check = checkInScene, label = '', onState = () => {}, onOver = () => {} } = {}) {
   let gone = false, covered = false;
@@ -56,7 +68,8 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   let calls = 0, halts = 0;
   const sent = new Map(), numbers = new Map();                 // id -> the text of the design the frame has; id -> how many went out
   const kept = new Map(), waiting = new Map();                 // type -> what holds until it's changed; call -> who waits for its answer
-  const texts = new WeakMap();                                 // a design -> what the check made of it, as text, or null. A promise
+  let hatsThere = '[]';                                        // the hats the frame has, as text
+  const texts = new WeakMap();                                 // a design -> the last choice of skins and a promise of the checked text, or null
   const turnedDown = new Set();                                // ids whose design the frame has refused
   let arriving = 0;                                            // the call of the newest scene the frame was told to put up
 
@@ -79,7 +92,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   // ---------- the frame ----------
   function load() {
     moving = null; there = null; missing = []; refused = [];
-    sent.clear();
+    sent.clear(); turnedDown.clear(); hatsThere = '[]';
     link.load();
     for (const { answer, none } of [...waiting.values()]) answer(none);
     onOver({ id: null, box: null });
@@ -118,7 +131,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   function show(wants) {
     if (gone) return;
     wanted = wants && { scene: wants.scene, cast: wants.cast.map(({ id, design, settings }) => ({ id, design, settings: structuredClone(settings ?? {}) })),
-      front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden };
+      front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden, hats: structuredClone(wants.hats ?? []) };
     if (wanted) next = wanted;
     // (Whoever is in the one that is on its way can take long, where each companion's moves are a file that has to come first. Another
     // scene doesn't wait for them.)
@@ -127,10 +140,13 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     if (wanted && there && said === 'shown' && !isSameScene(there, wanted)) state('changing');   // (at once: it is out of sight before anything of the next page is seen)
     link.rest(covered || !wanted);                             // (which passes it on, too)
   }
-  function textOf(design) {
+  function textOf({ design, settings }) {
     if (typeof design !== 'object' || design === null) return null;   // (none: it is missing)
-    if (!texts.has(design)) texts.set(design, (async () => JSON.stringify(await check(design)))().catch(e => { console.warn(`Companions: ${design?.id} isn't let into the menu's picture:`, e?.message ?? e); return null; }));
-    return texts.get(design);
+    const worn = [settings.skin, settings.parachute?.color].filter(isMadeId), before = texts.get(design);
+    if (before?.worn === String(worn)) return before.text;
+    const text = (async () => JSON.stringify(await check(withWorn(design, worn))))().catch(e => { console.warn(`Companions: ${design?.id} isn't let into the menu's picture:`, e?.message ?? e); return null; });
+    texts.set(design, { worn: String(worn), text });
+    return text;
   }
   // The newest wants go out, one after the other. While a move plays, only those with another scene.
   async function pass() {
@@ -140,7 +156,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       while (next && open() && !(moving !== null && there && isSameScene(there, next))) {
         const wants = next, at = link.number;
         next = null;
-        const all = await Promise.all(wants.cast.map(({ design }) => textOf(design)));
+        const all = await Promise.all(wants.cast.map(textOf));
         if (gone) break;
         if (at !== link.number || !open()) { next ??= wants; continue; }   // (another frame meanwhile, or a rest: after that)
         if (next) continue;                                    // (something newer came)
@@ -156,6 +172,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       if (said !== 'changing') state('changing');
       if (before) await pause(FADE);
       if (at !== link.number || gone) { next ??= wants; return; }
+      if (!open()) { there = null; next ??= wants; return; }  // (out of sight now, and the old scene has faded already)
       if (next && !isSameScene(next, wants)) return;           // (nobody waits for this one any more)
     }
     wants.cast.forEach(({ id }, i) => {
@@ -166,6 +183,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       if (missing.includes(id)) isBack = true;
       link.put('design', { id, n: numbers.get(id), text: all[i] });
     });
+    if (JSON.stringify(wants.hats) !== hatsThere) { hatsThere = JSON.stringify(wants.hats); link.put('hats', { hats: wants.hats }); }
     there = wants;
     if (!isOther && !isBack && rest(before) === rest(wants) && String(wrong) === String(refused)) {
       wants.cast.forEach(({ id, settings }, i) => { if (JSON.stringify(settings) !== JSON.stringify(before.cast[i].settings)) link.put('wear', { id, settings }); });
@@ -173,7 +191,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     }
     refused = wrong;
     const cast = wants.cast.filter(({ id }) => !wrong.includes(id)).map(({ id, settings }) => ({ id, settings }));
-    const shown = await ask('show', { ...wants, cast }, null);
+    const shown = await ask('show', { ...wants, cast, hats: undefined }, null);
     if (!shown) { if (there === wants) there = null; next ??= wanted; return; }   // (that frame is lost, or a rest came between)
     const were = String(missing);
     missing = [...new Set([...wrong, ...shown.missing ?? []])];
@@ -219,6 +237,8 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     points(at) { if (at || kept.get('pointer')?.at) keep('pointer', { at }); },
     at: async at => { const found = open() ? await ask('who', { at }, null, ASKED) : null; return found?.id ? found : null; },
     rest(on) { covered = !!on; link.rest(covered || !wanted); },
+    // A failed import can stay failed for the life of the frame.
+    retry() { if (!gone && wanted?.cast.some(({ id }) => turnedDown.has(id))) load(); },
     destroy() {
       if (gone) return;
       gone = true;

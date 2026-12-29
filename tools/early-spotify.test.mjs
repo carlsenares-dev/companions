@@ -60,7 +60,7 @@ for (const [id, move] of each) {
         const own = me.look.coat?.own || me.look;
         await world.play(ms);
         world.runtime.commands.run(me, async () => {});
-        await world.play(400);
+        await world.play(900);                                 // (up in the air as it's cut, it falls first)
         plain(me, `${move} after ${ms} ms`);
         assert.equal(me.look.coat?.own || me.look, own, `in its own colors after ${ms} ms`);
       }
@@ -150,14 +150,14 @@ test('the color finds the gap, and the second time it stays in the wall', async 
   } finally { await world.close(); }
 });
 
-// Their own ways to travel, and the general ones beside them.
+// Their own ways to travel.
 for (const [id, way] of [['discord', 'dothop'], ['paint', 'paintdoor']]) {
-  test(`${id} ${way}: gets there, up and down, and the general ways stay on`, async () => {
+  test(`${id} ${way}: gets there, up and down`, async () => {
     const world = await live([id], { surfaces: [WINDOW, SHORT], seed: way });
     try {
       await world.play(1200);
       const me = world.me(id);
-      for (const w of [way, 'jetpack', 'hook', 'wormhole', 'skywindows', 'parachute']) assert.ok(can(me, w), `${w} is on`);
+      assert.ok(can(me, way), `${way} is on`);
       for (const [from, x, to, dx] of [['floor', 300, 'window', 900], ['window', 1465, 'floor', 60], ['short', 690, 'window', 40], ['window', 140, 'short', 60]]) {
         world.place(id, from, x);
         const goal = discoverLedges().find(l => l.id === to), here = discoverLedges().find(l => l.id === from).geom();

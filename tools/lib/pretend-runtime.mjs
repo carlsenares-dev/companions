@@ -10,15 +10,18 @@ export function pretendRuntime() {
   const settingsOf = id => { if (!all[id]) throw new Error(`no ${id}`); return { ...USUAL, ...settings.get(id) }; };
   const later = new Map();                                    // a companion's id -> its design, for one that is listed and not loaded yet
   const own = new Map(), moves = new Map();                    // a companion's id -> the skins, and the animations, somebody made that it was given last
+  const wishes = new Map();                                    // preferences: key -> what was set
+  let hats = [], place = null;                                 // those it was given last, and what says where they sit
   const keep = (kept, id, list) => { if (list?.length) kept.set(id, list); else if (list) kept.delete(id); };
   return {
-    own, moves, setOwn(id, { skins, animations }) { keep(own, id, skins); keep(moves, id, animations); },
+    own, moves, setOwn(id, { skins, animations }) { keep(own, id, skins); keep(moves, id, animations); }, get hats() { return hats; }, get placeOf() { return place; }, setHats(all, placeOf) { hats = all; place = placeOf; },
     getCompanion: settingsOf, setCompanion: (id, next) => { settings.set(id, { ...settingsOf(id), ...next }); },
+    isSaved: async () => true,
     later, getCompanions: () => [...Object.keys(all), ...later.keys()],
     async ready(ids) { for (const id of ids) if (later.has(id)) { all[id] = { design: later.get(id) }; later.delete(id); } },
     // (What rests is what the real one would let rest: they are laid into the design.)
     getOwn(id) { const { plays, does } = settingsOf(id), { again, gone, rests } = effective(all[id].design, { skins: own.get(id), animations: moves.get(id), plays, does }); return structuredClone({ again, gone, rests }); },
-    inspect: { all }, baseOf: id => all[id]?.design ?? null, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => otherwise,
+    inspect: { all }, baseOf: id => all[id]?.design ?? null, refuses, on: () => () => {}, getOptions: () => ({ companions: [...companions] }), getPreference: (key, otherwise) => wishes.get(key) ?? otherwise, setPreference(key, value) { wishes.set(key, value); },
     addDesign: async design => show(design.id, design), replaceDesign: async (id, design) => show(id, design),
     removeDesign(id) { if (!all[id]) throw new Error(`no ${id}`); delete all[id]; companions.delete(id); },
     setOnScreen(id, on) { if (on && !all[id]) throw new Error(`no ${id}`); if (on) companions.add(id); else companions.delete(id); },

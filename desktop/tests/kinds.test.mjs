@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { KINDS, LIMITS, THING } from '../../engine/made-file.js';
+import { KINDS, LIMITS, MOST_MADE, THING } from '../../engine/made-file.js';
 
 const read = file => readFileSync(new URL(`../src-tauri/${file}`, import.meta.url), 'utf8');
 const rust = read('src/made.rs');
@@ -15,13 +15,21 @@ test('the app and the pages know the same kinds of files', () => {
     .map(([, format, version, onScreen]) => [format, { version: Number(version), onScreen: onScreen === 'true' }]);
   assert.equal(kinds.length, Number(count), 'every line of the table is read');
   assert.equal(table.trim().split('\n').length, kinds.length);
-  assert.deepEqual(kinds, Object.entries(KINDS));
+  assert.deepEqual(kinds, Object.entries(KINDS).map(([format, { version, onScreen }]) => [format, { version, onScreen }]));
   for (const [format, { version }] of kinds) assert.ok(/^[a-z-]{1,32}$/.test(format) && version >= 1, format);
 });
 
 test('and the same limits', () => {
   const value = name => rust.match(new RegExp(`^pub const ${name}: \\w+ = ([\\d *]+);$`, 'm'))[1].split('*').reduce((all, n) => all * Number(n), 1);
   assert.deepEqual({ file: value('MAX_FILE'), count: value('MAX_COUNT'), together: value('MAX_TOTAL') }, LIMITS);
+});
+
+// (What it looks like and does, and whether a click on it opens the settings: runtime/index.js, app/store.js. The hundred are the menu's, the weather's and the apps'.)
+// (Only companions have settings: the other files, skins and animations and whatever comes, have none.)
+test('the settings have room for two keys of every companion there is, of all that somebody may make, and of five times as many deleted ones', () => {
+  const [, most] = read('src/settings.rs').match(/^pub const MAX_KEYS: usize = (\d+);$/m);
+  const ours = JSON.parse(readFileSync(new URL('../../companions/index.json', import.meta.url), 'utf8')).length;
+  assert.ok(ours > 100 && 2 * (ours + 6 * MOST_MADE) + 100 <= Number(most), `${ours} of ours, ${MOST_MADE} made ones and the deleted ones, but ${most} keys`);
 });
 
 test('and where the name stands in each kind of file', () => {

@@ -49,6 +49,8 @@ function pen(on) {
     },
     getImageData(x, y, w, h) { const data = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) if (on.at(x + i % w, y + Math.floor(i / w))) data[i * 4 + 3] = 255; return { width: w, height: h, data }; },
     createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    // (As with what is filled: only what is clear by more than a half can really be seen.)
+    putImageData({ width, data }, x, y, l, t, w, h) { for (let row = t; row < t + h; row++) for (let col = l; col < l + w; col++) { const k = (row * width + col) * 4; on.put(x + col, y + row, 1, 1, data[k + 3] >= 128 ? numberOf('single pixels') : 0); } },
     measureText: text => ({ width: text.length * 6 }),
     createLinearGradient: () => ({ addColorStop: nothing }), createRadialGradient: () => ({ addColorStop: nothing }),
   };

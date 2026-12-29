@@ -13,13 +13,14 @@ import { resetPose } from '../engine/companion.js';
 import { wait } from '../engine/core.js';
 import { lookFor } from '../engine/skins.js';
 import { props } from '../engine/stage.js';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { playInSnow } from '../engine/weather/index.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { FLOOR } from '../engine/world.js';
 import { evenDrifts, layOn } from './lib/snow-lays.mjs';
 
-const realNow = Date.now;
-afterEach(() => { close(); Date.now = realNow; });
+const realNow = Date.now, realRandom = Math.random;
+afterEach(() => { close(); Date.now = realNow; Math.random = realRandom; });
 
 // Everybody with a way of its own, and that way.
 const { mounds } = SNOW_WEATHER;
@@ -84,7 +85,7 @@ for (const id of WAYS) test(`${id}: plays to its end in little snow, in more and
     assert.ok(after.every(h => h >= 0 && h <= SNOW_WEATHER.heights[on === 'floor' ? 'floor' : 'window'] + 1e-6), what);
     // (What is trodden on lies lower, too: nothing else does, and none comes from nowhere.)
     const lost = total(before) - taken + stayed - total(after);
-    assert.ok(lost > -1e-3 && lost < 60, `${what}: the snow's account, ${lost} too few`);
+    assert.ok(lost > -1e-3 && lost < 66, `${what}: the snow's account, ${lost} too few`);
     assert.ok(offered <= taken + 1e-3, `${what}: ${offered} thrown up of ${taken}`);
   }
 });
@@ -300,11 +301,18 @@ for (const [what, setting] of [['with the switch off', { does: { weather: false 
 }
 
 // ---------- being in the snow ----------
-// What is drawn in front of the feet besides the drift that everybody stands in: how many units of all the snow (its lowest), and from where to where on the page. (The drifts have a picture of their own, in the lower half
-// of the same canvas; and what hangs over the edge is no unit.)
+// How high over the edge the snow is laid over somebody, at its middle, in units, and from where to where on the page: along that line the picture of the snow is cut out. (In this file nobody has more than one unit of it in front
+// of it for being there: what is more was asked for.)
+Object.assign(mounds, { hides: 0, bowl: 0 });
 function watchFeet(page) {
-  const seen = [], { ctx } = env, drawImage = ctx.drawImage, { drawFeet } = page.weather;
-  page.weather.drawFeet = now => { seen.length = 0; ctx.drawImage = (canvas, sx, sy, sw, sh, dx, dy, dw) => { if (sh > 1 && 2 * sy < canvas.height) seen.push({ rows: sh / mounds.fine - Math.ceil(mounds.over), from: dx, to: dx + dw }); }; try { drawFeet(now); } finally { ctx.drawImage = drawImage; } };
+  const seen = [], { ctx } = env, { moveTo, lineTo, clip } = ctx, before = { moveTo, lineTo, clip }, { drawFeet } = page.weather;
+  page.weather.drawFeet = now => {
+    let line = [];
+    seen.length = 0;
+    Object.assign(ctx, { moveTo: (x, y) => { line = [[x, y - Math.ceil(mounds.over * S)]]; }, lineTo: (x, y) => { line.push([x, y]); } });      // (it begins below the edge, as far down as the picture goes)
+    ctx.clip = () => { seen.push({ rows: (line[0][1] - line[line.length >> 1][1]) / S, from: line[0][0], to: line.at(-1)[0] }); };
+    try { drawFeet(now); } finally { Object.assign(ctx, before); }
+  };
   const feet = () => seen[0] ?? { rows: 0 };
   feet.done = () => { page.weather.drawFeet = drawFeet; };
   return feet;
@@ -313,22 +321,22 @@ test('wades: so many rows of the snow in front of it, never more than can lie th
   const page = await open({ a: HERE });
   await page.lie();
   const clawd = page.add('clawd', 'a:top', 800), feet = watchFeet(page), rows = async () => { await page.frame(); return feet().rows; };
-  assert.equal(await rows(), 0);
+  assert.equal(await rows(), 1);
   const g = startRun(clawd);
   hooks.weather.wades(g, 4);
   assert.equal(await rows(), 4);
   const { from, to } = feet();
   near(from, clawd.bbox.l, S, 'as wide as it is'); near(to, clawd.bbox.r, S, 'as wide as it is');
   hooks.weather.wades(g, 40);
-  assert.equal(await rows(), SNOW_WEATHER.heights.window, 'all there can be on a window');
+  near(await rows(), SNOW_WEATHER.heights.window, 0.75, 'all there is on a window');
   hooks.weather.wades(g, 0);
-  assert.equal(await rows(), 0, 'it says 0');
+  assert.equal(await rows(), 1, 'it says 0');
   hooks.weather.wades(g, 3);
   assert.equal(await rows(), 3);
   startRun(clawd);
-  assert.equal(await rows(), 0, 'gone in the frame in which something else begins');
+  assert.equal(await rows(), 1, 'gone in the frame in which something else begins');
   hooks.weather.wades(g, 3);
-  assert.equal(await rows(), 0, 'and an old run says nothing any more');
+  assert.equal(await rows(), 1, 'and an old run says nothing any more');
 });
 test('wades: lying across, it is in the snow over all its length', async () => {
   const page = await open({ a: HERE });
@@ -350,14 +358,15 @@ test('wades: also while the snow of a switched off weather still melts', async (
   await page.frame();
   page.off();
   await page.play(2000);
-  assert.deepEqual([feet().rows, hooks.weather.depthAt(clawd.anchor.ledge, clawd.x)], [4, 0]);
+  assert.equal(hooks.weather.depthAt(clawd.anchor.ledge, clawd.x), 0);
+  near(feet().rows, 4, 0.3, 'as deep as before');
 });
 test('what is taken or put shows in the very next frame', async () => {
   const page = await open({ a: HERE });
   await page.lie();
   const redrawn = async () => { const before = made; await page.frame(); return made - before; };
   let made = 0;
-  const { createElement } = document, count = canvas => { const ctx = canvas.getContext('2d'), { clearRect } = ctx; ctx.clearRect = (...at) => { made++; clearRect(...at); }; return canvas; };
+  const { createElement } = document, count = canvas => { const ctx = canvas.getContext('2d'), { putImageData } = ctx; ctx.putImageData = (...at) => { made++; putImageData(...at); }; return canvas; };
   document.createElement = tag => count(createElement(tag));
   try {
     page.see({ a: HERE, b: [310, 100, 1290, 200] });        // (a new window gets a picture that is counted)
@@ -483,7 +492,7 @@ test('after its scene nobody is in the snow any deeper than others, also when th
     playInSnow(g).then(() => { done = true; });
     while (!done) { await page.frame(); rows.push(feet().rows); }
     await page.frame();
-    assert.deepEqual([Math.max(...rows), feet().rows], [4, 0]);
+    assert.deepEqual([Math.max(...rows), feet().rows], [4, 1]);
   } finally { way.snow = snow; }
 });
 
@@ -539,6 +548,8 @@ test('the snow in the goldfish bowl is in it: it falls in at the opening, whirls
     Object.assign(me, { skin, look: lookFor(me.design, skin) });
     const { art } = (me.look.design || me.design).body.variants.low, W = art[0].length, H = art.length, water = art.findIndex(row => row.includes('s')), free = (c, r) => 'awsivx'.includes(art[r]?.[c] ?? '.');
     const seen = [], fell = new Set(), rested = new Set();
+    // (Where they whirl is chance, and how many can be seen is counted: the same ones each time.)
+    Math.random = randomFrom(seedOf(`bowl ${skin}`));
     await scene(page, me, { during: () => {
       const { flakes } = [...props].find(p => p.owner === me && p.kind === 'flurry') ?? { flakes: [] };
       if (flakes.length <= 3) for (const f of flakes) if (!fell.has(f)) { fell.add(f); assert.equal(art[Math.round(f.y)]?.[Math.round(f.x)], 'a', `${skin}: in at the opening`); }

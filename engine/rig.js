@@ -90,7 +90,7 @@ export function buildToKeep(design, p, now) {
 }
 
 export function buildCompanion(design, p, now) {
-  if (p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
+  if (!import.meta.companionsEmbed && p.pack === 'jetOld') return legacyJetpack(p, ask(now, t => t));
   const side = p.view === 'side';
   // Facing left it's drawn mirrored: its side view, and a front drawing that faces right
   // ("faces": "right", a 3/4 view). A pose says where its eyes look on the screen, so before
@@ -113,7 +113,10 @@ export function buildCompanion(design, p, now) {
   // ("lenses" in its eyes: where each eye would start, in the front drawing).
   const worn = p.glasses && body.lenses ? body.lenses.map(([c, r]) => [L0 + c, top + r]) : eyes;
   // (Resized with care an eye keeps to the drawing; glasses may stick out.)
-  drawEyes(body.eyeStyle, worn, p, { put, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, lids: body.eyelids, inks: body.shutOn, ...(!p.glasses && body.fit?.eyesInside(put, L0, R0)) });
+  // (Whoever is dressed keeps count of the squares of its eyes: looking down they come to where its clothes are.)
+  const wears = p.outfit && (p.outfit.own || [p.outfit.body, p.outfit.head].some(on => on && on !== 'none')), eyeSquares = new Set();
+  const putEye = wears ? (c, r, tag, ink) => { eyeSquares.add(c + ',' + r); put(c, r, tag, ink); } : put;
+  drawEyes(body.eyeStyle, worn, p, { put: putEye, top, bottom, def: { ...body.eyeDef, ...p.eyeColors }, lids: body.eyelids, inks: body.shutOn, ...(!p.glasses && body.fit?.eyesInside(putEye, L0, R0)) });
   // Arms attach at the body's edges, or `at` columns further in (so ears or a wide drawing can
   // stick out past them). Whose arm each one is: armsInView in arms.js.
   // (pose.apart: so many columns further out, and its legs so many rows further down, for one of whom something covers
@@ -174,7 +177,10 @@ export function buildCompanion(design, p, now) {
       const col = which === 'L' ? dc => AL + dc : dc => AR - dc, folded = which === 'L' ? AL + 1 : AR - 3;
       if (pose === 'back') put(AL - 1, ar, dark);
       else if (pose === 'crossed' && (which === 'R' || sole)) for (let c = folded; c < folded + 3; c++) put(c, ar, dark);   // across the front
-      else (ARM[pose] || ARM.side).forEach(([dc, dr], i) => putArm(col(dc), ar + dr, tag, i === 0));
+      else {
+        const cells = ARM[pose] || ARM.side, sleeve = cells.findIndex(([dc]) => dc === -1);          // (its sleeve: the first square beside the body)
+        cells.forEach(([dc, dr], i) => putArm(col(dc), ar + dr, tag, i === sleeve));
+      }
       const [dc, dr] = HAND[pose] || HAND.side;
       hand[which] = [col(dc), ar + dr];
     }
@@ -208,7 +214,6 @@ export function buildCompanion(design, p, now) {
   // torso, not its wings or head); then those also set how wide a cape or a tie sits.
   const dress = design.body.dress && new Set(design.body.dress.map(k => '@' + k));
   // (Only what it wears asks for them.)
-  const wears = p.outfit && (p.outfit.own || [p.outfit.body, p.outfit.head].some(on => on && on !== 'none'));
   const bodyPx = wears ? body.px.filter(([, , tag]) => !dress || dress.has(tag)).map(([c, r]) => [L0 + c, top + r]) : [];
   // On a picture of a play they are put on as on its main drawing, where that lies in the picture ("trunk" in artBody): as
   // wide and as long, so in a hop a cape ends as far above the ground as its feet are. (leg: how many rows come after the
@@ -218,7 +223,7 @@ export function buildCompanion(design, p, now) {
   const dressed = dress && bodyPx.length && !body.trunk ? { ...box, L0: Math.min(...bodyPx.map(q => q[0])), R0: Math.max(...bodyPx.map(q => q[0])) } : box;
   const hat = body.head ? { L0: L0 + body.head.cols[0], R0: L0 + body.head.cols[1], top: top + body.head.top } : null;
   // A front drawing that faces a way ("faces") is dressed like a side view: tie in front, cape behind.
-  const clothed = { put, putUnder, putHat, ...dressed, ar: top + body.clothesRow, side: side || design.body.faces === 'right', bodyPx, armPx, legPx, eyes, hat, dressArms, dressLegs, limbs, design, now };
+  const clothed = { put, putUnder, putHat, ...dressed, ar: top + body.clothesRow, side: side || design.body.faces === 'right', bodyPx, armPx, legPx, eyes, eyeSquares, hat, dressArms, dressLegs, limbs, design, now };
   const hatTop = drawOutfit(p.outfit, p, clothed);
   // Letters of its drawing that stay in front of a hat it wears ("overHat" in its body: the
   // Unicorn's horn pokes out of it; ears could stand up past a brim): drawn again over the hat,
@@ -263,12 +268,13 @@ export function buildCompanion(design, p, now) {
 }
 
 // ---------- bodies ----------
-// Its body now, a block's or a drawing's, with its size in whole pixels (never less than 4 by 2).
+// Body poses squash to at least 4 by 2. A play's picture keeps its own dimensions.
 function bodyNow(design, p, now) {
-  const bw = Math.max(4, Math.round(p.bw)), bh = Math.max(2, Math.round(p.bh));
+  const frame = pictureFor(p.variant);
+  const bw = Math.max(frame ? 1 : 4, Math.round(p.bw)), bh = Math.max(frame ? 1 : 2, Math.round(p.bh));
   if (design.body.kind !== 'art') {
     // (A picture of an animation is a drawing, whatever its body is.)
-    const picture = pictureFor(p.variant || flown(p, now));
+    const picture = frame || (!p.variant && pictureFor(flown(p, now)));
     if (!picture) return blockBody(p, bw, bh, design.body.ink?.drawings[p.view === 'side' ? 'side' : 'front']);
     design = picture.asDrawing(design);
   }
@@ -333,7 +339,11 @@ function artBody(design, p, bw, bh, now) {
   // into the picture can't open wide, so a design can have a look for that ("wide" in its eyes:
   // Glyph's "!"). Then the pictures somebody drew for it in the air (pose.fly, which resetPose
   // leaves alone too: plays.js).
-  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide), shown = asked || flown(p, now) || null;
+  const asked = p.variant || p.form || (p.eyes === 'wide' && body.eyes.wide);
+  // A short arm can vanish behind a large head. A front look can carry the raised sleeve past it.
+  const raised = !side && p.armR === 'up' && !p.hold && !p.grip && !p.apart &&
+    (p.armL === 'up' ? body.arms?.up : p.armL === 'side' && body.arms?.wave);
+  const shown = asked || flown(p, now) || raised || null;
   const under = !!shown && !!body.cycle?.under?.includes(shown);
   const cycle = (!shown || under) && body.cycle;
   const frame = cycle ? ask(now, t => cycle.variants[Math.floor(t * (p.pace ?? 1) / cycle.every) % cycle.variants.length]) : null;
@@ -732,7 +742,9 @@ export function itemArt(design, name, mirrored = false) {
 
 // Block legs hang from the hips. Walking in profile swings them back and forth with the stride
 // (p.stride); the old walkA/walkB steps tilt them a little; spread turns them apart, a kick
-// swings them in turn, and sitting lets them hang over the edge.
+// swings them in turn, and sitting lets them hang over the edge. pose.legsTurn (radians) turns all of them on
+// top of that, as pose.tail does a tail: legs that stay upright under a body bent forward. (Not splayed ones,
+// and not legs that aren't blocks.)
 //
 // Splayed legs (a crab's, "splay": { "hip": row, "reach": [...] }) come out of the body at the
 // hip row and reach out and down to the ground, each as long as its reach says, its foot on the
@@ -753,6 +765,7 @@ function legLimbs(p, { cols, bottom, leg, now, side, w, foot, footRows, splay, a
     else if (mode === 'walkB') angle = i % 2 ? -amp : amp;
     else if (mode === 'kick') angle = (i + kick) % 2 ? 0.5 : -0.5;
     else if (mode === 'spread') angle = i < half ? 0.3 : -0.3;
+    if (!splay) angle += p.legsTurn || 0;
     if (splay) {
       const reach = splay.reach[i % splay.reach.length];
       n = Math.abs(reach); pivotY = splay.hipY + splay.down;

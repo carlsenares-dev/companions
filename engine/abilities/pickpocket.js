@@ -14,6 +14,8 @@ import { tick, wait, animate, lerp, pick, easeOut } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings } from '../activity.js';
+import { hatHere } from '../outfits.js';
+import { wearChosen, wearForNow } from '../settings.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import { say } from '../speech.js';
@@ -33,8 +35,8 @@ const SHINY = {
   spoon: sprite(['.WW.', 'WwwW', '.WW.', '..W.', '..W.'].join('\n'), { W: '#D7DCE2', w: '#B5BDC6' }, -2, -2),
 };
 
-// What it borrows from the friend: its hat (an outfit's, not a skin's), or a shiny thing.
-const loot = F => (F.outfit.head !== 'none' ? { hat: F.outfit.head } : { shiny: pick(Object.keys(SHINY)) });
+// What it borrows from the friend: its hat (an outfit's, not a skin's, and none that somebody made for that friend alone), or a shiny thing.
+const loot = (R, F) => (hatHere(R.design, F.outfit.head) !== 'none' ? { hat: F.outfit.head } : { shiny: pick(Object.keys(SHINY)) });
 
 // The meeting, with both run tokens (the raccoon's first).
 export async function borrow(gR, gF) {
@@ -44,16 +46,15 @@ export async function borrow(gR, gF) {
   const side = await comeBeside(gR, gF, Math.ceil((R.shapes.normal.bw + F.shapes.normal.bw) / 2) + 2);
   if (!side) return;
   F.pose.eyes = side > 0 ? 'left' : 'right';               // (still looking away)
-  const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', got = loot(F), keepR = R.outfit.head;
+  const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', got = loot(R, F);
   let held = null;
   try {
     // Quick as a wink: a hand in...
     R.pose.eyes = side > 0 ? 'left' : 'right';
     await animate(220, gR, t => { R.pose[arm] = REACH * easeOut(t); });
     if (got.hat) {
-      R.restoreHead = keepR; F.restoreHead = got.hat;      // (put back if this is cut short)
-      F.outfit = { ...F.outfit, head: 'none' };
-      R.outfit = { ...R.outfit, head: got.hat };
+      wearForNow(F, { head: 'none' });                     // (both have what was chosen for them again, also if this is cut short)
+      wearForNow(R, { head: got.hat });
     } else {
       held = { kind: 'shiny', owner: R, x: 0, y: 0, hidden: false, art: SHINY[got.shiny] };
       held.drawFront = now => { if (held.hidden) return; const q = held.free ? held : handPoint(R, hand); blit(held.art, q.x, q.y, s, now, null); };
@@ -92,9 +93,7 @@ export async function borrow(gR, gF) {
     await shove(gR, R.x - side * 4 * s, 300, easeOut);
     await animate(220, gR, t => { R.pose[arm] = REACH * easeOut(t); });
     if (got.hat) {
-      R.outfit = { ...R.outfit, head: keepR };
-      F.outfit = { ...F.outfit, head: got.hat };
-      delete R.restoreHead; delete F.restoreHead;
+      wearChosen(R); wearChosen(F);
     } else {
       held.hidden = false;
       const from = handPoint(R, hand), to = { x: F.x, y: F.y - 6 * F.s };
@@ -112,8 +111,7 @@ export async function borrow(gR, gF) {
     await wait(300, gR);
   } finally {
     if (held) props.delete(held);
-    if ('restoreHead' in R) { R.outfit = { ...R.outfit, head: R.restoreHead }; delete R.restoreHead; }
-    if ('restoreHead' in F) { F.outfit = { ...F.outfit, head: F.restoreHead }; delete F.restoreHead; }
+    wearChosen(R); wearChosen(F);
     Object.assign(R.pose, { eyes: 'center', armL: 'side', armR: 'side' });
     F.pose.eyes = 'center';
     setShape(R, 'normal', 'front');

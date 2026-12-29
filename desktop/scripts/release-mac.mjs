@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
 
 import { SECRETS } from './release-check.mjs';
-import { appConfig, command, handOver, options, outputs, parcel } from './release-files.mjs';
+import { appConfig, command, handOver, options, outputs, parcel, sha256 } from './release-files.mjs';
 import { DESKTOP, currentVersion } from './version.mjs';
 
 const NAMES = SECRETS['release-apple'];
@@ -191,14 +191,24 @@ end run
 
 // Mounts a disk image where nobody sees it, runs `what` with its folder, and takes it out again.
 function mounted(image, how, what, { run, wait }) {
+  const told = (plist) => JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist }));
   const plist = again(() => run('hdiutil', ['attach', '-mountrandom', '/Volumes', how, '-noverify', '-noautoopen', '-nobrowse', '-plist', image]), wait);
-  const entities = JSON.parse(run('plutil', ['-convert', 'json', '-o', '-', '-'], { input: plist }))['system-entities'];
+  const entities = told(plist)['system-entities'];
   const { 'mount-point': folder } = entities.find((entity) => entity['mount-point']) ?? {};
   if (!folder) throw new Error(`${basename(image)} could not be opened`);
+  // The whole disk: a try that came too early can have taken out its volume and nothing more, or all of it after all.
+  const [disk] = entities.map((entity) => entity['dev-entry']).filter(Boolean).sort((a, b) => a.length - b.length);
+  const isIn = () => told(run('hdiutil', ['info', '-plist'])).images.some((one) => one['system-entities'].some((entity) => entity['dev-entry'] === disk));
   try {
     return what(folder);
   } finally {
-    again(() => run('hdiutil', ['detach', folder]), wait);
+    again(() => {
+      try {
+        run('hdiutil', ['detach', disk]);
+      } catch (e) {
+        if (isIn()) throw e;
+      }
+    }, wait);
   }
 }
 
@@ -239,7 +249,7 @@ function makeDiskImage({ app, image, product, look, work }, { run, wait }) {
  * are the `credentials`, or null; `look` is bundle.macOS.dmg from tauri.macos.conf.json; `run` and
  * `wait` are `runTool` and a pause in milliseconds, or a test's.
  */
-export function packMac({ tar, out, product, identifier, version, look, secrets }, { run = runTool, wait = pause } = {}) {
+export function packMac({ tar, out, product, identifier, version, executable, look, secrets }, { run = runTool, wait = pause } = {}) {
   const [diskImage, macUpdate] = parcel('mac', version, product).map((name) => join(out, name));
   mkdirSync(out, { recursive: true });
   if (readdirSync(out).length) throw new Error(`${out} isn't empty`);
@@ -251,9 +261,17 @@ export function packMac({ tar, out, product, identifier, version, look, secrets 
     mkdirSync(unpacked);
     run('tar', ['-xf', tar, '-C', unpacked]);
     const app = checkApp(unpacked, product);
-    const info = run('plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', join(app, 'Contents/Info.plist')]).trim();
-    if (info !== identifier) throw new Error(`the app is ${info}, not ${identifier}`);
-    const processors = run('lipo', ['-archs', join(app, 'Contents/MacOS/companions')]).trim().split(/\s+/).sort().join(' ');
+    const program = (path) => join(path, 'Contents/MacOS/companions');
+    const plist = (path) => join(path, 'Contents/Info.plist');
+    const info = (key) => run('plutil', ['-extract', key, 'raw', '-o', '-', plist(app)]).trim();
+    const id = info('CFBundleIdentifier');
+    if (id !== identifier) throw new Error(`the app is ${id}, not ${identifier}`);
+    if (info('CFBundleExecutable') !== 'companions') throw new Error('the bundle starts another executable');
+    for (const key of ['CFBundleShortVersionString', 'CFBundleVersion']) {
+      if (info(key) !== version) throw new Error(`the Mac bundle is not version ${version} (${key})`);
+    }
+    if (sha256(program(app)) !== executable) throw new Error('the Mac executable differs from the checked build');
+    const processors = run('lipo', ['-archs', program(app)]).trim().split(/\s+/).sort().join(' ');
     if (processors !== 'arm64 x86_64') throw new Error(`the app runs on ${processors}, not on both kinds of Mac`);
 
     let sign = (path, ...more) => run('codesign', ['--force', ...more, '--sign', '-', path]);
@@ -272,11 +290,6 @@ export function packMac({ tar, out, product, identifier, version, look, secrets 
         checkTicket(path);
       };
     }
-    const checkSigned = (path) => {
-      run('codesign', ['--verify', '--strict', '--deep', path]);
-      checkTicket(path);
-    };
-
     sign(app, '--options', 'runtime');
     run('codesign', ['--verify', '--strict', '--deep', app]);
     if (secrets) {
@@ -286,6 +299,15 @@ export function packMac({ tar, out, product, identifier, version, look, secrets 
     }
 
     // From here on the app doesn't change any more.
+    const signedProgram = sha256(program(app));
+    const signedInfo = sha256(plist(app));
+    const checkSigned = (path) => {
+      if (sha256(program(path)) !== signedProgram || sha256(plist(path)) !== signedInfo) {
+        throw new Error(`${path} differs from the signed app`);
+      }
+      run('codesign', ['--verify', '--strict', '--deep', path]);
+      checkTicket(path);
+    };
     run('tar', ['--no-mac-metadata', '--no-xattrs', '-czf', macUpdate, '-C', unpacked, basename(app)]);
     const copy = join(work, 'update');
     mkdirSync(copy);
@@ -293,6 +315,7 @@ export function packMac({ tar, out, product, identifier, version, look, secrets 
     checkSigned(checkApp(copy, product));
 
     makeDiskImage({ app, image: diskImage, product, look, work }, { run, wait });
+    mounted(diskImage, '-readonly', (disk) => checkSigned(join(disk, basename(app))), { run, wait });
     sign(diskImage);
     ticket(diskImage);
     mounted(diskImage, '-readonly', (disk) => checkSigned(join(disk, basename(app))), { run, wait });
@@ -323,6 +346,6 @@ await command(import.meta.url, (argv) => {
   const { product, identifier } = appConfig(config);
   const version = currentVersion();
   const { bundle } = JSON.parse(readFileSync(join(DESKTOP, 'src-tauri/tauri.macos.conf.json'), 'utf8'));
-  const notarized = packMac({ tar, out, product, identifier, version, look: bundle.macOS.dmg, secrets });
+  const notarized = packMac({ tar, out, product, identifier, version, executable: process.env.MAC_EXECUTABLE, look: bundle.macOS.dmg, secrets });
   outputs({ ...handOver(out, parcel('mac', version, product)), notarized });
 });

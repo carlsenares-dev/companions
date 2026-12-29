@@ -144,4 +144,4 @@ export function smoke(me, x, y, n = 6, spread = 4) {
 
 // Its run token, quicker in a duel: its waits and animations take `tempo` of the time there (a
 // slow, majestic way about is too slow when someone's fighting it), else the token itself.
-export const hurried = (g, tempo = 0.5) => (g.duel ? { me: g.me, duel: true, tempo, get n() { return g.n; } } : g);
+export const hurried = (g, tempo = 0.5) => (g.duel ? Object.create(g, { tempo: { value: tempo } }) : g);

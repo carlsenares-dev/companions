@@ -47,6 +47,26 @@ for (const [a, b] of [['ares', 'artemis'], ['bit', 'chrome'], ['clawd', 'cerberu
   });
 }
 
+test('a placement during the opening bounce stays put between frames too', async () => {
+  const world = await desk(['bit', 'duck'], 'placement');
+  try {
+    await world.frame();
+    world.place('bit', 'left', 400);
+    world.place('duck', 'left', 700);
+    let peak = 0;
+    for (let i = 0; i < 50; i++) {
+      await world.frame();
+      for (const [id, x] of [['bit', 400], ['duck', 700]]) {
+        const me = world.me(id);
+        assert.deepEqual([me.x, me.y], [x, 270], id);
+        if (id === 'duck') peak = Math.max(peak, me.jump / me.s);
+      }
+    }
+    assert.ok(peak > 2 && peak <= 3, `the duck hops in place: ${peak}`);
+    assert.deepEqual(world.errors, []);
+  } finally { await world.close(); }
+});
+
 // What keeps them apart, by itself: one stands there, the other is moved by whatever moves it.
 async function beside(script) {
   const world = await desk(['bit', 'chrome'], 'keeper');
@@ -108,6 +128,34 @@ test('one in the air over the other\'s head is lifted, not pushed aside, and a h
   Object.assign(A, { x: B.x, jump: 0 });
   free(1e6);
   assert.deepEqual([A.x, A.jump], [B.x, 0]);
+}));
+
+test('one that slid off the other\'s head stands beside it from then on, and goes on from there step by step', () => beside(({ A, B, keep }) => {
+  // (It comes down on it, a little to its left.)
+  const from = Math.sign(A.x - B.x) || 1, top = (B.shape.bh + B.shape.leg) * B.s;
+  Object.assign(A, { x: B.x + from * 4 * A.s, jump: top });
+  let x = A.x;
+  const went = [];
+  for (let n = 0; n < 40; n++) { const was = x; A.jump = Math.max(0, top - n * top / 24); [x] = keep(); went.push((x - was) * from / A.s); }
+  assert.ok(Math.abs(A.x - B.x) > 8 * A.s && A.jump === 0, 'it slid off and stands beside it');
+  assert.ok(Math.max(...went) < 4 && Math.min(...went) > -0.05, `out to the side, and never into it again: ${went.map(w => w.toFixed(1))}`);
+  for (let n = 0; n < 30; n++) { const was = x; A.x += from * 2; [x] = keep(); assert.ok(Math.abs(x - was) <= 2.01, `step ${n}: ${was} to ${x}`); }
+}));
+
+test('one that slid off the other\'s head right at an edge stands no further out than there is something to stand on', () => beside(({ world, A, B }) => {
+  const top = (B.shape.bh + B.shape.leg) * B.s, x1 = A.x - A.anchor.dx, x = B.x + 4 * A.s, edge = B.x + 7 * A.s, stands = () => x1 + A.anchor.dx;
+  const keep = keeper(A, B, { room: (me, way) => (me === A && way > 0 ? Math.max(0, edge - me.x) : 1000) });
+  world.pass(16); keep(world.now);
+  // (Down on its head, and while it slides off there the other one steps up against it.)
+  A.anchor = { ...A.anchor, dx: x - x1 }; Object.assign(A, { x, jump: top });
+  let slid = 0, out = 0;
+  for (let n = 0; n < 120; n++) {
+    A.jump = Math.max(0, top - n * top / 24); if (n > 24) B.x += 1;
+    world.pass(16); keep(world.now); slid = Math.max(slid, A.x); out = Math.max(out, stands());
+  }
+  assert.ok(slid > edge, `it is drawn at ${slid} for a moment, past the edge at ${edge}`);
+  assert.ok(out <= edge + 0.01, `it stood at ${out}, and the edge is at ${edge}`);
+  assert.ok(A.x <= edge + 0.01 && A.jump === 0, `at last it is drawn at ${A.x}`);
 }));
 
 test('a way to somewhere else that never ends doesn\'t hold up the duel', async () => {
@@ -190,4 +238,41 @@ test('where there is hardly room for two, neither is pushed over the edge, and t
     } finally { await world.close(); }
   }
   assert.equal(fights, 15);
+});
+
+// (An app's window is read anew whenever something in it changes, and its lines can have other names and other ends then: runtime/README.md,
+// "When its ground goes away". Whoever is on one keeps the old name while the duel goes on, and the place where that one began.)
+test('a line with another name in the middle of a duel is as long as it is now: nobody backs off past where it begins or ends', async () => {
+  let fights = 0;
+  const line = (name, x1, x2) => ({ id: `app:${name}`, ownerId: 'app', kind: 'edge', x1, x2, y: 450 }), app = { id: 'app', l: 300, r: 1600, t: 200, b: 900, z: 1 };
+  for (const right of [false, true]) for (const [a, b] of [['snowman', 'clawd'], ['frog', 'bit'], ['android', 'duck']]) {
+    const world = await live([a, b], { surfaces: [line('old', 400, 1500)], occluders: [app], width: 1900, height: 1500, size: 5, seed: `named ${a} ${right}`, options: { gatherings: 'never' } });
+    try {
+      world.place(a, 'app:old', right ? 1150 : 750); world.place(b, 'app:old', 950);
+      await world.play(200);
+      const [A, B] = [a, b].map(world.me), t0 = world.now;
+      let D = null, end = null, fell = null;
+      world.runtime.commands.startDuel(A, B);
+      await world.until(() => {
+        D ??= duelOn();
+        // One that shoots, backing off to its end of the line: that is right behind it now.
+        if (end === null && duelOn() && world.now > D.start && D.f.get(A).doing === 'measures' && A.anchor && !A.moving) {
+          end = Math.round(A.x) + (right ? 5 : -5);
+          world.screen.surfaces = [right ? line('new', 400, end) : line('new', end, 1500)];
+        }
+        // (Whoever falls has another run at once, and the duel is over with that.)
+        if (D?.result?.off && fell === null) {
+          const past = [A, B].find(me => (right ? me.x > end : me.x < end));
+          fell = `${past ? `${past.design.id} falls at ${Math.round(past.x)}` : 'it stopped by itself'}, ${Math.round(world.now - D.start)} ms into the duel`;
+        }
+        return world.now - t0 > 1500 && A.idle && B.idle;
+      }, 90000);
+      assert.ok(end !== null, `${a} and ${b}: the line never got another name`);
+      assert.equal(fell, null, `${a} and ${b}, the line ${right ? 'ends' : 'begins'} at ${end} now`);
+      assert.ok(D.result, `${a} and ${b}: it was never decided`);
+      assert.deepEqual(world.errors.map(String), []);
+      fights++;
+    } finally { await world.close(); }
+  }
+  assert.equal(fights, 6);
 });

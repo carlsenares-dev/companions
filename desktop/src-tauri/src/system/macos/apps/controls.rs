@@ -95,8 +95,9 @@ pub(super) struct Walk {
     pub cut_short: bool,
     /// Web areas met and not entered.
     pub web: u32,
-    /// The window's frame when it began, and how far it goes.
+    /// The window's frame when it began, the one its app has for it (`AppWindow::own`), and how far it goes.
     pub at: Rect,
+    own: Rect,
     pub depth: Depth,
     pub cost: super::Cost,
     queue: VecDeque<(Element, Option<usize>)>,
@@ -124,9 +125,20 @@ fn holds(role: &str, subrole: &str, within: &str, depth: Depth) -> Option<Name> 
 }
 
 impl Walk {
-    pub fn new(window: &Element, bounds: Rect, depth: Depth) -> Walk {
+    /// `own`: the frame Accessibility has for the window; other than `bounds` for one in parts, whose elements lie in all of `bounds`.
+    pub fn new(window: &Element, bounds: Rect, own: Rect, depth: Depth) -> Walk {
         let queue = VecDeque::from([(window.clone(), None)]);
-        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, depth, cost: Default::default(), queue, spent: Duration::ZERO }
+        Walk { els: Vec::new(), cut_short: false, web: 0, at: bounds, own, depth, cost: Default::default(), queue, spent: Duration::ZERO }
+    }
+
+    /// A walk that has met these elements and is over with its next turn, for the tests. `unread`: its time was up before it asked for something that this one holds.
+    #[cfg(test)]
+    pub fn over(els: Vec<El>, bounds: Rect, depth: Depth, unread: Option<usize>) -> Walk {
+        let mut walk = Walk::new(&ax::some_element(i32::MAX as u32), bounds, bounds, depth);
+        let left = walk.queue.pop_front().map(|(element, _)| element);
+        walk.queue.extend(left.zip(unread).map(|(element, holder)| (element, Some(holder))));
+        (walk.els, walk.spent) = (els, WALK_ALL);
+        walk
     }
 
     /// Walks on for a turn, breadth first (a toolbar's fields come early). What doesn't show in
@@ -159,14 +171,11 @@ impl Walk {
             Err(_) => return Ok(None), // gone meanwhile
         };
         let (role, subrole) = (ax::string(v[0].as_deref()), ax::string(v[1].as_deref()));
-        let rect = ax::frame(v[2].as_deref(), v[3].as_deref());
-        if let (None, Some(r)) = (parent, rect) {
-            if let Some(size) = elsewhere(&r, &self.at) {
-                return Ok(Some(Turn::Elsewhere { size }));
-            }
-        }
+        let (rect, shows) = match self.placed(ax::frame(v[2].as_deref(), v[3].as_deref()), parent) {
+            Ok(placed) => placed,
+            Err(turn) => return Ok(Some(turn)),
+        };
         self.web += u32::from(role == "AXWebArea");
-        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
         let within = parent.map_or("", |p| self.els[p].role.as_str());
         let (me, mut read) = (self.els.len(), Read::Not);
         if let Some(name) = holds(&role, &subrole, within, self.depth).filter(|_| shows) {
@@ -182,6 +191,23 @@ impl Walk {
         }
         self.els.push(El { id: ax::hash(&el), role, subrole, rect, parent, read, element: Some(el) });
         Ok(None)
+    }
+
+    /// The frame an element counts with, of the one its app tells, and whether something of it shows (then it is asked what it holds). The window
+    /// itself has to be where the window list has it, by the frame that its app knows; it counts with all of its parts, or what
+    /// lies in the others (tabs, a toolbar) wouldn't show. An error: how the turn ends when it is somewhere else.
+    pub fn placed(&self, told: Option<Rect>, parent: Option<usize>) -> Result<(Option<Rect>, bool), Turn> {
+        let mut rect = told;
+        if let (None, Some(r)) = (parent, told) {
+            if let Some(size) = elsewhere(&r, &self.own) {
+                return Err(Turn::Elsewhere { size });
+            }
+            if self.own != self.at {
+                rect = Some(self.at);
+            }
+        }
+        let shows = rect.is_none_or(|r| r.is_empty() || view(&self.els, parent, &self.at).is_some_and(|v| v.intersect(&r).is_some()));
+        Ok((rect, shows))
     }
 
     /// Whoever still has something in the queue wasn't read.
@@ -213,6 +239,13 @@ pub(super) fn view(els: &[El], inside: Option<usize>, window: &Rect) -> Option<R
         at = els[k].parent;
     }
     Some(shown)
+}
+
+/// The elements that lead to element `i`: the window first, each of them held by the one before, `i` itself last.
+pub(super) fn way_to(els: &[El], i: usize) -> Vec<Element> {
+    let mut way: Vec<Element> = std::iter::successors(Some(i), |&k| els[k].parent).filter_map(|k| els[k].element.clone()).collect();
+    way.reverse();
+    way
 }
 
 /// Whether one of the elements that hold element `i` is like that.
@@ -251,6 +284,7 @@ pub(super) fn parts(els: &[El], window: &Rect) -> Vec<Part> {
             Part {
                 role,
                 rect: shown.unwrap_or_default(),
+                clipped: shown.zip(e.rect).map_or([false; 2], |(v, r)| [v.top != r.top, v.bottom != r.bottom]),
                 parent: e.parent,
                 hidden: shown.is_none() || between || within(els, i, |p| p.read == Read::Not),
                 password: e.subrole == "AXSecureTextField",
@@ -414,6 +448,18 @@ mod tests {
         assert!(spots[0].stand_only);
         // The address field: its box's top.
         assert_eq!((spots[1].y, spots[1].x1, spots[1].x2, spots[1].weight), (108, 404, 796, WEIGHT_FIELD));
+
+        let sum = WINDOW.left + WINDOW.right;
+        let mut mirrored = els;
+        for el in &mut mirrored {
+            el.rect = el.rect.map(|r| Rect::new(sum - r.right, r.top, sum - r.left, r.bottom));
+        }
+        let other = field_spots(&mirrored, &WINDOW);
+        assert_eq!(other.len(), spots.len());
+        for (left, right) in other.iter().zip(&spots) {
+            assert_eq!((left.y, left.x1, left.x2, left.weight, left.stand_only),
+                (right.y, sum - right.x2, sum - right.x1, right.weight, right.stand_only));
+        }
     }
 
     #[test]
@@ -444,6 +490,17 @@ mod tests {
         ];
         let spots = field_spots(&form, &WINDOW);
         assert_eq!((spots[0].x1, spots[0].x2, spots[0].y), (204, 596, 400));
+    }
+
+    #[test]
+    fn a_scroll_area_cannot_make_a_new_field_top() {
+        let els = vec![
+            El::new("AXWindow", "", WINDOW, None),
+            El::new("AXScrollArea", "", Rect::new(200, 200, 900, 700), Some(0)),
+            El::new("AXTextField", "", Rect::new(300, 180, 700, 220), Some(1)),
+        ];
+        assert_eq!(parts(&els, &WINDOW)[2].clipped, [true, false]);
+        assert!(field_spots(&els, &WINDOW).is_empty());
     }
 
     #[test]
@@ -533,14 +590,15 @@ mod tests {
         assert_eq!((of("AXWebArea", "AXSplitter", thin), of("AXWindow", "AXSplitter", thin).1), ((Role::Line, false), true));
         assert_eq!((of("AXWebArea", "AXGroup", thin).1, of("AXWindow", "AXGroup", thin).1), (false, true));
         // A chat's box: the line of words alone, and one with room around it.
-        let low = Rect::new(200, 300, 600, 324);
-        assert_eq!([("AXWebArea", low), ("AXWebArea", row), ("AXWindow", low)].map(|(outer, r)| of(outer, "AXTextArea", r).0), [Role::Label, Role::Field, Role::Field]);
+        let high = |h: i32| Rect::new(200, 300, 600, 300 + h);
+        assert_eq!([24, 31, 32, 40].map(|h| of("AXWebArea", "AXTextArea", high(h)).0), [Role::Label, Role::Label, Role::Field, Role::Field]);
+        assert_eq!(of("AXWindow", "AXTextArea", high(24)).0, Role::Field);
     }
 
     #[test]
     fn whoever_holds_what_a_walk_did_not_get_to_was_not_read() {
         let app = ax::some_element(1);
-        let mut walk = Walk::new(&app, WINDOW, Depth::All);
+        let mut walk = Walk::new(&app, WINDOW, WINDOW, Depth::All);
         walk.queue = VecDeque::from([(app.clone(), Some(2)), (app, Some(2))]);
         walk.els = [("AXWindow", None), ("AXGroup", Some(0)), ("AXList", Some(0))].map(|(role, parent)| El::new(role, "", WINDOW, parent)).into();
         walk.end();

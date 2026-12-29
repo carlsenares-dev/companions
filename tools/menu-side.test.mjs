@@ -7,6 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { side } = await import('../ui/menu/side.js'), { page } = await import('../ui/menu/page.js'), { hasOf } = await import('../ui/menu/has.js');
 const { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js'), { draw, h } = await import('../ui/menu/tree.js');
+const { inSkin, layOver, takeOff } = await import('../engine/look-over.js');
+const { EVEN, riseOf } = await import('../ui/menu/pics.js'), { OUTFITS, hatHeight } = await import('../engine/outfits.js');
 
 const read = path => JSON.parse(readFileSync(new URL(`../companions/${path}`, import.meta.url), 'utf8'));
 const IDS = [...new Set(['bit', 'clawd', 'tux', ...read('index.json').slice(0, 9)])];
@@ -65,6 +67,13 @@ test('one that was switched off stays where it is until the page is left, so tha
   assert.deepEqual(listed(tree()), ['bit', 'tux']);
 });
 
+test('a switch has the same name on and off, with what a click does as its title: “Take Clawd off screen, on” would say the opposite', () => {
+  const { at, tree } = begin(['bit', 'clawd']), its = () => { const { props } = every(tree(), one => one['data-focus'] === 'onscreen:clawd')[0]; return [props['aria-label'], props['aria-checked'], props.title]; };
+  assert.deepEqual(its(), ['On screen: Clawd', 'true', 'Take Clawd off screen']);
+  at.on = ['bit'];
+  assert.deepEqual(its(), ['On screen: Clawd', 'false', 'Put Clawd on screen']);
+});
+
 test('in the place of one that was deleted there is its Undo', () => {
   const { at, tree } = begin(['bit', 'clawd', 'tux']);
   tree();
@@ -117,6 +126,15 @@ test('nobody on the screen: that is said, and everything else is there', () => {
   assert.equal(place.page, 'everyone');
 });
 
+test('a name on the big picture says how long it is, so that a long one is smaller', () => {
+  const { page } = begin(), long = is => every(page(is), (props, node) => node.tag === 'h1')[0].props.style?.['--long'];
+  assert.equal(long({ title: 'Bit', picture: null }), 3);
+  assert.equal(long({ title: h('button', {}, 'Chromie'), label: 'Chromie', picture: null }), 7, 'also when it can be pressed');
+  assert.ok(long({ title: '\u30d3\u30c3\u30c8', picture: null }) > 5, 'Japanese letters are wider');
+  assert.ok(long({ title: 'WWWWWW', picture: null }) >= 1.5 * long({ title: 'llllll', picture: null }), 'an M or a W is wider than other letters');
+  assert.equal(long({ title: 'Settings' }), undefined, 'without the picture every title is as large');
+});
+
 test('what a host doesn’t have isn’t in the side bar', () => {
   const { tree } = begin(['bit'], { has: {} });
   assert.deepEqual(every(tree(), props => props.class?.startsWith('item')).map(node => node.props['data-focus']), ['everyone', 'add', 'appentry']);
@@ -140,6 +158,14 @@ test('small signs say who stopped, who keeps still and whose changes aren’t fi
   const signs = Object.fromEntries(every(tree(), isClass('pick')).map(node => [node.props['data-item'], every(node, props => props.role === 'img').map(one => one.props['aria-label'])]));
   applySettings(all.clawd, {});
   assert.deepEqual(signs, { bit: ['Not on screen right now'], clawd: ['Still'], tux: ['Unfinished changes'] });
+});
+
+test('its picture there is as it was chosen, also while it wears something else for a moment', () => {
+  const { tree } = begin(), its = () => every(tree(), (props, node) => node.tag === 'canvas')[0].props.mark, before = its(), layer = inSkin('gold');
+  layOver(all.bit, layer);
+  try { assert.equal(its(), before); } finally { takeOff(all.bit, layer); }
+  applySettings(all.bit, { skin: 'gold' });
+  try { assert.notEqual(its(), before, 'a skin that was chosen is to be seen'); } finally { applySettings(all.bit, {}); }
 });
 
 test('many on the screen, or a compact list: the rows are lower', () => {
@@ -196,11 +222,29 @@ test('a button that is held down on one page isn’t the next page’s: another 
 });
 
 test('a host gives only what it has', () => {
-  const small = hasOf({ runtime: { hasWeather: false }, settings: {} }), made = {}, drawing = { copy: {}, skins: {}, animations: {} };
+  const small = hasOf({ runtime: { hasWeather: false }, settings: {}, together: false }), made = {}, drawing = { copy: {}, skins: {}, animations: {}, hats: {} };
   assert.deepEqual(Object.values(small).filter(Boolean), []);
   assert.deepEqual(hasOf({ runtime: { hasWeather: true }, settings: { computer() {} }, everyone: {}, opens: {}, scene() {}, made, drawing, apps: {}, appIcons: {} }),
-    { make: true, editor: true, copy: true, skins: true, animations: true, apps: true, hide: true, opens: true, computer: true, picture: true, snow: true });
+    { make: true, editor: true, copy: true, skins: true, animations: true, hats: true, apps: true, hide: true, opens: true, computer: true, picture: true, snow: true, together: true });
   const tryIt = hasOf({ runtime: { hasWeather: true }, made, drawing: {}, snow: () => false });
   assert.deepEqual([tryIt.make, tryIt.editor, tryIt.copy, tryIt.skins, tryIt.apps, tryIt.snow], [true, true, false, false, false, false]);
   assert.equal(hasOf({ runtime: {}, drawing }).skins, false, 'nothing of one’s own without a place to keep it');
+  assert.equal(hasOf({ runtime: {} }).together, true, 'how often they get together can be set wherever the host doesn’t say it itself');
+});
+
+// (They are 8 to 21 pixels high, one of one's own can be higher. A screen has one, two or three of its own to a point.)
+test('the pictures in the side bar stand in the middle of their rows, beside the names: low and tall ones, in a compact list, too', () => {
+  const highest = Math.max(...Object.keys(OUTFITS.head).map(name => hatHeight(name)));
+  assert.ok(highest >= 3, `${highest} rows`);
+  for (const [row, { h: high, even, over, hat: spare, under }] of Object.entries({ row: EVEN.row, low: EVEN.low })) for (const dots of [1, 2, 3]) for (let tall = 8; tall <= 32; tall++) {
+    const each = Math.max(1, Math.min(Math.floor(even * dots), Math.floor((high + over) * dots / tall))), body = tall * each, says = `${row}, ${tall} pixels, ${dots} to a point`;
+    const its = { high: high * dots, body, over: (over + spare) * dots, under: under * dots }, rise = riseOf({ ...its, hat: 0 }), room = (over + spare + high + under) * dots;
+    if (tall <= 21) assert.ok(Math.abs(rise + body / 2 - (under + high / 2) * dots) <= dots, says);
+    // (With a hat on it stays where it is as long as there is room for both. No hat there is, on the highest one either, is cut off.)
+    for (let pixels = 1; pixels <= highest; pixels++) {
+      const hat = pixels * each, with_ = riseOf({ ...its, hat });
+      assert.ok(with_ >= 0 && with_ <= rise && with_ + body + hat <= room, `${says}, a hat of ${pixels}`);
+      assert.ok(with_ === rise || with_ + body + hat > room - 1, `${says}, a hat of ${pixels}: lower than it has to be`);
+    }
+  }
 });

@@ -18,12 +18,13 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.json': 'application/json', '.css': 'text/css', '.map': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 // Serves the repository (or another folder, `root`) on a random local port with `csp` on every response.
+// Aliases serve the same file at another URL.
 // `rewrite(pathname, params, body)` may return a changed body (a page served with the bundle's tag, say).
-export async function serve({ csp, rewrite = null, root = ROOT }) {
+export async function serve({ csp, aliases = {}, rewrite = null, root = ROOT }) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://local'), pathname = decodeURIComponent(url.pathname);
     if (pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
-    const file = path.join(root, path.normalize(pathname));
+    const file = path.join(root, path.normalize(Object.hasOwn(aliases, pathname) ? aliases[pathname] : pathname));
     if (!file.startsWith(root + path.sep)) { res.writeHead(403, { 'Content-Security-Policy': csp }).end(); return; }
     let body;
     try { body = await fsp.readFile(file); } catch { res.writeHead(404, { 'Content-Security-Policy': csp }).end(); return; }
@@ -78,10 +79,14 @@ export async function launchBrowser({ more = [] } = {}) {
   // (3 and 4: where the browser reads and writes the protocol)
   const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   async function close() {
-    if (browser.exitCode === null) {
-      const exited = new Promise(resolve => { browser.once('exit', resolve); setTimeout(resolve, 3000); });
-      browser.kill();
+    // (One that is stuck doesn't answer the friendly end, and would go on for hours.)
+    for (const signal of ['SIGTERM', 'SIGKILL']) {
+      if (browser.exitCode !== null || browser.signalCode !== null) break;
+      let timer;
+      const exited = new Promise(resolve => { browser.once('exit', resolve); timer = setTimeout(resolve, 3000); });
+      browser.kill(signal);
       await exited;
+      clearTimeout(timer);
     }
     // Chrome's helpers (its crash reporter, the updater) inherit the pipes and can outlive it: let go
     // of them, or Node waits for them before it exits.
@@ -168,5 +173,8 @@ export async function openTarget(cdp) {
     if (method === 'Log.entryAdded') logs.push({ level: p.entry.level, text: `${p.entry.source}: ${p.entry.text}` });
   });
   for (const domain of ['Runtime', 'Log', 'Page']) await target.send(`${domain}.enable`);
+  // The same on every computer: some ask for less motion (GitHub's Macs, Windows on a server), and there everybody would stand
+  // still. A test that is about that asks for it itself, the same way.
+  await target.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
   return target;
 }

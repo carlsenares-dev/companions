@@ -7,15 +7,18 @@ import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
 import { loadEveryone } from '../engine/designs.js';
 import { createRuntime } from '../runtime/index.js';
+import { firstFiles, restoreCast } from '../runtime/first-files.js';
 import { createBrowserInput } from '../runtime/input.js';
 import { createStorage } from '../runtime/storage.js';
 import { isMadeId, isOtherKind } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
+import { createHats } from '../maker/own-hats.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
+import { createHatEditor } from '../maker/editor/hat-editor.js';
 import { createPlayEditor } from '../maker/editor/play-editor.js';
 import { createSkinEditor } from '../maker/editor/skin-editor.js';
 import { canCopy } from '../maker/editor/from-companion.js';
@@ -24,6 +27,8 @@ import { createScene } from '../maker/scene-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { takeDrops } from '../ui/files.js';
 import { createDrawingMenu } from '../ui/drawing.js';
+import { createOwnMoves } from '../ui/menu/own-moves.js';
+import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
@@ -45,14 +50,18 @@ const world = createPreviewWorld(scene);
 world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
 let local;
 try { local = localStorage; } catch { /* storage is optional */ }
+$('unkept').hidden = !!local;
 const store = createStorage(local);
-const kept = createKept({ storage: local, page: window, locks: navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
+const kept = createKept({ storage: local, page: window, locks: local && navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
 // (Without a list the menu says so: runtime/made.js asks for it too.)
-const madeOnes = (await kept.list().catch(error => { console.error(error); return { files: [] }; })).files.filter(({ text }) => !isOtherKind(text)).map(({ id }) => id);
+const { files } = await kept.list().catch(error => { console.error(error); return { files: [] }; });
 function savedOnScreen() {
   try {
     const ids = JSON.parse(store.get('onScreen', 'null'));
-    if (Array.isArray(ids)) { const here = ids.filter(id => !isMadeId(id) || madeOnes.includes(id)); if (here.length || !ids.length) return here; }
+    if (Array.isArray(ids)) {
+      const here = ids.filter(id => !isMadeId(id) || files.some(file => file.id === id && !isOtherKind(file.text)));
+      if (here.length || !ids.length) return here;
+    }
   } catch { /* defaults */ }
   return ['clawd', ...['chrome', 'terminal', 'explorer'].filter(id => store.get('friend.' + id, '1') === '1')];
 }
@@ -66,17 +75,24 @@ const languages = {
     return res.ok ? res.json() : null;
   },
 };
-const starting = savedOnScreen();
+const starting = savedOnScreen(), first = firstFiles(starting, files, store);
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { companions: starting, size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
 const { run, runPair, runGroup, startParty, startDuel, turnEvil } = runtime.commands;
 const setOnScreen = (me, on) => runtime.setOnScreen(me.design.id, on);
+const restored = restoreCast(runtime, kept, first);
+// Clawd starts on the search bar.
+const lookAround = () => { if (cast.includes(clawd)) run(clawd, g => acts.lookAround(g)); };
+if (!first.has('clawd')) lookAround();
+runtime.start();
+await restored;
+if (first.has('clawd')) lookAround();
 // ---------- chat bar (Clawd) ----------
 function placeChatbar() {
   const w = chatbar.offsetWidth || 300, top = clawd.bbox ? clawd.bbox.t : clawd.y - 40;
@@ -107,21 +123,25 @@ on(document, 'keydown', e => {
 
 
 // The menu, with the preview's own row: chatting with Clawd. Show me plays on this page's runtime. From here on it
-// takes the files that are dropped.
+// takes the files that are dropped. (With ?timer nobody waits for the browser's frames, which the big picture in it lives on: a still one then.)
 const making = createMade({ runtime, host: kept }), drafts = createDrafts({ host: kept, made: making });
-const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own);
+const own = { runtime, made: making, drafts, host: kept }, skins = createSkins(own), animations = createAnimations(own), hats = createHats(own);
 const { remove, restore, deleted, restoreDeleted } = drafts, made = { ...making, remove, restore, deleted, restoreDeleted };   // (a companion's draft goes and comes back with it)
 await made.ready;
 on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); });
 on(window, 'pagehide', () => drafts.flush());
-for (const id of starting) if (isMadeId(id) && all[id]) runtime.setOnScreen(id, true);   // (not one whose design couldn't be loaded)
 scene.dataset.drop = t('made.dropNow');
-const { mountSettings } = await import('./menu-here.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
-const panel = mountSettings({ root: $('settings'), runtime, made, scene: createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { animations, open: createPlayEditor } }, dropOn: document.documentElement,
+const { mountSettings } = await import('../ui/menu.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
+const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor }, hats: { menu: createHatsMenu, hats, open: createHatEditor } }, dropOn: document.documentElement,
   ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();
 if (early.length) panel.takeFiles(early);
+if (!local) on(window, 'beforeunload', e => {
+  panel.finish();
+  const goes = drafts.unfinished().length || Object.keys(all).some(made.isMade) || skins.whose().length || animations.whose().length || hats.list().hats.length;
+  if (goes || panel.unsaved() || drafts.unsent().length) { e.preventDefault(); e.returnValue = true; }
+});
 const reopen = $('reopen');
 // ---------- windows: drag by the title bar; the dots close or shrink them ----------
 windows.forEach(win => {
@@ -140,34 +160,31 @@ windows.forEach(win => {
     win.style.left = l0 + 'px'; win.style.top = t0 + 'px';
     win.style.zIndex = raise();
     bar.setPointerCapture(e.pointerId);
+    win.dataset.dragged = '';                                // (world.js tells the companions on it how it goes)
     const move = ev => {
       win.style.left = clamp(l0 + ev.clientX - sx, -r.width + 80, env.W - 80) + 'px';
       win.style.top = clamp(t0 + ev.clientY - sy, 7 * env.MAX_S, env.H - 40) + 'px';
     };
-    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    const up = () => { delete win.dataset.dragged; bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
     on(bar, 'pointermove', move);
     on(bar, 'pointerup', up);
     on(bar, 'pointercancel', up);
   });
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
-// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (The menu here has no card for the weather.)
-const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom;
-const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; };
+// Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the menu the snow is on the page Everyone, too.)
+const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom, overFull = $('snow-over-full'), over = () => runtime.getOptions().weather.overFull;
+const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = overFull.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; overFull.textContent = over() ? 'No snow over full-screen windows' : 'Snow over full-screen windows'; };
 on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
 on(more, 'click', () => runtime.commands.moreSnow());
 on(thaw, 'click', () => runtime.setOptions({ weather: { kind: 'off' } }));
 on(bottom, 'click', () => runtime.setOptions({ weather: { bottom: !below() } }));
+on(overFull, 'click', () => runtime.setOptions({ weather: { overFull: !over() } }));
 runtime.on('change', offerThaw);
 offerThaw();
 
 
-// The preview starts Clawd on its search bar; hosts choose their own opening scene.
-if (cast.includes(clawd)) {
-  run(clawd, g => acts.lookAround(g));
-}
 runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
-runtime.start();
 
 // A handle for poking at the preview from the console.
 window.__companion = { runtime, panel, made, drafts, skins, animations, clawd, all, cast, acts, together, fights, clocks, props, discoverLedges,

@@ -3,7 +3,7 @@
   "name": "Phoenix",
   "group": "Mythology",
   "kind": "firebird",
-  "about": "The phoenix, the firebird of the old myths that burns itself up and rises young again from its own ashes: red, orange and gold plumage, a crest and a long tail of flame, flames flickering along its wings. It flies on wings of fire, glides down burning and streaks across the sky as fire; it flings burning feathers, dives in flame and blows a gust of embers; it preens its flame feathers, sings notes of fire, perches up high glowing, and its tears heal a friend. Its sleep is the myth: it burns down to ashes, and a chick hatches from them and grows back. Its own skins: Ice phoenix, Rainbow plumage, Fenghuang (the Chinese phoenix of the five colors) and Bennu (the Egyptian heron of the sun).",
+  "about": "The firebird of the old myths: red, orange and gold, with a long tail of flame. It flies on wings of fire, sings notes of fire, and its tears heal a friend. Its sleep is the myth: it burns down to ashes, and a chick hatches from them and grows back.",
   "body": {
     "kind": "art",
     "hot": true,
@@ -244,7 +244,14 @@
           "...vVVAVVVVv...",
           "..wvVVVVVVVvw.."
         ],
-        "eyes": []
+        "eyes": [],
+        "head": {
+          "cols": [
+            5,
+            9
+          ],
+          "top": 13
+        }
       },
       "ashes2": {
         "art": [
@@ -265,7 +272,14 @@
           "...vVCVVVAVv...",
           "..wvVVVOVVVvw.."
         ],
-        "eyes": []
+        "eyes": [],
+        "head": {
+          "cols": [
+            5,
+            9
+          ],
+          "top": 13
+        }
       },
       "chick": {
         "art": [
@@ -666,6 +680,7 @@
     "weather": ["snowmelt"]
   },
   "fight": {
+    "daring": 0.25,
     "fall": "rebirth"
   },
   "evil": {
@@ -733,6 +748,9 @@
         "A": "#E8642A",
         "C": "#B8341C",
         "Z": "#6A1A12"
+      },
+      "eyes": {
+        "iris": "#FFC83A"
       }
     },
     "ice": {
@@ -963,7 +981,14 @@
               "...vVVLVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "ashes2": {
             "art": [
@@ -984,7 +1009,14 @@
               "...vVLVVVLVv...",
               "..wvVVVLVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "chick": {
             "art": [
@@ -1490,7 +1522,14 @@
               "...vVVAVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "ashes2": {
             "art": [
@@ -1511,7 +1550,14 @@
               "...vVCVVVAVv...",
               "..wvVVVOVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "chick": {
             "art": [
@@ -2071,7 +2117,14 @@
               "...vVVAVVVVv...",
               "..wvVVVVVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "ashes2": {
             "art": [
@@ -2092,7 +2145,14 @@
               "...vVCVVVAVv...",
               "..wvVVVOVVVvw.."
             ],
-            "eyes": []
+            "eyes": [],
+            "head": {
+              "cols": [
+                5,
+                9
+              ],
+              "top": 13
+            }
           },
           "chick": {
             "art": [

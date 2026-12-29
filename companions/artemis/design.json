@@ -3,7 +3,7 @@
   "name": "Artemis",
   "group": "Mythology",
   "kind": "hunting goddess",
-  "about": "Artemis, the Greek goddess of the hunt, the wild and the moon: a silver crescent in her copper hair, a short green hunting tunic, a quiver on her back and her silver bow. Four outfits of her own: Diana, Selene, Winter Huntress and Golden Huntress.",
+  "about": "Artemis, the Greek goddess of the hunt, the wild and the moon: a silver crescent in her copper hair, a short green hunting tunic, a quiver on her back and her silver bow.",
   "body": {
     "kind": "art",
     "art": [
@@ -238,7 +238,7 @@
     }
   },
   "outfits": ["head"],
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7, "ultra": "moonbow" },
   "moves": {
     "walk": "profile",
     "attack": "huntress",

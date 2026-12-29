@@ -99,7 +99,9 @@ export async function openHelper(tmp, { args = [] } = {}) {
     async hasKeyboard(window) { return (await ask({ do: 'hasKeyboard', id: window.id })).keyboard; },
     // The real pointer: moved to a place (a drag while its button is down), its left button pressed or let go, and where
     // it is now ({ x, y }, and `why` when the system lets this program neither move it nor press the button).
-    async point({ x, y }) { await ask({ do: 'point', x, y }); },
+    // (`moves`: with a real movement of the mouse, down by a pixel.)
+    async point({ x, y, moves }) { await ask({ do: 'point', x, y, ...(moves && { moves }) }); },
+    async taskbar() { return (await ask({ do: 'taskbar' })).top; },
     async button(down) { await ask({ do: 'button', down }); },
     pointer: () => ask({ do: 'pointer' }),
     // Puts the pointer there without a hand's movement, which macOS lets every program do, and answers when, as `drag`.
@@ -135,8 +137,24 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // window (or its program) stopped being the one that gets the keys, keyboard: whether they go into that text now }.
     async field(window) { await ask({ do: 'field', id: window.id }); },
     async typed(window) { const { text, lost, keyboard } = await ask({ do: 'typed', id: window.id }); return { text, lost, keyboard }; },
-    // The program in front ({ front: its process, name }) and the windows on the screen, the one in front first: { id, pid, layer }.
+    // The program in front ({ front: its process, name }) and the windows on the screen, the one in front first: { id, pid, layer,
+    // frame } (the frame on macOS only).
     async who() { const { front, name, order } = await ask({ do: 'who' }); return { front, name, order }; },
+    // ---------- what the app is to macOS (checks.mjs, the part `dock`) ----------
+    // The app with that process: its `kind`, 'regular' (in the Dock and in Cmd+Tab) or 'accessory' (a menu bar app), whether it is
+    // the `active` one or `hidden`, and whether the menu bar is its own (`menuBar`).
+    async app(app) { const { kind, active, hidden, menuBar } = await ask({ do: 'app', app }); return { kind, active, hidden, menuBar }; },
+    // Hides it, as Cmd+H does and Hide Others in another app; and opens it while it runs, as from the Finder.
+    async hide(app) { await ask({ do: 'hide', app }); },
+    async reopen(app) { await ask({ do: 'reopen', app }); },
+    // `icons`: how many it has in the Dock. 'click' clicks its icon there and 'quit' chooses Quit in the icon's menu. `why`: this
+    // computer doesn't let the test do that, else null. Throws when the icon or its Quit isn't there.
+    async dock(app, what) { const { icons = 0, why = null } = await ask({ do: 'dock', app, what }); return { icons, why }; },
+    // Switches Stage Manager on or off for all of the computer, so only for one that is lent out (unattended.mjs lentOut()).
+    // Answers null, or why not.
+    async stageManager(on) {
+      try { execFileSync('/usr/bin/defaults', ['write', 'com.apple.WindowManager', 'GloballyEnabled', '-bool', String(on)], { stdio: ['ignore', 'ignore', 'pipe'] }); return null; } catch (e) { return e.message; }
+    },
     // The shape the pointer has now, whoever gave it, in a word.
     async shape() { return (await ask({ do: 'shape' })).shape; },
     // These take the helper for as long as they last, so what is watched meanwhile needs one of its own. `from` and `to` are on the
@@ -157,6 +175,8 @@ export async function openHelper(tmp, { args = [] } = {}) {
     // Has Windows show everything so many steps larger than it recommends for this screen (100, 125, 150 %), for all of the
     // computer. Answers null, or why not.
     async scale(steps) { return (await ask({ do: 'scale', steps })).why ?? null; },
+    // Whether Windows' taskbar hides itself, for all of the computer. Answers null, or why not.
+    async hideTaskbar(on) { return (await ask({ do: 'hideTaskbar', on })).why ?? null; },
 
     // The system's windows for saving a file that belong to the process `app`: { open, saw }. Each of `open` has the `name`
     // it proposes, the folder it is `at` as it says it itself, whether it is `above` the window `own` (its key) and `how` that

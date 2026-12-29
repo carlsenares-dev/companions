@@ -8,11 +8,11 @@
 //                              its name doesn't say it
 //   companion.<id>.about       its description                    companion.santa.about: Santa Claus, round …
 //   group.<Group>              a group of companions               group.Critters: Animals
-//   action.<id>                an action from engine/catalog.js     action.nap: Naps while away
+//   action.<id>                an action from engine/catalog.js     action.bed: Sleeps in bed   (only one with a switch)
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
 //                              it walks, fights and sleeps)
-//   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Walks sideways
+//   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Walks
 //   style.attack.<style>       how it fights pests (sword)          style.attack.sword: Sword swing
 //   attack.<style>.<move>      one move of an attack made of        attack.hoplite.thrust: Spear thrust
 //                              several (an ability's "moves")
@@ -33,10 +33,10 @@ import { tr } from '../engine/i18n.js';
 import { attackStyle, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
 import { SKINS, lookFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
-import { ACTIVITY, OWN_LEVELS } from '../engine/activity.js';
+import { ACTIVITY, OWN_LEVELS, STILL } from '../engine/activity.js';
 import { GROUP_ORDER, groupOf } from './groups.js';
 
 // Companions in the order of their groups.
@@ -45,7 +45,7 @@ const rank = me => GROUP_ORDER.indexOf(groupOf(me.design)) + 1 || GROUP_ORDER.le
 export const inListOrder = companions => [...companions].sort((a, b) => rank(a) - rank(b));
 
 // The engine's own ways of walking, fighting and sleeping (the others are abilities with a label).
-export const WALKS = { walk: 'Walks', profile: 'Walks sideways', hop: 'Hops', fly: 'Flies', roll: 'Rolls', none: 'Floats' };
+export const WALKS = { walk: 'Walks', profile: 'Walks', hop: 'Hops', fly: 'Flies', roll: 'Rolls', none: 'Floats' };
 export const ATTACKS = { sword: 'Sword swing' };
 export const SLEEPS = { bed: 'Sleeps in bed', sit: 'Naps' };
 // The screen's behavior levels, and a companion's own: those and Still, which only a companion can be.
@@ -74,9 +74,15 @@ export function skinName(design, key) {
   if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
-export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
+// Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
+export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);
+// (One that a person made has the name they gave it. It's among those that this design can wear.)
+export const hatName = (key, design = null) => (Object.hasOwn(OUTFITS.head, key) || !design ? tr(`hat.${key}`, OUTFITS.head[key] ?? key) : wardrobe(design, 'head')[key] ?? key);
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);
 export const levelName = key => tr(`level.${key}`, OWN_LEVELS[key]?.label ?? key);
+// The level of everybody without one of their own (options: the runtime's getOptions()). Where the system asks for less motion that is Still
+// until somebody chooses one.
+export const levelForAll = ({ activity, activityChosen, reducedMotion }) => (reducedMotion && !activityChosen ? STILL : activity);
 export const sizeName = step => tr(`size.${step}`, SIZES[step] ?? String(step));

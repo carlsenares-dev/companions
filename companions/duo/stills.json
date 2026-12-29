@@ -1,0 +1,22 @@
+{
+  "near": {"at":0,"of":"d1d2927f"},
+  "nap": {"at":1,"of":"372653b3"},
+  "owlflight": {"at":2,"of":"08a5ce8a"},
+  "lesson": {"at":3,"of":"39549661"},
+  "streak": {"at":4,"of":"d6d46e6e"},
+  "greetings": {"at":5,"of":"aa263332"},
+  "nudge": {"at":6,"of":"215b3ce1"},
+  "pointer": {"at":7,"of":"b12414af"},
+  "pests:bug": {"at":8,"of":"250efdfa"},
+  "fight.duel": {"at":9,"of":"5a9e35ee"},
+  "lounge": {"at":10,"of":"63fd9abb"},
+  "lean": {"at":11,"of":"5a9e35ee"},
+  "text": {"at":12,"of":"41d67733"},
+  "sunglasses": {"at":13,"of":"082b37cc"},
+  "chair": {"at":14,"of":"4a1e0963"},
+  "think": {"at":15,"of":"5a9e35ee"},
+  "party.host": {"at":16,"of":"5a9e35ee"},
+  "party.join": {"at":17,"of":"5a9e35ee"},
+  "fight.evil": {"at":18,"of":"6f78cee1"},
+  "weather": {"at":19,"of":"29074439"}
+}

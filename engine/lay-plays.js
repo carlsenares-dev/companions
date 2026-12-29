@@ -30,7 +30,8 @@
 //   laidOver(base, design)   base with the plays of that design, or null. Of the design only these are read, and all of it
 //                            is new data that the check let through: null when it has a word to say about any of it, a letter
 //                            isn't one of those that pictures get, or too much or too little of it would be drawn. base has to
-//                            be known to be good itself: nobody looks at it here
+//                            be known to be good itself: nobody looks at it here. Where layPlays was given `notIn`, that comes
+//                            along: the skins an animation rests in, and its pictures in the looks of the others
 //
 // And for the paint of a skin on the pictures (play-paint.js):
 //
@@ -49,7 +50,7 @@
 import { limbColors } from './arms.js';
 import { atRest, laidFlat, mainOf, squareOf, standsAtRest } from './at-rest.js';
 import { asBlock, asDrawing } from './block.js';
-import { airborne, walks } from './catalog.js';
+import { airborne, possible, walks, walkStyle } from './catalog.js';
 import { ALIKE, apart, farApart, lightness, opaque, toLab } from './color.js';
 import { DesignError, LIMITS, MOVE_LETTERS, begin, cleanDesign, cleanPlays, colorsOf, countSquares, drawn, drawnAs, isColor, kindOf, spend, staysSeen, takePictures } from './design-check.js';
 import { SEEN } from './clickable.js';
@@ -90,11 +91,16 @@ export function laidOver(base, design) {
   const more = Object.entries(body.palette).filter(([ch]) => !Object.hasOwn(base.body.palette, ch)), made = passes(base), own = { made, floats: floatsIn(base, made) };
   if (!more.every(([ch, color]) => ch.length === 1 && PICTURE_LETTERS.includes(ch) && isColor(color))) return null;
   const room = { ...base, body: { ...base.body, palette: { ...base.body.palette, ...Object.fromEntries(more) } } };
-  const { found, notes } = readPlays(plays, room.body, takePictures(body)[1], own);
+  // (No file says where one rests, so the check knows nothing of it.)
+  const skins = base.skins ?? {}, rests = new Map(), bare = plays.map(play => { if (!Array.isArray(play?.notIn)) return play; const { notIn, ...its } = play; rests.set(play.id, notIn); return its; });
+  if (![...rests.values()].every(keys => keys.length && new Set(keys).size === keys.length && keys.every(key => typeof key === 'string' && Object.hasOwn(skins, key)))) return null;
+  const { found, notes } = readPlays(bare, room.body, takePictures(body)[1], own);
   if (notes.length || !fits(() => spendAll(found))) return null;
-  const next = found.reduce((now, { play, looks }) => withLooks(now, play, Object.entries(looks)), room);
-  return found.some(({ play }) => unseen(next, play, own)) || (made && !passes(next)) ? null : next;
+  const inSkins = Object.keys(skins).some(key => hasPictures(design.skins?.[key]?.body)), restsIn = ({ id }) => (rests.has(id) ? { notIn: [...rests.get(id)] } : null);
+  const next = found.reduce((now, { play, looks }) => withLooks(now, { ...play, ...restsIn(play) }, Object.entries(looks), { inSkins }), room);
+  return found.some(({ play }) => unseen(next, play, { ...own, ...restsIn(play) })) || (made && !passes(next)) ? null : next;
 }
+const hasPictures = body => !!body && Object.values(takePictures(body)[1]).some(looks => Object.keys(looks).length > 0);
 
 // The design without its plays: their looks go, also in its skins, the letters that only those have, and what its skins have
 // painted on them.
@@ -228,6 +234,9 @@ function layIn(now, { name, pictures, ...rest }, own) {
   const { id, as, view } = rest, main = mainOf(own.base, view), h = pictures[0].art.length, w = pictures[0].art[0].length;
   if (now.plays?.some(one => one.id === id)) return { why: 'room' };
   if ((as === 'walk' && !own.walks) || (as === 'fly' && !own.floats)) return { why: 'kind' };
+  if ((as === 'travel' && own.floats) || (as === 'hop' && (own.floats || !own.walks || walkStyle(own.base) === 'fly'))) return { why: 'kind' };
+  if ((as === 'win' || as === 'lose') && !possible(own.base, 'fight.duel')) return { why: 'kind' };
+  if (as === 'pointer' && !possible(own.base, 'pointer')) return { why: 'kind' };
   if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
   // Its looks by their names, each picture once, with the letters they came with for now.
   const looks = new Map(), names = new Map(), nothing = { arms: false, legs: [], hanging: false, ...(view === 'side' && { tail: false }) }, steps = [];

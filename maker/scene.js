@@ -12,7 +12,7 @@ function tell(type, data) { menu.postMessage({ stage: number, type, ...data }, l
 
 // ---------- what it looks like ----------
 // The menu's own colors, and two heights. Nothing else is taken, and nothing that isn't one.
-const DRESS = { stage: 'color', floor: 'color', shelf: 'color', 'stage-window': 'color', 'stage-window-bar': 'color', 'stage-text': 'color', 'stage-shade': 'color', 'floor-high': 'height', 'stage-window-edge': 'height' };
+const DRESS = { stage: 'color', cloud: 'color', floor: 'color', shelf: 'color', 'stage-window': 'color', 'stage-window-bar': 'color', 'stage-text': 'color', 'stage-shade': 'color', 'floor-high': 'height', 'stage-window-edge': 'height' };
 const isOne = { color: value => CSS.supports('color', value) && !/var|url/i.test(value), height: value => /^\d{1,3}(\.\d+)?px$/.test(value) };
 let floorHigh = 18;
 function dress(values) {
@@ -63,12 +63,14 @@ function pretend(at) {
 }
 
 // ---------- the menu ----------
-let resting = false;
-const show = createSceneShow({ canvas, view, scenery, pretend, tell, check: checkInScene });
+const beat = () => tell('beat');
+let beating = setInterval(beat, BEAT);
+const show = createSceneShow({ canvas, view, scenery, pretend, tell, check: checkInScene, darkens: on => page.toggleAttribute('data-sky', on) });
 const inCanvas = at => (Array.isArray(at) ? { x: at[0] * unit, y: at[1] * unit } : null);
 const DOES = {
   design: ({ id, n, text }) => show.design(String(id), n, text),
   show: ({ scene, cast, front, size, hidden, call }) => show.show({ scene, cast, front, size, hidden, call }),
+  hats: ({ hats }) => show.hats(hats),
   wear: ({ id, settings }) => show.wear(String(id), settings),
   play: ({ id, key, how, call }) => show.play(id === null ? null : String(id), String(key), how, call),
   halt: () => show.halt(),
@@ -76,9 +78,12 @@ const DOES = {
   snow: ({ on }) => show.snow(!!on),
   pointer: ({ at }) => show.pointer(inCanvas(at)),
   who: ({ at, call }) => tell('who', { call, ...show.who(inCanvas(at) ?? { x: -1, y: -1 }) }),
-  rest: ({ on }) => { resting = !!on; show.rest(resting); beat(); },
+  rest: ({ on }) => {
+    show.rest(!!on);
+    if (on) { clearInterval(beating); beating = 0; }
+    else { beating ||= setInterval(beat, BEAT); beat(); }
+  },
 };
-const beat = () => { if (!resting) tell('beat'); };
 addEventListener('message', ({ source, origin, data }) => {
   if (source !== menu || origin !== location.origin || data?.stage !== number || !Object.hasOwn(DOES, data.type)) return;
   DOES[data.type](data);
@@ -92,5 +97,4 @@ show.reducedMotion(calm.matches);
 addEventListener('resize', () => { if (unitNow() !== unit) tell('again'); });
 new ResizeObserver(() => show.refit()).observe(page);
 addEventListener('pagehide', event => { if (!event.persisted) show.destroy(); });
-setInterval(beat, BEAT);
 if (menu !== window) tell('ready');

@@ -14,7 +14,8 @@
 //
 // Fights are paced for the whole page, whoever starts them: fightDue says whether one may begin, fight begins it.
 
-import { clockNow, later } from '../clock.js';
+import { laterIn } from './recipient.js';
+import { clockNow } from '../clock.js';
 import { wait, animate, clamp, isCurrent, rand } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
@@ -182,7 +183,7 @@ async function throwAt(gG, F) {
 export async function laugh(g, up = 12 * g.me.s) {
   const me = g.me, s = me.s;
   me.pose.eyes = 'closed';
-  later(() => fx.heart(me.x, me.y - up, s), 150);
+  laterIn(g, () => fx.heart(me.x, me.y - up, s), 150);
   await animate(700, g, t => { me.jump = Math.abs(Math.sin(t * 3 * Math.PI)) * 1.2 * s; });
   me.jump = 0;
   me.pose.eyes = 'center';

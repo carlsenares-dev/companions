@@ -3,7 +3,7 @@
   "name": "Poseidon",
   "group": "Mythology",
   "kind": "sea god",
-  "about": "Poseidon, the Greek god of the sea, of earthquakes and of horses: a golden crown with a coral, a flowing sea-green beard and hair with foam in its curls, a sea-blue robe and his golden trident. Six outfits of his own, each with its own sea: Neptune, Atlantis, Abyss, Coral King, Storm Sea and Frozen Sea.",
+  "about": "Poseidon, the Greek god of the sea, of earthquakes and of horses: a golden crown with a coral, a flowing sea-green beard and hair with foam in its curls, a sea-blue robe and his golden trident.",
   "body": {
     "kind": "art",
     "art": [
@@ -209,7 +209,7 @@
     "colors": { "U": "#4E8A93", "T": "#24525E", "t": "#102A33", "W": "#B9CED3", "K": "#050F14", "R": "#FF2A2A" }
   },
   "outfits": ["head"],
-  "fight": { "tempo": 0.7 },
+  "fight": { "god": true, "tempo": 0.7, "ultra": "whitehorses" },
   "moves": {
     "walk": "profile",
     "attack": "sealord",
@@ -506,28 +506,28 @@
           },
           "behind": [
             [
-              -3,
+              -2,
               -3,
               [
-                ".......xxX.Xxx.....",
-                ".....xx.......xx...",
-                "....x...........x..",
-                "...x.............x.",
-                "..x................",
-                ".x...............x.",
-                ".x...............x.",
-                "x.................X",
-                "X.................X",
-                "X.................X",
-                "X..................",
-                "..................x",
-                "x.................x",
-                ".x...............x.",
-                ".x..............x..",
-                "..x.............x..",
-                "....x..........x...",
-                "....xxx......xx....",
-                ".......X.XXXx......"
+                "...xX.X...",
+                "..x....x..",
+                ".x......x.",
+                ".x........",
+                "x........x",
+                "x........x",
+                "x........x",
+                "X........X",
+                "X........X",
+                "X........X",
+                "X.........",
+                ".........x",
+                "x........x",
+                "x........x",
+                ".x......x.",
+                ".x......x.",
+                "..x....x..",
+                "..xx..xx..",
+                "...X.XX..."
               ]
             ]
           ]

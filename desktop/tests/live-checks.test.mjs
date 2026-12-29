@@ -2,6 +2,7 @@
 // of them, each thing that goes wrong is noticed by the checks it concerns and no others, and what the
 // app can't help is "not tested", never a pass and never its fault.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MADE_DEFAULTS, MADE_MOVES } from '../../engine/made-moves.js';
 import { liveTest, PICK } from './live/checks.mjs';
@@ -60,9 +61,30 @@ test('a body above the screen fails, also in full screen', async () => {
 });
 
 // ---------- who is there ----------
-test('a companion that was asked for and never comes fails the start', async () => {
-  const r = await run(['one never comes'], { only: ['windows'] });
-  assert.match(r.failed[0].detail, /asked for bit, robot, but robot did not come/);
+test('the starting count must agree with the companions that appear', async () => {
+  const r = await run(['wrong starting count'], { only: ['windows'] });
+  only(r.failed, 'the app starts');
+  assert.match(r.failed[0].detail, /the page started with 3, but shows 2/);
+});
+
+test('the settings log gives the number of companions without their ids', async () => {
+  const r = await run(['the panel logs its list'], { only: ['windows'] });
+  only(r.failed, 'its log has no errors');
+  assert.match(r.failed[0].detail, /settings log includes companion details/);
+});
+
+test('a redacted error still fails the check and names its source', async () => {
+  const r = await run(['an error without a message'], { only: ['start'] });
+  only(r.failed, 'its log has no errors');
+  assert.match(r.failed[0].detail, /the first: overlay$/);
+});
+
+test('a companion that was asked for and never comes fails the start even if the count is right', async () => {
+  for (const wrong of ['one never comes', 'a different companion comes']) {
+    const r = await run([wrong], { only: ['windows'] });
+    only(r.failed, 'the app starts');
+    assert.match(r.failed[0].detail, /asked for bit, robot, but robot did not come/);
+  }
 });
 
 // ---------- windows ----------
@@ -119,8 +141,207 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (All pages of the app are in one there, which stays.)
-  assert.equal((await windows(['closed windows stay'], 'Windows')).one(ENDS), undefined);
+  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
+  const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
+  assert.equal(added.one(ENDS), undefined);
+  only(added.failed, ADDS);
+  assert.match(added.failed[0].detail, /^90 MB for the open window; [89]\d MB more than before after the first time, then each time it closed 1[789]\d, 2[678]\d, 3[567]\d, 4[456]\d, 5[345]\d, and 12\d s later 5[345]\d$/);
+  const late = await windows(['closed windows go late'], 'Windows');
+  only(late.failed);
+  assert.match(late.one(ADDS).detail, /, and [1-9]\d s later -?\d+$/);
+  // Far less each time than an open window takes, but each time.
+  const little = await windows(['each settings window leaves something behind'], 'Windows');
+  only(little.failed, ADDS);
+  assert.match(little.failed[0].detail, / 12\d s later [4-7]\d$/);
+  only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
+});
+
+// ---------- in somebody's hand, and Windows' taskbar ----------
+test('on Windows a window is dragged by its title bar: an ordinary drag keeps everyone on it, a jerked one nobody', async () => {
+  const DRAG = 'an ordinary drag by the title bar', JERK = 'jerked to and fro by its title bar', dragged = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['windows'], system });
+  assert.match((await dragged([])).one(JERK).detail, /^it landed on floor$/);
+  const holds = await dragged('nobody is shaken off');
+  only(holds.failed, JERK);
+  assert.match(holds.failed[0].detail, /it stands on it all the same/);
+  // Falling is not being thrown, and still being on it is not going along with it.
+  const falls = await dragged('a quick drag takes the place from under them');
+  only(falls.failed, JERK);
+  assert.match(falls.failed[0].detail, /it went off it and was not thrown/);
+  const late = await dragged('they come along only once the window is let go');
+  only(late.failed, DRAG);
+  assert.match(late.failed[0].detail, /goes along while the window is in the hand: after 3 s it is at x \d+, /);
+  only((await dragged('any drag throws them off')).failed, DRAG);
+  // (The pointer is at the end of its way before the window is.)
+  only((await dragged('a dragged window comes along a moment later')).failed);
+  for (const why of ['a title bar can not be taken', 'the pointer can not be moved']) {
+    const r = await dragged(why);
+    only(r.failed);
+    only(r.open, DRAG, JERK);
+  }
+  assert.equal((await dragged([], 'macOS')).one(DRAG), undefined);
+});
+test("how close they stand to a window and to Windows' taskbar is measured at each scale, and a gap fails", async () => {
+  const CLOSE = 'no more than a pixel below its feet', HIDES = 'a taskbar that hides itself', bar = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['taskbar'], system });
+  const good = await bar([]);
+  only(good.failed); only(good.open);
+  assert.match(good.one(CLOSE).detail, /^100 %: 0 px above the window, 0 px above the taskbar; 125 %: .*; 150 %: .*; 175 %: 0 px above the window, 0 px above the taskbar$/);
+  // One that was asked for and didn't come is no pass, and is named. A gap that was seen before that stays a failure.
+  const two = await bar('only two larger scales');
+  only(two.failed);
+  only(two.open, CLOSE);
+  assert.match(two.open[0].detail, /150 %: 0 px above the window, 0 px above the taskbar; 175 %: asked for it, the screen is at 150 %$/);
+  const none = await bar('the scale stays as it is');
+  only(none.failed);
+  only(none.open, CLOSE);
+  assert.match(none.open[0].detail, /^100 %: 0 px [^;]*; 125 %: asked for it, the screen is at 100 %; 150 %: .*; 175 %: .*; nothing was measured at 125 % or more$/);
+  only((await bar(['only two larger scales', 'a gap at a larger scale'])).failed, CLOSE);
+  const wide = await bar('a gap at a larger scale');
+  only(wide.failed, CLOSE);
+  assert.match(wide.failed[0].detail, /^100 %: 0 px .*; 125 %: 2 px above the window, 2 px above the taskbar;/);
+  only((await bar('a gap above the taskbar')).failed, CLOSE, HIDES);
+  const old = await bar('the app misses another scale');
+  only(old.failed, CLOSE);
+  assert.match(old.failed[0].detail, /the app draws for 125 %: after 15 s its overlay is for 100 %/);
+  const refused = await bar('the scale can not be changed');
+  only(refused.open, CLOSE);
+  assert.match(refused.open[0].detail, /; 125 %: made up; 150 %: made up; 175 %: made up; nothing was measured/);
+  only((await bar('the picture can not tell')).open, CLOSE, HIDES);
+  assert.deepEqual((await bar([], 'macOS')).results, []);
+});
+test('a taskbar that hides itself: the floor has to go down with it, and it is a place while it is out', async () => {
+  const HIDES = 'a taskbar that hides itself', bar = wrong => run([].concat(wrong), { only: ['taskbar'], system: 'Windows' });
+  const stays = await bar('the floor stays where the taskbar was');
+  only(stays.failed, HIDES);
+  assert.match(stays.failed[0].detail, /it is on floor, at y 780$/);
+  const none = await bar('a taskbar that comes out is no place');
+  only(none.failed, HIDES);
+  assert.match(none.failed[0].detail, /the world has none/);
+  only((await bar('the taskbar can not be hidden')).open, HIDES);
+  // Windows is asked where it is: one that never comes out is not the app's fault, and one that does is where Windows has it.
+  assert.match((await bar([])).one(HIDES).detail, /^0 px above the bottom of the screen, 0 px above the taskbar; the taskbar's top is at 798 while it hides and at 780 while it shows$/);
+  const inside = await bar('the taskbar does not come out');
+  only(inside.failed);
+  only(inside.open, HIDES);
+  assert.match(inside.open[0].detail, /its top is at 798$/);
+  const above = await bar('its place is above the taskbar that comes out');
+  only(above.failed, HIDES);
+  assert.match(above.failed[0].detail, /^0 px above the bottom of the screen, 3 px above the taskbar;/);
+});
+
+// ---------- what the app is to macOS ----------
+const inDock = wrong => run([].concat(wrong), { only: ['dock'] });
+const [IN_FRONT, MINIMIZED, HIDDEN, GOES, AGAIN, STAGE, FROM_DOCK] = ['opens, and it is an app like any other', 'minimized it stays in the Dock', 'hidden like any app', 'the keyboard goes back first',
+  'closed and opened again at once', 'with Stage Manager', "Quit in the Dock's menu"];
+test('on macOS only, the app is looked at in the Dock, in the menu bar and with Stage Manager', async () => {
+  const r = await inDock([]);
+  only(r.failed); only(r.open);
+  for (const name of [IN_FRONT, MINIMIZED, HIDDEN, GOES, AGAIN, STAGE, FROM_DOCK]) assert.equal(r.one(name)?.status, 'pass', name);
+  assert.deepEqual((await run([], { only: ['dock'], system: 'Windows' })).results, []);
+});
+
+test('an app that never comes into the Dock, or comes without its menu bar, fails, and nothing later is blamed', async () => {
+  const never = await inDock('it never comes into the Dock');
+  only(never.failed, IN_FRONT);
+  assert.match(never.failed[0].detail, /as accessory, not as a regular app/);
+  const foreign = await inDock("the menu bar stays another app's");
+  only(foreign.failed, IN_FRONT);
+  assert.match(foreign.failed[0].detail, /the menu bar is another one's/);
+});
+
+test('a settings window that is in front but gets no keyboard fails, when it opens and each time it comes back from the tray', async () => {
+  const opens = await inDock('its window opens without the keyboard');
+  only(opens.failed, IN_FRONT);
+  assert.match(opens.failed[0].detail, /it is not the active app/);
+  const back = await inDock('its window comes without the keyboard');
+  only(back.failed, HIDDEN, GOES, STAGE);
+  for (const f of back.failed) assert.match(f.detail, /it is not the active app/);
+});
+
+test('Finder can come forward on Hide, but the window used last must get the keyboard on close', async () => {
+  const hidden = await inDock('Finder comes forward on Hide');
+  only(hidden.failed);
+  assert.equal(hidden.one(GOES).status, 'pass');
+  const wrong = await inDock('it gives the keyboard to Finder on close');
+  only(wrong.failed, GOES);
+  assert.match(wrong.failed[0].detail, /but Finder/);
+});
+
+test('an app that stays in the Dock when its window closed, or leaves it too early, fails', async () => {
+  const stays = await inDock('it stays in the Dock');
+  only(stays.failed, GOES);
+  assert.match(stays.failed[0].detail, /as regular, not as a menu bar app/);
+  const early = await inDock('it leaves the Dock with the keyboard');
+  only(early.failed, GOES);
+  assert.match(early.failed[0].detail, /it left the Dock with the keyboard/);
+});
+
+test('companions that go with the settings window fail, hidden and with Stage Manager', async () => {
+  const hidden = await inDock('Hide hides the companions');
+  only(hidden.failed, HIDDEN);
+  assert.match(hidden.failed[0].detail, /the companions are not on the screen any more/);
+  // (Another window of the app at their level is still there: it is none of theirs.)
+  const along = await inDock('Stage Manager takes the companions along');
+  only(along.failed, STAGE);
+  assert.match(along.failed[0].detail, /the companions are not on the screen any more/);
+  const aside = await inDock('Stage Manager sets the companions aside');
+  only(aside.failed, STAGE);
+  assert.match(aside.failed[0].detail, /the companions' window is 160 x 100 at 10, 300/);
+});
+
+test('one window and one icon: any more fail, and so does an icon that does nothing', async () => {
+  const icons = await inDock('a second icon stays in the Dock');
+  only(icons.failed, AGAIN);
+  assert.equal(icons.failed[0].detail, 'it has 2 icons in the Dock');
+  only((await inDock('the old settings window stays there')).failed, AGAIN);
+  only((await inDock('a click on its icon does nothing')).failed, MINIMIZED);
+});
+
+test('a settings window that stays on the stage fails, and where Stage Manager does nothing the report says so', async () => {
+  only((await inDock('Stage Manager leaves the settings window')).failed, STAGE);
+  for (const wrong of ['Stage Manager does nothing here', 'Stage Manager can not be switched on']) {
+    const r = await inDock(wrong);
+    only(r.failed); only(r.open);
+    assert.equal(r.one(STAGE), undefined);
+    assert.ok(r.notes.some(n => n.startsWith('dock: nothing is known of Stage Manager: ')), r.notes.join(' | '));
+  }
+  const { windows, ...there } = desktop(), asked = [];
+  const { notes } = await liveTest({ ...there, windows: { ...windows, stageManager: async on => { asked.push(on); return null; } }, lent: false, only: ['dock'] });
+  assert.deepEqual(asked, [], 'a computer of somebody keeps its settings');
+  assert.ok(notes.some(n => n.endsWith('it is a setting of the whole computer')));
+});
+
+test("Quit in the Dock has to be the tray's, and one that does nothing fails", async () => {
+  const past = await inDock('Quit in the Dock asks nobody');
+  only(past.failed, FROM_DOCK);
+  assert.equal(past.failed[0].detail, 'it ended without asking its settings window');
+  const nothing = await inDock('Quit in the Dock does nothing');
+  only(nothing.failed, FROM_DOCK);
+  assert.match(nothing.failed[0].detail, /it still ran 15 s after that/);
+});
+
+test('a name that is still being typed when Quit is chosen in the Dock has to be kept, whatever the log says', async () => {
+  for (const wrong of ['Quit in the Dock only says that it asks', 'a name typed at Quit is lost']) {
+    const lost = await inDock(wrong);
+    only(lost.failed, FROM_DOCK);
+    assert.match(lost.failed[0].detail, /the typed name is lost/);
+  }
+});
+
+test('an icon or a Quit that is missing in the Dock fails', async () => {
+  only((await inDock('it has no icon in the Dock')).failed, MINIMIZED, FROM_DOCK);
+  const quit = await inDock('there is no Quit in its menu in the Dock');
+  only(quit.failed, FROM_DOCK);
+  only(quit.open);
+  // What the helper says can't be tested is only what this computer doesn't let it do or read.
+  const at = file => readFileSync(new URL(file, import.meta.url), 'utf8'), dock = at('live/windows.swift').match(/\nenum Dock \{.*?\n\}/s)[0];
+  assert.deepEqual([...dock.matchAll(/\["why": ([^\]]+)\]/g)].map(why => why[1]), ['Savers.notAllowed', '"the Dock\'s menus are not in English"']);
+  assert.doesNotMatch(at('live/windows.mjs').match(/\n {4}async dock\(.*/)[0], /catch|e =>/, 'and an error stays one');
+});
+
+test("where the Dock can't be looked at, what needs it is not tested", async () => {
+  const r = await inDock('other programs can not be looked at');
+  only(r.failed);
+  only(r.open, MINIMIZED, AGAIN, FROM_DOCK);
 });
 
 // ---------- what isn't saved when the window closes or the app quits ----------
@@ -221,6 +442,8 @@ test('a picked animation that is lost on its way to the screen fails, says where
     ['the old move plays', /it was peekaboo that played, not tailchase/],
     ['the move is cut short', /tailchase was over after 900 ms/],
     ['nothing plays', /tailchase did not play: unknown/],
+    ['a drawing is not kept while it is unfinished', /the drawing is kept while it is unfinished: after 10 s it is not/],
+    ['a used drawing stays among the unfinished ones', /its drawing is no longer among the unfinished ones: after 10 s it is still kept/],
   ]) {
     const r = await making(wrong);
     only(r.failed, 'an animation picked in the editor');
@@ -316,7 +539,7 @@ test('one that is deleted has to go, for good, and Undo has to bring it back as 
 test('a change that Quit loses fails, and so does an app that ends badly', async () => {
   const lost = await making('a change is lost on Quit');
   only(lost.failed, 'before Quit');
-  assert.match(lost.failed[0].detail, /the file has the size undefined, not 1/);
+  assert.match(lost.failed[0].detail, /the file has the skin undefined, not gold/);
   const crash = await making('crashes on quit');
   only(crash.failed, 'it quits cleanly', 'when the app quits', 'it quits cleanly (start 3)', 'before Quit');
 });
@@ -348,7 +571,7 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
 test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {
   for (const [wrong, why, ...failed] of [
     ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
-    ['it proposes another name', /the app proposes companion\.companion\.json, not Nova\.companion\.json/, OPENS],
+    ['it proposes another name', /its name for the file is "companion\.companion\.json"/, OPENS],
     ['it writes other bytes', /has another text, (\d+) bytes and not \1, and differs from byte 9 on/, EMPTY, TAKEN],
     ['something half written stays beside it', /the folder has \.companions-1-1\.tmp, companions-live-test\.companion\.json, not just companions-live-test\.companion\.json$/, EMPTY, TAKEN, CLOSES],
     ['the page does not say that it is saved', /the page does not say "Saved as a file"/, EMPTY],
@@ -412,8 +635,8 @@ test("what the system asks is answered once all of it is there, and each step ca
   const r = await filing('its question is built slowly', 'Windows');
   only(r.failed); only(r.open);
   const from = r.traced.findIndex(text => text.includes(TAKEN)), steps = r.traced.slice(from, r.traced.findIndex(text => text.includes(TWICE)));
-  assert.deepEqual(steps.map(text => text.replace(/^(the (?:app's log|system's windows)): .*?("asks":(?:null|\{"text)|"proposed"|"done"|"open":\[\]).*$/, '$1 $2')).slice(1), [
-    `the app's log "proposed"`, `the system's windows "asks":null`, 'types companions-live-test.companion.json in /saved/taken', 'done', 'presses "save"', 'done',
+  assert.deepEqual(steps.map(text => text.replace(/^(the (?:app's log|system's windows)): .*?("asks":(?:true|null|\{"text)|"done"|"open":\[\]).*$/, '$1 $2')).slice(1), [
+    `the app's log "asks":true`, `the system's windows "asks":null`, 'types companions-live-test.companion.json in /saved/taken', 'done', 'presses "save"', 'done',
     `the system's windows "asks":{"text`, `the system's windows "asks":{"text`, 'presses "yes"', 'done', `the system's windows "open":[]`, `the app's log "done"`]);
 });
 
@@ -457,7 +680,7 @@ test("a window for saving may outlive the settings window, and macOS may ask abo
   assert.match(stays.one(CLOSES).detail, /stayed, until it was cancelled$/);
   const asks = await filing('macOS asks about the documents');
   only(asks.failed); only(asks.open);
-  assert.deepEqual(asks.notes, ['into the Documents folder: macOS asks "It would like to access your Documents folder.", answered with no, and the app says no-rights (made up)']);
+  assert.deepEqual(asks.notes, ['into the Documents folder: macOS asks "It would like to access your Documents folder.", answered with no, and the app says no-rights']);
   assert.deepEqual(asks.left.question, null);
   assert.deepEqual(asks.left.documents, []);
 });

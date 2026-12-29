@@ -20,13 +20,14 @@
 
 import { clockNow } from './clock.js';
 import { env, clamp, rand, lerp, tick, wait, animate, isCurrent, stoppable, Cancelled } from './core.js';
-import { cast, heightOf, fits, spotPoint, setShape, pulse } from './companion.js';
+import { cast, heightOf, fits, restOnScreen, seatX, spotPoint, spotScale, setShape, pulse } from './companion.js';
 import { surfaceBelow, planRoute, visibleOn, restsOnFloor, FLOOR } from './world.js';
 import { hiddenOn, unseen } from './cover.js';
-import { travelTo, arrive, fallDown, baseOf, wayBack } from './travel.js';
+import { travelTo, hopStop, arrive, fallDown, baseOf, wayBack } from './travel.js';
 import { can, walkStyle } from './catalog.js';
 import { ability } from './abilities.js';
 import { activityOf } from './activity.js';
+import { playsFor } from './plays-here.js';
 
 const HISTORY = 2000;            // ms of where the pointer went that it keeps
 const PURPOSE_MS = 300;          // over this long, a move with purpose...
@@ -43,7 +44,7 @@ const AGAIN = [90, 200];         // seconds between plays at normal activity (th
 
 // ---------- where the pointer is ----------
 const pt = { x: 0, y: 0, here: false, hover: false, pressed: false, seen: false,
-  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity };
+  since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity, pressAt: -Infinity, handAt: -Infinity };
 const trail = [];                // { t, x, y }, oldest first: the last HISTORY ms, and where it was before that
 
 // Every input signal the runtime hears: `move` (with `pointerType` and `pressed` when the host
@@ -55,6 +56,7 @@ export function pointerInput(e, now = clockNow()) {
     case 'move': {
       // (Less than a pixel: they round its place each in their own way. A hand that goes on that slowly adds up.)
       const pressed = !!e.pressed, again = pt.seen && pressed === pt.pressed && Math.hypot(e.x - pt.x, e.y - pt.y) < 1;
+      if (pressed && !pt.pressed) pt.pressAt = now;
       Object.assign(pt, { seen: true, hover: e.pointerType !== 'touch', pressed });
       if (pressed) pt.busyAt = pt.heldAt = now;            // dragging something
       if (again && pt.here) return pressed;
@@ -67,9 +69,9 @@ export function pointerInput(e, now = clockNow()) {
       break;
     }
     case 'out': pt.here = false; pt.pressed = false; trail.length = 0; break;
-    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = now; break;
-    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = now; break;
-    case 'activity': pt.busyAt = pt.heldAt = now; break;     // (a press on something else, too)
+    case 'down': pt.pressed = true; pt.busyAt = pt.heldAt = pt.pressAt = pt.handAt = now; break;
+    case 'up': case 'cancel': pt.pressed = false; pt.busyAt = pt.heldAt = pt.handAt = now; break;
+    case 'activity': pt.busyAt = pt.heldAt = now; if (!e.wheel) pt.pressAt = pt.handAt = now; break;     // (a press on something else, too)
     case 'key': pt.busyAt = now; break;
     default: break;
   }
@@ -77,7 +79,7 @@ export function pointerInput(e, now = clockNow()) {
 }
 // Forgets it all (a runtime going away, or the gallery starting a recording).
 export function resetPointer() {
-  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity });
+  Object.assign(pt, { here: false, hover: false, pressed: false, seen: false, since: -Infinity, movedAt: -Infinity, busyAt: -Infinity, hurryAt: -Infinity, heldAt: -Infinity, pressAt: -Infinity, handAt: -Infinity });
   trail.length = 0;
 }
 
@@ -120,6 +122,10 @@ export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0)
 // The person is working with it: typing, clicking, scrolling or dragging just now, or it just
 // moved with purpose.
 export const working = (now = clockNow()) => pt.pressed || now - pt.busyAt < BUSY_AFTER || now - pt.hurryAt < PURPOSE_AFTER;
+// Their hand alone, on whatever it presses, a thing of ours too (runtime/work.js leaves those out): when it last began to press,
+// and for how long it has let go by now (0 while it holds something).
+export const pressBegan = () => pt.pressAt;
+export const sincePress = (now = clockNow()) => (pt.pressed ? 0 : now - pt.handAt);
 // It could be played with now: a pointer that hovers, here, and nobody working with it.
 export const calm = (now = clockNow()) => pt.here && pt.hover && !working(now);
 // How long it has rested where it is (0 while it moves or isn't here).
@@ -134,7 +140,7 @@ export function distanceTo(me, p = pt) {
   return Math.hypot(Math.max(b.l - p.x, 0, p.x - b.r), Math.max(b.t - p.y, 0, p.y - b.b));
 }
 // The room it keeps around the pointer (canvas pixels): the hit regions' own margins and a little more.
-export const clearOf = me => 3 * me.s + 6 * (env.unit || 1);
+export const clearOf = (me, s = me.s) => 3 * s + 6 * (env.unit || 1);
 // Close to it (but not on it: the person may be about to pick it up) the whole last `ms`.
 function lingers(me, ms, now) {
   if (now - pt.since < ms) return false;
@@ -159,7 +165,7 @@ export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
   if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
-  if (ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
+  if (playsFor(me.design)?.playNow(me, 'pointer') || ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
 }
 
@@ -168,11 +174,16 @@ export function calls(me, now = clockNow()) {
 // (they asked), and with a pretend one when there is none on its screen. Afterwards it waits a
 // while before it plays again (its activity level makes that longer or shorter).
 export async function play(g, { shown = false } = {}) {
-  const me = g.me, own = ownPlay(me);
+  const me = g.me, player = playsFor(me.design), picked = player?.playNow(me, 'pointer'), own = ownPlay(me);
+  let again = AGAIN;
+  me.playingPointer = true;
   try {
+    if (picked && await player.pointerIn(picked, g, { shown })) return;
+    again = own?.again || AGAIN;
     await (own ? own.play(g, { shown }) : playAlong(g, { shown }));
   } finally {
-    const [lo, hi] = own?.again || AGAIN;
+    me.playingPointer = false;
+    const [lo, hi] = again;
     me.pointerAgain = clockNow() + rand(lo, hi) * 1000 * activityOf(me).rest;
     me.hurry = false;
   }
@@ -188,22 +199,26 @@ export function target(me, shown = false) {
 }
 
 // Half its width at its widest (front or side-on, whichever is wider), canvas pixels.
-export const halfWidth = me => (Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 + 1) * me.s;
+export const halfWidth = (me, s = me.s) => (Math.max(me.shapes.normal.bw, me.shapes.side.bw) / 2 + 1) * s;
 
 // A spot on the surface under the point p, beside it on the side `from` is (its own x by default):
 // right under it when the point is high enough above that surface for its head to stay clear of
 // it, else beside it, clear of it (`under`: right under it whatever, for a point that isn't the
-// pointer). Where another companion is (or is going), the other side, or a step further out. Null
-// when there's no such spot (no room there, it doesn't show, or it's floor it may not stay on).
-export function spotBeside(me, p, { from = me.x, under = false } = {}) {
+// pointer; `sameSide`: never on the other side of it than `from`; `reach`: beside it on that side in any
+// case, with this much room to each side). Where another companion is (or is going), the other side if
+// allowed, or a step further out. Null when there's no such spot (no room there, it doesn't show, or it's
+// floor it may not stay on).
+export function spotBeside(me, p, { from = me.x, under = false, reach = 0, sameSide = reach > 0 } = {}) {
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
-  const half = 9 * s, clear = clearOf(me), low = !under && p.y > g.y - heightOf(me) - clear;
+  const size = spotScale(me, { ledge: l }), half = Math.max(9 * s, reach), clear = clearOf(me, size), low = reach || (!under && p.y > g.y - heightOf(me, size) - clear);
   if (g.x2 - g.x1 < 2 * half) return null;
-  const side = Math.sign(from - p.x) || 1, beside = halfWidth(me) + clear, step = 2 * halfWidth(me);
-  const tries = low ? [side * beside, -side * beside, side * (beside + step), -side * (beside + step)] : [0, side * step, -side * step];
+  const ends = restOnScreen(me, size, g.x1 + half, g.x2 - half, half, true), seat = seatX(me, g, size);
+  const side = Math.sign(from - p.x) || 1, gap = Math.max(halfWidth(me, size), reach) + clear, step = 2 * Math.max(halfWidth(me), reach);
+  const tries = low ? [side * gap, -side * gap, side * (gap + step), -side * (gap + step)] : [0, side * step, -side * step];
   for (const off of tries) {
-    const x = clamp(p.x + off, g.x1 + half, g.x2 - half);
-    if (low && Math.abs(x - p.x) < beside) continue;     // the surface ends there: it would be under the pointer
+    const x = seat ?? clamp(p.x + off, ...ends);
+    if (sameSide && (x - p.x) * side < 0) continue;
+    if (low && Math.abs(x - p.x) < gap) continue;     // the surface ends there: it would be under the pointer
     if (!visibleOn(l, x, g.y, s) || hiddenOn(me, l, x) || (l === FLOOR && !restsOnFloor(x - 9 * s, x + 9 * s)) || taken(me, x, g.y)) continue;
     return { ledge: l, dx: x - g.x1, rest: 'stand' };
   }
@@ -216,17 +231,18 @@ const taken = (me, x, y) => cast.some(o => o !== me && o.alpha > 0.5 && [o, o.de
 export { stoppable };
 
 // A script for a few who do something with each other, over for all of them as soon as one is taken away
-// (picked up, sent off the screen, its place gone): every token given to it stops at the next frame, so
+// (picked up, sent off the screen, its place gone): every token given to it stops, even between frames, so
 // the script cleans up before the one that left starts on something new, and nothing it does to a friend
 // comes too late.
-export const asOne = script => tokens => script(tokens.map(g => stoppable(g, () => !tokens.every(isCurrent))));
+const linked = (g, needs) => Object.assign(stoppable(g, () => !needs.every(isCurrent)), { needs });
+export const asOne = script => tokens => script(tokens.map(g => linked(g, tokens)));
 // The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
 // it touches it): only when the first one leaves, whose thing it is, it's over for all.
-export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => stoppable(f, () => !isCurrent(g)))]);
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => linked(f, [g, f]))]);
 
 // Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
-// or, in the air (a hop cut short), comes down onto what's below.
-export async function stopHere(g, ledges) {
+// or, in the air (a hop cut short), comes down onto what's below (`how`: as fallDown takes it).
+export async function stopHere(g, ledges, how) {
   const me = g.me, p = me.pose;
   Object.assign(p, { legs: 'stand', stride: 0 });
   me.bob = 0; me.hurry = false;
@@ -240,32 +256,48 @@ export async function stopHere(g, ledges) {
     const q = l?.geom();
     if (q && Math.abs(q.y - me.y) <= 2 && me.x >= q.x1 && me.x <= q.x2) { arrive(me, { ledge: l, dx: me.x - q.x1, rest: 'stand' }); return; }
   }
-  await fallDown(g);
+  await fallDown(g, how);
 }
 
 // Off to where the pointer is, in a hurry: along its surface and by small hops (and, `far`, its
 // own ways to anywhere), aiming again whenever the pointer moves on, until it's there (true). It
 // stops where it is (false) when the person starts working with the pointer (not for a Show me),
-// when the pointer goes, or when it can't get there its way. `until`: a time it gives up at.
-export async function chase(g, { far = false, shown = false, until = Infinity } = {}) {
+// when the pointer goes, or when it can't get there its way. `until`: a time it gives up at. `at`: where the
+// pointer is (null: it's over), `find`: its spot for a pointer there, `close`: how near that spot it's there.
+export async function chase(g, { far = false, shown = false, until = Infinity, at = () => target(g.me, shown),
+  find = p => spotBeside(g.me, p, { sameSide: true }), close = 3 } = {}) {
   const me = g.me;
   for (let tries = 0; tries < 8 && clockNow() < until; tries++) {
-    const p = target(me, shown), spot = p && spotBeside(me, p);
+    const p = at(), spot = p && find(p);
     if (!spot || (!shown && !calm())) return false;
-    const goal = spotPoint(me, spot), from = me.anchor ? baseOf(me.anchor) : null;
-    if (from?.id === spot.ledge.id && Math.abs(goal.x - me.x) < 3 * me.s) return true;
-    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S) : [];
+    const from = me.anchor ? baseOf(me.anchor) : null;
+    const route = from && from.id !== spot.ledge.id ? planRoute(from, spot.ledge, env.S, 5, hopStop(me)) : [];
     const near = from && route && route.length <= 4;
     if (!near && !far) return false;                         // out of its reach
+    // At a low pointer the whole approach stays on the side it started on, including
+    // the ends of each hop. A small move of the pointer can close that path at any frame.
+    const side = Math.sign(me.x - p.x) || 1;
+    const clear = q => {
+      const end = spotPoint(me, spot);
+      if (!q || !end) return false;
+      const s = Math.max(me.s, spotScale(me, spot)), room = clearOf(me, s);
+      if (q.y <= Math.min(me.y - me.jump, end.y) - heightOf(me, s) - room) return true;
+      const beside = x => side * (x - q.x) >= halfWidth(me, s) + room - 0.01;
+      return beside(me.x) && beside(end.x) && (!near || route.every(h => beside(h.takeoff) && beside(h.land)));
+    };
+    if (!clear(p)) return false;
+    if (from?.id === spot.ledge.id && Math.abs(spotPoint(me, spot).x - me.x) < close * me.s) return true;
     if (!near) { await travelTo(spot, g); continue; }        // its own way, far: never cut short in mid-air
     // On the way it looks now and then whether the pointer moved on (a little way along is fine).
     let checked = 0, moved = false;
     const stop = () => {
       if (!shown && !calm()) return true;
+      const q = at();
+      if (!clear(q)) return true;
       const now = clockNow();
       if (now - checked > 150) {
         checked = now;
-        const q = target(me, shown), next = q && spotBeside(me, q);
+        const next = find(q);
         moved = !next || next.ledge.id !== spot.ledge.id || Math.abs(next.dx - spot.dx) > 20 * me.s;
       }
       return moved;
@@ -375,6 +407,7 @@ async function followInAir(g, { shown, end }) {
       const side = Math.sign(me.x - q.x) || 1, h = heightOf(me);
       const goal = { x: clamp(q.x + side * (halfWidth(me) + clearOf(me) + 4 * s), halfWidth(me), env.W - halfWidth(me)),
         y: clamp(q.y + h * 0.5, h + 2 * s, env.H) };
+      if (side * (goal.x - q.x) < halfWidth(me) + clearOf(me)) break;
       const dx = goal.x - me.x, dy = goal.y - me.y, d = Math.hypot(dx, dy), v = Math.min(d, 30 * s * dt);
       if (d > 0.5) { me.x += dx / d * v; me.y += dy / d * v; still = 0; } else still += dt;
       if (Math.abs(dx) > 4 * s && me.design.body.side) setShape(me, 'side', 'side', Math.sign(dx));

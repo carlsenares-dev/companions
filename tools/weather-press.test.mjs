@@ -12,7 +12,7 @@ import { createPress } from '../engine/weather/press.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
-const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, TOP = 520, FLOOR = 880, AGAIN = 10 * SECOND, { ball: own, press, windows: { still } } = SNOW_WEATHER;
+const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, TOP = 520, FLOOR = 880, AGAIN = 10 * SECOND, { ball: own, press, windows: { still }, slips } = SNOW_WEATHER;
 let desk = null;
 afterEach(async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); });
 // A page on which snow lies `lies` units deep everywhere, with nobody who would want any of it, once the hills on it can be pressed into. The mouse is above it.
@@ -214,7 +214,7 @@ test('none while a window moves and for half a second after, not even another on
   await page({ windows: two, hills: 2 });
   let from = 0;
   for (let k = 1; k <= 5; k++) { from = desk.world.now; desk.let([two[0], [820 + 6 * k, 1400 + 6 * k, 520]]); await desk.play(50); assert.deepEqual(desk.hills(), [], `step ${k}`); }
-  await desk.lie();                                           // (what it shook off)
+  await desk.play(slips.still); await desk.lie();             // (what it shook off, once snow stays there again)
   await desk.until(() => onWindows().length === 2, 5 * SECOND);
   assert.ok(desk.world.now - from >= still, `after ${desk.world.now - from} ms`);
   await page({ windows: [[200, 1400, 520, 800]], hills: 2 });
@@ -350,6 +350,22 @@ test('they are looked at once a second and stay as they are for a little more or
   before.forEach((boxes, i) => { if (i !== gone) assert.deepEqual(now[i], boxes); });
   page.step(SECOND); page.step(SECOND);
   before.forEach((boxes, i) => { if (i !== gone && boxes.length) assert.ok(page.gives()[i].length && Math.abs(page.gives()[i][0].x - boxes[0].x) < 60, `hill ${i}`); });
+});
+
+// The lying snow sinks in one go every few seconds, and a little in every picture as it settles. A pointer that rests on a hill would have to leave it first if it had no boxes for as much as a frame (runtime/things.js).
+test('a hill that sinks has boxes in every frame, and none of them is ever over the snow', () => {
+  const hill = high => c => high * Math.cos(Math.min(1, Math.abs(c - 60) / 50) * Math.PI / 2) ** 2, fine = c => Math.round(2 * c) / 2, heap = heapOf('mine', 200, 500, 120, hill(9));
+  const page = alone({ windows: [{ id: 'mine', l: 200, t: 500, r: 680, b: 700, z: 1 }], heaps: [heap] });
+  const first = page.settled().flat(), high = all => Math.max(...all.map(({ y }) => 500 - y));
+  assert.ok(first.length);
+  for (let k = 1; k <= 500; k++) {                          // (eight seconds, from nine units down to five)
+    const top = 9 - k / 125;
+    page.draws(heap, hill(top)); page.step();
+    const boxes = page.gives().flat();
+    assert.equal(boxes.length, first.length, `frame ${k}`);
+    for (const { x, y, width } of boxes) for (let c = Math.floor((x - 200) / 4); c < (x + width - 200) / 4; c++) for (const half of [0, 1]) assert.ok(500 - y <= 4 * fine(hill(top)(c + half / 2 + 0.25)) + 1e-6, `frame ${k}, column ${c}: ${500 - y} pixels, of ${4 * top}`);
+  }
+  assert.ok(high(page.gives().flat()) < high(first) - 8);
 });
 
 test('the same four things for good, whatever becomes of the hills; with one in the hand none of their boxes changes', () => {

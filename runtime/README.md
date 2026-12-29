@@ -8,7 +8,7 @@ repository over HTTP and import the ES modules; fetching design JSON does not wo
 import { createRuntime } from './runtime/index.js';
 import { createBrowserInput } from './runtime/input.js';
 import { loadDesigns } from './engine/designs.js';
-import { mountSettings } from './ui/panel.js';
+import { mountSettings } from './ui/menu.js';
 
 const runtime = await createRuntime({
   canvas,
@@ -37,6 +37,8 @@ by URL; without it, only the designs are wanted (for portraits, looks, descripti
 When `load` rejects for several, the runtime asks for each on its own, so one that can't be had costs
 only itself; a host does the same for the ones it brings to the start with `loadApart`
 (`engine/load-apart.js`).
+An optional `waitForStart(promise)` lets a host bound startup waits for designs, language and paint.
+It returns the result of the promise or rejects to cancel startup and release the runtime.
 `await runtime.ready(ids, { moves })` makes sure they are here (`moves` defaults to true; one load
 per companion at a time), and `runtime.isReady(id, { moves })` says whether they are.
 `mountSettings` lists the companions whose designs are here, so such a host readies every design
@@ -53,13 +55,52 @@ gets one warning, there are no duels, that Show me answers `failed`, and it's as
 earliest, or for the next Show me or command. `runtime/fights.js` is where the runtime has them. Who duels can be asked at
 any time (`duelOn` in `engine/duel.js`); an ability asks there and never imports `engine/fights.js`.
 
+When a god with a loaded ultra duels an ordinary opponent, it usually wins. The opponent wins
+10% of the time by default, or at the chance set by its built-in `fight.daring` value. That
+is the result picked at the start, unless someone can help in the last exchange. A god that needs
+to turn the fight around uses its ultra. An opponent that needs to turn it around lands an
+ordinary counter. Peace and interruptions can still end the duel. Clawd's `godmode` makes him
+an equal opponent for this rule, as is another god (below). The rule applies to built-in `fight.god`
+designs with a loaded ultra. An ordinary opponent with an ultra of its own, such as a player
+skin's giant, keeps to ordinary blows in this matchup. Show me uses the ordinary duel and ultra
+demonstrations.
+
+At the first blow that would beat either fighter, or when time runs out, a friend may
+come to the opponent's aid. The chance is 0%, 15%, 35%, 60% or 85% after zero, one,
+two, three or at least four consecutive god wins. The nearest available friend
+(`engine/friends.js`) with a way behind the god goes first. From three wins on,
+a spectator can step in if no friend can reach the fight. With help, each fighter has
+an even chance. The same roll at the start decides all three questions. The helper
+uses its own run. Interrupting it leaves the two fighters to finish with that result.
+They both stop if either fighter leaves before the result.
+With help, too, the winner and the loser do what somebody drew for how they win and lose.
+
+Ares can also protect Aphrodite from a finishing blow, even against a god.
+When he can reach her, she wins. This rescue ignores the count and leaves it unchanged. He goes before
+a friend who is already on the way, and he can come at the blow that would decide the last exchange.
+Two friends don't try their attack together on her while he can come.
+
+Whoever leaves a duel for something else, by itself or in somebody's hand, keeps no light of a blow from that moment on
+(`untilItGoes` in `engine/fights.js`). Where a person has put somebody it stays: whatever in a fight gives back a place it
+remembers asks `putSince` (`engine/core.js`) as it does so, however long ago the one it is about has left.
+
+Whoever a big attack is aimed at has up to half a second to end what it is doing (a hop, a trip) and be on its feet.
+One that needs longer is left out. When nobody needs any, the attack begins in the same frame.
+
+Two gods with a big attack each (Clawd counts as one) fight as equals. Once either is about to lose or finish it,
+or time is up, the fighter with more hits left wins. Ties go to whoever landed the last blow, then to the first
+fighter. The winner uses its big attack on the other. Three times in ten the other tries its own first
+(`engine/gods-finish.js`): the winner gets out of its way at the last moment, it comes down on the empty place, and then
+comes the winner's. That takes an attack that can miss (`clear` beside its `ultra`: `engine/abilities/miss.js`) and a place to
+go. Whoever is struck is knocked out for a moment and is helped up. Only an evil one pops. Nobody watching is struck.
+
 Known limits of a duel:
 
-- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. After 22
-  seconds it's a draw.
-- Two that both shoot, on one window of 90 to 260 pixels: about two of three duels go by without an attack and end in a draw.
-- A line of an app gets another ID and begins further right just as a fighter stands at its left end: it falls to what is
-  below, and the duel is over.
+- Two on a surface too narrow for both (about 80 to 120 pixels at size 5) can stand over each other without attacking. A duel
+  without a favored fighter can end in a draw after about 22 seconds there.
+- Two that shoot, on a short window with another short one right below it: when one goes down there, they can stand above each other
+  without a shot. Without a favored fighter it's a draw.
+- A line that gets another ID and now begins past a fighter's feet: there is nothing under it any more, it falls, and the duel is over.
 - A few attacks (the ghost's swoop, the bat's, the sheep's, Dino's stomp) leave their fighter right at the side of the screen
   for a moment. On a website where companions ride along with the page the duel can end there.
 - Hades' three helpers share one row in the table of times (`engine/fight-times.js`): whoever dodges the shades or Charon is
@@ -74,14 +115,14 @@ Show me of a dance, a party or file basketball, for a host's `startParty`, and f
 of the module for a host's own dances (or of `null` when it can't be had). One companion alone never has it brought by itself,
 and its time until the next party doesn't count while it isn't here. What is due stays due until then: whoever is free at that
 moment begins, and nobody is taken from anything before. `runtime/later.js` is what this, the fights and the website's sky
-windows have in common.
+windows and bugs have in common.
 
 **Show me's a host brings later.** The same goes for what plays one (`runtime/showme-play.js`: the places, the trips, the moves,
 a visitor's leaving), with the option `showMe`, `runtime/showme-source.js` and `runtime/showme.js`, which keeps what can be asked
 at any time: `list`, `partners`, `partner`, and who is in one. The runtime asks for it with the first `play` or `run`, and that
 one begins once it's here; `runtime.showMe.bring()` asks for it ahead. All that one Show me needs and isn't here yet (this, a
-companion's file and its partner's, the fights, what they play together, the sky windows) is asked for side by side, each as soon
-as it's known to be needed.
+companion's file and its partner's, the fights, what they play together, the sky windows, the bugs) is asked for side by
+side, each as soon as it's known to be needed.
 
 A command that had to wait (`startParty`, `startDuel`, `turnEvil`) begins only if all it's for are still on screen and weren't
 picked up, didn't fall asleep and weren't asked for something else meanwhile.
@@ -115,8 +156,12 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `await destroy()` cancels runs, lets their cleanup finish, clears props/effects and drawing,
   releases subscriptions, emits `destroy`, and releases the single-runtime guard. The host
   removes its own UI/listeners in response to `destroy`. The supplied canvas stays in the DOM.
-- `setOptions({ size, alive, activity, gatherings, events, companions, language, weather })` changes any supplied fields.
+- `setOptions({ size, alive, activity, reducedMotion, gatherings, events, companions, language, weather })` changes any supplied fields.
+  A host can set `reducedMotion` at creation or later. It makes a companion use Still while neither it nor the screen has
+  an activity choice. The runtime keeps the host's motion preference out of saved settings. `activity: null` takes the choice back, so
+  that nobody has made one; `getOptions()` has `activityChosen` for whether there is one.
   `alive: false` stops autonomous behavior while leaving drawing and explicit host actions active.
+  Changing Alive in either direction lets a drag, screen transfer or Show me finish too.
   `activity` is the screen's level (`engine/activity.js`): what concerns the whole screen (fights,
   parties and games, and the get-togethers abilities start) follows it, and so does every companion
   without a behavior level of its own (`setCompanion`). Parties and games are decided on one clock
@@ -127,7 +172,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   saved. Otherwise it's saved, as `together`.
   `events` is what is switched for everyone at once: `{ parties, fights, bugs, evil }` (`EVENTS` in `engine/catalog.js` has the
   actions each one is), each `true` or `false`, and only those somebody switched. It's saved like `activity`, as JSON, and
-  is replaced as a whole: `{}` is nobody switched any. Anything else in it is dropped. For one companion this counts (`can`):
+  is replaced as a whole: `{}` is nobody switched any. Anything else in it is ignored. For one companion this counts (`can`):
 
   | | its own switch off | nobody touched its own switch | its own switch on |
   |---|---|---|---|
@@ -141,7 +186,9 @@ different origins. The preview listens on its scene, so empty areas still reach 
   then, and without either of them anybody does from then on, also when one of the two comes back; the same goes for turning evil. Where
   everybody on the screen has it switched off for itself, `true` changes nothing: such a menu locks its switch.
   A duel, a party or an evil spell that is under way when its event is switched off goes on to its end, as with a companion's own switch.
-  `size` is the shared pixel scale (2–8); per-companion size remains a relative step (−2–2). A size between
+  `size` is the shared pixel scale (2–8). A companion's own size is a whole step from −2 to 2.
+  Both also take strings as the numbers are written by the app. Anything else gives the default
+  (5 in the runtime, 3 for the desktop's saved size, 0 for a companion). A size between
   the whole ones (the menu has 2.5 and 3.5 on a screen with two pixels to a point) is drawn in whole pixels of
   the screen: on one with a single pixel to a point that is the next whole size.
   `language` is `'auto'` or a language's code (Languages, below), saved like `activity`; so is `weather` (Weather, below).
@@ -168,7 +215,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   spots and the floor differently.
   It gets the engine companion and returns true when it took care of it (put
   it on a spot with `arrive()` from `engine/travel.js`, or started a run of its own); false leaves
-  it to the runtime. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
+  it to the runtime. After `'new'` the runtime starts the companion's usual life unless the host
+  started a run of its own. `chooseSpot(me, { near: { x, y } })` (`engine/acts.js`) finds the free spot
   closest to a point. The website's Still uses this (`web/still.js`); without it nothing changes.
 - Companions keep clear of each other by themselves (`engine/apart.js`): a trip or a walk ends where
   there is room for all of one beside the others, as long as there is such a place, and of two that
@@ -195,7 +243,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   taken for a bug, nor in a duel (the plain blows everybody has stay). With all of them off all count. One that was switched off is also kept while the moves aren't here yet. An
   animation somebody made for bugs is played instead of any of them.
   An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
-  (`engine/catalog.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
+  (`ui/turn.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
   what the companion does without one.
   `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
   from then on (what's already built stays), or `null`: its own colors.
@@ -210,14 +258,19 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
   (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
   arms with `arms`, and both hands with `hands`.
+  `squares` in it is what was said of single squares, over that: `{ front: '3x2:…' }`, a grid as large
+  as the drawing with that key (`engine/ink.js`), `+` takes the color, `-` stays, `.` goes by its letter, written
+  short by `packed(['...', '.+-'])` (`engine/paint-squares.js`, which also puts them on the drawing's other looks, sizes and
+  idle steps). A version without it leaves it in the storage.
   `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
-  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
-  them each square of its pictures shows, and `engine/paint.js` has the rules.
+  which belong together to a person's eye and where they are, `placesOn(design)` there which square of which
+  drawing that is, `seenOn(design)` (`ui/recolor.js`) which of them each square of its pictures shows, and
+  `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
   `engine/activity.js`), never the screen's (`setOptions` and a saved `activity` refuse it like any
-  unknown level): it stays where it is and takes part in nothing. It keeps its drawing's own life
+  unknown level, giving `normal`): it stays where it is and takes part in nothing. It keeps its drawing's own life
   (it blinks, looks about, breathes), can be picked up and clicked (its usual hearts and hop), and
   when its spot goes away it finds another as everyone does while Alive is off; but none of its own
   behavior runs (no trips, naps, own things, babies or pests), and it is never free for anything
@@ -226,11 +279,14 @@ different origins. The preview listens on its scene, so empty areas still reach 
   game. A Show me still plays on it. It applies at once: it stops where it is.
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
-  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. Any
-  other unknown key is the default.
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. So it is with a hat
+  somebody made (`setHats`, below): one that isn't here stays chosen, and nothing of it is on its head meanwhile. A hat of ours,
+  clothes or a parachute's pattern that isn't here (a newer version's) stays chosen and saved the same way:
+  nothing is on its head or its body, and the parachute is `plain`. Any other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
-  yet): what was chosen. It has `worn: { skin, chute }`, what the companion wears, only when one of
-  the two differs from that. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
+  yet): what was chosen, whatever the companion has on for a while (the nightcap of a nap, a hat it has
+  stolen). It has `worn: { skin, chute }`, what it wears of these, only when one of the two differs from
+  what was chosen. `await isSaved(id)` says whether the storage has the last `setCompanion` of that one
   (true as far as is known, for a storage without `unsaved`). `getCompanions()` returns every ID the host can bring; `catalog()` their names, groups and
   descriptions (`about`; one the host's `catalog` lacks is `''` until the design is here).
 - `forNow(id, { activity, does })` has a companion go by another behavior level, by other switches or both for a while, as
@@ -268,8 +324,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
-  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone, rests }`:
-  Skins and animations somebody made, below) changes. `showMe` supplies
+  `added`, `replaced` or `removed`; Companions that come and go, below), `own` (`{ id, again, gone, rests }`:
+  Skins and animations somebody made, below) or `hats` (Hats somebody made, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
@@ -278,15 +334,16 @@ different origins. The preview listens on its scene, so empty areas still reach 
   thing's (Things that can be grabbed, below): its parts are what it takes clicks on, to the pixel's fraction, and
   a host that rounds them rounds inwards. So it does with a part that has `exact: true` itself, beside a window that covers the rest
   of a companion (World provider, below). The list comes with each frame, and at once when a thing's boxes go
-  between two, also while paused. `draw` comes in each frame
+  between two, also while paused. Only a successful drawing emits `drawn` just before the list.
+  If all attempts fail or the stage reports a lost context, the frame gives an empty list. `draw` comes in each frame
   when everyone has moved and before anything is drawn, `frame` at its end; both supply animation time. `destroy` fires once.
   `click` supplies `{ id }` when a companion is clicked (pressed and let go without dragging),
   before its own reaction (hearts and a hop, or waking up); a host can add its own (the desktop
   app opens its settings window).
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
-  `panel.theme` (`system`, `light`, `dark`), `panel.colors` (`blue`, `neutral`), `panel.list`
-  (`list`, `grid`), `panel.filter` (`all`, or `on` for those on screen), `panel.density`
-  (`comfortable`, `compact`) and `panel.columns` (`2`, `1`).
+  `panel.theme` (`system`, `light`, `dark`), `panel.density` (`comfortable`, `compact`),
+  `panel.color` (`sky`, `lilac`, `mint`, `rose`, `peach`), `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
+  `ui/menu/README.md` says when they are written). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
 
 ### Companions that come and go
 
@@ -347,9 +404,20 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script and Try it go without it, because no website keeps such files:
-`setOwn` throws there, and `setSkins` answers `false`, so a companion somebody made on Try it is replaced when its skins change and
-begins anew. A choice of a skin or an animation that isn't here is kept there too.
+`runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
+keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
+has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
+
+### Hats somebody made
+
+`setHats(hats, placeOf)` gives the runtime all the hats a person made, in the place of those before: `hatOf`'s (`engine/own-file.js`), each with
+`for`, which is `EVERYONE` (`engine/made-name.js`) or the id of the one companion that can wear it. It's one list for everybody, and nothing of
+it is in a design. Whoever has chosen one of them wears it from here on as it is now, and does without one that isn't there any more or is for
+somebody else; `change` `{ type: 'hats' }` follows, after which a menu asks again what there is (`wardrobe` in `engine/outfits.js`).
+What is chosen, saved and compared is always the plain id, `my-…`. What a companion has on (`outfit.head` of the runtime's own companion) is that id
+with a number for each time the hat has changed, `my-…:3`, so that whatever is kept by a hat's name is drawn and measured anew; `hatHere(design, id)` gives it.
+`placeOf` is `engine/hat-place.js`'s: where each sits on each head (without it, in the middle).
+Like `setOwn` it isn't in the website's script. `runtime/made.js` calls it at the start and after each change; before there is a hat it isn't asked for.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -360,17 +428,19 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **Which animations play** is a setting of the companion (`setCompanion`, `engine/settings.js`):
 
-- `plays`: `{ walk, fly, sleep, attack }`, each the id of an animation for that moment. What isn't in it, the companion does
+- `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, and dances, are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
   `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
+  `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
-- Not all have room. They are laid in in this order: walking, flying, sleeping, a bug, those for now and then that are on, the
-  dances that are on, then what is switched off.
+- When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
+  the order idle, dance and travel, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -396,9 +466,9 @@ empty for one nobody has made anything for (on the website always). It throws fo
 - Settings aren't saved by it.
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
-the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. That is
-enough for dances as long as no version is out that has such animations and no dances. If one ever is, the file of a dance has to
-say `"version": 2`, so that it's `newer` there, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
+the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
+hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
+files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
 Known limits:
@@ -465,19 +535,20 @@ gives numbers under one lock. Files changed from outside count from the next sta
 `rev` if the host notices.
 
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
-animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
+animation for one of ours, or a hat), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
 the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
 animations are kept at hand, by the companion they are for. All skins and animations of one companion go to
-`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. All hats go to
+`setHats` together. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
-100 skins and 50 animations (`MOST_OF`).
+100 skins, 50 animations and 100 hats (`MOST_OF`).
 
 The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
 `write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
 who is on screen wasn't saved.
 
 `bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
-`kept(id)` (a companion's `{ rev, text, design, source, locked }` or null), `all()` (the companions' ids; `all(kind)`: those
+`kept(id)` (a companion's `{ rev, text, design, source, locked }`, with `built` when its file has it, or null), `all()` (the companions' ids; `all(kind)`: those
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
 the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
 removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
@@ -488,7 +559,7 @@ it never rejects) and `stop()`.
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same.
+lies under that one's id all the same. The hats lie under `EVERYONE`, whomever each is for: `of(EVERYONE)` is `{ hats }`.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also
@@ -521,9 +592,15 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   `on` undoes the last deletion, if there is one to undo; `restore(id, on)` only the one with that number (`deleted()` gives
   it), else it's refused with `changed`. `maker/drafts.js` names it whenever it knows it, so an Undo never brings back what somebody
   else deleted since.
-- `remove(id, on, true)`: what is in it was kept elsewhere ("Use it" made its companion or its skin of it), so the host doesn't
-  keep it.
-- `deleted()` is the same. The menu leaves out one whose companion or skin looks just like it.
+- `remove(id, on, used)`: it needn't be among the deleted ones. `used` is `{ into, rev }` when all of it is in another file by now
+  ("Use it" made its companion or its skin of it): the id of that file and the number it had when the page saw that. The page can be behind,
+  so the host looks whether that file is still there with this number, in the same moment in which it takes the draft away: nobody can change
+  either in between. If it isn't, nothing is taken away, and it's refused with `changed`, with the draft as it is in `now`. Its number
+  says then that it was the other file; `maker/drafts.js` asks again only once it knows a newer number of that one. `used` is `true` when nothing
+  was left in the draft. In both cases `deleted()` never lists it. Both hosts still have the last one of an id for a while, and bring
+  it back for its number (`restore(id, on)`, in the app with its `which`); in the preview it's the first to go when there is no room.
+- `deleted()` is the same. The menu leaves out one that says nothing its companion or its skin doesn't say: the drawing, the name, and that
+  the pointer switch is to be turned on.
 - `list()` also has `problems`, `[{ id, problem, file }]`: what isn't in `files`. A `damaged` one was put aside
   under the name `file`. Any other was left as it is, and nothing is saved under its id.
 - The codes are the same, with `not-a-draft` for `not-a-companion`. A draft with something in it that the host
@@ -538,15 +615,22 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
 Companions that do something together (`hooks.playWith`, `hooks.takeAlong`) can each be called away at any
 moment: picked up, clicked, asked for a Show me, taken off the screen, their window gone.
 
-- Two: it's over for both at the next frame. Their script cleans up, and the one that stayed goes back to its
+- For two, either leaving ends it for both, even while they prepare. Their script cleans up, and the one that stayed goes back to its
   own life from where it is; up in the air or on its friend's head, it comes down first.
 - More than two: when the one that asked leaves, it's over for all of them in the same way. When a friend leaves,
   only its own part ends, and the others go on, unless the script needs every one of them (`asOne`, or a wait for
   all of them, like the sheep lining up). One that's taken off the screen ends it for all.
 - With `{ alone: true }` it is the same with one friend: the one that asked goes on alone.
+- A friend that has done its part needn't stand there until the others have: `hooks.partOver(friend)` gives it back to
+  its own life, and the others go on (a guest that had its slice of cake). `tools/playercake.test.mjs` checks that.
 - Basketball is over for both, too; a duel has its own rules (`engine/fights.js`).
+- Those who have lain down to sleep together can go on apart: `hooks.napApart(tokens, me => ({ way, minMs }))` ends the
+  meeting and gives each a nap run of its own that begins where it lies, so what wakes one or takes it away is only that
+  one's (`engine/abilities/playerbedshare.js`). `way` is how it sleeps there, as an ability's `sleep` without `fallAsleep`.
 
-`node --test tools/meetings.test.mjs` checks this section, `tools/cut-moments.test.mjs` moves that once went wrong.
+Replacing a run wakes its frame waits even during Pause. The next run waits for cleanup, with a
+250 ms limit for a script stuck on something else. `node --test tools/meetings.test.mjs tools/runtime-runs.test.mjs`
+checks interruptions. `tools/cut-moments.test.mjs` covers moves that once went wrong.
 
 ### When its ground goes away
 
@@ -615,8 +699,19 @@ Settings load before `start()` whether a panel is mounted or not. Existing keys 
 `companion.<id>` (its `activity` is new: settings saved without it are like everyone), `onScreen`,
 `activity`, `together` (the option `gatherings`, where the host gives none) and `language` (the choice, `'auto'` or a code). A `gatherings`
 key and the menu's `panel.tab`, saved by older versions, are no longer read. Old
-individual skin, outfit and parachute keys are migrated when read. The preview also retains its
-old `friend.*` membership defaults. Storage is optional; failed writes and unavailable storage
+individual skin, outfit and parachute keys are read when there is no usable record. Nothing is written then.
+An edit keeps unfamiliar fields and values from the stored record until that choice is made again.
+This includes individual outfit slots, parachute fields, colors, switches, animation picks and events.
+These stay in storage alone, up to 16 KiB per record including the choices this version writes.
+`companionText(id)` gives the text the runtime would save now, for a host checking for unsaved changes.
+A host that updates its store from another window calls `readCompanion(id, text)` for a loaded design or
+`readEvents(text)` with the whole record. These apply it without saving it again. A design that comes later
+reads the updated store when it arrives.
+The preview also retains its old `friend.*` membership defaults. `gods.wins` is the consecutive win count shared by all gods
+against ordinary opponents under the rule above. It is a decimal string from 0 to 99. A win increments
+it up to 99 and a loss resets it. Other duels, Show me, interruptions, peace and draws leave it alone.
+The runtime reads it at the start and again when recording a result. The last write across screens wins.
+Storage is optional; failed writes and unavailable storage
 fall back to memory. A website can namespace its adapter; a desktop host can use its app settings.
 A storage that hands its changes on and hears later what became of them can have `unsaved()`: a promise for the keys
 whose last change wasn't kept, once all changes so far were answered. `isSaved` asks it.
@@ -641,8 +736,12 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional: ceiling: 33 (the rows above it don't show: a Mac's menu bar and camera notch)
   // Optional, on an occluder that is moving: ahead: { id: 'app', z: 10, l: 76, t: 200, r: 640, b: 500 } (all that it covers
   // until the next picture is on the screen: lying snow, and a companion the window covers, are hidden behind that already)
+  // Optional, on an occluder that a person drags: look: { at: 5210, x: 76, y: 200, w: 528, h: 300 } (where the window really was at that time: below)
   // Optional: layered: true (its occluders really lie over each other, and cover the companions behind them, too: below)
+  // Optional, in a layered world: attacksInFront: false (a big attack in a duel stays behind windows, as everything else)
   // Optional, on an occluder of a layered world: cuts: false (it hides what is under it, and no companion is cut off there)
+  // Optional, on an occluder: walkable: false (nobody may use that window: none of its surfaces are told, its sides and its
+  // underside are no places either, and it only hides what is behind it)
   // Optional: byHand: true (a person may put somebody where it covers something)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
@@ -655,6 +754,8 @@ is drawn goes by the canvas's pixels (`density()` in `engine/core.js`; nothing i
 screen's). It can change at any time: the next frame draws on a canvas of the new size, and nobody moves or stops for that.
 Sizes and places are the same at any `dpr`, but for a size between two whole ones (2.5), which is drawn at the next whole
 one where its squares have no whole pixels.
+An optional `viewport.renderDpr` sets the density of the stage canvas separately. The website uses
+it to limit the backing store of large frames while keeping the screen's `dpr` for sizing and pixel alignment.
 For new moves: a square drawn half a square off (`c * s - s / 2`) ends between two pixels at sizes 3 and 5 when `dpr` is 1, with soft
 edges. Where it isn't rounded anyway, `onPixel(v)` (`engine/core.js`) puts it on a whole one.
 
@@ -665,6 +766,12 @@ host's responsibility. The preview provider supplies its search bars, toolbars a
 including the extra geometry for rounded inside edges (`kind: 'pill'`). The website's provider
 is `web/page-world.js`: discovery on any page, scrolling, clipping and page occlusion.
 
+A host can withdraw support without closing a window. Keep the occluder with its ID, bounds and
+stacking order and set `walkable: false`. Omit all its surfaces (including split edges and places by
+hand) and undersides in the same snapshot on every monitor. The flag also takes away its walls,
+even for a companion already leaning or climbing. The window still hides what is behind it. To
+restore it, omit the flag and provide its places again.
+
 A surface can also say what fits on it (each optional; without them nothing changes):
 `room` is the free height above it in pixels, and a companion only takes the surface when its
 body and the hat it wears fit under that (`heightOf` in `engine/companion.js`). `sit: false` makes
@@ -674,6 +781,11 @@ text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not 
 (a seat right after the last word of a line). `at: 'x1'` (or `'x2'`) makes the surface a seat at
 that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
 starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
+
+At either side of the viewport, a resting place leaves room for the standing drawing at its
+size there, including its skin and outfit. A stretch too narrow for the drawing keeps its
+usual choices so it can still offer a place. An idle isn't held to that: a prop may come in from
+outside the screen on purpose.
 
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
@@ -700,9 +812,45 @@ A host can tell a window that moves where it will be when the next picture is on
 `desktop/app/ahead.js`). Then `told` on its surfaces is the `y` they have now: whether they are too close to the
 `ceiling` for somebody goes by that.
 
+**A window that is dragged too quickly** shakes off whoever is on it. For that a host gives its occluder `look: { at, x, y, w, h }` for as long as
+the person has that window in the hand, and to no other one that moves meanwhile: where the window really was when the host
+last saw it, in the snapshot's pixels, also beside the screen, and not where it is taken to be by the next picture (`ahead`). `at` is the time of that in
+milliseconds, by any clock that goes on evenly, and stays the same as long as nothing newer is known. `w` and `h` are null where the host doesn't know them.
+`at` is when the place was read, not when it was told. A window that jumps because the system moved it (zoomed, put into a half of the screen, on
+another Space) gets no `look`, or has another size in the next one: then the drag is over, what was before doesn't count any more, and nobody who was
+about to let go does. Without `look` everybody goes along with their window however it moves.
+
+What is too quick says one function, `shaken(was, look)` in `engine/shake.js`, with its numbers at the top. In points of the screen (a point is
+`pixelScale` of the snapshot's pixels):
+
+- **Up to 1,500 a second** nothing happens: an ordinary quick drag goes at about 1,000.
+- **From 1,500 on they hold on** (`engine/holdon.js`): they lean against the way it goes, arms out, feet on the edge, those without arms lower. That
+  is only how they are drawn, over whatever they are doing, and nothing of what they do ends. It is over when the window has been slower than
+  900 for 120 ms.
+- **They are thrown off** when it is jerked to and fro meanwhile: 170 points one way, as far back (a turn of 120 degrees or more) and as far back
+  again, all within 450 ms. So one straight drag throws nobody off, however quick or long it is, nor does one that goes past its place and back, nor
+  anything slower than 1,133 a second. With 3,000 or more on the way there it is a hard throw.
+
+It comes to the same with a look every 16 ms, every 50 or every 100, whenever they come. Only where the window was seen counts, so fewer looks never make a throw
+of what is none; at 150 ms it can take a second longer, and with more than 200 ms between two looks they just stay on.
+
+Then (`runtime/shake.js`) each of them lets go a little after the other, 30 to 150 ms later, if it is still on that window and still does the same:
+one that was pressed or picked up meanwhile, began something else or left the screen isn't thrown, nor is anybody whose window is let go of by then and moved, put
+somewhere or closed (looked at once more right before it goes), and nothing is left to come when the runtime stops. What
+it did ends as when it is picked up, for all who did it together (they go at once), and a sleeper wakes up. It flies off the way the window went,
+turning over once (hard: twice), stays on the screen, and lands on what is below it there, as in any other fall (below), with its parachute
+if it is high enough and has one. After it some just go on, most shake their heads, and after a hard throw, or a second one within six seconds, they are dazed
+(`dizzy`). One that floats is carried off a little, hovers until the window is calm, and goes back. The snow that is still on that window comes off with
+the first of them (`hooks.weather.shaken(owner)`).
+
+Whoever stands, sits, sleeps, walks or hangs on that window counts, and one on the head of somebody there; not one in the person's hand, in
+the air, or on anything else (the floor, a Dock). Hanging under a window they let go as soon as it moves, but go along with one that has `look`.
+`node --test tools/shake.test.mjs tools/shaken-off.test.mjs` checks this.
+
 A surface of `kind: 'bar'` is the top of a bar that hides itself (a Dock, a taskbar), over the floor, for as long
 as it shows. Whoever stands on the floor where it comes up goes up with it, and back to the floor when it goes,
-gliding from one height the host tells to the next. With `weight: 0` nobody picks it on their own. What a host offers on it with the same
+gliding from one height the host tells to the next. A host that knows for every picture where the bar is in it says `inStep: true` on its
+surfaces for as long as it moves: then they are right on it (the desktop does, for a Mac's Dock: `desktop/app/slide.js`). With `weight: 0` nobody picks it on their own. What a host offers on it with the same
 `ownerId` (`kind: 'edge'`, a Dock's icons) goes along with it: when one of those is gone, whoever was on it is on the bar's top, or goes to the floor with the bar.
 
 A fall ends on what is there when it gets there (`fallOn` in `engine/travel.js`): the highest surface below its feet
@@ -719,6 +867,9 @@ is on is then in front of the companion, too (`engine/cover.js`):
   off behind until all of it has been clear of them once, and is in front of everything from then on until it arrives. In a person's
   hand and up in the air it is in front of everything, on somebody's head it is behind what that one is behind. The floor is where `floor.z` says.
 - **Clicks** go to that window: `hitRegions` has no parts there, and `exact: true` on the parts beside it, which a host makes no larger.
+- **Big attacks.** From when one goes off in a duel (an ultra) until that duel is over, everybody it is about
+  and all they have on the screen is in front of all windows. After it each of them goes back behind a window only once clear of it, and moves on to where it can be
+  seen. Clicks there are the window's all the while. `attacksInFront: false` in the world switches this off, also in the middle of one.
 - **It stays there.** Covered, all of it, it goes on living where it is, by itself, and nobody picks it for anything together. After two
   minutes in one go it comes in again over the nearer side of the screen, if there is a place where it can be seen; an evil one does at
   once, and a Show me brings it out first (`runtime/sight.js`). Half covered it lives as always.
@@ -871,13 +1022,13 @@ pointer left this page or screen: none here until it moves again). A host that k
 input that wasn't a move of the pointer nor a press on a thing. A `key` that only stands for some input somewhere has `guess: true`: it wakes sleepers and isn't counted as work. A `move` also says what pointer
 it is (`pointerType`: `'mouse'`, `'pen'` or `'touch'`) and whether a button is down (`pressed`). One to where the pointer is already
 (less than a pixel away, and no button changed) may come at any time: the pointer rests on, and that is no input. A `down` can say which `button` it is, as the browser counts them (0: the
-left one, or a touch); only a thing that gives way (below) treats another one differently. A
+left one, or a touch, also assumed when omitted). Companions ignore other buttons. A thing that gives way (below) steps aside for them. A
 `down` handler returns who took the press: the companion's id, `{ thing: id }` for a thing (below; with `over: true` the press is
 used up and nothing is in the hand), else false; a
 browser/native adapter should then prevent the host click and retain capture until release or cancellation. Only a
 companion can be handed to another screen. An input with `release(pointerId)` is asked to let go of a pointer
 whose button is still down, when the thing it held is taken out of the hand; it may be asked twice. A `move` of a pointer that holds something,
-with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
+with `pressed: false`, ends that as `cancel` does: its release was somewhere the page couldn't hear. (Safari can say so of the last moves before a release: `input.js` waits a tenth of a second for that, and until then a new press is refused, as whenever something is in the hand.) A `cancel` or a second `up` after a pointer's `up` changes nothing. Idle counters can come from the OS.
 
 Pointer play (`engine/pointer.js`) runs on these signals: the runtime feeds every one to it, a
 companion with the switch on plays only while the pointer is calm, and a key, click, scroll, held
@@ -897,6 +1048,9 @@ pretend browser clock directly, without creating a runtime. `?timer` is a previe
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
 `runGroup`, `startParty`, `startDuel`, `turnEvil`, `bringTogether` (Parties and games a host brings later, above),
 `startShower` and `moreSnow` (Weather, below) and `setBusy(id, on)` (chat suppresses games).
+Only one pair can duel at a time, including preparation and a last resort shown on its own.
+Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
+change partners interrupts the first duel.
 
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
@@ -908,6 +1062,7 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   game or party, held, asleep, or interrupted on the way).
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
+  With `{ spot }` instead it starts settled at that spot, ready to draw in the same frame.
 - `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
   picked up there, follows the pointer's `move` events and drops on `up` or `cancel`. Let go, it
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
@@ -915,10 +1070,13 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
   it fits there, and there is room for it between the ends); that holds for every fall.
   Whatever was in the hand is let go first. While the runtime is stopped nothing comes into the hand: it is dropped there, and `hold` gives false.
 - `drop(id, { x, y })`: let go at that point, as if it had been held there until now (its release came before it could be shown).
-- `remove(id)`: off screen at once, without a puff (handed to another runtime).
+- `remove(id)`: off screen at once, without a puff (handed to another runtime). Both `remove`
+  and a successful `leave` cancel an earlier request to put it on this screen that is still loading.
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
-(on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host. These are live engine objects; use settings methods for saved changes.
+(on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host.
+`keepsGoing(me)` says whether an Alive change leaves the current action in place. The website's
+Still leaves those companions where they are. These are live engine objects. Use settings methods for saved changes.
 The preview keeps its `window.__companion` console handle. Bundling, page discovery,
 visibility/reduced-motion policy and CSP are the website host's work (`web/`); desktop input
 regions belong to the desktop host.
@@ -960,6 +1118,8 @@ Known limits:
   idle animation, passes and can't be seen then; it takes no clicks either.
 - Where a companion turned to its other side or changed its look in its place, the old one's edge goes on taking
   clicks for up to 12 seconds.
+- While a companion plays with the pointer, a click where the pointer is on it goes to what is behind it: after a flier has landed there, for up to
+  three seconds.
 - What isn't drawn with its body takes no clicks: a drink or a file in its hand (`pose.hold`), a parachute, a
   thinking bubble, a prop. What a block arm holds (a spear, a shield) is part of the arm and takes them where it can
   be seen.
@@ -1024,7 +1184,7 @@ stand-in (`tools/lib/stand-in-thing.mjs`), `desktop/tests/regions.test.mjs` the 
 does: the one exception to "companions act on their own" (`runtime/showme.js`). Everything else
 they still decide themselves.
 
-- `list(id)` → `[{ key, action, partner }]`, every Show me it has: one for each action it can do
+- `list(id)` → `[{ key, action, partner, way }]` (`way: true` for its ways to travel), every Show me it has: one for each action it can do
   (whatever its switch says; `catalog.js`), keyed by the action's id (`'jetpack'`, `'nap'`,
   `'dance.spin'`, its own `'graze'`), and its attacks (`'pests:bug'` and `'pests:glitch'` on the
   action `pests`, `'fight.duel'`, `'fight.evil'`; for one that has several, each of them on a bug, `'attack.hoplite.thrust'`, on an
@@ -1032,8 +1192,8 @@ they still decide themselves.
   (`'party.host'`, `'party.join'`), and those that
   belong to no action (`action: null`): `'near'` and `'far'`, file basketball, once for each
   (`'basketball.throw'` for one with an arm, else `'basketball.catch'` for one that opens up), and
-  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, whoever is
-  made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
+  where the world has a home `'home'` and `'out'`. The last resort of one that has one (`"ultra"` in its `"fight"`: Ares, Zeus,
+  Poseidon, Clawd, whoever is made from a player skin) is `'fight.ultra'`, right after the duel and without an action either: a bow, it lets it loose on the
   other, who goes down and is helped up again. Nobody is beaten, evil or not, and nobody else is struck. Playing with the pointer is `'pointer'` (on the action `pointer`): it plays
   with wherever the pointer is. Playing in the snow is `'weather'`, only where the host has weather (below). `partner: true` when it needs another companion the person may pick: the
   duel's foe, the one a last resort strikes, one that catches what it throws, one that throws to it, a host for the party it joins.
@@ -1050,10 +1210,11 @@ they still decide themselves.
   couldn't, `played` is false and `reason` a word for why: `room` (no free spot on screen for it;
   known limit: on a floor so narrow that a way works only from one side of it, one standing in the
   middle gets this too),
-  `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't),
+  `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't, or a duel while two others are in one: a big attack
+  and an attack on another companion count as duels),
   `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
-  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or while something loaded
-  for it a person picked up or took off one of them: that counts, and the Show me doesn't play) or `failed`
+  over before it began: nothing came of it), `replaced` (a newer Show me took it over, or during loading
+  someone gave either companion a command, picked it up or took it off, even briefly) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or the host couldn't bring
   code it needs: what plays any of them, the fights, what they play together, or the weather's module). It throws for an
   id the host doesn't know. It interrupts what the companion is doing and plays whatever its
@@ -1093,7 +1254,8 @@ the saved `onScreen` and `change` `onScreen` leave it out (`visit` changes repor
 move plays, the companions in it take part in nothing else; once it's over they go back to their
 own lives, and a visitor leaves again its own way, off over the nearer side (from home it simply
 goes), unless it was put on screen meanwhile: then it stays. A Show me lasts until the companion
-rests again (an evil one: until it is itself again), at most five minutes.
+rests again (an evil one: until it is itself again), at most five minutes. At that limit the
+move stops and a visitor leaves. A move already played still counts as played.
 
 A menu plays one through its host's `showMe(id, key, { with })` hook (The settings menu, below): by
 default `runtime.showMe.play`, where the companions live in the menu's page (the preview, a
@@ -1141,22 +1303,36 @@ Without `weather` there is none, and `runtime.hasWeather` is false. With it, the
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started, more, piles, balls, bottom } })` changes any of the seven, and `getOptions().weather` gives them:
+`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom, overFull } })` changes any of these, and `getOptions().weather` gives them:
 
-- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`. The names
-  are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default.
+- `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`, by chance; `'always'`, without a break; or own times, `'<every>/<lasts>'` in whole
+  minutes (`'30/5'`: every 30 minutes for 5). The names are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default (`runtime.inspect.weatherChoice()` has it as it is saved,
+  for whoever puts it back later).
+  Own times: `every` is 10 to 720, `lasts` 1 to `every`, written without leading zeros; `ownTimes(often)` reads them (`{ every, lasts }`, or null for anything else), `oftenFor({ every, lasts })` writes them (null where they aren't allowed),
+  `OWN_TIMES` has the limits, and `knowsOften(often)` says whether a word is any of all these. The clock is cut into stretches of `every` minutes, counted from 1970, and in each it snows once, somewhere in it, for exactly `lasts`.
+  Where that is all of it, `'30/30'`, it is `'always'` in everything (`isAlways`).
+  Always, it snows from `started` on (0: since ever), and there is no end to it. Choosing it while it doesn't snow without a break sets `started`, like switching snow on: to now, or where it snows already to when that snowfall began, so that this goes on.
+  In what goes on for longer than a shower by chance does (7 minutes) there is a big snowfall now and then, for some minutes, and what there is only so often in a snowfall, such as fights, a snowman or the first snowball,
+  there is again every full hour.
 - `started`: when a shower was last asked for, in the computer's time (`Date.now()`), 0 for never. Going from off to a
-  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off.
+  kind sets it to now, unless one is given. `runtime.commands.startShower()` sets it to now, and does nothing while it's off, or while it snows always.
   `startShower({ ago: 150000 })` sets it to so many ms ago (four minutes at most, a shower takes five), and what fell since then is seen settling within two
   seconds, on top of what lies there; its flakes are all over the page within a fifth of a second, as many as in the middle of a shower. Only this page shows that, and only now: wherever else a `started` comes from (the first options, `setOptions`, another
   page), all the snow of that shower lies there at once, as it does here with less motion or an idle held still. A page that begins after it, or slept until then, has its snow as well, for as long as that lies.
   Switched off and on again in the middle of a shower, as much lies there as on a page that begins at that moment; where some of the old snow still goes, that much is there
   within the same two seconds, whoever asked for it.
-- `more`: how many helpings of snow the shower at `started` has on top of what falls in it, 0 to 8 (`engine/weather/helpings.js`). One is as much as falls in two minutes, however fast it piles up.
-  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. It says whether there was any more to be had: `false` with
-  eight of them, and while it's off. It is a number and no wish, so that a page that hears of it twice, late or not of every press has as many as the others: each page adds what it hasn't laid yet, and that settles within two
-  seconds, everywhere it is open (`level()` is `'active'` for as long). A page that begins later, or slept, has all of them there at once. They bring no more flakes, fights or snowmen, and the nearer an edge is to all it can hold, the
-  less of it stays. With `bottom` they also lie at the bottom of the screen in front of windows, where nothing falls; from then on that counts as under the open sky.
+- `ended`: when snow was last stopped, also on the wall clock, 0 for never. `runtime.commands.stopSnow()` clears falling and lying snow as when switched off and returns `true`.
+  It returns `false` when weather is off, nobody is on the page, or the clock says there is no snow left to stop. Weather stays on at the chosen frequency.
+  Showers that began at or before `ended` are skipped in full, including ones that came by themselves: by own times the next stretch has its own again, and always, it stays dry until a shower or more snow is asked for or somebody chooses how often. A new shower can be asked for at once, at least 1 ms after the stop.
+  `weather.started` holds both as `<started>:<ended>` after a stop. A single time still saves as before, and the saved form can be passed as `started`.
+  Changing the start alone keeps the stop. A stop more than a second ahead of the clock is ignored.
+- `more`: how many helpings of snow the shower at `started` has on top of what falls in it, from 0 to as many as somebody asks for (`engine/weather/helpings.js`). One is as much as falls in two minutes, however fast it piles up.
+  `runtime.commands.moreSnow()` ("More snow now") asks for one more, or, once less than a minute of that shower is left, for a new shower (`started` is now) with one. Where it snows always they are for that, however long ago it began. There always is one more: it says `false` only
+  while it's off. It is a number and no wish, so that a page that hears of it twice, late or not of every press has as many as the others: each page adds what it hasn't laid yet, and that settles within two
+  seconds, everywhere it is open (`level()` is `'active'` for as long). A page that begins later, or slept, has all of them there at once, however many. They bring no more fights or snowmen.
+  For them the hills get higher than for what falls by itself, up to about half as high again, and the nearer an edge is to that, the less of it stays. So that each press can be seen all the same, it snows thicker for some seconds on a page that is open (no thicker than in a
+  big snowfall, and not with less motion), and what there is no more room for swells the hills for a moment and slides over the ends of the edge in lumps. How much lies there after so many of them is the same on every page, whether anybody saw that or not.
+  With `bottom` they also lie at the bottom of the screen in front of windows, where nothing falls; from then on that counts as under the open sky.
   It is saved with the shower it is for, as `<started>:<n>`: with another `started`, or anything else saved there, it is 0. `setOptions` takes that, or the number alone for the `started` that comes with it or is set.
 - `piles`: how fast what falls piles up, `'slowly'` (the default) or `'fast'`: then each lot of snow brings three times as much, from no more flakes, and what companions
   do in the snow after so long (their first fight, the snowman) comes in a third of the time. What fell until it is changed stays as it is. One this version doesn't know stays saved and counts as the default.
@@ -1165,8 +1341,14 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
 - `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
   stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
   floor, and nobody makes a snowball there. One that the person throws or puts down comes to lie there all the same, for as long as anywhere: it can be taken and thrown again, but takes no snow from the bare floor.
+- `overFull`: whether it also snows in front of a window that covers the whole page, `true` or `false` (the default). Any other saved value stays saved and counts as `false`.
+  Without it nothing falls there, no frames are asked for and the clock of the snowfall goes on; only one that somebody asks for shows for its first 15 seconds, a few flakes, as an answer.
+  With it the frontmost such window and all behind it are like the wallpaper: flakes fall past them, down to the windows in front of it and the bottom of the screen, as in any snowfall.
+  Any window counts that reaches from the menu bar to the floor and from side to side (`coversAll` in `engine/world.js`), full screen or zoomed; lines inside an app never catch snow. Snow comes to lie at the bottom only
+  with `bottom`, no higher than in front of any window that reaches down to it (3 units). Companions play in it there, but none throws a ball at the pointer, and no hill there takes a press.
+  Known limit: of two windows side by side neither covers the page, so nothing falls in front of those.
 
-They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom` and `weather`, in this order. A host with several pages passes on
+They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull` and `weather`, in this order. A host with several pages passes on
 what another page saved, with the `started` that is stored, and every page has the same shower. `more` can come before its `started` or after it.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
@@ -1174,10 +1356,10 @@ now), `idle()` (ms since the last input, the whole computer's if the host knows 
 worked: a key, the wheel, a drag, or a press that wasn't on a thing of ours or that one gave way to; moving the pointer isn't work: `runtime/work.js`), `saving()` (whether the computer
 saves power now), `wallNow()` (the computer's time), `report(error)` (puts an error in the console) and `things`: `add`, `remove`,
 `open` and `lets` for what a person can grab (Things that can be grabbed, above), `hittable(me, at)` and `strike(me, reaction)` for what
-hits a companion (Hitting a companion, below), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
+hits a companion (Hitting a companion, below), `dances()` (`engine/together.js`, where everybody's dances are, or null while a host hasn't brought it), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started, more, piles, balls, bottom }, { settles })`: right after it was made, and before the next step after each change. `settles`:
+- `set({ kind, often, started, ended, more, piles, balls, bottom, overFull }, { settles })`: right after it was made, and before the next step after each change. `settles`:
   what fell since `started` is to be seen settling (`startShower({ ago })`). With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while
   paused, and none can be added while it's off. With `balls` false the same goes for its things, and the rest of the weather goes
@@ -1232,7 +1414,7 @@ that edge: cut off there, out of reach for a ball and a click there, and there a
 `node tools/soak/snow.mjs 20` plays two pretend hours with twenty of them and says how much of their time went into the snow.
 
 **A snowball that lies about is the person's:** they had it in the hand, or rubbed it together themselves. Whatever a companion makes is thrown at somebody or at the pointer, belongs to a fight, or is held out for the person (`engine/weather/offers.js`): the first one of a snowfall as soon as somebody can, who may go up into the snow for that, and after that
-whenever the pointer comes to rest beside somebody in the snow, but none while a ball of the person's own lies on the page. A ball is only made of snow that can be seen: where at least one unit of it is drawn beside whoever makes it, looked at once more as it bends down for it. If nobody can, there is none.
+whenever the pointer comes to rest beside somebody in the snow, but none while a ball of the person's own lies on the page. A ball is only made of snow that can be seen: where at least three quarters of a unit of it are drawn beside whoever makes it, looked at once more as it bends down for it. If nobody can, there is none.
 It is held out for 8 seconds. When nobody takes it whoever made it has it for something else, at once and with the same ball (`engine/weather/endings.js`): it throws it at somebody, by the rules of any other throw, but never nearer to the pointer than it was held out; else, with nobody there to build one with, it puts it down into the snow
 and builds a snowman there, 16 units from the pointer; else it throws it up, and it comes down on its own head. Where there is no room for that, with less motion or while the host holds everybody still, it crumbles in its hands. Without hands, or no higher than two balls, it kicks it. Picked up, sent off or stopped in any other way in the middle of that,
 it has none any more: the ball bursts where it is. All of these give back just the snow it was made of (`units`). One that somebody throws back lies beside the pointer for 12 seconds, and crumbles then, also where it fell to because its window closed meanwhile.
@@ -1246,7 +1428,7 @@ Known limits:
 - A middle ball that is cut short while somebody rolls it or holds it up lands in one column of the snow: where that is full, up to 6 of its 7 units are lost.
 - Whoever brings the person's snowman a hat or a scarf can be sent aside in the middle of that for a play that somebody chose: it comes again 5 to 20 seconds later.
 
-Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): a big one of three balls, a small one of two, or a tiny one of two little balls, by chance and by the room there is, never the same twice in a row on a page; one alone builds a big one only when it gets the third ball up there. One that has the page to itself does it in nearly every snowfall, also when it has to go up into the snow for it, and one made of a snowball that nobody took comes whenever that is, and is this snowfall's one. For somebody who chose it two build the largest there is room for, and one alone none that takes longer than a small one; that takes no turn of the others, and only where not even a tiny one fits the answer is `'room'`. No two that stand there are equally high. At most three of them stand on a page, one on an edge; but every second big one gets a tiny one beside it when it has stood there for two or three minutes, on an edge from 150 units on half of which stays free, by whoever is free, not while a play that somebody chose is on or waits for its snow, and that takes no turn of the snowfall (`bigOn` in `building.js`). What becomes of the one is nothing to the other. How a body does that, `builders.js` asks of its drawing: where a ball
+Once in a snowfall one or two of them build a snowman (`engine/weather/building.js`: what they do, told in what any body does: lean, push, lift, pat, put on): a big one of three balls, a small one of two, or a tiny one of two little balls, by chance and by the room there is, never the same twice in a row on a page; one alone builds a big one only when it gets the third ball up there. One that has the page to itself does it in nearly every snowfall, also when it has to go up into the snow for it, and one made of a snowball that nobody took comes whenever that is, and is this snowfall's one. For somebody who chose it two build the largest there is room for, and one alone none that takes longer than a small one; that takes no turn of the others, and only where not even a tiny one fits the answer is `'room'`. No two that stand there are equally high. At most three of them stand on a page, one on an edge; but every second big one gets a tiny one beside it when it has stood there for two or three minutes, on an edge from 150 units on half of which stays free, by whoever is free, not while a play that somebody chose is on or waits for its snow, and that takes no turn of the snowfall (`bigsOn` in `building.js`, `parents.js`). What becomes of the one is nothing to the other. How a body does that, `builders.js` asks of its drawing: where a ball
 lies on its head, how close one comes to it, whether it holds a thing in a hand, its mouth or on its head. A new companion needs nothing for it; what says so in a design is `"head"`, `"mouths"`, `"beak"` or `"nose"`, `"arms"` and `"faces"`. While they do, all of it belongs to the
 snowman (`snowman.js`: the balls that are rolled and carried, the things for its face and its dress), and nothing to a companion, so it may end in any frame: with its head on it is finished and stands, before that it crumbles. What it is made of is
 taken from the lying snow and comes back when it falls apart: `ground.js` is the one place that takes it and puts it back. `manlook.js` draws it, and `gaze.js` says where its face looks: at the pointer when that comes within 250 points, its eyes first and its carrot after them, else at whoever stands about. It asks for no frames while it stands there or melts, and for
@@ -1258,6 +1440,13 @@ too little room, nothing stays on a stack, and a ball rolls out from under it if
 `form`). The uppermost ball of each takes a press while snowballs are switched on, as things of their own (`snowman-1` to `snowman-3`), with boxes that keep 8 points away from every window in front and leave out what the world says lies `over` them; the companions' snowmen take none. They, and a ball that lies on a bare edge,
 give way (`lets`) to the wheel, to any other button, and to whoever clicks twice within 2 seconds on the same ball without taking it up: over the title bar of a window behind they can be in the way. A single ball lies in front of the companions, all other snowmen stand behind them. A while after it woke whoever stands in the snow of that edge brings it a hat or a scarf, once
 (`gift.js`): never while the person works or the pointer is near.
+
+Two of three of the person's own get a tiny one beside them, too, 40 to 90 seconds after they have come to life (`parents.js` says which and when, `building.js` builds both kinds): where the lowest ball is as wide as that of a big one of whoever builds it, and with a pause of its own before the next one of any kind.
+It takes no turn of the snowfall, counts among the three of a page, and is no choice of somebody who asked for a snowman. The person's hand comes first: none begins within 3.5 seconds of a press, or with a ball in the hand, and one that is being built crumbles as soon as they press again, or when anything becomes of the one beside it, until its head is on. With it there the uppermost ball still takes a press, and a third one has its place and a way to it (`handroom.js`).
+
+Now and then somebody keeps a snowman company (`company.js`: when, whom, who and what ends it; `moments.js`: what they do): it stops to greet one, hugs it, sits down beside it and looks where the snowman looks, or dances beside it while its hat hops along. One of them on a page, the next one 45 to 120 seconds after the last one began, times the page's Activity;
+the person's own three times as often as the others, and either half as often once it has stood there for five minutes. The snowman only answers with its face and its hat (`answers` in `snowman.js`). Nobody comes near the pointer while the person works, and whoever is there when they press goes aside at once. Everything a moment puts up it takes away again however it ends, and it ends when the snowman is hit, changed, hidden or begins to melt, when somebody has chosen a play, and when the weather is switched off.
+`hooks.weather.company()` says how often each came, who is at it (`on`) and whose turn it is (`turn`).
 
 Whoever presses into a hill of snow and drags has a snowball in the hand at once (`engine/weather/press.js`). For that up to four things of the weather's (`snow-1` to `snow-4`, always the same ones, with `lets: true`) have a box or two each within what is drawn of
 a hill. A place counts where 3 units and 12 points of snow are drawn (a point is `pixelScale` page pixels). The boxes keep away from what a person does at the edges of windows, in points: 6 above the own edge and 14 from its ends, 44 from the top of every other window and 8 from its other edges, and from what the
@@ -1282,13 +1471,13 @@ puts some there. Both give how much that really was, which is nothing on a surfa
 much of what lies there in front of the companion with that run token, instead of only the lowest row, until that run ends or
 it says 0. What an ability needs for a scene in the snow is in `engine/abilities/insnow.js`. Whoever stands or walks in it leaves
 prints without being asked (`engine/weather/prints.js`): small dents that fill up again by themselves in a minute or so. However much is
-trodden on, some of it always stays. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
+trodden on, some of it always stays. The lying snow is one smooth line with a soft edge at every size (`engine/weather/heaps.js` says how high it is where, `snowpaint.js` paints it), white where the light falls and bluer the deeper down; the companions, the snowmen and the balls in it stay pixel drawings, and what the snow covers of them is cut off along such a line, too. `drawnAt` and whatever else says how high it is drawn give fractions of a unit. In a high hill the snow in front of a companion comes up to its belly, never higher (`hides` in `engine/weather/snow.js`). Whoever is in the snow is drawn only down to the edge it is on, so no feet show on the title bar (`downTo`, asked by `drawCompanion`): but for arms, tails and what it holds, or when it hangs there on purpose, by its feet or lowered over the edge. One that sits there shows its legs over the edge until about a unit of drift is in front of it.
 
 How much snow comes down says the clock alone (`advance` in `engine/weather/field.js`): so many lots a second, each with a moment of its own, so that every page
-comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100.) Where a lot lies say the flakes: each tells the field where it came down.
+comes to the same however often it is looked at, and a page that wasn't drawn for a while catches up. (Known limit: on one that was opened later, or heard late that more was asked for, single columns can be about a unit higher or lower than on another page, mostly where snow slid down beside another window. All of it together is the same to within 6 in 100. By own times it can snow again before the last of it has melted: a page that slept for more than an hour, or opens then, goes back an hour, and has as many hills as the others, but not all in the same place. And one that opens within the hour after somebody chose such times has the snow of the showers there would have been before that.) Where a lot lies say the flakes: each tells the field where it came down.
 Without any (paused, a battery, too many companions) lots fall by themselves.
 What lies there then settles (`engine/weather/hills.js`): in low patches first, which grow together into a thin uneven layer, then into one or two broad hills, other ones on every edge and in every snowfall; toward the ends of an edge it runs out. What somebody leaves there (a ball that burst, a lump, a snowman that fell apart, what was dug up) slides instead of standing there like a wall: within about a second it goes over the end in small lumps, down past the window's side, of which half stay where they come down, until it slopes down there, too (`engine/weather/ends.js`; `level()` is `'active'` meanwhile). The same where an end is new and the snow was cut off at it, a quarter of a second after the window has come to a stand: it was made narrower, a window in front of its end or right beside it went, a camera notch is beside it now. Not where another window is in front or stands right beside it, where only the page ends (`from`, `to`), or at the bottom of the screen. Settling only moves snow:
-what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
+what somebody takes, puts or treads somewhere is never lost, and a hollow or a heap has soft slopes a moment later. What lies there never gets lower because it begins to snow again or because more is asked for, whatever windows did meanwhile: the hills of the new snowfall come up through it. It only melts, is taken, trodden on or knocked off, and what stands up steeply slides down. Where it goes is decided only while it snows. Under a dry sky no snow grows, whatever windows do: what one covered as it snowed is bare when that is gone, and only the steep side beside it slides down a little, until it snows there again. When one window goes, its snow falls; when several go at once, or one goes as another comes that covers the whole page (`coversAll` in `engine/world.js`: a film, a talk, one that is zoomed), nothing falls and nobody below is buried. A window that was away comes back with the snow it had, also when it comes small and grows to its size within a moment. Whoever asks how deep it is somewhere asks again after a while. A test that needs snow of some depth lays it with `tools/lib/snow-lays.mjs`.
 
 While the runtime is paused, or nobody is on screen, none of them is called, and nothing of the weather is drawn. It
 keeps what it has until then.
@@ -1345,117 +1534,17 @@ and what the module keeps do.
 An error in `start` or `restore` is the module's: the weather is over, the companion goes on. A reaction goes on when the weather ends.
 `node --test tools/strike.test.mjs` checks this.
 
-The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
+On a website it comes only when the page asks for it, with `Companions.snow()` (`web/README.md`, Snow): the script has a stand-in for `runtime/weather.js` (`web/snow-later.js`)
+and loads the real one, and what only the weather needs, the first time.
 
-`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
+`node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-times.test.mjs` the clock of snow without a break and at own times, `tools/weather-always.test.mjs` what lies there then over days, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `tools/snow-from-outside*.test.mjs` and `tools/snow-more-from-outside.test.mjs` hold what a person would see against what is said here, whatever the code is like (they share `tools/lib/snow-outside.mjs`); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
 
 ## The settings menu
 
-`mountSettings(options)` (`ui/panel.js`) is the one menu every host shows: the top bar (everyone's
-size and behavior, Alive or Pause), the list of companions, and a page per companion (its picture
-and description, On screen, size and behavior, looks, and every action as a switch with its Show me
-buttons, in six groups, with buttons for its sections that stay at the top) or the host's App
-settings page. It is plain modules in `ui/` (`panel.js` mounts and draws; `roster.js`,
-`companion-page.js`, `looks.js`, `actions.js`, `app-page.js`, `sections.js`, `undo.js` are its
-parts; `search.js` finds companions by name, then by their description; `css.js` and `theme.js` are
-its styles and colors, `strings.js` and `content.js` its texts, `size.js` the steps of everyone's size). Its options, all but `root` and
-`runtime` optional:
+Import `mountSettings` from `ui/menu.js`. Give it `{ root, runtime }` and any host options. The root can be an element or
+a ShadowRoot. [The menu](../ui/menu/README.md) describes the pages, the host’s rows, the big picture and the editors.
 
-- `root`: an element or a ShadowRoot. `runtime`: the runtime it shows and changes.
-- `showMe(id, key, { with })`: plays a Show me and resolves to whether it played (true or false,
-  or `{ played, reason }`); by default `runtime.showMe.play`. The desktop app passes one that asks the overlay with the companion.
-- `putOnScreen(id, on)`: puts one of the app's own companions on screen or takes it off (a promise); by
-  default the runtime does. For a host whose companions live in other pages (the desktop app). The person's
-  own go through `made`.
-- `notices()`: what the host has to say about the whole menu, `[{ text, close() }]`, above the page. Without
-  `close` a notice has no OK and stays for as long as the host lists it. The host calls `refresh()` when
-  they change.
-- `switches: [{ label, get(id), set(id, on), title(on, name) }]`: switches of the host's own on
-  every companion's page under On screen (`label` a string or a function, so it follows the
-  language): the desktop app's "Clicking it opens the settings".
-- `openSource()`: opens the page with the code (`SOURCE_URL` in `ui/source-code.js`) in a host whose page can't open a
-  link, like the desktop app's window. The row with it ends App settings in every host: the license asks for it.
-- `appSections: [{ key, icon, title, build(), short() }]`: the host's parts of its App settings page, each a
-  card whose body `build()` returns (elements, redrawn with the page) below Language and Appearance;
-  `title` a string or a function. `short()`, if there is one, is a name for the line under App settings in the list. Without any, that page is "Look and language" with only those two.
-  The desktop app's are where companions go, starting with the system and its licenses.
-- `rows(me)`: rows of the host's own among a companion's actions, `[{ group, label, sub,
-  buttons: [{ label, title, run() }] }]` (`group` one of `travel`, `idle`, `sleep`, `fight`,
-  `games`, `dance`): the preview's chat with Clawd.
-- `brand` (true): the app's name and Bit in the top bar; `pause` (true): Alive and Pause there.
-  The website's sheet has both in its own head instead.
-- `themeRoot`: an element that takes the menu's colors too (`ui/theme.js`: the `companions-theme`
-  class and `data-theme`, `data-colors`), so a host's frame around it matches: the website's
-  dialog, the desktop window's page.
-- `made`: the person's own companions, from `createMade({ runtime, host })` (`maker/companions.js`). The list
-  gets "Make your own" under App settings, with a page that takes the file of a player skin, and the page of
-  each one gets a card with its name, eyes, arms, another file and Delete. Files can be dropped anywhere on
-  the menu, or on `dropOn`, an element around it, which has `data-dropping` while files are held over it (the
-  preview gives the whole page). A picture that is dropped while the editor asks what it will be is begun with there, unless it's
-  a player skin; on the editor's page for a picture, every picture that is dropped is for that page. Without `made` none of this is there. (`ui/made.js`, with `made-page.js`,
-  `made-card.js`, `eyes.js` and `files.js`; nothing in `ui/` imports from `maker/`.)
-- `drawing`, beside `made`: `{ menu, drafts, open, check, build, copy }`, with which a person can color a companion in the menu:
-  `menu` is `createDrawingMenu` (`ui/drawing.js`: the host brings it, so that a page without the editor doesn't load it), `drafts` from `createDrafts` (`maker/drafts.js`), `open` is `createEditor` (`maker/editor/editor.js`), `check`
-  `checkDesign` (`maker/stage-check.js`) and `build` `maker/plans/free.js`'s, for the pictures of those that aren't
-  finished. `copy: { of, offered }` (`maker/copy.js`'s `copyOf`, `canCopy` in `maker/editor/from-companion.js`) puts a button at the end of
-  the page of each of ours, which begins a new one with a copy of it; without it that button isn't there. "Make your own" gets a card for it, the page of each one that was colored an Edit, and the list the ones
-  that aren't finished. The editor stands over the list and the page, below the top bar, and is left with Back or
-  Escape, or when the host calls `choose`, `openApp`, `openMake` or `hide`: what was colored is a draft then, also a
-  stroke that was still held, and so is a drawing that began with a picture and wasn't colored yet. On the pages for a copy
-  and for a picture, Back and Escape lead to the first question; else Back leads to where it was opened from, or to the companion's page once "Use it" has made it one. Without `drawing` none of this is there, and the host needs neither `ui/drawing.js` nor anything from `maker/editor/`.
-  `skins: { menu, skins, open }` in it adds the person's own skins for a companion: `menu` is `createSkinsMenu` (`ui/skins-menu.js`, which the host
-  brings, too), `skins` from `createSkins` (`maker/own-skins.js`) and `open` is `createSkinEditor` (`maker/editor/skin-editor.js`). In the row "Skin" on
-  the page of each companion that can have some they have a strip of their own then, with "Make your own skin" under it, and lines for the one that
-  is on (Change, Delete), for those that aren't finished and for what was just deleted. Their editor is in the same place as a companion's, one
-  at a time, and is left in the same ways. "Recently deleted" lists them, too. Without `skins` they are only shown and put on, among the companion's own ones.
-  `animations: { animations, open }` is for a page of a person's animations, which the menu doesn't have yet: `animations` from `createAnimations`
-  (`maker/own-animations.js`), and `open` is `createPlayEditor` (`maker/editor/play-editor.js`).
-- `apps` and `appIcons`, both beside `made`: with them a person can have a companion made of an app's icon. "Make your own" gets a
-  card for it, which opens a page with the apps to pick one from. That shows up to three companions of its icon, moving, to use one
-  or to change it in the editor (if there is `drawing`). `apps` is what the host knows of the apps on this computer, with promises for answers:
-  `list()` gives `[{ id, name, category }]` by name, `picture(id, size)` an app's icon at that many pixels a side, up to 256, as
-  `{ width, height, data }` (it rejects when there is none), and `named(fileName)` the app of the list that a dropped file stands for, or
-  null: one that is dropped alone opens its three. `appIcons` is `{ menu, read }`: `createIconsMenu` (`ui/app-icons.js`: the host brings it, like
-  `ui/drawing.js`) and `readIcon` (`maker/app-icon/reader.js`). The page asks for the list each time it's opened, for the
-  small icons when they come into view, and waits for nothing forever. It keeps and logs neither names nor icons; only
-  the companion that was made has the app's name. Such a companion isn't saved as a file (`maker/README.md`). The desktop app gives both (`desktop/app/installed.js`).
-- `nonce`: for the `<style>` element, below.
-
-It opens on the first companion of its list that is on screen (Bit when nobody is), until the host
-or a person chooses another.
-
-A change of many switches at once (a group's All on and All off, Reset what it does) offers Undo
-beside its button for ten seconds or until the next change (`ui/undo.js`). It writes nothing when
-another tab of the site has changed that companion since.
-
-It returns `show()`, `hide()` (shown again it's the menu, also when somebody was coloring), `destroy()`,
-`choose(id)` (that companion's page), `openApp(section)`
-(the App settings page, scrolled to that card), `openMake()` (the page "Make your own", as a click on it in the
-list; without `made` nothing happens), `openMake({ draw: true })` (on into the editor with a new companion, as a click on
-"Start coloring" there; whatever is open is left as with any other way out, and without `drawing` it stays on the page), `refresh()` (draws again; for a host whose own
-parts changed), `takeFiles(files)` (as if they had been dropped on it: for files that came before it was
-there), `stopped(id, { last })` (one of them stopped with an error in another page of the host: its page says
-so, as for one that stopped here), and for a host that is about to close it `finish()`, `unsaved()` and `lock(on)`. Before
-`finish` returns it takes over what is typed, picked or colored but not kept yet (a name, a frame around the eyes, a
-stroke), and it resolves once nothing of the menu is under way any more, files that are still opening too. It
-never rejects, and it sets no limit: how long to wait is the host's to say. It doesn't say what failed either, but for one thing
-nobody else knows of: something colored that is kept nowhere and would be lost with the menu (`lost` in `ui/visits.js`). It
-resolves to words for that, for a host that can stay open, else to null. `unsaved` says whether there
-is anything it would take over, wait for or say, also a name that was refused and is still in its field. While `lock` is
-on, nothing in the menu can be changed. The menu follows the runtime's `change` events, so changes made elsewhere show at
-once, and redraws in the new language when the `language` option changes.
-
-Its texts go through `tr(key, english, vars)` (`engine/i18n.js`): the menu's under `menu.<key>`
-with the English in `ui/strings.js`, and the names and descriptions of companions, groups,
-actions, skins, outfits, patterns, levels and sizes under the keys `ui/content.js` lists. A
-language's table is `i18n/<code>.json`. Pictures are drawn by the engine as they come into view.
-
-In a ShadowRoot or directly in the document the styles go in a constructable stylesheet, which a
-strict Content-Security-Policy allows (`ui/styles.js`); in a root that isn't in a document yet they
-go in a `<style>` element (`mountSettings({ ..., nonce })` gives it a nonce). Its markup has no
-inline style attributes; colors and sizes it sets from code go through the element's `style`
-object, which a strict policy allows.
 
 ## Checks
 
@@ -1468,14 +1557,14 @@ node tools/livecheck.mjs 240000 exercise
 
 The live checks need Chrome (`CHROME` can select its path), use disposable browser profiles,
 and fail for page errors or missing companions. The contract check uses a minimal host and a
-controlled clock; the exercise check starts uncommon games and interrupts actions. In a
+controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
+saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most
-websites), and runs its scripts inside it: `scroll` fails when a redraw moves the list, the page or a
-row from where it was scrolled to, `nav` when finding, choosing or undoing something in the menu
-stops working (`tools/webkit/menu-scroll.js`, `menu-nav.js`), `work` when a click draws or makes more
+websites), and runs a script for each page (`tools/webkit/page-….js`). `lost` checks that pictures come back after the process
+that draws them ends. `work` fails when a click draws or makes more
 than it changed, counted and not timed (`menu-work.js`), `colors` when a click on a companion's picture doesn't
 change the color of just what was clicked, with the mouse, by touch and with the keyboard (`menu-colors.js`), `made`, on the preview, when a skin's
 file doesn't become a companion that can be changed, deleted and brought back (`menu-made.js`), `drawing`, also on
@@ -1488,9 +1577,9 @@ still (`menu-apps.js`; late, crossed and missing answers are in `tools/app-icons
 in the app's settings window with a stand-in for the app (`settings.js`), when a text doesn't fit in one of the
 languages: at the window's smallest width and its usual one, each with scroll bars that take room (Windows, a Mac with
 a mouse) and without, it goes through the menu's pages and what they can say, and names what is cut off, sticks out,
-lies over something, breaks, or isn't translated (`menu-texts.js`). Coloring a companion, with its drafts and the
-editor, is looked at in each language that has the texts for it. The page draws those scroll bars itself, so the
-answer doesn't depend on the computer.
+lies over something, breaks, or isn't translated (`texts.js`). `window-texts.js` also finds out from the
+files of the app's window which texts they can show, and fails for one that nobody looked at. The page draws those scroll bars
+itself, so the answer doesn't depend on the computer. `--languages de,ja` looks at these only, while you mend something there.
 `--pictures <folder>` saves "Make your own" in every language instead, to look at. Name one to
 run only that. It uses the engines this computer has, or the one `--engine` names. `--root <checkout>` checks another checkout's menu. The scripts press,
 search, scroll and change the language through `tools/webkit/steps.js`, whose steps fail when they had

@@ -27,34 +27,41 @@ import { createStill } from './still.js';
 
 const LATE = 1200;               // ms another scene may take to come until the still picture is shown for it
 const CLICK = 6;                 // how far a pointer moves in a click, at most
-const TOKENS = { color: ['stage', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
+const TOKENS = { color: ['stage', 'cloud', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
 
 export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id } = {}) {
   const make = (tag, name) => Object.assign(document.createElement(tag), { className: name });
-  const host = make('div', 'little away'), live = make('div', 'little-live'), floor = make('div', 'little-floor'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
+  const host = make('div', 'little away'), live = make('div', 'little-live'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
   host.setAttribute('aria-hidden', 'true');                    // (whoever is there stands in the list and on the page, too)
   sign.hidden = true; probe.hidden = true;
-  host.append(live, floor, canvas, sign, probe);
+  host.append(live, canvas, sign, probe);
   root.append(host);
   const still = createStill(canvas);
   let place = null, wants = null, tokens = {};                 // the free place, what is to be seen there, and the look as it is now
-  let state = 'loading', missing = [], mode = 'still', isLate = false, late = 0;   // of the frame, and which of the two is seen: 'live', 'still' or for a moment 'changing', neither
+  let state = 'loading', missing = [], mode = 'still', resting = false, due = 0, late = 0;   // of the frame, and which of the two is seen: 'live', 'still' or for a moment 'changing', neither
   let pressed = null;
 
   let scene = null;
   try { scene = createScene?.(live, { label, onState: heard, onOver: over => { if (mode === 'live') tell(over.id ? over : null); } }) ?? null; } catch (e) { console.error(e); }   // (then there is none)
   function heard(now) {
-    clearTimeout(late);
-    isLate = false;
     ({ state, missing = [] } = now);
-    if (state === 'changing') late = setTimeout(() => { isLate = true; show(); }, LATE);
+    due = state === 'changing' ? Date.now() + LATE : 0;
+    waitForScene();
+  }
+  // Time out of sight counts too. When it comes back the still picture can be due already.
+  function waitForScene() {
+    clearTimeout(late);
+    if (resting || document.hidden) return;
+    const left = due - Date.now();
+    if (left > 0) late = setTimeout(() => { due = Date.now(); show(); }, left);
     show();
   }
+  document.addEventListener('visibilitychange', waitForScene);
 
   // ---------- which of the two is seen ----------
   const canLive = () => !!scene && !!wants && state !== 'loading' && !wants.cast.every(({ id }) => missing.includes(id));
   function show() {
-    if (canLive() && state === 'shown') mode = 'live'; else if (!canLive() || isLate || mode === 'still') mode = 'still'; else mode = 'changing';
+    if (canLive() && state === 'shown') mode = 'live'; else if (!canLive() || (due && Date.now() >= due) || mode === 'still') mode = 'still'; else mode = 'changing';
     host.classList.toggle('away', !place || !wants);
     host.classList.toggle('changing', mode === 'changing');
     host.toggleAttribute('data-still', mode === 'still');
@@ -62,7 +69,7 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     if (mode === 'still') draw();
   }
   function draw() {
-    if (!wants) return;
+    if (!wants || resting || document.hidden) return;
     const { width, height } = host.getBoundingClientRect();
     still.draw(wants, { width, height, floorHigh: Number.parseFloat(tokens['floor-high']) || 0, shade: tokens['stage-shade'], shelf: tokens.shelf });
   }
@@ -72,7 +79,9 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     const base = host.offsetParent;
     if (!place || !base) return;
     const at = place.getBoundingClientRect(), from = base.getBoundingClientRect(), was = [host.style.width, host.style.height].join();
-    Object.assign(host.style, { left: `${at.left - from.left - base.clientLeft + base.scrollLeft}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
+    // (From the side where reading begins, as everything else on the page: so it goes to the other side with it.)
+    const left = at.left - from.left - base.clientLeft + base.scrollLeft, start = getComputedStyle(base).direction === 'rtl' ? base.clientWidth - left - at.width : left;
+    Object.assign(host.style, { insetInlineStart: `${start}px`, top: `${at.top - from.top - base.clientTop + base.scrollTop}px`, width: `${at.width}px`, height: `${at.height}px` });
     if (mode === 'still' && was !== [host.style.width, host.style.height].join()) draw();
   }
   const sizes = new ResizeObserver(lay);
@@ -125,8 +134,8 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     scene?.dress(tokens);
     if (mode === 'still') draw();
   }
-  const isDark = matchMedia('(prefers-color-scheme: dark)'), unheard = whenLost(() => { if (mode === 'still') draw(); });
-  isDark.addEventListener('change', dress);
+  const systems = ['(prefers-color-scheme: dark)', '(forced-colors: active)'].map(one => matchMedia(one)), unheard = whenLost(() => { if (mode === 'still') draw(); });
+  for (const one of systems) one.addEventListener('change', dress);
   dress(); show();
 
   return {
@@ -136,10 +145,17 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     snow(on) { scene?.snow(on); },
     shows: (id, key) => scene?.shows(id, key) ?? true,
     get lives() { return canLive(); },
-    rest(on) { scene?.rest(on); },
+    rest(on) {
+      if (resting !== on) {
+        resting = on;
+        waitForScene();
+      }
+      scene?.rest(on);
+    },
     destroy() {
       clearTimeout(late);
-      isDark.removeEventListener('change', dress);
+      document.removeEventListener('visibilitychange', waitForScene);
+      for (const one of systems) one.removeEventListener('change', dress);
       unheard(); sizes.disconnect();
       scene?.destroy();
       host.remove();

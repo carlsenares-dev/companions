@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Pictures</title>
+<!-- Three rows of pictures that no link holds. A notice (nothing tells of it, only of the words and buttons in it) lies over the
+     whole middle row from the start; the words above and below that row show all the time. -->
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/18px system-ui,sans-serif;background:#fff;color:#222;height:100vh;overflow:hidden}
+h1{position:absolute;left:40px;top:14px;margin:0;font-size:20px;line-height:26px}
+figure{position:absolute;margin:0;width:210px}figure img{display:block;width:210px;height:100px;margin-bottom:4px}
+.notice{position:absolute;left:20px;width:980px;top:250px;height:114px;background:#f3efe2;box-shadow:0 2px 14px #0005;padding:30px 24px 0}
+.notice p{margin:0 0 8px}.notice button{height:34px;padding:0 18px;margin-right:12px;border:1px solid #555;border-radius:4px;background:#fff;font:inherit}
+body.closed .notice{display:none}
+</style>
+<main id="all"><h1>Pictures</h1></main>
+<div class="notice" role="none"><p>This page keeps a few things on your computer. Say whether it may.</p><button>All of them</button><button>None</button></div>
+<script>all.innerHTML+=Array.from({length:12},(_,i)=>`<figure style="left:${40+240*(i%4)}px;top:${104+158*(i/4|0)}px"><img data-picture="${i+1}"${i%2?'':' data-as="png"'} alt="Picture ${i+1}" width="210" height="100"><figcaption>Number ${i+1}</figcaption></figure>`).join('');</script>
+<script src="pictures.js"></script></html>

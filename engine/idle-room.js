@@ -5,13 +5,17 @@ import { cast, edgesIn, heightOf, scaleOf, hatAbove } from './companion.js';
 import { env } from './core.js';
 import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
-import { hatHeight } from './outfits.js';
+import { hatAside, hatHeight } from './outfits.js';
 import { isPlayName, playsFor } from './plays-here.js';
+import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
   // One of its own animations (plays.js) that rests in the skin it wears isn't there to pick, wherever it is.
   const plays = playsFor(me.design), play = isPlayName(id) ? plays?.playOf(me, id) : null;
   if (isPlayName(id) && !play) return false;
+  // One that needs more than room above it and beside it on its surface (a balcony out over the end of it) says itself whether that is here.
+  const own = ability(id)?.room;
+  if (own) return own(me);
   const q = me.anchor && baseOf(me.anchor)?.geom(), hidden = unseen(me);
   if (!q || (q.room == null && !hidden)) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)
@@ -24,8 +28,8 @@ export function idleFitsRoom(me, id) {
   if (reach.solo && cast.some(o => o !== me && o.alpha > 0 && !o.atHome)) return false;
   // Shared hats are extra geometry above the recorded looks. A full hat height in every
   // direction is conservative even when the body rotates. Own skin hats are recorded too.
-  // Clothes that reach past the body (hatAbove: armor with a helmet) count the same way.
-  const hat = Math.max(hatHeight(me.outfit.head === 'none' ? me.look.wear?.head : me.outfit.head, me.pose.capDown), hatAbove(me));
+  // Clothes that reach past the body (hatAbove: armor with a helmet) count the same way, and a flat hat that somebody made as wide as it likes.
+  const hat = Math.max(hatHeight(me.outfit.head === 'none' ? me.look.wear?.head : me.outfit.head, me.pose.capDown), hatAbove(me), hatAside(me.outfit.head, me.shapes.normal.bw));
   // Some summoned props/puppets use the screen's scale or the companion's unshrunk scale.
   // Text spots can shrink its current s; the larger scale keeps those drawings covered too.
   const s = Math.max(me.s, env.S, scaleOf(me));

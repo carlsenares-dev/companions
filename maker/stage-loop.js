@@ -34,15 +34,16 @@ import { attackOf, sleep } from '../engine/acts.js';
 import { clockNow, frame } from '../engine/clock.js';
 import { arrive, marginOn, setShape, snapShape } from '../engine/companion.js';
 import { Cancelled, clamp, isCurrent, tick, wait } from '../engine/core.js';
-import { clear } from '../engine/particles.js';
-import { pestAppears, spawnPest } from '../engine/pests.js';
+import { clear, star } from '../engine/particles.js';
+import { pestAppears, spawnPest } from '../engine/pestkinds.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
 import { danceIn } from '../engine/plays.js';
+import { playsFor } from '../engine/plays-here.js';
 import { stoppable } from '../engine/pointer.js';
 import { BPM } from '../engine/together.js';
 import { fallDown, travelTo, walkOn } from '../engine/travel.js';
 import { airSpot } from '../engine/wander.js';
-import { FLOOR } from '../engine/world.js';
+import { discoverLedges, FLOOR } from '../engine/world.js';
 import { ownWays, rowsFor } from './stage-world.js';
 import { goesUpright, wayFor } from './ways-seen.js';
 
@@ -122,6 +123,56 @@ function meets(c, play, bug) {
 
 // ---------- one round ----------
 const ROUND = {
+  async hop(g, play, at) {
+    const c = g.me, [left, right] = ends(c);
+    if (right - left < c.s) return 'room';
+    if (Math.abs(c.x - (at.way > 0 ? right : left)) < c.s) at.way *= -1;
+    const goal = clamp(c.x + at.way * 24 * c.s, left, right);
+    await travelTo(onFloor(goal), g, 'hop', true);
+    at.way *= -1;
+    await wait(REST, g);
+  },
+
+  async travel(g, play, at) {
+    const c = g.me, name = playName(c.design, play), [left, right] = ends(c);
+    const floor = c.anchor?.ledge === FLOOR;
+    if (floor) at.way = c.x < middle() ? 1 : -1;
+    const shelf = floor && discoverLedges().find(one => one.id === (at.way > 0 ? 'shelf:right' : 'shelf:left'));
+    const geo = shelf && shelf.geom();
+    const spot = geo ? { ledge: shelf, dx: (geo.x2 - geo.x1) / 2, rest: 'stand' } : onFloor(at.way > 0 ? right : left);
+    if (!ability(name)?.goes(c, spot)) return 'room';
+    await travelTo(spot, g, name);
+    at.way *= -1;
+    await wait(REST / 2, g);
+  },
+
+  async pointer(g, play) {
+    await playsFor(g.me.design).pointerIn(play, g, { shown: true });
+    await wait(REST, g);
+  },
+
+  async win(g, play) {
+    await playsFor(g.me.design).winIn(play, g, g.me.face);
+    await wait(REST, g);
+  },
+
+  async lose(g, play) {
+    const c = g.me, picture = playsFor(c.design).dazedIn(play, c, c.face);
+    if (!picture) return 'unseen';
+    const start = clockNow(), duration = roundMs(play) + REST;
+    try {
+      let n = 0;
+      while (picture() && clockNow() - start < duration) {
+        if (clockNow() - start >= n * 80) {
+          const angle = n++ * 1.1, wide = clamp(c.shape.bw / 2, 4, 8);
+          star(c.x + Math.cos(angle) * wide * c.s, c.y - (c.shape.bh + c.shape.leg + 3 - Math.sin(angle) * 1.5) * c.s, 260);
+        }
+        await tick(g);
+      }
+    } finally { picture.end(); clear(); }
+    await wait(REST, g);
+  },
+
   async idle(g, play) {
     await ability(playName(g.me.design, play)).idle(g);
     await wait(REST, g);

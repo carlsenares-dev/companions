@@ -7,7 +7,7 @@ import { drawing, marked } from './lib/drawn-sources.mjs';
 import { everyMoment } from './lib/made-plays.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { ACTIONS, actionsFor, attackMoves, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { MOMENTS } = await import('../engine/play-moments.js');
+const { ACTIONS, actionsFor, attackMoves, can, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { MOMENTS } = await import('../engine/play-moments.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { createPlace } = await import('../ui/menu/place.js');
 const { build } = await import('../maker/plans/free.js'), { withPlays } = await import('../engine/plays.js');
 const { movesOf, pressed } = await import('../ui/menu/pages/moves-list.js'), { activity, moves } = await import('../ui/menu/pages/moves.js');
@@ -49,6 +49,8 @@ test('every switch of every companion is on the page once, and every move can be
       assert.equal(new Set(rows.map(({ id }) => id)).size, rows.length, `${id}: two in ${key} are the same`);
     }
     // How it walks and how it sleeps is there, once, and nobody can leave it without.
+    // The dances everybody has are danced at parties: the same two rows for all.
+    assert.deepEqual(groups.find(({ key }) => key === 'dances').rows.filter(row => !row.own && !row.key.startsWith(`${id}.`)).map(row => row.id), ['party.join', 'party.host'], id);
     for (const key of ['walk', 'sleep']) assert.deepEqual(groups.find(group => group.key === key).rows.map(({ on, isSwitch }) => [on, !!isSwitch]), [[true, false]], `${id}: ${key}`);
   }
   assert.deepEqual(wrong, []);
@@ -78,8 +80,12 @@ test('which group: by its own moves and by what it starts with, not by a name', 
   const of = id => Object.fromEntries(movesOf(runtime, runtime.inspect.all[id]).map(({ key, rows }) => [key, rows.map(row => row.id)]));
   const GENERAL = ACTIONS.filter(({ general }) => general).map(({ id }) => id), { bit, clawd, ares } = { bit: of('bit'), clawd: of('clawd'), ares: of('ares') };
   assert.deepEqual(bit.travel, designs.bit.moves.travel);
-  assert.deepEqual(GENERAL.filter(id => bit.basics.includes(id)), GENERAL.filter(id => !designs.bit.moves.no?.includes(id)), 'Bit has ways of its own, so it starts without these');
-  assert.deepEqual(clawd.travel, [...designs.clawd.moves.travel ?? [], ...GENERAL.filter(id => canByDefault(designs.clawd, id))]);
+  assert.deepEqual([clawd.travel, GENERAL.filter(id => [...Object.values(bit), ...Object.values(clawd)].flat().includes(id))], [designs.clawd.moves.travel, []], 'ours go by their own ways only');
+  // One that a person made has the general ways, too: with ways of its own it starts without them, else it goes by them.
+  const { travel, ...moves } = designs.bit.moves, [both, none] = ['my-robin0000001', 'my-robin0000002'];
+  await runtime.addDesign({ ...designs.bit, id: both }); await runtime.addDesign({ ...designs.bit, id: none, moves });
+  assert.deepEqual([of(both).travel, GENERAL.filter(id => of(both).basics.includes(id))], [travel, GENERAL]);
+  assert.deepEqual([of(none).travel, GENERAL.filter(id => of(none).basics.includes(id))], [GENERAL, []]);
   assert.ok(clawd.free.includes('babies') && clawd.free.at(-1) === 'pointer');
   assert.deepEqual(ares.attacks, [...attackMoves(designs.ares).map(({ id }) => id), 'fight.duel', 'ultra'], 'one by one, a duel and the last resort');
   assert.equal(of('recycle-bin').free.at(-1), 'basketball');
@@ -112,6 +118,7 @@ test('one that somebody made has its moves there, too, and an animation of its o
 function* inside(tree) { yield tree; for (const child of tree?.children ?? []) if (typeof child === 'object') yield* inside(child); }
 const listOf = tree => [tree].flat(Infinity).filter(Boolean), every = (tree, fits) => listOf(tree).flatMap(one => [...inside(one)]).filter(node => node.props && fits(node.props, node));
 const textOf = tree => (typeof tree === 'string' ? tree : (tree.children ?? []).map(textOf).join(''));
+const smallOf = tree => every(tree, (props, node) => node.tag === 'small').map(textOf).join();       // a tile's few words: on its picture, or under its name
 const isClass = name => props => (props.class ?? '').split(' ').includes(name);
 const on = (tree, focus) => { const found = every(tree, props => props['data-focus'] === focus); assert.equal(found.length, 1, `${focus}: ${found.length}`); return found[0]; };
 const press = (tree, focus) => on(tree, focus).props.onclick({ stopPropagation() {}, currentTarget: { closest: () => 'section' } });
@@ -122,7 +129,7 @@ async function begin(t, who = ['bit', 'ares', 'clawd'], id = who[0], { rows = ()
   t.after(() => world.close());
   const place = createPlace(), said = [], played = [], at = { playing: null, answer: { played: true, reason: null, inPicture: true }, cannot: [], laid: [], revealed: 0, drawn: 0, isReady: ready, asked: [] };
   const its = { ...runtime, isReady: () => at.isReady, ready: ids => new Promise((done, fail) => at.asked.push({ ids, done, fail })) };
-  const does = { place, runtime: its, host: { rows }, look: readLook(runtime), say: text => said.push(text), redraw: () => { at.drawn++; }, lay: tree => at.laid.push(tree), pop: key => { place.pop = key; },
+  const does = { place, runtime: its, around: {}, host: { rows }, look: readLook(runtime), say: text => said.push(text), redraw: () => { at.drawn++; }, lay: tree => at.laid.push(tree), pop: key => { place.pop = key; },
     fold: key => place.fold(key), reveal: () => { at.revealed++; }, cannotShow: (id, key) => at.cannot.includes(key), isPlaying: (id, key) => at.playing === key,
     play: async (id, key) => { played.push([id, key]); return at.answer; } };
   Object.assign(does, createChanges({ runtime, around: { onScreen: () => ({ on: true }) }, everyone: null, history: createHistory(), say: text => said.push(text), redraw() {} }));
@@ -130,11 +137,25 @@ async function begin(t, who = ['bit', 'ares', 'clawd'], id = who[0], { rows = ()
   return { world, runtime, place, does, said, played, at, does_: () => runtime.getCompanion(id).does, tree: () => moves(place, does), beside: () => { at.laid = []; return activity(place, does); }, as: way => { saveLook(runtime, 'moves', way); does.look = readLook(runtime); } };
 }
 
+test('the still is the picture furthest from standing, even when the first one already moves', async () => {
+  const { mostChanged } = await import('../maker/animation-still.js'), { makeCompanion } = await import('../engine/companion.js');
+  const { createPlayWork } = await import('../maker/editor/play-work.js'), { layOwn } = await import('../engine/own-play.js');
+  const work = createPlayWork({ design: designs.bit, id: 'my-000000000001', as: 'hop' });
+  work.begin('still');
+  const { out } = work.result(), { art } = out.play.pictures[0], row = '.'.repeat(art[0].length);
+  const pictures = [3, 4, 0, 0, 3].map(up => ({ ms: 200, art: [...art.slice(up), ...Array(up).fill(row)] }));
+  const { design, left } = layOwn(designs.bit, [{ ...out, play: { ...out.play, pictures } }]);
+  assert.deepEqual(left, []);
+  const [play] = design.plays, me = makeCompanion(design, 1);
+  assert.equal(mostChanged(me, play).variant, play.steps[1][0]);
+  assert.equal(mostChanged(me, { ...play, steps: play.steps.toReversed() }).variant, play.steps[1][0]);
+});
+
 test('as tiles and as groups it’s the same moves, and Basics is closed at first', async t => {
   const { tree, as, place, at, runtime } = await begin(t), shows = () => every(tree(), (props, node) => node.tag === 'button' && String(props['data-focus']).startsWith('show:')).map(node => node.props['data-focus']);
   const all = rowsOf(movesOf(runtime, runtime.inspect.all.bit)), of = groups => all.filter(row => groups(row.group)).map(({ id, key }) => `show:${id}:${key}`);
   assert.deepEqual(shows(), of(group => group !== 'basics'));
-  assert.match(textOf(on(tree(), 'moves:basics')), /^BasicsRelaxes, Sits on text, /);
+  assert.equal(textOf(on(tree(), 'moves:basics')), 'Basics', 'nearly everything there is: nothing to say beside it');
   press(tree(), 'moves:basics');
   assert.deepEqual([shows(), at.revealed, textOf(on(tree(), 'moves:basics'))], [of(() => true), 1, 'Basics']);
   press(tree(), 'moves:basics');
@@ -148,7 +169,7 @@ test('as tiles and as groups it’s the same moves, and Basics is closed at firs
   assert.deepEqual(shows(), []);
   const free = all.filter(({ group }) => group === 'free');
   assert.equal(textOf(on(tree(), 'moves:free')), `Free time${free.filter(row => row.on).map(({ label }) => label).join(', ')}${free.filter(row => row.on).length} of ${free.length}`);
-  assert.equal(textOf(on(tree(), 'moves:walk')), 'WalkWobbles', 'nothing to count where there is nothing to choose');
+  assert.equal(textOf(on(tree(), 'moves:walk')), 'MovementWobbles', 'nothing to count where there is nothing to choose');
   assert.ok(!place.isOpen('moves:walk'));
 });
 
@@ -201,7 +222,9 @@ test('off for everyone: all four events lock their switches and say so', async t
     press(tree(), `does:${id}`);
   }
   assert.deepEqual(does_(), {}, 'a press does nothing');
-  assert.match(textOf(on(tree(), 'show:fight.duel:fight.duel')), /Off for everyone$/);
+  assert.equal(smallOf(on(tree(), 'show:fight.duel:fight.duel')), 'Off for everyone');
+  const page = tree(), ref = on(page, 'does:fight.duel').props['aria-describedby'];
+  assert.ok(ref && every(on(page, 'show:fight.duel:fight.duel'), props => props.id === ref).length === 1);
   runtime.setOptions({ events: { evil: true } });
   assert.deepEqual([locked(), isOn(tree(), 'does:fight.evil')], [[], true], 'on for everyone counts for one that nobody touched');
   press(tree(), 'does:fight.evil');
@@ -214,7 +237,7 @@ test('one that keeps still says that it does none of this by itself', async t =>
   const { tree, runtime } = await begin(t), notes = () => every(tree(), isClass('note')).map(textOf);
   assert.deepEqual(notes(), []);
   runtime.setCompanion('bit', { activity: 'still' });
-  assert.deepEqual(notes(), [words('stillActions')]);
+  assert.deepEqual(notes(), [words('one.still')]);
 });
 
 test('a click plays it, and what plays now can be stopped', async t => {
@@ -228,7 +251,7 @@ test('a click plays it, and what plays now can be stopped', async t => {
 });
 
 test('why one couldn’t be played is said, and stays in a few words until it’s played again', async t => {
-  const { tree, at, said, place, played } = await begin(t), [one] = designs.bit.moves.idle, focus = `show:${one}:${one}`, says = async answer => { at.answer = { played: false, ...answer }; said.length = 0; await press(tree(), focus); return [said.at(-1), every(on(tree(), focus), (props, node) => node.tag === 'small').map(textOf).join()]; };
+  const { tree, at, said, place, played } = await begin(t), [one] = designs.bit.moves.idle, focus = `show:${one}:${one}`, says = async answer => { at.answer = { played: false, ...answer }; said.length = 0; await press(tree(), focus); return [said.at(-1), smallOf(on(tree(), focus))]; };
   assert.deepEqual(await says({ reason: 'partner', inPicture: true }), ['Needs another companion', 'Needs another companion']);
   assert.deepEqual(await says({ reason: 'room', inPicture: true }), ['Only works on your screen', 'No preview']);
   assert.deepEqual(await says({ reason: 'room', inPicture: false }), [words('reason.room'), '']);
@@ -241,7 +264,7 @@ test('why one couldn’t be played is said, and stays in a few words until it’
   assert.doesNotMatch(textOf(on(tree(), focus)), /Needs/);
   // One the picture has no room for says so before, and plays on the screen.
   at.cannot = [one]; at.answer = { played: true, reason: null, inPicture: false }; said.length = played.length = 0;
-  assert.match(textOf(on(tree(), focus)), /No preview$/);
+  assert.equal(smallOf(on(tree(), focus)), 'No preview');
   assert.match(on(tree(), focus).props['aria-label'], /^Show me: .+\. No preview$/);
   await press(tree(), focus);
   assert.deepEqual([said, played], [['Only works on your screen'], [['bit', one]]]);
@@ -249,6 +272,10 @@ test('why one couldn’t be played is said, and stays in a few words until it’
 
 test('moves that are still on their way: it says so, asks once, and once more when it’s told to', async t => {
   const { tree, at, place, world } = await begin(t, ['bit'], 'bit', { ready: false });
+  const { draw } = await import('../ui/menu/tree.js'), root = document.createElement('div');
+  const alert = () => { draw(root, [tree()]); return root.querySelector('[role="alert"]'); };
+  const error = alert();
+  assert.equal(error.textContent, '');
   assert.match(textOf(tree()), /^Loading/);
   tree();
   assert.deepEqual(at.asked.map(({ ids }) => ids), [['bit']]);
@@ -256,10 +283,24 @@ test('moves that are still on their way: it says so, asks once, and once more wh
   await new Promise(done => setImmediate(done));
   assert.ok(at.drawn > 0);
   assert.match(textOf(tree()), /couldn’t be loaded/);
+  assert.equal(alert(), error);
+  assert.equal(error.textContent, words('moves.failed'));
+  const first = error.firstChild;
+  assert.equal(alert().firstChild, first, 'a redraw leaves the announcement alone');
   assert.match(String(world.errors.splice(0)), /no line/);
   press(tree(), 'moves:again');
+  assert.equal(alert(), error);
+  assert.equal(error.textContent, '');
   assert.match(textOf(tree()), /^Loading/);
   assert.equal(at.asked.length, 2);
+  at.asked[1].fail(new Error('still away'));
+  await new Promise(done => setImmediate(done));
+  assert.match(String(world.errors.splice(0)), /still away/);
+  assert.equal(alert(), error);
+  assert.notEqual(error.firstChild, first);
+  assert.equal(error.textContent, words('moves.failed'));
+  press(tree(), 'moves:again');
+  assert.equal(alert().textContent, '');
   at.isReady = true;
   assert.ok(every(tree(), isClass('movetile')).length > 5);
   assert.equal(place.tab, 'moves');
@@ -296,4 +337,30 @@ test('a press on one switch leaves the others alone, whatever they are', async t
   assert.deepEqual(pressed(me, { id: 'jetpack' }, true), { jetpack: true });
   assert.deepEqual(pressed(me, { id: 'jetpack' }, false), { jetpack: null });
   assert.deepEqual(pressed(me, { id: 'lounge' }, false), { lounge: false });
+});
+
+test('temporary choices leave the saved switches alone until clicked', async t => {
+  const { runtime, tree, place, does_ } = await begin(t, ['bit'], 'bit', { saved: { 'companion.bit': JSON.stringify({ activity: 'calm', does: { think: false } }) } });
+  place.fold('moves:basics', true);
+  const seen = () => ['think', 'chair'].map(id => isOn(tree(), `does:${id}`));
+  assert.deepEqual(seen(), [false, true]);
+  runtime.forNow('bit', { activity: 'still', does: { think: true, chair: false } });
+  assert.deepEqual(seen(), [false, true]);
+  const effective = () => ['think', 'chair'].map(id => can(runtime.inspect.all.bit, id));
+  assert.deepEqual(effective(), [true, false]);
+  assert.deepEqual(every(tree(), isClass('note')).map(textOf), []);
+  press(tree(), 'does:chair');
+  assert.deepEqual([effective(), does_()], [[true, false], { think: false, chair: false }]);
+  press(tree(), 'does:chair');
+  assert.deepEqual(effective(), [true, true]);
+  press(tree(), 'does:think');
+  assert.deepEqual(effective(), [true, true]);
+  assert.deepEqual([seen(), does_()], [[true, true], {}]);
+  assert.equal(isOn(tree(), 'does:party.host'), false);
+  runtime.setOptions({ events: { parties: true } });
+  assert.equal(isOn(tree(), 'does:party.host'), true);
+  press(tree(), 'does:party.host');
+  assert.deepEqual([can(runtime.inspect.all.bit, 'party.host'), does_()], [false, { 'party.host': false }]);
+  press(tree(), 'does:party.host');
+  assert.deepEqual([can(runtime.inspect.all.bit, 'party.host'), does_()], [true, {}]);
 });

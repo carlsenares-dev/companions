@@ -9,6 +9,7 @@ import test from 'node:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { chunk, encodePng } from '../maker/skin/png.js';
 import { STRINGS } from '../ui/strings.js';
 import { launchBrowser, openTarget, serve } from '../web/test/harness.mjs';
@@ -60,15 +61,15 @@ async function openEditor(browser, base) {
     return result.value;
   };
   const until = async (js, what = js) => { for (const end = Date.now() + 10000; Date.now() < end; await pause(30)) if (await run(js).catch(() => false)) return; throw new Error(`never: ${what} ${JSON.stringify(page.logs)}`); };
-  const one = selector => `document.querySelector(${JSON.stringify(selector)})`, on = key => one(`[data-focus="${key}"]`);
+  const one = selector => `document.querySelector(${JSON.stringify(selector)})`, on = key => `(${one(`.companion-maker [data-focus="${key}"]`)} ?? ${one(`[data-focus="${key}"]`)})`;
   const size = (width, height) => page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const mouse = (type, x, y) => page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
   const me = {
     ...page, run, until, one, on, size, mouse, pause,
-    // The preview, with the settings menu as large as the window (tools/check-menu.mjs has it like that, too). What it kept is still there.
+    // The preview with the menu as large as the window. What it kept is still there.
     async menu() {
       await page.send('Page.navigate', { url: `${base}/preview/index.html?lang=en` });
-      await until('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
+      await until('window.__companion?.panel && document.querySelector(".companions-menu .list")', 'the menu');
       await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; z-index: 9999; margin: 0 !important; }'; document.head.append(style); })()`);
     },
     async drop(file, x, y) { for (const type of ['dragEnter', 'dragOver', 'drop']) await page.send('Input.dispatchDragEvent', { type, x, y, data: { items: [], files: [file], dragOperationsMask: 1 } }); },
@@ -170,6 +171,19 @@ test('the two other ways to begin, in a browser', { timeout: 110000 }, async t =
     await me.drawing();
   });
 
+  await t.test('a dropped PNG with more opacities than colors opens as a picture', async () => {
+    const head = Buffer.alloc(13), rows = Buffer.alloc(65 * 32), clear = Buffer.alloc(256, 255);
+    head.writeUInt32BE(64); head.writeUInt32BE(32, 4); head.set([8, 3], 8);
+    clear[0] = 0;
+    for (let y = 4; y < 28; y++) rows.fill(y < 16 ? 1 : 2, y * 65 + 17, y * 65 + 49);
+    const palette = Buffer.from([0, 0, 0, 220, 90, 70, 20, 20, 30, 255, 255, 255]);
+    await keep('long.png', Buffer.concat([png.subarray(0, 8), chunk('IHDR', head), chunk('PLTE', palette), chunk('tRNS', clear), chunk('IDAT', deflateSync(rows)), chunk('IEND')]));
+    await me.open(); await me.click('start:from:picture');
+    await me.drop(files['long.png'], 500, 400);
+    await me.drawing();
+    assert.deepEqual(await me.run(`[${me.one('.ed-photo')}.width, ${me.one('.ed-photo')}.height]`), [64, 32]);
+  });
+
   await t.test('a part with pixel art in it is found by dragging a frame around it, and the page isn’t held up', async () => {
     // The frog on a card in a photo.
     const card = pictureOf(FROG, { pitch: 10, margin: [30, 30, 30, 30], ground: '#fdf6e3' }), all = { ...ball, data: ball.data.slice() };
@@ -252,7 +266,7 @@ const unfit = async mayScroll => {
   const bad = [], start = document.querySelector('.ed-start'), page = document.querySelector('.companion-editor').getBoundingClientRect();
   for (const el of start.querySelectorAll('*')) {
     const { overflowX } = getComputedStyle(el);
-    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
+    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('input, .said, .ed-said, .tile-name, .ed-crop-shade')) bad.push(el.className + ' is ' + (el.scrollWidth - el.clientWidth) + ' px too wide');
   }
   for (const el of start.querySelectorAll('button, input:not(.ed-file), .ed-view, .ed-frame-part, .ed-beneath, h1')) {
     if (el.closest('.list') && el !== start.querySelector('.tile-pick')) continue;
@@ -297,10 +311,10 @@ test('in every size both pages fit, also with longer words and from right to lef
       }
       await me.size(1040, 782);
     };
-    await me.until(`${me.on('start:from:companion')} && ${me.one('[data-shape] canvas')} && ${me.one('.ed-way-pic canvas')}`, 'the first question'); await look('question');
+    await me.until(`${me.on('start:from:companion')} && ${me.one('.ed-way-pic canvas')}`, 'the first question'); await look('question');
     await me.click('start:from:companion'); await me.until(`${me.one('.tile-pick')}`, 'the list'); await look('list');
     await me.click('ours:fox'); await me.until(`${me.on('ours:start')} && ${me.one('.ed-mine canvas')}`, 'its copy'); await look('picked');
-    await me.click('start:back'); await me.click('start:from:picture'); await look('choose');
+    await me.run('window.editor.back()'); await me.click('start:from:picture'); await look('choose');
     await me.choose(files['ball.png']); await me.drawing(); await look('photo');
     await me.choose(files['skin.png']); await me.until(`${me.on('picture:asPicture')}`, 'the skin'); await look('skin');
   }
@@ -315,12 +329,13 @@ async function inMenu(t) {
   await keep('IMG_2034.png', await encodePng(ball));           // (a name that says nothing)
   await keep('fern.png', await encodePng(TEST_SKINS.gardener.draw()));
   await keep('notes.txt', Buffer.from('These are only words.'));
-  const isQuestion = `!!${me.one('.ed-kinds')}`, isPage = `!!${me.one('.ed-way')}`, isGrid = `!!${me.one('.ed-paper')}`, isLeft = `!${me.one('.companion-maker')}`;
+  const isQuestion = `!!${me.on('start:empty')}`, isPage = `!!${me.one('.ed-way')}`, isGrid = `!!${me.one('.ed-paper')}`, isLeft = `!${me.one('.companion-maker')}`;
   return {
     me, files, isQuestion, isPage, isGrid, isLeft,
-    async question() { await me.menu(); await me.click('makeentry'); await me.click('made:color'); await me.until(`${isQuestion} && ${me.one('[data-shape]')}`, 'the first question'); },
+    async question() { await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('made:color'); await me.until(isQuestion, 'the first question'); },
+    // The page for a picture, from the tile beside the one for the question.
     async picture(size = 24) {
-      await me.click('start:from:picture'); await me.choose(files['IMG_2034.png']); await me.drawing();
+      await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('made:picture'); await me.choose(files['IMG_2034.png']); await me.drawing();
       await me.run(`${me.on('picture:size')}.focus()`);
       for (let n = 24; n < size; n++) await me.key('ArrowRight');
       await me.until(`${me.one('.ed-view > .spr')}.width === ${size}`, `${size} squares`);
@@ -333,38 +348,37 @@ async function inMenu(t) {
 }
 
 test('in the menu a picture’s drawing is there after every way out, and after the page is loaded again', { timeout: 110000 }, async t => {
-  const { me, files, isLeft, question, picture, goOn, fresh, middle } = await inMenu(t);
+  const { me, files, isLeft, picture, goOn, fresh, middle } = await inMenu(t);
   const ways = {
-    Escape: () => me.key('Escape'),
-    Back: () => me.click('back'),
+    Escape: async () => { for (let i = 0; i < 2; i++) await me.key('Escape'); },   // (the picture's page, the menu)
+    Back: async () => { for (let i = 0; i < 2; i++) await me.click('back'); },
     'another file dropped': async () => me.drop(files['fern.png'], ...await middle('.ed-paper')),
     'the window closed': () => me.run('__companion.panel.finish().then(() => true)'),   // (a host waits for that, and closes it)
   };
   for (const [i, [way, go]] of Object.entries(ways).entries()) await t.test(way, async () => {
     const width = 25 + i;
-    await question(); await picture(width); await goOn();
+    await picture(width); await goOn();
     await go();
     if (way !== 'the window closed') await me.until(`${isLeft} && !__companion.drafts.unsent().length`, 'the editor is left');
     await me.menu();                                           // (the page is loaded again)
     const mine = (await fresh()).filter(one => one.width === width);
     assert.deepEqual(mine.map(({ name }) => name), [null], 'one draft, in the size that was chosen');
-    await me.click('makeentry');
+    await me.click('makeentry'); await me.click('make:yours');
     const [{ id }] = mine;
-    await me.until(`(() => { const row = ${me.on(`continue:${id}`)}.closest('.draft'); row.scrollIntoView({ block: 'center' }); const c = row.querySelector('canvas'); return !!c?.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); })()`, 'its picture in the list');
-    assert.ok((await me.run(`${me.on(`continue:${id}`)}.closest('.draft').textContent`)).startsWith(STRINGS['made.myDrawing']));
+    await me.until(`(() => { const row = ${me.on(`continue:${id}`)}.closest('.tile'); row.scrollIntoView({ block: 'center' }); const c = row.querySelector('canvas'); return !!c?.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); })()`, 'its picture in the list');
+    assert.ok((await me.run(`${me.on(`continue:${id}`)}.closest('.tile').textContent`)).includes(STRINGS['made.myDrawing']));
   });
   await t.test('a copy nobody touched isn’t', async () => {
     const before = await fresh();
-    await question();
-    await me.click('start:from:companion'); await me.until(me.one('.tile-pick'), 'the list');
-    await me.click('ours:fox'); await me.until(me.on('ours:start'), 'its copy'); await me.click('ours:start'); await me.until(me.one('.ed-paper'), 'the grid');
-    await me.key('Escape'); await me.until(isLeft, 'the editor is left');
+    await me.menu(); await me.click('makeentry'); await me.click('make:companion'); await me.click('make:copy'); await me.click('who:fox'); await me.until(me.one('.ed-paper'), 'the grid');
+    await me.key('Escape');
+    await me.until(isLeft, 'the editor is left');
     await me.menu();
     assert.deepEqual(await fresh(), before);
   });
   await t.test('used without a stroke it’s a companion, and no draft is left', async () => {
     const before = await fresh(), made = () => me.run('Object.keys(__companion.runtime.inspect.all).length');
-    await question(); await picture(); await goOn();
+    await picture(); await goOn();
     const had = await made();
     await me.until(`${me.on('use')} && !${me.on('use')}.hasAttribute('aria-disabled')`, '“Use it” can be pressed');
     await me.click('use'); await me.until(isLeft, 'its page');
@@ -373,37 +387,32 @@ test('in the menu a picture’s drawing is there after every way out, and after 
 });
 
 test('in the menu every way back leads one page back first, and a dropped picture is begun with', { timeout: 110000 }, async t => {
-  const { me, files, isQuestion, isPage, isLeft, question, picture, middle } = await inMenu(t);
+  const { me, files, isQuestion, isPage, isLeft, question, middle } = await inMenu(t);
   const nowhere = {
     'on what isn’t a control': async () => { const [x, y] = await middle('.ed-way-head h1'); await me.mouse('mousePressed', x, y); await me.mouse('mouseReleased', x, y); },
     'on nothing at all': () => me.run('document.activeElement.blur()'),
   };
   const back = { Escape: () => me.key('Escape'), 'the upper Back': () => me.click('back') };
-  await question(); await me.click('start:floats'); await picture(30);
+  await question();
   for (const [where, lose] of Object.entries(nowhere)) for (const [way, go] of Object.entries(back)) await t.test(`${way}, with the focus ${where}`, async () => {
+    await me.drop(files['IMG_2034.png'], ...await middle('.ed-shape')); await me.until(isPage, 'the picture’s page');
     await lose();
     assert.equal(await me.run(`!!document.activeElement.closest('.ed-start')`), false);
     await go();
     await me.until(isQuestion, 'the question');
-    assert.deepEqual([await me.focus(), await me.run(`${me.one('.ed-kind.on')}.dataset.kind`)], ['start:from:picture', 'floats']);
-    await me.click('start:from:picture');
-    assert.equal((await me.drawing()).width, 30, 'everything is still chosen');
+    assert.equal(await me.focus(), 'start:empty');
   });
-  await t.test('from a copy’s page too, and from the question the editor is left', async () => {
-    await me.key('Escape'); await me.click('start:from:companion'); await me.until(me.one('.tile-pick'), 'the list');
-    await me.click('ours:fox'); await me.click('back'); await me.until(isQuestion, 'the question');
-    await me.click('start:from:companion'); await me.until(me.one('.ed-mine canvas'), 'its copy');
-    await me.key('Escape'); await me.until(isQuestion, 'the question');
+  await t.test('from the question the editor is left', async () => {
     await me.key('Escape'); await me.until(isLeft, 'the menu');
     assert.equal(await me.focus(), 'made:color');
   });
   await t.test('dropped on the question: a photo opens its page, a skin and words go where they went', async () => {
     await question();
-    await me.drop(files['IMG_2034.png'], ...await middle('.ed-kinds')); await me.until(isPage, 'the picture’s page');
+    await me.drop(files['IMG_2034.png'], ...await middle('.ed-shape')); await me.until(isPage, 'the picture’s page');
     assert.equal((await me.drawing()).width, 24);
     await me.click('back'); await me.until(isQuestion, 'the question');
-    await me.drop(files['fern.png'], ...await middle('.ed-kinds')); await me.until(`${isLeft} && ${me.one('.main h1')}?.textContent === 'fern'`, 'the skin’s page');
+    await me.drop(files['fern.png'], ...await middle('.ed-shape')); await me.until(`${isLeft} && ${me.one('.page h1')}?.textContent === 'fern'`, 'the skin’s page');
     await question();
-    await me.drop(files['notes.txt'], ...await middle('.ed-kinds')); await me.until(`${isLeft} && ${me.on('made:choose')}`, '“Make your own”');
+    await me.drop(files['notes.txt'], ...await middle('.ed-shape')); await me.until(`${isLeft} && ${me.on('made:choose')}`, '“Make your own”');
   });
 });

@@ -16,6 +16,7 @@
 //   other    another editor on the same screen, a list of squares and colors without a companion
 //   grid     the grid by itself     close   opened and closed ten times, and in a ShadowRoot
 // and in tools/webkit/skin-editor.js, for the editor of a companion's skin: skin, poses, others, opened, skinSizes, skinSpeed, skinClose
+// and in tools/webkit/hat-editor.js, for the editor of a hat: hat, hatSizes, hatClose
 // and in tools/webkit/play-editor.js, for the editor of an animation: plays, playRow, playSame, playSide, playClawd, playKeys, playOpened,
 // playSizes, playSpeed, playClose
 // and in tools/webkit/own-moves.js, for the animations somebody draws for a companion of their own: ownMoves, ownDances,
@@ -32,7 +33,7 @@ import { browserHere } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
 const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
-const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'plays', 'playRow', 'playSame', 'playSide', 'playClawd', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose', 'ownMoves', 'ownDances', 'ownDrafts', 'ownKeys', 'ownSizes', 'ownCarry', 'ownClose'];
+const PAGE = '/tools/webkit/editor.html', PARTS = ['mouse', 'shapes', 'eyes', 'marks', 'mouth', 'ready', 'sides', 'figures', 'strokes', 'undo', 'finger', 'keyboard', 'tools', 'copying', 'colors', 'side', 'squishy', 'moves', 'words', 'meanwhile', 'late', 'held', 'sizes', 'speed', 'other', 'grid', 'close', 'skin', 'poses', 'others', 'opened', 'skinSizes', 'skinSpeed', 'skinClose', 'hat', 'hatSizes', 'hatClose', 'plays', 'forced', 'playRow', 'playSame', 'playSide', 'playClawd', 'playKeys', 'playOpened', 'playSizes', 'playSpeed', 'playClose', 'ownMoves', 'ownDances', 'ownDrafts', 'ownKeys', 'ownSizes', 'ownCarry', 'ownClose'];
 const { values, positionals } = parseArgs({ options: { engine: { type: 'string' } }, allowPositionals: true });
 const engines = ['WebKit', 'Chrome'], wanted = values.engine && engines.find(one => one.toLowerCase() === values.engine.toLowerCase());
 if (values.engine && !wanted) { console.error(`No engine called ${values.engine}: ${engines.join(', ')}.`); process.exit(2); }
@@ -58,7 +59,9 @@ function talkTo(child) {
 // slow computer each answer can take so long that a finger that is about to move counts as one that rests.
 let use = null;
 // { key }: a key of the keyboard, pressed and let go.
-async function hand({ type, x, y, fingers, key, code }) {
+async function hand({ type, x, y, fingers, key, code, forced, touch }) {
+  if (touch !== undefined) return use('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 5 });
+  if (forced) return use('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: forced }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
   if (key) for (const way of ['rawKeyDown', 'keyUp']) await use('Input.dispatchKeyEvent', { type: way, key, code: key, windowsVirtualKeyCode: code });
   else if (fingers) await use('Input.dispatchTouchEvent', { type: `touch${type}`, touchPoints: fingers.map(([left, top, which], i) => ({ x: left, y: top, id: which ?? i })) });
   else await use('Input.dispatchMouseEvent', { type: { down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' }[type], x, y, button: 'left', buttons: type === 'up' ? 0 : 1, clickCount: 1 });

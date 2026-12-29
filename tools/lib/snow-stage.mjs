@@ -12,9 +12,9 @@ import { setImmediate } from 'node:timers/promises';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
 const nothing = () => {};
-// (Takes every call and keeps no picture, only how often it was wiped to be drawn anew.)
+// (Takes every call and keeps no picture, only how often it was wiped to be drawn anew; one that is put in pixel by pixel, in pieces from the left, counts once.)
 class Canvas {
-  constructor() { this.w = this.h = 300; this.redrawn = 0; const own = { canvas: this, globalAlpha: 1, clearRect: () => { this.redrawn++; } }; this.ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } }); }
+  constructor() { this.w = this.h = 300; this.redrawn = 0; const own = { canvas: this, globalAlpha: 1, clearRect: () => { this.redrawn++; }, putImageData: (_, x) => { if (!x) this.redrawn++; }, createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }) }; this.ctx = new Proxy(own, { get: (t, k) => (k in t ? t[k] : nothing), set: (t, k, v) => { t[k] = v; return true; } }); }
   get width() { return this.w; } set width(v) { this.w = v; this.redrawn++; }
   get height() { return this.h; } set height(v) { this.h = v; }
   getContext() { return this.ctx; }
@@ -49,7 +49,7 @@ let page = null, uneven = () => {};
 export function close() { page?.weather.destroy(); page = null; uneven(); uneven = () => {}; cast.length = 0; props.clear(); fx.clear?.(); useClock(null); }
 
 // more: { surfaces, undersides, home }, whatever else the host reports; make: another canvas for the page. deep: about so many units lie everywhere after a shower (null: the drifts it has
-// everywhere else, of all heights, and at the bottom bare ground between them).
+// everywhere else, of all heights, and at the bottom bare ground between them). wall, chosen: a page that begins at that time, with that chosen already.
 export async function open(windows = {}, more = {}) {
   close();
   if (more.deep !== null) uneven = evenDrifts(SNOW_WEATHER, more.deep ?? 5);
@@ -64,7 +64,7 @@ export async function open(windows = {}, more = {}) {
   canvas.width = W; canvas.height = H;
   Object.assign(env, { ctx: canvas.getContext('2d'), S, W, H });
   const surface = on => world.discoverLedges().find(ledge => ledge.id === on);
-  const mine = page = { canvas, errors, wall: NOON,
+  const mine = page = { canvas, errors, wall: more.wall ?? NOON,
     get now() { return at; },
     get windows() { return windows; },
     see(next) { windows = next; },
@@ -120,6 +120,7 @@ export async function open(windows = {}, more = {}) {
     pressed: (on, before) => mine.depths(on).flatMap((h, c) => (h < before[c] - 0.3 ? [c] : [])),
   };
   const weather = mine.weather = createWeather({ cast: () => cast, idle: () => 0, saving: () => false, wallNow: () => mine.wall, report: e => errors.push(e) });
+  if (more.chosen) weather.set({ kind: 'snow', bottom: true, started: 0, ...more.chosen });
   await mine.frame();
   Math.random = real;
   return mine;

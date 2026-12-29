@@ -1,6 +1,8 @@
 //! `to_world` with made-up desktops: two monitors (a 100 % primary, a 125 % laptop to its left),
 //! taskbars on every side, windows across, beyond and off monitors.
 
+use std::time::Duration;
+
 use super::*;
 
 const PRIMARY: &str = r"\\.\DISPLAY5";
@@ -32,11 +34,11 @@ fn laptop() -> Monitor {
 }
 
 fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
-    AppWindow { id, pid: 1000 + id as u32, owner: "app.exe".into(), class: "AppClass".into(), bounds, z }
+    AppWindow { id, pid: 1000 + id as u32, owner: "app.exe".into(), class: "AppClass".into(), bounds, z, in_parts: None }
 }
 
 fn bar(id: u64, monitor: &str, bounds: Rect, edge: Edge, auto_hide: bool, z: u32) -> Taskbar {
-    Taskbar { id, monitor: monitor.into(), bounds, edge, auto_hide, z }
+    Taskbar { id, monitor: monitor.into(), bounds, edge, auto_hide, z, slide: None }
 }
 
 fn desktop(monitors: Vec<Monitor>, windows: Vec<AppWindow>, taskbars: Vec<Taskbar>) -> Snapshot {
@@ -262,6 +264,34 @@ fn a_bar_that_hides_itself_is_a_surface_over_the_floor_while_it_shows() {
 }
 
 #[test]
+fn a_bar_that_stays_up_is_the_floor_all_along_the_screen_however_wide_it_is() {
+    // A taskbar from side to side, and one that leaves some of the screen free beside it.
+    for (l, r) in [(0, 1920), (400, 1500), (0, 1500)] {
+        let snap = desktop(vec![primary(Rect::new(0, 0, 1920, 1032))], Vec::new(), vec![bar(0xb0, PRIMARY, Rect::new(l, 1032, r, 1080), Edge::Bottom, false, 2)]);
+        let world = to_world(&snap, PRIMARY, 4.0).unwrap();
+        assert_eq!(world.floor, Floor { x1: 0.0, x2: 1920.0, y: 1032.0, z: 2, weight: FLOOR_WEIGHT }, "{l} to {r}");
+        assert!(world.surfaces.is_empty(), "{l} to {r}: {:?}", world.surfaces);
+    }
+}
+
+#[test]
+fn a_bar_on_its_way_says_when_it_was_looked_at_and_is_there_from_its_first_row_on() {
+    let world = |top: i32, look: u32, ago: u64| {
+        let slide = Some(Slide { seen: Instant::now() - Duration::from_millis(ago), look, out: 1020 });
+        let bars = vec![Taskbar { slide, ..bar(0xb0, PRIMARY, Rect::new(400, top, 1500, top + 48), Edge::Bottom, true, 2) }];
+        to_world_in(&desktop(vec![primary(Rect::new(0, 0, 1920, 1080))], Vec::new(), bars), PRIMARY, 4.0, 2.0).unwrap()
+    };
+    let slide = world(1050, 7, 40).surfaces[0].slide.unwrap();
+    assert_eq!((slide.look, slide.out), (7, 510.0), "in the page's pixels");
+    assert!((40.0..1000.0).contains(&slide.ago), "{}", slide.ago);
+    // The same look a little later is no other world, another look at the same place is.
+    assert_eq!(world(1050, 7, 40), world(1050, 7, 60));
+    assert_ne!(world(1050, 7, 40), world(1050, 8, 40));
+    // Two rows of it are a strip that a hidden one may keep, unless it is on its way.
+    assert_eq!(world(1078, 7, 40).surfaces.iter().map(|s| s.kind).collect::<Vec<_>>(), ["bar"]);
+}
+
+#[test]
 fn a_bar_hidden_over_a_side_of_its_monitor_is_not_on_the_one_beside_it() {
     let own = Rect::new(0, 0, 1920, 1080);
     let beside = |bounds: Rect| Monitor { id: "BESIDE".into(), primary: false, bounds, ..primary(bounds) };
@@ -484,6 +514,7 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         room: None,
         bar: None,
         line: None,
+        at_left: false,
         stand_only: false,
         by_hand: false,
         hold: Hold::No,
@@ -491,6 +522,22 @@ fn spot(id: &str, on: On, kind: SpotKind, x1: i32, x2: i32, y: i32) -> Spot {
         app: "app.exe".into(),
         app_name: "App".into(),
     }
+}
+
+#[test]
+fn a_line_keeps_its_origin_on_both_sides_of_a_seam() {
+    let mut snap = two_monitors(vec![win(1, 1, Rect::new(-500, 100, 500, 1300))]);
+    for dx in [0, 2] {
+        snap.spots = vec![spot("line", On::Window(1), SpotKind::Line, -300+dx, 298+dx, 400)];
+        let left = to_world(&snap, LAPTOP, 0.0).unwrap();
+        let right = to_world(&snap, PRIMARY, 0.0).unwrap();
+        let a = surface(&left, "win:1:line:t").unwrap();
+        let b = surface(&right, "win:1:line:t").unwrap();
+        assert_eq!((a.x1, a.x2), ((1620+dx) as f64 / 1.25, 1536.0));
+        assert_eq!((b.x1, b.from), (0.0, Some((-300+dx) as f64)));
+    }
+    snap.monitors[1].bounds = Rect::new(0, 1080, 1920, 2160);
+    assert!(surface(&to_world(&snap, LAPTOP, 0.0).unwrap(), "win:1:line:t").is_none());
 }
 
 #[test]
@@ -565,6 +612,24 @@ fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
 }
 
 #[test]
+fn mirrored_spots_use_the_opposite_text_anchor_and_pill_wall() {
+    let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
+    let mut line = spot("line", On::Window(0x2a), SpotKind::Line, 260, 500, 300);
+    line.line = Some(19);
+    line.at_left = true;
+    let mut bar = spot("search", On::Taskbar(0xb0), SpotKind::Bar, 630, 780, 1072);
+    bar.bar = Some(Rect::new(630, 1040, 850, 1072));
+    bar.at_left = true;
+    snap.spots = vec![line, bar];
+
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let text = surface(&world, "win:2a:line:t").unwrap();
+    assert_eq!((text.x1, text.x2, text.at), (260.0, 500.0, Some("x2")));
+    let pill = surface(&world, "taskbar:b0:search:top:inL").unwrap();
+    assert_eq!((pill.x1, pill.x2, pill.wall_side), (634.0, 846.0, Some("L")));
+}
+
+#[test]
 fn spots_keep_out_of_a_cutout_like_window_tops() {
     // A full-screen app on the notched display, with places just under its menu bar.
     let mut snap = desktop(vec![notched()], vec![win(0x2a, 1, Rect::new(0, 33, 1512, 982))], Vec::new());
@@ -587,6 +652,8 @@ fn spots_keep_out_of_a_cutout_like_window_tops() {
     let get = |id: &str| surface(&world, id).map(|s| (s.x1, s.x2, s.room, s.inside, s.sit));
     assert_eq!(get("win:2a:field1:top"), Some((500.0, 665.0, Some(20.0), Some(true), Some(false))));
     assert_eq!(get("win:2a:field1:1:top"), Some((665.0, 850.0, Some(20.0), None, Some(false))));
+    assert_eq!(surface(&world, "win:2a:field1:1:top").unwrap().clearance, Some(28.0));
+    assert_eq!(surface(&world, "win:2a:field1:top").unwrap().clearance, None);
     assert_eq!(get("win:2a:field1:2:top"), Some((850.0, 1000.0, Some(20.0), Some(true), Some(false))));
     assert_eq!(get("win:2a:field2:top"), Some((900.0, 1200.0, None, None, None)));
     assert_eq!(get("win:2a:search:top:inR"), Some((684.0, 816.0, Some(35.0), None, None)));
@@ -620,6 +687,247 @@ fn what_lies_over_the_windows_is_told_in_page_pixels_where_it_is_on_the_monitor(
     assert_eq!(world(&snap, PRIMARY)["over"], serde_json::json!([there(200.0, 300.0, 440.0, 420.0), there(0.0, 520.0, 80.0, 620.0)]));
     assert_eq!(world(&snap, LAPTOP)["over"], serde_json::json!([there(1456.0, 320.0, 1536.0, 400.0)]));
     assert_eq!(world(&snap, PRIMARY)["occluders"], world(&two_monitors(snap.windows.clone()), PRIMARY)["occluders"], "it hides nothing");
+}
+
+// ---------- windows switched off ----------
+
+/// A made-up system that knows these programs by their processes, and what frames hold by the frames' ids. It counts what it is asked.
+#[derive(Default)]
+struct Told {
+    programs: Vec<(u32, &'static str)>,
+    in_frames: Vec<(u64, u32)>,
+    asked: u32,
+}
+
+/// The program every frame is of, as on Windows.
+const FRAMES: &str = "frames.exe";
+
+impl programs::Ask for Told {
+    fn is_frame(&self, w: &AppWindow) -> bool {
+        w.owner == FRAMES
+    }
+
+    fn inside(&mut self, w: &AppWindow) -> Option<u32> {
+        self.asked += 1;
+        self.in_frames.iter().find(|(id, _)| *id == w.id).map(|(_, pid)| *pid)
+    }
+
+    fn program(&mut self, pid: u32) -> Option<Program> {
+        self.asked += 1;
+        let (_, app) = self.programs.iter().find(|(p, _)| *p == pid)?;
+        Some(Program { app: app.to_string(), name: app.trim_end_matches(".exe").to_string() })
+    }
+}
+
+/// A window of this process.
+fn of(pid: u32, window: AppWindow) -> AppWindow {
+    AppWindow { pid, ..window }
+}
+
+/// The snapshot as the watcher tells it under these rules.
+fn followed(known: &mut programs::Programs, snap: &Snapshot, rules: &SpotRules, now: Instant, told: &mut Told) -> Snapshot {
+    let mut snap = snap.clone();
+    known.follow(&mut snap, rules, now, told);
+    snap
+}
+
+/// What anybody can be on in a world, by whose it is, each once.
+fn owners(world: &World) -> Vec<&str> {
+    let mut owners: Vec<&str> = world.surfaces.iter().map(|s| s.owner_id.as_str()).collect();
+    owners.sort_unstable();
+    owners.dedup();
+    owners
+}
+
+#[test]
+fn a_window_that_is_switched_off_hides_what_is_behind_it_and_is_no_place() {
+    // The editor in front of the browser, across both monitors, with places of every kind; the browser with one; a widget, an icon and
+    // a place on the taskbar.
+    let mut snap = two_monitors(vec![
+        of(11, win(1, 3, Rect::new(-400, 200, 700, 800))),
+        of(12, win(2, 2, Rect::new(300, 100, 1500, 900))),
+        of(11, win(3, 1, Rect::new(1200, 500, 1800, 1000))),
+    ]);
+    snap.widgets = vec![Widget { id: 7, bounds: Rect::new(1600, 300, 1860, 560) }];
+    let mut line = spot("line", On::Window(1), SpotKind::Line, 100, 300, 400);
+    line.line = Some(19);
+    snap.spots = vec![
+        spot("field", On::Window(1), SpotKind::Edge, 100, 500, 300),
+        line,
+        Spot { by_hand: true, weight: 0.0, ..spot("hand", On::Window(1), SpotKind::Edge, 100, 500, 500) },
+        Spot { by_hand: true, weight: 0.0, ..spot("guess", On::Window(1), SpotKind::Guess, 100, 500, 600) },
+        Spot { hold: Hold::Leaving, ..spot("gone", On::Window(1), SpotKind::Edge, 100, 500, 700) },
+        spot("address", On::Window(2), SpotKind::Edge, 800, 1200, 160),
+        spot("icon", On::Desktop, SpotKind::Edge, 20, 90, 960),
+        spot("button", On::Taskbar(0xb0), SpotKind::Edge, 800, 850, 1040),
+    ];
+    let mut told = Told { programs: vec![(11, "Editor.exe"), (12, "browser.exe")], ..Told::default() };
+    let (mut known, now) = (programs::Programs::default(), Instant::now());
+    let mut world = |rules: &SpotRules, monitor: &str| to_world(&followed(&mut known, &snap, rules, now, &mut told), monitor, 4.0).unwrap();
+
+    let on = world(&SpotRules::default(), PRIMARY);
+    assert_eq!(on, to_world(&snap, PRIMARY, 4.0).unwrap(), "nothing switched off: the world as it was");
+    assert_eq!(owners(&on), ["desktop", "taskbar:b0", "widget:7", "win:1", "win:2", "win:3"]);
+    assert_eq!(on.surfaces.iter().filter(|s| s.owner_id == "win:1").count(), 6);
+    assert!(on.occluders.iter().all(|o| o.walkable.is_none()));
+
+    // The editor's windows go, both of them; all else stays as it is, and so does everything the windows hide.
+    let rules = SpotRules::default().with_windows_off(["editor.exe"]);
+    let off = world(&rules, PRIMARY);
+    assert_eq!(owners(&off), ["desktop", "taskbar:b0", "widget:7", "win:2"]);
+    let kept: Vec<&Surface> = on.surfaces.iter().filter(|s| !["win:1", "win:3"].contains(&s.owner_id.as_str())).collect();
+    assert_eq!(off.surfaces.iter().collect::<Vec<_>>(), kept);
+    let marked = |o: &Occluder| Occluder { walkable: ["win:1", "win:3"].contains(&o.id.as_str()).then_some(false), ..o.clone() };
+    assert_eq!(off.occluders, on.occluders.iter().map(marked).collect::<Vec<_>>());
+    assert_eq!((off.floor, off.ceiling), (on.floor, on.ceiling));
+    // On the other monitor too, where it reaches.
+    let beside = world(&rules, LAPTOP);
+    assert!(owners(&beside).is_empty());
+    assert_eq!(occluder(&beside, "win:1").unwrap().walkable, Some(false));
+
+    // As the runtime reads it.
+    let json = serde_json::to_value(&off).unwrap();
+    let in_json = |id: &str| json["occluders"].as_array().unwrap().iter().find(|o| o["id"] == id).unwrap().clone();
+    assert_eq!(in_json("win:1"), serde_json::json!({ "id": "win:1", "walkable": false, "z": 3, "l": 0.0, "t": 200.0, "r": 700.0, "b": 800.0 }));
+    for id in ["win:2", "taskbar:b0", "widget:7", "desktop"] {
+        assert!(in_json(id).get("walkable").is_none(), "{id}");
+    }
+
+    // Only its inside switched off: its top stays, whatever the finder still had.
+    assert!(world(&SpotRules::new(true, true, true, ["editor.exe"]), PRIMARY).occluders.iter().all(|o| o.walkable.is_none()));
+    // All windows off. What isn't a window has switches of its own.
+    let none = world(&SpotRules::default().with_windows(false), PRIMARY);
+    assert_eq!(owners(&none), ["desktop", "taskbar:b0", "widget:7"]);
+    assert_eq!(none.occluders.iter().filter(|o| o.walkable == Some(false)).count(), 3);
+    // And on again.
+    assert_eq!(world(&SpotRules::default(), PRIMARY), on);
+}
+
+#[test]
+fn the_pieces_of_a_top_under_a_notch_go_with_its_window() {
+    let mut snap = desktop(vec![notched()], vec![win(1, 1, Rect::new(300, 100, 1200, 700))], Vec::new());
+    let mut field = spot("field1", On::Window(1), SpotKind::Edge, 500, 1000, 160);
+    field.room = Some(20);
+    snap.spots = vec![field];
+    assert_eq!(to_world(&snap, "display:1", 4.0).unwrap().surfaces.len(), 6);
+    snap.barred = vec![1];
+    let world = to_world(&snap, "display:1", 4.0).unwrap();
+    assert!(world.surfaces.is_empty());
+    rect_of(&world, "win:1", 300.0, 100.0, 1200.0, 700.0);
+}
+
+#[test]
+fn our_own_settings_window_is_no_place_only_while_all_windows_are_switched_off() {
+    let snap = two_monitors(vec![of(std::process::id(), win(1, 2, Rect::new(200, 200, 900, 800))), win(2, 1, Rect::new(300, 100, 1500, 900))]);
+    let mut told = Told::default();
+    let mut look = |rules: SpotRules| followed(&mut programs::Programs::default(), &snap, &rules, Instant::now(), &mut told);
+    // One program switched off. The other window's can't be told.
+    let one = look(SpotRules::default().with_windows_off(["editor.exe"]));
+    assert_eq!((one.barred.as_slice(), one.programs.len()), ([2].as_slice(), 0), "nor is it an app in the list");
+    let world = to_world(&one, PRIMARY, 4.0).unwrap();
+    assert_eq!(owners(&world), ["win:1"]);
+    assert_eq!(occluder(&world, "win:1").unwrap().walkable, None);
+    // All of them, and ours with them. It still hides what is behind it.
+    let none = look(SpotRules::default().with_windows(false));
+    assert_eq!((none.barred.as_slice(), none.programs.len()), ([1, 2].as_slice(), 0));
+    let world = to_world(&none, PRIMARY, 4.0).unwrap();
+    assert!(owners(&world).is_empty(), "{:?}", owners(&world));
+    assert_eq!(occluder(&world, "win:1").unwrap().walkable, Some(false));
+    // And on again.
+    assert!(look(SpotRules::default()).barred.is_empty());
+    assert_eq!(told.asked, 3, "nobody asks for our own");
+}
+
+#[test]
+fn a_window_nobody_can_name_yet_is_no_place_only_while_a_program_is_switched_off() {
+    let snap = two_monitors(vec![of(11, win(1, 1, Rect::new(200, 200, 900, 800)))]);
+    let (mut known, mut told, start) = (programs::Programs::default(), Told::default(), Instant::now());
+    let off = SpotRules::default().with_windows_off(["editor.exe"]);
+    let mut places = |rules: &SpotRules, seconds: u64, told: &mut Told| {
+        let snap = followed(&mut known, &snap, rules, start + Duration::from_secs(seconds), told);
+        (owners(&to_world(&snap, PRIMARY, 4.0).unwrap()).len(), snap.programs.len())
+    };
+    assert_eq!(places(&SpotRules::default(), 0, &mut told), (1, 0));
+    assert_eq!(places(&off, 1, &mut told), (0, 0), "it may be the editor");
+    // It is asked again, but not at every look: after 5 seconds, then after 10 more.
+    let asked: Vec<u64> = (2..=15).filter(|s| { let before = told.asked; places(&off, *s, &mut told); told.asked > before }).collect();
+    assert_eq!(asked, [5, 15]);
+    // Another program after all.
+    told.programs = vec![(11, "browser.exe")];
+    assert_eq!(places(&off, 16, &mut told), (0, 0));
+    assert_eq!(places(&off, 40, &mut told), (1, 1));
+}
+
+#[test]
+fn a_store_apps_window_is_told_by_the_program_in_its_frame() {
+    // Two apps, whose frames are of one process, and a third frame that nothing is in yet.
+    let frame = |id: u64, z: u32, left: i32| AppWindow { owner: FRAMES.into(), ..of(20, win(id, z, Rect::new(left, 200, left + 400, 800))) };
+    let snap = two_monitors(vec![frame(1, 3, 100), frame(2, 2, 600), frame(3, 1, 1100)]);
+    let mut told = Told {
+        programs: vec![(20, FRAMES), (21, "calculator.exe"), (22, "photos.exe"), (23, "clock.exe")],
+        in_frames: vec![(1, 21), (2, 22)],
+        ..Told::default()
+    };
+    let (mut known, start) = (programs::Programs::default(), Instant::now());
+    let off = SpotRules::default().with_windows_off(["Calculator.exe"]);
+    let first = followed(&mut known, &snap, &off, start, &mut told);
+    let named: Vec<_> = first.programs.iter().map(|(id, p)| (*id, p.app.as_str(), p.name.as_str())).collect();
+    assert_eq!(named, [(1, "calculator.exe", "calculator"), (2, "photos.exe", "photos")]);
+    assert_eq!(first.barred, [1, 3], "and never by the frames' own program");
+    assert_eq!(owners(&to_world(&first, PRIMARY, 4.0).unwrap()), ["win:2"]);
+    assert_eq!(told.asked, 5, "each frame for what is in it, and the two programs");
+    // The third one is there.
+    told.in_frames.push((3, 23));
+    let then = followed(&mut known, &snap, &off, start + Duration::from_secs(5), &mut told);
+    assert_eq!((then.barred.as_slice(), told.asked), ([1].as_slice(), 7));
+    // One is empty for a moment, as while its app is put to sleep: it stays what it was.
+    told.in_frames.clear();
+    assert_eq!(followed(&mut known, &snap, &off, start + Duration::from_secs(60), &mut told), then);
+    assert_eq!(told.asked, 7);
+}
+
+#[test]
+fn each_process_is_asked_once_and_a_look_at_known_windows_asks_nothing() {
+    let windows = |pids: &[u32]| {
+        let window = |(i, pid): (usize, &u32)| of(*pid, win(i as u64 + 1, 90 - i as u32, Rect::new(100, 100, 900, 800)));
+        two_monitors(pids.iter().enumerate().map(window).collect())
+    };
+    let mut told = Told { programs: vec![(11, "editor.exe"), (12, "browser.exe"), (13, "mail.exe")], ..Told::default() };
+    let (mut known, start) = (programs::Programs::default(), Instant::now());
+    let mut asked = |snap: &Snapshot, rules: &SpotRules, seconds: u64| {
+        let before = told.asked;
+        let snap = followed(&mut known, snap, rules, start + Duration::from_secs(seconds), &mut told);
+        (told.asked - before, snap.barred)
+    };
+    let (on, off) = (SpotRules::default(), SpotRules::default().with_windows_off(["mail.exe"]));
+    // Five windows of three programs.
+    let five = windows(&[11, 12, 11, 13, 12]);
+    assert_eq!(asked(&five, &on, 0), (3, vec![]));
+    for look in 1..600 {
+        assert_eq!(asked(&five, &on, look), (0, vec![]));
+    }
+    // Other rules, and windows that move or come: nothing is asked for that either.
+    assert_eq!(asked(&five, &off, 600), (0, vec![4]));
+    assert_eq!(asked(&five, &SpotRules::default().with_windows(false), 601), (0, vec![1, 2, 3, 4, 5]));
+    assert_eq!(asked(&windows(&[13, 11, 12, 11, 13, 12]), &off, 602), (0, vec![1, 5]));
+    // A program that has no window any more is forgotten: its number may be another's by the time it comes back.
+    assert_eq!(asked(&windows(&[11]), &off, 603), (0, vec![]));
+    assert_eq!(asked(&five, &off, 604), (2, vec![4]));
+}
+
+/// Without a permission and without a window, on any computer.
+#[test]
+fn the_system_names_a_process_and_says_when_it_cannot() {
+    use programs::Ask;
+    let ours = Processes.program(std::process::id()).expect("this test's own program");
+    assert!(!ours.app.is_empty() && !ours.name.is_empty(), "{ours:?}");
+    #[cfg(windows)]
+    assert_eq!(Some(ours.app.as_str()), std::env::current_exe().unwrap().file_name().and_then(|name| name.to_str()));
+    assert_eq!(Processes.program(i32::MAX as u32), None, "no such process");
+    // No window has this id, so nothing is in it.
+    let frame = AppWindow { owner: "applicationframehost.exe".into(), ..win(1, 1, Rect::new(0, 0, 100, 100)) };
+    assert_eq!((Processes.is_frame(&frame), Processes.inside(&frame)), (cfg!(windows), None));
+    assert!(!Processes.is_frame(&win(1, 1, Rect::new(0, 0, 100, 100))));
 }
 
 // ---------- live, on a real desktop ----------

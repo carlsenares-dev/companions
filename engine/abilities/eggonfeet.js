@@ -6,7 +6,7 @@
 //
 // Where there's no room beside it the egg comes from above, and the little one stays on its feet until it goes.
 
-import { env, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent, pick, rand } from '../core.js';
+import { env, wait, animate, clamp, lerp, easeInOut, easeOut, isCurrent, puppetRun, pick, rand } from '../core.js';
 import { cast, makeCompanion, drawCompanion, morph, setShape, pulse } from '../companion.js';
 import { designFor } from '../abilities.js';
 import { standHere } from '../acts.js';
@@ -87,7 +87,7 @@ export async function hatch(g, who = whoComes(g.me)) {
   standHere(me);
   if (!me.anchor) return;
   const side = sideFor(me, FAR + 4), nest = nestProp(me, who), { egg, c } = nest, q = c.pose, to = side > 0 ? 'right' : 'left';
-  const gc = { me: c, get n() { return isCurrent(g) ? c.gen : -1; } };
+  const gc = puppetRun(g, c);
   try {
     setShape(me, 'normal', 'front');
     if (side) {

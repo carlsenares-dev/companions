@@ -1,0 +1,23 @@
+{
+  "near": {"at":0,"of":"7b935287"},
+  "nap": {"at":1,"of":"701f10ca"},
+  "desertwind": {"at":2,"of":"eef43793"},
+  "sunbarque": {"at":3,"of":"1e567d1c"},
+  "weighheart": {"at":4,"of":"a3408f10"},
+  "soulguide": {"at":5,"of":"5ff3b31e"},
+  "templeguard": {"at":6,"of":"11134580"},
+  "pointer": {"at":7,"of":"340fa621"},
+  "pests:bug": {"at":8,"of":"baf92cc6"},
+  "fight.duel": {"at":9,"of":"0b4a6ddd"},
+  "fight.ultra": {"at":10,"of":"891f328c"},
+  "lounge": {"at":11,"of":"b00368f0"},
+  "lean": {"at":12,"of":"017bb08b"},
+  "text": {"at":13,"of":"46723b8f"},
+  "sunglasses": {"at":14,"of":"f7d67965"},
+  "chair": {"at":15,"of":"cb7ebe6e"},
+  "think": {"at":16,"of":"8d2a04b6"},
+  "party.host": {"at":17,"of":"8d2a04b6"},
+  "party.join": {"at":18,"of":"8d2a04b6"},
+  "fight.evil": {"at":19,"of":"fc712b37"},
+  "weather": {"at":20,"of":"340fa621"}
+}

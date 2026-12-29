@@ -20,10 +20,11 @@ export { checkSkinFile, decodePng, encodePng, looksLikeSkin, normalize, readSkin
 // Which version of the import made a design ("by" in its source). It goes up when the same skin would
 // come out better, so that saved companions can be made again from the picture they keep.
 export const SKIN_BY = 1;
+export const SKIN_MACOS = 'macOS 13.3+';
 
 const TEXTS = {
   ...PROBLEMS,
-  'too-old': 'This needs a newer browser. On a Mac, update macOS.',
+  'too-old': `This needs a newer browser. On a Mac, update macOS. (${SKIN_MACOS})`,
   'not-skin': 'This is a picture, not a player skin.',
   unsure: "This may be a picture and not a player skin. If it's a skin, go on.",
 };
@@ -32,7 +33,8 @@ const refuse = code => ({ refused: { code, text: TEXTS[code] } });
 // bytes: the file, a Uint8Array.
 //   decode     turns the checked PNG's bytes into a picture, { width, height, data } or a promise for it
 //              (decodePng unless given; it gives the same pixels everywhere, a canvas doesn't)
-//   eyes       "auto", "none", or its left eye on the face, { c, r, w, h } (column, row, width, height)
+//   eyes       "auto", "none", or its left eye on the face, { c, r, w, h } (column, row, width, height), with the right one as
+//              `other` when it isn't the left one mirrored
 //   arms       "auto", "wide" or "slim"
 //   confirmed  a person said it is a skin, after an "unsure"
 //   painted, colors, follows   what a person colored on it, over the picture (build in maker/plans/player.js)

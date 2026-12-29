@@ -22,7 +22,7 @@ async function menu(t) {
   const on = key => `document.querySelector('[data-focus="${key}"]')`;
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1160, height: 860, deviceScaleFactor: 1, mobile: false });
   await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
-  await until('window.__companion?.panel && document.querySelector(".companion-settings .list")', 'the menu');
+  await until('window.__companion?.panel && document.querySelector(".companions-menu .list")', 'the menu');
   // (As large as the window, so that its list and a page are there side by side.)
   await run(`(() => { const style = document.createElement('style'); style.textContent = '#settings { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-height: none !important; }'; document.head.append(style); })()`);
   return { run, until, async click(key) { await until(`!!${on(key)}`, key); await run(`${on(key)}.click()`); } };
@@ -32,7 +32,8 @@ test('A copy that begins with the button on the page of one of ours has a name f
   const { run, until, click } = await menu(t), sources = [];
   for (const id of ['neko', 'neko', 'clawd']) {
     const before = await run('__companion.drafts.all().map(({ id }) => id)');
-    await click(`roster:${id}`); await click('made:copy');
+    await run(`window.__companion.panel.choose('${id}')`);
+    await click('made:copy');
     await until('!!document.querySelector(".companion-maker .ed-paper")', 'its copy on the grid');
     // Another name is a step, so the copy is kept.
     await run('(() => { const name = document.querySelector(".companion-maker .ed-bar input"); name.focus(); name.value = "Pebble"; name.dispatchEvent(new Event("input", { bubbles: true })); name.blur(); })()');

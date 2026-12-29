@@ -32,6 +32,40 @@ test('the side bar begins a page anew, with nothing to go back to', () => {
   assert.equal(place.hasBack, false);
 });
 
+test('which kind of a companion’s looks is open stays for the next one, also by way of Add companions, and every other page begins anew', () => {
+  const place = createPlace();
+  place.go('one', { id: 'bit' });
+  assert.equal(place.looks, 'skin');
+  place.turn({ looks: 'hat' });
+  place.go('one', { id: 'cat' });
+  assert.equal(place.looks, 'hat');
+  place.turn({ tab: 'moves' });
+  place.go('one', { id: 'bit' });
+  assert.deepEqual([place.tab, place.looks], ['looks', 'hat']);
+  place.go('one', { id: 'cat', looks: 'size' });
+  assert.equal(place.looks, 'size', 'what is asked for goes first');
+  place.go('settings');
+  place.go('one', { id: 'cat' });
+  assert.equal(place.looks, 'skin');
+  place.go('add');
+  place.into('one', { id: 'cat' });
+  place.turn({ looks: 'clothes' });
+  place.back();
+  place.into('one', { id: 'bit' });
+  assert.equal(place.looks, 'clothes', 'from one tile to the next it’s still the clothes');
+});
+
+test('Back leads to the kind of looks that was open there', () => {
+  const place = createPlace();
+  place.go('one', { id: 'bit' });
+  place.turn({ looks: 'hat' });
+  place.into('make', { step: { name: 'draw' } });
+  place.into('one', { id: 'cat', looks: 'skin' });
+  place.back();
+  place.back();
+  assert.deepEqual([place.id, place.looks], ['bit', 'hat']);
+});
+
 test('Back passes over the page of a companion that is gone', () => {
   const place = createPlace();
   place.go('add');
@@ -51,6 +85,20 @@ test('in a narrow window the side bar comes first, a page lies over it, and Back
   assert.deepEqual([place.page, place.isList], ['settings', false]);
   place.back();
   assert.deepEqual([place.page, place.isList], ['settings', true]);
+});
+
+test('where somebody is: a companion’s page, Make your own and the pages inside it, of which the one with what was deleted has a name', () => {
+  const place = createPlace(), at = () => ['bit', 'make', 'bin'].filter(place.isAt);
+  assert.deepEqual(at(), []);
+  place.go('one', { id: 'bit' });
+  assert.deepEqual(at(), ['bit']);
+  place.go('make');
+  assert.deepEqual(at(), ['make']);
+  for (const [name, is] of [['yours', ['make']], ['bin', ['make', 'bin']], ['apps', []]]) {
+    place.into('make', { step: { name } });
+    assert.deepEqual(at(), is, name);
+    place.back();
+  }
 });
 
 test('what is tried on and a small menu are over with the page and with the tab, a part that was opened stays open', () => {

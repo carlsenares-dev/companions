@@ -49,7 +49,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | For | What a round is |
 |---|---|
-| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest, as long as the editor's small moving pictures have: enough to see where a turn ends, and not long to wait |
+| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest: enough to see where a turn ends, and not long to wait |
 | walking | along the floor at the pace its `stride` gives; at the end it turns and comes back |
 | flying | its own way through the air, there and back: of several the first on which it's seen from the view of its pictures (`ways-seen.js`). The ways that turn to the side for a trip across, and are seen from the front only straight up and down, go up and down when the pictures are from the front. A flight goes on in the pictures where the last one ended, since many are shorter than a round and the last pictures would never be seen. On the screen each trip begins with the first |
 | sleeping | it falls asleep once, and stays so |
@@ -98,7 +98,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 - In a design somebody made from a drawing: `cleanDesign`, which knows `plays` as it knows everything else.
 - In one of ours, and in one made of a player skin: `stage-check.js` takes the animations out (`withoutPlays` in [`engine/lay-plays.js`](../engine/lay-plays.js): `plays`, the looks called `my-...-<n>` and the letters only those have). What is left has to be exactly the design as it comes with the app, or pass the check of player skins, as before: otherwise `changed` or `damaged`. Then `laidOver` puts them back, and takes only what `cleanDesign`'s own rules for animations let through (`cleanPlays`: known moments and fields, whole rows, few enough pictures and squares), with colors that are `#rrggbb` under letters that only pictures get, and something to see in every picture. If it has a word to say about any of them, all is refused: `plays`.
-- So nothing else gets in with an animation: any other field, move, look, letter or color is still there when the rest is compared, or is never read. What comes out is made anew from the app's own design and what was let through, not the object that came in.
+- So nothing else gets in with an animation: any other field, move, look, letter or color is still there when the rest is compared, or is never read. What comes out is made anew from the app's own design and what was let through, not the object that came in. The one field no file has, the skins of ours in which an animation rests (`notIn`), comes along only with keys of its own skins.
 
 ## Messages
 

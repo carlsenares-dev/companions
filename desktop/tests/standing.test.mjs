@@ -20,7 +20,7 @@ const { createRuntime } = await import('../../runtime/index.js');
 const { chooseSpot, sleep, spawnBabies } = await import('../../engine/acts.js');
 const { arrive, baseOf, fallDown, hopTo, travelTo, walkOn } = await import('../../engine/travel.js');
 const { discoverLedges, surfaceBelow, surfacesNow, visibleOn, FLOOR } = await import('../../engine/world.js');
-const { fits, highest } = await import('../../engine/companion.js');
+const { fits, highest, SIZES } = await import('../../engine/companion.js');
 const { wait } = await import('../../engine/core.js');
 const { ability } = await import('../../engine/abilities.js');
 const design = id => JSON.parse(readFileSync(new URL(`../../companions/${id}/design.json`, import.meta.url), 'utf8'));
@@ -43,7 +43,7 @@ const FULL_SCREEN = world([0, MENU_BAR, SCREEN.width, SCREEN.height]);
 const withWidgets = (w, cards, room = {}) => ({ ...w,
   surfaces: [...w.surfaces, ...Object.entries(cards).map(([id, [l, t, r]]) => ({ id: `widget:${id}:top`, ownerId: `widget:${id}`, kind: 'edge', x1: l + 12, x2: r - 12, y: t, weight: 2,
     ...(id in room && { room: room[id] }) }))],
-  occluders: [...w.occluders, ...Object.entries(cards).map(([id, [l, t, r, b]]) => ({ id: `widget:${id}`, z: 1, l, t, r, b }))],
+  occluders: [...w.occluders, ...Object.entries(cards).map(([id, [l, t, r, b]]) => ({ id: `widget:${id}`, z: 0, l, t, r, b }))],
 });
 /// The same with a Dock along the bottom, or down the left side, which full screen takes away.
 const DOCK = 70;
@@ -225,11 +225,20 @@ test('let go above an icon, wherever on a full desktop it is, they land on it, a
   // With all of it in front of the picture: past that one, onto the next below.
   d.show(desk(world()));
   assert.equal(await drop(d, me, pictures[2].x, pictures[2].y + ICON), 'desktop:icon3:top');
-  // A widget lies over an icon: nobody lands on what it hides.
-  const { x, y } = pictures[12];
-  d.show(withWidgets(desk(world()), { a: [x - 100, y - 10, x + 64, y + 154] }));
-  assert.equal(await drop(d, me, x, y - 14), 'widget:a:top');
-  assert.equal(chooses(me).has('desktop:icon12:top'), false);
+  // A widget right above an icon hides nobody who stands on that and takes none of their presses; a window in front of both does.
+  const { x, y } = pictures[12], widget = { a: [x - 100, y - 164, x + 64, y] }, lying = w => ({ ...withWidgets(desk(w), widget), layered: true });
+  let regions = [];
+  d.runtime.on('hitRegions', list => { regions = list; });
+  d.show(lying(world()));
+  assert.equal(await drop(d, me, x, y - 14), 'desktop:icon12:top');
+  await d.run(100);
+  assert.deepEqual(me.behind, []);
+  assert.ok(regions[0].parts.length > 0 && regions[0].parts.every(part => !part.exact), JSON.stringify(regions));
+  d.show(lying(world([x - 300, y - 200, x + 100, y + 100])));
+  await d.run(100);
+  assert.deepEqual([standsOn(me), me.behind, regions], ['desktop:icon12:top', ['win:0'], []]);
+  // Nobody new comes down on it behind that window.
+  assert.notEqual(await drop(d, me, x, y - 14), 'desktop:icon12:top');
 });
 
 /// A window with a bar near its bottom (`by hand`: text right above it) and a card in it with little room above, as the host
@@ -837,6 +846,8 @@ test('an edge too short to land on doesn\'t catch them', async t => {
   const d = await desktop(t, ['bit', 'snowman'], sliver(10));
   await d.run(500);
   for (const me of d.cast) {
+    // (There is room for one on it: the other one is out of the way.)
+    for (const other of d.cast) if (other !== me) await drop(d, other, 300, BOTTOM - 2);
     for (const [width, lands] of [[10, 'floor'], [NEEDS - 1, 'floor'], [NEEDS, 'win:0:top']]) for (const below of [-40, 0, 5]) {
       d.show(sliver(width));
       await letGo(d, me, 700, TOP + below);
@@ -943,7 +954,7 @@ test('where there is no room for the nightcap, they sleep without it', async t =
     d.input({ type: 'idle', ms: 0 });
     await d.run(3000);
     assert.equal(me.outfit.head, 'none');
-    assert.ok(!('restoreHead' in me));
+    assert.equal(me.wornForNow, null);
   }
 });
 
@@ -998,4 +1009,12 @@ test('baby crabs come down too when their window goes full screen', async t => {
     return me.babies.every(b => b.c.y === BOTTOM && !b.trip);
   }, 15000);
   assert.ok(landed);
+});
+
+test('the app and its pages know the same sizes', async () => {
+  const { env } = await import('../../engine/core.js'), { DEFAULT_SIZE } = await import('../app/store.js');
+  const rust = readFileSync(new URL('../src-tauri/src/overlay/mod.rs', import.meta.url), 'utf8'), constant = name => rust.match(new RegExp(`^const ${name}: .+ = (.+);$`, 'm'))[1];
+  assert.equal(Number(constant('APP_SIZE')), DEFAULT_SIZE);
+  assert.deepEqual(constant('SIZES').split('..=').map(Number), [env.MIN_S, env.MAX_S]);
+  assert.deepEqual(JSON.parse(constant('OWN_SIZES').replaceAll('.0', '')), Object.keys(SIZES).map(Number).sort((a, b) => a - b));
 });

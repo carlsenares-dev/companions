@@ -34,6 +34,16 @@ const here = () => live.cast.map(me => me.design.id).sort().join();
 const over = async (shown, most = 3000) => { let said = null; shown.then(a => { said = a; }); assert.ok(await live.until(() => said, most)); return said; };
 const fine = (said = 0) => assert.deepEqual([live.errors, live.failed(), warnings.length], [[], [], said]);
 
+// ---------- in a person's hand ----------
+for (const id of ['elf', 'santa']) test(`${id === 'elf' ? 'whoever is asked' : 'the one it would do it with'} is in a person's hand: it stays there, and nothing is played`, async () => {
+  const showMe = await start(['elf', 'santa']), letGo = await pickUp(id);
+  assert.deepEqual(await over(showMe.play('elf', 'helpsanta')), not('replaced'));
+  await live.step(30);
+  assert.deepEqual([live.all[id].held, events], [true, []]);
+  letGo();
+  fine();
+});
+
 // ---------- before the first ----------
 test('what there is to show, and who could take part, is known without it', async () => {
   const ask = showMe => ['clawd', 'elf', 'duck'].flatMap(id => showMe.list(id).map(entry => [id, entry, showMe.partners(id, entry.key), showMe.partner(id, entry.key)]));
@@ -103,6 +113,17 @@ test('two asked for while it loads both play, and it is asked for once', async (
   await setImmediate();
   assert.deepEqual([events, host.asked.length], [['duck think on', 'clawd far on'], 1]);
   assert.deepEqual([await over(one), await over(other)], [PLAYED, PLAYED]);
+  fine();
+});
+
+test('a late party stays over even after the walk that took its place has ended', async () => {
+  const games = bringing(await import('../engine/together.js'));
+  const showMe = await start(['clawd', 'bit'], null, { together: games.from });
+  const party = showMe.play('clawd', 'party.host');
+  assert.deepEqual(await over(showMe.play('clawd', 'near')), PLAYED);
+  games.arrive();
+  assert.deepEqual(await answer(party), not('replaced'));
+  assert.deepEqual(events, ['clawd near on', 'clawd near off']);
   fine();
 });
 
@@ -230,12 +251,48 @@ test('one not on screen comes once it is here, plays and leaves again by its own
 });
 
 // ---------- a runtime that goes while it comes ----------
+test('a stalled player times out without playing when the file eventually arrives', async t => {
+  const host = sender(), showMe = await start(['duck'], host.from);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let answer;
+  showMe.play('duck', 'think').then(result => { answer = result; });
+  await setImmediate();
+  assert.equal(host.asked.length, 1);
+  t.mock.timers.tick(30000);
+  t.mock.timers.reset();
+  await setImmediate();
+  assert.deepEqual(answer, not('failed'));
+  host.arrive();
+  await setImmediate();
+  assert.deepEqual(events, []);
+});
+
+test('out of sight, where a Show me wakes everybody, it says that something could not be had, and not that they are paused', async () => {
+  const host = sender(), showMe = await start(['duck'], host.from);
+  live.runtime.pause();
+  let woken = 0;
+  const wake = () => { woken++; live.runtime.resume(); };
+  const asked = showMe.play('duck', 'think', { wake }), without = showMe.play('duck', 'think');
+  await setImmediate();
+  host.fail();
+  assert.deepEqual([await asked, await without, woken], [not('failed'), not('paused'), 0]);
+  warnings = [];
+  const again = showMe.play('duck', 'think', { wake });
+  await setImmediate();
+  host.arrive();
+  let answer;
+  again.then(result => { answer = result; });
+  assert.ok(await live.until(() => answer));
+  assert.deepEqual([answer, woken], [{ played: true, reason: null }, 1]);
+});
+
 test('a runtime destroyed while it comes leaves nothing behind, and the next one has its Show me', async () => {
   const host = sender(), showMe = await start(['clawd', 'duck'], host.from, { options: { companions: ['clawd'] } });
   const shown = ['clawd', 'duck'].map(id => showMe.play(id, 'think')), brought = showMe.bring();
   await live.step(5);
   const { errors, all, changes } = live;
   await live.stop();
+  assert.deepEqual(await Promise.race([Promise.all(shown), setImmediate('waiting')]), [not('paused'), not('paused')]);
   host.arrive();
   assert.deepEqual([await Promise.all(shown), await brought, events, errors], [[not('paused'), not('paused')], true, [], []]);
   assert.deepEqual([all.clawd.held, changes.filter(c => c.type === 'visit')], [false, []]);
@@ -245,6 +302,7 @@ test('a runtime destroyed while it comes leaves nothing behind, and the next one
   await live.stop();
   other.fail();
   assert.deepEqual(await gone, not('paused'));
+  await setImmediate();                                      // (nobody waited for it any more: the warning that it can't be had comes after the answer)
   warnings = [];
   const next = await start(['duck'], host.from), again = next.play('duck', 'think');
   assert.equal(host.asked.length, 2);
@@ -267,7 +325,7 @@ test('without a way to bring it it is here from the start: it begins before the 
   const showMe = await start(['clawd', 'duck', 'bit'], null, { options: { companions: ['clawd', 'bit'] } });
   let frames = 0;
   live.runtime.on('frame', () => { frames++; });
-  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'skywindows'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
+  for (const [id, key] of [['clawd', 'far'], ['duck', 'think'], ['clawd', 'todosteps'], ['clawd', 'dance.step'], ['bit', 'fight.duel']]) {
     const at = frames, shown = showMe.play(id, key);
     await setImmediate();
     assert.deepEqual([events.pop(), frames - at, here().includes(id)], [`${id} ${key} on`, 0, true]);
@@ -286,6 +344,7 @@ test('the website has one copy of it, in one file nobody else brings, and it pla
   assert.deepEqual([await holding('runtime/showme.js'), (await holding('engine/skywindows.js')).length], [['c.js'], 1], 'what there is to show is in the script, and the sky windows are still in one place');
   assert.ok(script.includes('showme,' + its[0].slice(-11, -3)), 'the script knows its name');
   assert.deepEqual(files.filter(name => name !== its[0] && text.get(name).includes(its[0])), [], 'nobody else brings it');
+  assert.deepEqual([text.get(its[0]).includes('edge:past'), script.includes('edge:past')], [true, false], 'the way off the page comes with it, not with the script');
   assert.doesNotMatch(text.get(its[0]), /(from|import)\s*"/, 'and it brings no other file along: one request');
   await takeModules();
   let brought = null;

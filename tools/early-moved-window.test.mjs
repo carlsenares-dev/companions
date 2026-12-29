@@ -12,7 +12,7 @@ import { props } from '../engine/stage.js';
 import { spotPoint } from '../engine/companion.js';
 import { travelTo, baseOf } from '../engine/travel.js';
 import { goAlong } from '../engine/abilities/goalong.js';
-import { spawnPest } from '../engine/pests.js';
+import { spawnPest } from '../engine/pestkinds.js';
 import { discoverLedges } from '../engine/world.js';
 
 const MOVES = {
@@ -33,6 +33,11 @@ const MOVES = {
   docker: ['boxinbox', 'breach', 'landahoy', 'onemorebox'],
   gopher: ['afteryou', 'handalong', 'lastminute', 'seesaw'],
   'cheshire-cat': ['allmad', 'grinbite', 'grinlast', 'grinstays'],
+  'white-rabbit': ['bylate', 'downwell', 'eatme', 'fallin', 'herald'],
+  'humpty-dumpty': ['greatfall', 'grinmeets', 'kingshorse', 'offthewall', 'paysextra'],
+  nutcracker: ['mouseking', 'toycannon', 'walnut', 'walnutshot'],
+  coffee: ['steamballoon'],
+  ferris: ['alwayssideways'],
   pinocchio: ['birdnose', 'fibs', 'nosepoke', 'noseride'],
   sherlock: ['burningglass', 'deduce', 'footprints', 'threepipes', 'threeyears', 'violin'],
   dracula: ['enterfreely', 'facedown', 'nightmusic', 'noglass'],
@@ -43,11 +48,14 @@ const MOVES = {
   'nota-bot': ['notaask', 'notacross', 'notagrid', 'notatiles', 'notaword'],
   cthulhu: ['oldonecall', 'oldonerise', 'oldoneshadow', 'oldonestars', 'oldonetap'],
   'mona-lisa': ['monaframe', 'monamissing', 'monapaints', 'monastill', 'monastilllife', 'monastolen'],
+  'lucky-cat': ['kobancall', 'kobanrepair', 'kobanroll', 'kobanslide'],
+  'robin-hood': ['robinbush', 'robingold', 'robinrope', 'robinshare', 'robinshots'],
+  'red-hood': ['baddisguise', 'bigeyes', 'wolfgulp', 'wolfride'],
 };
 // Those that also have a way of going with a friend.
-const TOGETHER = ['allmad', 'attachment', 'dinnerserved', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'handalong', 'jarscream', 'landahoy',
-  'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall',
-  'noglass', 'notaask', 'oldonecall', 'oldonetap', 'pipette', 'remotecontrol', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'wireseat'];
+const TOGETHER = ['allmad', 'attachment', 'bigeyes', 'dinnerserved', 'fallin', 'fibs', 'filefriend', 'footprints', 'foxscarf', 'framed', 'goodasnew', 'greatfall', 'handalong', 'herald', 'jarscream', 'kobancall',
+  'landahoy', 'learnswords', 'littlehelpers', 'mayi', 'minefield', 'monapaints', 'monastill', 'monastolen', 'multicursor', 'newrole', 'nextdoor', 'nightmusic', 'nobodyatall', 'noglass', 'notaask', 'oldonecall',
+  'oldonetap', 'paysextra', 'pipette', 'remotecontrol', 'robinshare', 'sharedbuds', 'silentscream', 'stopwatch', 'straighten', 'violin', 'walnut', 'wireseat'];
 // What a move puts down on the window, or holds there: its kind.
 const THINGS = { attachment: 'bigclip', forgood: 'binthing', stopwatch: 'stillDust' };
 const FRAME = 16, LATE = 300;                             // ms: a frame, and how long somebody may be late

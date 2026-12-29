@@ -27,7 +27,7 @@ async function above(id, way, below, run) {
   const windows = new Map([HIGH, ...below].map(w => [w.id, w]));
   const world = () => {
     const list = [...windows.values()].sort((a, b) => b.z - a.z);
-    return { occluders: list, surfaces: list.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) };
+    return { occluders: list, surfaces: list.filter(w => w.walkable !== false).map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) };
   };
   const live = await startLive({ designs: { [id]: falling(id, way) }, options: { gatherings: 'never', alive: false, companions: [id] }, ...world() });
   const me = live.all[id], { runtime, screen, step, until } = live;
@@ -54,6 +54,23 @@ async function above(id, way, below, run) {
     assert.deepEqual(live.errors, []);
   } finally { await live.stop(); }
 }
+for (const rest of ['stand', 'sit', 'lounge', 'nap', 'walk']) test(`losing a window during ${rest} takes away its places while its outline stays`, () => above('clawd', 'parachute', [LOW], async ({ me, runtime, put, until, on }) => {
+  if (rest === 'nap') {
+    runtime.showMe.run('clawd', 'nap');
+    assert.ok(await until(() => me.sleeping));
+  } else if (rest === 'walk') {
+    runtime.commands.run(me, g => travelTo({ ...me.anchor, dx: 500 }, g, 'walk'));
+    assert.ok(await until(() => me.along?.ownerId === HIGH.id));
+  } else {
+    me.anchor.rest = rest;
+    applyRest(me, me.anchor);
+  }
+  assert.equal(me.anchor?.ledge.ownerId ?? me.along?.ownerId, HIGH.id);
+  put({ ...HIGH, walkable: false });
+  assert.ok(await until(() => on() === LOW.id));
+  assert.ok(!me.sleeping && !me.dest);
+}));
+
 const EACH = Object.entries(FALLS).flatMap(([id, ways]) => ways.map(way => [id, way]));
 
 for (const [id, way] of EACH) {
@@ -117,6 +134,26 @@ test('tux, slide: with nothing in its way it skids on for a bit once it is down'
 
 // On a trip.
 const GOAL = { id: 'goal', z: 1, l: 60, t: 700, r: 460, b: 790 }, UNDER = { id: 'under', z: 2, l: 150, t: 460, r: 900, b: 690 };
+for (const [phase, reached] of Object.entries({
+  falling: me => me.y > 190 && !me.chute,
+  opening: me => me.chute > 0 && me.chute < 1,
+  floating: me => me.chute === 1 && me.y > 450,
+  landing: me => me.y === GOAL.t && me.chute === 1,
+  folding: me => me.y === GOAL.t && me.chute > 0 && me.chute < 1,
+})) test(`closing the parachute goal while ${phase} ends the trip safely`, () => above('clawd', 'parachute', [GOAL], async ({ me, runtime, put, until, on }) => {
+  const ledge = discoverLedges().find(l => l.id === 'goal:top');
+  let continued = false;
+  runtime.commands.run(me, async g => {
+    await travelTo({ ledge, dx: 150, rest: 'stand' }, g, 'parachute');
+    continued = ledge.geom().x1;
+  });
+  assert.ok(await until(() => reached(me)));
+  put(GOAL, true);
+  assert.ok(await until(() => me.idle && on() === 'floor'));
+  assert.ok(runtime.inspect.cast.includes(me));
+  assert.equal(continued, false);
+}));
+
 async function trip(id, way, before, run) {
   await above(id, way, [GOAL, ...before], async live => {
     const { me, runtime } = live;
@@ -290,6 +327,18 @@ for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
   }));
 }
 
+// A host that knows where the bar is in every picture says so (desktop/app/slide.js).
+const inStep = world => ({ ...world, surfaces: world.surfaces.map(g => ({ ...g, inStep: true })) });
+for (const on of ['floor', 'dock:top', 'dock:icon:top']) {
+  test(`a bar that is where it will be in every picture, seen from ${on}: right on it, not after it`, () => onIt(on, async ({ me, put, step }) => {
+    const off = on === 'dock:icon:top' ? ICON : 0, up = on === 'floor', way = up ? [790, 775, 760, 748, 741, 740] : [743, 752, 765, 778, 788];
+    const { gen } = me;
+    for (const t of way) { put(inStep(withIcon(t))); await step(); assert.equal(me.y, t + off, `the bar at ${t}`); }
+    put(withIcon(up ? 740 : null)); await step(20);
+    assert.deepEqual([me.x, me.y, me.anchor.ledge.id, me.gen], [600, up ? 740 : FLOOR_Y, up ? 'dock:top' : 'floor', gen]);
+  }));
+}
+
 test('an icon that never goes away in between keeps who sits on it', () => onIt('dock:icon:top', async ({ me, show }) => {
   await show([752, 762, 762, 752, 740].map(t => withIcon(t)));
   assert.deepEqual([me.x, me.y, me.anchor.ledge.id], [600, 740 + ICON, 'dock:icon:top']);
@@ -311,3 +360,16 @@ test('a bar that gets wider and narrower under the pointer: who stands on it sta
 test('every way down of its own that is tried here is one', () => {
   for (const [id, [way]] of Object.entries(FALLS)) if (!['fall', 'parachute'].includes(way)) assert.ok(ownTravel(design(id)).includes(way) && (ability(way)?.down || ability(way)?.travel), way);
 });
+
+// Whose own way down begins at the end of what it stands on, when that is gone all at once.
+for (const [id, way] of [['bit', 'drip'], ['byte', 'bitcascade'], ['robot', 'propeller'], ['gingerbread', 'flipdown']]) {
+  test(`${id}, ${way}: its window goes, and from there on it only comes down and never goes up in the air again`, () => above(id, way, [LOW], async ({ put, frames, rests, high, on }) => {
+    const from = high();
+    put(HIGH, true);
+    let low = from;
+    await frames(2);                                       // (until it is looked at, it rests there)
+    await frames(700, () => { assert.ok(high() > low - 2, `it was at ${low} and is at ${high()}`); low = Math.max(low, high()); }, rests);
+    assert.ok(low > from + 400);
+    assert.equal(on(), 'low');
+  }));
+}

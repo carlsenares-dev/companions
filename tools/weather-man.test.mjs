@@ -693,6 +693,23 @@ test('at the bottom of the screen its building ends when snow may no longer lie 
   for (const id of ['clawd', 'bit']) assert.deepEqual(leftOn(desk.me(id)), [], id);
 });
 
+test('Stop snow melts a standing snowman and ends a snowman that is still being built', async () => {
+  const it = await stood();
+  assert.equal(desk.runtime.commands.stopSnow(), true);
+  await desk.play(3 * SECOND);
+  assert.ok(it.stage > 0);
+  await desk.play(clearing.heaps - 2 * SECOND);
+  assert.equal(men().men.length, 0);
+  assert.equal(desk.runtime.getOptions().weather.kind, 'snow');
+
+  await snowy(['clawd', 'bit']);
+  begins('clawd', 'bit');
+  await desk.until(() => man()?.site && man().n >= 1, 20 * SECOND);
+  assert.equal(desk.runtime.commands.stopSnow(), true);
+  await desk.play(SECOND);
+  assert.equal(men().men.length, 0);
+});
+
 test('snow at the bottom of the screen switched off, a snowman there melts with it; on again before that is over, what is left of it stands', async () => {
   await snowy(['clawd', 'bit'], { at: [], windows: [OTHER] });
   desk.world.place('clawd', 'floor', 690); desk.world.place('bit', 'floor', 910);
@@ -1136,8 +1153,8 @@ for (const [moment, isThere] of Object.entries(MOMENTS)) test(`asked for a snowm
     else if (begun || why === 'the snow off') assert.deepEqual(it.answer, PLAYED, why);
     else assert.ok(!it.answer.played && ['nothing', 'room'].includes(it.answer.reason), `${why}: ${JSON.stringify(it.answer)}`);
     const there = () => pair.filter(id => desk.runtime.inspect.cast.includes(desk.me(id)) && !desk.me(id).atHome);
-    await desk.until(() => idle(...there()) && there().every(id => !desk.me(id).moving), 60 * SECOND);
-    await desk.play(300);
+    // (Twice: the snow of the window that closed can come down on one of them a moment later, and it has to dig itself out.)
+    for (let i = 0; i < 2; i++) { await desk.until(() => idle(...there()) && there().every(id => !desk.me(id).moving), 60 * SECOND); await desk.play(300); }
     for (const id of there()) { const me = desk.me(id); assert.deepEqual([leftOn(me), me.pose.armL, me.pose.armR, me.pose.eyes], [[], 'side', 'side', 'center'], `${why}: ${id}`); }
     assert.ok(men().men.every(one => one.site === null && (one.n === 3 || one.clears !== null)), `${why}: no half one stands`);
     if (begun && !stands && why !== 'the snow off') assert.equal(men().men.length, 0, why);

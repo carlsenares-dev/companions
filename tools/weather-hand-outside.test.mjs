@@ -71,7 +71,9 @@ function look(desk, stirred) {
   if (!desk.mouse.pressed) {
     for (const r of regions) for (const part of r.parts) say(r.id, isHill(r) ? hillFaults(desk, part, stirred) : ballFaults(desk, r.id, part));
     const all = regions.flatMap(r => r.parts.map(part => ({ id: r.id, box: boxOf(part) })));
-    for (const [i, a] of all.entries()) for (const b of all.slice(0, i)) if (meet(a.box, b.box) && (a.id !== b.id || /^snow-/.test(a.id)) && !desk.own().some(man => coming(desk, man))) wrong.push(`${a.id} over ${b.id}`);
+    // (Two balls that lie against each other may meet by less than one of the squares they are drawn with: they stand on whole pixels, each for itself.)
+    const touch = (a, b) => [a, b].every(({ id }) => /^snowman-/.test(id)) && Math.min(a.box.r, b.box.r) - Math.max(a.box.l, b.box.l) < desk.S;
+    for (const [i, a] of all.entries()) for (const b of all.slice(0, i)) if (meet(a.box, b.box) && !touch(a, b) && (a.id !== b.id || /^snow-/.test(a.id)) && !desk.own().some(man => coming(desk, man))) wrong.push(`${a.id} over ${b.id}`);
   }
   return wrong;
 }
@@ -346,9 +348,9 @@ test('four hills take a press at the most, with two boxes each, however much sno
   });
 });
 
-test('nothing takes a press at the bottom of the screen while a window covers all of it, and there again when it is gone', async () => {
-  for (const [size, unit] of [[3, 1], [5, 2]]) {
-    const desk = await handDesk({ size, unit, windows: {}, ago: 4.5 * MINUTE, chosen: { bottom: true } });
+test('nothing takes a press at the bottom of the screen while a window covers all of it, also when it snows in front of that, and there again when it is gone', async () => {
+  for (const [size, unit, overFull] of [[3, 1, false], [5, 2, false], [5, 2, true]]) {
+    const desk = await handDesk({ size, unit, windows: {}, ago: 4.5 * MINUTE, chosen: { bottom: true, overFull } });
     try {
       await desk.until(() => desk.regions().some(isHill), 10 * SECOND);
       assert.deepEqual(look(desk), []);

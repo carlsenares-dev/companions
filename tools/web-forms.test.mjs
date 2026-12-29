@@ -3,7 +3,7 @@
 // (The same with every name there is, and with companions on such a form, in Chrome: "forms" of web/check-world.mjs.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reading } from '../web/dom.js';
+import { reading, runningScript, scriptsOf } from '../web/dom.js';
 import { backgroundAt, scanPage, textRuns } from '../web/page-scan.js';
 import { deep, make, Node, pageOf, state } from './lib/small-dom.mjs';
 
@@ -33,7 +33,7 @@ const NAMES = ['id', 'style', 'tagName', 'childNodes', 'children', 'ownerDocumen
 
 test('dom.js gives what the DOM says of a form, whatever its fields are called', () => {
   const { form, dom } = booking('guests'), names = Object.keys(dom).filter(name => !['body', 'documentElement'].includes(name));
-  const ask = name => { const said = dom[name](form, name === 'contains' ? form.childNodes[1] : 'role'); return name === 'style' ? said.display : name === 'attributes' ? said.length : said; };
+  const ask = name => { const said = dom[name](form, name === 'contains' ? form.childNodes[1] : 'role'); return name === 'style' ? said.display : name === 'attributes' ? said.length : name === 'children' ? said[0] : said; };
   const before = names.map(ask);
   for (const name of names) field(form, name);
   assert.ok(form.nodeType.nodeName === 'input' && form.getAttribute.nodeName === 'input', 'the form itself gives its fields');
@@ -47,6 +47,16 @@ test('a form with a field of any of these names is discovered like one without',
     const { doc, dom } = booking(name);
     assert.deepEqual(found(doc, dom).told, told, name);
   }
+});
+
+test('the script that runs is the one the DOM says, whatever a picture or a form on the page is called', () => {
+  const ours = { src: 'https://shop.example/js/companions.min.js' }, theirs = { src: 'https://other.example/x/a.png' };
+  class Page { get currentScript() { return ours; } get scripts() { return [ours]; } }
+  const doc = Object.assign(Object.create(class extends Page {}.prototype));
+  for (const name of ['currentScript', 'scripts']) Object.defineProperty(doc, name, { value: theirs });
+  assert.equal(doc.currentScript, theirs);
+  assert.equal(runningScript(doc), ours);
+  assert.deepEqual(scriptsOf(doc), [ours]);
 });
 
 test('the way up from a form ends, whatever its fields are called', () => {

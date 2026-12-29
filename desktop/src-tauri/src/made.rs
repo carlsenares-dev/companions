@@ -62,16 +62,18 @@ struct Kind {
 
 /// All of them. It is part of the program, so it is there before the first file is opened. The pages have the same
 /// table (`KINDS` in engine/made-file.js; desktop/tests/kinds.test.mjs compares them).
-static KINDS: [Kind; 3] = [
+static KINDS: [Kind; 4] = [
     Kind { format: "companion", version: 1, on_screen: true },
     Kind { format: "companion-skin", version: 1, on_screen: false },
     Kind { format: "companion-animation", version: 1, on_screen: false },
+    Kind { format: "companion-hat", version: 1, on_screen: false },
 ];
 
 /// The limits, in bytes of UTF-8: of a file, how many files there may be, and of all together. The files in `made/`
-/// count, not the deleted ones. (`LIMITS` in engine/made-file.js.)
+/// count, not the deleted ones, and so do those of kinds this app doesn't know: the number is far above what the pages let
+/// anybody make (`most` in engine/made-file.js), so that none is left out for a newer app's files. (`LIMITS` there.)
 pub const MAX_FILE: u64 = 256 * 1024;
-pub const MAX_COUNT: usize = 200;
+pub const MAX_COUNT: usize = 2000;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
 const OWN_SETTINGS: [&str; 2] = ["companion.", "desktop.clickOpens."];
@@ -103,38 +105,41 @@ struct Loaded {
 }
 
 /// A key at the top level of a text, with its quotes, and its value: both exactly as they are written there.
-struct Member<'a> {
-    key: &'a str,
-    value: &'a str,
+pub(crate) struct Member<'a> {
+    pub(crate) key: &'a str,
+    pub(crate) value: &'a RawValue,
 }
 
 /// The top level of a text that is a JSON object. The values are only passed over, however deep they are.
-struct Members<'a>(Vec<Member<'a>>);
+pub(crate) struct Members<'a, const LIMIT: usize>(pub(crate) Vec<Member<'a>>);
 
-impl<'de> Deserialize<'de> for Members<'de> {
+impl<'de, const LIMIT: usize> Deserialize<'de> for Members<'de, LIMIT> {
     fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        struct Each;
-        impl<'de> Visitor<'de> for Each {
-            type Value = Members<'de>;
+        struct Each<const LIMIT: usize>;
+        impl<'de, const LIMIT: usize> Visitor<'de> for Each<LIMIT> {
+            type Value = Members<'de, LIMIT>;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str("a JSON object")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut members = Vec::new();
-                while let Some((key, value)) = map.next_entry::<&RawValue, &RawValue>()? {
-                    members.push(Member { key: key.get(), value: value.get() });
+                while let Some(key) = map.next_key::<&RawValue>()? {
+                    if members.len() == LIMIT {
+                        return Err(serde::de::Error::custom("too many object members"));
+                    }
+                    members.push(Member { key: key.get(), value: map.next_value()? });
                 }
                 Ok(Members(members))
             }
         }
-        from.deserialize_map(Each)
+        from.deserialize_map(Each::<LIMIT>)
     }
 }
 
 /// The one test for every text, from a page or from a file: from the outside in, and no further than its format and
 /// its version.
 fn examine(text: &str) -> Content<Loaded> {
-    let members = match serde_json::from_str(text) {
+    let members = match serde_json::from_str::<Members<'_, { usize::MAX }>>(text) {
         Ok(Members(members)) => members,
         Err(e) => return Content::Damaged(format!("not a JSON object: {e}")),
     };
@@ -146,7 +151,7 @@ fn examine(text: &str) -> Content<Loaded> {
             return Content::Damaged("one of its keys is there twice".into());
         }
     }
-    let value = |name: &str| places.get(name).map(|&place| members[place].value);
+    let value = |name: &str| places.get(name).map(|&place| members[place].value.get());
     let format = value("format").and_then(|json| serde_json::from_str::<String>(json).ok()).filter(|name| is_format(name));
     let Some(format) = format else { return Content::Damaged("it doesn't say its format".into()) };
     let Some(version) = value("version").and_then(whole_from_one) else {
@@ -179,9 +184,9 @@ fn without(text: &str, members: &[Member<'_>], place: usize) -> String {
     let end = |part: &str| start(part) + part.len();
     let Member { key, value } = members[place];
     let (from, to) = match (place.checked_sub(1), members.get(place + 1)) {
-        (Some(before), _) => (end(members[before].value), end(value)),
+        (Some(before), _) => (end(members[before].value.get()), end(value.get())),
         (None, Some(after)) => (start(key), start(after.key)),
-        (None, None) => (start(key), end(value)),
+        (None, None) => (start(key), end(value.get())),
     };
     [&text[..from], &text[to..]].concat()
 }
@@ -272,6 +277,15 @@ impl Made {
         self.store.hold()
     }
 
+    pub fn busy(&self) -> bool {
+        self.store.busy()
+    }
+
+    /// Whether `id` is there with this number (`Store::is_still`). The caller holds `hold`.
+    pub fn is_still(&self, id: &str, rev: u64) -> bool {
+        self.store.is_still(id, rev)
+    }
+
     /// Whether `id` is there now and of a kind that can be on screen: a companion a person made.
     pub fn is_companion(&self, id: &str) -> bool {
         self.store.has(id, |file| file.kind.on_screen)
@@ -358,7 +372,7 @@ impl Made {
 fn announce(parts: &Parts<'_>, change: Change<'_>) {
     match change {
         Change::Saved { id, rev, text, shown } => {
-            if !parts.is_companion(id) && parts.overlays.cast().iter().any(|on_screen| on_screen == id) {
+            if !parts.is_companion(id) && parts.overlays.is_chosen(id) {
                 let _ = panel::put_on_screen(parts, id, false, None);
             }
             if let Some(shown) = shown {
@@ -472,7 +486,8 @@ pub async fn made_deleted(window: WebviewWindow) -> Result<Deleted, Refused> {
 mod tests {
     use super::*;
     use crate::cast::SAVED_KEY;
-    use crate::kept::{is_free, Id, TEMPORARY};
+    use crate::kept::{is_free, Id};
+    use crate::settings::block_writes;
     use crate::overlay::Overlays;
     use crate::panel::Panel;
     use crate::settings::testing::Locked;
@@ -519,6 +534,9 @@ mod tests {
         fn settings(&self) -> Settings {
             let never = Duration::from_secs(3600);
             Settings::open(&self.0, Timing { quiet: never, at_most: never, retry: never }, Arc::new(|_| {})).settings
+        }
+        fn has_temporary(&self, dir: &str) -> bool {
+            fs::read_dir(self.at(dir)).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|ext| ext == "tmp"))
         }
         /// A path in `made/`.
         fn at(&self, name: &str) -> PathBuf {
@@ -642,7 +660,7 @@ mod tests {
         let whole = text(r#"{ "name": "Ü", "z": 1.10, "a": [1e2] }"#, "me");
         assert_eq!(save(&made, A, &whole), Ok(()));
         assert_eq!(config.read(&file(A)).as_deref(), Some(whole.as_str()), "in place when the answer comes");
-        assert!(!config.at(TEMPORARY).exists());
+        assert!(!config.has_temporary(""));
         for made in [made, config.open()] {
             assert!(made.has(A) && !made.has(B));
             assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &whole)] });
@@ -782,35 +800,36 @@ mod tests {
     }
 
     #[test]
-    fn there_may_be_two_hundred_and_not_one_more() {
+    fn there_may_be_two_thousand_and_not_one_more() {
         let config = Config::new("count");
         let made = config.open();
-        assert_eq!(MAX_COUNT, 200);
+        assert_eq!(MAX_COUNT, 2000);
+        let (one_more, theirs) = (id(MAX_COUNT), id(MAX_COUNT + 1));
         for n in 0..MAX_COUNT {
             assert_eq!(save(&made, &id(n), &text("{}", "")), Ok(()));
         }
-        assert_eq!(save(&made, &id(200), &text("{}", "")), Err(Code::TooMany));
-        assert!(!config.at(&file(&id(200))).exists());
+        assert_eq!(save(&made, &one_more, &text("{}", "")), Err(Code::TooMany));
+        assert!(!config.at(&file(&one_more)).exists());
         assert_eq!(save(&made, &id(7), &text(r#"{"a":1}"#, "")), Ok(()), "one that is there may change");
         // A deleted one makes room, and can't come back once another took it.
         assert_eq!(delete(&made, &id(7)), Ok(()));
-        assert_eq!(save(&made, &id(200), &text("{}", "")), Ok(()));
+        assert_eq!(save(&made, &one_more, &text("{}", "")), Ok(()));
         assert_eq!(restore(&made, &id(7)), Err(Code::TooMany));
         assert!(config.at(&gone(&config, &id(7))).exists(), "and stays among the deleted");
 
         // One more that somebody put there isn't read, and is left alone.
-        config.write(&file(&id(201)), &text("{}", "theirs"));
+        config.write(&file(&theirs), &text("{}", "theirs"));
         let made = config.open();
         assert_eq!(made.ids().len(), MAX_COUNT);
-        assert_eq!(made.problems(), [Problem { id: id(201), problem: Trouble::TooMany, file: file(&id(201)) }]);
-        assert_eq!(save(&made, &id(201), &text("{}", "mine")), Err(Code::TooMany), "its id is taken");
-        assert_eq!(config.read(&file(&id(201))), Some(text("{}", "theirs")));
-        assert_eq!(delete(&made, &id(201)), Ok(()), "it can be deleted");
+        assert_eq!(made.problems(), [Problem { id: theirs.clone(), problem: Trouble::TooMany, file: file(&theirs) }]);
+        assert_eq!(save(&made, &theirs, &text("{}", "mine")), Err(Code::TooMany), "its id is taken");
+        assert_eq!(config.read(&file(&theirs)), Some(text("{}", "theirs")));
+        assert_eq!(delete(&made, &theirs), Ok(()), "it can be deleted");
         assert!(made.problems().is_empty());
-        assert_eq!(restore(&made, &id(201)), Err(Code::TooMany));
+        assert_eq!(restore(&made, &theirs), Err(Code::TooMany));
         assert_eq!(delete(&made, &id(0)), Ok(()));
-        assert_eq!(restore(&made, &id(201)), Ok(()), "and it is back once there is room");
-        assert_eq!(made.now(&id(201)).text, Some(text("{}", "theirs")));
+        assert_eq!(restore(&made, &theirs), Ok(()), "and it is back once there is room");
+        assert_eq!(made.now(&theirs).text, Some(text("{}", "theirs")));
     }
 
     #[test]
@@ -1128,7 +1147,7 @@ mod tests {
                 None => fs::remove_file(config.at(&file(A))).unwrap(),
             }
             assert_eq!(delete(&made, A), Ok(()));
-            assert!(!made.has(A) && is_free(&config.at(&file(A))) && is_free(&config.at(&format!("{DELETED}/{TEMPORARY}"))));
+            assert!(!made.has(A) && is_free(&config.at(&file(A))) && !config.has_temporary(DELETED));
             let written = gone(&config, A);
             assert_eq!(config.read(&written), Some(whole.clone()));
             assert!(fs::metadata(config.at(&written)).unwrap().modified().unwrap() > SystemTime::now() - DAY, "its days count from now");
@@ -1222,27 +1241,27 @@ mod tests {
         super::delete(&parts, A, made.now(A).rev).unwrap();
         assert_eq!(settings.get(SAVED_KEY).as_deref(), Some(r#"["bit"]"#));
 
-        // The settings can't be written: something is where their temporary file goes.
-        let in_the_way = config.0.join("settings.json.tmp");
-        fs::create_dir(&in_the_way).unwrap();
+        block_writes(&config.0, true);
         let refused = super::restore(&parts, A, made.now(A).rev).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
         assert!(refused.message.contains("is back and on screen, but who is on screen could not be saved"), "{}", refused.message);
         assert_eq!(refused.now, Some(Now::Companion(kept(A, made.now(A).rev, Some(&text("{}", ""))))), "with what is kept now");
         assert!(made.has(A) && config.at(&file(A)).exists());
         assert_eq!(overlays.cast(), ["bit", A]);
-        // The same for one that is only taken off: who is on screen now comes with the refusal.
+        // A refusal returns the live list. With no pages the selection only changes in the cast.
         let refused = panel::put_on_screen(&parts, "bit", false, None).unwrap_err();
         assert_eq!(refused.code, Code::ListNotSaved);
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A] }));
+        assert_eq!(overlays.cast(), [A]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         let refused = panel::put_on_screen(&parts, "bit", true, None).unwrap_err();
-        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [A, "bit"] }));
+        assert_eq!(overlays.cast(), [A, "bit"]);
+        assert_eq!(json!(refused)["now"], json!({ "rev": made.whole().rev, "companions": [] }));
         // One that wasn't on screen has nothing to save there.
         super::delete(&parts, B, made.now(B).rev).unwrap();
         super::restore(&parts, B, made.now(B).rev).unwrap();
 
         // And the list is right as soon as it can be saved.
-        fs::remove_dir(&in_the_way).unwrap();
+        block_writes(&config.0, false);
         settings.flush().unwrap();
         assert_eq!(config.settings().get(SAVED_KEY), Some(format!(r#"["{A}","bit"]"#)));
     }
@@ -1285,12 +1304,12 @@ mod tests {
         let config = Config::new("no-temporary");
         let made = config.open();
         save(&made, A, &text("{}", "1")).unwrap();
-        fs::create_dir(config.at(TEMPORARY)).unwrap();
+        block_writes(&config.at(""), true);
         let refused = made.save(A, &text("{}", "2"), 1, |_| panic!("nothing was saved")).unwrap_err();
         assert_eq!((refused.code, refused.now), (Code::WriteFailed, Some(Now::Companion(kept(A, 1, Some(&text("{}", "1")))))));
         assert_eq!(config.read(&file(A)), Some(text("{}", "1")));
         assert_eq!(made.whole(), Listing { rev: 1, files: vec![entry(A, 1, &text("{}", "1"))] });
-        fs::remove_dir(config.at(TEMPORARY)).unwrap();
+        block_writes(&config.at(""), false);
         assert_eq!(save(&made, A, &text("{}", "2")), Ok(()), "and works once it can");
 
         // No place for deleted ones: it isn't deleted.
@@ -1469,7 +1488,7 @@ mod tests {
                 }
                 let answered = format!("{} > {}", answer(&made, command), lies(&config));
                 assert_eq!(answered, *wanted, "{at_start}, then {since}: {command}");
-                assert!(!config.at(TEMPORARY).exists() && !config.at(&format!("{DELETED}/{TEMPORARY}")).exists());
+                assert!(!config.has_temporary("") && !config.has_temporary(DELETED));
                 // And the next start finds all of it, and changes nothing either.
                 drop(made);
                 let before = everything(&config);

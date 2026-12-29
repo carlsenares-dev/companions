@@ -6,11 +6,11 @@ use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
 
 use super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
-use super::super::{AppWindow, Hold, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
-use super::uia::{pid_of, rect, wide, Programs, Uia};
+use super::super::{Hold, Monitor, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
+use super::uia::{pid_of, rect, runtime_id, wide, Programs, Uia};
 
 /// Every icon's spot: (the cells that show, the program that draws them).
-pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, windows: &[AppWindow], always: bool) -> Option<Vec<Spot>> {
+pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, monitors: &[Monitor]) -> Option<Vec<Spot>> {
     let list = desktop_list()?;
     let root = uia.automation.ElementFromHandleBuildCache(list, &uia.icons).ok()?;
     let items = root.GetCachedChildren().ok()?;
@@ -21,18 +21,18 @@ pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, windows: &[A
             continue;
         }
         let Ok(r) = item.CachedBoundingRectangle() else { continue };
-        cells.push((i, rect(r)));
+        cells.push((runtime_id(&item), rect(r)));
     }
     let explorer = programs.of_pid(pid_of(list));
-    Some(spots_of(&cells, windows, always, |x, y| super::unit_at(x, y), (&explorer.exe, &explorer.name)))
+    let unit = |x, y| monitors.iter().find(|m| m.bounds.contains_point(x, y)).map_or(DEFAULT_SIZE, |m| DEFAULT_SIZE * m.scale);
+    Some(spots_of(&cells, unit, (&explorer.exe, &explorer.name)))
 }
 
-/// Spots for icon cells (index, cell): those not hidden behind a window (all with `always`),
+/// Spots for icon cells (runtime id, cell), including those behind windows,
 /// each the top of the icon's picture across its cell. `unit_at`: desktop units per pixel of a
 /// companion at a point.
-pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: bool, unit_at: impl Fn(i32, i32) -> f64, app: (&str, &str)) -> Vec<Spot> {
-    let shown: Vec<&(i32, Rect)> =
-        cells.iter().filter(|(_, c)| c.width() > 0 && c.height() > 0 && (always || !windows.iter().any(|w| w.bounds.contains(c)))).collect();
+pub(super) fn spots_of(cells: &[(u64, Rect)], unit_at: impl Fn(i32, i32) -> f64, app: (&str, &str)) -> Vec<Spot> {
+    let shown: Vec<_> = cells.iter().filter(|(id, c)| *id != 0 && !c.is_empty()).collect();
     let weight = (WEIGHT_ICONS / shown.len().max(1) as f64).min(1.2);
     shown
         .into_iter()
@@ -50,6 +50,7 @@ pub(super) fn spots_of(cells: &[(i32, Rect)], windows: &[AppWindow], always: boo
                 room: None,
                 bar: None,
                 line: None,
+                at_left: false,
                 stand_only: false,
                 by_hand: false,
                 hold: Hold::No,
@@ -89,19 +90,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icons_behind_a_window_have_no_spot_and_share_their_weight() {
-        let cells: Vec<(i32, Rect)> = (0..4).map(|i| (i, Rect::new(0, 5 + i * 100, 120, 75 + i * 100))).collect();
-        let window = AppWindow { id: 1, pid: 1, owner: "a.exe".into(), class: "A".into(), bounds: Rect::new(0, 200, 800, 900), z: 1 };
-        let spots = spots_of(&cells, &[window.clone()], false, |_, _| 5.0, ("explorer.exe", "Windows Explorer"));
-        // Icons 2 and 3 lie under the window.
-        assert_eq!(spots.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["icon0", "icon1"]);
+    fn deleting_and_reordering_icons_keeps_the_remaining_supports() {
+        let cells: Vec<_> = (0..3).map(|i| (100 + i as u64, Rect::new(0, 5 + i * 300, 120, 75 + i * 300))).collect();
+        let spots = spots_of(&cells, |_, _| 5.0, ("explorer.exe", "Windows Explorer"));
+        let after = spots_of(&[cells[2], cells[1], (0, cells[0].1)], |_, _| 5.0, ("explorer.exe", "Windows Explorer"));
+        assert_eq!(after, [spots[2].clone(), spots[1].clone()]);
+        assert_eq!(after[0].id, "icon102");
         assert_eq!((spots[0].x1, spots[0].x2, spots[0].y), (0, 120, 9));
         assert_eq!(spots[0].weight, 1.2);
-        // The test switch keeps them all; at 125 % the picture starts 5 px down.
-        let all = spots_of(&cells, &[window], true, |_, _| 6.25, ("explorer.exe", "Windows Explorer"));
-        assert_eq!(all.len(), 4);
-        assert_eq!(all[1].y, 110);
+        let all = spots_of(&cells, |_, _| 6.25, ("explorer.exe", "Windows Explorer"));
+        assert_eq!(all[1].y, 310);
         // A cell narrower than a companion needs: no spot.
-        assert!(spots_of(&[(0, Rect::new(0, 0, 80, 70))], &[], false, |_, _| 5.0, ("e", "E")).is_empty());
+        assert!(spots_of(&[(1, Rect::new(0, 0, 80, 70))], |_, _| 5.0, ("e", "E")).is_empty());
     }
 }

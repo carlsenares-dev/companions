@@ -10,12 +10,14 @@
 //! around it shows. WebKit says nothing when a page scrolls, so a few of its elements are looked at
 //! again and again (`Watched`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 use objc2_application_services::AXError;
 
+#[cfg(test)]
+use super::super::super::covered::said;
 use super::super::super::covered::Answer;
 use super::super::super::spots::{backoff, Part, Role};
 use super::super::super::{Engine, Rect};
@@ -126,13 +128,22 @@ const UP: usize = 12;
 
 /// What the app says is at a point: which of the page's elements (`known`: their ids and which of the `parts` they are)
 /// it is or lies in, and its frame. None: nothing that was read. One call, and one more for each element that wasn't.
-/// (WebKit says of an SVG picture what is in it: `picture`.)
-pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], x: i32, y: i32) -> Result<Option<Answer>, AXError> {
+///
+/// Of an SVG picture WebKit doesn't say that it is there: it goes on to what is in the picture. Safari knows nothing of that and
+/// says what holds the whole page, its scroll area; at anything else on a page it never does (`svg`). Other apps' views tell of
+/// the document inside the picture, which nothing holds (`picture`). `photos`: the pictures that were at a point themselves, so
+/// they are none of these; new ones are added.
+pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part], photos: &mut HashSet<u64>, x: i32, y: i32) -> Result<Option<Answer>, AXError> {
     let Some(mut el) = app.at(x, y)? else { return Ok(None) };
     let (mut its, mut document) = (None, None);
+    #[cfg(test)]
+    said::passed(None);
     for _ in 0..UP {
         if let Some(&part) = known.get(&ax::hash(&el)) {
-            return Ok(Some(Answer { part, rect: its.unwrap_or(parts[part].rect) }));
+            if its.is_none() && parts[part].role == Role::Image {
+                photos.insert(parts[part].id);
+            }
+            return Ok(Some(its.map_or(Answer::of(parts, part), |rect| Answer { part, rect, named: false })));
         }
         let v = match ax::attrs(&el, &[Name::Position, Name::Size, Name::Parent, Name::Role]) {
             Ok(v) => v,
@@ -140,31 +151,43 @@ pub(super) fn at(app: &Application, known: &HashMap<u64, usize>, parts: &[Part],
             Err(_) => return Ok(None), // gone meanwhile
         };
         let own = ax::frame(v[0].as_deref(), v[1].as_deref());
-        if ax::string(v[3].as_deref()) == "AXWebArea" {
+        #[cfg(test)]
+        said::passed(Some(format!("{} {own:?}", ax::string(v[3].as_deref()))));
+        let role = ax::string(v[3].as_deref());
+        if its.is_none() && role == "AXScrollArea" && own.zip(parts.first()).is_some_and(|(r, page)| r.contains(&page.rect)) {
+            return Ok(Some(svg(parts, photos, x, y)));
+        }
+        if role == "AXWebArea" {
             document = own;
         }
         let Some(rect) = its.or(own) else { return Ok(None) };
         its = Some(rect);
         let Some(holder) = v[2].as_deref().and_then(ax::element) else {
-            return Ok(document.and_then(|d| picture(parts, x, y, &d)).map(|part| Answer { part, rect: parts[part].rect }));
+            return Ok(document.and_then(|d| picture(parts, photos, x, y, Some(&d))).map(|part| Answer::of(parts, part)));
         };
         el = holder;
     }
     Ok(None)
 }
 
-/// The picture of the page that such a document at a point is in: one that nothing holds, whose frame is right in its size but
-/// not in its place, as WebKit tells it of an SVG picture. The last one there of that size (where it reaches the edge of what
-/// shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or one
-/// drawn larger or smaller than its document is.
-fn picture(parts: &[Part], x: i32, y: i32, document: &Rect) -> Option<usize> {
+/// What is at a point where an SVG picture is that the app says nothing else about: the last one there, or if the page tells of
+/// none, something in the page that it doesn't tell of.
+fn svg(parts: &[Part], photos: &HashSet<u64>, x: i32, y: i32) -> Answer {
+    Answer::of(parts, picture(parts, photos, x, y, None).unwrap_or(0))
+}
+
+/// The SVG picture of the page that is at a point: the last one there. `document`: the frame of the document in it, as far as
+/// the app tells, which is right in its size but not in its place; then the last one of that size (where it reaches the edge of
+/// what shows of the page, as much of it as shows). None: a picture the page doesn't tell of (one without a description), or
+/// one whose document has another size (cropped, with room around it, or the same file is elsewhere in the page in another size).
+fn picture(parts: &[Part], photos: &HashSet<u64>, x: i32, y: i32, document: Option<&Rect>) -> Option<usize> {
     let page = parts.first()?.rect;
     let there = |r: &Rect| r.left <= x && x < r.right && r.top <= y && y < r.bottom;
     let same = |shown: i32, whole: i32, cut: bool| (shown - whole).abs() < MOVED || (cut && shown < whole);
     let of = |r: &Rect| {
-        same(r.width(), document.width(), r.left <= page.left || r.right >= page.right) && same(r.height(), document.height(), r.top <= page.top || r.bottom >= page.bottom)
+        document.is_none_or(|d| same(r.width(), d.width(), r.left <= page.left || r.right >= page.right) && same(r.height(), d.height(), r.top <= page.top || r.bottom >= page.bottom))
     };
-    parts.iter().rposition(|p| p.shown() && p.role == Role::Image && there(&p.rect) && of(&p.rect))
+    parts.iter().rposition(|p| p.shown() && p.role == Role::Image && !photos.contains(&p.id) && there(&p.rect) && of(&p.rect))
 }
 
 /// The read stopped in the middle: what holds the last element may hold more.
@@ -191,16 +214,37 @@ pub(super) enum Glance {
     Moved,
 }
 
-/// Those to look at: of the elements that show whole and aren't the size of the page, one from each
+/// Those to look at: prefer an occupied edge, then one from each
 /// third of them (in the page's order), the closest to the middle of what shows. (A list at the side
-/// or a bar often stays while the rest of the page scrolls, however many elements it has.)
-pub(super) fn to_watch(els: &[El]) -> Vec<Watched> {
+/// or a bar often stays while the rest of the page scrolls, however many elements it has.) One of them is a picture where
+/// there are any, no more: those down the side of a chat stay as well.
+pub(super) fn to_watch(els: &[El], bodies: &[Rect]) -> Vec<Watched> {
     let Some(page) = els.first().and_then(|e| e.rect) else { return Vec::new() };
     let whole = |r: &Rect| !r.is_empty() && page.contains(r) && r.height() * 2 < page.height();
     let from_middle = |r: &Rect| (r.left + r.right - page.left - page.right).abs() + (r.top + r.bottom - page.top - page.bottom).abs();
-    let whole: Vec<(&El, Rect)> = els[1..].iter().filter_map(|e| Some((e, e.rect.filter(whole)?))).collect();
-    let thirds = whole.chunks(whole.len().div_ceil(WATCHED).max(1));
-    let chosen = thirds.filter_map(|third| third.iter().min_by_key(|(_, r)| from_middle(r)));
+    let occupied = |r: &Rect| bodies.iter().any(|b| b.left < r.right && b.right > r.left &&
+        ((b.bottom - r.top).abs() <= MOVED || (b.bottom - r.bottom).abs() <= MOVED));
+    // A tall or cropped element can take the place of a fixed header.
+    // Keep the number of calls of the original sample of whole elements.
+    let mut count = 0usize;
+    let candidates: Vec<(&El, Rect)> = els[1..].iter().filter_map(|e| {
+        let r = e.rect?;
+        if whole(&r) {
+            count += 1;
+        } else if (e.role != "AXImage" && !occupied(&r)) || page.intersect(&r).is_none() {
+            return None;
+        }
+        Some((e, r))
+    }).collect();
+    let slots = count.div_ceil(count.div_ceil(WATCHED).max(1));
+    if slots == 0 { return Vec::new(); }
+    let thirds = candidates.chunks(candidates.len().div_ceil(slots));
+    let mut pictured = false;
+    let chosen = thirds.filter_map(|third| {
+        let best = third.iter().min_by_key(|(e, r)| (!occupied(r), !pictured && e.role != "AXImage", from_middle(r)));
+        pictured |= best.is_some_and(|(e, _)| e.role == "AXImage");
+        best
+    });
     chosen.filter_map(|(e, at)| Some(Watched { element: e.element.clone()?, at: *at })).collect()
 }
 
@@ -218,8 +262,15 @@ impl Watched {
             Err(_) => None,
         };
         let Some(now) = now else { return Ok(Glance::Changed) };
-        let was = std::mem::replace(&mut self.at, now);
-        Ok(moved(&was, &now))
+        Ok(self.observe(now))
+    }
+
+    fn observe(&mut self, now: Rect) -> Glance {
+        let change = moved(&self.at, &now);
+        if change != Glance::Still {
+            self.at = now;
+        }
+        change
     }
 }
 
@@ -387,7 +438,7 @@ mod tests {
         ];
         let parts = super::super::controls::parts(&els, &WINDOW);
         // Its place is that of no picture; only the size tells.
-        let of = |x: i32, y: i32, w: i32, h: i32| picture(&parts, x, y, &Rect::new(4100, 60, 4100 + w, 60 + h)).map(|k| parts[k].rect);
+        let of = |x: i32, y: i32, w: i32, h: i32| picture(&parts, &HashSet::new(), x, y, Some(&Rect::new(4100, 60, 4100 + w, 60 + h))).map(|k| parts[k].rect);
         assert_eq!(of(250, 210, 180, 180), Some(Rect::new(200, 200, 380, 380)));
         assert_eq!(of(250, 210, 400, 400), Some(Rect::new(150, 150, 550, 550)));
         assert_eq!(of(750, 210, 181, 180), Some(Rect::new(700, 200, 880, 380)), "but for a rounding");
@@ -395,6 +446,23 @@ mod tests {
         assert_eq!((of(250, 710, 180, 180), of(250, 710, 190, 180)), (Some(Rect::new(200, 700, 380, 800)), None));
         // An icon the page doesn't tell of, over a picture or beside all of them; one drawn at another size.
         assert_eq!((of(250, 210, 24, 24), of(620, 210, 180, 180), of(750, 210, 90, 90)), (None, None, None));
+    }
+
+    #[test]
+    fn an_svg_picture_the_app_says_nothing_about_is_the_last_one_there_that_is_no_photo() {
+        let (first, over) = (Rect::new(200, 200, 380, 380), Rect::new(150, 150, 550, 550));
+        let els: Vec<El> = [("AXWebArea", WINDOW, None), ("AXImage", first, Some(0)), ("AXImage", over, Some(0)), ("AXImage", Rect::new(700, 200, 880, 380), Some(0))]
+            .into_iter()
+            .enumerate()
+            .map(|(k, (role, r, parent))| El { id: k as u64, ..el(role, r, parent) })
+            .collect();
+        let parts = super::super::controls::parts(&els, &WINDOW);
+        let at = |photos: &[u64], x: i32| svg(&parts, &photos.iter().copied().collect(), x, 210).part;
+        assert_eq!((at(&[], 250), at(&[], 750)), (2, 3));
+        // The cover is a photo, which says so itself: it isn't what is there.
+        assert_eq!(at(&[2], 250), 1);
+        // None the page tells of, or only a photo: something the page doesn't tell of lies there, over the photo.
+        assert_eq!((at(&[], 620), at(&[3], 750)), (0, 0));
     }
 
     #[test]
@@ -434,7 +502,7 @@ mod tests {
             els.extend((0..pictures).map(|k| el("AXImage", Rect::new(320, 110 + 30 * k, 1000, 130 + 30 * k), Some(0))));
             els.extend((0..buttons).map(|k| el("AXButton", Rect::new(300 + 60 * k, 760, 350 + 60 * k, 790), Some(0))));
             els.iter_mut().for_each(|e| e.element = Some(element.clone()));
-            to_watch(&els).iter().map(|w| w.at).collect::<Vec<_>>()
+            to_watch(&els, &[]).iter().map(|w| w.at).collect::<Vec<_>>()
         };
         let scrolls = |at: &Rect| at.left == 320;
         for (links, pictures, buttons) in [(40, 8, 0), (12, 20, 6), (0, 20, 0), (40, 3, 4), (2, 3, 12)] {
@@ -442,6 +510,30 @@ mod tests {
             assert!(at.len() == WATCHED && at.iter().any(scrolls), "{links} links, {pictures} pictures, {buttons} buttons: {at:?}");
         }
         assert_eq!((watched(1, 0, 0).len(), watched(0, 0, 0).len()), (1, 0));
+    }
+
+    #[test]
+    fn a_chat_with_a_picture_beside_every_few_lines_is_watched_by_its_lines_too() {
+        let mut els = vec![el("AXWebArea", WINDOW, None)];
+        for k in 0..WATCHED as i32 {
+            els.push(el("AXImage", Rect::new(110, 120 + 200 * k, 150, 160 + 200 * k), Some(0)));
+            els.extend((0..5).map(|n| el("AXStaticText", Rect::new(320, 110 + 200 * k + 30 * n, 1000, 130 + 200 * k + 30 * n), Some(0))));
+        }
+        els.iter_mut().for_each(|e| e.element = Some(ax::some_element(1)));
+        let pictures: Vec<_> = to_watch(&els, &[]).iter().map(|w| w.at.left == 110).collect();
+        assert_eq!(pictures, [true, false, false]);
+    }
+
+    #[test]
+    fn one_point_steps_on_a_cropped_photo_add_up_below_a_fixed_header() {
+        let photo = Rect::new(200, 300, 900, 1200);
+        let mut els = vec![el("AXWebArea", WINDOW, None), el("AXButton", Rect::new(200, 120, 500, 160), Some(0)), el("AXImage", photo, Some(0))];
+        for e in &mut els { e.element = Some(ax::some_element(1)); }
+        let mut watched = to_watch(&els, &[Rect::new(300, 250, 350, 300)]);
+        assert_eq!(watched.len(), 1);
+        let w = watched.iter_mut().find(|w| w.at == photo).unwrap();
+        assert_eq!(w.observe(Rect::new(200, 299, 900, 1199)), Glance::Still);
+        assert_eq!(w.observe(Rect::new(200, 298, 900, 1198)), Glance::Moved);
     }
 
     #[test]

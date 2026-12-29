@@ -6,13 +6,15 @@ import assert from 'node:assert/strict';
 import { madeId, moved } from '../../tools/lib/play-windows.mjs';
 import { quietly, refusal } from '../../tools/lib/skin-hosts.mjs';
 import { writeAnimation, writeSkin } from '../../engine/own-file.js';
+import { KINDS as TABLE } from '../../engine/made-file.js';
+import { wordsFor } from '../../ui/made-words.js';
 import { STRINGS, t } from '../../ui/strings.js';
-import { tracked, unnamed } from '../app/tracked.js';
+import { tracked } from '../app/tracked.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
-const [A, B, C] = [1, 2, 3].map(madeId), KINDS = { skins: 'companion-skin', animations: 'companion-animation' };
+const [A, B, C] = [1, 2, 3].map(madeId), KINDS = Object.fromEntries(['companion-skin', 'companion-animation'].map(kind => [TABLE[kind].list, { kind, list: TABLE[kind].list, unnamed: wordsFor(kind).unnamed }]));
 // What changes nothing somebody could lose, or says for itself what isn't kept (keep, flush), or can stay open for as long as somebody likes (saveFile).
-const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'list', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile'];
+const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'fullTrip', 'list', 'draftsOf', 'unreadable', 'byItself', 'still', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile', 'asItIs'];
 
 async function start(kind, files) {
   const world = skinWindows();
@@ -90,5 +92,5 @@ for (const kind of ['skins', 'animations']) test(`what isn't kept yet is named, 
 });
 
 test('one without a name is called by what it is', () => {
-  assert.deepEqual([undefined, 'companion', ...Object.values(KINDS)].map(kind => t(unnamed(kind))), ['My companion', 'My companion', 'My skin', 'My animation']);
+  assert.deepEqual([undefined, 'companion', ...Object.values(KINDS).map(({ kind }) => kind)].map(kind => t(wordsFor(kind).unnamed)), ['My companion', 'My companion', 'My skin', 'My animation']);
 });

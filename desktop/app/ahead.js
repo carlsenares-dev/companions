@@ -10,6 +10,9 @@
 // engine/companion.js). One that is suddenly somewhere else, or as large as the screen, isn't on its way anywhere: it is where it is told to be, and
 // has no `ahead`, and its next move counts from there.
 //
+// The window that a person drags has `look`, too (`look` in what the app tells says which one that is): where it really is, also beside the screen, and when the
+// app saw it there. From that the runtime knows how it goes (World provider in runtime/README.md), and not from where we put it.
+//
 // A window that stands still again isn't told about any more, so whoever calls this calls it once more after `again` ms (null: no need to), with
 // the same world: without a move for SETTLES it is taken to stand where it is, and after STOPS nothing has `ahead`.
 
@@ -61,8 +64,8 @@ export function createAhead(dpr = () => 1) {
     for (const [a, b] of [['l', 'r'], ['t', 'b']]) if (looks.every(q => Math.abs(q[b] - q[a] - (looks[0][b] - looks[0][a])) <= 1)) goes[b] = goes[a];
     return SIDES.some(side => goes[side]) ? goes : null;
   }
-  return function ahead(world, now) {
-    const next = new Map(), moves = new Map(), windows = world.occluders ?? [], surfaces = world.surfaces ?? [];
+  return function ahead(world, now, cast = []) {
+    const next = new Map(), moves = new Map(), windows = world.occluders ?? [], surfaces = world.surfaces ?? [], { look } = world;
     const bars = new Set(surfaces.filter(s => s.kind === 'bar').map(s => s.ownerId));      // (a Dock that slides in stops where it stops, and is told only now and then)
     const { width } = world.viewport, tops = new Map();                                    // window id -> its top edge, or the pieces of that
     for (const s of surfaces) if (s.kind === 'edge' && (s.edge ?? s.id) === `${s.ownerId}:top`) tops.set(s.ownerId, [...tops.get(s.ownerId) ?? [], s]);
@@ -72,6 +75,7 @@ export function createAhead(dpr = () => 1) {
     const occluders = windows.map(w => {
       const { l, t, r, b } = w, was = seen.get(w.id), before = was?.looks.at(-1);
       const here = { ...whole(w, tops.get(w.id), inset, width), at: now };
+      if (look?.id === w.id) w = { ...w, look };
       let is = was;
       if (!before) is = { looks: [here], goes: null };
       else if (SIDES.some(side => before[side] !== here[side])) {
@@ -80,8 +84,17 @@ export function createAhead(dpr = () => 1) {
         is = { looks, goes: jumps || bars.has(w.id) ? null : goesOn(looks) };
       }
       next.set(w.id, is);
-      const { goes } = is, rests = now - is.looks.at(-1).at;
+      let { goes } = is;
+      const rests = now - is.looks.at(-1).at;
       if (!goes || rests >= STOPS) return w;
+      // Never predict an occupied window's sides past the screen or shrink it
+      // under someone's feet. The next report can still take the support away.
+      const on = spot => (spot?.base || spot?.ledge?.base || spot?.ledge)?.ownerId === w.id;
+      if (cast.some(me => me.along?.ownerId === w.id || on(me.anchor) || on(me.dest))) {
+        const dx = l <= 0 || r >= width || l + goes.l < 0 || r + goes.l > width ? 0 : goes.l;
+        goes = { ...goes, l: dx, r: dx,
+          t: Math.min(goes.t, Math.max(0, world.viewport.height - b)) };
+      }
       again = Math.min(again ?? Infinity, (rests < SETTLES ? SETTLES : STOPS) - rests);
       const there = { l: Math.max(Math.min(l, 0), here.l + goes.l), t: t + goes.t, r: Math.min(Math.max(r, width), here.r + goes.r), b: b + goes.b };
       const all = { ...w, l: Math.min(l, there.l), t: Math.min(t, there.t), r: Math.max(r, there.r), b: Math.max(b, there.b) };
@@ -90,7 +103,7 @@ export function createAhead(dpr = () => 1) {
       return { ...w, ...there, ahead: all };
     });
     seen = next;
-    if (again === null) return { world, again };
+    if (again === null) return { world: look ? { ...world, occluders } : world, again };
     return { world: { ...world, occluders, surfaces: moves.size ? along(surfaces, moves, width) : surfaces }, again };
   };
 }

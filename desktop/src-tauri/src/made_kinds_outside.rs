@@ -19,7 +19,7 @@ use std::{
 };
 
 const FILE: usize = 256 * 1024;
-const COUNT: usize = 200;
+const COUNT: usize = 2000;
 const TOTAL: usize = 16 * 1024 * 1024;
 const DAY: Duration = Duration::from_secs(86_400);
 const COMPANION: &str = r#"{"format":"companion","version":1,"design":[]}"#;
@@ -653,10 +653,8 @@ impl Model {
             } else {
                 self.screen.remove(id)
             };
-            assert_eq!(
-                answer.companions.iter().cloned().collect::<BTreeSet<_>>(),
-                self.screen
-            );
+            assert!(answer.companions.is_empty(), "no overlay page is attached");
+            assert_eq!(parts.overlays.cast().into_iter().collect::<BTreeSet<_>>(), self.screen);
             assert_eq!(answer.rev, parts.made.whole().rev);
             assert!(answer.rev >= before);
             if changed {
@@ -795,7 +793,7 @@ fn sequence(seed: u64) {
                         .collect();
                     let restored = cast::restore(Some(&saved), |id| companions.has(&opened, id));
                     for id in restored.into_iter().filter(|id| id.starts_with("my-")) {
-                        overlays.set_on_screen(&id, true, |_| {});
+                        overlays.set_on_screen(&id, true, |_, _| {});
                     }
                     made = Some(opened);
                 }
@@ -1472,10 +1470,9 @@ fn an_undo_is_done_also_when_who_is_on_screen_cannot_be_saved() {
     let saved = made::save(&parts, &id, COMPANION, 0).unwrap();
     panel::switch(&parts, &id, true).unwrap();
     let gone = made::delete(&parts, &id, saved.rev).unwrap();
-    let blocked = folder.0.join("settings.json.tmp");
-    fs::create_dir(&blocked).unwrap();
+    crate::settings::block_writes(&folder.0, true);
     let error = no(made::restore(&parts, &id, gone.rev), "list-not-saved");
-    fs::remove_dir(blocked).unwrap();
+    crate::settings::block_writes(&folder.0, false);
     // The answer says what is there now: the file is back, and stays back.
     assert_eq!(
         error["now"],

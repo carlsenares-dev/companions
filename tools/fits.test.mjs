@@ -8,9 +8,13 @@ import { live, ids, designs, WINDOW } from './lib/live.mjs';
 import { eyeSquares } from './lib/eye-squares.mjs';
 import { SeenCanvas } from './lib/seen-canvas.mjs';
 import { buildCompanion, shapesOf } from '../engine/rig.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { OUTFITS, wardrobe } from '../engine/outfits.js';
+import { lookFor, skinsFor } from '../engine/skins.js';
+import { apart } from '../engine/color.js';
+import { colorOf } from '../engine/pixels.js';
 import { env } from '../engine/core.js';
-import { makeCompanion, drawCompanion, snapShape, hatAbove } from '../engine/companion.js';
+import { clockNow } from '../engine/clock.js';
+import { makeCompanion, drawCompanion, snapShape, hatAbove, highest } from '../engine/companion.js';
 import { discoverLedges } from '../engine/world.js';
 import { props } from '../engine/stage.js';
 import * as grins from '../engine/abilities/vanishing.js';
@@ -19,6 +23,9 @@ import { mad } from '../engine/abilities/allmad.js';
 import { company } from '../engine/abilities/company.js';
 import { filed } from '../engine/abilities/filefriend.js';
 import { ride, seat } from '../engine/abilities/hitchhike.js';
+import { trick } from '../engine/abilities/leaftrick.js';
+import { friendToDress, wearAWhile } from '../engine/abilities/wearawhile.js';
+import goodasnew, { remade } from '../engine/abilities/goodasnew.js';
 import { sleep } from '../engine/acts.js';
 import { travelTo } from '../engine/travel.js';
 
@@ -44,7 +51,7 @@ test('clothes stay below the eyes and the mouth, on everybody', () => {
     // (The middle of one can be between two squares.)
     const mouth = named.flatMap(([c, r]) => [Math.floor(r), Math.ceil(r)].flatMap(y => [Math.floor(c), Math.ceil(c)].map(x => [x, y]))).filter(([, r]) => rig.top + r < rig.bottom).map(([c, r]) => `${rig.L0 + c},${rig.top + r}`);
     const face = [...eyeSquares(design, { view }).keys(), ...mouth];
-    for (const body of Object.keys(OUTFITS.body)) if (covered(face, squares, dressed(design, view, { body }).squares).length) over.push(`${id} ${view} ${body}`);
+    for (const body of Object.keys(wardrobe(design, 'body'))) if (covered(face, squares, dressed(design, view, { body }).squares).length) over.push(`${id} ${view} ${body}`);
   }
   assert.deepEqual(over, []);
 });
@@ -55,9 +62,22 @@ test('whoever can be dressed keeps the eyes free in clothes, squashed and lying 
     // (The block's eyes are squares of their own kind, everybody else's have their own colors.)
     const drawn = (body, eyeColors) => new Map(buildCompanion(design, { ...REST, ...shapesOf(design)[shape], variant, view: 'front', face: 1, eyeColors, outfit: { head: 'none', body } }, 0).px.map(([c, r, tag]) => [`${c},${r}`, tag]));
     const eyes = [...drawn('none', { white: MARK, iris: MARK })].filter(([, tag]) => tag === MARK || tag === 'E').map(([square]) => square), bare = drawn('none');
-    for (const body of Object.keys(OUTFITS.body)) if (covered(eyes, bare, drawn(body)).length) over.push(`${design.id} ${shape}${variant ? ` ${variant}` : ''} ${body}`);
+    for (const body of Object.keys(wardrobe(design, 'body'))) if (covered(eyes, bare, drawn(body)).length) over.push(`${design.id} ${shape}${variant ? ` ${variant}` : ''} ${body}`);
   }
   assert.deepEqual(over, []);
+});
+
+test('wherever it looks, clothes stay off its eyes, in every shape and from the side as well', () => {
+  const MARK = '#010203', over = [];
+  let seen = 0;
+  for (const design of Object.values(designs).filter(d => d.outfits.includes('body'))) for (const [shape, size] of Object.entries(shapesOf(design))) for (const eyes of ['center', 'down', 'up', 'left', 'right', 'wide', 'closed', 'sleep']) {
+    const view = /^(side|lean)/.test(shape) ? 'side' : 'front';
+    const drawn = (body, eyeColors) => new Map(buildCompanion(design, { ...REST, ...size, eyes, view, face: 1, eyeColors, outfit: { head: 'none', body } }, 0).px.map(([c, r, tag]) => [`${c},${r}`, tag]));
+    const its = [...drawn('none', { white: MARK, iris: MARK })].filter(([, tag]) => tag === MARK || tag === 'E').map(([square]) => square), bare = drawn('none');
+    for (const body of Object.keys(wardrobe(design, 'body'))) { seen++; if (covered(its, bare, drawn(body)).length) over.push(`${design.id} ${shape} ${eyes} ${body}`); }
+  }
+  assert.deepEqual(over, []);
+  assert.ok(seen > 5000, `${seen} looked at`);
 });
 
 test('a suit is on the body only, not on the gills beside it', () => {
@@ -67,22 +87,233 @@ test('a suit is on the body only, not on the gills beside it', () => {
   assert.deepEqual(covered(gills, squares, worn), []);
 });
 
-test('no hat hides both eyes', () => {
-  const blind = [];
-  for (const id of ids) {
-    const design = designs[id], { squares } = dressed(design, 'front'), eyes = [...eyeSquares(design).keys()];
-    if (eyes.length) for (const head of Object.keys(OUTFITS.head)) if (covered(eyes, squares, dressed(design, 'front', { head }).squares).length > eyes.length / 2) blind.push(`${id} ${head}`);
+const HATS = Object.keys(OUTFITS.head).filter(head => head !== 'none');
+// How a hat sits on that drawing (`how`: a look, a view, the size it's drawn at): the rows between its lowest squares and what it is on, at the nearest and
+// under its middle, its squares, where the middle is (`at`, a column of the drawing), on how many columns it stands, and how much of the eyes it hides (0..1; `eyes`: their squares).
+function sits(design, how, head, eyes) {
+  const rig = on => buildCompanion(design, { ...REST, face: 1, ...how, outfit: { head: on, body: 'none' } }, 0), drawn = ({ px }) => new Map(px.map(([c, r, tag]) => [`${c},${r}`, tag]));
+  const own = rig('none'), bare = drawn(own), worn = drawn(rig(head)), hat = [...worn].filter(([square, tag]) => tag[0] === '#' && bare.get(square) !== tag).map(([square]) => square.split(',').map(Number));
+  const its = new Set(hat.map(String)), last = Math.max(...hat.map(([, r]) => r)), row = hat.filter(([, r]) => r === last).map(([c]) => c).sort((a, b) => a - b);
+  const under = c => { let n = 0; while (n < 99 && (!worn.has(`${c},${last + 1 + n}`) || its.has(`${c},${last + 1 + n}`))) n++; return n; };
+  const middle = row.slice(Math.floor(row.length / 2) - 1, Math.floor(row.length / 2) + 1);
+  return { hat, at: (row[0] + row.at(-1) + 1) / 2 - own.L0, near: Math.min(...row.map(under)), stands: row.filter(c => !under(c)).length, middle: Math.min(...middle.map(under)), hidden: eyes.length ? eyes.filter(square => its.has(square)).length / eyes.length : 0 };
+}
+const HATLESS = ['mantis-shrimp'];          // (its eyes are on stalks to both sides of where a hat would be: from the side every hat was before them)
+const EYELESS = ['duke', 'lucky-cat'];      // (Duke has none. The cat's are always shut, two arcs in its drawing: those are the squares its design names.)
+const hatted = ids.filter(id => designs[id].outfits.includes('head'));
+
+test('a hat sits on the head, from the front and from the side, and leaves an eye to see', () => {
+  const wrong = [], eyeless = new Set(), across = new Set(), points = new Set();
+  for (const id of hatted) for (const view of ['front', 'side']) {
+    const design = designs[id], how = { ...shapesOf(design)[VIEWS[view]], view }, eyes = [...eyeSquares(design, { view }).keys()];
+    if (!eyes.length) {
+      eyeless.add(id);
+      const { rig } = dressed(design, view), at = id === 'duke' ? [] : view === 'side' ? design.body.side.eyes : design.body.eyes.at;
+      eyes.push(...at.map(([c, r]) => `${rig.L0 + c},${rig.top + r}`));
+    }
+    for (const head of HATS) {
+      const { near, middle, stands, hidden } = sits(design, how, head, eyes);
+      if (near || middle > 1 || hidden > 0.5) wrong.push(`${id} ${view} ${head}: ${near} and ${middle} above it, ${hidden} of the eyes`);
+      if (middle) across.add(`${id} ${view}`);
+      if (stands < 2) points.add(`${id} ${view}`);
+    }
   }
-  assert.deepEqual(blind, []);
+  assert.deepEqual(wrong, []);
+  assert.deepEqual(ids.filter(id => !designs[id].outfits.includes('head')), HATLESS);
+  assert.deepEqual([...eyeless], EYELESS);
+  assert.deepEqual([...points], ['duke front', 'duke side']);     // (whose head comes to a point)
+  // Those it lies across, with a row of air under its middle: the folder's tab, the bells of the clock, and a corner.
+  assert.deepEqual([...across].sort(), ['clock front', 'clock side', 'explorer front', 'explorer side', 'vscode side']);
 });
 
-test('the room above the head is measured where the hat really sits', () => {
+// The looks in which a hat goes along with a head that is lower, higher or elsewhere than otherwise.
+const LOOKS = {
+  front: { 'hermit-crab': ['bare'], voxel: ['flat'], glyph: ['cross'], 'loose-shadow': ['flat'], jellyfish: ['out'], clippy: ['knot', 'heart'], 'easter-bunny': ['nap'], duck: ['nod'], sherlock: ['nap'], heinzel: ['capdown'],
+    phoenix: ['ashes', 'ashes2'], snail: ['shell', 'peek'], cursor: ['hand', 'point', 'grab', 'ibeam', 'resizeV', 'resizeH', 'hourglass1', 'hourglass2', 'hourglass3'] },
+  side: { 'hermit-crab': ['cup', 'dice', 'can', 'cottage', 'gold', 'bare'], 'loose-shadow': ['flat'], jellyfish: ['out'], heinzel: ['capdown'], panda: ['ball'], axolotl: ['curl'], anubis: ['shrine'], wolpertinger: ['curl'],
+    hedgehog: ['ball', 'peek'], cerberus: ['sit', 'curl'], snail: ['shell', 'peek'] },
+};
+test('in every skin with a drawing of its own, and in a look of its own, the hat goes where the head is', () => {
+  const wrong = [];
+  let seen = 0;
+  for (const view of ['front', 'side']) for (const id of hatted) for (const skin of ['original', ...Object.keys(designs[id].skins ?? {}).filter(key => designs[id].skins[key].body)]) for (const variant of [null, ...(LOOKS[view][id] ?? [])]) {
+    const design = lookFor(designs[id], skin).design || designs[id], { body } = design, drawing = view === 'side' && body.side?.art ? body.side : body, look = variant ? drawing.variants[variant] : drawing;
+    if (body.kind !== 'art') continue;
+    // (There is air inside a paper clip. Some are drawn larger or smaller than it is otherwise, and shown so.)
+    const [art, own] = [drawing.art, look.art ?? drawing.art], resized = own.length !== art.length || own[0].length !== art[0].length;
+    const how = { ...shapesOf(design)[VIEWS[view]], ...(resized && { bw: own[0].length, bh: own.length }), view, variant };
+    for (const head of HATS) {
+      const { near, middle } = sits(design, how, head, []);
+      seen++;
+      if (near || middle > (id === 'clippy' ? 2 : 1)) wrong.push(`${id} ${skin} ${variant ?? ''} ${view} ${head}: ${near} and ${middle} above it`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(seen > 900, `only ${seen} looked at`);
+});
+
+test('a hat is in the middle of who is rolled up in a ball, over the eyes of the sleeping Wolpertinger, and beside those of the snail', () => {
+  const off = [];
+  for (const [id, variant, over] of [['panda', 'ball'], ['hedgehog', 'ball'], ['hedgehog', 'peek'], ['wolpertinger', 'curl', 12]]) {
+    const design = designs[id], [[...row], ...rest] = design.body.side.variants[variant].art, how = { ...shapesOf(design).side, bw: row.length, bh: rest.length + 1, view: 'side', variant };
+    for (const head of HATS) {
+      const { at } = sits(design, how, head, []), wanted = over ?? row.length / 2;
+      if (Math.abs(at - wanted) > 2) off.push(`${id} ${variant} ${head}: ${at}, not ${wanted}`);
+    }
+  }
+  for (const skin of ['original', 'strawberry', 'cottage', 'golden']) for (const [view, variant] of [['front', null], ['side', null], ['side', 'glide1'], ['side', 'glide2'], ['side', 'glide3']]) {
+    const design = lookFor(designs.snail, skin).design || designs.snail, eyes = [...eyeSquares(design, { view }).keys()];
+    for (const head of HATS) {
+      const its = new Set(sits(design, { ...shapesOf(design)[VIEWS[view]], view, variant }, head, eyes).hat.map(String));
+      if (eyes.some(square => { const [c, r] = square.split(',').map(Number); return its.has(square) || its.has(`${c},${r - 1}`); })) off.push(`snail ${skin} ${view} ${variant ?? ''} ${head}`);
+    }
+  }
+  assert.deepEqual(off, []);
+});
+
+// What is drawn of its hat just now: squares in the hat's own colors, which its drawing has none of.
+const hatShows = (me, squares) => me.rig.px.some(([, , tag]) => squares.has(tag));
+const ofHat = (id, head) => { const bare = new Set(dressed(designs[id], 'front').rig.px.map(q => q[2])); return new Set(dressed(designs[id], 'front', { head }).rig.px.map(q => q[2]).filter(tag => tag[0] === '#' && !bare.has(tag))); };
+test('the Cheshire Cat\'s hat goes with its ears and comes back with them, and none hangs over the grin alone', async () => {
+  for (const cut of [false, true]) {
+    const world = await live(['cheshire-cat']);
+    try {
+      world.place('cheshire-cat', 'window', 800);
+      const me = world.me('cheshire-cat'), red = ofHat('cheshire-cat', 'tophat');
+      world.runtime.setCompanion('cheshire-cat', { outfit: { head: 'tophat' } });
+      await world.play(100);
+      assert.ok(red.size && hatShows(me, red), 'it has one on');
+      let over = false, grins = 0, hung = 0, awake = false, grin = false;
+      world.runtime.commands.run(me, async g => { try { await sleep(g, () => awake, { minMs: 3000 }); } finally { over = true; } });
+      await world.until(() => {
+        if (grin && hatShows(me, red)) hung++;       // (drawn since it is one)
+        grin = /^grin/.test(me.pose.variant);
+        if (grin && ++grins > 200) { awake = true; if (cut) world.runtime.commands.run(me, async () => {}); }
+        return over;
+      });
+      await world.play(100);
+      assert.ok(grins > 200, `only the grin for ${grins} frames`);
+      assert.equal(hung, 0, 'frames with a hat over it');
+      assert.ok(me.outfit.head === 'tophat' && me.wornForNow === null && hatShows(me, red), 'it has it on again');
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+test('while the Kitsune looks like a friend its own hat is gone, and then it is back', async () => {
+  for (const cut of [false, true]) {
+    const world = await live(['kitsune', 'clawd']);
+    try {
+      world.place('kitsune', 'window', 700);
+      world.place('clawd', 'window', 800);
+      const [me, F] = ['kitsune', 'clawd'].map(world.me), red = ofHat('kitsune', 'tophat');
+      world.runtime.setCompanion('kitsune', { outfit: { head: 'tophat' } });
+      await world.play(100);
+      let over = false, copied = 0, hung = 0;
+      world.runtime.commands.runPair(me, F, async (g, gF) => { try { await trick(g, gF); } finally { over = true; } });
+      await world.until(() => {
+        if ([...props].some(p => p.kind === 'leafCopy')) { copied++; if (hatShows(me, red)) hung++; if (cut && copied > 60) world.runtime.commands.run(me, async () => {}); }
+        return over;
+      });
+      await world.play(100);
+      assert.ok(copied > 60, `the friend's double for ${copied} frames`);
+      assert.equal(hung, 0, 'frames with two hats');
+      assert.ok(me.outfit.head === 'tophat' && me.wornForNow === null && hatShows(me, red), 'it has it on again');
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+// Whether a thing draws anything at all just now.
+function shows(thing) {
+  const { ctx } = env;
+  let count = 0;
+  env.ctx = new Proxy({}, { get: (_, key) => () => { if (/^(fill|draw)/.test(key)) count++; }, set: () => true });
+  try { thing.drawFront(clockNow()); } finally { env.ctx = ctx; }
+  return count > 0;
+}
+test('what it got from a friend to wear is gone, too, while the Kitsune looks like a friend', async () => {
+  for (const [from, give] of [['spider', async (world, me, giver) => wearAWhile(giver, me, [[0, 0, '#123456']], 60000)], ['recycle-bin', async (world, me, giver) => {
+    let over = false;
+    world.runtime.commands.runPair(giver, me, async (g, o) => { try { await remade([g, o]); } finally { over = true; } });
+    await world.until(() => over);
+  }]]) for (const chosen of ['none', 'tophat']) {
+    const world = await live(['kitsune', 'clawd', from]);
+    try {
+      world.place('clawd', 'window', 800);
+      world.place('kitsune', 'window', 700);
+      world.place(from, 'window', 640);
+      const [me, F, giver] = ['kitsune', 'clawd', from].map(world.me);
+      await world.play(100);
+      await give(world, me, giver);
+      world.runtime.setCompanion('kitsune', { outfit: { head: chosen } });
+      const gift = [...props].find(p => ['worn', 'papercrown'].includes(p.kind) && p.me === me);
+      assert.ok(gift, `${from}: it got something`);
+      if (chosen === 'none') assert.ok(shows(gift), `${from}: and wears it`);
+      let over = false, copied = 0, hung = 0;
+      world.runtime.commands.runPair(me, F, async (g, gF) => { try { await trick(g, gF); } finally { over = true; } });
+      await world.until(() => { if ([...props].some(p => p.kind === 'leafCopy')) { copied++; if (props.has(gift) && shows(gift)) hung++; } return over; });
+      assert.ok(copied > 60, `the friend's double for ${copied} frames`);
+      assert.equal(hung, 0, `${from}, ${chosen}: frames with it over the double`);
+      assert.deepEqual(world.errors, []);
+    } finally { await world.close(); }
+  }
+});
+
+test('nobody puts a hat on the mantis shrimp, on which it would lie over its eyes', async () => {
+  const world = await live(['mantis-shrimp', 'recycle-bin', 'clawd']);
+  try {
+    world.place('recycle-bin', 'window', 700);
+    world.place('mantis-shrimp', 'window', 740);
+    world.place('clawd', 'floor', 100);
+    const [shrimp, bin, clawd] = ['mantis-shrimp', 'recycle-bin', 'clawd'].map(world.me);
+    assert.equal(friendToDress(bin, 200), null);
+    let over = false;
+    world.runtime.commands.run(bin, async g => { try { await goodasnew.idle(g); } finally { over = true; } });
+    let crowned = false;
+    await world.until(() => { crowned ||= [...props].some(p => p.kind === 'papercrown'); return over; });
+    assert.equal(crowned, false);
+    world.place('clawd', 'window', 660);
+    assert.equal(friendToDress(bin, 200), clawd, 'the other one is asked, though it stands no nearer');
+  } finally { await world.close(); }
+});
+
+test('the Phoenix\'s eyes show on its head in every skin', () => {
+  const near = {};
+  for (const skin of ['original', ...skinsFor(designs.phoenix)]) for (const view of ['front', 'side']) {
+    const look = lookFor(designs.phoenix, skin), design = look.design || designs.phoenix, eyes = eyeSquares(design, { view, eyeColors: look.eyes }), { squares } = dressed(design, view), its = (tag, c, r) => colorOf(tag, c, r, 0, look);
+    for (const [square, tag] of eyes) {
+      const [c, r] = square.split(',').map(Number), around = [[c - 1, r], [c + 1, r], [c, r - 1], [c, r + 1]].filter(at => squares.has(String(at)) && !eyes.has(String(at)));
+      for (const at of around) near[skin] = Math.min(near[skin] ?? 1, apart(its(tag, c, r), its(squares.get(String(at)), ...at)));
+    }
+  }
+  assert.deepEqual(Object.entries(near).filter(([, far]) => far < 0.15), []);
+  assert.ok(Object.keys(near).length > 10);
+});
+
+test('there is room for the whole hat below the top of the screen, in every skin and from the side as well', () => {
   Object.assign(env, { S: 4, ctx: document.createElement('canvas').getContext() });
-  for (const id of ['snail', 'clawd', 'capybara']) for (const head of ['tophat', 'party']) {
-    const me = makeCompanion(designs[id], 4);
+  const highestRow = (...on) => -Math.min(...dressed(...on).rig.px.map(q => q[1])), wrong = [];
+  let seen = 0;
+  for (const id of ids) if (designs[id].outfits?.includes('head')) for (const skin of new Set(['original', ...skinsFor(designs[id])])) {
+    const look = lookFor(designs[id], skin), design = look.design || designs[id];
+    if (skin !== 'original' && !look.design) continue;                     // (only other colors)
+    for (const head of ['tophat', 'party', 'nightcap']) {
+      const me = Object.assign(makeCompanion(designs[id], 4), { look, outfit: { body: 'none', head } });
+      for (const view of Object.keys(VIEWS)) {
+        const high = highestRow(design, view, { head }), room = highest(me, 1);
+        seen++;
+        if (high > highestRow(design, view) && high > room) wrong.push(`${id} ${skin} ${head} ${view}: ${high} rows, room for ${room}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(seen > 700, `${seen} looked at`);
+  // And no more than it takes.
+  for (const id of ['snail', 'clawd', 'capybara', 'duo']) for (const head of ['tophat', 'party']) {
+    const me = makeCompanion(designs[id], 4), { bh, leg } = me.shapes.normal;
     me.outfit.head = head;
-    const { rig } = dressed(designs[id], 'front', { head });
-    assert.equal(hatAbove(me), Math.max(0, rig.top - Math.min(...rig.px.map(q => q[1]))), `${id} ${head}`);
+    assert.equal(hatAbove(me), Math.max(0, ...Object.keys(VIEWS).map(view => highestRow(designs[id], view, { head }) - bh - leg)), `${id} ${head}`);
   }
 });
 
@@ -91,7 +322,7 @@ test('the Cheshire Cat\'s grin leaves everybody their eyes, and is still as wide
   const hidden = [];
   for (const id of ids.filter(one => one !== 'cheshire-cat')) {
     const F = makeCompanion(designs[id], 4);
-    Object.assign(F, { x: 400, y: 400 });
+    Object.assign(F, { x: 400, y: 400, steady: true });      // (nobody hovers up and down meanwhile)
     drawCompanion(F, 1000);
     // (One that hovers goes up and down by the clock, and the grin with it.)
     const q = grins.grinIn(F), px = grins.grinPx(0, q.flat), left = Math.round((q.x - F.x) / q.s - 0.5), top = Math.round((q.y - F.y - anybody.liftOf(F)) / q.s), eyes = eyeSquares(designs[id]);

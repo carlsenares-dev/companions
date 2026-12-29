@@ -3,47 +3,52 @@
 // on the right the drawing that comes of it, as it changes. The picture is opened by ../picture-file.js, and worked out by
 // ../picture-reader.js beside the page. It never leaves the computer.
 import { labeledSwitch } from '../../ui/dom.js';
-import { takeDrops } from '../../ui/files.js';
+import { bytesOf, takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
 import { nameFromFile } from '../companions.js';
-import { checkPicture, openPicture } from '../picture-file.js';
+import { openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
 import { COLORS, SIZES } from '../picture.js';
-import { isSkinSize } from '../skin/file.js';
-import { looksLikeSkin, normalize } from '../skin/read.js';
+import { MAX_BYTES } from '../skin/file.js';
+import { openSkin } from '../skin/index.js';
 import { foundAgain } from '../guess.js';
 import { cleanSource, emptySource } from '../source.js';
 import { createCrop } from './crop.js';
 import { h, icon } from './kit.js';
 
-const TYPES = 'image/png,image/jpeg,image/webp,image/gif', FOR_SIZE = 1024 * 1024;   // (its size is among its first bytes)
+const NAMED = 5;                                               // files that aren't used: so many are named, for more there are dots
+const TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 const PASTE = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '') ? '⌘V' : 'Ctrl+V';
 const isField = node => !!node?.closest?.('input:not([type="range"]):not([type="file"]), textarea, [contenteditable]');
 
-// Whether a file is a player skin: by its size, and by where something is painted in it (many icons have the size of one, too).
-// picture: what is in it, when that is known. Else it's opened to see, but only one with the size of a skin.
-export async function isSkin(file, picture = null) {
+// Ask the same reader that will take it. The browser may have read a different picture.
+export async function isSkin(file) {
+  if (file.size > MAX_BYTES) return false;
   try {
-    const { kind, width, height } = checkPicture(new Uint8Array(await file.slice(0, FOR_SIZE).arrayBuffer()), file.size);
-    if (kind !== 'png' || !isSkinSize(width, height)) return false;
-    const its = picture ?? (await openPicture(file)).picture;
-    return !!its && looksLikeSkin(normalize(its)) !== 'no';
+    const bytes = await bytesOf(file, MAX_BYTES), opened = bytes && await openSkin(bytes);
+    return !!(opened?.design || opened?.unsure);
   } catch { return false; }
 }
 
+// Of files that were dropped at once: [the one that is used here, the others]. It's the first picture, or without any the first file.
+export function oneOf(files) {
+  const file = files.find(one => one.type.startsWith('image/')) ?? files[0];
+  return [file, files.filter(one => one !== file)];
+}
+
 // The drawing as a source, with its eyes, legs and arms found as in any drawing that is colored (../guess.js).
-export function sourceOf({ art, colors }, kind) {
-  const empty = emptySource(kind, art[0].length, art.length);
+export function sourceOf({ art, colors }) {
+  const empty = emptySource('legs', art[0].length, art.length);
   return cleanSource(foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 'front', empty));
 }
 
-// t: the editor's texts; kind(): the kind of body that was chosen; onStart(source, { name }); onSkin(file) or null. state:
-// what state() gave when it was left before; file: a picture that is there already.
+// t: the editor's texts; onStart(source, { name }); onSkin(file) or null. state:
+// what state() gave when it was left before; file: a picture that is there already, others: the files that came with it.
 // title(text): what the page asks or shows by now. reader: how drawings are worked out (tests give their own).
-export function createFromPicture({ t, kind, onStart, onSkin = null, title = () => {}, state = null, file: given = null, open = openPicture, reader: readerFor = createReader }) {
+export function createFromPicture({ t, onStart, onSkin = null, title = () => {}, state = null, file: given = null, others = [], open = openPicture, reader: readerFor = createReader }) {
   let its = state?.its ?? null;                                // { picture, name, part, size, colors, background, drawing, problem }: the picture that is worked on
   let asks = state?.asks ?? null, opening = 0, opens = null, why = null, reader = null, working = false, goes = false, gone = false;   // asks: { file, picture }: is it a skin? opens: the file that is being opened
-  let parts = null, slow = 0, later = 0;
+  let parts = null, slow = 0, later = 0, unused = [];          // unused: the names of the files that came with the last one, which aren't used
 
   const chooser = h('input', { type: 'file', accept: TYPES, class: 'ed-file', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { const [file] = chooser.files; chooser.value = ''; if (file) take(file); } });
   const place = h('div', { class: 'ed-picture-in' }), said = h('div', { class: 'said', role: 'status' }), dropHere = h('div', { class: 'drop-here', hidden: true }, h('div', {}, icon('picture'), h('b', {}, t('picture.dropNow'))));
@@ -53,24 +58,27 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
 
   // ---------- opening one ----------
   // The one that is there stays until there is another. (But a "Go on" that still waits was about the one that is there.)
-  async function take(file) {
+  // others: what came with it. Only one is used here, so they are named.
+  async function take(file, others = []) {
     const mine = ++opening;
     opens = file; why = null; goes = false;
+    unused = others.map(({ name }) => name);
     parts?.waits(false);
-    show(); say(t('picture.opening'));
+    show(); say([t('picture.opening'), ...unusedWords()].join(' '));
     const { picture, refused } = await open(file);
-    const skin = picture && await isSkin(file, picture);
+    const skin = picture && await isSkin(file);
     if (gone || mine !== opening) return;
     opens = null;
     if (refused) { fail(refused.code); return; }
-    if (skin) { asks = { file, picture }; show(); say(t('picture.skin')); focusOn('picture:asPicture'); return; }
+    if (skin) { asks = { file, picture }; show('picture:asPicture'); say(t('picture.skin')); return; }
     begin(file, picture);
   }
-  function fail(code) { opens = null; why = code; show(); say(t(`picture.no.${code}`)); }
+  function fail(code) { opens = null; why = code; show(); say(whyWords()); }
   function begin(file, picture) {
     asks = null; why = null; parts = null;
+    clearTimeout(later);                                       // (that was about the one before)
     its = { picture, name: nameFromFile(file.name), part: null, size: SIZES.usual, colors: COLORS.usual, background: undefined, drawing: null, problem: null };
-    listen(); show(); ask(); focusOn('picture:go');
+    listen(); show('picture:go'); ask();
   }
   function listen() {
     reader?.close();
@@ -106,22 +114,24 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
     if (opens) return;                                        // (they wanted another one, and that is seen first)
     if (working) { goes = true; parts.waits(true); return; }                      // (what was asked for last is what they want)
     if (its.problem || !its.drawing) return;
-    onStart(sourceOf(its.drawing, kind()), { name: its.name });
+    onStart(sourceOf(its.drawing), { name: its.name });
   }
 
   // ---------- what is on the page ----------
-  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus({ preventScroll: true }); return; } } }
+  function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus(); return; } } }
   const button = (key, text, press, cls = 'btn') => h('button', { type: 'button', class: cls, 'data-focus': key, onclick: press }, text);
-  const whyNot = () => (why ? h('p', { class: 'ed-why' }, t(`picture.no.${why}`)) : null);
+  const unusedWords = () => (unused.length ? [t('picture.onlyOne', { names: [...unused.slice(0, NAMED), ...unused.length > NAMED ? ['…'] : []].join(', ') })] : []);
+  const whyWords = () => [...why ? [t(`picture.no.${why}`)] : [], ...unusedWords()].join(' ');
+  const whyNot = () => { const words = whyWords(); return words ? h('p', { class: 'ed-why' }, words) : null; };
   // One of three: the place for a picture, the question whether it's a skin, the picture with its drawing.
-  function show() {
+  function show(next) {
     const on = place.getRootNode().activeElement, key = place.contains(on) ? on.dataset.focus : null;
     if (asks) { parts = null; place.replaceChildren(skin()); } else if (its) { if (!parts) { parts = work(); place.replaceChildren(parts.element); } parts.note(); parts.update(); } else { parts = null; place.replaceChildren(empty()); }
     title(t(asks || !its ? 'picture.which' : 'picture.becomes'));
-    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(key, 'picture:choose', 'picture:go');
+    if (key && !place.contains(place.getRootNode().activeElement)) focusOn(next ?? key, 'picture:choose', 'picture:go');
   }
   const empty = () => h('div', { class: 'drop' }, icon('picture', 'drop-ic'), whyNot(),
-    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose, 'btn primary'),
+    button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose),
     h('p', {}, t('picture.orDrop', { keys: PASTE })), h('p', { class: 'hint' }, t('picture.kinds'), ' ', t('picture.stays')));
   function skin() {
     const { file, picture } = asks;
@@ -130,7 +140,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   }
   function work() {
     const mine = its, whole = button('picture:whole', t('picture.whole'), () => { its.part = null; crop.show(null); change(); parts.update(); crop.focus(); });
-    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, label: t('picture.part'), onChange(part) { its.part = part; change(); } });
+    const crop = createCrop({ width: mine.picture.width, height: mine.picture.height, t, onChange(part) { its.part = part; change(); } });
     crop.element.prepend(canvasOf(mine.picture));
     crop.show(mine.part);
     const drawn = h('canvas', { class: 'spr' }), no = h('p', { class: 'ed-says' }), busy = h('span', { class: 'ed-busy', hidden: true }, t('picture.working')), note = h('p', { class: 'ed-why', hidden: true });
@@ -141,7 +151,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
       return { mark, element: h('label', { class: 'ed-slide' }, h('span', {}, text), input, number) };
     };
     const size = slider('size', SIZES, t('picture.size'), n => t('picture.squares', { n })), colors = slider('colors', COLORS, t('picture.colors'), n => String(n)), sliders = h('div', { class: 'ed-slides' }, size.element, colors.element), ground = h('div', { class: 'ed-behind' });
-    const next = button('picture:go', t('picture.goOn'), go, 'btn primary');
+    const next = button('picture:go', t('picture.goOn'), go);
     const element = h('div', { class: 'ed-picture-work' },
       h('h2', {}, t('picture.its')), h('div', { class: 'ed-view' }, crop.element), h('div', { class: 'ed-beneath' }, how, whole),
       h('h2', {}, t('picture.drawn'), busy), h('div', { class: 'ed-view' }, drawn, no), h('div', { class: 'ed-beneath' }, about, sliders, ground),
@@ -152,7 +162,7 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
       drawAgain() { if (shown) paint(drawn, shown); },
       waits(on) { if (on) next.setAttribute('aria-busy', 'true'); else next.removeAttribute('aria-busy'); },
       busy(on) { busy.hidden = !on; drawn.classList.toggle('ed-old', on); },
-      note() { note.hidden = !why && !opens; note.textContent = why ? t(`picture.no.${why}`) : opens ? t('picture.opening') : ''; },
+      note() { note.textContent = [opens ? t('picture.opening') : '', whyWords()].filter(Boolean).join(' '); note.hidden = !note.textContent; },
       update() {
         const { drawing, problem, part } = its, kept = drawing?.kept, small = kept?.as === 'small';
         how.hidden = !!part; how.textContent = t(small && kept.background === 'mixed' ? 'picture.partClose' : 'picture.partHow'); whole.hidden = !part;
@@ -179,9 +189,9 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   // ---------- dropped and pasted ----------
   const pasted = e => {
     if (e.defaultPrevented || isField(e.composedPath?.()[0] ?? e.target)) return;
-    const [file] = e.clipboardData?.files ?? [];
+    const [file] = e.clipboardData?.files ?? [];               // (one picture can come as several files, one for each kind it was copied as: nothing to say about those)
     e.preventDefault();
-    if (file) take(file); else fail('nothing-pasted');
+    if (file) take(file); else { unused = []; fail('nothing-pasted'); }
   };
   // (Safari pastes where nothing can be typed only when it's told so before.)
   const mayPaste = e => { if (!isField(e.composedPath?.()[0] ?? e.target)) e.preventDefault(); };
@@ -190,13 +200,12 @@ export function createFromPicture({ t, kind, onStart, onSkin = null, title = () 
   // file that is dropped on it for a skin.
   function shown() {
     const all = element.closest('.companion-editor') ?? element, page = element.ownerDocument ?? document, mine = new AbortController(), { signal } = mine;
-    ends = [takeDrops(all, { over(on) { dropHere.hidden = !on; }, take: files => take(files.find(one => one.type.startsWith('image/')) ?? files[0]) }), () => mine.abort()];
+    ends = [takeDrops(all, { over(on) { dropHere.hidden = !on; }, take: files => take(...oneOf(files)) }), () => mine.abort()];
     for (const type of ['dragenter', 'dragover', 'dragleave', 'drop']) all.addEventListener(type, e => e.stopPropagation(), { signal });
     page.addEventListener('paste', pasted, { signal });
     page.addEventListener('beforepaste', mayPaste, { signal });
     if (its && !asks) { listen(); ask(); }
-    const file = given ?? state?.opens;
-    if (file) take(file);
+    if (given) take(given, others); else if (state?.opens) take(state.opens);
   }
   show();
   const unheard = whenLost(() => {                             // (the browser lost what is on them)

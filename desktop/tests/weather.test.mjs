@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { servePages, startApp } from './fake-app.mjs';
+import { nextSnow } from '../../engine/weather/showers.js';
+import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 
 const MODULE = 'engine/weather/index.js';
 const browser = await launchBrowser();
@@ -14,7 +16,7 @@ test.after(() => browser.close());
 // The app with Bit on one monitor and Clippy on the other, both resting.
 async function start(t, text, store = {}, more = {}) {
   const server = await servePages({ instead: { [MODULE]: text } });
-  const app = await startApp({ browser, server, kept: { files: new Map(), store: { 'desktop.alive': 'false', ...store }, cast: ['bit', 'clippy'] }, ...more });
+  const app = await startApp({ browser, server, frozen: true, kept: { files: new Map(), store: { ...store }, cast: ['bit', 'clippy'] }, ...more });
   t.after(async () => { await app.close(); server.close(); });
   app.cast.find(m => m.id === 'clippy').monitor = 1;
   const overlays = [await app.openOverlay(0), await app.openOverlay(1)];
@@ -58,7 +60,7 @@ test('a choice in the settings window reaches every monitor, with the one time i
   await choose({ often: 'often' });
   await everywhere({ ...second, more: 2, often: 'often' });
   assert.deepEqual(sent(), [['settings', 'weather.started'], ['settings', 'weather'], ['settings', 'weather.started'], ['settings', 'weather.more'], ['settings', 'weather.more'], ['settings', 'weather.often']], 'no overlay saves anything');
-  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), more: 0, piles: 'slowly', balls: true, bottom: false }, { ...second, often: 'often' });
+  assert.deepEqual({ kind: app.kept.store.weather, often: app.kept.store['weather.often'], started: Number(app.kept.store['weather.started']), ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false }, { ...second, often: 'often' });
 
   // The frames follow it, and it can ask whether the computer saves power.
   await plan(overlays[0], `plan.level = () => 'fast';`);
@@ -92,9 +94,33 @@ test('weather saved from the last time begins by itself, on a page with somebody
   const { app, overlays } = await start(t, standIn, { weather: 'snow', 'weather.often': 'rarely', 'weather.started': '1234' });
   for (const win of overlays) {
     await level(win, 'active');
-    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false }]]);
+    assert.deepEqual(await told(win), [['createWeather', null], ['set', { kind: 'snow', often: 'rarely', started: 1234, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false }]]);
   }
-  assert.deepEqual(app.asked.filter(a => a.command === 'store_set'), [], 'nothing is saved again');
+  // (But for whom somebody has seen and used by now, which the menu keeps for itself: ui/menu/known.js.)
+  assert.deepEqual(app.asked.filter(a => a.command === 'store_set' && !['panel.known', 'panel.used'].includes(a.args.key)), [], 'nothing is saved again');
+});
+
+for (const natural of [false, true]) test(`Stop snow in the menu reaches both overlays for a shower that ${natural ? 'came by itself' : 'was asked for'}`, { timeout: 120000 }, async t => {
+  const { app, overlays, settings } = await start(t, standIn, { 'desktop.alive': 'true' });      // (with nobody about there would be nothing to press)
+  const now = Date.now(), to = now + 200 * SNOW_WEATHER.showers.slot, wall = natural ? nextSnow(now, to, 'often', 0) + 1000 : now;
+  assert.ok(wall < to);
+  for (const win of [settings, ...overlays]) await win.evaluate(`Date.now = () => ${wall}`);
+  const started = natural ? 0 : wall - 1000;
+  await settings.evaluate(`__companions.runtime.setOptions({ weather: { kind: 'snow', often: 'often', started: ${started} } })`);
+  await settings.evaluate(`document.querySelector('[data-focus="everyone"]').click()`);
+  const button = `document.querySelector('[data-focus="weather.stop"]')`;
+  await settings.until(`!!${button}`, 'Stop snow is on the page');
+  // Each has begun with this snowfall. (The active level alone can be a companion's, and a page that hears of the stop first has nothing to clear.)
+  for (const win of overlays) await win.until(`import('/${MODULE}').then(({ calls }) => calls.some(([name, choice]) => name === 'set' && choice.kind === 'snow'))`, 'it snows there');
+  for (const win of overlays) await plan(win, 'plan.over = () => false;');
+  await settings.evaluate(`${button}.focus(); ${button}.click()`);
+  for (const win of overlays) {
+    await win.until(`import('/${MODULE}').then(({ calls }) => calls.some(([name, choice]) => name === 'set' && choice.kind === 'off' && choice.ended === ${wall}))`, 'the old snowfall clears');
+    assert.deepEqual(await weatherOf(win), { ...await weatherOf(settings), started, ended: wall, kind: 'snow', often: 'often' });
+  }
+  assert.equal(app.kept.store['weather.started'], `${started}:${wall}`);
+  assert.equal(await loaded(settings), 0);
+  assert.deepEqual(app.errors, []);
 });
 
 // Snow lies on one window and behind another. A frame that comes late, at the pace of a page where all rest, shows it in front of that one.
@@ -136,8 +162,8 @@ test('while windows move, the frames come at the fast rate if snow can be seen, 
 const ask = (win, what) => plan(win, `return calls.find(([name]) => name === 'createWeather')[1].${what}();`);
 const saves = (app, key) => app.asked.filter(a => a.command === 'store_set' && a.args.key === key).map(({ from, args }) => [from, args.value]);
 
-// The two switches that are on or off: whether there are snowballs (until it's switched off), and whether snow lies at the bottom of the screen (once it's switched on).
-for (const [name, what, first] of [['balls', 'the snowballs', true], ['bottom', 'snow at the bottom of the screen', false]]) {
+// The switches that are on or off: whether there are snowballs (until it's switched off), whether snow lies at the bottom of the screen, and whether it falls in front of full-screen windows (each once it's switched on).
+for (const [name, what, first] of [['balls', 'the snowballs', true], ['bottom', 'snow at the bottom of the screen', false], ['overFull', 'snow over full-screen windows', false]]) {
   test(`${what}, switched in the settings window, is so on every monitor, and what it knows of it stays`, { timeout: 120000 }, async t => {
     const key = `weather.${name}`, { app, overlays, settings } = await start(t, standIn, { weather: 'snow', [key]: 'few', 'weather.started': '1234' });
     const choose = on => settings.evaluate(`__companions.runtime.setOptions({ weather: { ${name}: ${on} } })`);
@@ -147,7 +173,7 @@ for (const [name, what, first] of [['balls', 'the snowballs', true], ['bottom', 
       await choose(on);
       for (const win of overlays) {
         await win.until(`import('/${MODULE}').then(({ calls }) => calls.filter(([name]) => name === 'set').at(-1)[1].${name} === ${on})`, `${win.label}: ${name} ${on}`);
-        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, more: 0, piles: 'slowly', balls: true, bottom: false, [name]: on });
+        assert.deepEqual(await weatherOf(win), { kind: 'snow', often: 'sometimes', started: 1234, ended: 0, more: 0, piles: 'slowly', balls: true, bottom: false, overFull: false, [name]: on });
       }
     }
     assert.deepEqual(saves(app, key), [['settings', String(!first)], ['settings', String(first)]]);
@@ -197,7 +223,7 @@ test('a weather that can not be loaded costs nobody anything', { timeout: 120000
     for (const end = Date.now() + 5000; Date.now() < end && !about(); await sleep(20)) { /* it's on its way */ }
     await win.evaluate(`new Promise(done => { let frames = 0; const off = __companions.runtime.on('frame', () => { if (++frames === 5) { off(); done(); } }); __companions.pacer.boost(500); })`);
     assert.equal(about(), 1, `${win.label}: reported once`);
-    assert.equal(app.logged.filter(e => e.overlay === win.label && e.kind === 'error' && e.message.startsWith('The weather ended: ')).length, 1, 'the log says it');
+    assert.equal(app.logged.filter(e => e.overlay === win.label && e.kind === 'error' && e.source === 'weather').length, 1, 'the log says it');
     assert.ok(await win.evaluate('__companions.runtime.inspect.cast.length === 1 && __companions.runtime.inspect.cast.every(c => c.bbox)'));
     await level(win, 'still');
   }

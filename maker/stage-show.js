@@ -18,11 +18,13 @@ import { STILL } from '../engine/activity.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
 import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { placeOf } from '../engine/hat-place.js';
+import { EVERYONE } from '../engine/made-name.js';
+import { OUTFITS, outfitHere } from '../engine/outfits.js';
+import { hatOf } from '../engine/own-file.js';
 import { plays } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
 import { clearOf } from '../engine/pointer.js';
-import { settingsOf } from '../engine/settings.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
@@ -51,7 +53,7 @@ const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch':
 // editor; check(design): { design, notes } or an error with a `code`. bring(ids): our own companions' designs; clock: the
 // runtime's (tests).
 export function createShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
-  const world = createStageWorld(), worn = { skin: 'original', head: 'none' };
+  const world = createStageWorld(), worn = { skin: 'original', head: 'none', made: null };       // made: the hat that somebody makes, when it has that on
   let runtime = null, sizes = null, fit = null;
   let current = null, good = null;                             // { n, design, notes, begins, shown, off, broken }: on the stage, and the last good one
   let next = null, back = null, working = null;                // a design that came, one to bring back, and the work on them
@@ -124,6 +126,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     runtime = await createRuntime({ canvas, world, input, clock, designs: { [ID]: running(entry.design) },
       options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
+    if (worn.made) bringIn();
     current = entry;
     runtime.on('change', change => {
       if (change.type === 'designs' && change.id === ID) { current = arriving; playing = null; carryOn(); }
@@ -178,7 +181,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     }
     fit = fitStage(space, body, sizes);
     world.set(space, fit);
-    if (loop) world.offer([]);
+    if (loop && playOf(me(), loop.id)?.as !== 'travel') world.offer([]);
     draw();
     runtime.setOptions({ size: sizes.option(fit.size) });
     run();
@@ -200,7 +203,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
     pen.setTransform(dpr, 0, 0, dpr, 0, 0);
-    Object.assign(still, { look: me().look, outfit: settingsOf(me()).outfit, x: Math.round(width / 2), y: fit.floor.y });
+    Object.assign(still, { look: me().look, outfit: outfitHere(me()), x: Math.round(width / 2), y: fit.floor.y });
     try { drawCompanion(still, 0); } catch (e) { failed(String(e?.message ?? e)); return; }
     drawn();
   }
@@ -295,9 +298,11 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       letGo(); hold(); shelves(false);
     } else {
       tellCaller('replaced');
-      if (isNew) { loop.picture = picture; if (loop.c) goOn(); }
+      // Restart after drawing the current frame. Cancelling between frames can take
+      // off the old picture before the new run has put its first one on.
+      if (isNew) { loop.picture = picture; loop.seen = false; }
     }
-    if (loop.told) answer(); else loop.call = call;            // (it goes on)
+    if (loop.told && loop.seen) answer(); else loop.call = call;
   }
   const playOf = ({ design }, id) => design.plays?.find(play => play.id === id);
   // That picture, if the animation has one with that number.
@@ -313,7 +318,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   function look() {
     const c = me();
     if (!c) return;
-    if (loop.c !== c || !loop.run) { goOn(); return; }
+    if (loop.c !== c || !loop.run || loop.picture !== undefined) { goOn(); return; }
     const on = lookOn(c, loop);
     if (on && !loop.seen) {
       loop.seen = true;
@@ -323,7 +328,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     }
     mark(on);
   }
-  // The editor marks the picture that is on.
+  // Which picture is on, for whoever wants to know.
   function mark(on) { if (on !== loop.on) tell('picture', { look: loop.on = on }); }
   // A new design has the stage: one with the same animation goes on with it, before anything else of it is seen.
   function carryOn() {
@@ -342,9 +347,19 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       await ready;
       still(g);
       mine.over = fit.over;
-      world.offer([]);                                         // (the floor is all there is then)
-      const why = await goRound(g, play, mine);
-      if (loop === mine) end(why);
+      shelves(play.as === 'travel');
+      world.offer(play.as === 'travel' ? null : []);
+      if (play.as === POINTER) {
+        const at = besideIt();
+        hear?.({ type: 'move', pointerType: 'mouse', ...at });
+        pretend(at);
+      }
+      try {
+        const why = await goRound(g, play, mine);
+        if (loop === mine) end(why);
+      } finally {
+        if (play.as === POINTER) { hear?.({ type: 'out' }); pretend(null); }
+      }
     }, { snap: false });
     const run = mine.run = c.running;
     run.then(() => { if (mine.run === run) mine.run = null; });
@@ -395,7 +410,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     const spot = c.anchor;
     if (c.pose.sit) { applyRest(c, { ...spot, rest: 'stand' }); await wait(RISES, g); }
     const to = ACROSS.has(c.design.moves?.hop) ? aside(c, spot) : spot;
-    await hopTo(() => spotPoint(c, to), g, spotScale(c, to));
+    await hopTo(() => spotPoint(c, to), g, spotScale(c, to), true);
     arrive(c, to);
   }
   // Along the floor, to the end that is farther away.
@@ -424,6 +439,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       c.running.then(() => answer({ played: false, reason: 'replaced' }));   // (something else began before it did)
     });
   }
+  const bringIn = () => runtime.setHats(worn.made ? [{ ...worn.made, for: EVERYONE }] : [], placeOf);
   async function invite(id) {
     if (!runtime.getCompanions().includes(id)) await runtime.addDesign((await bring([id]))[id]);
   }
@@ -439,8 +455,11 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     loop: repeat,
     refit() { if (onStage()) refit(); },                       // (else the next design is measured as it comes)
     wear({ hat = 'none', skin = 'original' } = {}) {
-      worn.head = Object.hasOwn(OUTFITS.head, hat) ? hat : 'none';
+      const had = worn.made;
+      worn.made = typeof hat === 'object' ? hatOf(hat) : null;
+      worn.head = worn.made?.id ?? (Object.hasOwn(OUTFITS.head, hat) ? hat : 'none');
       worn.skin = String(skin);
+      if (runtime && (had || worn.made)) bringIn();
       if (!onStage()) return;
       runtime.setCompanion(ID, { skin: worn.skin, outfit: { head: worn.head } });
       refit();
