@@ -1,13 +1,11 @@
 // A run can live through many actions. Derived tokens use the same companion and generation.
 import { clockNow } from './clock.js';
-import { louder, screenMode, unpaced } from './modes.js';
-import { modeRefusal, sizeWith, takesTurn } from './mode-rules.js';
+import { screenMode } from './modes.js';
+import { louder, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
+import { number } from './record-settling.js';
+export { cleans, settling } from './record-settling.js';
 
-// Cleanup is safe until the replacement has actually begun settling.
-const settled = new WeakMap();
-export function settling(g) { settled.set(g.me, g.n); }
-const number = g => g.began ?? g.n;
-export const cleans = g => !(settled.get(g.me) > number(g));
+const unpaced = new Set(['nap', 'bed', 'down', 'shuffle', 'near', 'far', 'travel', 'leave']);
 
 const active = new WeakMap(), makers = new WeakMap();
 export function puppetOf(me, g) { makers.set(me, g); }
@@ -23,7 +21,7 @@ export function doing(me) {
 export function apart(gs, begin) {
   const meeting = doing(gs[0].me);
   if (meeting) for (const { me } of gs) active.delete(me);
-  try { for (const { me } of gs) begin(me, me.wakeRequest); }
+  try { for (const { me } of gs) { naps.carry(me); begin(me, me.wakeRequest); } }
   finally { if (meeting) finish(meeting); }
 }
 
@@ -111,6 +109,7 @@ function finish(r, cutShort = false) {
 }
 
 export function cut(me) {
+  naps.cut(me);
   let r = active.get(me);
   active.delete(me);
   for (; r; r = r.outer) {

@@ -5,6 +5,7 @@ import { env } from '../engine/core.js';
 import { findSpots, isOver, roomiest } from '../engine/acts.js';
 import { cutOff, hiddenFor, leavesAll, overWindows, pastWindows, showsWholeAt, staysHidden, unseen } from '../engine/cover.js';
 import { travelTo } from '../engine/travel.js';
+import { trips } from '../engine/mode-trips.js';
 import { comeIn, leaveOver, placeOutside } from './edges.js';
 
 const LONG = 2 * 60000;                                    // ms all of it is covered, in one go, before it goes somewhere else
@@ -26,6 +27,11 @@ function goal(me) {
 export async function intoSight(g) {
   const { me } = g;
   if (!cutOff(me) && !overWindows(me)) return false;
+  if (trips?.quiet(me)) {
+    if (await trips.rescue(g, 'sight') === 'there' && !unseen(me)) return true;
+    staysHidden(me);
+    return false;
+  }
   let to = goal(me);
   if (!to || (!to.whole && !unseen(me) && !pastWindows(me) && !overWindows(me))) { staysHidden(me); return false; }
   if (unseen(me) || !to.whole) {

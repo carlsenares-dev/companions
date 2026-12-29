@@ -1903,8 +1903,22 @@ try {
     // For a visitor who wants less motion: put there all the same, but no party.
     const still = await openPage('/web/test/spots.html', { reducedMotion: true, startOptions });
     await still.waitFor('return window.__started && Companions.regions().length === 2;');
+    // A menu that opens over the beginning of the edge it stands on, or a banner: it stays right there, and so it does when that closes.
+    // (Nobody else is here meanwhile: one that loses its place to a window takes the nearest one, and could be where Bit is to be put.)
+    const ALONE = "for (const id of Companions.getOptions().companions) if (id !== 'bit') await Companions.setOnScreen(id, false);";
+    for (const how of ['absolute', 'fixed']) {
+      const kept = await still.eval(`${OPEN} ${ALONE}
+        const there = await Companions.setOnScreen('bit', true, { place: { on: '#box', x: 400 } }), me = ${CAST}.find(o => o.design.id === 'bit'), top = document.querySelector('#box').getBoundingClientRect().top;
+        const seen = new Set(), look = async () => { for (let i = 0; i < 40; i++) { await new Promise(r => requestAnimationFrame(r)); seen.add([me.x, me.y, me.alpha].map(Math.round).join()); } };
+        await look();
+        const menu = open('menu', 120, top - 60); menu.style.position = '${how}';
+        await look(); menu.remove(); await look();
+        Companions.setOnScreen('bit', false);
+        return { there, seen: [...seen] };`);
+      check(kept.there && kept.seen.length === 1, `a place: something ${how} that opens over the beginning of an edge and closes again moves nobody further along it`, JSON.stringify(kept));
+    }
     for (const how of ['removed', 'covered', 'superseded', 'destroyed']) {
-      const failed = await still.eval(`${OPEN}
+      const failed = await still.eval(`${OPEN} ${ALONE}
         await Companions.load(['bit']); await Companions.party(false);
         const el = open('pending', 120, 300), put = x => Companions.setOnScreen('bit', true, { place: { on: el, x } });
         Companions.pause();
@@ -1930,7 +1944,7 @@ try {
       check(failed, `a place: ${how} before resume, the first placement fails and leaves no stray companion`);
     }
     // What the page asks for from its own listener, while an older order ends: the last one asked for counts.
-    const inside = await still.eval(`${OPEN}
+    const inside = await still.eval(`${OPEN} ${ALONE}
       const el = open('inside', 120, 300), put = x => Companions.setOnScreen('bit', true, { place: { on: el, x } });
       const once = then => { const off = Companions.on('change', c => { if (c.type === 'onScreen' && c.id === 'bit' && !c.on) { off(); then(); } }); };
       Companions.pause();
