@@ -94,10 +94,11 @@ for (const name of ['icon', 'widget']) {
   test(`an occupied desktop ${name} exempts only its own surface`, async t => {
     const box = { id: 'item', z: 0, ...rect(260, 440, 740, 670) };
     const own = { id: box.id, ownerId: box.id, kind: 'edge', x1: 300, x2: 700, y: 560 };
-    const other = { ...own, id: 'other', ownerId: 'other', y: 590 };
+    // (Another thing on the desktop, whose owner a host tells of, too, behind every window and with nothing to it: runtime/README.md.)
+    const other = { ...own, id: 'other', ownerId: 'desktop', y: 590 }, desktop = { id: 'desktop', z: 0, ...rect(0, 0, 0, 0) };
     const { world, me } = await screen(t, {
       surfaces: [own, other],
-      ...(name === 'icon' ? { icons: [box] } : { occluders: [box] }),
+      ...(name === 'icon' ? { icons: [box], occluders: [desktop] } : { occluders: [desktop, box] }),
     });
     world.place('bit', 'item', 500);
     await world.play(1600, 32);

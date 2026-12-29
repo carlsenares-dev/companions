@@ -44,10 +44,16 @@ function visibleInk({ occluders, icons, over }) {
   return [...desktop, ...windows, ...over.map(box => ({ box, kind: 'over', parts: [box] }))];
 }
 
-function againstInk(me, picture, ink) {
+// What shows of its body: a window in front of the one it is on covers it there.
+function bodySeen(me, picture) {
   const surface = picture.surfaces.find(s => s.id === ledgeOf(me));
   const z = ledgeOf(me) === 'floor' ? floor.z : picture.occluders.find(w => w.id === surface?.ownerId)?.z ?? 0;
-  const body = picture.occluders.filter(w => w.z > z).reduce(remove, [me.bbox]);
+  return picture.occluders.filter(w => w.z > z).reduce(remove, [me.bbox]);
+}
+const inSight = (me, picture) => bodySeen(me, picture).some(part => part.r - part.l > 1 && part.b - part.t > 1);
+
+function againstInk(me, picture, ink) {
+  const surface = picture.surfaces.find(s => s.id === ledgeOf(me)), body = bodySeen(me, picture);
   for (const { kind, box, parts } of ink) {
     if (kind === 'icon' && box.id === surface?.id) continue;
     if (kind === 'window' && box.z === 0 && box.id === surface?.ownerId) continue;
@@ -202,17 +208,19 @@ async function playStory(seed, omit = new Set(), stopAtBlackout = false) {
         await world.frame(frame);
       }
       if (action === 'blackout') {
-        while (world.now - changedAt < 8000 && show().length) {
+        // (One that is wholly behind a window in front of its own is out of sight as it is, and covers nothing.)
+        const seen = () => show().filter(id => inSight(world.me(id), picture));
+        while (world.now - changedAt < 8000 && seen().length) {
           check();
           await world.frame(frame);
         }
-        const remaining = show();
+        const remaining = seen();
         if (remaining.length) blackout = {
           trace: trace.join(' / '),
           remaining,
           state: remaining.map(id => {
             const me = world.me(id);
-            return { id, surface: ledgeOf(me), x: me.x, y: me.y, alpha: me.alpha, moving: me.moving };
+            return { id, surface: ledgeOf(me), x: me.x, y: me.y, alpha: me.alpha, moving: me.moving, sleeping: !!me.sleeping, seen: bodySeen(me, picture) };
           }),
         };
         if (stopAtBlackout) return blackout;
