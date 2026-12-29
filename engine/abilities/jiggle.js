@@ -15,6 +15,7 @@ const TURN = 0.055, ONCE = 150;                              // how far it tilts
 
 export default {
   label: 'Shakes',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

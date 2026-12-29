@@ -33,6 +33,7 @@ async function stretch(g) {
 
 export default {
   label: 'Yawns',
+  size: 'small',
   async idle(g) {
     if (g.me.anchor?.rest === 'stand') await stretch(g);
     await sitUp(g);

@@ -173,10 +173,11 @@ for (const host of ['app', 'preview']) {
     assert.equal((await next.animations.open(ID, { animation: nap })).from, 'draft');
     assert.equal(next.animations.list(ID).animations.find(p => p.id === nap)?.draft, order === 'changes alone' ? undefined : true);
     const used = ok(await use(next, work));
-    const joins = order.endsWith('first');
+    // The list brings a picture back switched off. Use chooses that same picture again.
+    const joins = order !== 'changes alone';
     assert.equal(used.on, joins);
     assert.equal(used.id === nap, joins);
-    assert.deepEqual(names(disk), order === 'choice changed' ? ['Spin', 'Nap', 'Later'] : ['Spin', 'Later']);
+    assert.deepEqual(names(disk), ['Spin', 'Later']);
     assert.deepEqual(plays(disk).at(-1).pictures, work.play.pictures);
     assert.equal((await rows(next)).length, order === 'changes alone' ? 1 : 0);
   });

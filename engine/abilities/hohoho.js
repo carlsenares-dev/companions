@@ -12,6 +12,7 @@ const FOLD = -0.55;              // his hands on his belly (an arm's angle in fr
 
 export default {
   label: 'Ho ho ho!',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -83,10 +83,13 @@ export function animationProof(now, work, enabled = false) {
   return samePicture(snapshot(source, find(source, result.play.id)), result) && stillChosen(source, pending) ? now.kept : null;
 }
 
+// A first Use compares the drawing alone. A retry also needs its original name and choices.
+const unnamed = data => ({ ...data, play: { ...data.play, name: '' } });
+
 function beginning(id, source, play, design) {
   const data = snapshot(source, play, design);
   return { plan: 'animation', by: 2, for: id, id: play.id, ...data, body: drawingMarks(source).body,
-    start: pictureMark(data), choices: source.picks, pointer: !!source.pointerOn };
+    start: pictureMark(unnamed(data)), named: play.name, choices: source.picks, pointer: !!source.pointerOn };
 }
 
 function status(source, id) {
@@ -428,7 +431,11 @@ export function animationsInDrawing({ made, files, runtime, host }) {
     const shown = data ? joinPlay(source, data, one, false) : source;
     if (!shown) return null;
     const options = playToOpen(shown, design, data ? one : null);
-    const start = thing ?? { start: null, body: drawingMarks(source).body, choices: source.picks, pointer: !!source.pointerOn };
+    let start = thing ?? { start: null, body: drawingMarks(source).body, choices: source.picks, pointer: !!source.pointerOn };
+    if (!start.pending && start.named === name) {
+      name = find(source, one)?.name ?? name;
+      start = { ...start, named: name };
+    }
     Object.assign(visit, { source: shown, start, limbs: limbsOf(shown, design), names: new Map() });
     return { ...options, id: one, name, ...(as && { as }), ...(options.play && { play: { ...options.play, name } }) };
   }
@@ -453,7 +460,7 @@ export function animationsInDrawing({ made, files, runtime, host }) {
     }
     const data = picture({ colors: palette, names: named, follows: links }, play, limbs);
     const { pending } = start;
-    return { plan: 'animation', by: 2, for: id, id: play.id, ...data, start: start.start, choices: start.choices,
+    return { plan: 'animation', by: 2, for: id, id: play.id, ...data, start: start.start, ...(start.start !== null && { named: start.named }), choices: start.choices,
       pointer: start.pointer, body: drawingMarks(source).body, ...(pending && { pending }) };
   }
 
@@ -472,7 +479,8 @@ export function animationsInDrawing({ made, files, runtime, host }) {
     const exact = pending && ((already && (matches(input, pending.input)
       || samePicture(previous, { ...input, play: { ...play, id: previous.play.id } }))) || samePicture(now, input));
     const slots = new Set([play.as, ...slotsOf(before, play.id), ...slotsOf(source.picks, play.id)]);
-    const changed = !matches(now, start) || !choicesMatch(before, source.picks, slots, play.id) || (slots.has('pointer') && work.pointer !== !!source.pointerOn);
+    const changed = !matches(now && unnamed(now), start) || (pending && (current?.name !== work.named
+      || !choicesMatch(before, source.picks, slots, play.id) || (slots.has('pointer') && work.pointer !== !!source.pointerOn)));
     const retryNew = pending && start === null && !current && !find(source, previous.play.id);
     const continued = already && stillChosen(source, pending);
     const replaced = previous && !already && find(source, previous.play.id) && previous.play.id !== play.id;
@@ -481,7 +489,9 @@ export function animationsInDrawing({ made, files, runtime, host }) {
     // (What an earlier press of this very work has written there is no one else's: this goes on in it.)
     const isOurs = already && id === previous.play.id;
     if (!exact && !current && !isOurs && occupied(source, id)) return refuse('changed');
-    const next = exact ? pickPlay(source, id) : joinPlay(source, work, id, !apart);
+    // Keep input as stored for the proof, even when the page supplied a newer name.
+    const use = !pending && current && play.name === work.named ? { ...work, play: { ...play, name: current.name } } : work;
+    const next = exact ? pickPlay(source, id) : joinPlay(source, use, id, !apart);
     return planned(next, input, id, press, slots, apart, !apart && play.as === 'pointer');
   }
 

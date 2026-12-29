@@ -5,7 +5,7 @@
 // shut, happy (a charred one makes it cough a puff of smoke first).
 
 import { clockNow } from '../clock.js';
-import { rand, chance, pick, wait, animate } from '../core.js';
+import { may, rand, chance, pick, wait, animate } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -54,6 +54,7 @@ function stickProp(me) {
 
 export default {
   label: 'Marshmallow',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, fire = fireOf(me);
     if (!me.anchor) return;
@@ -81,7 +82,7 @@ export default {
       });
       p.variant = null;
       await wait(300, g);
-      const burnt = chance(0.35);
+      const burnt = chance(0.35) && may(g, 'medium');
       if (burnt) {
         // It catches fire! Eyes wide, it blows and blows until it's out.
         await animate(500, g, t => { stick.burning = t; stick.toast = 1.7 + 1.3 * t; });

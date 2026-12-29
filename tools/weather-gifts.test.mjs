@@ -6,6 +6,7 @@ import { snowballDesk } from './lib/snowball-desk.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { only } from './lib/snow-sizes.mjs';
 import { isCurrent } from '../engine/core.js';
+import { doing as recordOf, during, refusal } from '../engine/records.js';
 import { holdIdle } from '../engine/companion.js';
 import { fighters } from '../engine/abilities/snowballfight.js';
 import { hooks } from '../engine/hooks.js';
@@ -74,6 +75,24 @@ const starts = async (id, how, more = {}) => {
 };
 
 // ---------- what becomes of it ----------
+test('a snowman made from an offer takes the big turn until the offer ends', async () => {
+  await starts('clawd', 'snowman', { options: { mode: 'lively' } });
+  const me = desk.me('clawd'), other = { design: me.design };
+  const competing = () => refusal(other, { id: 'snowman', turn: true });
+  await on(() => desk.ball()?.offer?.ready, { each() {
+    if (!me.idle || recordOf(me)) return;
+    const play = hooks.weather.notice(me);
+    if (play) desk.runtime.commands.run(me, g => during(g, play.decision, play));
+  } });
+  const offer = recordOf(me);
+  assert.deepEqual([offer.id, offer.size, competing()], ['offer', 'medium', null]);
+  await on(() => gifts().snowman);
+  assert.equal(offer.size, 'big');
+  assert.equal(competing(), 'turn');
+  await over();
+  assert.equal(competing(), null);
+});
+
 for (const how of Object.keys(WAYS)) test(`nobody takes it: ${{ somebody: 'it is thrown at somebody', snowman: 'it goes into a snowman', itself: 'it comes down on its maker\'s own head', crumbled: 'where there is no room for anything it crumbles in its hands' }[how]}; one ball in every frame, that never leaps, and nothing left of it`, async () => {
   for (const id of Object.keys(BODIES)) {
     await starts(id, how);

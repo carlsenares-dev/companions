@@ -166,7 +166,8 @@ async function play(g, { shown }) {
 
 export default {
   label: 'Plays log',
-  pointer: { again: [50, 130], play },
+  size: ['small', 'medium'],
+  pointer: { size: 'small', again: [50, 130], play },
   async idle(g) {
     const me = g.me;
     standHere(me);

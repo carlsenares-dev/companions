@@ -16,11 +16,11 @@ function nameKey(as, id) {
 }
 
 export function readyActions(source, design) {
-  return momentsOf(source, design).map(({ as, several, tiles, on, waits, own }) => {
+  return momentsOf(source, design).map(({ as, several, tiles, on, waits }) => {
     const chosen = source.picks[as];
     const moves = [...tiles, ...waits.filter(wait => !tiles.some(tile => tile.id === wait.id))];
     return { as, several, fallback: on.map(id => nameKey(as, id)), tiles: moves.map(({ id, needs, stays, on }) => {
-      const chosenHere = chosen === undefined ? on : id === GENERAL ? on && !own.length && !waits.length : [chosen].flat().includes(id);
+      const chosenHere = chosen === undefined || id === GENERAL ? on : [chosen].flat().includes(id);
       return { as, id, key: keyOf(as, id), nameKey: nameKey(as, id), needs, stays, on: !!chosenHere, plays: !!on };
     }) };
   });

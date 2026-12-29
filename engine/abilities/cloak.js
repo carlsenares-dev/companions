@@ -12,6 +12,7 @@ import { formOf, smoke } from './shapeshift.js';
 
 export default {
   label: 'Hides in wings',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, vampire = formOf(me) === 'vampire';
     setShape(me, 'normal', 'front');

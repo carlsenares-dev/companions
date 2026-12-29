@@ -146,6 +146,7 @@ async function stuffOther(g, mite, dir) {
 
 export default {
   label: 'Full cheeks',
+  size: 'medium',
   idle: g => (cheeksFull(g.me) ? nibble(g) : gather(g)),
 
   async attack(g, mite) {

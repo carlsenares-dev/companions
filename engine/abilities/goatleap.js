@@ -74,6 +74,7 @@ export async function leapTo(g, target, { toScale = g.me.s, high = null, crouchM
 
 export default {
   label: 'Goat jump',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

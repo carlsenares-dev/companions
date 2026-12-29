@@ -111,6 +111,7 @@ export async function carry(gP, gB) {
 
 export default {
   label: 'Carries Bit',
+  size: [null, 'big'],
   // Who it does this with (Show me brings Bit on screen when it isn't: runtime/showme.js).
   partners: ['bit'],
   async idle(g) {

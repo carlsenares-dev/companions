@@ -18,8 +18,8 @@ export default {
     async fallAsleep(g) {
       const me = g.me, spot = hangAbove(me, 120 * me.s), base = me.anchor && baseOf(me.anchor), q = base?.geom(), pt = spot && spotPoint(me, spot);
       if (pt && q) {
-        await travelTo({ ledge: base, dx: pt.x - q.x1, rest: 'stand' }, g, 'walk');
-        await climbUp(g, spot);
+        const trip = await travelTo({ ledge: base, dx: pt.x - q.x1, rest: 'stand' }, g, 'walk');
+        if (trip !== 'refused') await climbUp(g, spot);
       }
       if (hanging(me)) hangUnder(me, 'hug');
       else { Object.assign(me.pose, { variant: 'snug', armL: 'none', armR: 'none' }); pulse(me, 'squash'); }

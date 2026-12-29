@@ -3,11 +3,13 @@
 // big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
 // (skin-gardener and the like: one of the test skins, tools/skin/test-skins.mjs. extra=unseen: what the first one has with it beside its weapons,
 // engine/abilities/playerextras.js.)
+// beds=1: two player skins with their beds (engine/abilities/playerbedfight.js), beds=0: without; else that is drawn. on=floor:0.4,floor:0.6 is the floor.
 // big=hits or big=misses: only the end of two gods' fight, on the whole desk: the first one wins, and the other's big attack goes past first, or doesn't.
 import { createRuntime } from '/runtime/index.js';
 import { loadDesigns } from '/engine/designs.js';
 import { loadAbilities } from '/engine/abilities.js';
 import { DRAWN } from '/engine/abilities/playerextras.js';
+import { DRAWN as BEDS } from '/engine/abilities/playerfight.js';
 import { testDesign } from '/tools/skin/test-design.mjs';
 import { createPreviewWorld } from '/preview/world.js';
 import { randomFrom, seedOf } from '/preview/gallery/random.js';
@@ -22,13 +24,14 @@ const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
 Date.now = () => date;
 const failed = [], big = q.get('big'), isSkin = id => id.startsWith('skin-'), skins = Object.fromEntries(ids.filter(isSkin).map(id => [id, testDesign(id.slice(5))]));
+if (q.get('beds')) BEDS.beds = q.get('beds') === '1';
 if (q.get('extra')) Object.assign(DRAWN, { id: { [ids[0]]: q.get('extra') }, late: false });
 await loadAbilities(skins);
 const runtime = await createRuntime({ canvas, designs: { ...await loadDesigns(ids.filter(id => !isSkin(id))), ...skins }, world: createPreviewWorld(document.getElementById('scene')),
   input: { subscribe: () => () => {} }, storage: { get: () => null, set() {} },
   clock: { now: () => at, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => frames.delete(id) },
   options: { companions: ids, size: 3, pixelScale: 2, alive: false, gatherings: 'never', language: 'en',
-    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
+    initialSpots: Object.fromEntries(ids.map((id, i) => [id, { surfaceId: spots[i][0] === 'floor' ? 'floor' : `${spots[i][0]}:top`, at: Number(spots[i][1]), rest: 'stand' }])) } });
 runtime.on('change', c => { if (c.type === 'failed') failed.push(`${c.id}: ${c.text}`); });
 runtime.start();
 const settle = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
@@ -50,6 +53,13 @@ const now = () => at - (began ?? at), done = () => began !== null && now() > 150
 const ultra = q.get('ultra'), begin = () => { began = at; if (ultra) runtime.commands.runPair(...pair, (gA, gB) => ultraOnce(gA, gB, { ultra })); else runtime.commands.startDuel(...pair); };
 const BEFORE = 36;                                                   // pictures of the two just standing there, before it begins
 
+// Where they are: from the left one to the right one, and with beds from one end of all that to the other.
+function across() {
+  const xs = pair.map(me => me.x), place = fight?.beds?.place, q = place?.base.geom();
+  if (q) xs.push(q.x1 + place.from, q.x1 + place.to);
+  return [Math.min(...xs), Math.max(...xs)];
+}
+
 // (One frame, so that they are drawn.)
 await frame();
 // The desk behind them, as one picture (film.mjs takes it while they're hidden).
@@ -68,9 +78,9 @@ async function page({ every, cols, rows, w, h, until = 60000, from = 0 }) {
   sheet.width = cols * (w + 4); sheet.height = rows * (h + 4);
   to.fillStyle = '#000'; to.fillRect(0, 0, sheet.width, sheet.height);
   for (let k = 0; k < cols * rows && left > 0 && now() <= until; k++) {
-    const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair;
-    const cw = big ? W : Math.min(W, Math.max(660, Math.abs(A.x - B.x) + 260, (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
-    const x = Math.min(W - cw, Math.max(0, (A.x + B.x) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
+    const X = (k % cols) * (w + 4), Y = Math.floor(k / cols) * (h + 4), [A, B] = pair, [l, r] = across();
+    const cw = big ? W : Math.min(W, Math.max(660, r - l + (fight?.beds?.place ? 80 : 260), (Math.abs(A.y - B.y) + 260) * w / h)), ch = cw * h / w;
+    const x = Math.min(W - cw, Math.max(0, (l + r) / 2 - cw / 2)), y = Math.min(H - ch, Math.max(0, (A.y + B.y) / 2 - ch * 0.62));
     shoot(x, y, cw, ch, X, Y, w, h);
     const D = duelOn(), says = D ? pair.map(me => { const f = D.f.get(me); return `${f.hp}${f.doing ? ' ' + f.doing : ''}`; }).join(' | ') : '';
     to.fillStyle = 'rgba(0,0,0,.65)'; to.fillRect(X, Y, w, 15);
@@ -112,9 +122,9 @@ async function moves({ list, fate = 'hit', gap = 20, every = 100, cols = 10, w =
 const FILM_W = 1900, FILM_H = 800;
 let view = null;
 function follow(least) {
-  const [A, B] = pair, shape = FILM_W / FILM_H, near = (a, b) => (view ? a + (b - a) * 0.035 : b);
-  const w = near(view?.w, Math.min(W, Math.max(least, Math.abs(A.x - B.x) + 560, (Math.abs(A.y - B.y) + 330) * shape)));
-  view = { w, x: near(view?.x, (A.x + B.x) / 2), y: near(view?.y, (A.y + B.y) / 2) };
+  const [A, B] = pair, [l, r] = across(), shape = FILM_W / FILM_H, near = (a, b) => (view ? a + (b - a) * 0.035 : b);
+  const w = near(view?.w, Math.min(W, Math.max(least, r - l + (fight?.beds?.place ? 160 : 560), (Math.abs(A.y - B.y) + 330) * shape)));
+  view = { w, x: near(view?.x, (l + r) / 2), y: near(view?.y, (A.y + B.y) / 2) };
   const h = w / shape;
   return [Math.min(W - w, Math.max(0, view.x - w / 2)), Math.min(H - h, Math.max(0, view.y - h * 0.62)), w, h];
 }
@@ -144,5 +154,6 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
   return { data: url.slice(url.indexOf(',') + 1), over, pictures: n, codec };
 }
 window.desk = { hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
-  tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), had: fight && pair.map(me => fight.f.get(me).kit?.extra).filter(Boolean), winner: fight?.result?.winner?.design.id }) };
+  tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), had: fight && pair.map(me => fight.f.get(me).kit?.extra).filter(Boolean), winner: fight?.result?.winner?.design.id,
+    beds: fight?.beds?.told?.map(q => `${(q.t / 1000).toFixed(1)} ${q.who ?? ''} ${q.what}`).join(' | ') }) };
 window.ready = true;

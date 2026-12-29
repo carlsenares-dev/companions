@@ -160,6 +160,7 @@ export async function everywhere([g, ...others]) {
 
 export default {
   label: 'All together',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

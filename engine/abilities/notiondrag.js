@@ -8,6 +8,7 @@ import * as fx from '../particles.js';
 
 export default {
   label: 'Drag and drop',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y;
     let end = spotPoint(me, spot);

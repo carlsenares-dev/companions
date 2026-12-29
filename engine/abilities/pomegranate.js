@@ -24,6 +24,7 @@ const SEEDS = 6;
 
 export default {
   label: 'Eats fruit',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, fire = fireOf(me);
     if (!me.anchor || me.anchor.rest === 'lean') return;

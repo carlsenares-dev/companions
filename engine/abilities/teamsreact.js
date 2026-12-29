@@ -20,6 +20,7 @@ export async function reaction(g, pixels, at = () => above(g.me, 5)) {
 
 export default {
   label: 'Thumbs up',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

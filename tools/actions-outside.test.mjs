@@ -263,14 +263,14 @@ both('Used again and again from the same open editor, there is one of it, and ne
   }
 });
 
-// What else happened to it in another window meanwhile: both are there then, and the second is off.
+// Another window changed the picture, removed it, or only changed the name or choice.
 const MEANWHILE = {
   'used with other pictures': async (two, w, theirs) => { await theirs.keeps(); ok(await theirs.uses()); },
   'called something else': async two => ok(await until(two.animations.rename(ID, SLEEP, 'Doze', listIn(two)))),
   'deleted': async two => ok(await until(two.animations.remove(ID, SLEEP, listIn(two)))),
   'not chosen any more': async two => ok(await until(two.animations.pick(ID, 'sleep', RESTS, listIn(two)))),
 };
-both('An animation that is another one by now, or gone, or whose place was given away: nothing is written over, and the work goes on as one of its own, off, and says so', async (make, kind) => {
+both('Use keeps a rename or chooses again, but starts another animation for a changed or deleted picture', async (make, kind) => {
   let i = HOSTS.indexOf(kind);
   for (const [what, does] of Object.entries(MEANWHILE)) for (const how of ['open', 'after a start']) {
     if (!EVERY && i++ % 2) continue;
@@ -289,6 +289,15 @@ both('An animation that is another one by now, or gone, or whose place was given
     assert.equal(it.n, n, `${what}: what is opened is the unfinished one`);
     const between = sourceOf(w), answer = await it.uses(), after = sourceOf(w);
     assert.equal(answer.refused, undefined, what);
+    if (what === 'called something else' || what === 'not chosen any more') {
+      const mine = playIn(after, SLEEP);
+      assert.deepEqual([answer.id, answer.became, isOn(after, mine), mine.name], [SLEEP, 'kept', true, playIn(between, SLEEP).name]);
+      assert.equal(starIn({ play: mine, colors: after.colors }), n);
+      assert.equal(after.plays.length, between.plays.length);
+      assert.equal(unfinishedAnimations(w).length, 0);
+      looksTheSame(between, after, [SLEEP]);
+      continue;
+    }
     says(answer, `${what}, ${how}: the answer says why`);
     const mine = newIn(between, after);
     assert.deepEqual([starIn({ play: mine, colors: after.colors }), isOn(after, mine), answer.id], [it.n, false, mine.id], `${what}, ${how}`);
@@ -298,15 +307,16 @@ both('An animation that is another one by now, or gone, or whose place was given
   }
 });
 
-both('A new one for a moment that was given to something else meanwhile doesn’t take it away', async make => {
+both('Use picks a new one even after another was chosen meanwhile', async make => {
   const { w, one } = await make(), it = await animate(one, { as: 'sleep', w });
   await it.keeps();
   const two = await w.open();
   ok(await until(two.animations.pick(ID, 'sleep', RESTS, listIn(two))));
   const between = sourceOf(w), answer = await it.uses(), after = sourceOf(w);
-  says(answer);
-  assert.equal(choices(after, 'sleep'), RESTS);
-  assert.deepEqual([changed(between, after), starIn({ play: newIn(between, after), colors: after.colors })], [['new'], it.n]);
+  assert.equal(answer.became, 'kept');
+  assert.equal(choices(after, 'sleep'), it.id);
+  assert.equal(starIn({ play: newIn(between, after), colors: after.colors }), it.n);
+  looksTheSame(between, after);
 });
 
 // Now and then, and dances: what counts is only whether this one is on. (What is else switched there while somebody draws one is no reason to go
@@ -349,7 +359,7 @@ both('While an animation for now and then or a dance is worked on, others are sw
   assert.deepEqual(wrong, []);
 });
 
-both('This one itself was switched off or on meanwhile: nothing is written over, and the work goes on as one of its own, off', async make => {
+both('Use switches this one on in place even after its switch changed', async make => {
   for (const [of, on] of [[HOP, false], [BOW, true], [DANCE, false]]) for (const isUsed of [false, true]) {
     if (isUsed && on) continue;                                 // (it's on once it was used)
     const { w, one } = await make(), two = await w.open(), it = await animate(one, { of, w });
@@ -357,9 +367,11 @@ both('This one itself was switched off or on meanwhile: nothing is written over,
     if (isUsed) { assert.equal((await it.uses()).became, 'kept'); await it.keeps(); }
     ok(await until(two.animations.turn(ID, of, on, listIn(two))));
     const before = sourceOf(w), answer = await it.uses(), after = sourceOf(w);
-    assert.equal(answer.became, 'as-new', `${short(of)}, ${isUsed}`);
-    says(answer);
-    assert.deepEqual([changed(before, after), isOn(after, newIn(before, after))], [['new'], false]);
+    assert.equal(answer.became, 'kept', `${short(of)}, ${isUsed}`);
+    const mine = playIn(after, of);
+    assert.deepEqual([answer.id, after.plays.length, isOn(after, mine)], [of, before.plays.length, true]);
+    assert.equal(starIn({ play: mine, colors: after.colors }), it.n);
+    looksTheSame(before, after, [of]);
   }
 });
 
@@ -674,8 +686,8 @@ both('Whatever happens to an animation while its editor is open, also when it ge
     'deleted and put back twice': async ({ one, it }) => { const { undo } = ok(await until(one.animations.remove(ID, it.id, listIn(one)))); for (let i = 0; i < 2; i++) ok(await until(one.animations.restore(ID, structuredClone(undo)))); },
     'deleted, used, and put back': async ({ one, it }) => { const { undo } = ok(await until(one.animations.remove(ID, it.id, listIn(one)))); await used(it); ok(await until(one.animations.restore(ID, undo))); },
     'deleted elsewhere, and used': elsewhere((a, it, list) => a.remove(ID, it.id, list)),
-    'called something else, and used': elsewhere((a, it, list) => a.rename(ID, it.id, 'Whirl', list)),
-    'another one is chosen, and it’s used': elsewhere((a, it, list) => (it.out().play.as === 'sleep' ? a.pick(ID, 'sleep', RESTS, list) : a.turn(ID, it.id, false, list))),
+    'called something else, and used': elsewhere((a, it, list) => a.rename(ID, it.id, 'Whirl', list), false),
+    'another one is chosen, and it’s used': elsewhere((a, it, list) => (it.out().play.as === 'sleep' ? a.pick(ID, 'sleep', RESTS, list) : a.turn(ID, it.id, false, list)), false),
     'used elsewhere with other pictures, and here': async ({ theirs, it }) => { await theirs.keeps(); await used(theirs); assert.equal((await it.uses()).became, 'as-new'); },
     'somebody else goes on with its draft': async ({ two, it, w }) => { await (await animate(two, { of: it.id, w })).keeps(); assert.equal((await it.keeps()).became, 'as-new'); },
     'somebody else uses its draft': async ({ two, it, w }) => { const theirs = await animate(two, { of: it.id, w }); await theirs.keeps(); await used(theirs); assert.equal((await it.keeps()).became, 'as-new'); },
@@ -925,25 +937,32 @@ both('“Use it” was cut short, something else happened, and it’s pressed ag
     nothing: async () => {}, 'another one is chosen': async (one, id, as) => ok(await until(as === 'idle' ? one.animations.turn(ID, id, false, listIn(one)) : one.animations.pick(ID, as, null, listIn(one)))),
     deleted: async (one, id) => ok(await until(one.animations.remove(ID, id, listIn(one)))), 'called something else': async (one, id) => ok(await until(one.animations.rename(ID, id, 'Whirl', listIn(one)))),
   };
-  for (const isWritten of [true, false]) for (const what of [{ as: 'sleep' }, { as: 'idle' }, { of: HOP }, { of: WALK }]) for (const [name, does] of Object.entries(elsewhere)) {
+  for (const stop of ['written', 'before intent', 'before companion']) for (const what of [{ as: 'sleep' }, { as: 'idle' }, { of: HOP }, { of: WALK }]) for (const [name, does] of Object.entries(elsewhere)) {
+    const isWritten = stop === 'written';
     if (what.as && !isWritten && name !== 'nothing') continue;                    // (there is nothing yet to do that with)
     if (!EVERY && i++ % 3) continue;
     const { w, one } = await make(), two = await w.open(), it = await animate(one, { ...what, w });
     await it.keeps();
-    stopAt(one, isWritten ? 1 : 0, isWritten ? 'lost' : 'never');               // (the draft with what was asked, the companion, and the draft goes)
+    stopAt(one, stop === 'before intent' ? 0 : 1, isWritten ? 'lost' : 'never');               // (the draft with what was asked, the companion, and the draft goes)
     it.use(); await settle();
     const { id } = it, as = it.out().play.as, landed = playIn(sourceOf(w), id) !== null && starIn({ play: playIn(sourceOf(w), id), colors: sourceOf(w).colors }) === it.n;
     assert.equal(landed, isWritten);
-    const text = `${what.as ?? short(id)}, ${isWritten ? 'written' : 'not written'}, ${name}`;
+    const text = `${what.as ?? short(id)}, ${stop}, ${name}`;
     await does(two, id, as);
     const later = await w.restart();
     if (name === 'deleted') ok(await until(later.drafts.restoreDeleted((await rowsOf(later)).find(({ isWhole }) => !isWhole).row)));   // (what was unfinished went along)
     const before = sourceOf(w), left = unfinishedAnimations(w);
     // (Its draft goes at the start when the companion has just that, chosen and all.)
     if (!left.length) { assert.deepEqual([isWritten, name], [true, 'nothing'], text); assert.ok(isOn(before, playIn(before, id)), text); continue; }
+    assert.equal(!!left[0].source.pending, stop !== 'before intent', text);
     const again = await animate(later, { of: left[0].of, w });
     assert.equal(again.n, it.n, text);
-    const answer = ok(await again.uses()), after = sourceOf(w), all = after.plays.filter(play => starIn({ play, colors: after.colors }) === it.n && play.name !== 'Whirl'), isAnother = name === 'called something else' || (what.of && name === 'deleted') || (!isWritten && name === 'another one is chosen');
+    const answer = ok(await again.uses()), after = sourceOf(w);
+    // Before even the intent was kept, the next press is the first one.
+    const first = stop === 'before intent';
+    const all = after.plays.filter(play => starIn({ play, colors: after.colors }) === it.n && (first || play.name !== 'Whirl'));
+    const isAnother = (what.of && name === 'deleted') || (!first && (name === 'called something else' || (!isWritten && name === 'another one is chosen')));
+    if (first && name === 'called something else') assert.equal(playIn(after, id).name, 'Whirl', text);
     assert.equal(all.length, 1, `${text}: there is one of it`);
     assert.equal(isOn(after, all[0]), !isAnother, `${text}: ${answer.became}`);
     assert.equal(answer.became, isAnother ? 'as-new' : 'kept', text);

@@ -17,6 +17,7 @@ const ROOM = 34;                 // it needs this much room on one side (its pix
 
 export default {
   label: 'Sweeps up',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, q = base?.geom();
     if (!q) return;

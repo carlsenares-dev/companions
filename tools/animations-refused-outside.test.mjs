@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { quietly, refusal, stopAt } from './lib/skin-hosts.mjs';            // (first: it brings what the engine needs of a page while it loads)
-import { animate, BOW, differences, done, draw, HOP, HOSTS, ID, listIn, ok, pebble, playIn, rowsOf, says, settle, sourceOf, start, unfinishedAnimations, until } from './lib/actions-outside.mjs';
+import { animate, BOW, differences, done, draw, HOP, HOSTS, ID, isOn, listIn, ok, pebble, playIn, rowsOf, says, settle, sourceOf, start, unfinishedAnimations, until } from './lib/actions-outside.mjs';
 import { begun, bring, days, FIRST, later, now, remove, removed, undo, whole } from './lib/deleted-outside.mjs';
 import { createKept } from '../preview/kept.js';
 
@@ -109,9 +109,10 @@ each('It works: the animation and what was unfinished of it go, and both come ba
     if (numbers.open.length === 1) {
       const it = await animate(next, { of: HOP, w });
       assert.equal(it.n, numbers.open[0], 'it opens');
-      // (From the list the animation comes back switched off, so it's another one than the one that was drawn on: then there are both.)
-      const { became } = ok(await it.uses()); assert.equal(became, back === 'Undo' ? 'kept' : 'as-new');
-      assert.deepEqual((await now(w, next)).used, [1, 2, ...(became === 'kept' ? [] : [3]), 4, 5, it.n].toSorted());
+      // (From the list the animation comes back switched off. Its picture is the one that was drawn on, so it's the same one, and Use switches it on.)
+      const { became } = ok(await it.uses()); assert.equal(became, 'kept');
+      assert.deepEqual((await now(w, next)).used, [1, 2, 4, 5, it.n].toSorted());
+      const after = sourceOf(w); assert.ok(isOn(after, playIn(after, HOP)), 'and it’s switched on');
     }
     done(w);
   });

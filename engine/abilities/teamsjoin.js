@@ -23,6 +23,7 @@ function tile(me, at) {
 
 export default {
   label: 'Joins call',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, start = { x: me.x, y: me.y + 4 * me.s };
     let end = spotPoint(me, spot);

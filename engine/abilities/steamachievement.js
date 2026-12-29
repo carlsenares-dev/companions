@@ -50,6 +50,7 @@ export async function earnTogether(g, other) {
 
 export default {
   label: 'Wins star',
+  size: 'medium',
   partners: PARTNERS,
   async idle(g) {
     const me = g.me;

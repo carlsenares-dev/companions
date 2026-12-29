@@ -1,11 +1,14 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
 import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
-import { open, close, during, doing, handOn, apart, why, settling as takesOver } from '../engine/records.js';
+import { open, close, during, doing, handOn, apart, admit, why, effect, settling as takesOver } from '../engine/records.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { bringHats, wardrobe } from '../engine/outfits.js';
 import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
-import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, gatherings, activity, keepsStill } from '../engine/activity.js';
+import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, directorPace, activity, keepsStill } from '../engine/activity.js';
+import { modeOf, modesAvailable, setMode } from '../engine/modes.js';
+import { loadModeRules, naps } from '../engine/mode-rules.js';
+import { trips } from '../engine/mode-trips.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -128,6 +131,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const at = listed.findIndex(c => c.id === id);
       if (at >= 0) listed.splice(at, 1);
     };
+    if (modesAvailable) {
+      setMode(options.mode, cast);
+      if (modeOf() && loadModeRules && !await waitForStart(loadModeRules())) setMode(null, cast);
+    }
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {
       if (known.has(id)) looks.set(id, settings);
@@ -167,6 +174,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const add = (id, base) => {
       // (Which of the animations play is one of its settings.)
       const settings = storedSettings(id, base), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
+      if (modesAvailable && modeOf()) me.mode = looks.get(id)?.mode;
       applySettings(me, settings); behavior(me);
       runs.set(me, {});
       all[id] = me;                                            // only once all of it worked
@@ -329,19 +337,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // Alive governs the life after a command, even when it changes in the middle of one.
     const explicit = me => runs.get(me).explicit === me.gen;
-    function command(members, begin, { turn, asked = true } = {}) {
+    const wish = id => ({ id, asked: true });
+    function command(members, begin, { turn } = {}) {
       if (!request(members, turn) || begin() === false) return;
-      for (const me of members) {
-        runs.get(me).explicit = me.gen;
-        const r = doing(me);
-        if (r) r.asked = asked;
-      }
+      for (const me of members) runs.get(me).explicit = me.gen;
     }
     // After an action: its own life (aliveLoop), or staying where it is (stayLoop) at Still, while
     // a Show me holds it or while it's only visiting; a visitor whose Show me is over goes again.
     async function thenLive(me, g, record) {
       const current = runs.get(me);
       current.explicit = current.hunt = null;
+      if (trips?.quiet(me)) current.stopping = null;   // the fall is over even when its token lives on
       if (destroyed || !cast.includes(me)) { me.idle = true; return; }
       keepsSize(me);
       if (visitors.has(me) && !showMe.of(me)) { await showMe.leave(g); return; }
@@ -391,8 +397,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
     // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
     function run(me, what, action = async () => {}, { snap = true, settling = null } = {}) {
-      if (destroyed) return;
-      const g = startRun(me), before = stopped(me), record = open([g], what);
+      const decision = !destroyed && admit(me, what, [], null);
+      if (!decision) return false;
+      const g = startRun(me), before = stopped(me), record = open([g], decision);
       me.idle = false;
       me.running = (async () => {
         await before;
@@ -410,6 +417,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         catch (e) { runFailed(g, e); }
         finally { close(record, g); }
       })().catch(report);                                      // (its next run waits for this one: that never fails)
+      return true;
     }
 
     // After something done together, back to its own life. When that ended early (a friend was taken
@@ -436,10 +444,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const groups = new WeakMap();                              // companion -> the run tokens of its group
     let duelPair = null;                                       // from the request through the fighters' preparations
     const inGroup = me => !!groups.get(me)?.some(g => g.me === me && g.n === me.gen);
-    function runGroup(members, what, script, continued) {
-      if (destroyed) return;
+    function runGroup(members, what, script, inherit = false) {
+      const decision = !destroyed && admit(members[0], what, members.slice(1), null);
+      if (!decision) return false;
+      const continued = inherit ? handOn(members, decision) : undefined;
+      naps?.group(decision);
       const gs = members.map(me => Object.assign(startRun(me), { together: true })), before = Promise.all(members.map(stopped));
-      open(gs, what, continued);
+      open(gs, decision, continued);
       for (const me of members) { me.idle = false; groups.set(me, gs); }
       const group = (async () => {
         const left = () => gs.some(g => g.n !== g.me.gen);     // one was given something else meanwhile
@@ -463,6 +474,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         }
       })().catch(report);                                      // (as in run)
       for (const me of members) me.running = group;
+      return true;
     }
     // One that goes off the screen ends that for all of them at once: a script may be waiting on the
     // others only, and would keep them for the rest of its part.
@@ -557,7 +569,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joins = (me, asker = null) => {
       const session = showMe.of(me), asking = showMe.of(asker);
       return free(me) && (!asking || asking.members.size === 1 || session === asking)
-        && (session ? session === asking : own(me));
+        && (session ? session === asking : own(me)) && trips?.friends(asker, me) !== false;
     };
     // Could play once it's free: the director's clock for games runs while someone could.
     const playsAlong = me => reachable(me) && own(me) && !showMe.of(me);
@@ -586,14 +598,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // The party: the host sets it up; when the beat drops, everyone who joins parties dances along.
     // Sleepers wake up to the music and join once they're up, and so does anyone who comes free later.
     // (It only begins once the code for it is here: runtime/together.js.) noPlace(): hears that the host found none for it.
-    const joinParty = (me, P) => run(me, { id: 'party.join', by: P.host }, g => together.code.danceAlong(g, P));
+    // A late arrival has its own run, but asks with the people already in it.
+    function join(me, id, participants, action) {
+      const by = participants[0];
+      const decision = admit(me, { id, by }, participants, doing(by));
+      if (!decision) return false;
+      return action ? run(me, decision, action) : effect(me, decision);
+    }
+    const joinParty = (me, P) => join(me, 'party.join', [P.host], g => together.code.danceAlong(g, P));
     const joinsParty = me => can(me, 'party.join') && own(me) && !showMe.of(me) && !unseen(me);
-    const event = (me, id) => {
+    const event = (me, id, asked = false) => {
       const session = showMe.of(me);
-      return { id, turn: true, by: session?.me, asked: !!session };
+      return { id, turn: true, by: session?.me, asked: asked || !!session };
     };
-    function startParty(host, noPlace) {
-      run(host, event(host, 'party.host'), async g => {
+    function startParty(host, noPlace, what = event(host, 'party.host')) {
+      return run(host, what, async g => {
         host.hosting = g;                                      // from here on, long before there is music, it is busy with it
         try {
           await acts.comeOut(g);
@@ -601,7 +620,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           const found = await together.code.party(g, P => {
             for (const me of cast) {
               if (me === host || !joinsParty(me)) continue;
-              if (me.sleeping && why(me, 'party.join')) me.wakeRequest = true;
+              if (me.sleeping && join(me, 'party.join', [host])) me.wakeRequest = true;
               else if (free(me)) joinParty(me, P);
             }
           });
@@ -618,10 +637,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const pair = duelOn()?.fighters ?? (duelPair?.every(isCurrent) && duelPair.map(g => g.me));
       return !pair || pair.includes(A) || pair.includes(B);
     }
-    function runDuel(A, B, script) {
+    function runDuel(A, B, script, asked) {
       if (destroyed || !canDuel(A, B)) return false;
       const request = showMe.of(A);
-      runPair(A, B, request && request.key !== 'fight.evil' ? request.action : event(A, 'fight.duel'), script);
+      if (!runPair(A, B, request && request.key !== 'fight.evil' ? request.action : event(A, 'fight.duel', asked), script)) return false;
       duelPair = groups.get(A);
       // The fighters clean up together, then finish independently. A new
       // action on one needn't wait for the other to get back on its feet.
@@ -629,17 +648,19 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const finished = new Promise(resolve => { g.finishedFighting = resolve; });
         g.me.running = Promise.race([g.me.running, finished]);
       }
+      return true;
     }
     // All gods share one count. Another screen may have finished a fight since this one began.
     function godWins() {
       const value = store.get('gods.wins');
       return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
     }
-    const startDuel = (A, B) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
+    const startDuel = (A, B, asked) => runDuel(A, B, (gA, gB) => fights.code.duel(gA, gB, {
       shown: !!(showMe.of(A) || showMe.of(B)),   // also when a Show me started an evil spell
       wins: godWins(),
-      canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me),
-      runHelper: (me, action) => run(me, { id: 'help', by: A }, async g => {
+      canHelp: me => playsAlong(me) && !unseen(me) && !inGroup(me) && !mainBusy(me) && !strikes.reacts(me)
+        && admit(me, { id: 'help', by: A }, [A, B], doing(A)),
+      runHelper: (me, action, decision) => run(me, decision, async g => {
         try { await action(g); }
         finally { if (me.gen === g.n && !destroyed && cast.includes(me)) goOn(me); }
       }),
@@ -647,8 +668,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         const before = godWins();
         store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
       },
-    }));
-    const turnEvil = me => run(me, event(me, 'fight.evil'), async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
+    }), asked);
+    const turnEvil = (me, asked, decision) => run(me, decision ?? event(me, 'fight.evil', asked), async g => { await acts.comeOut(g); await intoSight(g); await fights.code.turnEvil(g); });
     // A host's command may come before the code for it (the fights, or what they play together): then it begins once that is
     // here, if all it's for are still there for it: on screen, not in the hand or asleep since, nor doing something else that
     // was asked of them since.
@@ -666,16 +687,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const bringTogether = () => together.bring().then(() => together.code);
     const hunting = {
       duelWith: (E, T) => { if (joins(T, E)) startDuel(E, T); },
-      scare: (T, E) => { if (joins(T, E)) run(T, { id: 'flee', by: E }, g => fights.code.runFrom(g, E)); },
+      scare: (T, E) => { if (joins(T, E)) join(T, 'flee', [E], g => fights.code.runFrom(g, E)); },
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
     // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
+      if (trips?.blocksAside(players[0])) return;
       for (const me of cast) {
         if (players.includes(me) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
           || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
-        if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0] }, g => goes(g));
+        if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0] }, g => trips?.quiet(me) ? trips.rescue(g, 'aside') : goes(g));
       }
     };
 
@@ -687,15 +709,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // it's still there: isCurrent), and is over for all when the asker leaves. `alone`: so it is with one friend, too.
     const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     Object.assign(acts.hooks, { intoSight, hideAway, backAgain });
+    acts.hooks.lostTrip = g => { if (g.n === g.me.gen && cast.includes(g.me)) goOn(g.me); };
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
     function recruit(me, others, script, alone, what) {
       // Another run may already own the asker while this one's continuation is queued in the same frame.
       const asker = runs.get(me)?.acting;
       if (!asker || !isCurrent(asker) || !cast.includes(me)) return false;
       const requested = explicit(me), members = [me, ...others];
-      const game = what ?? { id: doing(me)?.id ?? 'game', turn: true, asked: requested };
-      if (!members.every(o => why(o, game))) return false;
-      runGroup(members, game, shared(others, script, alone), what ? null : handOn(members));
+      const current = doing(me);
+      const game = what ?? { id: current?.id ?? 'game', snow: current?.snow, turn: true, by: current?.by, asked: current?.asked };
+      const decision = admit(me, game, others, what?.by ? doing(what.by) : current);
+      if (!decision || !runGroup(members, decision, shared(others, script, alone), !what)) return false;
       if (requested) for (const member of members) runs.get(member).explicit = member.gen;
       return true;
     }
@@ -720,7 +744,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Only while all of them are still there; true when they do.
     function napApart(gs, how) {
       if (!gs.every(g => g.n === g.me.gen)) return false;
-      apart(gs, (me, wake) => run(me, { id: 'nap', wake }, g => acts.nap(g, state, how(me)), { settling: () => {} }));
+      const naps = new Map(gs.map(({ me }) => [me, admit(me, { id: 'nap', wake: me.wakeRequest }, [], null)]));
+      if (gs.some(({ me }) => !naps.get(me))) return false;
+      apart(gs, me => run(me, naps.get(me), g => acts.nap(g, state, how(me)), { settling: () => {} }));
       return true;
     }
     acts.hooks.napApart = napApart;
@@ -878,7 +904,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // host knows it for every picture, `inStep`, it is right on it.)
       const slides = (me.anchor.slides || comesAndGoes(base)) && !base.geom()?.inStep, left = slides ? (pt.y - me.y) * Math.exp((frameAt - now) / 40) : 0;
       const y = overTop.level(me, Math.abs(left) < 0.5 ? pt.y : pt.y - left);
-      if (me.x !== pt.x || me.y !== y) why(me, 'follow');
+      if (me.x !== pt.x || me.y !== y) effect(me, 'follow');
       me.x = pt.x; me.y = y;
       if (slides && me.y === pt.y) me.anchor.slides = false;
       if (now > (me.nextVis || 0)) {
@@ -942,6 +968,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const me of [...cast]) {
         try {
           blink(me, now); morph(me, now); follow(me, now); keepsSize(me); gaze(me);
+          trips?.floorTime(me, now);
           acts.updateBabies(me, now);
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
@@ -1013,7 +1040,26 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // nobody to catch, all turns are the parties'.
     // While a host still has to bring the code for both (together.js) whatever is due stays due, and begins with those who
     // are free once it's here. For one alone it isn't brought, and the time doesn't count.
-    const hosts = ok => cast.filter(me => ok(me) && can(me, 'party.host'));
+    const hosts = me => can(me, 'party.host');
+    const throws = me => !me.babies.length && can(me, 'basketball.throw');
+    const catches = me => !me.babies.length && can(me, 'basketball.catch');
+    function gamesPossible() {
+      let thrower, catcher;
+      for (const me of cast) if (playsAlong(me)) {
+        if (hosts(me) || (catcher && throws(me)) || (thrower && catches(me))) return true;
+        thrower ||= throws(me);
+        catcher ||= catches(me);
+      }
+      return false;
+    }
+    // Busy players can keep a game due. Only free ones need a decision.
+    function gameChoice(me, id, ready, other) {
+      const others = other && [other];
+      if (!joins(me) || other && !joins(other)) return why(me, id, others, null);
+      const yes = admit(me, { id, turn: true }, others, null);
+      if (yes) ready.push(yes);
+      return !!yes;
+    }
     const staysAway = me => me.riding || isAway(me) || (me.alpha < 0.5 && !me.atHome && !me.moving);   // (halfway through a wormhole it is back at once)
     const hadTurn = kind => Object.assign(clocks, { played: kind, tried: false });
     const whoseTurn = (host, ball) => (ball && (clocks.played === 'party' || (!clocks.played && !host)) ? 'ball' : 'party');
@@ -1030,19 +1076,36 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (P) { hadTurn('party'); for (const me of cast) if (me !== P.host && free(me) && joinsParty(me)) joinParty(me, P); return; }
       if (fightDirector(now, dt)) return;                      // a duel, or an evil one about: no games meanwhile
-      if (!alive || chatOpen) return;
-      const ball = basketballPairs(playsAlong).length > 0;
-      if (!ball && !hosts(playsAlong).length) return;
+      if (!alive || chatOpen || !gamesPossible()) return;
       if (!together.code && cast.filter(own).length < 2) return;
       clocks.play += dt;
-      if (clocks.play < clocks.playDue * gatherings().wait) return;
-      const host = hosts(me => own(me) && !staysAway(me)).length > 0, turn = whoseTurn(host, ball), passes = turn === 'party' && !host;
-      const ready = passes ? [] : turn === 'party' ? hosts(me => joins(me)) : basketballPairs(me => joins(me));
+      if (clocks.play < clocks.playDue * directorPace().wait) return;
+      const games = [], parties = [];
+      let host = false, allowed = false, ball = false;
+      for (const me of cast) if (own(me) && hosts(me)) {
+        const yes = gameChoice(me, 'party.host', parties);
+        if (!staysAway(me)) { host = true; allowed ||= yes; }
+      }
+      const players = cast.filter(playsAlong), catchers = players.filter(catches);
+      for (const a of players.filter(throws)) for (const b of catchers) if (a !== b) {
+        if (gameChoice(a, 'basketball.throw', games, b) || !modesAvailable || !modeOf()) ball = true;
+      }
+      const barred = host && !allowed;
+      if (!ball && (barred || (modesAvailable && !host && modeOf()))) return;
+      const turn = barred ? 'ball' : whoseTurn(host, ball), passes = turn === 'party' && !host;
+      const ready = turn === 'party' ? parties : games;
       if (!passes && !(ready.length && together.ready())) return;   // due: it starts once players are free (and the code is here)
-      Object.assign(clocks, { play: 0, playDue: minutes(PLAY_EVERY) });
+      // Draw the next interval in its usual place, spend it only on a start
+      // (or a scheduled pass on a screen without a host).
+      const playDue = minutes(PLAY_EVERY);
+      if (!passes) {
+        const chosen = pick(ready);
+        if (turn === 'party') {
+          if (!startParty(chosen.members[0], () => hadTurn('party'), chosen)) return;
+        } else if (!runPair(...chosen.members, chosen, together.code.basketball)) return;
+      }
+      Object.assign(clocks, { play: 0, playDue });
       if (passes || turn === 'ball' || clocks.tried) hadTurn(turn); else clocks.tried = true;
-      if (passes) return;
-      if (turn === 'party') startParty(pick(ready), () => hadTurn('party')); else runPair(...pick(ready), { id: 'basketball.throw', turn: true }, together.code.basketball);
     }
 
     // Fights now and then: a duel about once in 30 to 60 minutes while two that fight are on screen,
@@ -1058,18 +1121,21 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const evil = cast.filter(me => me.evil);
       if (!alive && !evil.length) return false;
       const D = duelOn();
-      if (D) { if (alive) for (const me of cast) if (joins(me) && !D.fighters.includes(me)) run(me, { id: 'watch', by: D.fighters[0] }, g => fights.code.watch(g, D)); return true; }
+      if (D) { if (alive) for (const me of cast) if (joins(me) && !D.fighters.includes(me)) join(me, 'watch', D.fighters, g => fights.code.watch(g, D)); return true; }
       if (duelPair?.every(isCurrent)) return true;
       if (chatOpen) return evil.length > 0;
       for (const E of evil) {
         if (free(E) && (own(E) || showMe.of(E))) {
-          run(E, event(E, 'hunt'), g => fights.code.hunt(g, { victims: cast.filter(o => o !== E && joins(o, E)), ...hunting }));
-          runs.get(E).hunt = E.gen;
+          if (run(E, event(E, 'hunt'), g => fights.code.hunt(g, {
+            victims: cast.filter(o => o !== E && joins(o, E) && why(E, 'hunt', [o])), ...hunting,
+          }))) runs.get(E).hunt = E.gen;
         }
         if (!alive) continue;
         for (const me of cast) {
           if (me === E || me === E.evil?.target || !joins(me) || now < (me.waryAt || 0)) continue;
-          if (Math.abs(me.x - E.x) < 30 * env.S && Math.abs(me.y - E.y) < 12 * env.S) { me.waryAt = now + 5000; run(me, { id: 'keepAway', by: E }, g => fights.code.keepAway(g, E)); }
+          if (Math.abs(me.x - E.x) < 30 * env.S && Math.abs(me.y - E.y) < 12 * env.S) {
+            if (run(me, { id: 'keepAway', by: E }, g => fights.code.keepAway(g, E))) me.waryAt = now + 5000;
+          }
         }
       }
       if (!alive) return true;
@@ -1078,29 +1144,28 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (cast.length >= 2 && cast.some(me => can(me, 'fight.evil') && playsAlong(me))) clocks.evil += dt;
       const level = activity().fights;
       if (clocks.fight >= clocks.fightDue * level) {
-        const ready = fighters.filter(me => joins(me));
+        const ready = fighters.filter(me => joins(me) && why(me, 'fight.duel', undefined, null));
         if (ready.length >= 2 && fights.ready()) {
-          const A = pick(ready);
-          Object.assign(clocks, { fight: 0, fightDue: minutes(FIGHT_EVERY) });
-          startDuel(A, pick(ready.filter(o => o !== A)));
-          return true;
+          const A = pick(ready), fightDue = minutes(FIGHT_EVERY);
+          if (startDuel(A, pick(ready.filter(o => o !== A)))) {
+            Object.assign(clocks, { fight: 0, fightDue });
+            return true;
+          }
         }
       }
       if (clocks.evil >= clocks.evilDue * level && !evil.length) {
-        const ready = cast.filter(me => joins(me) && can(me, 'fight.evil'));
+        const ready = cast.filter(me => joins(me) && can(me, 'fight.evil'))
+          .map(me => admit(me, event(me, 'fight.evil'), [], null)).filter(Boolean);
         if (ready.length && fights.ready()) {
-          Object.assign(clocks, { evil: 0, evilDue: minutes(EVIL_EVERY) });
-          turnEvil(pick(ready));
-          return true;
+          const evilDue = minutes(EVIL_EVERY);
+          const chosen = pick(ready);
+          if (turnEvil(chosen.members[0], false, chosen)) {
+            Object.assign(clocks, { evil: 0, evilDue });
+            return true;
+          }
         }
       }
       return evil.length > 0;
-    }
-
-    // Every pair of one that throws and one that catches among the companions that pass ok(), none of them with babies.
-    function basketballPairs(ok) {
-      const able = cast.filter(me => ok(me) && !me.babies.length), catchers = able.filter(me => can(me, 'basketball.catch'));
-      return catchers.length ? able.filter(me => can(me, 'basketball.throw')).flatMap(a => catchers.filter(b => b !== a).map(b => [a, b])) : [];
     }
 
 
@@ -1116,7 +1181,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function activate(me) {
       emit('click', { id: me.design.id });
       if (me.sleeping) { request([me]); me.wakeRequest = true; }
-      else command([me], () => run(me, 'click', g => acts.clicked(g)));
+      else command([me], () => run(me, wish('click'), g => acts.clicked(g)));
     }
 
     // Picks one up: a press on it, or the host's hold (`dragging` from the start). It's a drag once the pointer has moved
@@ -1124,7 +1189,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function pickUp(me, pointerId, { x, y }, dragging = false) {
       const ptr = { x, y, down: true }, drag = () => {
         me.held = true;                                        // follow must leave it alone even before dragged starts
-        command([me], () => run(me, 'pickUp', g => acts.dragged(g, ptr, land), { snap: false }));
+        command([me], () => run(me, wish('pickUp'), g => acts.dragged(g, ptr, land), { snap: false }));
       };
       const move = p => {
         Object.assign(ptr, { x: p.x, y: p.y });
@@ -1168,7 +1233,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function answer(e, now, did) {
       if (e.type === 'idle') { lastInput = now - e.ms; return; }
       if (e.type === 'out') { things.pointerAt(null); return; }   // it left this screen: no input
-      if (e.type === 'key') for (const me of cast) if (me.sleeping) me.wakeRequest = true;
+      naps?.signal(e.type, now, did, travelled);
+      if (e.type === 'key') for (const me of cast) if (me.sleeping && !me.napState) me.wakeRequest = true;
       const pt = { x: e.x, y: e.y };
       // (A move without a button down, and something is still in that pointer's hand: its release never got here.)
       if (e.type === 'move') { things.pointerAt(pt); if (e.pressed === false) gesture.finish(e.pointerId, 'cancel'); else gesture.move(e.pointerId, pt); }
@@ -1324,6 +1390,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (on && !withMoves.has(me.design.id)) throw new Error(`${me.design.id} can't go on screen before its moves have loaded.`);
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
+        trips?.off(me);
         me.placedIn = me.gen; me.inLeap = null;                // (when it comes back it has a new place: putSince in core.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me) && !isAway(me);
@@ -1709,12 +1776,13 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const me = companion(id);
       if (destroyed || !started || !SIDES.has(side)) return Promise.resolve(null);
       // (One that has nowhere to stay on this screen goes over to the other one out of sight, as it is.)
-      if (!why(me, 'leave')) return Promise.resolve(null);
+      const departure = admit(me, 'leave', [], null);
+      if (!departure) return Promise.resolve(null);
       if (isAway(me) && own(me) && !showMe.of(me)) { const { x, y } = me; remove(id); return Promise.resolve({ x, y }); }
       if (!freeToGo(me)) return Promise.resolve(null);
       let finish;
       const result = new Promise(resolve => { finish = resolve; });
-      command([me], () => run(me, 'leave', async g => {
+      command([me], () => run(me, departure, async g => {
         try {
           await leaveOver(g, side);
           if (g.n !== me.gen) return;
@@ -1722,7 +1790,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           remove(id);
           finish(at);
         } finally { finish(null); }
-      }), { asked: false });
+      }));
       me.running.then(() => finish(null));                     // replaced before it began
       return result;
     }
@@ -1737,12 +1805,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (spot) {
         settle(me, false);
         arrive(me, spot); snapShape(me);
-        command([me], () => run(me, 'settle'), { asked: false });
+        command([me], () => run(me, 'settle'));
       } else {
         placeOutside(me, side, at);
         // (With nowhere to stay here it doesn't come in to be seen and go again: it is out of sight from the start.)
-        if (!import.meta.companionsEmbed && nowhere(me)) { goesAway(me); command([me], () => run(me, 'settle'), { asked: false }); }
-        else command([me], () => run(me, 'enter', async g => { await comeIn(g, side); if (!import.meta.companionsEmbed && keepsFree()) await acts.moveOn(g); }, { snap: false }), { asked: false });
+        if (!import.meta.companionsEmbed && nowhere(me)) { goesAway(me); command([me], () => run(me, 'settle')); }
+        else command([me], () => run(me, 'enter', async g => { await comeIn(g, side); if (!import.meta.companionsEmbed && keepsFree()) await acts.moveOn(g); }, { snap: false }));
       }
       return true;
     }
@@ -1760,7 +1828,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function drop(id, { x, y }) {
       if (import.meta.companionsEmbed) return;
       const me = hangAt(id, x, y);
-      if (me) command([me], () => run(me, 'drop', land, { snap: false }));
+      if (me) command([me], () => run(me, wish('drop'), land, { snap: false }));
       return !!me;
     }
     // Hanging below that point, as in the hand (acts.js: dragged). Whatever was in the hand is let go: the app has moved this one already.
@@ -1852,12 +1920,14 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       commands: {
         redraw: drawAgain,
         activate(id) { if (started && !gesture.busy() && cast.includes(all[id]) && clickableNow(all[id])) activate(all[id]); },
-        run: (me, action, options) => command([me], () => run(me, options?.what ?? 'scene', action, options)),
-        runGroup: (members, script) => command(members, () => runGroup(members, 'scene', script)),
+        run: (me, action, options) => command([me], () => run(me, options?.what === 'firstWords' ? 'firstWords' : wish(options?.what ?? 'scene'), action, options)),
+        runGroup: (members, script) => command(members, () => runGroup(members, wish('scene'), script)),
         bringTogether, enter, remove,
         ...(!import.meta.companionsEmbed && {
-          runPair: (A, B, script) => command([A, B], () => runPair(A, B, 'scene', script)),
-          startParty: onceHere(together, startParty), startDuel: onceHere(fights, startDuel), turnEvil: onceHere(fights, turnEvil),
+          runPair: (A, B, script) => command([A, B], () => runPair(A, B, wish('scene'), script)),
+          startParty: onceHere(together, me => startParty(me, null, event(me, 'party.host', true))),
+          startDuel: onceHere(fights, (a, b) => startDuel(a, b, true)),
+          turnEvil: onceHere(fights, me => turnEvil(me, true)),
           setBusy: (id, on) => setBusy(companion(id), on), leave, hold, drop, startShower, moreSnow, stopSnow,
         }),
       },
@@ -1874,10 +1944,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
 
   // The same stage and hooks are shared by every run, even one whose setup failed.
   function release(finish) {
+    if (modesAvailable) setMode(null);
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame', 'lostTrip']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

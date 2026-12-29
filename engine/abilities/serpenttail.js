@@ -26,6 +26,7 @@ function tailEnd(me) {
 
 export default {
   label: 'Fights tail',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, face = chance(0.5) ? 1 : -1;
     if (me.anchor?.rest !== 'stand' || !me.design.body.side?.tail) return;

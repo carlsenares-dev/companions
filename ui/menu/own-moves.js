@@ -340,7 +340,7 @@ export function createOwnMoves(ctx) {
     }
     return {
       moments: shown?.moments,
-      pointerOn: shown && (shown.pointerSwitch ?? !!shown.seen.pointerOn),
+      pointerOn: shown && can(asChosen(me), 'pointer'),
       pointerOff: runtime.getOptions().events?.pointer === false ? t('moves.offForAll') : null,
       ready(tile, label) {
         const { as, key, id: move } = tile;

@@ -262,16 +262,22 @@ both('What was unfinished of a deleted one has a row of its own: each comes back
   }
 });
 
-both('An editor that has it open when it’s deleted elsewhere goes on, and Undo or the list brings the deleted one back beside it', async make => {
+both('An open editor goes on after deletion and can use the picture restored by Undo or the list', async make => {
   for (const back of ['Undo', 'the list']) for (const isKept of [false, true]) {
     const { w, one } = await make(), two = await w.open(), it = await animate(two, { of: HOP, w });
     if (isKept) await it.keeps();
     const gone = await removed(one, HOP);
     for (let i = 0; i < 2; i++) assert.equal((await it.keeps()).refused?.text, undefined, 'the next strokes are kept');
     ok(await until(back === 'Undo' ? undo(one, gone) : bring(one, whole(await rowsOf(one))[0])));
-    await it.keeps(); ok(await it.uses());
-    // (Nothing was unfinished when it was deleted, and Undo made it just as it was: then it's as if nothing had happened, and that very one is used.)
-    const isAsBefore = !isKept && back === 'Undo', { used } = await days(w, isAsBefore ? [1, 2, 4, 5, it.n] : [...FIRST, it.n], `${back}, ${isKept}`);
+    await it.keeps();
+    const answer = ok(await it.uses());
+    // With no unfinished work taken away, only the switch differs between Undo and the list.
+    if (!isKept) {
+      const after = sourceOf(w);
+      assert.equal(answer.id, HOP);
+      assert.ok(isOn(after, playIn(after, HOP)));
+    }
+    const isAsBefore = !isKept, { used } = await days(w, isAsBefore ? [1, 2, 4, 5, it.n] : [...FIRST, it.n], `${back}, ${isKept}`);
     assert.deepEqual(used, [1, 2, ...(isAsBefore ? [] : [3]), 4, 5, it.n].toSorted(), `${back}, ${isKept}`);
     done(w);
   }

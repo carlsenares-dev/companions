@@ -181,6 +181,8 @@ export async function forecast(g, said, comes) {
 
 export default {
   label: 'Tells weather',
+  snowSize: 'big',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     if (me.idle && (isSnowy(me) || clockNow() - (me.forecastAt ?? -Infinity) < AGAIN)) return lookAround(g);

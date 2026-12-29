@@ -46,6 +46,7 @@ export const headroom = (me, most) => clamp(me.y - (ceiling() ?? 0) - (me.shapes
 
 export default {
   label: 'Claps wings',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, y0 = me.y, s1 = spotScale(me, spot);
     let end = spotPoint(me, spot);

@@ -69,7 +69,7 @@ export function smallOf(designs) {
 
 // ---------- one a person makes ----------
 // How a companion is drawn once its plan has added its part, as the app's log says it.
-const looks = design => looksOf(applyPlan(design), writeMade);
+export const looks = design => looksOf(applyPlan(design), writeMade);
 
 // Writes a player skin (tools/skin draws it, it is nobody's) into `folder`: `file`, and the name and the looks its
 // companion has to have.
@@ -77,6 +77,24 @@ export async function writeSkin(folder) {
   const file = path.join(folder, 'Nova.png'), png = await encodePng(TEST_SKINS.gardener.draw());
   fs.writeFileSync(file, png);
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
+}
+
+export const STRIPE = path.resolve(import.meta.dirname, '../../../tools/blocks/stripe.json');
+
+// A small figure on plain ground, sized so the picture editor takes it as a drawing.
+export async function writePicture(folder) {
+  const width = 48, height = 40, data = new Uint8Array(width * height * 4);
+  const ground = [250, 245, 220, 255], blue = [49, 99, 189, 255], dark = [20, 33, 56, 255], red = [218, 65, 87, 255];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const head = x >= 12 && x < 36 && y >= 4 && y < 24;
+    const eyes = y >= 12 && y < 16 && ((x >= 16 && x < 20) || (x >= 28 && x < 32));
+    const body = x >= 16 && x < 32 && y >= 24 && y < 32;
+    const feet = y >= 32 && y < 36 && ((x >= 16 && x < 20) || (x >= 28 && x < 32));
+    data.set(eyes || feet ? dark : head ? blue : body ? red : ground, (y * width + x) * 4);
+  }
+  const file = path.join(folder, 'Fig.png');
+  fs.writeFileSync(file, await encodePng({ width, height, data }));
+  return file;
 }
 
 // A file in `folder` that is called like the one that stands for an app every computer has, with nothing in it: `file`, and the

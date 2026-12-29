@@ -71,9 +71,9 @@ export async function hours(who, { minutes = 120, seed = 'a', never = false, off
       const { things, notice } = w;
       // (How deep it lies: this deep everywhere a while after it began, unless the weather says it itself.)
       w.depthAt ??= () => { const t = wall() - NOON, last = asked.at(-1); return last !== undefined && t > last + 20000 && t < last + 5 * MINUTE + melting.lies ? 3 : 0; };
-      w.things = me => things(me).map(([id, share, act, rest], i) => [id, share, i ? act : g => { got.throws.push({ id: me.design.id, at: world.now - from, phase: phase() }); return timed(me, act)(g); }, rest]);
+      w.things = me => things(me).map(([id, share, act, rest, ...details], i) => [id, share, i ? act : g => { got.throws.push({ id: me.design.id, at: world.now - from, phase: phase() }); return timed(me, act)(g); }, rest, ...details]);
       // (What it is told as it rests can also be a ball for the pointer, or one at it.)
-      w.notice = me => { const script = notice(me), flake = script?.id === 'flake'; return script && (g => { if (flake) got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }); };
+      w.notice = me => { const script = notice(me), flake = script?.id === 'flake'; return script && Object.assign(g => { if (flake) got.flakes.push({ id: me.design.id, at: world.now - from }); return timed(me, script)(g); }, script); };
     };
     // The snowmen there are now: each once, by whom and when it was begun, how large, whether it is one `beside` a big one, whether somebody made it of a ball that the person didn't take (`gift`: endings.js), and whether it was finished
     // (one that is begun and broken off between two looks is only counted).

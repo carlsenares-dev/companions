@@ -18,6 +18,7 @@ const SWINGS = 4, ROCK = 0.42;   // how often it swings, and how far to a side a
 
 export default {
   label: 'String swing',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

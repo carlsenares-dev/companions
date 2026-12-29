@@ -14,6 +14,7 @@ import { make } from '../ui/menu/pages/make.js';
 import { createPlace } from '../ui/menu/place.js';
 import { withOwn } from '../ui/menu/pages/moves-own.js';
 import { movesOf } from '../ui/menu/pages/moves-list.js';
+import { forAll } from '../engine/activity.js';
 import { STRINGS } from '../ui/strings.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -126,9 +127,16 @@ for (const host of ['app', 'preview']) {
     assert.deepEqual(controls().slice(-2), [more('walk'), 'moves:new:walk']);
     assert.deepEqual(controls().filter(key => key.startsWith('does:')), ['does:' + own(1), hop]);
     assert.deepEqual(when(), ['When it walks', 'When it hops']);
+    const spoken = key => page.find(key).getAttribute('aria-label');
+    assert.match(spoken('does:' + own(1)), /When it walks/);
+    assert.equal(spoken(hop), 'Hops, When it hops');
     await page.key(more('walk'));
     assert.equal(page.focus(), 'show:' + ready('walk', 'walk'));
     assert.deepEqual(when(), []);
+    assert.equal(spoken(mark('walk', 'hop')), 'Hops, When it walks');
+    assert.equal(spoken(hop), 'Hops, When it hops');
+    assert.match(spoken('show:' + ready('hop', null)), /When it hops/);
+    assert.match(spoken('does:' + own(1)), /When it walks/);
     assert.deepEqual(group.querySelectorAll('.yours').map(el => el.textContent), ['When it walks', 'When it hops']);
     assert.equal(page.find(more('walk')), null);
     assert.ok(page.find(mark('walk', 'dash')) && page.find(mark('hop', 'slowhop')));
@@ -187,6 +195,56 @@ for (const host of ['app', 'preview']) {
     }
   });
 
+  test(host + ' groups with ready moves have no changing count, Basics keeps its count', async t => {
+    const { page } = await start(t, host, small(), { ways: 'groups' });
+    const check = () => {
+      assert.equal(page.part('free').querySelector('.count'), null);
+      assert.equal(page.part('travel').querySelector('.count'), null);
+      assert.ok(page.part('basics').querySelector('.count'));
+    };
+    check();
+    await page.key('moves:free');
+    check();
+    await page.key(more('free'));
+    check();
+  });
+
+  test(host + ' general travel stays marked beside a drawn trip until a ready trip is picked', async t => {
+    const { page, saved, writes } = await start(t, host, add(small(), 'travel', 1));
+    const general = mark('travel', 'general'), trip = 'does:' + own(1), before = writes(), first = saved();
+    assert.ok(page.isOn(trip) && page.isOn(general));
+    assert.notEqual(page.why(general), STRINGS['editor.general']);
+    await page.key(general);
+    assert.deepEqual([writes(), saved()], [before, first]);
+    await page.key(more('travel'));
+    await page.key(mark('travel', 'teleport'));
+    assert.equal(page.isOn(general), false);
+    assert.ok(page.isOn(trip));
+    await page.key(general);
+    assert.ok(page.isOn(trip) && page.isOn(general));
+    assert.deepEqual(saved().picks.travel, [playId(1)]);
+  });
+
+  test(host + ' pointer play inherits on for everyone until switched off here', async t => {
+    const { page, win, saved } = await start(t, host);
+    const key = mark('pointer', null), first = saved(), events = forAll.events;
+    t.after(() => { forAll.events = events; });
+    assert.equal(page.isOn(key), false);
+    assert.equal(win.animations.list(ID).pointerSwitch, null);
+    forAll.events = { pointer: true };
+    const options = page.does.runtime.getOptions;
+    page.does.runtime.getOptions = () => ({ ...options(), events: forAll.events });
+    page.render();
+    assert.ok(page.isOn(key));
+    await page.key(key);
+    assert.equal(page.isOn(key), false);
+    assert.equal(win.animations.list(ID).pointerSwitch, false);
+    assert.deepEqual(saved().picks, first.picks);
+    await page.back();
+    assert.equal(win.animations.list(ID).pointerSwitch, null);
+    assert.ok(page.isOn(key));
+  });
+
   test(host + ' own choices, names, copies and deletion with unfinished paint', async t => {
     const { page, saved, win, disk } = await start(t, host, add(add(small(), 'sleep', 1), 'sleep', 2));
     const first = saved(), one = own(1);
@@ -235,6 +293,64 @@ for (const host of ['app', 'preview']) {
     await page.choose(own(2), 'Change');
     assert.deepEqual(page.editor.given.play.pictures, changed.play.pictures);
     assert.equal(disk.made().size, 1);
+  });
+
+  for (const typed of [false, true]) test(host + ' a page rename follows unfinished paint unless the editor named it, typed ' + typed, async t => {
+    const { page, win, disk, saved } = await start(t, host, add(small(), 'sleep', 1));
+    const id = playId(1), changed = animation(saved(), 'sleep', 1, ROWS.map(row => '.' + row.slice(1)));
+    await page.choose(own(1), 'Change');
+    page.editor.draws(changed, typed ? 'Mine' : page.editor.given.name);
+    await win.drafts.flush();
+    page.editor.goBack(); await settle();
+    await page.types(own(1), 'Curl up');
+    await page.choose(own(1), 'Change');
+    assert.equal(page.editor.given.name, typed ? 'Mine' : 'Curl up');
+    const two = await other(disk);
+    assert.equal((await two.animations.rename(ID, id, 'Tuck in', two.animations.list(ID))).refused, undefined);
+    await settle();
+    await page.editor.use(); await settle();
+    assert.deepEqual(saved().plays.map(p => [p.id, p.name, p.pictures]), [[id, typed ? 'Mine' : 'Tuck in', changed.play.pictures]]);
+    assert.equal(saved().picks.sleep, id);
+    assert.equal(disk.drafts().size, 0);
+  });
+
+  for (const as of ['sleep', 'pointer']) test(host + ' a press on the ' + as + ' mark between drawing and Use keeps one animation and turns it on', async t => {
+    const { page, win, saved } = await start(t, host, add(add(small(), as, 1), as, 2));
+    const first = saved(), key = 'does:' + own(1);
+    await page.choose(own(1), 'Change');
+    page.editor.draws(animation(first, as, 1, ROWS.map(row => '.' + row.slice(1))), 'Later');
+    await win.drafts.flush();
+    page.editor.goBack(); await settle();
+    await page.key(key);
+    assert.ok(page.isOn(key));
+    if (as === 'pointer') {
+      await page.key(key);
+      assert.equal(page.isOn(key), false);
+    }
+    await page.choose(own(1), 'Change');
+    await page.editor.use(); await settle();
+    assert.deepEqual(saved().plays.map(p => p.id), first.plays.map(p => p.id));
+    assert.equal(saved().plays[0].name, 'Later');
+    assert.equal(saved().picks[as], playId(1));
+    assert.ok(page.isOn(key));
+    if (as === 'pointer') assert.equal(win.animations.list(ID).pointerSwitch, true);
+  });
+
+  test(host + ' Use chooses a new sleep after a ready one was picked on the page', async t => {
+    const { page, win, saved } = await start(t, host);
+    await page.make('sleep');
+    const { id } = page.editor.given, data = animation(saved(), 'sleep', 1);
+    page.editor.draws({ ...data, play: { ...data.play, id } }, 'Curl');
+    await win.drafts.flush();
+    page.editor.goBack(); await settle();
+    await page.key(more('sleep'));
+    await page.key(mark('sleep', 'sit'));
+    assert.equal(saved().picks.sleep, 'sit');
+    await page.key('own:open:' + local(id));
+    await page.editor.use(); await settle();
+    assert.deepEqual(saved().plays.map(p => p.id), [id]);
+    assert.equal(saved().picks.sleep, id);
+    assert.ok(page.isOn('does:' + local(id)));
   });
 
   test(host + ' the body can wait while an animation is made and used', async t => {

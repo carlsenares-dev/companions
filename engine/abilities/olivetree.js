@@ -96,6 +96,7 @@ export function besideHer(me, at, half = 8) {
 
 export default {
   label: 'Grows tree',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;

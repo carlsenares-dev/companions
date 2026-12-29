@@ -640,7 +640,8 @@ export function validAnimationPicture({ play, colors, names, follows, limbs }) {
 function drawingAnimation(source) {
   const picture = ['play', 'colors', 'names', 'follows', 'limbs'];
   const { id, start, choices, pointer, pending, body } = source;
-  if (!hasOnly(source, ['plan', 'by', 'for', 'id', 'start', 'choices', 'pointer', ...picture], ['pending', 'deleted', 'body'])
+  if (!hasOnly(source, ['plan', 'by', 'for', 'id', 'start', 'choices', 'pointer', ...picture], ['pending', 'deleted', 'body', 'named'])
+      || (start === null ? source.named !== undefined : !source.named || cleanName(source.named) !== source.named)
       || (body !== undefined && !isMark(body))
       || (source.deleted !== undefined && (source.deleted !== true || start === null))
       || !isMadeId(source.for) || !validAnimationPicture(source) || source.play.id !== id || !(start === null || isMark(start))

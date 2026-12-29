@@ -63,7 +63,7 @@ function whyNot({ reason, inPicture }) {
   if (inPicture && ['room', 'nothing'].includes(reason)) return [t('moves.onScreen'), t('moves.noPreview')];
   return [t(!inPicture && ['room', 'paused'].includes(reason) ? `reason.${reason}` : 'showFailed')];
 }
-const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.focus ?? (row.key ? `show:${row.id}:${row.key}` : row.id), 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, row.own?.when ?? row.when, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
+const player = (at, row, words) => ({ type: 'button', key: 'play', 'data-focus': row.focus ?? (row.key ? `show:${row.id}:${row.key}` : row.id), 'aria-pressed': String(isNow(at, row)), 'aria-label': [`${t('showMe')}: ${row.label}`, row.spokenWhen ?? row.own?.when ?? row.when, words].filter(Boolean).join('. '), onclick: () => play(at, row) });
 const moment = row => row.when ? h('small', { class: 'when', key: 'when' }, row.when) : null;
 const named = row => (row.special ? [icon('special'), row.label] : row.label);
 // (own, one, toggle: moves-own.js)
@@ -71,7 +71,8 @@ const hasMark = row => !row.own?.isNew && (row.isSwitch || row.toggle);
 function checkOf({ place, does, me }, row, tabindex) {
   if (row.own?.isNew) return goesOn(row);
   if (!hasMark(row)) return null;
-  const mark = check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one && row.radio !== 'pointer', tabindex, label: row.label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
+  const label = row.spokenWhen ? `${row.label}, ${row.spokenWhen}` : row.label;
+  const mark = check({ focus: `does:${row.id}`, key: 'check', on: row.on, one: row.one && row.radio !== 'pointer', tabindex, label, locked: row.own ? row.shut : row.locked, toggle: row.toggle ?? (on => does.set(place.id, { does: pressed(me, row, on) }, row.label)) });
   if (row.radio) mark.props['data-choice'] = row.radio;
   return mark;
 }
@@ -148,7 +149,7 @@ function asGroups(at, groups) {
   }
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
     const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = allRows(group).filter(move => hasMark(move) && !move.one), isOpen = place.isOpen(keyOf(group));
-    if (switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
+    if (!group.hasReady && switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
     return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? choices(group, 'row', inside, at.does) : null);
   }));
 }

@@ -25,6 +25,7 @@ const ABOVE = 0.0001;            // (me.sink above 0: it's cut off where the sur
 
 export default {
   label: 'Dives through',
+  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s, x0 = me.x, from = placeOn(start, x0, me.y);
     let end = spotPoint(me, spot);

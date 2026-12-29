@@ -181,6 +181,7 @@ async function alone(g) {
 
 export default {
   label: 'Lost and found',
+  size: ['small', 'medium'],
   // Who it has something for (Show me brings one on screen when none is: runtime/showme.js).
   partners: Object.keys(LOST),
   async idle(g) {

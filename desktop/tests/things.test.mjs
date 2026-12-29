@@ -117,10 +117,13 @@ test('its box goes to the app inside its own, a grab names nobody, and every end
   // And the next press is a companion's, by its name.
   const { x, y, width, height } = regions().find(r => r.id === 'bit'), onBit = { x: x + width / 2, y: y + height / 2 };
   seen = sent('set_capture').length;
+  const before = Date.now();
   await mouse('mouseMoved', onBit); await mouse('mousePressed', onBit, 1); await mouse('mouseReleased', onBit);
   await settle();
   assert.deepEqual(captures(), [[true, 'bit'], [false, 'bit']]);
-  assert.ok(await resting() < 400, 'that was work');
+  // (Without it the rest would be 400 ms longer than the time since `before`, however slow the computer is.)
+  const rest = await resting(), since = Date.now() - before;
+  assert.ok(rest <= since, `that was work: at rest for ${rest} ms, pressed at most ${since} ms ago`);
   assert.deepEqual([await ends(), app.errors], [[3, 2], []]);
 });
 

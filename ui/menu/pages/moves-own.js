@@ -98,7 +98,7 @@ function drawn(group, its, own, design, place, does) {
       }
       const waits = tile.needs && t('editor.waits.' + tile.needs, { move: label });
       const needs = ['arms', 'wideArms', 'legs'].includes(tile.needs) ? t('editor.lacks.' + tile.needs) : waits;
-      const locked = needs || (tile.stays && t('editor.stays')) || (tile.id === 'general' && tile.plays && label) || null;
+      const locked = needs || (tile.stays && t('editor.stays')) || (tile.id === 'general' && tile.plays && t('editor.fliesItself')) || null;
       if (tile.on && needs) group.lines.push({ key: id, text: waits + ' ' + until });
       rows.push({ id, label, as, focus: 'show:' + id, key: tile.key, how: { ready: id }, ready: tile, one: !several,
         on: tile.on, isDone: tile.plays, locked,
@@ -114,14 +114,18 @@ function drawn(group, its, own, design, place, does) {
     }
   }
   const reveal = first && { focus, open() { view.open = true; does.goTo('show:' + first); } };
-  return { ...group, drawn: true, rows: byMoment(group.moments, rows, view.open), reveal, below };
+  return { ...group, drawn: true, hasReady: moments.some(moment => moment.tiles.length),
+    rows: byMoment(group.moments, rows, view.open), reveal, below };
 }
 
 // Only distinguish moments that actually have something to show.
 function byMoment(moments, rows, open) {
   const present = moments.filter(as => rows.some(row => (row.as ?? 'idle') === as));
   const title = as => t('editor.when.' + as);
-  for (const row of rows) row.when = !open && present.length > 1 && row.as ? title(row.as) : null;
+  for (const row of rows) {
+    row.spokenWhen = moments.length > 1 && row.as ? title(row.as) : null;
+    row.when = !open && present.length > 1 ? row.spokenWhen : null;
+  }
   if (!open || present.length < 2) return rows;
   return present.flatMap(as => [{ id: 'when:' + as, heading: title(as) }, ...rows.filter(row => (row.as ?? 'idle') === as)]);
 }

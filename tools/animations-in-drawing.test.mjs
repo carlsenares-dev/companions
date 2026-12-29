@@ -14,6 +14,12 @@ const add = async (window, as) => {
   const { id } = await window.animations.open(ID, { as });
   return out(window.made.drawing(ID).source, id, 'Nap', as);
 };
+const redrawn = (data, name) => ({ ...data, name, play: flat(data.play.as, [ROWS.map(row => '.' + row.slice(1))], { id: data.play.id, name }) });
+async function redrawElsewhere(disk, data) {
+  const other = await disk.open(), animation = data.play.id;
+  await other.animations.open(ID, { animation });
+  assert.equal((await use(other, redrawn(data, 'Theirs'))).id, animation);
+}
 const use = (win, data) => win.animations.use(ID, data.play.id, data);
 async function keep(win, data) {
   const promise = win.animations.keep(ID, data.play.id, data, data.name);
@@ -100,12 +106,12 @@ for (const host of ['app', 'preview']) {
     assert.deepEqual(sourceIn(disk).plays.map(p => p.name), ['Another']);
   });
 
-  test(host + ' two windows editing the same animation keep both', async t => {
+  test(host + ' two windows drawing different pictures of the same animation keep both', async t => {
     const { disk, win } = await start(t, host), data = await add(win);
     assert.equal((await use(win, data)).on, true);
     const other = await disk.open(), animation = data.play.id;
     for (const w of [win, other]) assert.equal((await w.animations.open(ID, { animation })).from, 'kept');
-    const one = await use(win, { ...data, name: 'One' }), two = await use(other, { ...data, name: 'Two' });
+    const one = await use(win, redrawn(data, 'One')), two = await use(other, { ...data, name: 'Two' });
     assert.equal(one.on, true);
     assert.equal(two.on, false);
     assert.equal(two.became, 'as-new');
@@ -146,7 +152,7 @@ for (const host of ['app', 'preview']) {
     assert.equal(sourceIn(disk).colors[sourceIn(disk).plays[0].pictures[0].art[3][3]], '#ab1234');
   });
 
-  test(host + ' matching pictures alone never retire a draft, and a later choice is guarded', async t => {
+  test(host + ' matching pictures alone never retire a draft, and Use chooses it again', async t => {
     const { disk, win } = await start(t, host), data = await add(win);
     const animation = data.play.id;
     assert.equal((await use(win, data)).on, true);
@@ -155,11 +161,11 @@ for (const host of ['app', 'preview']) {
     const next = await restart(disk);
     assert.equal((await next.animations.open(ID, { animation })).from, 'draft');
     await next.animations.pick(ID, 'sleep', null);
-    const copy = await use(next, { ...data, name: 'Other' });
-    assert.equal(copy.on, false);
-    assert.ok(copy.text);
-    assert.deepEqual(sourceIn(disk).plays.map(p => p.name), ['Nap', 'Other']);
-    assert.equal(sourceIn(disk).picks.sleep, undefined);
+    const answer = await use(next, { ...data, name: 'Other' });
+    assert.equal(answer.on, true);
+    assert.equal(answer.id, animation);
+    assert.deepEqual(sourceIn(disk).plays.map(p => p.name), ['Other']);
+    assert.equal(sourceIn(disk).picks.sleep, animation);
   });
 
   test(host + ' a letter reused by the body cannot recolor a new picture', async t => {
@@ -295,6 +301,47 @@ for (const host of ['app', 'preview']) {
     }
   });
 
+  test(host + ' Use switches the same pointer animation back on when only pointer play changed', async t => {
+    const { disk, win } = await start(t, host), data = await add(win, 'pointer'), animation = data.play.id;
+    assert.equal((await use(win, data)).on, true);
+    await win.animations.open(ID, { animation });
+    const later = redrawn(data, data.name);
+    await keep(win, later);
+    const list = () => win.animations.list(ID);
+    assert.equal((await win.animations.pointer(ID, false, list(), animation)).refused, undefined);
+    assert.equal(list().pointerSwitch, false);
+    assert.equal(sourceIn(disk).picks.pointer, animation);
+    assert.equal((await use(win, later)).id, animation);
+    const next = sourceIn(disk);
+    assert.deepEqual(next.plays, [later.play]);
+    assert.deepEqual([next.picks.pointer, next.pointerOn, list().pointerSwitch], [animation, true, true]);
+  });
+
+  test(host + ' after the intent was saved a rename or another choice still protects the first drawing', async t => {
+    for (const rename of [false, true]) {
+      const { disk, win } = await start(t, host), data = await add(win), animation = data.play.id;
+      await use(win, data);
+      await win.animations.open(ID, { animation });
+      const later = redrawn(data, data.name);
+      await keep(win, later);
+      disk.refuse.add('made.save');
+      assert.ok((await quietly(() => use(win, later))).refused);
+      disk.refuse.clear();
+      assert.ok(draftOf(disk).pending);
+      const next = await restart(disk);
+      if (rename) await next.animations.rename(ID, animation, 'Other');
+      else await next.animations.pick(ID, 'sleep', 'sit');
+      const { editor } = await next.animations.open(ID, { animation });
+      assert.equal(editor.name, data.name);
+      const answer = await use(next, later);
+      assert.equal(answer.became, 'as-new');
+      assert.equal(answer.on, false);
+      const saved = sourceIn(disk);
+      assert.deepEqual(saved.plays.map(p => p.pictures), [data.play.pictures, later.play.pictures]);
+      assert.equal(saved.picks.sleep, rename ? animation : 'sit');
+    }
+  });
+
   test(host + ' switching pointer play off says which switch to retry when settings cannot be saved', async t => {
     const { disk, win } = await start(t, host);
     const shown = () => win.animations.list(ID);
@@ -359,7 +406,7 @@ for (const host of ['app', 'preview']) {
     const old = data.play.id;
     await use(win, data);
     await win.animations.open(ID, { animation: old });
-    await win.animations.rename(ID, old, 'Theirs');
+    await redrawElsewhere(disk, data);
     const mine = call(data, old, 'Mine'), made = await use(win, mine);
     assert.equal(made.became, 'as-new');
     const later = call(mine, made.id, 'Later');
@@ -379,7 +426,7 @@ for (const host of ['app', 'preview']) {
     for (let at = 0; at < 7; at++) {
       const { disk, win } = await start(t, host), data = await add(win);
       await use(win, data);
-      await win.animations.rename(ID, data.play.id, 'Theirs');
+      await redrawElsewhere(disk, data);
       const mine = call(data, data.play.id, 'Mine');
       await keep(win, mine);
       const writes = stopAt(win, at, 'lost');
@@ -442,7 +489,7 @@ for (const host of ['app', 'preview']) {
   test(host + ' a stroke while a separate animation is being written belongs to that animation', async t => {
     const { disk, win } = await start(t, host), data = await add(win), id = data.play.id;
     await use(win, data);
-    await win.animations.rename(ID, id, 'Theirs');
+    await redrawElsewhere(disk, data);
     const [answer] = await crossing(win, () => use(win, call(data, id, 'Mine')), 'made.save',
       () => keep(win, call(data, id, 'Later')));
     assert.equal(answer.became, 'as-new');
@@ -568,14 +615,15 @@ for (const host of ['app', 'preview']) {
     assert.equal(sourceIn(disk).plays.length, 3);
   });
 
-  test(host + ' after the page switched this dance off, a later change goes beside it', async t => {
+  test(host + ' after the page switched this dance off, Use switches it back on', async t => {
     const { disk, win } = await start(t, host), data = await add(win, 'dance'), id = data.play.id;
     await use(win, data);
     await win.animations.turn(ID, id, false);
     const answer = await use(win, call(data, id, 'Later'));
-    assert.equal(answer.became, 'as-new');
-    assert.equal(answer.on, false);
-    assert.deepEqual(sourceIn(disk).plays.map(p => p.name), ['Nap', 'Later']);
+    assert.equal(answer.became, 'kept');
+    assert.equal(answer.on, true);
+    assert.deepEqual(sourceIn(disk).plays.map(p => p.name), ['Later']);
+    assert.deepEqual(sourceIn(disk).picks.dance, [id]);
   });
 }
 

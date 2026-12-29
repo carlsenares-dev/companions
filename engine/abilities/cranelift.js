@@ -31,6 +31,7 @@ const HANG = 7;                  // from the cable's end to the roof it holds, i
 
 export default {
   label: 'Crane ride',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

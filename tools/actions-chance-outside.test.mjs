@@ -158,13 +158,14 @@ async function sequence(kind, seed, counts) {
     press(it, `${short(hand.id)} put back`, () => it.window.animations.restore(ID, structuredClone(hand.undo)), { writes: (was, now) => { const fresh = now.plays?.filter(({ id }) => !was || !playIn(was, id)) ?? []; return [...others(only(/: new$/, /^choice: /, 'pointer')(was, now)), ...(fresh.length === 1 && starOfPlay(now, fresh[0].id) === hand.number ? [] : ['it isn’t that one']), ...(isThere(was, hand.id, hand.number) ? ['it was there already'] : [])]; },
       wrote: (was, now) => { if (playIn(now, hand.id) && !playIn(was, hand.id)) gone.delete(hand.id); isTied(it, now, hand.id, hand.number); oneMore(was, hand.number); } });
   };
-  // What counts of an animation when it's asked whether it's still the same one: its name, what is seen, and what each color goes along with (by the
-  // names of the colors: letters can change). For now and then, and dances: whether it's on, and not which others are.
+  // A first Use compares the drawing, including what its colors follow.
+  // Restoring also compares the name. A retry counts the choice too.
   function standing(source, id, as) {
     const play = playIn(source, id), choice = isSwitched(as) ? play && isOn(source, play) : choices(source, as), { names = {}, follows = {} } = source;
     const used = play ? [...new Set(play.pictures.flatMap(({ art }) => [...art.join('').replaceAll('.', '')]))] : [];
-    return { id, as, choice, ...(play && { name: play.name, shown: shown(source, play), ties: used.map(ch => `${names[ch]} ${follows[ch] === ch ? 'itself' : names[follows[ch]] ?? follows[ch] ?? ''}`).toSorted() }) };
+    return { id, as: play?.as ?? as, choice, ...(play && { name: play.name, shown: shown(source, play), ties: used.map(ch => `${names[ch]} ${follows[ch] === ch ? 'itself' : names[follows[ch]] ?? follows[ch] ?? ''}`).toSorted() }) };
   }
+  const pictureOf = ({ name, choice, ...picture }) => picture;
   const animations = {
     async open(it, list) {
       const rows = [...list.seen.plays ?? [], ...list.drafts], of = rows.length && chance(0.65) ? one(rows).id : null, asked = it.window.animations.open(ID, of ? { animation: of } : { as: one(['walk', 'sleep', 'attack', 'idle', 'idle', 'dance']) });
@@ -179,6 +180,11 @@ async function sequence(kind, seed, counts) {
       // began: what it was when work on it began. null: nobody knows.
       const as = editor.out().play.as, [seen, there] = [list.seen, sourceOf(w)].map(source => source && standing(source, editor.id, as));
       editor.began = editor.from === 'draft' ? w.book.get(editor.n)?.began ?? null : same(seen, there) ? there : null;
+      if (editor.from === 'draft' && editor.began?.name && editor.name === there?.name) editor.began = { ...editor.began, name: editor.name };
+      // first: what it was opened with. Whatever is kept under its id later, and isn't what this one was made of, is the other window's.
+      editor.first = editor.n;
+      // isRetry: whether a “Use it” of this work was asked for and never answered as kept.
+      editor.isRetry = editor.from === 'draft' && unfinishedAnimations(w).some(draft => draft.of === editor.id && draft.source.pending);
       // on: the drawing it was opened on, as far as that's known.
       const [older, newer] = [list.seen, sourceOf(w)].map(source => source && bodyOf(source));
       editor.on = editor.from === 'draft' ? w.book.get(editor.n)?.on ?? null : same(older, newer) ? newer : null;
@@ -191,19 +197,26 @@ async function sequence(kind, seed, counts) {
       if (!editor || editor.isUsing) return;                       // (the button waits for the press before)
       editor.isUsing = true;
       const { n, name } = editor, { as } = editor.out().play, { id } = editor;
+      // (What stays unfinished after a “Use it” that was answered is no attempt of this editor any more.)
+      const retry = editor.isRetry;
+      const usedName = was => !retry && editor.began?.name === name ? playIn(was, id)?.name ?? name : name;
       press(it, `“Use it” of ${short(id)}, ${n}`, editor.presses, { isOther: (was, its) => its === id && !same(editor.on, bodyOf(was)), writes(was, now) {
         if (!was) return ['it made a companion'];
         const mine = now.plays?.filter(play => starOfPlay(now, play.id) === n && (starOfPlay(was, play.id) !== n || !same(play, playIn(was, play.id)))).map(play => play.id) ?? [], found = differences(was, now), it = found.length ? mine.at(-1) : null;
         const its = it ? playIn(now, it) : null, before = it ? playIn(was, it) : null, wrong = [];
-        if (!it) { if (others(found, /^choice: /, 'pointer').length) wrong.push(...found); } else if (its.name !== name || its.as !== as) wrong.push(`it's ${its.name} for ${its.as}`);
+        if (!it) { if (others(found, /^choice: /, 'pointer').length) wrong.push(...found); } else if (its.name !== usedName(was) || its.as !== as) wrong.push(`it's ${its.name} for ${its.as}`);
         // (One that somebody else has changed since isn't written over: whatever was there has to be what this one was made of.)
         if (before && starOfPlay(was, it) !== null && !comesFrom(n, starOfPlay(was, it))) wrong.push(`it's written over ${starOfPlay(was, it)}`);
         // (It takes the place of the one it was made of, or is chosen when it's new, as long as nothing of that is another one.)
         // (Nor when the other window has drawn on with the same unfinished one: that is the other's then.)
-        const isTheirs = [...w.book].some(([number, one]) => number > n && one.id === id && w.sure.has(number)), began = isTheirs ? null : editor.began;
-        if (it && began && same(standing(was, began.id, as), began) && (began.name ? !before : !isOn(now, its))) wrong.push(`it went apart, and nothing of ${short(began.id)} was another one`);
+        const isTheirs = [...w.book].some(([number, one]) => number > editor.first && number !== n && one.id === id && w.sure.has(number) && !comesFrom(n, number)), began = isTheirs ? null : editor.began;
+        if (it && began) {
+          const last = standing(was, began.id, as);
+          const unchanged = retry ? same(last, began) : same(pictureOf(last), pictureOf(began));
+          if (unchanged && ((began.name && !before) || !isOn(now, its))) wrong.push(`it went apart, and nothing of ${short(began.id)} was another one`);
+        }
         return [...wrong, ...others(found, `${short(it ?? '')}: pictures`, `${short(it ?? '')}: name`, `${short(it ?? '')}: new`, `choice: ${as}`, `choice: ${before?.as}`, 'pointer'), ...repainted(was, now, it ? [it] : [])];
-      }, wrote: (was, now) => { const mine = now.plays.findLast(play => starOfPlay(now, play.id) === n && play.name === name); if (mine) editor.began = standing(now, mine.id, as); count(unfinished(w).length ? 'animations used beside an unfinished drawing' : 'animations used'); const [fresh] = now.plays?.filter(({ id: its }) => !playIn(was, its)) ?? []; if (fresh) { gone.delete(fresh.id); if (was.plays?.some(({ id: its }) => starOfPlay(was, its) === n)) copies.set(n, (copies.get(n) ?? 0) + 1); } }, then: answer => { editor.isUsing = false; if (answer?.became === 'as-new') count('animations gone apart'); } });
+      }, wrote: (was, now) => { const mine = now.plays.findLast(play => starOfPlay(now, play.id) === n && play.name === usedName(was)); if (mine) editor.began = standing(now, mine.id, as); count(unfinished(w).length ? 'animations used beside an unfinished drawing' : 'animations used'); const [fresh] = now.plays?.filter(({ id: its }) => !playIn(was, its)) ?? []; if (fresh) { gone.delete(fresh.id); if (was.plays?.some(({ id: its }) => starOfPlay(was, its) === n)) copies.set(n, (copies.get(n) ?? 0) + 1); } }, then: answer => { editor.isUsing = false; editor.isRetry = !answer || !!answer.refused; if (answer?.became === 'as-new') count('animations gone apart'); } });
     },
     leave(it) { const editor = one(it.animations); if (editor) { it.animations.splice(it.animations.indexOf(editor), 1); editor.stop(); says(`${it.name}: leaves ${short(editor.id)}`); } },
     discard(it) { const editor = one(it.animations); if (editor) { const { id } = editor; it.animations.splice(it.animations.indexOf(editor), 1); press(it, `what is unfinished of ${short(id)} discarded`, () => it.window.animations.discard(ID, id), { then: answer => { if (!answer?.refused) { it.discarded = id; count('discarded'); } } }); } },

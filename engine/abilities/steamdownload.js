@@ -8,6 +8,7 @@ import { clientCard } from './steamparts.js';
 
 export default {
   label: 'Downloads game',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, u = unitOf(me.s);
     standHere(me); setShape(me, 'normal', 'front'); p.eyes = 'up';
