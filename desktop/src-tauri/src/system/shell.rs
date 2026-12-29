@@ -65,41 +65,28 @@ pub enum Notification {
     Other,
 }
 
-/// The focused window.
 pub struct Focus<'a> {
-    pub window: u64,
-    pub pid: u32,
     pub monitor: &'a str,
     pub bounds: Rect,
     pub captioned: bool,
 }
 
-/// Whether a monitor is in full screen, and by whose window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FullScreen {
-    No,
-    /// Presentation mode, which is the whole desktop's: nobody says which window it is.
-    Presentation,
-    By { window: u64, pid: u32 },
-}
-
 /// Presentation mode clears every screen. Busy or exclusive Direct3D only confirms a focused
 /// window with a title bar that fills its monitor (a maximized window can do that too).
-pub fn full_screen(monitor: &Monitor, state: Notification, focus: Option<&Focus<'_>>, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> FullScreen {
+pub fn full_screen(monitor: &Monitor, state: Notification, focus: Option<&Focus<'_>>, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
     if state == Notification::Presenting {
-        return FullScreen::Presentation;
+        return true;
     }
     if let Some(f) = focus.filter(|f| f.monitor == monitor.id) {
         if fills(&f.bounds, monitor, f.captioned) {
-            let is = !f.captioned || state == Notification::Busy;
-            return if is { FullScreen::By { window: f.window, pid: f.pid } } else { FullScreen::No };
+            return !f.captioned || state == Notification::Busy;
         }
         // A focused pop-up may be absent from the list of ordinary windows.
         if takes_half(&f.bounds, &monitor.bounds) {
-            return FullScreen::No;
+            return false;
         }
     }
-    full_screen_behind_focus(monitor, windows, captioned, taskbars).map_or(FullScreen::No, |w| FullScreen::By { window: w.id, pid: w.pid })
+    full_screen_behind_focus(monitor, windows, captioned, taskbars)
 }
 
 // At fractional scale the two rounded edges can be one pixel farther apart than
@@ -125,23 +112,23 @@ fn takes_half(window: &Rect, monitor: &Rect) -> bool {
     window.intersect(monitor).is_some_and(|r| area(&r) * 2 >= area(monitor))
 }
 
-/// The window in full screen behind a small focused one, on another screen or behind Alt+Tab.
+/// Full screen behind a small focused window, on another screen or behind Alt+Tab.
 /// When a window goes full screen the shell puts that monitor's taskbar behind it,
 /// and it stays there after the focus moves on. So: the front-most window covering the whole
 /// monitor is borderless and in front of the monitor's taskbar, if it has one (a second monitor often has none), and
 /// nothing in front of it takes half the monitor or more (a small window on top, like picture-in-picture, is fine).
 /// `windows` are front to back; `captioned` says which have a title bar.
-fn full_screen_behind_focus<'a>(monitor: &Monitor, windows: &'a [AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> Option<&'a AppWindow> {
+fn full_screen_behind_focus(monitor: &Monitor, windows: &[AppWindow], captioned: &[bool], taskbars: &[Taskbar]) -> bool {
     let bar = taskbars.iter().find(|t| t.monitor == monitor.id);
     for (w, &title_bar) in windows.iter().zip(captioned) {
         if fills(&w.bounds, monitor, title_bar) {
-            return (!title_bar && bar.is_none_or(|bar| w.z > bar.z)).then_some(w);
+            return !title_bar && bar.is_none_or(|bar| w.z > bar.z);
         }
         if takes_half(&w.bounds, &monitor.bounds) {
-            return None;
+            return false;
         }
     }
-    None
+    false
 }
 
 fn area(r: &Rect) -> i64 {
@@ -172,8 +159,8 @@ mod tests {
     #[test]
     fn full_screen_needs_the_whole_monitor_and_no_title_bar() {
         let full = |bounds, captioned, state| {
-            let focus = Focus { window: 4, pid: 40, monitor: "M", bounds, captioned };
-            full_screen(&monitor(SCREEN), state, Some(&focus), &[], &[], &[]) != FullScreen::No
+            let focus = Focus { monitor: "M", bounds, captioned };
+            full_screen(&monitor(SCREEN), state, Some(&focus), &[], &[], &[])
         };
         assert!(full(SCREEN, false, Notification::Other));
         assert!(full(Rect::new(-1, -1, 1921, 1081), false, Notification::Other));
@@ -198,13 +185,13 @@ mod tests {
 
     #[test]
     fn presentation_mode_alone_clears_the_screen() {
-        let slides = Focus { window: 4, pid: 40, monitor: "M", bounds: Rect::new(100, 100, 900, 600), captioned: true };
+        let slides = Focus { monitor: "M", bounds: Rect::new(100, 100, 900, 600), captioned: true };
         let elsewhere = Focus { monitor: "other", ..slides };
         for focus in [Some(&slides), Some(&elsewhere), None] {
             let full = |state| full_screen(&monitor(SCREEN), state, focus, &[], &[], &[]);
-            assert_eq!(full(Notification::Presenting), FullScreen::Presentation);
-            assert_eq!(full(Notification::Busy), FullScreen::No);
-            assert_eq!(full(Notification::Other), FullScreen::No);
+            assert!(full(Notification::Presenting));
+            assert!(!full(Notification::Busy));
+            assert!(!full(Notification::Other));
         }
     }
 
@@ -212,10 +199,10 @@ mod tests {
     fn a_small_focused_window_leaves_the_video_in_full_screen() {
         let video = win(1, 5, SCREEN);
         let controls = win(2, 6, Rect::new(100, 100, 400, 300));
-        let focus = Focus { window: 2, pid: 1, monitor: "M", bounds: controls.bounds, captioned: true };
+        let focus = Focus { monitor: "M", bounds: controls.bounds, captioned: true };
         let windows = [controls, video];
         let full = |f: &Focus<'_>, titles: &[bool], bars: &[Taskbar]| {
-            full_screen(&monitor(SCREEN), Notification::Other, Some(f), &windows, titles, bars) != FullScreen::No
+            full_screen(&monitor(SCREEN), Notification::Other, Some(f), &windows, titles, bars)
         };
         assert!(full(&focus, &[true, false], &[]));
         assert!(!full(&focus, &[true, true], &[]));
@@ -223,25 +210,6 @@ mod tests {
         assert!(!full(&focus, &[true, false], &[bar]));
         let large = Focus { bounds: Rect::new(0, 0, 960, 1080), ..focus };
         assert!(!full(&large, &[true, false], &[]));
-    }
-
-    #[test]
-    fn full_screen_says_whose_window_it_is_wherever_the_focus_is() {
-        let m = monitor(SCREEN);
-        let video = AppWindow { pid: 50, ..win(5, 5, SCREEN) };
-        let note = AppWindow { pid: 60, ..win(6, 6, Rect::new(100, 100, 400, 300)) };
-        let of = |focus: Option<&Focus<'_>>, state| full_screen(&m, state, focus, &[note.clone(), video.clone()], &[true, false], &[]);
-        let its = FullScreen::By { window: 5, pid: 50 };
-        // The focus is on it, on the small window over it, on another monitor and nowhere.
-        let on_it = Focus { window: 5, pid: 50, monitor: "M", bounds: SCREEN, captioned: false };
-        assert_eq!(of(Some(&on_it), Notification::Other), its);
-        assert_eq!(of(Some(&Focus { window: 6, pid: 60, bounds: note.bounds, captioned: true, ..on_it }), Notification::Other), its);
-        assert_eq!(of(Some(&Focus { window: 7, pid: 70, monitor: "other", ..on_it }), Notification::Other), its);
-        assert_eq!(of(None, Notification::Other), its);
-        // One that is none of the windows in the list.
-        assert_eq!(of(Some(&Focus { window: 8, pid: 80, ..on_it }), Notification::Busy), FullScreen::By { window: 8, pid: 80 });
-        // In presentation mode nobody knows, whatever fills this one.
-        assert_eq!(of(Some(&on_it), Notification::Presenting), FullScreen::Presentation);
     }
 
     fn win(id: u64, z: u32, bounds: Rect) -> AppWindow {
@@ -261,15 +229,14 @@ mod tests {
         let small = win(2, 6, Rect::new(100, 100, 400, 300));
         let maximized = win(3, 7, Rect::new(0, 0, 1920, 1032));
         // The shell put the taskbar (z 2) behind the video (z 5); a small window on top doesn't matter.
-        let full = |windows: &[AppWindow], titles: &[bool], bars: &[Taskbar]| full_screen_behind_focus(&m, windows, titles, bars).map(|w| w.id);
-        assert_eq!(full(&[small.clone(), video.clone()], &[true, false], &bar(2)), Some(1));
+        assert!(full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(2)));
         // A maximized window in front of it: that is what people see.
-        assert_eq!(full(&[maximized, video.clone()], &[true, false], &bar(2)), None);
+        assert!(!full_screen_behind_focus(&m, &[maximized, video.clone()], &[true, false], &bar(2)));
         // The taskbar is back in front.
-        assert_eq!(full(&[small.clone(), video.clone()], &[true, false], &bar(7)), None);
+        assert!(!full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bar(7)));
         // A window with a title bar covering the monitor (maximized, auto-hide taskbar).
-        assert_eq!(full(&[video], &[true], &bar(2)), None);
-        assert_eq!(full(&[small], &[false], &bar(2)), None);
+        assert!(!full_screen_behind_focus(&m, &[video], &[true], &bar(2)));
+        assert!(!full_screen_behind_focus(&m, &[small], &[false], &bar(2)));
     }
 
     #[test]
@@ -320,11 +287,10 @@ mod tests {
         let elsewhere = Taskbar { id: 9, monitor: "main".into(), bounds: Rect::new(-1920, 1032, 0, 1080), edge: Edge::Bottom, auto_hide: false, z: 9, slide: None };
         let (video, small) = (win(1, 5, SCREEN), win(2, 6, Rect::new(100, 100, 400, 300)));
         for bars in [vec![], vec![elsewhere]] {
-            let full = |windows: &[AppWindow], titles: &[bool]| full_screen_behind_focus(&m, windows, titles, &bars).map(|w| w.id);
-            assert_eq!(full(&[small.clone(), video.clone()], &[true, false]), Some(1));
+            assert!(full_screen_behind_focus(&m, &[small.clone(), video.clone()], &[true, false], &bars));
             // A maximized window covers such a monitor too.
-            assert_eq!(full(&[video.clone()], &[true]), None);
-            assert_eq!(full(&[small.clone()], &[false]), None);
+            assert!(!full_screen_behind_focus(&m, &[video.clone()], &[true], &bars));
+            assert!(!full_screen_behind_focus(&m, &[small.clone()], &[false], &bars));
         }
     }
 }

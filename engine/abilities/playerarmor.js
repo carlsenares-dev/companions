@@ -8,7 +8,7 @@
 // the helmet's place, the nightcap too.
 
 import { clockNow } from '../clock.js';
-import { why, rand } from '../core.js';
+import { rand } from '../core.js';
 import { standHere } from '../acts.js';
 import { activityOf } from '../activity.js';
 import { toLab } from '../color.js';
@@ -74,7 +74,7 @@ function duelling(me, set, now) {
     q.next = now + 280;
     const id = q.gone.pop(), at = id && placeOf(pieceOf(set, id), 0, as.show);
     if (id && isOn(me, set, id)) fx.star(me.x + at.x * me.s, me.y - me.jump + at.y * me.s, 420);
-    if (!id) { if (q.won && why(me, 'cheer')) LIVES[set.id].won?.(me); q.won = undefined; }
+    if (!id) { if (q.won) LIVES[set.id].won?.(me); q.won = undefined; }
   }
 }
 // Off with what it put on for one duel (its: playersuit.js), and nothing stays behind of what it lost in that: the pieces it still had fall off it
