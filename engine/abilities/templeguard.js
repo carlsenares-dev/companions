@@ -118,6 +118,7 @@ export async function guardians(gA, gB) {
 
 export default {
   label: 'Keeps watch',
+  size: ['small', 'medium'],
   // Who he does this with (Show me brings her on screen when she isn't: runtime/showme.js).
   partners: ['bastet'],
   async idle(g) {

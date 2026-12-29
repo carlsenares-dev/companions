@@ -93,6 +93,7 @@ export async function frame([g, gF]) {
 
 export default {
   label: 'Frames friend',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -53,7 +53,7 @@ const HANDS = {
     // (once the answer is on its way)
     if (busy) setTimeout(() => { for (const end = performance.now() + busy; performance.now() < end;); }, 50);
   },
-  // title: of the page that is open. notices: what the window itself has to say (an open editor has them over it: the last ones there). notes: what the lines on it say, such as why something didn't work. said: what a screen reader was told last.
+  // title: of the page that is open. editor: true while an editor is over it. notices: what the window itself has to say (an open editor has them over it: the last ones there). notes: what the lines on it say, such as why something didn't work. said: what a screen reader was told last.
   // lists: what stands over the companions in the side bar, which says so when everyone is hidden. hidden: the system tells the page that nobody can see its window. With a row of animations open in the editor also how
   // many there are, and how many have their picture (its worker makes those). With the list of apps open how many it has, how
   // many of them have their icon by now, how many are known to have none, and the first with one. With one of them picked how many
@@ -61,7 +61,8 @@ const HANDS = {
   look() {
     const tiles = document.querySelectorAll('.ed-tile').length, texts = where => [...document.querySelectorAll(where)].map(p => p.textContent);
     const all = where => document.querySelectorAll(where).length, LIST = '.app-list:not([hidden]) .tile-pick', PICKED = '.app-one:not([hidden])';
-    return { title: document.querySelector(`${PAGE} h1`)?.textContent ?? null, notices: [...[...document.querySelectorAll('.notices')].at(-1)?.querySelectorAll('p') ?? []].map(p => p.textContent), notes: texts(`${PAGE} .note p`), said: document.querySelector('.said')?.textContent ?? '', lists: texts('.list h2'), hidden: document.hidden,
+    return { title: document.querySelector(`${PAGE} h1`)?.textContent ?? null, ...(document.querySelector('.companion-editor') && { editor: true }),
+      notices: [...[...document.querySelectorAll('.notices')].at(-1)?.querySelectorAll('p') ?? []].map(p => p.textContent), notes: texts(`${PAGE} .note p`), said: document.querySelector('.said')?.textContent ?? '', lists: texts('.list h2'), hidden: document.hidden,
       ...(tiles && { tiles, pictures: document.querySelectorAll('.ed-tile .ed-drawn').length }),
       ...(all(LIST) && { apps: all(LIST), icons: all(`${LIST} canvas`), without: all(`${LIST}[aria-disabled]`), first: document.querySelector(`${LIST}:has(canvas)`)?.dataset.focus ?? null }),
       ...(all(PICKED) && { ways: all(`${PICKED} .app-ways canvas`), line: texts(`${PICKED} .app-line`).join() }) };

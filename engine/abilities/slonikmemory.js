@@ -80,6 +80,7 @@ export async function remember(g, friend = null) {
 
 export default {
   label: 'Memory game',
+  size: ['small', 'medium'],
   partners: ['gopher'],
   async idle(g) {
     const me = g.me;

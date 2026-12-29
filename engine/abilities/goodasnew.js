@@ -160,6 +160,7 @@ async function alone(g) {
 
 export default {
   label: 'Recycles',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

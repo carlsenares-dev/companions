@@ -8,7 +8,7 @@
 // again and gone. Made bigger or smaller meanwhile it still has one that fits: where that is no longer the whole bed, a pillow and a blanket.
 
 import { clockNow } from '../clock.js';
-import { why, animate, tick, wait, clamp, lerp, easeInOut, isCurrent, stoppable, Cancelled } from '../core.js';
+import { admit, animate, tick, wait, clamp, lerp, easeInOut, isCurrent, stoppable, Cancelled } from '../core.js';
 import { cast, setShape, liftUp } from '../companion.js';
 import { can, sleepStyle } from '../catalog.js';
 import { playsFor } from '../plays-here.js';
@@ -34,7 +34,7 @@ const goes = (me, o) => o !== me && o.napping && bare(o) && baseOf(o.anchor) ===
 // The nearest one on its surface that sleeps so, or is just about to. Null where companions don't get together (a host's choice).
 export function sleeperFor(me) {
   if (gatherings().wait === Infinity || !me.anchor) return null;
-  return cast.filter(o => goes(me, o) && why(o, { id: 'giveBed', by: me })).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] ?? null;
+  return cast.filter(o => goes(me, o) && admit(me, 'giveBed', [o])).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0] ?? null;
 }
 // What one of that size gets: a whole bed, or a pillow and a blanket.
 // lift: how high that lifts it, high: how high the blanket goes on it (its maker's pixels).

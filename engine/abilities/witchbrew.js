@@ -20,6 +20,7 @@ const BREWS = [
 
 export default {
   label: 'Magic cooking',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

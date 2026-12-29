@@ -25,7 +25,7 @@ export function looksOf(design, write) {
 
 // One companion's line. `on` is the surface it rests on and `owner` what that belongs to (a window
 // `win:1f`), with `edge` where that surface is now; none of them while it's on its way or in the air.
-// `about`: the drawing fingerprint of a companion somebody made.
+// `about`: the drawing fingerprint and applied looks or building block, when there are any to report.
 export function whereabouts(me, view, about = null) {
   const base = me.anchor && (me.anchor.base || me.anchor.ledge.base || me.anchor.ledge), edge = base?.geom?.();
   const goal = me.dest && (me.dest.base || me.dest.ledge.base || me.dest.ledge);
@@ -49,7 +49,7 @@ export function createReporter({ cast, view, send, about = () => null }) {
   function report(now, atLeast) {
     const { width, height, paused } = view(), companions = cast().map(me => whereabouts(me, { width, height }, about(me)));
     const state = JSON.stringify([width, height, paused, companions.map(c =>
-      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1, c.thrown, c.looks])]);
+      [c.id, c.on, c.rest, c.moving, c.to, c.held, c.asleep, c.shown, c.outside > 1, c.thrown, c.looks, c.hat, c.skinColor, c.block])]);
     if (state === sent && now - last < atLeast) return;
     last = now; sent = state;
     send({ kind: 'where', width, height, paused, companions });

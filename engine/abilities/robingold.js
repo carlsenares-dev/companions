@@ -162,6 +162,7 @@ async function straightUp(g) {
 
 export default {
   label: 'Target practice',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

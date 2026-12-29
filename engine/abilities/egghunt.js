@@ -36,6 +36,7 @@ const huntDue = me => clockNow() - (me.huntedAt ?? -Infinity) > HUNT_EVERY * gat
 
 export default {
   label: 'Hides eggs',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     if (startHunt(me)) return;                               // together from here

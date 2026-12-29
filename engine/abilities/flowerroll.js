@@ -12,6 +12,7 @@ import { flowerOf } from './hornmagic.js';
 
 export default {
   label: 'Rolls in flowers',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, ledge = me.anchor && baseOf(me.anchor);
     standHere(me);

@@ -31,6 +31,7 @@ function close(me, pair, k) {
 
 export default {
   label: 'Empty brackets',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

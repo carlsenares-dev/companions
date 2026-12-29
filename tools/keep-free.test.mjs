@@ -200,6 +200,23 @@ test('one over something goes to a free place, and stays there', () => scene(['c
   assert.deepEqual([saw, me.x], [{ fades: 0, back: 0, trips: 0 }, x]);
 }));
 
+test('off a window that opened behind it one walks twice as fast as on a walk of its own choice', async () => {
+  const d = desk([], { tops: false });
+  await scene(['clawd'], d, async (w, me) => {
+    w.place('clawd', 'floor', 1500);
+    await w.until(() => settled(me), 5000);
+    d.show([win('right', 1, 1000, 360, W, 895)]);
+    await w.until(() => me.moving, 5000);
+    assert.equal(me.hurry, true);
+    const x = me.x, from = w.now;
+    await w.until(() => settled(me), 30000);
+    const far = x - me.x, pace = far / (w.now - from) * 1000 / me.s;
+    assert.ok(far > 500, `it went ${far} px`);
+    assert.ok(pace > 20, `${pace.toFixed(1)} of its pixels a second, 12 at its usual walk`);
+    assert.equal(me.hurry, false);
+  });
+});
+
 test('put down over something, it goes by itself to what is free nearest to there', async () => {
   // Free are the tops of both windows (`near` and `far`), and nothing else.
   const near = win('near', 2, 100, 300, 700, 895), far = win('far', 1, 700, 120, W, 895), d = desk([near, far]);

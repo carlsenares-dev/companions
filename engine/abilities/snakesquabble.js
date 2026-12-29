@@ -12,6 +12,7 @@ const REACH = 2.9;               // her arm's turn, reaching up to the top of he
 
 export default {
   label: 'Snakes argue',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest === 'lean') return;                // (not while leaning on a wall)

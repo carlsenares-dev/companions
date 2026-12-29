@@ -34,6 +34,7 @@ function dizzyStars(me) {
 
 export default {
   label: 'Chases tail',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     if (!me.anchor || me.anchor.rest === 'lean') return;

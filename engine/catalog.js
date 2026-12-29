@@ -36,6 +36,7 @@
 
 import { ability, BUILT_IN } from './abilities.js';
 import { forAll } from './activity.js';
+import { screenMode } from './modes.js';
 import { armsSeen } from './arms.js';
 import { isMadeId } from './made-name.js';
 import { isPlayName } from './plays-here.js';
@@ -123,7 +124,7 @@ export const eventOf = id => EVENT_OF.get(id) ?? null;
 // Of what was saved or a host gave: the events there are, each true or false.
 export const cleanEvents = given => Object.fromEntries(Object.keys(EVENTS).filter(event => typeof given?.[event] === 'boolean').map(event => [event, given[event]]));
 // true or false when somebody switched it for everyone, else undefined.
-const forEveryone = id => forAll.events[EVENT_OF.get(id)];
+export const forEveryone = id => forAll.events[EVENT_OF.get(id)];
 
 // The attacks of one that has several ("moves" in its ability): [{ id, label, move }], the id "attack.<style>.<move>" and `move` as the
 // ability has it. Each is a switch, on at the start, and a Show me. None for one with a single attack, and none before its
@@ -169,12 +170,29 @@ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(des
 // On unless set otherwise: a general way to travel starts off for one with ways of its own.
 const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
 
+// A mode opens pointer play, hosting and evil by default. Keep the
+// defaults used to read and save a person's switches independent of it.
+function switchedOn(me, id) {
+  return me.does?.[id] ?? (forEveryone(id) === true ||
+    (!!screenMode.mode && BY_ID.get(id)?.on === false && me.design.does?.[id] == null) ||
+    (canByDefault(me.design, id) && !staysOff(me, id)));
+}
+
 // Does this companion do it (by default, or as the person set it, for it or for everyone)? No for what it can't do at
 // all, also another companion's own way: a move several share asks about each one's (tools/catalog.test.mjs
 // checks that every action the code asks about is there).
 export function can(me, id) {
   if (!possible(me.design, id) || forEveryone(id) === false) return false;
-  return IS_ALWAYS.has(id) || (me.does?.[id] ?? forEveryone(id) ?? (canByDefault(me.design, id) && !staysOff(me, id)));
+  return IS_ALWAYS.has(id) || switchedOn(me, id);
+}
+
+// Separate an individual choice from a screen-wide veto. A borrowed
+// script may have no switch on this design at all.
+export function offFor(me, id) {
+  if (!me?.design || IS_ALWAYS.has(id)) return false;
+  if (me.does?.[id] === false || me.design.moves?.no?.includes(id)) return true;
+  if (!BY_ID.has(id) && !ownIdle(me.design).includes(id)) return false;
+  return !possible(me.design, id) || !switchedOn(me, id);
 }
 // An attack that came to be when many had already chosen among the others ("later" in the ability's moves): for whoever has a choice of its own
 // among those it stays off until it is switched on.

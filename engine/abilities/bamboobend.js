@@ -155,6 +155,7 @@ async function headFirst(spot, g) {
 
 export default {
   label: 'Climbs bamboo',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

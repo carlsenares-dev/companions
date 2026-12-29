@@ -14,6 +14,7 @@ import { startle } from './warcry.js';
 
 export default {
   label: 'Makes thunder',
+  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), a0 = carryAngle(me), dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'side', 'side', dir);

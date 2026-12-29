@@ -22,6 +22,7 @@ function swirl(me, inward) {
 
 export default {
   label: 'Disappears',
+  size: 'medium',
   goes: (me, spot) => tripLength(me, spot) >= FAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose;

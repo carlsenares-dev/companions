@@ -1,7 +1,7 @@
 // Shared helpers, the drawing surface and the action clock.
 
 import { cut, puppetOf } from './records.js';
-export { during, why } from './records.js';
+export { during, admit, effect, why, doing, may, refusal } from './records.js';
 import { clockNow, frame, cancelFrame } from './clock.js';
 export { clockNow, frame } from './clock.js';
 

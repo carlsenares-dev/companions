@@ -14,6 +14,7 @@ const SPAN = 46;                 // how far across it streaks, its pixels
 
 export default {
   label: 'Makes wishes',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, light = starlightOf(me);
     const top = me.bbox ? me.bbox.t : me.y - 20 * s, dir = Math.random() < 0.5 ? 1 : -1;

@@ -4,7 +4,7 @@
 //
 // The crumpled paper (CRUMPLE) and paperBall() are shared by its other paper moves.
 
-import { wait, animate, lerp, rand, isCurrent } from '../core.js';
+import { may, wait, animate, lerp, rand, isCurrent } from '../core.js';
 import { pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -29,12 +29,13 @@ export const mouthOf = me => ({ x: me.x, y: (me.bbox ? me.bbox.t : me.y - 14 * m
 
 export default {
   label: 'Burps paper',
+  size: 'small',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const geo = me.anchor && baseOf(me.anchor).geom();
     if (!geo) return;
     const room = 14 * s, right = me.x + room < geo.x2, left = me.x - room > geo.x1;
-    const side = right && left ? (Math.random() < 0.5 ? -1 : 1) : right ? 1 : left ? -1 : 0;   // 0: no room, it goes back in
+    const side = !may(g, 'medium') ? 0 : right && left ? (Math.random() < 0.5 ? -1 : 1) : right ? 1 : left ? -1 : 0;   // 0: no room, it goes back in
     // A hiccup...
     p.eyes = 'closed'; pulse(me, 'squash');
     await wait(260, g);
