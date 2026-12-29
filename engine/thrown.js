@@ -68,6 +68,6 @@ export async function carriedOff(g, { away, up, spot, calm }) {
   const t0 = clockNow();
   while (clockNow() - t0 < HOVERS && !calm()) { await tick(g); me.bob = Math.round(Math.sin((clockNow() - t0) / 260) * s); }
   me.bob = 0;
-  if (spot && spotPoint(me, spot)) await travelTo(spot, g, undefined, false, 'return');
+  if (spot && spotPoint(me, spot)) await travelTo(spot, g);
   if (!me.anchor) { me.dest = null; await fallDown(g); }
 }

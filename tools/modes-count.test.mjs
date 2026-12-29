@@ -87,8 +87,6 @@ test('pool all casts and sizes within a mode to catch a companion that never get
   for (const mode of ['ambient', 'wild']) for (const n of [2, 4, 6, 12]) for (const seed of [1, 2]) {
     const row = { ...totals(), ms: 2.5 * hour, awake: n * hour, expected: 20, beds: 1, snow: 10, cuts: 2 };
     row.starts.small = 20;
-    row.far = 10;
-    row.trips.small = 1311;
     const person = (starts, expected) => ({ starts, expected, odds: expected, longestOdds: expected, longest: 1000, eligible: 1000 });
     const people = { bit: person(mode === 'wild' ? 2 : 0, 2) };
     if (n === 12) people.dino = person(0, 3.05 / 2);
@@ -106,36 +104,11 @@ test('pool complete logs and reject missing hours or a repeated seed', () => {
   for (const n of [2, 4, 6, 12]) for (const seed of [1, 2]) {
     const row = { ...totals(), ms: 2.5 * hour, awake: n * hour, expected: 20, beds: 1, snow: 10, cuts: 2 };
     row.starts.small = 20;
-    row.ownTrips['bit/some'] = { starts: 3, refused: 1 };
-    row.ownTrips['bit/few'] = { starts: 4, refused: 1 };
     lines.push('prefix MODE ' + JSON.stringify({ mode: 'ambient', n, cast: 'winter', seed, row, people: {} }));
   }
   const result = run(lines);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /ambient screen h 20 awake h 48/);
-  const extra = lines.slice(-2).map((line, i) => line.replace(/"seed":\d+/, '"seed":' + (17 + i)));
-  const extended = run([...lines, ...extra]);
-  assert.equal(extended.status, 0, extended.stderr);
-  assert.match(extended.stdout, /extra seeds starts 40 expected 40.00/);
-  assert.match(run([...lines, ...extra.map(s => s.replace('"small":20', '"small":27'))]).stderr, /ambient\/12 starts outside 15%/);
-  assert.match(run([...lines, ...extra.slice(0, 1)]).stderr, /ambient\/12 incomplete/);
-  assert.match(result.stdout, /REFUSED ambient bit\/some 8 of 24/);
-  assert.doesNotMatch(result.stdout, /REFUSED ambient bit\/few/);
-  const withFault = (field, n) => run(lines.map(line => line.replace('"' + field + '":0', '"' + field + '":' + n)));
-  assert.match(withFault('overTrip', 1).stderr, /trip outside limits/);
-  assert.match(withFault('allowedFar', 1).stderr, /ambient far draws/);
   assert.match(run(lines.slice(1)).stderr, /ambient\/2 incomplete/);
   assert.match(run([...lines, lines[0]]).stderr, /duplicate ambient\/2/);
-});
-
-test('twice as many awake hours in Wild allow twice the trips at the same rate', () => {
-  const rows = trips => [2, 4, 6, 12].map(n => {
-    const row = { ...totals(), ms: 5 * hour, awake: 2 * 53.41 * hour / 4, expected: 20, beds: 1, snow: 10, cuts: 2 };
-    row.starts.small = 20;
-    row.trips.small = trips;
-    return 'MODE ' + JSON.stringify({ mode: 'wild', n, cast: 'winter', seed: 1, row, people: {} });
-  });
-  const result = run(rows(5245));
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(run(rows(6100)).stderr, /wild trip count outside 15%/);
 });
