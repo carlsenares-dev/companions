@@ -1,6 +1,6 @@
-// What somebody made, and what of it was deleted lately: each a page of its own in Make your own (make.js). Companions, skins, animations and hats stand in one
-// list, what isn't finished first. Four modules know of them, and give the same kind of rows (`theirs` in ../../skins-menu.js says which): ../../made.js with
-// ../../drawing.js, ../../skins-menu.js, ../own-moves.js and ../../hats-menu.js, where `home` says besides on whose page it can be seen (null: on none).
+// What somebody made, and what of it was deleted lately: each a page of its own in Make your own (make.js). Companions, skins, animations, hats and colors stand in one
+// list, what isn't finished first. Five modules know of them, and give the same kind of rows (`theirs` in ../../skins-menu.js says which): ../../made.js with
+// ../../drawing.js, ../../skins-menu.js, ../own-moves.js, ../../hats-menu.js and ../../colors-menu.js, where `home` says besides on whose page it can be seen (null: on none).
 import { lookFor } from '../../../engine/skins.js';
 import { wordsFor } from '../../made-words.js';
 import { t } from '../../strings.js';
@@ -15,8 +15,8 @@ const keyOf = ({ kind, id, for: whose }) => (kind === 'companion' ? `${kind} ${i
 
 // { rows, lines }: lines, what there is to say over them. Each row keeps its place for as long as the page is open, whatever becomes of it: the next click may be
 // meant for its neighbor.
-export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves, ownHats } }) {
-  const all = [mine.theirs(maker), ...ownSkins?.theirs() ?? [], ...ownMoves?.theirs() ?? [], ...ownHats?.theirs() ?? []], rows = all.flatMap(one => one.rows), order = place.still('order', () => new Map());
+export function theirsOf(place, { around: { mine, maker, ownSkins, ownMoves, ownHats, ownColors } }) {
+  const all = [mine.theirs(maker), ...ownSkins?.theirs() ?? [], ...ownMoves?.theirs() ?? [], ...ownHats?.theirs() ?? [], ...ownColors?.theirs() ?? []], rows = all.flatMap(one => one.rows), order = place.still('order', () => new Map());
   for (const isFirst of [true, false]) for (const row of rows) if (!order.has(keyOf(row)) && !!row.isUnfinished === isFirst) order.set(keyOf(row), order.size);
   return { rows: rows.sort((a, b) => order.get(keyOf(a)) - order.get(keyOf(b))), lines: all.flatMap(one => one.lines) };
 }

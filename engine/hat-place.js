@@ -1,7 +1,8 @@
 // Where a hat that somebody made sits on a head: its middle over the middle of the head, on everybody, as it was drawn. Only one that would
 // hang in the air there, beside a narrow head, goes towards it, no further than until its lowest row rests on two squares of it. One that
-// touches the companion anywhere (it's cut out around a flame or lies against an ear) stays, and so does one whose lowest row reaches over the
-// head to both sides. That goes by how the companion stands, once for each side: in every pose it's the same, so the hat doesn't jump.
+// lies with more than its lowest row against what stands on the head stays (it's cut out around a flame, or beside an ear), and so does one
+// whose lowest row reaches over the head to both sides. That goes by how the companion stands, once for each side: in every pose it's the
+// same, so the hat doesn't jump.
 import { laidFlat, standsAtRest } from './at-rest.js';
 import { showHat } from './outfits.js';
 import { buildCompanion } from './rig.js';
@@ -41,18 +42,18 @@ export function topOf(design, columns, view = 'front') {
 
 // For bringHats and showHat (outfits.js): moved(design, view).
 export function placeOf({ rows }) {
-  const row = rows.find(one => /[^.]/.test(one)), known = { front: new WeakMap(), side: new WeakMap() };
+  const first = rows.findIndex(one => /[^.]/.test(one)), row = rows[first], known = { front: new WeakMap(), side: new WeakMap() };
   if (!row) return () => 0;                                    // (nothing is drawn on it yet)
   const wide = row.length, drawn = one => [...one].flatMap((letter, c) => (letter === '.' ? [] : [c])), lowest = drawn(row);
-  const squares = rows.flatMap((one, up) => drawn(one).map(c => [c, -1 - up]));
-  // How many of its squares are on the companion or right above or beside a square of it.
-  function touching(design, view) {
-    const there = new Set(headUnder(design, wide, view).map(([c, r]) => `${c} ${r}`));
-    return squares.filter(([c, r]) => [[c, r], [c, r + 1], [c - 1, r], [c + 1, r]].some(([c, r]) => there.has(`${c} ${r}`))).length;
+  const higher = rows.flatMap((one, up) => (up === first ? [] : drawn(one).map(c => [c, -1 - up])));
+  // How many squares above its lowest row are on or beside something that stands on the head. from, to: the columns of the top of the head.
+  function held(design, view, from, to) {
+    const there = new Set(headUnder(design, wide, view).filter(([c, r]) => r < 0 && c >= from && c <= to).map(([c, r]) => `${c} ${r}`));
+    return higher.filter(([c, r]) => [[c, r], [c, r + 1], [c - 1, r], [c + 1, r]].some(([c, r]) => there.has(`${c} ${r}`))).length;
   }
   function movedOn(design, view) {
-    const head = topOf(design, wide, view), want = Math.min(RESTS, lowest.length);
-    if (Math.min(...lowest) <= Math.min(...head) && Math.max(...lowest) >= Math.max(...head) || touching(design, view) >= want) return 0;
+    const head = topOf(design, wide, view), from = Math.min(...head), to = Math.max(...head), want = Math.min(RESTS, lowest.length);
+    if ((Math.min(...lowest) <= from && Math.max(...lowest) >= to) || held(design, view, from, to) >= RESTS) return 0;
     let best = 0, by = 0;
     for (let far = 0; far <= wide && best < want; far++) for (const way of [-far, far]) {
       const on = Math.min(want, lowest.filter(c => head.has(c + way)).length);

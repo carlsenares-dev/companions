@@ -131,7 +131,7 @@ export function createMadeMenu(ctx) {
   });
   // Says what came of them. When nothing is open any more, on to the page of the last new companion. (One that came can
   // be deleted again while the others are still opening.)
-  const isHere = a => isOpen(a) || (isCompanion(a) ? !!all[a.id] : made.nameOf(a.id) !== null);
+  const isHere = a => isOpen(a) || !!a.preset || (isCompanion(a) ? !!all[a.id] : made.nameOf(a.id) !== null);
   function settle(answers) {
     state.answers = state.answers.filter(isHere);
     const news = answers.filter(isHere), last = news.findLast(a => isCompanion(a) && !isOpen(a));
@@ -166,7 +166,7 @@ export function createMadeMenu(ctx) {
       const { id, rev, name, stays } = a.replaced;
       return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
     }
-    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: made.nameOf(a.id) });
+    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: a.preset ?? made.nameOf(a.id) });
     if (a.same) return t('made.take.here', { name: nameOf(a.id) });
     return t(!isOn(a.id) ? 'made.addedOff' : state.offScreen.has(a.id) ? 'made.addedUnsaved' : 'made.added', { name: nameOf(a.id) });
   }

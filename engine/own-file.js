@@ -105,6 +105,22 @@ export function cleanAnimation(file) {
   } catch { return null; }
 }
 
+// A shared color. A richer recipe can be worn in its first color, but only its original file can be handed on.
+export function colorParts(file) {
+  if (!isObject(file)) return null;
+  const { format, version, ...parts } = file, given = parts.color;
+  if (parts.for !== EVERYONE || !isObject(given) || !isMadeId(given.id)) return null;
+  const { colors, moves, sparkle } = given;
+  if (!Array.isArray(colors) || !colors.length || colors.length > 3 || !colors.every(isSolid)
+    || (moves !== undefined && !(typeof moves === 'string' && /^[a-z]{1,16}$/.test(moves)))
+    || (sparkle !== undefined && sparkle !== true)) return null;
+  const name = cleanName(given.name) || colors[0].toUpperCase();
+  const out = { for: EVERYONE, color: { id: given.id, name, colors: [colors[0]] } };
+  return { ...out, left: !same(out, { ...parts, color: { name, ...given } }) };
+}
+
+export const writeColor = ({ color }) => JSON.stringify({ format: 'companion-color', version: 1, for: EVERYONE, color: inOrder(color) });
+
 // Returns { for, hat, left } or null.
 export function hatParts(file) {
   try {

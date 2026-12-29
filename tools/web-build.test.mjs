@@ -85,6 +85,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(script, /document\.(currentScript|scripts)\b/, 'where its files are is never read off the document: a picture of that name would say it (web/dom.js)');
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
+  assert.doesNotMatch(script, /\b(setColors|bringColors|tryingColor|openChooser)\b|companion-color/, 'shared colors and the chooser stay with their hosts');
   assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   // A file that couldn't be had is asked for at another address the next time, and one that came always at its own.
@@ -232,7 +233,7 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
   // (The menu has pages for that in other hosts. Of the first modules there are only a few words in their place, and none of what those bring.)
-  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/hats-menu.js', 'ui/app-list.js'];
+  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/hats-menu.js', 'ui/colors-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
 });

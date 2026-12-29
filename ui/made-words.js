@@ -10,6 +10,7 @@ const WORDS = {
   companion: { called: 'make.companion', unnamed: 'made.myDrawing', tooMany: 'made.no.too-many' },
   skin: { called: 'skin', unnamed: 'made.mySkin', whose: 'editor.skin.title', kept: 'made.take.keptSkin', tooMany: 'made.take.no.too-many-skins' },
   animation: { called: 'make.animation', unnamed: 'made.myAnimation', whose: 'editor.play.title', kept: 'made.take.keptAnimation', tooMany: 'made.take.no.too-many-animations' },
+  color: { called: 'made.plainColor', unnamed: 'made.plainColor', kept: 'made.take.keptColor', tooMany: 'made.take.no.too-many-colors' },
   hat: { called: 'hat', unnamed: 'made.myHat', kept: 'made.take.keptHat', tooMany: 'made.take.no.too-many-hats' },
 };
 // kind: as in the file, or its own word. None: a companion's.

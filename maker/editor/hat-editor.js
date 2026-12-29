@@ -29,6 +29,7 @@ import { cleanName, EVERYONE, newMadeId } from '../../engine/made-file.js';
 import { companionName, hatName } from '../../ui/content.js';
 import { labeledSwitch } from '../../ui/dom.js';
 import { t as menu } from '../../ui/strings.js';
+import { asInFile } from '../scene-check.js';
 import { STARTER } from './colors.js';
 import { drawWith, scaleFor } from './hat-pictures.js';
 import { STARTS } from './hat-starts.js';
@@ -73,7 +74,9 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
   }
   const forAll = h('span', { class: 'ed-whose' });
   const screen = createScreen(root, { t, nonce, onBack, tools: TOOLS, others: () => [{ name: t('colors'), colors: STARTER }], last: forAll,
-    check: async one => (one.rows ? { design: one } : check(one)),      // (only the companion in the preview goes through the check: what is handed over at the end is the hat)
+    // (Only the companion in the preview goes through the check: what is handed over at the end is the hat. It comes from a runtime, where
+    // animations somebody made for it are among its moves, and no file has those.)
+    check: async one => (one.rows ? { design: one } : check(asInFile(one))),
     now, typing: work.typing, undo: () => (over ? goOn() : work.undo()), can: () => (over ? { undo: true, redo: false } : work.can()), onStep() { const its = made(); return onChange(its.hat, its.name, its.hat ? null : 'unchanged'); }, onUse: (_, about) => onDone(made(about)),
     design: about => hatOf(about, id), reason: about => (hatOf(about, id) ? null : t('skin.no.unchanged')), knows: () => true,
     show(about) { const its = hatOf(about, id); parts.preview.puts(its); parts.preview.show(design, about); others(its); }, draw, line, beside() {}, describe, locked: () => null, hat() {},

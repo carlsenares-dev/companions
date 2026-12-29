@@ -1425,6 +1425,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       checkLive();
       return ownFiles.set(id, own);
     }
+    function setColors(colors) {
+      checkLive();
+      ownFiles.colors(colors);
+    }
     // The hats somebody made, all of them, for everybody: hatOf's (engine/own-file.js), each with `for`; in the place of those before. Whoever has
     // chosen one of them wears it from here on as it is now, and does without one that isn't there any more or can't be worn by it. placeOf:
     // engine/hat-place.js's, from whoever has hats to give, so that a script without any doesn't bring it.
@@ -1794,7 +1798,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, companionText, readCompanion, readEvents }),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, companionText, readCompanion, readEvents }),
       getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last

@@ -51,7 +51,7 @@ export function recolor(place, does, me) {
   const ctx = { recolor: state, room, say: does.say, hold: does.hold, rerender: does.redraw,
     set: next => does.set(id, { paint: next }, t('looks.colors')), undo: canUndo ? () => does.undoOf(id, 'paint') : null };
   // (`state` itself: opened a second time, the page remembers anew, and a press has to reach that.)
-  return part({ key: 'recolor', me, facts: [state, state.open, state.by, canUndo, ownLook(me).key, JSON.stringify(paint), room], build: () => recolorRow(ctx, me) });
+  return part({ key: 'recolor', me, facts: [state, state.open, state.by, canUndo, ownLook(me).id, JSON.stringify(paint), room], build: () => recolorRow(ctx, me) });
 }
 
 // Where the eyes are of one that somebody made from a player skin (ui/made-eyes.js).

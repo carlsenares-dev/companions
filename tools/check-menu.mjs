@@ -143,7 +143,7 @@ const ENGINES = {
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
     const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
-      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
+      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,940',   // (the page gets less than that: of 840 on a Mac less than 730, and a menu is up to 744 high)
       `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));
     let timer;

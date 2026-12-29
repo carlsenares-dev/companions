@@ -10,7 +10,9 @@ import { readFileSync } from 'node:fs';
 class Watcher { observe() {} unobserve() {} disconnect() {} }
 Object.assign(globalThis, { devicePixelRatio: 2, IntersectionObserver: Watcher, ResizeObserver: Watcher, location: { origin: 'https://app.test' }, getComputedStyle: () => ({ colorScheme: 'light' }),
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} });
-const { createHatEditor } = await import('../maker/editor/hat-editor.js');
+globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(readFileSync(url, 'utf8')) });
+const { createHatEditor } = await import('../maker/editor/hat-editor.js'), { checkDesign } = await import('../maker/stage-check.js'), { withPlays } = await import('../engine/plays.js');
+const { animated, MY, MY_OTHER } = await import('./lib/animated.mjs');
 
 const [bit, clawd, cat] = ['bit', 'clawd', 'cat'].map(id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8')));
 
@@ -39,6 +41,16 @@ test('over another head and for one alone, whoever is shown with it follows at o
   click(at('all'));
   assert.equal(hat().for, 'everyone');
   await until(() => others() === 'on:bit,on:cat', 'and all of them again');
+});
+
+test('a companion with animations somebody made for it can have a hat, too', async t => {
+  const runs = withPlays(animated(bit, ['idle', { id: MY }], ['dance', { id: MY_OTHER }]));
+  await assert.rejects(checkDesign(runs), 'as the runtime has it, it isn’t what a file has');
+  const seen = [], { at } = open(t, { design: runs, check: async design => { const checked = await checkDesign(design); seen.push(checked.design); return checked; } });
+  click(at('start:cap'));
+  await until(() => seen.length > 0, 'it’s checked');
+  await until(() => at('use').getAttribute('aria-disabled') !== 'true' && !at('use').disabled, 'the hat can be put on');
+  assert.deepEqual([seen[0].id, seen[0].plays.length], ['bit', 2]);
 });
 
 test('what the host was told last is what there is now, the same object, as long as nothing is different', async t => {

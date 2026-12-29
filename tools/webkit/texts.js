@@ -92,7 +92,8 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       return new DOMRect(x + left, y, width - left - right, height);
     }
 
-    const skips = [isHeard, '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
+    // (.heard: a hint that only a screen reader reads out. It takes no room, but its words count as looked at, textsIn.)
+    const skips = [isHeard, '.heard', '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
     const things = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
       node => (node.nodeType === 1 && (node.matches(skips) || !isThere(node)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
     for (let node = walker.currentNode; node; node = walker.nextNode()) {
@@ -149,9 +150,9 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const scrollers = [];
       for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (scrolls(style(at).overflowY)) scrollers.push(at);
       thing.scrollers = scrollers;
-      // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
+      // The "…" of a text that is a hair too wide, and the words in an empty field, which are no text of the page.
       if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
-      if (node.placeholder) {
+      if (node.placeholder && node.matches(':placeholder-shown')) {
         const paint = document.createElement('canvas').getContext('2d'), s = style(node);
         paint.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
         const over = paint.measureText(node.placeholder).width - node.clientWidth + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
@@ -318,7 +319,8 @@ export async function stroke(...squares) {
   send('pointerup', squares.at(-1));
   await frames();
 }
-const key = which => one(`[data-focus="${which}"]`);
+// (An open editor lies over the page it came from, which has a Back of its own.)
+export const key = which => one(`.companion-maker [data-focus="${which}"]`) ?? one(`[data-focus="${which}"]`);
 // A press whose answer takes a while.
 export async function pressed(which, done, what = which) { key(which).click(); await until(done, what); }
 
@@ -336,8 +338,8 @@ export async function throughEditor({ visit, open, other, app }) {
     await pressed(`tool:${tool}`, () => key(`tool:${tool}`).getAttribute('aria-pressed') === 'true');
     await visit(`coloring, an empty grid: ${tool}`);
   }
-  await pressed('back', has('start:empty'));
-  await pressed('back', () => !one('.companion-maker'));
+  await pressed('back', has('start:empty'), 'Back from an empty grid to the first question');
+  await pressed('back', () => !one('.companion-maker'), 'Back from the first question to the menu');
   await other();
   await until(() => one('.ed-paper') && key('known:eyes'), 'the editor');
   await visit('coloring one without eyes');
@@ -362,6 +364,6 @@ export async function throughEditor({ visit, open, other, app }) {
   await until(() => one('.ed-bad') && one('.notice'), '“Not kept”');
   await visit('coloring, not kept');
   delete app.fail.draft_save;
-  await pressed('back', () => !one('.companion-maker'));
+  await pressed('back', () => !one('.companion-maker'), 'Back to the menu after one that was not kept');
   await until(() => !one('.notice'), 'the next try');
 }

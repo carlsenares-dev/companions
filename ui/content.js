@@ -32,7 +32,7 @@
 import { tr } from '../engine/i18n.js';
 import { attackStyle, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
-import { SKINS, lookFor } from '../engine/skins.js';
+import { recipe, lookFor } from '../engine/skins.js';
 import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
@@ -72,7 +72,9 @@ export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
   if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
-  return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
+  const skin = recipe(key);
+  if (skin?.hex) return skin.label === skin.hex ? skin.hex : `${skin.label} ${skin.hex}`;
+  return skin ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
 }
 // Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
 export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);

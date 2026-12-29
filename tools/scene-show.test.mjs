@@ -36,6 +36,20 @@ test('clothes, a hat and a skin are on at once, and nobody moves or changes size
   assert.deepEqual([me('bit').look.id, me('bit').outfit.head], ['original', 'none'], 'what was only tried on is off again');
 });
 
+test('the picture checks both colors and replaces them in place', async t => {
+  const { put, shows, show, step, me } = await open(t);
+  const id = 'my-000000000001', chute = 'my-000000000002', settings = { skin: 'color:' + id, parachute: { color: 'color:' + chute } };
+  show.colors([{ id, colors: ['#ABCDEF'] }, { id: chute, colors: ['#345678'] }]);
+  put(design('bit'));
+  await shows('close', [['bit', settings]]); await step(2);
+  const bit = me('bit');
+  assert.deepEqual([bit.look.skinColor, bit.parachute.color], ['#ABCDEF', settings.parachute.color]);
+  show.colors([{ id, colors: ['#121212'] }]);
+  assert.deepEqual([bit.look.skinColor, bit.parachute.color], ['#121212', 'match']);
+  show.colors([null, { id, colors: ['#AAA'] }]);
+  assert.equal(bit.look.key, 'original');
+});
+
 test('a hat that somebody made is on as soon as it is there, in its newest drawing, with the room it takes, and only on whom it is for', async t => {
   const { put, shows, show, step, me } = await open(t), own = (rows, whose = 'everyone') => ({ id: 'my-strawhat0001', name: 'Straw', for: whose, colors: { a: '#e9c46a' }, rows }), on = { outfit: { head: 'my-strawhat0001', body: 'none' } };
   show.hats([own(['aaaa'])]);

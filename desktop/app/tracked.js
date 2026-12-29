@@ -33,14 +33,14 @@ export function tracked(things, { kind, list, unnamed }, { track, text }) {
   // Which one it is ("companion id"; null: none), and its name.
   function oneOf(companion, which) {
     const its = things.list(companion), id = which(its), of = id ? `${companion} ${id}` : null;
-    const name = [...its[list], ...its.drafts, ...[its.missing ?? []].flat()].find(one => one.id === id && one.name)?.name;
+    const name = [...its[list], ...its.drafts ?? [], ...[its.missing ?? []].flat()].find(one => one.id === id && one.name)?.name;
     if (name) names.set(of, name);
     return { of, about: names.get(of) ?? text(unnamed) };
   }
-  for (const [call, which] of Object.entries({ ...Object.fromEntries(CALLS.map(call => [call, (its, id) => id])), ...MORE[kind] })) calls[call] = (companion, ...given) => {
+  for (const [call, which] of Object.entries({ ...Object.fromEntries(CALLS.map(call => [call, (its, id) => id])), ...MORE[kind] })) if (things[call]) calls[call] = (companion, ...given) => {
     const { about, of } = oneOf(companion, its => which(its, ...given));
     return track(about, things[call](companion, ...given), of);
   };
-  const notKept = () => things.unsent().map(({ for: companion, id, name, text: why }) => { const { about, of } = oneOf(companion, () => id); return { about: name ?? about, why, of }; });
+  const notKept = () => (things.unsent?.() ?? []).map(({ for: companion, id, name, text: why }) => { const { about, of } = oneOf(companion, () => id); return { about: name ?? about, why, of }; });
   return { calls, notKept };
 }

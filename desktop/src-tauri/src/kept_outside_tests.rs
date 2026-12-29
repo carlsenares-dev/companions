@@ -1372,6 +1372,9 @@ fn names_offered_by_the_picker_match_the_shared_cases() {
             "companion-animation" => {
                 json!({ "format": kind, "version": 1, "for": "bit", "play": { "name": name } })
             }
+            "companion-color" => {
+                json!({ "format": kind, "version": 1, "for": "everyone", "color": { "name": name } })
+            }
             "companion-hat" => {
                 json!({ "format": kind, "version": 1, "for": "everyone", "hat": { "name": name } })
             }

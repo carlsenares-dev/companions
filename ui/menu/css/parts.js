@@ -64,7 +64,7 @@ ${SWITCH}
 & .dots { display: grid; place-items: center; width: 28px; height: 28px; color: var(--plate-ink); }
 & .dots:hover, & .dots[aria-expanded="true"] { --fill: var(--hover); }
 & .pop button:is(:hover, :focus) { --fill: var(--hover); }
-& .pop button:focus { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); }
+& .pop button:focus-visible { outline: var(--focus-wide) solid var(--focus); outline-offset: calc(-1 * var(--focus-wide)); }
 
 /* (how large: between a small square and a large one) */
 & .slider { display: flex; align-items: center; gap: var(--space-3); flex: 0 1 252px; }

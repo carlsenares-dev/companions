@@ -646,6 +646,9 @@ pictures (its graphics start anew), nobody is there and the page gets its clicks
 
 Known limits:
 
+- When a visitor chooses Still at a moment when something else is under way: a Show me whose files are still loading can come to nothing
+  for one that is in a jump just then (`showMe` answers `false`; asking again plays it), one on its way through the air to build a
+  snowman comes down first, and one that had no free place can be put on one in the middle of a Show me.
 - A form, image, embed or iframe whose name is something of the document that the script needs hides it:
   `createElement`, `addEventListener`, `querySelector`, `createRange`, `elementsFromPoint`, `nodeType`,
   `defaultView`, `readyState`, `activeElement`, `fonts`, `hidden` or

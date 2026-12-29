@@ -26,7 +26,7 @@ import { same } from '../engine/made-source.js';
 import { hatHere } from '../engine/outfits.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
-import { skinsFor } from '../engine/skins.js';
+import { SKINS, skinsFor } from '../engine/skins.js';
 import { wordsFor } from '../ui/made-words.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
@@ -82,7 +82,7 @@ function deletedOne({ id, rev, which, text, at }) {
   if (kind && !Object.hasOwn(THING, kind)) return null;
   const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
   try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
-  if (isOther) return { ...one, kind, for: listOf(kind, file.for), source: file[thing] ? KINDS[kind].work(file) : null };
+  if (isOther) return { ...one, kind, for: listOf(kind, file.for), source: file[thing] ? KINDS[kind].work?.(file) ?? null : null, ...(KINDS[kind].immutable && { value: file[thing] && KINDS[kind].sameAs(file) }) };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -421,12 +421,26 @@ export function createMade({ runtime, host }) {
   // the person: it's set like that one, and on screen only if that one belongs there. settingsFailed: both must stay.
   // A skin, or an animation for one of the moments that have one each, is only kept: nobody puts it on or plays it because of this. One for now and
   // then or a dance plays from here on, since its switch is on at the start.
-  async function takeIn(text, { how, like, forMenu } = {}) {
+  // A plain color has one place in the list, whatever id it arrived under. Serialize admission within
+  // a window, including imports and restores. A richer file never compares equal to a plain one.
+  const sameOne = (kind, value) => value && files.all(kind).find(id => KINDS[kind].sameAs(files.file(id)) === value);
+  async function takeIn(text, { how, like, forMenu, design } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
     const { id, name } = file[THING[kind]], isFree = () => (files.now(id)?.text ?? null) === null;
     const asNew = () => { const own = newMadeId(); return inTurn(own, () => keepFile(own, withId(text, own), like)); };
-    return how === 'both' ? asNew() : inTurn(id, async () => {
+    if (KINDS[kind].immutable) return inTurn(kind, async () => {
+      const value = KINDS[kind].sameAs(file), existing = sameOne(kind, value);
+      const preset = value && Object.keys(SKINS).find(k => !SKINS[k].fx && SKINS[k].color === value && !design?.skins?.[k]?.off);
+      if (preset) return { kind, id: preset, preset: name, same: true };
+      if (existing) return { kind, id: existing, same: true };
+      return admit();
+    });
+    return admit();
+    function admit() {
+      return how === 'both' ? asNew() : inTurn(id, take);
+    }
+    async function take() {
       for (let tries = 1; ; tries++) {
         const isListed = isFree() && await isDeletedThere(id), now = files.now(id);
         const question = forced => {
@@ -441,7 +455,7 @@ export function createMade({ runtime, host }) {
         if (code === 'newer') return question('newer');
         if (code !== 'changed' || tries === 3) return answer;
       }
-    });
+    }
   }
   // Whether the host has it among what was deleted. One that should say and doesn't counts as yes, and so does a list that
   // isn't all of them.
@@ -486,7 +500,7 @@ export function createMade({ runtime, host }) {
   const isOther = id => !!files.file(id) && !files.kept(id);
   const otherFiles = () => Object.keys(KINDS).filter(kind => !KINDS[kind].onScreen).flatMap(kind => files.all(kind).map(id => {
     const file = files.file(id);
-    return { id, kind, for: listOf(kind, file.for), rev: file.rev, name: file[THING[kind]].name };
+    return { id, kind, for: listOf(kind, file.for), rev: file.rev, name: file[THING[kind]].name, ...(KINDS[kind].immutable && { value: KINDS[kind].sameAs(file) }) };
   }));
   const stillHere = ({ id, kind, rev }) => isOther(id) && files.file(id).kind === kind && files.rev(id) === rev && !files.now(id).problem;
   const removeFile = row => inTurn(row.id, async () => {
@@ -554,7 +568,18 @@ export function createMade({ runtime, host }) {
   // which: for one of the host's list, as that has it.
   // A skin or an animation comes back too, with that number, and there is nothing to put on screen: { id, kind }. kind: which
   // of them was asked for (a row of `deleted` says it), so that one that is back already isn't taken for something else.
-  function restore(id, rev, which, kind) {
+  function restore(id, rev, which, kind, value) {
+    if (!KINDS[kind]?.immutable) return bringBack(id, rev, which, kind);
+    return inTurn(kind, async () => {
+      if (!files.file(id)) {
+        const existing = sameOne(kind, value);
+        if (existing) return { refused: { code: 'same', text: t('made.take.here', { name: files.file(existing)[THING[kind]].name }) } };
+        if (count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(wordsFor(kind).tooMany) } };
+      }
+      return bringBack(id, rev, which, kind);
+    });
+  }
+  function bringBack(id, rev, which, kind) {
     return inTurn(id, async () => {
       // (One that is here and wasn't deleted here, or is back since: that is it. And what was deleted here says nothing
       // about another deletion, one somebody else did later.)
@@ -614,7 +639,7 @@ export function createMade({ runtime, host }) {
 
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
-    ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
+    ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind, value }) => restore(id, rev, which, kind, value), setOnScreen, get,
     addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, isOnlySkin, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
