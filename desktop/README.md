@@ -2063,6 +2063,13 @@ minute and a half. On macOS a program needs the permission to move the pointer a
 whatever started the test), which is asked before each press; without it these checks are not tested, and neither is a
 place where another program's window is in front of the test's.
 
+The part `free` is about "Keep text free" (`keepFree` in `runtime/README.md`), switched on. The test's window counts wholly as
+text, since the app can't know what is in it. It opens right behind a companion on the floor: within 20 seconds nobody's body
+may be over it any more (on its upper edge one may stand, over the desktop), and that has to stay so; sent somewhere else three
+times nobody comes to rest over it; and one that the real pointer puts down in the middle of it goes to a place beside it by
+itself. Then, with everyone on the floor, a window covers the whole screen: they have to go out of sight, once, still be in the list of who is there, and
+be back when it closes.
+
 The part `snow` is about the snowball, with the real pointer, too. It snows on two companions in front of one of the
 test's windows, and one of them makes a ball for the pointer beside it. A press on the ball takes it and the window
 hears nothing of it; let go standing still it falls straight down and lies there;

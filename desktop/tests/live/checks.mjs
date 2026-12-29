@@ -1295,6 +1295,9 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
       await leavePointer();
 
       const away = await check('with a window over the whole screen there is no place: they go out of sight, stay there and are not gone', async () => {
+        // (Nobody on the first window: that would lie behind this one, with whoever stands on it. The floor is in front of all of them.)
+        await windows.closeAll();
+        for (const id of PLAYERS) { await until(`${id} rests`, () => notResting(here(id), where()), 15000); await home(id); }
         await opens({ x: work.x, y: work.y, width: work.width, height: work.height });
         const seen = id => { const c = here(id); return !c ? 'the log says nothing of it' : c.shown ? covers(id) ?? `it stands on ${c.on}` : null; };
         for (const id of PLAYERS) await until(`${id} is out of sight`, () => seen(id), WITHIN);

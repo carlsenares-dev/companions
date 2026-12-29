@@ -414,7 +414,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     // Text kept free: a moment after something changed, whoever is over a window goes to the nearest place on the floor that is over none.
     // Without one it is out of sight until there is.
     function keepsFree() {
-      if (settings['desktop.places.keepFree'] !== 'true') return;
+      if (settings?.['desktop.places.keepFree'] !== 'true') return;
       const isOver = x => world.occluders.some(o => Math.min(x + 20, o.r) > Math.max(x - 20, o.l) && o.b > FLOOR.y - TALL + 3 && o.t < FLOOR.y - 3);
       at(600, () => {
         for (const c of cast) {
