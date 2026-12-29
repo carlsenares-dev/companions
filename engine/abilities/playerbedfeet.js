@@ -47,9 +47,15 @@ export function makeFeet(D, ground, pair, bedAt) {
     if (crowded(q)) { const out = outOf(q); if (q.f.act) q.f.act.cut = true; leaves(q, 40); Object.assign(b, { vx: 66 * out, go: 0, stun: now + 170 }); }
     if (!me.anchor && !b.air) Object.assign(b, { air: true, vy: 0 });      // (what it stood on has gone)
     if (b.air) {
-      // At the finish one may pass over the other as it comes out of
-      // the broken cover. The duel draws that clearance anew each frame.
-      // Feeding it back into the fall would add the whole arc at every tick.
+      // A winner can walk under a tumble after take-off. On contact
+      // carry the supported part of this step into the next one. Lose
+      // downward speed and roll clear before falling again. Never add
+      // the whole clearance to the arc on successive frames.
+      if (b.rolls && me.jump > 0 && b.vy < 0) {
+        me.y -= Math.min(me.jump, -b.vy * dt * U);
+        b.vy = 0;
+        b.stun = Math.max(b.stun, now + 240);
+      }
       if (q.state === 'down' || q.foe.state === 'down') me.jump = 0;
       // (It has come down on the other one's head: off to one side, or where that is no way out, to the other. Flung up past that head it goes on where it was going.)
       if (me.jump > 0 && !((b.flung || b.rolls) && b.vy > 0)) {

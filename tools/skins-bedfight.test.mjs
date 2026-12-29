@@ -11,14 +11,15 @@ const { doing } = await import('../engine/records.js');
 const { duelOn } = await import('../engine/duel.js'), { watch } = await import('../engine/fights.js'), { loadAbilities } = await import('../engine/abilities.js'), { props } = await import('../engine/stage.js'), { overlap } = await import('./fights/squares.mjs');
 const { DRAWN: EXTRAS } = await import('../engine/abilities/playerextras.js'), { MATERIALS } = await import('../engine/abilities/playercover.js');
 const { beside } = await import('../engine/abilities/playerbedraid.js');
-const { DRAWN } = await import('../engine/abilities/playerfight.js'), { RULES } = await import('../engine/abilities/playerbedfight.js'), { chooseSpot } = await import('../engine/acts.js'), { spotPoint } = await import('../engine/companion.js');
+const { FALLS } = await import('../engine/abilities/playerbedfeet.js');
+const { DRAWN } = await import('../engine/abilities/playerfight.js'), { RULES, ENDS } = await import('../engine/abilities/playerbedfight.js'), { chooseSpot } = await import('../engine/acts.js'), { spotPoint } = await import('../engine/companion.js');
 const skins = ['gardener', 'keeper', 'courier', 'soot', 'reefling', 'knight'].map(testDesign), [gardener, keeper] = skins;
 for (const design of skins) designs[design.id] = design;
 await loadAbilities(designs);
 DRAWN.beds = true;
 
 const FLOOR = { surfaces: [], size: 4, width: 1600, height: 900 }, WINDOW = { ...FLOOR, surfaces: [{ id: 'window', kind: 'edge', x1: 300, x2: 1300, y: 500 }] };
-const OURS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning'], ours = () => [...props].filter(p => OURS.includes(p.kind)).map(p => p.kind);
+const OURS = ['playercover', 'bedfight', 'bedbreaks', 'packs', 'light', 'weapon', 'dynamite', 'fireball', 'blast', 'burning', 'print', 'spilt', 'line', 'needle', 'foothold'], ours = () => [...props].filter(p => OURS.includes(p.kind)).map(p => p.kind);
 const said = D => D.beds.told.map(q => q.what), count = (D, what) => said(D).filter(it => it === what).length;
 
 // Two of them on a screen, begun: then({ world, D, a, b, left, right }), with the sides of the one on the left and on the right.
@@ -90,20 +91,36 @@ test('whoever\'s bed stands comes back out of the top of its cover, with all its
 // Another blow meanwhile: it does nothing.
 function beatsNot(D, q) { const was = q.f.hp, S = D.support.standIn(D, q.foe.me, q.me); S.close = false; S.hit = 1; S.done = true; assert.deepEqual([q.f.hp, q.state], [was, 'out']); }
 
-test('without a bed the next one is the last, also when it goes while its owner is on the way there', async () => {
-  for (const when of ['before', 'as it is hit', 'on its way']) await begun(`gone ${when}`, async run => {
-    const { world, D, right } = run, { me, f } = right;
+test('the bed at the blow decides whether the light comes home, even if the bed goes a moment later', async () => {
+  for (const when of ['before', 'after', 'in flight', 'bare ground']) await ruled({ brings: [] }, () => begun(`gone ${when}`, async run => {
+    const { world, D, left, right } = run, { me, f } = right;
     await fighting(run); await ready(run);
-    if (when === 'before') { right.cover.breaks(world.now); beats(D, right); } else {
+    if (when === 'before') right.cover.breaks(world.now);
+    beats(D, right);
+    if (when !== 'before') {
+      if (when !== 'after') await world.until(() => me.alpha === 0, 1000);
+      if (when === 'bare ground') {
+        for (const b of right.cover.blocks) b.there = false;
+        D.ground.changed();
+      }
+      D.beds.breaks(right, left);
+      const lost = D.beds.told.find(e => e.what === 'broken');
+      assert.ok(lost.away && !lost.pause && !D.decided);
+      await world.until(() => right.state === 'up', 3000);
+      const back = D.beds.told.find(e => e.what === 'back');
+      assert.ok(back.lastLife && !D.result && !D.decided);
+      assert.ok(Math.abs(back.t - D.beds.told.find(e => e.what === 'out').t - RULES.back[0]) < 120);
+      assert.equal(f.hp, RULES.hits);
+      if (when === 'bare ground') assert.equal(D.ground.feet(me), 0);
+      assert.equal(D.beds.hurts(right, 1, me, 'ball', [40, 50]), false);
+      await world.play(256);
       beats(D, right);
-      if (when === 'on its way') await world.until(() => me.alpha === 0, 4000);
-      right.cover.breaks(world.now);
     }
     await world.until(() => D.result, 15000);
-    assert.deepEqual([D.result.winner, count(D, 'back'), f.hp], [right.foe.me, 0, 0], when);
-    await over(world, me, right.foe.me);
+    assert.deepEqual([D.result.winner === left.me, count(D, 'back'), f.hp], [true, when === 'before' ? 0 : 1, 0], when);
+    await over(world, me, left.me);
     assert.deepEqual([ours(), me.alpha, !!me.anchor], [[], 1, true], when);
-  });
+  }));
 });
 
 test('both beaten in one exchange: each comes back whose bed stands; one of them alone has won, and with neither nobody has', async () => {
@@ -177,7 +194,6 @@ test('whoever watches looks at a bed that goes', async () => {
     });
     await world.until(() => D.watchers.has(bit), 500);
     assert.ok(bed < bit.x - 8 * bit.s && bit.x + 8 * bit.s < (run.left.me.x + run.right.me.x) / 2, 'the bed and the middle are on opposite sides');
-    // A loss during the return could release the watcher within a second.
     D.beds.breaks(run.left, run.right);
     assert.ok(said(D).includes('broken'));
     // (As it is drawn.)
@@ -286,19 +302,30 @@ test('nobody else chooses a place between the beds as long as they fight, and wh
   }, { more: ['bit'] });
 });
 
-test('the clearance over the other body adds no height to the next frame of a tumble', async () => {
-  await begun('a crossing after the last blow', async run => {
-    const { world, D, right } = run;
+test('a tumble over the winner continues smoothly in both directions', async () => {
+  for (const who of ['right', 'left']) await begun(`a crossing after the last blow ${who}`, async run => {
+    const { world, D } = run, q = run[who], { me, foe, s, b } = q;
     await fighting(run); await ready(run);
-    right.cover.breaks(world.now);
-    D.ground.puts(right.me, bedAt(D, right));
-    beats(D, right);
-    await world.until(() => right.b.rolls && right.b.vy < 70, 1800);
-    // The duel lifts the picture while it passes above the other one.
-    const before = right.me.y;
-    for (let k = 0; k < 6; k++) { right.me.jump = 16 * right.s; await world.frame(); }
-    assert.ok(before - right.me.y < 9 * right.s);
-    await over(world, run.left.me, right.me);
+    q.cover.breaks(world.now);
+    D.ground.puts(me, bedAt(D, q));
+    beats(D, q);
+    await world.until(() => b.rolls && b.vy < 70, 1800);
+    // Walk into the path after the landing place was chosen.
+    D.ground.puts(foe.me, bedAt(D, q) + q.dir * 40 * s);
+    Object.assign(foe.b, { vx: 0, go: 0, air: false, still: world.now + 1500 });
+    let overHead = false, x = me.x, y = me.y - me.jump, vy = b.vy, t = world.now;
+    const steps = [];
+    await world.until(() => {
+      const dt = (world.now - t) / 1000, dx = (me.x - x) / s, dy = (me.y - me.jump - y) / s;
+      const fall = Math.max(0, -vy * dt + FALLS * dt * dt / 2);
+      if (Math.abs(dx) > 5 || dy < -5 || dy > fall + 5) steps.push({ dx, dy, fall, vy });
+      overHead ||= Math.abs(me.x - foe.me.x) < 6 * s && me.y - me.jump < foe.me.y - 10 * s;
+      x = me.x; y = me.y - me.jump; vy = b.vy; t = world.now;
+      return !b.on || D.result;
+    }, 2500);
+    assert.ok(overHead);
+    assert.deepEqual(steps, []);
+    await over(world, run.left.me, run.right.me);
   });
 });
 
@@ -349,8 +376,10 @@ test('whole duels: they end, in time, a cut lands only as far as the blade gets,
     assert.ok(['ko', 'winner', 'draw'].includes(r.end), r.end);
     for (const q of r.told.filter(q => q.what === 'hits')) assert.ok(q.gap <= q.most + 1, `${r.seed}: ${q.gap} of ${q.most}`);
     const how = r.told.find(q => q.what === 'ends').how;
-    if (['row', 'top', 'run', 'caught', 'blast', 'ball'].includes(how)) assert.notEqual(how, last, `${r.seed}`);
-    if (!['time', 'plain', 'bed'].includes(how)) last = how;
+    if (ENDS.includes(how)) {
+      assert.notEqual(how, last, `${r.seed}`);
+      last = how;
+    } else assert.ok(['time', 'plain'].includes(how), how);
   }
 });
 

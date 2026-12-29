@@ -56,7 +56,7 @@ export function makeSword(F) {
   // Where the blade is on the other one, if it is.
   function touches(q) {
     const o = q.foe.me, { w, low, top } = bodyOf(o), hand = handPoint(q.me, 'R'), at = feet.blade(q), air = 0.6 * env.S;
-    if (!up(q.foe) || Math.abs(o.x - q.me.x) > reach(q) + env.S) return null;
+    if (!up(q.foe) || clockNow() < q.foe.safeUntil || Math.abs(o.x - q.me.x) > reach(q) + env.S) return null;
     for (const k of [1, 0.85, 0.7, 0.55, 0.4, 0.2]) { const p = at(k); if (Math.abs(p.x - o.x) <= w + air && p.y >= top - air && p.y <= low + air && !ground.between(hand, p)) return { x: clamp(p.x, o.x - w * 0.7, o.x + w * 0.7), y: p.y }; }
     return null;
   }
@@ -94,7 +94,7 @@ export function makeSword(F) {
     // (In small hops until then: nobody stands there and looks on.)
     if (spoils && (o.b.air || feet.falls(o) || o.cutting)) { S.done = true; if (!feet.falls(q)) feet.jumps(q, { blocks: 0.35, vx: 0 }); await tick(g); return false; }
     // (Whoever sees it coming, and isn't at something itself, may hop back out of it.)
-    if (F.kit.star === o) { S.done = true; return false; }
+    if (F.kit.star === o || clockNow() < o.safeUntil) { S.done = true; return false; }
     if (!o.sipping && up(o) && !o.b.air && !feet.falls(o) && !o.cutting && !edge && !F.kit.prepares(q) && (spoils || !o.flees && q.plan !== 'row') && chance(spoils ? 1 : RULES.wary[o.raiding ? 1 : F.early() ? 2 : 0])) { o.hop = clockNow() + rand(10, 45); if (o.f.act) o.f.act.cut = true; }
     q.cutting = true;
     feet.face(me, o.me);

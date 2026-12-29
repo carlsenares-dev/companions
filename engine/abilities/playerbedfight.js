@@ -1,5 +1,5 @@
 // A duel of two player skins with two beds. Each has its own at its end of what they stand on, under a cover of blocks that it builds in front of everybody,
-// each of another kind. As long as somebody's bed stands it comes back: beaten, it is a small light that goes home, and it forms above its
+// each of another kind. Whoever is beaten with a bed comes back once more: it is a small light that goes home, and it forms above its
 // cover. So the other one has that long to get at the bed.
 //
 // It is a duel as any other (engine/fights.js) as far as its end, whoever watches and all that can come in between go. What they do in it is their own
@@ -7,8 +7,8 @@
 // with them in playerbedkit.js, coming back and the end in playerbedend.js. What is here: that there is room, the building, the clock, who is what just now, and that nothing is left of it, however it ends.
 // The covers are playercover.js, what they are to somebody who stands on them or runs into them playerground.js, all it looks like playerbaseparts.js.
 //
-// In one frame everything comes in this order: the clock, what is worked on, the bed, blows, who is beaten, who is back. A bed that goes before its owner stands on
-// its cover again, all of it: that one doesn't come back. Once all is decided nobody comes back any more.
+// In one frame everything comes in this order: the clock, what is worked on, the bed, blows, who is beaten, who is back. The bed at the blow decides the return.
+// Losing it on the way home leaves one last life.
 //
 // Not an ability itself: playerfight.js decides which duels are like this.
 
@@ -114,12 +114,12 @@ function begin(D, place, t0) {
   //   state     'up', 'out' from the blow that beat it until it stands again, or 'down' when that was the last of it        since    ... since then
   //   b         how its body moves (playerbedfeet.js)      hand, arm    what is in its hand, and how it holds it
   //   next      until then it keeps away                   row          so many cuts it has landed one after the other
-  const pair = place.sides.map(({ me, dir, at, s }) => ({ me, dir, at, s, f: D.f.get(me), foe: null, cover: null, state: 'up', since: 0, hand: null, held: null, hop: 0, cutting: false, arm: READY, next: 0, ready: 0, built: 0, row: 0, last: null, fills: RULES.fills, knows: false, dares: null, dared: 0, raiding: false, allIn: 0, plan: null, planned: 0, stepped: 0, stopped: 0, stuck: 0, flees: false, fled: 0, high: false })), [left, right] = pair, of = me => (me === left.me ? left : right);
+  const pair = place.sides.map(({ me, dir, at, s }) => ({ me, dir, at, s, f: D.f.get(me), foe: null, cover: null, state: 'up', since: 0, hand: null, held: null, hop: 0, cutting: false, arm: READY, next: 0, ready: 0, safeUntil: 0, built: 0, row: 0, last: null, fills: RULES.fills, knows: false, dares: null, dared: 0, raiding: false, allIn: 0, plan: null, planned: 0, stepped: 0, stopped: 0, stuck: 0, flees: false, fled: 0, high: false })), [left, right] = pair, of = me => (me === left.me ? left : right);
   left.foe = right; right.foe = left;
   // (Blankets and wool that tell from afar whose is whose.)
   clothsFor(left.me, right.me).forEach(({ of: part }, i) => { pair[i].cloth = part === 'white' ? '#F6F0E6' : part === 'dark' ? '#474C63' : ownColor(pair[i].me, part); });
   // (Of two kinds, from the duel's own numbers.)
-  const drawn = n => hash(...pair.map(q => Math.floor(q.f.sway * 1e6)), n), ways = RULES.ends && [...RULES.ends];
+  const drawn = n => hash(...pair.map(q => Math.floor(q.f.sway * 1e6)), n), allowed = RULES.ends?.filter(how => ENDS.includes(how)), ways = allowed?.length ? allowed : null;
   const dice = Math.floor(drawn(7) * 20), kinds = RULES.kinds ? [...RULES.kinds] : [COVERS[dice % 5], COVERS[(dice + 1 + Math.floor(dice / 5)) % 5]];
   for (const { me, f } of pair) {
     Object.assign(f, { ultra: null, stands: false, hp: RULES.hits, max: RULES.hits, kit: { ...f.kit, may: () => false, guards: () => false } });
@@ -130,7 +130,7 @@ function begin(D, place, t0) {
   const ground = D.ground = makeGround(D, base), { apart } = D, feet = makeFeet(D, ground, pair, bedAt);
   const tell = (what, q, more) => D.beds.told.push({ t: clockNow() - t0, what, who: q?.me.design.id, ...more });
   // war: whose bed it is about now, { by, on, c (which way in: playerbedraid.js), tries, screen, wall }; null: nobody's. own: what they have put up besides their covers.
-  const F = { war: null, own: new Set(), breath: 0, lost: null, kinds, drawn, place, since: () => clockNow() - t0, decided: () => decided(), D, base, ground, feet, pair, of, room, half, bedAt, stands, tell, RULES, counts: () => { judges(clockNow()); return D.live() && !D.stop; }, early: () => clockNow() - t0 < RULES.early, late: now => now - t0 > RULES.hurry, slower: () => { const [from, to] = RULES.tires; return (gone === 1 ? RULES.safe : 1) * lerp(0.4, 2.4, clamp((clockNow() - t0 - from) / (to - from), 0, 1)); }, keen: q => (F.war?.by === q ? 0.4 : F.late(clockNow()) ? 0.5 : 1), isBack, beaten, lookAt };
+  const F = { war: null, own: new Set(), breath: 0, lost: null, kinds, drawn, place, since: () => clockNow() - t0, decided: () => decided(), D, base, ground, feet, pair, of, room, half, bedAt, stands, tell, RULES, counts: () => { judges(clockNow()); return D.live() && !D.stop; }, early: () => clockNow() - t0 < RULES.early, late: now => now - t0 > RULES.hurry, slower: () => { const [from, to] = RULES.tires; return (gone === 1 ? RULES.safe : 1) * lerp(0.4, 2.4, clamp((clockNow() - t0 - from) / (to - from), 0, 1)); }, keen: q => (F.war?.by === q ? 0.4 : F.late(clockNow()) ? 0.5 : gone ? 0.65 : 1), isBack, lookAt };
   Object.assign(F, makeEnds(F));
   const moves = makeMoves(F);
   D.ledges = () => [base];
@@ -257,11 +257,12 @@ function begin(D, place, t0) {
     return true;
   }
   function isBack(q) {
-    // (It takes a moment to see who is at its bed: whoever is right there and has seen it come has the first go.)
-    Object.assign(q, { state: 'up', next: 0, ready: clockNow() + rand(...RULES.sees) * F.slower() });
+    // A quarter second to get its footing, even on its last life.
+    const now = clockNow();
+    Object.assign(q, { state: 'up', next: 0, safeUntil: now + 250, ready: now + rand(...RULES.sees) * F.slower() });
     Object.assign(q.f, { dodging: false, hurt: null });
     q.defend = q.foe.raiding && ground.feet(q.me) - ground.feet(q.foe.me) > 7 * q.s;
-    tell('back', q);
+    tell('back', q, { lastLife: !stands(q) });
   }
   // That was the last of it. (Both of them in one exchange: nobody has won.)
   function down(q) {
@@ -273,16 +274,6 @@ function begin(D, place, t0) {
     D.settled = q.foe.state === 'down' ? { draw: true } : { ko: true, winner: q.foe.me };
     tell('beaten', q);
   }
-  // Its bed went while it was on the way there: down it falls from where it would have come up.
-  function beaten(q) {
-    const { me } = q, o = base.geom();
-    Object.assign(me, { alpha: 1, moving: false });
-    if (o) Object.assign(me, { x: bedAt(q), y: o.y, anchor: { ledge: base, dx: q.at, rest: 'stand' } });
-    Object.assign(q.f, { hp: 0, hurt: null, dodging: false });
-    D.decided ??= clockNow();
-    down(q);
-    F.ends('bed', q.foe);
-  }
   F.requested = ways?.length === 1 ? ways[0] : null;
   F.before = () => (ways ? null : ended);
   F.left = () => ways ?? ENDS.filter(how => how !== ended);
@@ -290,7 +281,7 @@ function begin(D, place, t0) {
   F.ends = (how, q) => { if (F.how) return; F.how = how; if (ENDS.includes(how)) ended = how; tell('ends', q, { how }); };
   // Time is up: a bed that still stands counts first, and then the hits.
   function timeUp() {
-    const worth = q => (stands(q) ? 100 : 0) + (q.state === 'out' ? 0 : q.f.hp), [a, b] = pair.map(worth);
+    const worth = q => (stands(q) ? 100 : 0) + q.f.hp, [a, b] = pair.map(worth);
     D.stop = true;
     D.settled = a === b ? { draw: true } : { winner: (a > b ? left : right).me };
     F.ends('time', a > b ? left : b > a ? right : null);
@@ -365,7 +356,7 @@ function begin(D, place, t0) {
     // And whoever is on the way back to its bed doesn't come there any more.)
     if (decided()) { since ??= now; for (const { f, state } of pair) if (f.act && (state === 'out' || now - since > 3000)) f.act.cut = true; }
     // (What was put up for that bed goes when it's over.)
-    for (const it of F.own) if (it.until === Infinity && F.war?.wall !== it) it.until = now + 700;
+    for (const it of F.own) if (it.screen && it.until === Infinity && F.war?.wall !== it) it.until = now + 700;
     if (now - asked > ASKS) { asked = now; if (inTheWay(D, place)) asksAway(D, place); }
   }
   // (Nobody else chooses a place in there meanwhile: apart.js.)

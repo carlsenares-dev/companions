@@ -11,6 +11,23 @@ const { tick } = await import('../engine/core.js');
 const whole = q => ({ id: q.me.design.id, alpha: q.me.alpha, sink: q.me.sink, rot: Math.round(1000 * q.me.rot), stands: !!q.me.anchor });
 const inOnePiece = q => assert.deepEqual(whole(q), { id: q.me.design.id, alpha: 1, sink: 0, rot: 0, stands: true });
 
+test('a fault in one frame reaches the caller once and the duel goes on', async () => {
+  await fight('one bad frame', { brings: [] }, async run => {
+    const { D, world } = run;
+    await ready(run);
+    const apart = D.apart, error = new Error('broken frame');
+    let frames = 0;
+    D.apart = now => {
+      if (++frames === 1) throw error;
+      apart(now);
+    };
+    try { await world.play(96); } finally { D.apart = apart; }
+    assert.ok(frames > 1 && D.live());
+    assert.equal(D.apartError, error);
+    assert.deepEqual(world.errors.splice(0), [error]);
+  });
+});
+
 test('the final hit stays red through the start of the tumble', async () => {
   await fight('last flash', { brings: [] }, async run => {
     const { D, world, right } = run;
@@ -57,12 +74,15 @@ test('time is up while somebody is on the way back to its bed: it stays away and
     await ready(run);
     beats(D, left);
     await world.until(() => (when === 'gone' ? left.me.alpha === 0 : left.me.alpha === 1 && left.forming > 0.2), 4000);
+    left.cover.breaks(world.now);
+    right.cover.breaks(world.now);
+    right.f.hp = 1;
     RULES.last = 0;
     await world.until(() => D.stop, 100);
     world.pass(stops);
     const ms = await world.until(() => D.result, 5000);
     assert.ok(ms < 5000);
-    assert.deepEqual([D.result.winner === right.me, all(D, 'back').length], [true, 0], 'the other one has more hits left');
+    assert.deepEqual([D.result.winner === left.me, all(D, 'back').length], [true, 0], 'the light still counts with all its hits');
     await over(run);
     assert.deepEqual(ours(), []);
     [left, right].forEach(inOnePiece);
@@ -103,16 +123,21 @@ test('the bed of whoever has won goes also when that one is taken away before it
   });
 });
 
-test('a bed that goes as its owner comes up out of its cover: that was the end of it', async () => {
-  for (const sink of [0.8, 0.2]) await fight(`too late ${sink}`, { brings: [] }, async run => {
+test('a bed that goes during the drop leaves its owner one last life', async () => {
+  for (const sink of [0.8, 0.2]) await fight(`last drop ${sink}`, { brings: [] }, async run => {
     const { world, D, left, right } = run;
     await ready(run);
     beats(D, right);
     await world.until(() => right.me.alpha === 1 && right.forming > 0 && right.forming < sink, 5000);
     assert.equal(right.state, 'out');
-    right.cover.breaks(world.now);
-    await world.until(() => D.result, 15000);
-    assert.deepEqual([D.result.winner === left.me, all(D, 'back').length, right.f.hp], [true, 0, 0]);
+    if (sink === 0.8) {
+      for (const b of right.cover.blocks) b.there = false;
+      D.ground.changed();
+    }
+    D.beds.breaks(right, left);
+    await world.until(() => right.state === 'up', 450);
+    assert.deepEqual([!!D.decided, all(D, 'back')[0].lastLife, right.f.hp], [false, true, RULES.hits]);
+    assert.ok(!right.cover.bed && right.me.alpha === 1);
     await over(run);
     inOnePiece(right);
   });

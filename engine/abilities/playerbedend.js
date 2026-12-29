@@ -1,9 +1,9 @@
-// What becomes of whoever is beaten in a duel with beds (playerbedfight.js): as long as its bed stands it comes back out of the top of its cover. Then how a bed goes,
+// What becomes of whoever is beaten in a duel with beds (playerbedfight.js): a bed at the blow gets it one trip home. Then how a bed goes,
 // and how all of it ends. Not an ability itself.
 
 import { blendHex } from '../color.js';
 import { clockNow } from '../clock.js';
-import { Cancelled, clamp, env, isCurrent, lerp, rand, still, stoppable, wait, animate, tick, easeOut } from '../core.js';
+import { Cancelled, clamp, env, isCurrent, lerp, rand, stoppable, wait, animate, tick, easeOut } from '../core.js';
 import { happyHop } from '../acts.js';
 import { resetPose, setShape, snapShape } from '../companion.js';
 import { BANG } from '../props.js';
@@ -58,7 +58,9 @@ export function makeEnds(F) {
     b.turns = null; b.flung = false;
     me.rotAround = 'center';
     const away = Math.sign(b.vx || me.x - q.foe.me.x) || -q.dir;
-    while (clockNow() - t0 < FALLS) {
+    // Below the window the fall itself was the wind-up. Burst right
+    // there and let the light have the rest of the trip home.
+    while (b.on && clockNow() - t0 < FALLS) {
       await tick(g);
       me.rot = away * 1.48 * easeOut(clamp((clockNow() - t0 - 35) / 300, 0, 1));
     }
@@ -81,7 +83,7 @@ export function makeEnds(F) {
       await animate(long, g, t => { const e = smooth(t), to = at(); spark.x = it.x = lerp(from.x, to.x, e); spark.y = it.y = lerp(from.y, to.y, e * e) - 4 * 9 * env.S * e * (1 - e); });
       // Gather above the roof before taking shape. Follow a moving
       // window and any blocks the miner takes out from underneath.
-      for (const t = clockNow(); stands(q) && clockNow() - t < hover;) {
+      for (const t = clockNow(); clockNow() - t < hover;) {
         const to = at();
         spark.x = it.x = to.x;
         spark.y = it.y = to.y - 2 * s * Math.sin(Math.PI * (clockNow() - t) / hover);
@@ -89,8 +91,6 @@ export function makeEnds(F) {
       }
     } finally { props.delete(it); }
     const here = () => Object.assign(b, { on: true, vx: 0, vy: 0, go: 0, air: false, off: false, stun: 0, still: 0 });
-    const gone = () => { me.jump = q.forming = 0; F.beaten(q); ground.puts(me, top(q).x); here(); };
-    if (!stands(q)) { gone(); return; }
     // Above the top of it, on the side it goes off from; a little to the side where the other one is up there.
     const { x, l, r } = top(q);
     ground.puts(me, x);
@@ -99,19 +99,15 @@ export function makeEnds(F) {
     feet.aims(q, ...READY);
     fx.burst(me.x, me.y - 14 * s, s, [light(q, 0), light(q, 1), '#FFFFFF'], 14, 11, 20, 420);
     me.pose.eyes = 'closed';
-    // (Until it stands there, all of it, that bed can still go, and then it was too late.)
-    const comes = stoppable(g, () => !stands(q));
     // (Who else is in that place is pushed aside.)
     const o = q.foe, aside = () => { const dx = o.me.x - me.x; if (o.b.on && !o.b.air && o.me.alpha === 1 && Math.abs(dx) < 10 * s && Math.abs(ground.feet(o.me) - ground.feet(me)) < 9 * s) o.b.vx = (Math.sign(dx) || q.dir) * 66; };
-    await animate(FORMS, comes, t => {
+    await animate(FORMS, g, t => {
       q.forming = 1 - t;
       me.alpha = Math.min(1, 0.2 + 3.5 * t);
-      me.jump = 8 * s * (1 - t * t);
+      if (me.anchor) me.jump = 8 * s * (1 - t * t);
       aside();
       if (t > 0.6) me.pose.eyes = 'center';
-      if (Math.random() < 0.35) fx.emit({ kind: 'square', x: rand(l, r), y: me.y - me.jump, vy: -rand(8, 20) * s, life: 300, size: 1, color: light(q, Math.floor(rand(0, 2))), shrink: true, fade: 1 }); }).catch(e => { if (!(e instanceof Cancelled)) throw e; });
-    still(g);
-    if (!stands(q)) { gone(); return; }
+      if (Math.random() < 0.35) fx.emit({ kind: 'square', x: rand(l, r), y: me.y - me.jump, vy: -rand(8, 20) * s, life: 300, size: 1, color: light(q, Math.floor(rand(0, 2))), shrink: true, fade: 1 }); });
     q.forming = me.jump = 0;
     here();
     F.isBack(q);
@@ -142,7 +138,7 @@ export function makeEnds(F) {
     const now = clockNow(), s = o.s, at = () => ({ x: bedAt(o), y: F.base.geom()?.y ?? 0 });
     if (!F.counts() || !o.cover.breaks(now)) return;
     const pause = o.state === 'up' && !F.decided();
-    tell('broken', o, { pause: pause ? F.RULES.breath : 0, by: by?.me.design.id, way: F.war?.on === o ? o.cover.route(o.dir, F.war.c).map(b => b.went) : [] });
+    tell('broken', o, { away: o.state === 'out', pause: pause ? F.RULES.breath : 0, by: by?.me.design.id, way: F.war?.on === o ? o.cover.route(o.dir, F.war.c).map(b => b.went) : [] });
     F.lost = o;
     F.breath = now + (pause ? F.RULES.breath : 0);
     if (pause) D.support.mark(o.me, BANG);

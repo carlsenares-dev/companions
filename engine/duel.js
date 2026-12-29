@@ -24,7 +24,12 @@ export function bigAttack() {
 }
 // The two are kept out of each other in every frame (bodies.js), until all of it is over, the winner's joy too: once
 // everything has moved and before they're drawn.
-export const duelApart = now => { try { current?.apart(now); } catch { /* one of them can't be drawn: said where it's drawn (runtime/index.js) */ } };
+export function duelApart(now) {
+  const D = current;
+  if (!D) return;
+  // Keep the first fault available even if the next frame succeeds.
+  try { D.apart(now); } catch (error) { D.apartError ??= error ?? new Error('Duel frame failed'); }
+}
 // If the runtime ends the group, take their feet from the last frame into its settling run.
 export const releaseDuelFeet = me => (current?.ultra?.release ?? current?.release)?.(me);
 // For fights.js: its duel begins, and all of it is over (unless another one has begun meanwhile).

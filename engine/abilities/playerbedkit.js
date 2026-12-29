@@ -121,7 +121,7 @@ export function makeKit(F) {
     // own (own). last: false, never the last one. at: where it hits it, on the screen. still: ms until it goes. True: it has hit.
     hurts(q, n, at, how, [vx, vy], { last = true, own = false, turns = 0, still = 30 } = {}) {
       const { f, me } = q, by = q.foe, was = f.hp, now = clockNow();
-      if (now < F.breath && now > F.breath - RULES.breath || !F.counts() || q.state !== 'up' || f.dodging || me.alpha < 0.5) return false;
+      if (now < F.breath && now > F.breath - RULES.breath || !F.counts() || q.state !== 'up' || now < q.safeUntil || f.dodging || me.alpha < 0.5) return false;
       if (!stands(q) && n >= was && (!last || !own && by.state !== 'up' || !F.left().includes(how))) n = was - 1;
       if (n > 0) {
         const S = standIn(D, by.me, me);

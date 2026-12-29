@@ -77,7 +77,9 @@ export function makeGround(D, base) {
   function loses(me) {
     const f = D.f.get(me);
     Object.assign(me, { y: me.y - me.jump, jump: 0, bob: 0, anchor: null, dest: null, moving: true });
-    if (f?.act) f.act.cut = true;
+    // A block can go beneath a body still taking shape. Let it fall
+    // without starting the trip home a second time.
+    if (f?.act && !D.parts?.beds?.away?.(me)) f.act.cut = true;
     // (One that sat there, beaten, is on its legs again as it falls: they would reach into what it comes down on.)
     if (me.pose.sit) { getsUp(me); me.pose.eyes = 'closed'; }
     falls.set(me, { v: 0, t: clockNow() });

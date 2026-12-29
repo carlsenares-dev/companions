@@ -19,6 +19,7 @@ import { arrive } from '/engine/travel.js';
 import { spanOf } from '/engine/companion.js';
 
 const q = new URLSearchParams(location.search), ids = q.get('ids').split(','), spots = q.get('on').split(',').map(s => s.split(':'));
+if (spots.every(([on]) => on === 'floor')) for (const w of document.querySelectorAll('#scene .window')) w.remove();
 Math.random = randomFrom(seedOf(`${ids}:${q.get('seed')}`));
 const W = 1920, H = 1080, canvas = document.getElementById('stage');
 let at = 100000, date = Date.UTC(2026, 5, 22, 10), serial = 0, frames = new Map(), began = null;
@@ -119,7 +120,7 @@ async function moves({ list, fate = 'hit', gap = 20, every = 100, cols = 10, w =
 
 // The part of the desk a film shows that stays with the two: at least `least` wide, wider while they're far apart, and it
 // follows them slowly.
-const FILM_W = 1900, FILM_H = 800;
+const FILM_W = 1280, FILM_H = 680;
 let view = null;
 function follow(least) {
   const [A, B] = pair, [l, r] = across(), shape = FILM_W / FILM_H, near = (a, b) => (view ? a + (b - a) * 0.035 : b);
@@ -155,5 +156,8 @@ async function film({ bitrate = 9e6, after = 48, close = 0 } = {}) {
 }
 window.desk = { hide, desk, page, moves, film, failed, whole: async () => { for (let k = 0; k < BEFORE; k++) await frame(); begin(); while (!done() && now() < 90000) await frame(); },
   tell: () => ({ ms: Math.round(now()), over: done(), failed, did: fight && Object.fromEntries(pair.map(me => [me.design.id, fight.f.get(me).moves.join()])), had: fight && pair.map(me => fight.f.get(me).kit?.extra).filter(Boolean), winner: fight?.result?.winner?.design.id,
+    fault: !!fight?.apartError,
+    life: fight?.beds?.told?.filter(e => e.what === 'broken' && e.away && fight.beds.told.some(b => b.what === 'back' && b.lastLife && b.who === e.who && b.t > e.t)).map(e => e.who),
+    hp: fight?.f.get(fight?.result?.winner)?.hp,
     beds: fight?.beds?.told?.map(q => `${(q.t / 1000).toFixed(1)} ${q.who ?? ''} ${q.what}`).join(' | ') }) };
 window.ready = true;

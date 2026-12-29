@@ -100,9 +100,11 @@ for (const name of ['save', 'fall']) test(`${name} at a window with room below`,
     const q = D.beds.sides.find(p => p.me.design.id === event.who);
     await world.until(() => D.ground.feet(q.me) < -5 * q.s, 1800);
     if (name === 'fall') {
-      await beforeHalf(run, 'fell');
+      const fell = await beforeHalf(run, 'fell');
       assert.equal(q.state, 'out');
+      await world.until(() => q.me.alpha === 0 && ours().includes('light'), 80);
       await world.until(() => q.state === 'up' && q.me.anchor, 5500);
+      assert.ok(Math.abs(all(D, 'back').find(e => e.who === q.me.design.id && e.t >= fell.t).t - fell.t - RULES.back[0]) < 120);
     } else {
       await beforeHalf(run, 'saved');
       assert.ok([2, 3].includes(all(D, 'foothold').length));

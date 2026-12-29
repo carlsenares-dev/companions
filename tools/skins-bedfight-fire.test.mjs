@@ -120,6 +120,40 @@ test('dynamite: two hits right beside it, one a bit further off, none far off or
   });
 });
 
+test('dynamite: the same block shields its builder through the whole fuse', async () => {
+  await fight('duck behind wool', { brings: ['dynamite'], kinds: ['glass', 'wool'] }, async run => {
+    const { world, D, left, right } = run;
+    await ready(run);
+    beats(D, right);
+    await world.until(() => D.beds.live()?.kind === 'dynamite', 9000);
+    const it = D.beds.live();
+    assert.equal(it.by === left, true);
+    // Keep the thrower away. Give the defender the whole fuse and
+    // choose its response, leaving the actual building to the move.
+    left.f.act.cut = true;
+    heldAt(D, right, left, 90);
+    left.b.stun = world.now + 6000;
+    await world.until(() => { it.burnt = 0; return right.state === 'up' && it.down; }, 5000);
+    only(D, right);
+    heldAt(D, right, right, 43);
+    if (right.f.act) right.f.act.cut = true;
+    it.plans.set(right, 'hides');
+    it.seen.set(right, 0);
+    await world.until(() => all(D, 'hides').some(e => e.who === right.me.design.id), 600);
+    const wall = [...D.beds.own].find(w => w.by === right && w.list[0].there);
+    assert.ok(wall);
+    const { hp } = right.f;
+    await world.until(() => {
+      assert.ok(wall.list[0].there, `gone at ${it.burnt} ms`);
+      return D.beds.live() !== it;
+    }, CORD + 100);
+    const [blast] = all(D, 'blast');
+    assert.ok(it.burnt >= CORD && blast);
+    assert.ok(!blast.hit.some(([id]) => id === right.me.design.id), 'no shove either');
+    assert.ok(right.f.hp === hp && !right.b.air);
+  });
+});
+
 test('dynamite: whoever is up on its own cover stays there until it has gone off, and nothing happens to it', async () => {
   for (const kind of ['wool', 'hotdog', 'stone']) await fight(`up there, ${kind}`, { brings: ['dynamite'], kinds: ['glass', kind] }, async run => {
     const { world, D, left, right } = run;
