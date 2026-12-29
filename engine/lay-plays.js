@@ -235,7 +235,7 @@ function layIn(now, { name, pictures, ...rest }, own) {
   if (now.plays?.some(one => one.id === id)) return { why: 'room' };
   if ((as === 'walk' && !own.walks) || (as === 'fly' && !own.floats)) return { why: 'kind' };
   if ((as === 'travel' && own.floats) || (as === 'hop' && (own.floats || !own.walks || walkStyle(own.base) === 'fly'))) return { why: 'kind' };
-  if ((as === 'win' || as === 'lose') && !possible(own.base, 'fight.duel')) return { why: 'kind' };
+  if (['win', 'lose', 'fight'].includes(as) && !possible(own.base, 'fight.duel')) return { why: 'kind' };
   if (as === 'pointer' && !possible(own.base, 'pointer')) return { why: 'kind' };
   if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
   // Its looks by their names, each picture once, with the letters they came with for now.
