@@ -16,7 +16,7 @@ import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, clamp, lerp, rand, easeOut, easeInOut, isCurrent } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, arrive, baseOf, fallDown } from '../travel.js';
-import { FLOOR, castleLeft, discoverLedges, floorRest, restsOnFloor, openAir, visibleOn, surfaceBelow } from '../world.js';
+import { FLOOR, busyIn, castleLeft, discoverLedges, floorFree, restsOnFloor, openAir, visibleOn, surfaceBelow } from '../world.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings, keepsStill } from '../activity.js';
 import * as fx from '../particles.js';
@@ -66,12 +66,12 @@ function stageOn(ledge, me, { half, tall }) {
   }
   return null;
 }
-// No window in front of it, nowhere it may not stay (floorRest: a page), no text under it there.
+// No window in front of it, nowhere it may not stay (floorFree: a page), and nothing under it there that nobody may stay over.
 function shows(ledge, q, x, dir, u, before, after, tall) {
   const l = x - (dir > 0 ? before : after), r = x + (dir > 0 ? after : before);
   for (let k = 0; k <= 6; k++) if (!visibleOn(ledge, clamp(lerp(l, r, k / 6), 1, env.W - 1), q.y, u)) return false;
-  if (ledge !== FLOOR) return true;
-  return restsOnFloor(l, r) && (!floorRest() || openAir({ l, r, t: q.y - tall * u, b: q.y }));
+  const box = { l, r, t: q.y - tall * u, b: q.y };
+  return ledge === FLOOR ? restsOnFloor(l, r) && (!floorFree() || openAir(box)) : !busyIn(box, ledge);
 }
 
 // ---------- everyone ----------

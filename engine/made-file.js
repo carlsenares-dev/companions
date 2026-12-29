@@ -244,10 +244,14 @@ function checkSource(source) {
 // Where its eyes are, as readSkin (maker/skin/read.js) takes it.
 function checkEyes(eyes) {
   if (eyes === 'auto' || eyes === 'none') return eyes;
-  if (!hasOnly(eyes, ['c', 'r', 'w', 'h'])) return null;
-  const { c, r, w, h } = eyes;
-  return [c, r, w, h].every(Number.isInteger) && c >= 0 && r >= 0 && w >= 1 && w <= 3 && h >= 1 && h <= 4 && c + w <= 4 && r + h <= 8 ? { c, r, w, h } : null;
+  if (!hasOnly(eyes, ['c', 'r', 'w', 'h'], ['other'])) return null;
+  const { other, ...left } = eyes, one = checkEye(left);
+  if (!one || !Object.hasOwn(eyes, 'other')) return one;
+  const right = hasOnly(other, ['c', 'r', 'w', 'h']) && checkEye({ ...other, c: 8 - other.c - other.w });
+  return right ? { ...one, other: { c: other.c, r: right.r, w: right.w, h: right.h } } : null;
 }
+// (In the left half of the face.)
+const checkEye = ({ c, r, w, h }) => ([c, r, w, h].every(Number.isInteger) && c >= 0 && r >= 0 && w >= 1 && w <= 3 && h >= 1 && h <= 4 && c + w <= 4 && r + h <= 8 ? { c, r, w, h } : null);
 
 // What a person added to the picture, each only where it's there (build in maker/plans/player.js says what comes of
 // the first three):

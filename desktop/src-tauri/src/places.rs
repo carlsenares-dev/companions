@@ -4,12 +4,13 @@
 //!
 //! - `desktop.places.windows`: whether companions use apps' windows at all: stand on them, hang from
 //!   them, climb them, go inside (`SpotRules::window_on`). `"false"` switches it off; anything else, or nothing, is on.
-//! - `desktop.apps.windowsOff`: the apps whose windows they don't use, a JSON list like `OFF`. Our own
+//! - `desktop.apps.windowsOff`: the apps they never go to, a JSON list like `OFF`: they use none of its windows, and in full
+//!   screen it has its monitor to itself (`Overlay::keeps_out` in `overlay/mod.rs`). Our own
 //!   settings window is no app here: nothing switches it off.
 //! - `desktop.places.icons`, `desktop.places.taskbar`, `desktop.places.apps`: `"false"` switches
 //!   it off; anything else, or nothing, is on.
-//! - `desktop.places.byHand`: the same for where a companion covers something, on clear lines inside
-//!   apps and where there is too little room above (`SpotRules::by_hand`).
+//! - `desktop.places.keepFree`: `"true"` keeps text and controls free: nobody stays over them, not even where a person puts them
+//!   (`SpotRules::keep_free`); anything else, or nothing, is off. (`desktop.places.byHand`, which earlier versions wrote, isn't read.)
 //! - `desktop.apps.off`: the apps whose inside is switched off on its own, a JSON list of `Spot::app` in lower
 //!   case (`["notepad.exe"]`; the bundle id on macOS). Written by the settings page. It alone
 //!   decides which are off, so an app switched off while it is closed stays off when it opens.
@@ -18,7 +19,7 @@
 //!   a person chose stays when the app changes what holds for the rest (`Engine::pages_on`:
 //!   reading a page makes the app use a little more memory and processor time until it restarts).
 //!   Written by the settings page.
-//! - `desktop.apps.seen`: the apps that had a window on screen, most recently seen first, a JSON list
+//! - `desktop.apps.seen`: the apps that had a window on screen or filled a monitor, most recently seen first, a JSON list
 //!   of `{ "app", "name", "file", "web", "engine" }` (`file` the program's file, for its icon; `web`,
 //!   only for apps that show web content, `"page"` when all it shows is its page, `"browser"` when it
 //!   also has controls of its own; `engine` what draws it, `"webkit"` or left out). Written only by the app (`Places::saw`): an app goes to the
@@ -27,9 +28,13 @@
 //!   `REMEMBER` apps without individual choices stay. The oldest of these go first when the list
 //!   reaches its count or byte limit. The switches stay in their own settings even if an entry drops off.
 //!
+//! The settings page makes one choice of these lists for each app: everywhere, only its windows, or never. Of the apps in
+//! `NO_INSIDE` it offers the last two.
+//!
 //! The overlays turn the switches into `SpotRules` (`rules`), which the window watcher, the finder and
 //! `spots::choose` follow; a change from the settings window applies at once.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -41,12 +46,12 @@ use tauri::{AppHandle, Manager};
 use crate::overlay::Overlays;
 use crate::panel::Panel;
 use crate::settings::{Settings, MAX_VALUE};
-use crate::system::{self, app_key, AppsPace, AppWindow, Engine, Program, Snapshot, SpotRules};
+use crate::system::{self, app_key, AppsPace, AppWindow, Engine, Program, Rect, Snapshot, SpotRules};
 
 pub const ICONS: &str = "desktop.places.icons";
 pub const TASKBAR: &str = "desktop.places.taskbar";
 pub const APPS: &str = "desktop.places.apps";
-pub const BY_HAND: &str = "desktop.places.byHand";
+pub const KEEP_FREE: &str = "desktop.places.keepFree";
 pub const WINDOWS: &str = "desktop.places.windows";
 pub const WINDOWS_OFF: &str = "desktop.apps.windowsOff";
 pub const OFF: &str = "desktop.apps.off";
@@ -61,9 +66,13 @@ pub const MAX_SEEN: usize = 120;
 /// An app with a window again after this long without counts as seen again.
 pub const GONE: Duration = Duration::from_secs(60);
 
+/// Apps in whose windows no place is ever found (their keys, as `app_key` gives them): the settings page has no choice for their
+/// inside. Warp says of nothing in its window where it is.
+pub const NO_INSIDE: &[&str] = &["dev.warp.warp-stable", "dev.warp.warp"];
+
 /// Whether a key is one of the switches (a change to it changes the rules).
 pub fn is_rule(key: &str) -> bool {
-    matches!(key, ICONS | TASKBAR | WINDOWS | WINDOWS_OFF | APPS | BY_HAND | OFF | PAGES | PAGES_OFF)
+    matches!(key, ICONS | TASKBAR | WINDOWS | WINDOWS_OFF | APPS | KEEP_FREE | OFF | PAGES | PAGES_OFF)
 }
 
 /// The switches as rules, from the store.
@@ -73,7 +82,7 @@ pub fn rules(get: impl Fn(&str) -> Option<String>) -> SpotRules {
     SpotRules::new(on(ICONS), on(TASKBAR), on(APPS), listed(OFF))
         .with_windows(on(WINDOWS))
         .with_windows_off(listed(WINDOWS_OFF))
-        .with_by_hand(on(BY_HAND))
+        .with_keep_free(get(KEEP_FREE).as_deref() == Some("true"))
         .with_pages(listed(PAGES))
         .with_pages_off(listed(PAGES_OFF))
 }
@@ -267,7 +276,7 @@ impl Places {
         // What the web apps present show, where the list doesn't know it yet.
         let web: Vec<SeenApp> = now.iter().filter(|p| p.web.is_some()).map(|p| p.entry(None)).collect();
         let marked = mark_web(&list, &web);
-        let fresh: Vec<SeenApp> = now.iter().filter(|p| appeared.contains(&p.key)).map(|p| p.entry(system::program_file(p.window))).collect();
+        let fresh: Vec<SeenApp> = now.iter().filter(|p| appeared.contains(&p.key)).map(|p| p.entry(system::program_file(&p.window))).collect();
         let next = remember(&marked, &fresh, &rules(|k| settings.get(k)));
         {
             let mut known = self.web.lock().unwrap_or_else(|e| e.into_inner());
@@ -293,10 +302,10 @@ impl Places {
 }
 
 /// An app present in a snapshot: one of its windows (for its file), its names, and what it shows
-/// of the web.
+/// of the web. What fills a monitor without being one of the windows counts as one, with no more than its id and its process.
 struct Present<'a> {
     key: String,
-    window: &'a AppWindow,
+    window: Cow<'a, AppWindow>,
     program: &'a Program,
     web: Option<Web>,
     engine: Option<Engine>,
@@ -309,14 +318,20 @@ impl Present<'_> {
 }
 
 /// The apps present, front window first: every program with a window, as far as it is known, also one that is switched off or
-/// that nobody can go into. Each with what its windows in the snapshot show of the web.
+/// that nobody can go into, and before them whatever fills a monitor above the windows (`FullScreenOwner::window`). Each with what its
+/// windows in the snapshot show of the web.
 fn apps_in(snapshot: &Snapshot, pace: AppsPace) -> Vec<Present<'_>> {
     // The windows are still followed during a pause. Leave the recent list alone.
     if pace == AppsPace::Off {
         return Vec::new();
     }
+    let above = snapshot.fullscreen_owners.iter().filter(|o| !snapshot.windows.iter().any(|w| w.id == o.window)).map(|o| {
+        Cow::<AppWindow>::Owned(AppWindow {
+            id: o.window, pid: o.pid, owner: String::new(), class: String::new(), bounds: Rect::default(), z: 0, in_parts: None,
+        })
+    });
     let mut out: Vec<Present> = Vec::new();
-    for w in &snapshot.windows {
+    for w in above.chain(snapshot.windows.iter().map(Cow::Borrowed)) {
         let Some((_, program)) = snapshot.programs.iter().find(|(id, _)| *id == w.id) else { continue };
         let key = app_key(&program.app);
         if key.is_empty() || out.iter().any(|p| p.key == key) {
@@ -362,7 +377,7 @@ mod tests {
         let on = |app: &str| pages.page_on(app, Engine::Chromium);
         assert!(on("discord.exe") && !on("chrome.exe") && on("ms-teams.exe"));
         assert_eq!(from(&store(&[(PAGES, "discord.exe")])), SpotRules::default());
-        assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(BY_HAND));
+        assert!(is_rule(PAGES) && is_rule(PAGES_OFF) && is_rule(KEEP_FREE));
         // Windows: on unless it says exactly "false", and each app's until it is on the list.
         assert_eq!(from(&store(&[(WINDOWS, "true"), (WINDOWS_OFF, "[]")])), SpotRules::default());
         for on in ["", "False", "0", "off"] {
@@ -377,9 +392,16 @@ mod tests {
         // It says nothing about what was chosen for the inside, nor that about it.
         let both = from(&store(&[(WINDOWS_OFF, r#"["a.exe"]"#), (OFF, r#"["b.exe"]"#)]));
         assert!(both.is_window_off("a.exe") && !both.is_off("a.exe") && both.is_off("b.exe") && !both.is_window_off("b.exe"));
-        // Switched off by name; and the places by hand.
-        let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (BY_HAND, "false")]));
-        assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_by_hand(false));
+        // Switched off by name; and text kept free, which is off until it says exactly "true".
+        let rules = from(&store(&[(PAGES_OFF, r#"["Com.Example.Mail"]"#), (KEEP_FREE, "true")]));
+        assert_eq!(rules, SpotRules::default().with_pages_off(["com.example.mail"]).with_keep_free(true));
+        for off in ["", "false", "True", "1", "on"] {
+            assert_eq!(from(&store(&[(KEEP_FREE, off)])), SpotRules::default(), "{off:?}");
+        }
+        // What an earlier version kept about places by hand says nothing any more.
+        assert!(!is_rule("desktop.places.byHand"));
+        assert_eq!(from(&store(&[("desktop.places.byHand", "false")])), SpotRules::default());
+        assert!(SpotRules::default().by_hand());
         assert!([Engine::Chromium, Engine::WebKit].iter().all(|e| !rules.page_on("com.example.mail", *e)));
     }
 
@@ -468,6 +490,13 @@ mod tests {
     }
 
     #[test]
+    fn apps_with_nothing_inside_are_named_as_their_switches_are() {
+        for app in NO_INSIDE {
+            assert_eq!(app_key(app), *app);
+        }
+    }
+
+    #[test]
     fn an_entry_too_long_by_itself_costs_the_others_nothing() {
         let list: Vec<SeenApp> = (0..8).map(|i| seen(&format!("app{i}.exe"))).collect();
         let long = "n".repeat(20000);
@@ -500,7 +529,6 @@ mod tests {
     /// A screen with a window of each of these programs, front to back, their ids from 1 on. One without a name can't be told (or
     /// is our own).
     fn on_screen(programs: &[&str]) -> Snapshot {
-        use crate::system::Rect;
         let count = programs.len() as u32;
         let win = |i: usize| AppWindow {
             id: i as u64 + 1, pid: i as u32 + 100, owner: String::new(), class: String::new(),
@@ -525,6 +553,18 @@ mod tests {
         let entry = apps_in(&snapshot, AppsPace::Mains)[1].entry(Some(r"C:\Apps\chrome.exe".into()));
         assert_eq!(entry, seen("chrome.exe"));
         assert!(apps_in(&snapshot, AppsPace::Off).is_empty(), "while everything is paused");
+    }
+
+    #[test]
+    fn an_app_that_fills_a_monitor_is_listed_also_when_it_has_no_ordinary_window() {
+        use crate::system::FullScreenOwner;
+        let mut snapshot = on_screen(&["notepad.exe", "video.exe"]);
+        let fills = |monitor: &str, window: u64, pid: u32| FullScreenOwner { monitor: monitor.into(), window, pid };
+        snapshot.fullscreen_owners = vec![fills("a", 9, 900), fills("b", 2, 101), fills("c", 8, 800)];
+        // (Whose the last one is, nobody knows.)
+        snapshot.programs.push((9, Arc::new(Program { app: "Game.exe".into(), name: "Game".into() })));
+        let found: Vec<(String, u64, u32)> = apps_in(&snapshot, AppsPace::Mains).into_iter().map(|p| (p.key, p.window.id, p.window.pid)).collect();
+        assert_eq!(found, [("game.exe".to_string(), 9, 900), ("notepad.exe".to_string(), 1, 100), ("video.exe".to_string(), 2, 101)]);
     }
 
     #[test]
