@@ -70,7 +70,7 @@ function dropped(me, { x, y }, angle, colors, { vx, vy, spin, spills }) {
     if (gone >= 1) { fx.star(cup.x, cup.y, 280); props.delete(cup); return; }
     drawCup(look, cup.x, cup.y, cup.rot, s * (gone > 0 ? 1 - gone : 1), colors, { full: spills && !cup.lies ? 0.8 : 0 });
   }, last: born };
-  props.add(cup, me);
+  props.add(cup);
 }
 
 // ---------- the sip ----------

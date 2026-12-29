@@ -8,19 +8,13 @@ export function observe(observer) {
   const root = new URL('../../engine/', import.meta.url).href;
   registerHooks({ load(url, context, next) {
     const result = next(url, context);
-    const director = url.endsWith('/runtime/mode-director.js');
-    if (!director && !url.startsWith(root)) return result;
+    if (!url.startsWith(root)) return result;
     let source = result.source.toString();
     function change(where, replacement) {
       assert.equal(source.split(where).length, 2, where);
       source = source.replace(where, replacement);
     }
-    switch (director ? 'director' : url.slice(root.length)) {
-      case 'director':
-        change('timer.elapsed += dt;', '$& modeWatch.tick?.(timer, dt);');
-        change('return h.start(() => {', '$& modeWatch.attempt?.(timer);');
-        change('timer.last = clockNow();', '$& modeWatch.spend?.(timer, visible, ended);');
-        break;
+    switch (url.slice(root.length)) {
       case 'records.js':
         change('return limits(me, what, others, outer);', 'return modeWatch.answer(limits(me, what, others, outer));');
         change('active.set(g.me, r);\n  }', '$& modeWatch.begin(r, decision, continued);');
@@ -48,7 +42,7 @@ export function observe(observer) {
 // Measure effects at insertion, including ones removed within a frame.
 export function displays(props, report) {
   const add = props.add, watched = new WeakSet();
-  props.add = function (p, by) {
+  props.add = function (p) {
     report(p.kind, p.owner, p);
     // Some props flash later, without adding a separate flash object.
     if (!watched.has(p)) for (const key of ['flash', 'flashAt']) {
@@ -64,7 +58,7 @@ export function displays(props, report) {
         },
       });
     }
-    return add.call(this, p, by);
+    return add.call(this, p);
   };
   return () => { delete props.add; };
 }

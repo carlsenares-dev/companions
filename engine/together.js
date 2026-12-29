@@ -5,8 +5,7 @@
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
-import { FILE, PARTY_COLORS } from './game-art.js';
-import { NOTES } from './props.js';
+import { FILE, PARTY_COLORS, NOTES } from './props.js';
 import { STAND, SPEAKER_ROWS, drawSpeaker, drawStand, drawPartyLight } from './party-props.js';
 import { travelTo, walkOn, arrive, baseOf } from './travel.js';
 import { surfaceBelow, FLOOR, floorY, castleLeft, floorFree, floorStretches, restsOnFloor } from './world.js';
@@ -61,7 +60,6 @@ async function walkTo(ledge, x, g) {
 // With both run tokens, the thrower's first: 3 to 5 shots. (Over for both as soon as one is called away.)
 export const basketball = (gA, gB, shots = 3 + Math.floor(rand(0, 3))) => asOne(gs => game(gs, shots))([gA, gB]);
 async function game([gA, gB], shots) {
-  gA.event?.begin?.();
   const A = gA.me, B = gB.me, s = env.S, half = me => me.shapes.normal.bw / 2 * me.s;
   standHere(A); standHere(B);
   if (Math.hypot(B.x - A.x, B.y - A.y) < half(A) + half(B) + 8 * s) { await goNear(gB); standHere(B); }   // too close to throw
@@ -108,13 +106,6 @@ async function shoot(gA, gB) {
   Object.assign(A.pose, { holdArm: arm, [key]: 'hold' });
   await tick(gA);
   const file = { kind: 'file', owner: A, ...handPoint(A, arm), s: A.s, rot: 0 }, half = 1.5 * file.s;
-  file.draw = now => {
-    const ctx = env.ctx;
-    ctx.save();
-    ctx.translate(Math.round(file.x), Math.round(file.y)); ctx.rotate(file.rot || 0);
-    blit(FILE, -1.5 * file.s, -0.5 * file.s, file.s, now, null);
-    ctx.restore();
-  };
   file.drawFront = now => blit(FILE, Math.round(file.x) - half, Math.round(file.y) - file.s / 2, file.s, now, null);
   const inHand = (away = 0) => { const at = handPoint(A, arm); file.x = at.x; file.y = at.y + away; };
   props.add(file);
@@ -275,10 +266,8 @@ async function partyPlace(g) {
 export async function party(g, invite) {
   const me = g.me, p = me.pose, s = env.S;
   const at = await partyPlace(g);
-  if (g.event?.over) return false;
   const geo = at?.ledge.geom();
   if (!geo) return false;
-  g.event?.begin?.();
   const toward = d => (d > 0 ? 'right' : 'left');
   // The speaker comes out on one side, with a heavy thud...
   p.eyes = toward(at.dir);

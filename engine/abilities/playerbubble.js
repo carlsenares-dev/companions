@@ -74,7 +74,7 @@ function littleBubble(me, r, side, life = 900) {
     const size = r * clamp(t * 6, 0.4, 1);
     film(px, py, size, size, s, now);
   } };
-  props.add(little, me);
+  props.add(little);
 }
 
 // The jar: wide and straight, open at the top, with foam standing on the water, a bubble painted on

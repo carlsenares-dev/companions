@@ -69,7 +69,7 @@ function necklace(me) {
     cord.x = me.x + x0 * s; cord.y = Y + low * s;
     if (now > glint) { glint = now + rand(900, 1700); fx.star(cord.x + rand(-1, 1) * s, cord.y + rand(0, 4) * s, 380, { color: SPARKS[1] }); }
   } };
-  props.add(cord, me);
+  props.add(cord);
   return cord;
 }
 
@@ -124,7 +124,7 @@ function breaks(me, from) {
     // (And glitter all over the place, as long as it lasts.)
     if (now > shards.next) { shards.next = now + 45; const w = lerp(8, 26, part(t, 0, 900)); fx.star(x + rand(-w, w) * s, cy + rand(-w, w * 0.7) * s, rand(300, 520), { color: pick(SPARKS), core: '#FFFFFF' }); }
   }, next: born };
-  props.add(rays, me); props.add(shards, me);
+  props.add(rays); props.add(shards);
   fx.burst(from.x, from.y, s, SPARKS, 34, 26, 30, 760);
   return shards;
 }

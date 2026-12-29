@@ -168,7 +168,7 @@ export function gust(me, x, y, power = 1) {
     }
     ctx.globalAlpha = 1;
   } };
-  props.add(prop, me);
+  props.add(prop);
 }
 // Wind going round its feet, faster and faster (t from 0 to 1).
 export function swirl(me, t) {

@@ -77,6 +77,8 @@ test('a deadline during the yawn starts waking on the frame it lies down', async
   assert.deepEqual(changes.map(([value]) => value), [true, false]);
   assert.ok(changes[0][1] > at);
   assert.equal(changes[1][1], changes[0][1]);
+  await w.until(() => me.idle, 10000);
+  assert.ok(!me.napLater, 'even a nap shorter than a frame reached sleep');
 });
 
 test('a pointer crossing is heard before the next frame and the nap clock pauses', async t => {
@@ -153,6 +155,7 @@ test('a shared bed carries both wake times through the second handover', async t
   assert.ok(a.sleeping !== b.sleeping);
   await w.until(() => a.idle && b.idle, 10000);
   assert.ok(!a.napState && !b.napState);
+  assert.ok(!a.napLater && !b.napLater, 'sharing did not abandon either nap');
 });
 
 test('two waking together keep both places until their feet touch down', async t => {
@@ -181,4 +184,5 @@ test('interrupting the shared approach clears both naps', async t => {
   commands.run(b, async () => {});
   await w.until(() => a.idle && b.idle, 10000);
   assert.ok(!a.napState && !b.napState);
+  assert.ok(a.napLater > w.now && b.napLater > w.now, 'neither reached sleep');
 });

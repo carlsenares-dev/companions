@@ -277,9 +277,12 @@ async function go(spot, g, how, ownHop, purpose, journey) {
   }
   still(g);
   if (answer === 'there') return answer;
-  if (purpose === 'down') me.napLater = clockNow() + 60000;
   if (answer === 'refused') {
     if (purpose === 'floor' || purpose === 'down' || purpose === 'life' && (check.life || check.unlimited)) return answer;
+    // Its preferred sleeping place is optional. Only before setting out,
+    // with its own ground still there, can it use the no-place fallback.
+    if (!onto && !off && me.napState && !me.napState.slept && doing(me)?.id === 'nap' &&
+        me.anchor && spotPoint(me, me.anchor)) return answer;
     if (off) await fallDown(g);
   } else if (!me.anchor || !spotPoint(me, me.anchor)) await fallDown(g);
   if (off || purpose === 'return' || check.rescue) return 'refused';

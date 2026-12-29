@@ -443,6 +443,7 @@ async function sleepOn(g, awake, own, { minMs = 15000, bed = 'maybe', way = null
     p.armR = inBed ? 'none' : 'side';
   }
   me.sleeping = true; p.eyes = 'sleep';
+  naps?.asleep(me);
   let nextZ = 0, nextBreath = 0, woken = false;
   while (clockNow() - t0 < minMs || !(woken || awake())) {
     await tick(g);
@@ -703,7 +704,7 @@ export async function spawnBabies(g) {
     c.x = clamp(me.x + (i % 2 ? 1 : -1) * 4 * s, lg.x1 + 4 * s, lg.x2 - 4 * s); c.y = lg.y;
     fx.puff(c.x, c.y - 2 * s, c.s);
     fx.heart(c.x, c.y - 6 * s, c.s);
-    me.babies.push({ c, ledge, event: g.event, dx: c.x - lg.x1, leaveAt: clockNow() + rand(24000, 38000) + i * 900 });
+    me.babies.push({ c, ledge, dx: c.x - lg.x1, leaveAt: clockNow() + rand(24000, 38000) + i * 900 });
     await wait(280, g);
   }
   Object.assign(me.pose, { armL: 'side', armR: 'side', eyes: 'center' });

@@ -32,6 +32,13 @@ function carry(me) {
   if (me.wakeRequest) nap.wakeAt = clockNow();
   carrying.add(me);
 }
+// A failed approach can leave it just as tired on the very next frame.
+// Only the end of the whole nap counts, across both shared-bed handovers.
+function finish(me) {
+  if (!me.napState) return;
+  if (!me.napState.slept) me.napLater = clockNow() + 60000;
+  delete me.napState;
+}
 function signal(type, now, did, travelled) {
   const { cast } = screenMode;
   if (!screenMode.mode || !cast.some(me => me.napState)) return;
@@ -65,8 +72,9 @@ export const naps = {
     const row = MODES[modeOf(me)];
     return !row ? ordinary : row.tired == null ? Infinity : Math.max(ordinary, row.tired * 60000);
   },
-  cut(me) { if (!carrying.delete(me) && me.napState) delete me.napState; },
-  end(g, nap) { if (nap && g.n === g.me.gen && g.me.napState === nap) delete g.me.napState; },
+  asleep(me) { if (me.napState) me.napState.slept = true; },
+  cut(me) { if (!carrying.delete(me)) finish(me); },
+  end(g, nap) { if (nap && g.n === g.me.gen && g.me.napState === nap) finish(g.me); },
   awake(me, nap) { return me.wakeRequest || nap.wakeAt != null && clockNow() >= nap.wakeAt; },
 };
 
@@ -161,7 +169,6 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   if (!size || louder(size, row.largest) || id === 'pointer' && !row.pointer ||
       ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil) return 'mode';
   const owner = outer?.turn?.owner;
-  if (size === 'big' && screenMode.events?.waiting && !owner?.event && !events.has(id)) return 'turn';
   if (!takesTurn(what) && !owner) return null;
   if (mode === 'ambient' && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < 600000) return 'mode';
   if (row.turn && !louder(row.turn, size)) {
