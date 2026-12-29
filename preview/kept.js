@@ -32,7 +32,7 @@
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
+import { LIMITS, bytesIn, isMadeId, listOfWork, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
 
 const MOST_LISTED = { count: 50, bytes: 4 * 1024 * 1024 };     // of the deleted ones in one answer
 const KEYS = { made: 'made.', drafts: 'draft.' };
@@ -56,13 +56,13 @@ function textsIn(storage) {
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter(key => Object.values(KEYS).some(kind => key?.startsWith(kind) && isMadeId(key.slice(kind.length))));
   return keys.map(key => [key, read(storage.getItem(key) ?? '')]).filter(([, { was }]) => was).sort(([, a], [, b]) => a.was.at - b.was.at || a.rev - b.rev);
 }
-// Whose a text is. its: the key of the companion, skin or animation. A skin's or an animation's draft has an id of its own and says whose it
+// Whose a text is. its: the key of the companion, skin, animation or hat. The draft of one of the last three has an id of its own and says whose it
 // is, and so does a file with a skin that was taken out of a drawing. isMarked: a draft that went with the companion itself
-// (maker/drafts-with-companion.js). names: the ids of all it belongs to. (Ours aren't among them: they have as many skins as somebody likes.)
+// (maker/drafts-with-companion.js). names: the ids of all it belongs to. (Ours aren't among them, nor everybody: they have as many skins and hats as somebody likes.)
 function whoseIs(key, text) {
   const isDraft = key.startsWith(KEYS.drafts), id = key.slice((isDraft ? KEYS.drafts : KEYS.made).length);
   const { withCompanion: isMarked = false, source } = isDraft ? readDraft(text) : {}, taken = isDraft ? null : readTaken(text);
-  const whose = source?.for ?? taken?.for, thing = source?.id ?? taken?.skin.id;
+  const whose = listOfWork(source) ?? taken?.for, thing = source?.id ?? taken?.skin.id;
   return { its: KEYS.made + ((isMarked ? whose : thing) ?? id), isMarked, names: [id, thing, whose].filter(isMadeId) };
 }
 // The same as [{ its, at, keys, names }]: what went together, and comes back together, is one. That is what was marked, and what went at about
@@ -267,7 +267,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
         const key = storage.key(i);
         if (!key?.startsWith(KEYS.drafts) || !isMadeId(key.slice(KEYS.drafts.length))) continue;
         const draft = readDraft(read(storage.getItem(key) ?? '0').text);
-        if (draft.source?.for === id || (key === KEYS.drafts + id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
+        if (listOfWork(draft.source) === id || (key === KEYS.drafts + id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
       }
       if (used?.into !== undefined && !isKept(used.into, used.rev)) throw no('changed', `What ${id} was used in, ${used.into}, has changed since ${used.rev}.`, id);
       const gone = keep(id, null, { text, at: used ? 0 : Date.now() });

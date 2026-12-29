@@ -2,7 +2,7 @@
 //   hostRows(does, does.host.settings.size)      the list as the host gives it at this moment, or nothing where it has none
 //   versionRow({ version, look })                a row for that list: the app's version, and a button that looks for a newer one
 import { t } from '../strings.js';
-import { btn, check, fold, icon, line, sw } from './parts.js';
+import { btn, check, fold, icon, line, sw, value } from './parts.js';
 import { attempt, h, kept } from './tree.js';
 
 // (A host's list that can't be made leaves the rest of the page as it is.)
@@ -21,6 +21,7 @@ function hostRow(does, row, again, { deep = 0, of = null } = {}) {
   const answer = row.go ? answers(does.place).get(key) : null;
   const words = [signOf(row.icon), h('span', { key: 'label' }, label), hint ? h('small', { key: 'hint' }, hint) : null, row.go ? h('small', { key: 'answer', role: 'status' }, answer?.says) : null];
   const name = h('span', { class: 'name', key: 'name' }, words);
+  if (row.options) return [marked(line(name, value(does, { focus: key, label, options: row.options, now: row.now, pick: to => does.setRow(again, to) }), at)), more(of)];
   if (row.set) return [marked(line(name, (of ? check : sw)({ focus: key, on: row.on, label, locked: off, toggle: on => does.setRow(again, on) }), at)), row.on ? more(of) : null];
   if (row.go) return marked(line(name, btn(row.text, () => press(does, row), { focus: key, kind: 'small', locked: off, 'aria-label': `${row.text}: ${label}`, 'aria-busy': answer?.isBusy ? 'true' : null }), at));
   const head = marked(fold(does, { focus: key, title: words, says, onclick: off ? null : ({ currentTarget }) => { does.fold(key); inView(currentTarget, does.reveal); } }), off ? { 'aria-disabled': 'true', title: off, 'aria-expanded': 'false' } : {});

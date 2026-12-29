@@ -112,6 +112,7 @@ export const STRINGS = {
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
   'made.myAnimation': 'My animation',   // the same for an animation
+  'made.myHat': 'My hat',   // … and for a hat
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
   'made.name': 'Name',
@@ -181,18 +182,20 @@ export const STRINGS = {
   'made.bin.older': 'There are older ones, too.',
   'made.bin.no.not-shown': 'It’s back, but this version of the app can’t show it.',
   'made.isBack': '{name} is back',
-  // A file with a companion, a skin or an animation from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
-  'made.take.no.too-big': 'This file is too big to be a companion, a skin or an animation. Choose another file.',
-  'made.take.no.damaged': 'This isn’t a skin (PNG), nor a companion, a skin or an animation from this app, or the file is damaged. Ask for it again, or choose another file.',
+  // A file with a companion, a skin, an animation or a hat from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
+  'made.take.no.too-big': 'This file is too big. Choose another one.',
+  'made.take.no.damaged': 'This isn’t a skin (PNG) or a file from this app, or it’s damaged. Choose another one, or ask for it again.',
   'made.take.no.refused': 'Something in this file can’t be used, so nothing was added. Choose another file.',
   'made.take.no.not-shown': 'This companion couldn’t be brought on screen. Choose another file.',
   'made.take.no.too-many-skins': 'You have 100 skins of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.too-many-animations': 'You have 50 animations of your own, and that’s the most. Delete one, then try again.',
+  'made.take.no.too-many-hats': 'You have 100 hats of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.no-room': 'There’s no more room for what you made. Delete something you don’t need, then try again.',
   // What became of it, or the question what to do when something is there already. {was}: the one that is there, {name}: the one in the file.
   'made.take.here': '{name} is here already.',
   'made.take.keptSkin': 'The skin {name} is kept.',
   'made.take.keptAnimation': 'The animation {name} is kept.',
+  'made.take.keptHat': 'The hat {name} is kept.',
   'made.take.ask': 'You have {was} already. This file is another version of it.',
   'made.take.askName': 'In the file it’s called {name}.',
   'made.take.askOther': 'You have {was} already. This file has something else, {name}, that wants the same place.',
@@ -246,6 +249,15 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
+  // A hat somebody makes (maker/own-hats.js). {name}: of the hat.
+  'made.hat.copyOne': 'Copy “{name}”',
+  'made.hat.others': { one: 'Worn by one other', other: 'Worn by {n} others' },                    // beside Change and Delete: they see the same change
+  'made.hat.wornBy': { one: 'Worn by one', other: 'Worn by {n}' },   // … in the list of everything somebody made
+  'made.hat.only': 'Only for {name}',           // name: of the companion
+  'made.hat.usedAsNew': 'It was changed or deleted meanwhile, so yours is a new hat now.',
+  'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
+  'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
+  'made.hat.no.unfinished': 'Finish {name} first.',
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
@@ -286,7 +298,6 @@ export const STRINGS = {
   'apps.pickThis': 'Pick this app',
 
   // its actions
-  countOn: '{n} of {m} on',
   allOn: 'All on',
   allOff: 'All off',
   playsBasketball: 'Plays file basketball',
@@ -315,16 +326,18 @@ export const STRINGS = {
   placeDock: 'The Dock’s icons',
   placeWindows: 'Windows',
   placeApps: 'Inside apps',
-  insideApp: 'Inside {name}',
   windowAppsNone: 'Open an app to see it here.',
   placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
   placeByHandIs: 'Also where they cover something',
-  chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
-  chooseAppsNot: 'Not in {names}',                       // names: of the few apps they don't go into
-  appsNone: 'Apps show up here once companions have been in them.',
+  chooseApps: 'Choose apps',                             // where companions go with each app: opens the list, each with one of the next four
+  chooseAppsChanged: { one: '{n} changed', other: '{n} changed' },   // so many apps have another choice than they had by themselves
+  appEverywhere: 'Everywhere',                           // on the app's windows and inside them
+  appWindows: 'Only its windows',                        // on them, never inside
+  appItsWindows: 'Its windows',                          // the same where there is no Everywhere to choose
+  appNever: 'Never',                                     // nor over the app while it's in full screen
   itsPages: 'Its pages',
-  costPage: 'Makes that app use more memory and power until it’s restarted: a little, or a lot if its page is huge.',
-  costBrowser: 'Makes the browser use more memory and power until it’s restarted: a little, or a lot with many huge pages open.',
+  costPage: 'More memory and power until the app restarts, a lot if its page is huge',   // beside “Everywhere”, for an app that shows a web page
+  costBrowser: 'More memory and power until the browser restarts, a lot with many huge pages',
   extraSharp: 'Extra sharp',
   extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
   startWindows: 'Start with Windows',
@@ -342,7 +355,7 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
-  overFullScreen: 'Show over full-screen apps',
+  overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
   'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',
   'weather.rarely': 'Rarely',
@@ -377,19 +390,18 @@ export const STRINGS = {
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
-  'access.on': 'On',
-  'access.ask': 'macOS asks you to allow this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they ask you first.',
-  'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
-  'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
-  'access.given': 'Companions sit on icons, boxes and the ends of lines. They look at where things are on screen, never at what they say. Which files are on your desktop they ask only if you allow that too.',
+  'access.on': 'Allowed',
+  'access.off': 'Not allowed',
+  'access.ask': 'Companions can sit on them and only see where things are, never what they say.',   // them: icons and text
+  'access.asked': 'Switch on Companions under Accessibility.',                                      // (the button beside it opens System Settings there)
+  'access.again': 'Switch on Companions under Accessibility, or if it’s on already, remove it with − and add it again with +.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
-  'access.change': 'Change in System Settings…',
+  'access.change': 'Change…',                                                                       // opens System Settings, too
   'pictures.title': 'Pictures on the desktop',
-  'pictures.ask': 'So that companions stand right on them, not just above. macOS asks you to allow all files on your desktop. The app only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.ask': 'Companions can stand right on them. For that, macOS asks if Companions may see all files on your desktop. Nothing leaves your Mac.',
   'pictures.asking': 'macOS is asking you now.',
-  'pictures.given': 'Companions stand right on them. macOS allows the app all files on your desktop, but it only looks at how wide and high the pictures are, and nothing leaves your Mac.',
-  'pictures.refused': 'macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.',
+  'pictures.refused': 'Switch it on for Companions under Files & Folders.',                         // (the same)
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
@@ -878,6 +890,19 @@ export const STRINGS = {
   'editor.skin.lost': { one: '{name} looks different now. {n} pose to look at.', other: '{name} looks different now. {n} poses to look at.' },
   'editor.skin.lostHere': '{name} looks different now, so some of your pixels have no place any more.',
   'editor.skin.another': '{name} is another character now, so this is a new skin. The old one stays.',
+
+  // a hat's editor
+  'editor.hat.title': 'New hat',
+  'editor.hat.wear': 'Put on {name}',                    // instead of “Use it”: it's on that companion then
+  'editor.hat.save': 'Save',                             // the same for one that was there: who wears it stays as it is
+  'editor.hat.others': 'Others',                         // small pictures of other companions with it on. A click on one draws it there
+  'editor.hat.all': 'For everyone',                      // everybody can wear it, not only this one
+  'editor.hat.down': 'Onto the head',                    // moves one down that is above it
+  'editor.hat.cap': 'Cap',
+  'editor.hat.bow': 'Bow',
+  'editor.hat.wizard': 'Wizard hat',
+  'editor.hat.duck': 'Duck',
+
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',

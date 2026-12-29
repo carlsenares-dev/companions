@@ -47,7 +47,7 @@ test('a list with every kind: companions are shown, the others lie at hand, in t
   assert.deepEqual([made.all(), made.all('companion-skin').sort(), made.all('companion-animation')], [[idOf(1)], [2, 4, 5].map(idOf), [idOf(3)]]);
   // (One for a companion somebody drew themselves can't be used yet.)
   assert.deepEqual([made.problems(), told.sort()], [[{ id: idOf(6), rev: made.rev(idOf(6)), problem: 'refused', kind: 'companion-animation' }], ['bit', 'bit', 'bit', 'ghost']]);
-  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50 }]);
+  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50, 'companion-hat': 100 }]);
 });
 
 test('each file with its parts, its text and its number', async () => {
@@ -167,7 +167,7 @@ test('the first design comes before the rest of a long list, and a change betwee
   });
   let tell;
   const batches = [], host = { subscribe(fn) { tell = fn; }, list: () => ({ rev: 40, files }) };
-  const made = bindMade(runtime, host, { first: firstFiles([first], files), async pause() {
+  const made = bindMade(runtime, host, { first: firstFiles([first], files, { get: runtime.getPreference }), async pause() {
     batches.push(reads.length);
     if (batches.length === 1) {
       await made.settled(first);

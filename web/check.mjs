@@ -211,6 +211,7 @@ async function key(page, key, code = key, keyCode = 27) {
 
 // ---------- page helpers (expressions evaluated in the page) ----------
 const SHADOW = "document.querySelector('companions-overlay')?.shadowRoot";
+const CAST = "globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast";
 const faceReady = `const c = ${SHADOW}.querySelector('.opener canvas');
   return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v > 0);`;
 const oneFace = requests => requests.some(u => /\/companions\/bit-[A-Z0-9]+\.js$/.test(u))
@@ -280,8 +281,9 @@ const SPOTS = `const probe = ${SHADOW}.querySelector('companions-probe'), safe =
 const BESIDE = `for (const r of Companions.regions()) {
     const mid = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     for (const p of [{ x: r.x - gap, y: mid.y }, { x: r.x + r.width + gap, y: mid.y }, { x: mid.x, y: r.y - gap }]) {
-      const el = p.x > 0 && p.y > 0 && p.x < innerWidth && p.y < innerHeight && document.elementFromPoint(p.x, p.y);
-      if (el && el.localName !== 'companions-overlay') return { beside: p, on: mid };
+      const at = (x, y) => x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y);
+      const ours = [[0, 0], [2 - gap, 0], [gap - 2, 0], [0, 2 - gap], [0, gap - 2]].some(([dx, dy]) => at(p.x + dx, p.y + dy)?.localName === 'companions-overlay');
+      if (at(p.x, p.y) && !ours) return { beside: p, on: mid };
     }
   }
   return null;`;
@@ -1813,7 +1815,6 @@ try {
   {
     const MINE = 'my-robin0000001', design = JSON.stringify({ ...PLAYED, id: MINE });
     const files = page => page.requests.filter(u => /\/web\/dist\/companions\/directed-[A-Z0-9]+\.js$/.test(u)).length;
-    const CAST = "globalThis[Symbol.for('companions.modules')]['engine/companion.js'].cast";
     // A window of the page's own, which can be closed again: 300 x 200 at (left, top).
     const OPEN = `const open = (id, left, top) => { const el = document.createElement('div'); el.id = id; el.style.cssText = 'position: fixed; width: 300px; height: 200px; background: #dde; border: 1px solid #99a; left: ' + left + 'px; top: ' + top + 'px'; el.setAttribute('data-companions-surface', ''); document.body.append(el); return el; };`;
     const startOptions = { companions: ['clawd', 'chrome'], activity: 'background', gatherings: 'never', scroll: 'fall', storage: 'place-check' };
@@ -1944,18 +1945,18 @@ try {
       const last = put(130);
       await new Promise(r => setTimeout(r, 100));
       let again;
-      once(() => { again = Companions.start(${JSON.stringify(startOptions)}).then(() => 'started', e => String(e)); });
+      // (Its window goes first: one of those who start anew would stand on it, and be where the next check puts Bit.)
+      once(() => { el.remove(); again = Companions.start(${JSON.stringify(startOptions)}).then(() => 'started', e => String(e)); });
       await Companions.destroy();
       const after = [await last, await again];
-      el.remove();
       return { answers, x, after, there: Companions.getOptions().companions.includes('bit') };`);
     check(inside.answers.join() === 'false,true' && inside.x === 370 && inside.after.join() === 'false,started' && !inside.there,
       'a place: the page can ask for a newer one, and start again, right when it hears that the older one ended', JSON.stringify(inside));
     const calm = await still.eval(`${OPEN} const events = []; Companions.on('party', e => events.push(e));
-      const there = await Companions.setOnScreen('bit', true, { place: { on: open('win', 120, 300), x: 130 } });
+      const there = await Companions.setOnScreen('bit', true, { place: { on: open('win', 120, 300), x: 130 } }), others = there ? undefined : Companions.regions();
       await new Promise(r => setTimeout(r, 1000));
       const r = Companions.regions().find(q => q.id === 'bit');
-      return { there, at: r && [Math.round(r.x + r.width / 2), Math.round(r.y + r.height)], danced: await Companions.party(), events: events.length };`);
+      return { there, others, at: r && [Math.round(r.x + r.width / 2), Math.round(r.y + r.height)], danced: await Companions.party(), events: events.length };`);
     check(calm.there && Math.abs(calm.at?.[0] - 250) < 16 && Math.abs(calm.at?.[1] - 300) < 12 && calm.danced.length === 0 && calm.events === 0,
       'a place and a party: with less motion it stands there and stays, and nobody dances', JSON.stringify(calm));
     await still.eval('localStorage.clear(); sessionStorage.clear();');
@@ -2188,7 +2189,7 @@ try {
     const plays = await page.eval(`for (const id of ['bit', 'clawd']) Companions.forNow(id, null); await Companions.snow(false); await Companions.snow(true); await both();
       const fight = await Companions.ours.play('bit', { with: 'clawd', what: 'fight' }), stranger = await Companions.ours.play('bit', { with: 'frog', what: 'fight' });
       const what = await Companions.ours.play('bit', { with: 'clawd', what: 'dinner' }).then(String, e => e.message), snowman = await Companions.ours.build('bit', ${PLACE});
-      await both(); return { fight, stranger, what, snowman, on: Companions.regions().map(r => r.id).sort().join() };`);
+      await both(); return { fight, stranger, what, snowman, on: ${CAST}.map(me => me.design.id).sort().join() };`);
     check(plays.fight === true && plays.stranger === false && /dinner/.test(plays.what) && plays.on === 'bit,clawd' && files(page, 'frog') === 0, 'snow: two have a snowball fight when the page says so, and nobody comes onto the page for one', JSON.stringify(plays));
     check(plays.snowman === false && files(page, 'directed-scene') === 0, 'snow: while it lies there the page gets no snowman with a snow of its own');
 
@@ -2197,8 +2198,8 @@ try {
       const low = drawn(${T + 80}), old = drawn(); line.remove(); await wait(1000); const none = drawn(${T + 80});
       line = line.cloneNode(true); line.style.top = '${T}px'; document.body.append(line); await wait(1500);
       return { lay, low, old, none, snows: weather()?.snows() };`);
-    // (The two have thrown some of it at each other before, and of what lay there some falls off a line that jumps that far.)
-    check(moved.lay > 0.3 && moved.low > 0.5 * moved.lay && moved.old < 0.3 && moved.none < 0.3 && moved.snows, 'snow: it goes along with the page\'s line, and goes with it', JSON.stringify(moved));
+    // (The two have thrown some of it at each other before, and of what lay there some falls off a line that jumps that far, in some snowfalls half of it.)
+    check(moved.lay > 0.3 && moved.low > 0.3 * moved.lay && moved.old < 0.3 && moved.none < 0.3 && moved.snows, 'snow: it goes along with the page\'s line, and goes with it', JSON.stringify(moved));
 
     // All of it goes at once, out of the visitor's hand, too, and nothing listens on that didn't before.
     const gone = await page.eval(`const off = await Companions.snow(false); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -2495,25 +2496,32 @@ try {
   // ---------- the empty corners around a companion are the page's ----------
   for (const touching of [false, true]) {
     const label = touching ? 'corner, touch' : 'corner';
-    const page = await openPage('/web/test/bundle.html?manual', { ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false, motion: 'still' } });
+    // (With less motion, so in Still from the start, which is no option of start(): at other times Nessie hops as she comes and goes under now and then.)
+    const page = await openPage('/web/test/bundle.html?manual', { reducedMotion: true, ...(touching && { width: 900, height: 700, mobile: true, touch: true }), startOptions: { companions: ['nessie'], size: 8, phone: false } });
     await page.waitFor('return window.Companions && Companions.regions().length === 1;');
     await page.eval(`window.__clicks = { page: 0, companion: 0 }; Companions.on('click', () => { window.__clicks.companion++; });
       let pressed = false;                                 // (each press once: one on a form's label is a click on its field too)
       addEventListener('pointerdown', () => { pressed = true; }, true);
-      addEventListener('click', e => { if (pressed && e.target.localName !== 'companions-overlay') { window.__clicks.page++; pressed = false; } }, true);`);
-    const [me] = await settled(page), { on, beside } = await pointsOf(page, me);
-    check(on && beside, `${label}: its region has room beside it`, JSON.stringify({ me, on, beside }));
+      addEventListener('click', e => { if (pressed && e.target.localName !== 'companions-overlay') { window.__clicks.page++; pressed = false; } }, true);
+      window.__seen = [];                                  // (for a red one: everything it looked like, and when)
+      Companions.on('hitRegions', ([r]) => { const me = ${CAST}[0], is = [r ? [r.x, r.y, r.width, r.height] : 'nowhere', me && [me.alpha, me.view, me.shape.bw, me.jump, me.sink, me.idle, me.anchor && (me.anchor.base ?? me.anchor.ledge).id]].join(' ');
+        if (window.__seen.at(-1)?.is !== is) window.__seen.push({ at: Math.round(performance.now()), is }); });`);
+    const seen = async () => `; seen: ${(await page.eval('return [...window.__seen.slice(-14), { at: Math.round(performance.now()), is: "now" }];')).map(({ at, is }) => `${at}: ${is}`).join(' | ')}`;
+    const [me] = await settled(page), { on, beside } = await pointsOf(page, me), { motion } = await page.eval('return Companions.getOptions();');
+    check(on && beside && motion === 'still', `${label}: its region has room beside it`, JSON.stringify({ me, on, beside, motion }));
     if (on && beside) {
       await (touching ? tap : click)(page, beside);
       await sleep(200);
       let got = await page.eval('return window.__clicks;');
-      check(got.page === 1 && got.companion === 0, `${label}: a click there is the page's`, JSON.stringify(got));
+      check(got.page === 1 && got.companion === 0, `${label}: a click there is the page's`, JSON.stringify(got) + (got.companion ? await seen() : ''));
       await (touching ? tap : click)(page, on);
       await sleep(200);
       got = await page.eval('return window.__clicks;');
-      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got));
-      if (touching) {
-        const [now] = await settled(page), at = (await pointsOf(page, now)).beside, before = await page.eval('return scrollY;');
+      check(got.page === 1 && got.companion === 1, `${label}: one on it is the companion's`, JSON.stringify(got) + (got.page === 1 && got.companion === 1 ? '' : await seen()));
+      const there = await page.waitFor('return Companions.regions().length === 1;', 6000), [now] = await settled(page);
+      check(there && now, `${label}: it is still there after that`, there && now ? '' : (await seen()).slice(2));
+      if (touching && now) {
+        const at = (await pointsOf(page, now)).beside, before = await page.eval('return scrollY;');
         await swipe(page, at, { x: at.x, y: at.y - 200 });
         await sleep(300);
         const after = await page.eval('return scrollY;');
@@ -2670,7 +2678,8 @@ try {
       + (spots.length < count ? `; ${count - spots.length} out of sight` : ''));
     await page.shot(`site-${name}-${phone ? 'phone' : 'desktop'}`);
     // A click (a tap) right beside a companion reaches the page; one on the companion doesn't.
-    await page.eval(`window.__clicks = []; addEventListener('click', e => { window.__clicks.push(e.target.localName); e.preventDefault(); }, true);`);
+    await page.eval(`window.__clicks = []; addEventListener('click', e => { const own = e.target.localName === 'companions-overlay';
+      window.__clicks.push(e.target.localName + (own ? ': ' + (e.composedPath()[0].className || e.composedPath()[0].localName) : '')); e.preventDefault(); }, true);`);
     // They go about meanwhile, so there are several tries, a moment apart: when nobody is there to click at, and when the one it was
     // meant for has moved since. One that stayed where it was has had its answer.
     const clickAt = async (which, isRight) => {
@@ -2688,11 +2697,12 @@ try {
       }
       return got;
     };
-    const reaches = got => got.length === 1 && got[0] !== 'companions-overlay', isKept = got => got.every(t => t === 'companions-overlay');
+    const reaches = got => got.length === 1 && !got[0].startsWith('companions-overlay'), isKept = got => got.every(t => /^companions-overlay: targets?$/.test(t));      // (a mouse's click goes to what caught its press: all the targets)
+    const about = async () => ` (settings ${await page.eval(`return ${SHADOW}.querySelector('dialog')?.open ? 'open' : 'closed';`)}; ${JSON.stringify(await regions(page))})`;
     const beside = await clickAt('beside', reaches);
-    check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, beside ? beside.join() || 'no click' : 'no spot beside one found');
+    check(beside && reaches(beside), `${label}: a click next to a companion reaches the page`, (beside ? beside.join() || 'no click' : 'no spot beside one found') + (beside && reaches(beside) ? '' : await about()));
     const on = await clickAt('on', isKept);
-    check(on && isKept(on), `${label}: a click on a companion does not reach the page under it`, on ? on.join() : 'none found');
+    check(on && isKept(on), `${label}: a click on a companion does not reach the page under it`, (on ? on.join() : 'none found') + (on && isKept(on) ? '' : await about()));
     // The visitor reads on: they stay on the page (riding their spots, or falling to what is below).
     await page.eval('scrollBy(0, Math.round(innerHeight / 2));');
     await sleep(2000);

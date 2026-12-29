@@ -56,7 +56,8 @@ ${SWITCH}
 & .pop.words button { grid-template-columns: 16px minmax(88px, auto) 1fr; }
 & .pop b { font-weight: 400; }
 & .pop .on b { font-weight: var(--heavy); }
-& .pop button > span:last-child { color: var(--ink-3); font-size: var(--text-mid); }
+/* (what a choice means takes a second line rather than all of the window) */
+& .pop button > span:last-child { max-width: 340px; padding-block: var(--space-0); color: var(--ink-3); font-size: var(--text-mid); line-height: 1.25; white-space: normal; text-wrap: pretty; }
 & .pop small { grid-column: 2 / -1; max-width: min(390px, 100cqi - 84px); margin-top: calc(-1 * var(--space-2)); padding-bottom: var(--space-2); color: var(--ink-3); line-height: 1.25; white-space: normal; }     /* (under the name) */
 & .pop hr { height: 1px; margin: var(--space-1) var(--space-2); background: var(--rule); border: 0; }
 & .pop button[aria-disabled="true"] b { color: var(--ink-3); }

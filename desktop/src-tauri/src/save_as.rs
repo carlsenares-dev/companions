@@ -45,7 +45,7 @@ use crate::overlay::Overlays;
 
 /// What each kind of file is about, by its key: its name stands in there (`THING` in engine/made-file.js;
 /// desktop/tests/kinds.test.mjs compares them).
-const THINGS: [(&str, &str); 3] = [("companion", "design"), ("companion-skin", "skin"), ("companion-animation", "play")];
+const THINGS: [(&str, &str); 4] = [("companion", "design"), ("companion-skin", "skin"), ("companion-animation", "play"), ("companion-hat", "hat")];
 
 /// How long a proposed name may be before its ending, in characters (code points) and in bytes of UTF-8.
 const LONGEST_NAME: usize = 80;
@@ -63,7 +63,7 @@ fn name_in(format: &str, text: &str) -> Option<String> {
 }
 
 /// The file name that is proposed for one of this format called `name`: `<name>.companion.json`, `<name>.skin.json`,
-/// `<name>.animation.json`. Without whatever a file's name can't have on Windows or macOS, so that the file can go from
+/// `<name>.animation.json`, `<name>.hat.json`. Without whatever a file's name can't have on Windows or macOS, so that the file can go from
 /// one to the other. (The pages name files by the same rules: tools/file-names.json has the cases for both.)
 fn file_name(format: &str, name: &str) -> String {
     let word = format.strip_prefix("companion-").unwrap_or(format);
@@ -500,6 +500,7 @@ mod tests {
         assert_eq!(name_in("companion", PEBBLE).as_deref(), Some("Pebble"));
         assert_eq!(name_in("companion-skin", r#"{ "format": "companion-skin", "version": 1, "name": "no", "skin": { "name": "G\u006fld" } }"#).as_deref(), Some("Gold"));
         assert_eq!(name_in("companion-animation", r#"{ "play": { "name": "Hop" } }"#).as_deref(), Some("Hop"));
+        assert_eq!(name_in("companion-hat", r#"{ "for": "everyone", "hat": { "name": "Straw hat" } }"#).as_deref(), Some("Straw hat"));
         for none in [r#"{ "name": "no" }"#, r#"{ "design": [] }"#, r#"{ "design": { "name": 7 } }"#, r#"{ "design": { "name": null } }"#, r#"{ "design": {} }"#] {
             assert_eq!(name_in("companion", none), None, "{none}");
         }

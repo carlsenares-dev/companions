@@ -1,6 +1,6 @@
 // What has to be there before each companion comes on screen. A made companion has
-// everything in its design. For ours the settings name the files, except for dances
-// and animations for now and then: those are on until somebody switches them off.
+// everything in its design, but for a hat. For ours the settings name the files, except for
+// dances and animations for now and then: those are on until somebody switches them off.
 import { LIMITS, isMadeId } from '../engine/made-file.js';
 import { isSwitched, PICKED } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
@@ -27,12 +27,12 @@ export function firstFiles(companions, files, store) {
     first.get(id).add(file);
   }
   for (const id of companions) {
-    if (isMadeId(id)) { need(id, id); continue; }
-    const { skin, parachute, plays, does } = loadSettings(store, id);
-    for (const file of [skin, parachute.color, ...PICKED.map(as => plays?.[as])]) {
+    const isMade = isMadeId(id), { skin, parachute, plays, does, outfit } = loadSettings(store, id);
+    if (isMade) need(id, id);
+    for (const file of [outfit?.head, ...(isMade ? [] : [skin, parachute.color, ...PICKED.map(as => plays?.[as])])]) {
       if (isMadeId(file) && here.has(file)) need(id, file);
     }
-    switches.set(id, does);
+    if (!isMade) switches.set(id, does);
   }
   if (switches.size) for (const file of files) {
     const id = switchedFor(file.text, switches);
