@@ -6,7 +6,7 @@
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
 const { LANGUAGES } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
 const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
-const { colorGroups } = await import('/ui/colorgroups.js'), { skinName } = await import('/ui/content.js');
+const { colorGroups } = await import('/ui/colorgroups.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const { WAYS, area, check, createTexts, expectRefusal, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
@@ -467,12 +467,17 @@ const PARTS = {
         await does();
       });
     }
+    // In the skin that Bit has on meanwhile the dance has no picture.
+    const { byItself } = animations, bit = companions.bit.design, skinWas = runtime.getCompanion('bit').skin;
+    const inPart = { ...bit, plays: [{ id: id(4), as: 'dance', steps: [['my-000000000000.0', 100]] }] };
+    const asOne = (whose, its) => (its === id(4) ? { design: inPart, why: null } : byItself(whose, its));
+    runtime.setCompanion('bit', { skin: 'gold' });
     for (const way of ['tiles', 'groups']) {
       runtime.setPreference('panel.moves', way);
-      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true }),
+      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true }), own(5, 'attack', { on: true }),
         ...['hop', 'travel', 'pointer', 'win', 'lose'].map((as, i) => own(10 + i, as, { on: true }))],
         drafts: [own(6, 'idle'), own(7, 'sleep', { locked: true })], missing: [{ id: id(8), name, moment: 'walk', why: 'gone' }, { id: id(9), name, moment: 'sleep', why: 'moment' }] };
-      await tour(`somebody’s own animations as ${way}`, each, { more: { unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
+      await tour(`somebody’s own animations as ${way}`, each, { more: { byItself: asOne, unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
         for (const group of ['walk', 'attacks', 'travel', 'free']) {
           if (way === 'groups') { await fold(`moves:${group}`); await visit(`somebody’s own animations in ${group}`, page); }
           if (group !== 'travel') await small(`moves:new:${group}`, `a new animation in ${group}`);
@@ -497,6 +502,7 @@ const PARTS = {
       } });
     }
     runtime.setPreference('panel.moves', 'tiles');
+    runtime.setCompanion('bit', { skin: skinWas });
     for (const [as, ...reasons] of [['idle', 'redrawn', 'size', 'empty', 'room', 'wrong'], ['walk', 'kind'], ['fly', 'kind']]) for (const rests of reasons) await tour(`one that can’t play: ${rests}`, { animations: [own(1, as, { on: true, rests })] });
     await tour('a trip for one that floats', { animations: [own(1, 'travel', { on: true, rests: 'kind' })] }, { who: 'jellyfish' });
     // No more than there are, one deleted, and one that takes the room of others.
@@ -648,7 +654,7 @@ const PARTS = {
     await instead(made, { get: id => ({ ...get(id), locked: true }) }, async () => { await drawn(); await until(() => !focusOn('made:name'), 'a page that can’t be changed'); await visit('one from a newer version', page); });
     await instead(made, { canSave: () => false, isFromIcon: () => true }, async () => { await drawn(); await until(says1('made.saveIcon'), 'one that was made from an app’s icon'); await visit('one that was made from an app’s icon', page); });
     await drawn();
-    for (const key of keysOf('made.save.no.')) await instead(made, { saveFile: async () => refused(key, { name: longest() }) }, async () => {
+    for (const key of keysOf('made.save.no.')) await instead(made, { isOnlySkin: () => false, saveFile: async () => refused(key, { name: longest() }) }, async () => {
       await go('made:save', () => shows(t(key, { name: longest() })));
       await visit(`not saved as a file: ${key}`, page);
     });
@@ -988,7 +994,7 @@ const NOT_HERE = {
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
 // Heard only, by whoever listens to a screen reader: what the last change did, or what a picture shows.
-const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyeLeft', 'made.eyeRight', 'made.eyesKeys', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.keys', 'recolor.nth', 'undoReady', 'undone'];
+const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyeLeft', 'made.eyeRight', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.nth', 'undoReady', 'undone'];
 
 // ---------- all of it ----------
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map(codes.map(code => [code, []]));     // code -> what was found before the Mac was asked

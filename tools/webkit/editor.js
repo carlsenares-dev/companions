@@ -8,7 +8,6 @@ import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
 import { ownParts } from './own-moves.js';
 import { playParts } from './play-editor.js';
-import { hatParts } from './hat-editor.js';
 import { skinParts } from './skin-editor.js';
 
 const results = [], place = document.getElementById('place');
@@ -1775,7 +1774,7 @@ export default async function all() {
   const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
-  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...hatParts(kit), ...playParts(kit), ...ownParts(kit) })) {
+  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
     at(name);
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }

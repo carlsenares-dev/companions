@@ -793,7 +793,7 @@ test('one from a newer version can only be saved and deleted there, and one from
 
 test('a companion on “Yours” knows that its file goes without something: of itself, or of one of its skins', t => {
   const ids = ['my-000000000001', 'my-000000000002', 'my-000000000003'], coloring = { list: () => ({ changed: new Set([ids[0]]) }), way: () => null, theirs: () => ({ rows: [], lines: [] }) };
-  const m = start(t, {}, { partFor: kind => (kind === 'companion-skin' ? { hasUnfinished: id => id === ids[1] } : null) });
+  const m = start(t, {}, { skins: () => ({ hasUnfinished: id => id === ids[1] }) });
   for (const id of ids) m.on(id);
   const says = () => m.menu.theirs(coloring).rows.map(({ id, isUnfinished, goesWithout }) => [id, isUnfinished, goesWithout]);
   assert.deepEqual(says(), [[ids[0], false, true], [ids[1], false, true], [ids[2], false, false]]);

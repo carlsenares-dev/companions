@@ -148,55 +148,6 @@ ${CONTROLS}
 &.ed-skin .ed-top > p ~ .ed-grow { display: none; }
 @container editor (max-width: 899px) { & .ed-top:has(.ed-turns) > .ed-to-front span:not(.ic) { display: none; } }
 
-/* a hat's editor: the hats to begin with, the head under the grid and the hat's own colors beside it */
-& .ed-starts { flex: none; min-width: 0; display: flex; gap: 4px; }
-& .ed-starts .ed-begin { flex: 1 1 0; min-width: 0; max-width: none; padding: 5px 4px 6px; }
-& .ed-starts .ed-begin:hover { --fill: var(--field-hover); }
-& .ed-starts .ed-begin.on { --frame: var(--ring); --under: var(--frame); }
-& .ed-starts canvas { display: block; max-width: 100%; object-fit: contain; image-rendering: pixelated; }
-&:not(.ed-first) .ed-starts b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-& .ed-hues-own { display: flex; flex-wrap: wrap; gap: 6px; }
-& .ed-hue { flex: none; width: 48px; height: 48px; padding: 6px; }
-& .ed-hue i { display: block; width: 100%; height: 100%; box-shadow: inset 0 0 0 2px var(--dot-edge); }
-& .ed-hue:hover i { outline: 2px solid var(--ink-2); }
-& .ed-hue.on i { outline: 3px solid var(--ring); outline-offset: 2px; }
-& .ed-hat-head { position: absolute; inset-inline: 0; bottom: 0; background: var(--sheet); pointer-events: auto; }
-& .ed-hat-head canvas { display: block; width: 100%; height: 100%; opacity: .42; image-rendering: pixelated; }
-&.ed-picking .ed-hat-head { pointer-events: none; }
-& .ed-hat-middle { position: absolute; top: 0; left: 50%; width: 2px; translate: -1px; background: repeating-linear-gradient(var(--ink) 0 2px, transparent 2px 8px); opacity: .3; }
-& .ed-on-others { flex: none; }
-& .ed-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-& .ed-other { display: grid; justify-items: center; align-items: end; padding: 6px 2px 5px; }
-& .ed-other canvas { display: block; max-width: 100%; image-rendering: pixelated; }
-& .ed-whose { flex: 0 1 auto; display: grid; grid-template-columns: auto minmax(0, auto); justify-content: start; align-items: center; margin-inline-start: 10px; font-size: var(--text-mid); white-space: nowrap; }
-& .ed-whose .labeled { min-height: var(--ctl); }
-/* (in two lines where there is no room for one. A long name ends in "…", so that the button at the end never has to make room: the title has all of it.) */
-& .ed-only { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-inline-start: 10px; color: var(--ink-2); line-height: 1.2; white-space: normal; overflow-wrap: break-word; }
-&.ed-hat-maker .ed-use .btn { height: auto; min-height: var(--ctl); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
-& .ed-work > .ed-go-on { place-self: center; } & .ed-work > .ed-go-on[hidden] { display: none; }
-&.ed-hat-maker .ed-body { --beside: 340px; }
-&.ed-first :is(.ed-bar:not(:has(.ed-back)), .ed-bar > :not(.ed-back), .ed-rail, .ed-top, .ed-grid, .ed-palette, .ed-under, .ed-hues-own) { display: none; }
-@container editor (min-width: 700px) {
-  &.ed-hat-maker .ed-work { display: grid; grid-template: "starts starts" auto "top top" auto "grid hues" minmax(0, 1fr) "colors colors" auto / minmax(0, 1fr) 48px; gap: 10px 6px; }
-  & .ed-starts { grid-area: starts; } &.ed-hat-maker .ed-top { grid-area: top; } &.ed-hat-maker .ed-grid { grid-area: grid; } &.ed-hat-maker .ed-palette { grid-area: colors; }
-  & .ed-hues-own { grid-area: hues; flex-direction: column; flex-wrap: nowrap; padding-top: 8px; overflow: auto; scrollbar-width: none; }
-  &.ed-first .ed-body { grid-template-columns: minmax(0, 1fr) var(--beside); padding-inline-start: 14px; }
-  &.ed-first .ed-work { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); margin: -4px; padding: 4px; overflow: auto; }   /* (in a low window) */
-  &.ed-first .ed-work:has(> .ed-go-on:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
-  &.ed-first .ed-starts { grid-area: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); align-content: start; gap: 12px; }
-  &.ed-first .ed-starts .ed-begin { padding: 14px 8px 12px; }
-}
-@container editor (min-width: 700px) and (max-width: 899px) {
-  &.ed-hat-maker .ed-body { --beside: 280px; }
-  /* (one line, in which the words of who it's for give way the most, then the name. The button has room for a long name in two lines. With
-     the widest letters it takes three, and the bar grows with it.) */
-  &.ed-hat-maker .ed-bar { height: auto; min-height: calc(var(--ctl) + 12px); }
-  &.ed-hat-maker .ed-name { flex: 0 1 120px; }
-  &.ed-hat-maker .ed-use { max-width: 34cqw; }
-  &.ed-hat-maker :is(.ed-back span:not(.ic), .ed-state:not(.ed-bad) .ed-state-words) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  &.ed-hat-maker .ed-chooser-head .hint { white-space: normal; }
-}
-
 /* beside it: how it moves, and what a person says about it */
 & .ed-beside { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 & .ed-preview { background: var(--sheet); flex: none; padding: 0; overflow: hidden; }
@@ -492,8 +443,6 @@ ${CONTROLS}
   & .ed-preview > * { flex: none; }
   & .ed-preview > .ed-stage-place { flex: 0 1 var(--stage-high); min-height: 70px; }
   & .ed-tabbed { min-height: 131px; }
-  & .ed-beside > .ed-on-others { min-height: 0; margin: -4px; padding: 4px; overflow: auto; }
-  & .ed-beside:has(> .ed-chooser) > .ed-on-others { display: none; }   /* (the colors need the room) */
   /* (a companion with animations of its own always has the place for the line about them, or the tabs below it would move when it comes and goes) */
   & .ed-preview > .ed-placed { min-height: calc(var(--ctl) + 14px); }
   & .ed-preview > .ed-placed:empty { border-color: transparent; }
@@ -528,17 +477,12 @@ ${CONTROLS}
   & .ed-asks > .seg, & .ed-asks > .ed-count, & .ed-asks > .ed-grow, & .ed-top > .ed-label, & .ed-top > p ~ .ed-grow, & .ed-chosen ~ .ed-count { display: none; }
   & .ed-top > p { flex: 1 1 0; min-width: 0; line-height: 1.25; }   /* (beside the views, in two lines if need be) */
   & .ed-asks > p { flex: 0 1 auto; }
-  & .ed-grid { order: 3; flex: none; height: min((100cqw - 56px) * var(--rows, 1) / var(--cols, 1) + 16px, 520px, max(304px, 100cqh - 296px - 2 * var(--ctl)) - var(--more-bar, 0px)); margin: 0 8px; }
-  &.ed-hat-maker .ed-grid { --more-bar: calc(var(--ctl) + 4px); }   /* (its bar has a second line) */
+  & .ed-grid { order: 3; flex: none; height: min((100cqw - 56px) * var(--rows, 1) / var(--cols, 1) + 16px, 520px, max(304px, 100cqh - 296px - 2 * var(--ctl))); margin: 0 8px; }
   & .ed-rail { order: 4; flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 4px; }
   & .ed-line { width: 1px; height: 22px; margin: 0 5px; }
   & .ed-palette { order: 5; padding: 0; }
   & .ed-colors { height: auto; }
   & .ed-under { order: 7; }
-  & .ed-hues-own { order: 3; padding: 0 8px; }
-  & .ed-on-others { order: 8; }
-  & .ed-bar > .ed-whose { flex: 1 1 calc(100% - 180px); margin-inline-start: 8px; }   /* (on a line of its own, beside the button at the end, which is never wider than what is left of it) */
-  &.ed-hat-maker .ed-use { max-width: 160px; }
   & .ed-tabbed, & .ed-chooser { order: 6; flex: none; overflow: visible; }
   &.ed-play .ed-under { order: 3; }   /* (the row belongs to the grid) */
   & .ed-row-line > p { flex-basis: 180px; }
