@@ -50,7 +50,6 @@ export function haloProp(me, colors, x, y, size = 17) {
 
 export default {
   label: 'Glows up high',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, fire = fireOf(me);
     if (me.anchor?.rest === 'lean') return;

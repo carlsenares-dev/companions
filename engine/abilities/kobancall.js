@@ -91,7 +91,6 @@ export async function welcome([g, guest]) {
 
 export default {
   label: 'Windfall',
-  size: 'medium',
   partners: ['midas'],
   async idle(g) {
     const me = g.me, now = clockNow();

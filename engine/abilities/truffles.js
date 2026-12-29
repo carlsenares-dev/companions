@@ -4,7 +4,7 @@
 // with its eyes shut; sometimes an old boot (tossed over its shoulder), a gold coin that glitters, or
 // a lost pixel that blinks, thanks it and hops off.
 
-import { may, env, wait, animate, clamp, lerp, rand, chance, pick, weighted, easeInOut, easeOut } from '../core.js';
+import { env, wait, animate, clamp, lerp, rand, chance, pick, weighted, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -59,7 +59,6 @@ const snout = me => ({ x: me.x + me.face * (me.shape.bw / 2 + 1) * me.s, y: me.y
 
 export default {
   label: 'Finds truffles',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -90,8 +89,7 @@ export default {
       }
       me.bob = 0;
       // Up it comes, out of the earth, and lies in front of it.
-      let find = weighted(FINDS, f => f.w);
-      if (find.id !== 'truffle' && !may(g, 'medium')) find = FINDS[0];
+      const find = weighted(FINDS, f => f.w);
       thing = { kind: 'find', owner: me, alpha: 1, lift: 0, dx: 0, rot: 0, drawFront(now) {
         const h = spot(), ctx = env.ctx, X = Math.round(h.x + thing.dx * s), Y = Math.round(h.y - (heap ? Math.round(heap.n) - 1 : 0) * s - thing.lift * s);
         ctx.save();

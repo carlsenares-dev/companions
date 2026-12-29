@@ -60,7 +60,6 @@ function flurry(me) {
 
 export default {
   label: 'Snow globe',
-  snowSize: 'medium',
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g);
     if (!snow) return false;

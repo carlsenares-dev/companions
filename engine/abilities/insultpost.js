@@ -9,7 +9,7 @@
 // every companion has. post() is the round itself, with every run token, his own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { during, wait, animate, chance, rand } from '../core.js';
+import { wait, animate, chance, rand } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -156,7 +156,6 @@ export async function post([gR, gA, gB = null]) {
 
 export default {
   label: 'Rude mail',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);
@@ -167,6 +166,6 @@ export default {
     const friends = due ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
     const some = friends.length >= 2 && chance(0.8) ? friends.slice(0, 2) : friends.slice(0, 1);
     if (some.length && hooks.playWith?.(me, some, asOne(post))) { me.postedAt = clockNow(); return; }   // together from here
-    await during(g, 'poisonpen', () => writeOne(g));
+    await writeOne(g);
   },
 };

@@ -58,7 +58,6 @@ async function nibble(g, cookie, dir) {
 
 export default {
   label: 'Star cookie',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

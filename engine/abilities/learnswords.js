@@ -128,7 +128,6 @@ export async function words([g, gF]) {
 
 export default {
   label: 'Learns words',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

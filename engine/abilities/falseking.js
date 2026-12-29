@@ -170,7 +170,6 @@ export const court = tokens => (tokens.length > 2 ? asOne(reign)(tokens) : reign
 
 export default {
   label: 'Plays king',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

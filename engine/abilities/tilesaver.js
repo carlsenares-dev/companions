@@ -20,7 +20,6 @@ const W = 2, H = 1;              // the tiny tile, in its pixels
 
 export default {
   label: 'Dark screen',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, glass = me.design.body.glass;
     if (!glass || !me.anchor) return;

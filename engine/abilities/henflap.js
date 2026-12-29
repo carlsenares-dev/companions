@@ -59,7 +59,6 @@ const reset = me => { me.pose.variant = null; Object.assign(me, { jump: 0, rot: 
 
 export default {
   label: 'Wild flapping',
-  size: 'medium',
   async hop(target, g, toScale = g.me.s) {
     const me = g.me, s = me.s, end = target();
     if (!end) return false;

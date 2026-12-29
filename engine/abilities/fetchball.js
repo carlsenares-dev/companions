@@ -328,9 +328,8 @@ async function play(g, { shown }) {
 
 export default {
   label: 'Plays fetch',
-  size: 'medium',
   // The pointer throws it too, from anywhere on its screen.
-  pointer: { size: 'medium', reach: 'screen', again: [40, 110], play },
+  pointer: { reach: 'screen', again: [40, 110], play },
   async idle(g) {
     const me = g.me;
     // A friend now and then (less often, or never, as the screen's pace for getting together says);

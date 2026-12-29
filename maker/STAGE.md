@@ -49,12 +49,11 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | For | What a round is |
 |---|---|
-| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest: enough to see where a turn ends, and not long to wait |
+| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest, as long as the editor's small moving pictures have: enough to see where a turn ends, and not long to wait |
 | walking | along the floor at the pace its `stride` gives; at the end it turns and comes back |
 | flying | its own way through the air, there and back: of several the first on which it's seen from the view of its pictures (`ways-seen.js`). The ways that turn to the side for a trip across, and are seen from the front only straight up and down, go up and down when the pictures are from the front. A flight goes on in the pictures where the last one ended, since many are shorter than a round and the last pictures would never be seen. On the screen each trip begins with the first |
 | sleeping | it falls asleep once, and stays so |
 | dancing | one move after the other on the floor, to the beat of a party (120 a minute): each a bar of four beats, or its round where that's longer. Its pictures take the time they have there, so a round is up to 1.4 times as long or as short as they say. At a party a ready dance comes between two of them |
-| a fight | one round of the pictures and a short rest. Clicking the animation in the companion’s list plays it on another companion |
 | a bug | a fresh one, met where there's room for it. It comes up in a hurry, and nobody hops for joy after it, so at most 1.5 seconds pass without a picture. What is left of the last one is gone by the next hit |
 
 - **A newer design with the same id goes on with it.** It has the stage at once and begins its next round where the one before was, turned the same way and in the air if that was: a sleeper doesn't yawn again, and the same bug is there already, where it's hit from. Its usual look isn't seen between the two, also when the one before was just turning or resting.

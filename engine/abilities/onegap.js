@@ -80,7 +80,6 @@ function bucketProp(me, arm) {
 
 export default {
   label: 'Paint spill',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

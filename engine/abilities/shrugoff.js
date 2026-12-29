@@ -8,7 +8,7 @@
 // spacecraft in 2007, and frozen ones have woken up after thirty years.)
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, rand, pick, chance, lerp, clamp, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, rand, pick, chance, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -243,12 +243,11 @@ export async function trial(g, name) {
 
 export default {
   label: 'Nothing hurts',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    me.lastTrial = may(g, 'big') ? pick(Object.keys(TRIALS).filter(k => k !== me.lastTrial)) : 'frozen';
+    me.lastTrial = pick(Object.keys(TRIALS).filter(k => k !== me.lastTrial));
     await trial(g, me.lastTrial);
   },
 };

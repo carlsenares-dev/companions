@@ -12,7 +12,6 @@ const STEPS = ['lowres1', 'lowres2'];
 
 export default {
   label: 'Big pixels',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.design.body.variants?.lowres2) return;

@@ -28,7 +28,6 @@ function roomSide(me, base) {
 
 export default {
   label: 'Bites tail',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

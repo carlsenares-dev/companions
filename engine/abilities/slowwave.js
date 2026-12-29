@@ -12,7 +12,6 @@ const SWAY = 0.38;                   // how far it waves to each side
 
 export default {
   label: 'Waves slowly',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

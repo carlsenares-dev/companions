@@ -18,7 +18,6 @@ const LONGEST = 2500;                        // ms for all the hops
 
 export default {
   label: 'Three dots',
-  size: 'big',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

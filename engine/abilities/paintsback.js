@@ -54,7 +54,6 @@ function reachProp(me, easel, side, to) {
 
 export default {
   label: 'Self-portrait',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, body = me.design.body;
     standHere(me);

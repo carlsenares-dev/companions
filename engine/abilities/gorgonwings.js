@@ -66,7 +66,6 @@ function shimmer(me, n) {
 
 export default {
   label: 'Golden wings',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

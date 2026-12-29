@@ -6,7 +6,7 @@
 //
 // It needs room beside him and above; without it, or on text, he works on his post (poisonpen.js).
 
-import { may, during, env, wait, animate, lerp, clamp, easeInOut, easeOut, rand, hash } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeInOut, easeOut, rand, hash } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -207,12 +207,11 @@ export async function post(g, room) {
 
 export default {
   label: 'World tree',
-  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
     const room = me.anchor && roomBeside(me, W, { gap: 3 });
-    if (!room || me.y - (TALL + 14) * me.s < 0 || !may(g, 'big')) { await during(g, 'poisonpen', () => writeOne(g)); return; }
+    if (!room || me.y - (TALL + 14) * me.s < 0) { await writeOne(g); return; }
     await post(g, room);
   },
 };

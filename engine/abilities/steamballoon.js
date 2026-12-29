@@ -95,7 +95,6 @@ function bigPuff(me) {
 
 export default {
   label: 'Steam balloon',
-  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

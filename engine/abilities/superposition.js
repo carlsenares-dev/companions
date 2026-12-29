@@ -14,7 +14,7 @@
 // sign.
 
 import { clockNow } from '../clock.js';
-import { may, env, tick, wait, animate, rand, chance, lerp, hash } from '../core.js';
+import { env, tick, wait, animate, rand, chance, lerp, hash } from '../core.js';
 import { cast, pulse } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
@@ -163,7 +163,7 @@ export async function twoOfIt(gQ, gF = null) {
   standHere(me);
   if (!me.anchor) return;
   const spot = twinSpot(me);
-  if (!spot || !may(gQ, 'big')) { await snapInto(gQ); return; }                 // no room for two: it only flickers into one
+  if (!spot) { await snapInto(gQ); return; }                 // no room for two: it only flickers into one
   const base = baseOf(spot), at = () => (base.geom()?.x1 ?? 0) + spot.dx, s = me.s;
   const twin = { alpha: 0, eyes: 'center', blink: false };
   let copies = null;
@@ -229,7 +229,6 @@ export async function twoOfIt(gQ, gF = null) {
 
 export default {
   label: 'In two places',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

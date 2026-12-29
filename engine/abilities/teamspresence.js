@@ -7,7 +7,6 @@ import { status } from './teamsui.js';
 
 export default {
   label: 'Changes status',
-  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

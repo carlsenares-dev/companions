@@ -252,7 +252,6 @@ async function alone(g) {
 
 export default {
   label: 'Shares music',
-  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

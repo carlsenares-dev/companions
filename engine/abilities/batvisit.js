@@ -23,7 +23,6 @@ function stemTop(me) {
 
 export default {
   label: 'Bat visit',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

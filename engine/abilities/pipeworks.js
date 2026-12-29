@@ -77,7 +77,6 @@ export function piped(me, side) {
 
 export default {
   label: 'Magic pipe',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.pipedAt ?? -Infinity) < AGAIN) return;

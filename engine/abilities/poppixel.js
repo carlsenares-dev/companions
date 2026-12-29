@@ -45,7 +45,6 @@ const hop = (g, piece, x0, y0, x1, y1, up, ms) => animate(ms, g, t => {
 
 export default {
   label: 'Lost pixel',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, piece = pieceOf(me.look.design || me.design);
     if (!piece) return;

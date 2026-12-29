@@ -17,7 +17,6 @@ const SPEED = 46;                // its pixels per second along the way, about
 
 export default {
   label: 'Surfs',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

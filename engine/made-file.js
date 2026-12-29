@@ -1,7 +1,7 @@
-// The files of what a person made: a companion of their own, a skin or an animation for one of the repo's, a hat, and at the
+// The files of what a person made: a companion of their own, a skin or an animation for one of the repo's, and at the
 // end that of a draft, a drawing somebody still works on. The only place that knows what their texts have in common
 // (readKept) and what may be in a companion's. Pure: nothing from Node or the browser. Beside it: own-file.js, what may
-// be in a skin, an animation and a hat; made-name.js, their ids and names.
+// be in a skin and an animation; made-name.js, their ids and names.
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "built": "…", "source": { ... } }
 //
@@ -21,48 +21,28 @@
 // the paint somebody put over it (ink.js), for a drawing from what the engine can draw (design-check.js).
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
-import { cleanName, EVERYONE, inOrder, isMadeId, wordOf } from './made-name.js';
+import { cleanName, inOrder, isMadeId } from './made-name.js';
 import { cleanSource, MOST, same } from './made-source.js';
-import { cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
+import { cleanAnimation, cleanOwnSkin, cleanPlay, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
 
-export { cleanName, EVERYONE, inOrder, isMadeId, newMadeId, numbered, wordOf } from './made-name.js';
+export { cleanName, inOrder, isMadeId, newMadeId, numbered } from './made-name.js';
 
+// The kinds of files a person can make: what they say they are (`format`), the newest version of it known here, and
+// whether one can be on screen. The desktop app has the same table (KINDS in src-tauri/src/made.rs;
+// desktop/tests/kinds.test.mjs compares them) and leaves files of any other kind alone.
+export const KINDS = {
+  companion: { version: 1, onScreen: true },
+  'companion-skin': { version: 1, onScreen: false },
+  'companion-animation': { version: 1, onScreen: false },
+};
+// What each kind of file is about, by its key: its id and its name stand in there, and nowhere else.
+export const THING = { companion: 'design', 'companion-skin': 'skin', 'companion-animation': 'play' };
+// How long a file may be, how many there may be, and how long all of them together: in bytes of UTF-8 (bytesIn).
+export const LIMITS = { file: 256 * 1024, count: 200, together: 16 * 1024 * 1024 };
 // How many companions of their own a person can add, and how many drafts there may be.
 export const MOST_MADE = 50;
-// The one table of the kinds of files a person can make, by what they say they are (`format`). Whatever does something with every kind goes
-// by it; what the menu says of each is beside it, in ui/made-words.js.
-//   version    the newest version of it known here
-//   onScreen   whether one can be on screen. The desktop app knows these two as well (KINDS in src-tauri/src/made.rs;
-//              desktop/tests/kinds.test.mjs compares them) and leaves files of any other kind alone
-//   thing      the key of what it is about: its id and its name stand in there, and nowhere else (THING)
-//   most       how many of them a person can have
-//   list       the name of the list they are in (`of` in runtime/made.js): that of the companion they are for. A companion itself is in none
-//   immutable  only made or deleted, with no draft. Optional sameAs gives the identity of a plain one across files.
-//   isShared   there is one list, everybody's, whomever each of them is for (listOf)
-//   read(file, source)      its parts and `left`, or null when it can't be used (readKept)
-//   work(parts), workIn(source), bare(source)      for its drafts: what one has for a source, that source read again (null: it can't be used),
-//              and what it says without the id and the name. A drawing's are no thing's: made-source.js
-export const KINDS = {
-  companion: { version: 1, onScreen: true, thing: 'design', most: MOST_MADE, read: companionIn },
-  'companion-skin': { version: 1, onScreen: false, thing: 'skin', most: 100, list: 'skins', read: skinParts,
-    work: skinWork, workIn: skinSource, bare: ({ skin: { id, name, ...its } }) => its },
-  'companion-animation': { version: 1, onScreen: false, thing: 'play', most: 50, list: 'animations', read: cleanAnimation,
-    work: animationWork, workIn: animationSource, bare: ({ colors, follows, on, play: { id, name, ...its } }) => ({ colors, follows, on, play: its }) },
-  // (Whom it's for is something of the hat itself: another one is another hat. Over whose head it was drawn is none of it.)
-  'companion-hat': { version: 1, onScreen: false, thing: 'hat', most: 100, list: 'hats', isShared: true, read: hatParts,
-    work: hatWork, workIn: hatSource, bare: ({ for: whose, hat: { colors, rows } }) => ({ for: whose, colors, rows }) },
-  'companion-color': { version: 1, onScreen: false, thing: 'color', most: 50, list: 'colors', isShared: true, read: colorParts,
-    immutable: true, sameAs: file => !file.locked && file.color.colors[0].toUpperCase() },
-  'companion-block': { version: 1, onScreen: false, thing: 'block', most: 50, list: 'blocks', isShared: true, read: blockParts, immutable: true },
-};
-// Whose list something of this kind is in: the companion's it's for, or everybody's. null when it says none.
-export const listOf = (kind, whose) => (KINDS[kind]?.isShared ? EVERYONE : whose ?? null);
-export const THING = Object.fromEntries(Object.entries(KINDS).map(([kind, { thing }]) => [kind, thing]));
-// How long a file may be, how many there may be, and how long all of them together: in bytes of UTF-8 (bytesIn). (The number is far
-// above what all kinds can have together, `most`: a version from before a new kind counts its files, too, and must not leave out others.)
-export const LIMITS = { file: 256 * 1024, count: 2000, together: 16 * 1024 * 1024 };
 export const bytesIn = text => new TextEncoder().encode(text).length;
 const isLonger = text => text.length > LIMITS.file || bytesIn(text) > LIMITS.file;
 
@@ -130,7 +110,7 @@ function membersOf(text, at = text.indexOf('{')) {
 
 // The kind of file a text says it is, known here or not, or null when it says none: a damaged one, or one too long to be read.
 export const kindOf = text => (typeof text === 'string' && !isLonger(text) ? fileIn(text)?.format ?? null : null);
-// Whom a skin, an animation or a hat is for, and what it's called, as far as a file says so that can't be read: { for, name }, each null when it doesn't.
+// Whom a skin or an animation is for, and what it's called, as far as a file says so that can't be read: { for, name }, each null when it doesn't.
 export function saidIn(text) {
   const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null, name = file?.[THING[file.format]]?.name;
   return { for: typeof file?.for === 'string' ? file.for : null, name: (typeof name === 'string' && cleanName(name)) || null };
@@ -143,9 +123,6 @@ export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 //   { kind: "companion", design, source, locked }
 //   { kind: "companion-skin", for, skin, locked }
 //   { kind: "companion-animation", for, colors, follows, on, play, locked }
-//   { kind: "companion-color", for, color, locked }
-//   { kind: "companion-block", for, block, locked }
-//   { kind: "companion-hat", for, hat, locked }
 //   "too-big"  it's longer than a file may be, and wasn't read
 //   "damaged"  it isn't such a file at all (fileIn)
 //   "newer"    a later version of the app wrote it, or it's of a kind that isn't known here
@@ -165,7 +142,7 @@ function readAny(text, { id, source = false } = {}) {
   if (!file) return { problem: 'damaged' };
   const { format: kind, version } = file;
   if (!Object.hasOwn(KINDS, kind) || version > KINDS[kind].version) return { problem: 'newer' };
-  const read = KINDS[kind].read(file, source);
+  const read = kind === FORMAT ? companionIn(file, source) : kind === 'companion-skin' ? skinParts(file) : cleanAnimation(file);
   if (!read || (id !== undefined && read[THING[kind]].id !== id)) return { problem: 'refused' };
   const { left, ...parts } = read;
   return { kind, ...parts, locked: left };
@@ -267,14 +244,10 @@ function checkSource(source) {
 // Where its eyes are, as readSkin (maker/skin/read.js) takes it.
 function checkEyes(eyes) {
   if (eyes === 'auto' || eyes === 'none') return eyes;
-  if (!hasOnly(eyes, ['c', 'r', 'w', 'h'], ['other'])) return null;
-  const { other, ...left } = eyes, one = checkEye(left);
-  if (!one || !Object.hasOwn(eyes, 'other')) return one;
-  const right = hasOnly(other, ['c', 'r', 'w', 'h']) && checkEye({ ...other, c: 8 - other.c - other.w });
-  return right ? { ...one, other: { c: other.c, r: right.r, w: right.w, h: right.h } } : null;
+  if (!hasOnly(eyes, ['c', 'r', 'w', 'h'])) return null;
+  const { c, r, w, h } = eyes;
+  return [c, r, w, h].every(Number.isInteger) && c >= 0 && r >= 0 && w >= 1 && w <= 3 && h >= 1 && h <= 4 && c + w <= 4 && r + h <= 8 ? { c, r, w, h } : null;
 }
-// (In the left half of the face.)
-const checkEye = ({ c, r, w, h }) => ([c, r, w, h].every(Number.isInteger) && c >= 0 && r >= 0 && w >= 1 && w <= 3 && h >= 1 && h <= 4 && c + w <= 4 && r + h <= 8 ? { c, r, w, h } : null);
 
 // What a person added to the picture, each only where it's there (build in maker/plans/player.js says what comes of
 // the first three):
@@ -531,9 +504,6 @@ function checkBody(body, plan) {
 //     which the skin has that id too. The draft has an id of its own, which no companion and no skin has
 //   an animation for one of ours, { "plan": "animation", "by": 1, "for", "id", "colors", "follows", "on", "play" }, the last four as in
 //     its file (own-file.js), with that id in "play". The draft has an id of its own here too
-//   a hat, { "plan": "hat", "by": 1, "for", "id", "hat": HAT } as in its file, but there needn't be anything on it yet (rows: []). Besides, how
-//     the work on it stood, each only where it's known: "over": the companion over whose head it's drawn, "start": the hat it was begun with,
-//     "mirror": true or false, whether both halves are colored at once. The draft has an id of its own. It belongs to no companion
 // In a drawing's source there can be, besides, "enablePointer": true: with "Use it" the companion's switch for playing with the pointer goes on.
 // And in any source, "withCompanion": true or "wentAlong": true, for the way to the deleted ones: it went there with its companion and that
 // one's unfinished skins as one (maker/drafts-with-companion.js), or alone with what it's a draft of (maker/drafts.js).
@@ -547,17 +517,15 @@ export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, source, withCompanion = false, wentAlong = false, enablePointer = false, fromPicture = false }) {
+export function writeDraft({ name = null, was = null, source, withCompanion = false, wentAlong = false, enablePointer = false }) {
   if (withCompanion) source = { ...source, withCompanion: true };
   if (wentAlong) source = { ...source, wentAlong: true };
   if (enablePointer) source = { ...source, enablePointer: true };
-  if (fromPicture) source = { ...source, fromPicture: true };
   return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
-// { name, was, source }, for a skin with kind: 'skin' (an animation: 'animation', a hat: 'hat'). A drawing can also have
-// enablePointer or fromPicture set to true. With locked: true it says more than this version knows (a newer
+// { name, was, source }, for a skin with kind: 'skin', for an animation with kind: 'animation', and with enablePointer: true if it says so. With locked: true it says more than this version knows (a newer
 // version wrote it, or something in it would be lost by writing it again): source is then what can still be shown of it,
 // or null, and nothing may write over the file or take it away.
 export function readDraft(text) {
@@ -574,16 +542,13 @@ export function readDraft(text) {
   if (withCompanion) delete file.source.withCompanion;
   const wentAlong = file.source.wentAlong === true;
   if (wentAlong) delete file.source.wentAlong;
-  const { plan } = file.source, its = kindFor(plan), kind = its && { kind: plan };
+  const { plan } = file.source, kind = typeof plan === 'string' && Object.hasOwn(READ, plan) && { kind: plan };
   const enablePointer = !kind && file.source.enablePointer === true;
   if (enablePointer) delete file.source.enablePointer;
-  // Only the unfinished drawing needs to remember how it began.
-  const fromPicture = !kind && file.source.fromPicture === true;
-  if (fromPicture) delete file.source.fromPicture;
-  const { name = null, was = null } = file, source = (its ? its.workIn : cleanSource)(file.source);
+  const { name = null, was = null } = file, source = (kind ? READ[plan] : cleanSource)(file.source);
   const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
     && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
-  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }), ...(fromPicture && { fromPicture }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
+  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;
@@ -594,29 +559,25 @@ function skinSource({ by, for: whose, id, skin }) {
   return got?.skin.id === id ? skinWork({ for: whose, skin: got.skin }) : null;
 }
 // What a draft of this skin has for a source.
-export function skinWork({ for: whose, skin }) { return { plan: 'skin', by: SKIN_WORK_BY, for: whose, id: skin.id, skin }; }
+export const skinWork = ({ for: whose, skin }) => ({ plan: 'skin', by: SKIN_WORK_BY, for: whose, id: skin.id, skin });
 // The same for an animation.
 const ANIMATION_WORK_BY = 1;
 function animationSource({ by, id, ...file }) {
   const got = by === ANIMATION_WORK_BY && isMadeId(id) ? cleanAnimation(file) : null;
   return got && got.play.id === id ? animationWork(got) : null;
 }
-export function animationWork({ for: whose, colors, follows, on, play }) { return { plan: 'animation', by: ANIMATION_WORK_BY, for: whose, id: play.id, colors, follows, on, play }; }
-// And for a hat.
-const HAT_WORK_BY = 1;
-function hatSource({ by, for: whose, id, hat: json, over, start, mirror }) {
-  const hat = by === HAT_WORK_BY && isForSome(whose) ? hatOf(json, { isBegun: true }) : null;
-  return hat && hat.id === id ? hatWork({ for: whose, hat, ...(isForSome(over) && over !== EVERYONE && { over }), ...(typeof start === 'string' && /^[a-z]{1,20}$/.test(start) && { start }), ...(typeof mirror === 'boolean' && { mirror }) }) : null;
-}
-export function hatWork({ for: whose, hat, over, start, mirror }) { return { plan: 'hat', by: HAT_WORK_BY, for: whose, id: hat.id, hat, ...(over && { over }), ...(start && { start }), ...(mirror !== undefined && { mirror }) }; }
+export const animationWork = ({ for: whose, colors, follows, on, play }) => ({ plan: 'animation', by: ANIMATION_WORK_BY, for: whose, id: play.id, colors, follows, on, play });
 
-// What there are drafts of besides drawings, as `plan` in their source and `kind` in readDraft's answer say it: the word of that kind (wordOf).
-export const WORKS = Object.keys(KINDS).filter(kind => KINDS[kind].work).map(wordOf);
-const kindFor = plan => (WORKS.includes(plan) ? KINDS[`companion-${plan}`] : null);
+// What there are drafts of besides drawings, as `plan` in their source and `kind` in readDraft's answer say it. The files of such a thing
+// are called "companion-" and that.
+const READ = { skin: skinSource, animation: animationSource };
+export const WORKS = Object.keys(READ);
 // What such a source says of its thing, without the id and the name: another name isn't another one. Null for a drawing's.
-export const bareWork = source => kindFor(source.plan)?.bare(source) ?? null;
-// Whose list the thing of such a source is in (listOf): that companion's drafts go with it when it's deleted.
-export const listOfWork = source => (source && WORKS.includes(source.plan) ? listOf(`companion-${source.plan}`, source.for) : null);
+export function bareWork({ plan, skin, colors, follows, on, play }) {
+  if (!WORKS.includes(plan)) return null;
+  const { id, name, ...its } = plan === 'skin' ? skin : play;
+  return plan === 'skin' ? its : { colors, follows, on, play: its };
+}
 
 // A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
 // restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)

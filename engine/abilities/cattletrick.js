@@ -1,6 +1,6 @@
 // Apollo's cattle walked backwards to hide their tracks. Two horned, red-and-white cows face
 // one way and back the other, with Hermes; then he sweeps their cleft hoofprints away.
-import { may, wait, animate } from '../core.js';
+import { wait, animate } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -28,11 +28,10 @@ const FAR_LEG = LEG.map(([c, r, col]) => [c, r, col === '#F4EEDD' ? '#C1B9A7' : 
 
 export default {
   label: 'Hides tracks',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
-    const room = may(g, 'big') && await roomFor(g, 48);
+    const room = await roomFor(g, 48);
     if (!room) { await say(g, 'Who, me?', 900); return; }
     const s = me.s;
     const dir = room.side, base = baseOf(me.anchor), q0 = base.geom(), start = me.x - q0.x1, cowStart = room.dx, marks = [];

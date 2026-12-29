@@ -13,7 +13,7 @@
 // (Those that can't be seen in here at all: scene-keys.js.)
 import { ability } from '../engine/abilities.js';
 import * as acts from '../engine/acts.js';
-import { ownFight, ownTravel, sleepStyle } from '../engine/catalog.js';
+import { ownTravel, sleepStyle } from '../engine/catalog.js';
 import { animate, wait } from '../engine/core.js';
 import { spawnPest } from '../engine/pestkinds.js';
 import { travelTo, wormholeEnds } from '../engine/travel.js';
@@ -34,8 +34,7 @@ export const company = id => ({ id: friendOf(id), at: 0.5, from: 0.22, joins: tr
 
 export function needsOf(me, key) {
   const { id } = me.design, beam = !!ability(key)?.hangs || (key === 'nap' && !!ability(sleepStyle(me.design))?.hangs), partner = PARTNERS[key] ?? ability(key)?.partners?.find(one => one !== id) ?? null;
-  const fight = ownFight(me.design).includes(key) ? FIGHTS['fight.duel'] : FIGHTS[key];
-  const guest = fight ? { id: friendOf(id), ...fight, joins: false } : WITH_A_FRIEND.has(key) ? company(id) : null;
+  const guest = FIGHTS[key] ? { id: friendOf(id), ...FIGHTS[key], joins: false } : WITH_A_FRIEND.has(key) ? company(id) : null;
   return { scene: key === 'fight.ultra' ? 'storm' : 'wide', beam, guest, visitor: partner === id ? friendOf(id) : partner };
 }
 

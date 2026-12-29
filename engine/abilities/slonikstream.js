@@ -8,7 +8,6 @@ import { trunkTip, WATER } from './slonikparts.js';
 
 export default {
   label: 'Water road',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, to = spotPoint(me, spot);
     if (!to) return;

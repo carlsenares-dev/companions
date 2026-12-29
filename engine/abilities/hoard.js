@@ -116,7 +116,6 @@ const piles = new WeakMap();
 
 export default {
   label: 'Guards treasure',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

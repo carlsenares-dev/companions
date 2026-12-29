@@ -5,7 +5,7 @@ import { cast, edgesIn, heightOf, scaleOf, hatAbove } from './companion.js';
 import { env } from './core.js';
 import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
-import { hatAside, hatHeight } from './outfits.js';
+import { hatHeight } from './outfits.js';
 import { isPlayName, playsFor } from './plays-here.js';
 import { ability } from './abilities.js';
 
@@ -28,8 +28,8 @@ export function idleFitsRoom(me, id) {
   if (reach.solo && cast.some(o => o !== me && o.alpha > 0 && !o.atHome)) return false;
   // Shared hats are extra geometry above the recorded looks. A full hat height in every
   // direction is conservative even when the body rotates. Own skin hats are recorded too.
-  // Clothes that reach past the body (hatAbove: armor with a helmet) count the same way, and a flat hat that somebody made as wide as it likes.
-  const hat = Math.max(hatHeight(me.outfit.head === 'none' ? me.look.wear?.head : me.outfit.head, me.pose.capDown), hatAbove(me), hatAside(me.outfit.head, me.shapes.normal.bw));
+  // Clothes that reach past the body (hatAbove: armor with a helmet) count the same way.
+  const hat = Math.max(hatHeight(me.outfit.head === 'none' ? me.look.wear?.head : me.outfit.head, me.pose.capDown), hatAbove(me));
   // Some summoned props/puppets use the screen's scale or the companion's unshrunk scale.
   // Text spots can shrink its current s; the larger scale keeps those drawings covered too.
   const s = Math.max(me.s, env.S, scaleOf(me));

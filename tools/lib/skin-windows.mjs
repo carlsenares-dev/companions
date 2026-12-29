@@ -9,8 +9,7 @@
 //   window.crossed.has('bit')                  // another window's choice came while the app hadn't taken this one's yet: until the
 //                                              // next choice the app takes from it this one can show something else than the app has
 //
-// window.animations: the same for animations (maker/own-animations.js), from the first time somebody asks for it, and window.hats for hats
-// (maker/own-hats.js).
+// window.animations: the same for animations (maker/own-animations.js), from the first time somebody asks for it.
 //
 // hook(go, what, args, window): what becomes of a request, "made.save", "drafts.remove", "settings.save", …; go() does it.
 // tells(give, window, what): when a window hears of a change; what: "made", "drafts" or "settings".
@@ -22,9 +21,6 @@ import { openColoring } from '../../maker/coloring.js';
 import { createMade } from '../../maker/companions.js';
 import { createDrafts } from '../../maker/drafts.js';
 import { createAnimations } from '../../maker/own-animations.js';
-import { createBlocks } from '../../maker/own-blocks.js';
-import { createColors } from '../../maker/own-colors.js';
-import { createHats } from '../../maker/own-hats.js';
 import { createSkins } from '../../maker/own-skins.js';
 import { createKept } from '../../preview/kept.js';
 import { bindMade } from '../../runtime/made.js';
@@ -65,8 +61,8 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
     changes.push({ kind, id, rev, before: files[kind].get(id) ?? null, text });
     if (text === null) files[kind].delete(id); else files[kind].set(id, text);
   });
-  const usual = { skin: 'original', outfit: { body: 'none', head: 'none' }, parachute: { color: 'match', pattern: 'plain' }, plays: {}, does: {} };
-  const partOf = ({ skin, outfit, parachute, plays, does }) => ({ skin, outfit, parachute, plays, does });   // (what is chosen of what somebody made; plays and does are replaced as a whole)
+  const usual = { skin: 'original', parachute: { color: 'match', pattern: 'plain' }, plays: {}, does: {} };
+  const partOf = ({ skin, parachute, plays, does }) => ({ skin, parachute, plays, does });   // (what is chosen of what somebody made; plays and does are replaced as a whole)
 
   function open({ here = Object.keys(designs) } = {}) {
     const window = { hook: null, asked: [], closed: false, n: windows.length }, stops = [], listeners = { change: new Set(), destroy: new Set() };
@@ -117,7 +113,7 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
     window.made = createMade({ runtime, host: window.host });
     window.drafts = createDrafts({ host: window.host, made: window.made });
     window.skins = createSkins({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host });
-    for (const [name, create] of [['animations', createAnimations], ['hats', createHats], ['colors', createColors], ['blocks', createBlocks]]) Object.defineProperty(window, name, { get: () => create({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host }) });
+    Object.defineProperty(window, 'animations', { get: () => createAnimations({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host }) });
     window.chosen = id => getCompanion(id).skin;
     window.close = () => { window.closed = true; window.drafts.stop(); bindMade(runtime, window.host).stop(); for (const fn of listeners.destroy) fn(); for (const stop of stops) stop(); };
     windows.push(window);

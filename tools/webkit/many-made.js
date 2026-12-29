@@ -5,10 +5,8 @@ const { bindMade } = await import('/runtime/made.js'), { createKept } = await im
 const { startCast } = await import('/desktop/app/made-host.js');
 const { firstFiles } = await import('/runtime/first-files.js');
 const { createMade } = await import('/maker/companions.js'), { createDrafts } = await import('/maker/drafts.js');
-const { createBlocks } = await import('/maker/own-blocks.js'), { createBlocksMenu } = await import('/ui/blocks-menu.js');
-const { createColors } = await import('/maker/own-colors.js'), { createColorsMenu } = await import('/ui/colors-menu.js'), { chooseColor } = await import('/maker/editor/chooser.js');
-const { createSkins } = await import('/maker/own-skins.js'), { createAnimations } = await import('/maker/own-animations.js'), { createHats } = await import('/maker/own-hats.js');
-const { createDrawingMenu } = await import('/ui/drawing.js'), { createSkinsMenu } = await import('/ui/skins-menu.js'), { createHatsMenu } = await import('/ui/hats-menu.js');
+const { createSkins } = await import('/maker/own-skins.js'), { createAnimations } = await import('/maker/own-animations.js');
+const { createDrawingMenu } = await import('/ui/drawing.js'), { createSkinsMenu } = await import('/ui/skins-menu.js');
 const { createOwnMoves } = await import('/ui/menu/own-moves.js'), { mountSettings } = await import('/ui/menu.js');
 const { randomFrom } = await import('/preview/gallery/random.js');
 const designs = await loadDesigns(), full = await (await fetch('/many.json')).json(), results = [];
@@ -39,7 +37,7 @@ async function watch(what, act, done, settled = () => true) {
   results.push({ what, ok: true, ms: Math.round(ms), longest: Math.round(longest) });
 }
 
-const personal = full.findLast(({ text }) => JSON.parse(text).format === 'companion').id;
+const personal = full.at(-4).id;
 for (const [what, files, id] of [['empty', [], 'bit'], ['full', full, 'bit'], ['personal', full, personal]]) {
   Math.random = randomFrom(765);
   const runtime = await createRuntime({ canvas, designs: structuredClone(designs), options: { companions: [], alive: false },
@@ -65,12 +63,12 @@ for (const [what, files, id] of [['empty', [], 'bit'], ['full', full, 'bit'], ['
   if (binding.problems().length) throw new Error(JSON.stringify(binding.problems()[0]));
   if (what === 'full') {
     const made = createMade({ runtime, host }), drafts = createDrafts({ host, made }), own = { runtime, host, made, drafts };
-    const skins = createSkins(own), animations = createAnimations(own), hats = createHats(own), blocks = createBlocks(own), colors = createColors(own);
+    const skins = createSkins(own), animations = createAnimations(own);
     await drafts.ready;
     let panel;
     await watch('menu', () => {
       panel = mountSettings({ root, runtime, made, drawing: { menu: createDrawingMenu, drafts,
-        skins: { menu: createSkinsMenu, skins }, animations: { menu: createOwnMoves, animations }, blocks: { menu: createBlocksMenu, blocks }, colors: { menu: createColorsMenu, colors, open: chooseColor }, hats: { menu: createHatsMenu, hats } } });
+        skins: { menu: createSkinsMenu, skins }, animations: { menu: createOwnMoves, animations } } });
     }, () => button('add'));
     await watch('Add', () => button('add').click(), () => button('put:bit') && painted());
     const toggle = [...root.querySelectorAll('[data-focus^="put:"]')].find(node => node.dataset.focus !== 'put:bit');

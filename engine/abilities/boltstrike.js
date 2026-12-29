@@ -19,7 +19,6 @@ const glowing = k => color => (color[0] === '#' ? blendHex(color.slice(0, 7), '#
 
 export default {
   label: 'Lightning jump',
-  size: 'big',
   // (It leaps out of the way of a big attack, or comes down: getaway.js.)
   leaves(me, x, y, lands) { flash(me, x, y - 2 * me.s, lands ? 6 : 11, 200); zap(me, x, y - 2 * me.s, lands ? 6 : 14, 20); },
   async travel(spot, g) {

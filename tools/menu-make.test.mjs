@@ -85,7 +85,7 @@ test('there is a way to “Yours” and to “Recently deleted” only while the
 test('the first page goes on with the first that isn’t finished, unless a newer version of the app made it', () => {
   const opened = [], unfinished = (id, name, more) => row('companion', id, name, { isUnfinished: true, focus: `continue:${id}`, does: { open: key => opened.push(key) }, ...more });
   const tree = menu({ companions: [unfinished(MINE, 'Pip', { locked: 'Newer.' }), unfinished(OTHER, 'Pebble')] }).at(), go = every(tree, ({ class: its }) => /go-on/.test(its ?? ''));
-  assert.deepEqual(go.map(textOf), [STRINGS['made.continue']]);
+  assert.deepEqual(go.map(textOf), [STRINGS['make.goOn'].replace('{name}', 'Pebble')]);
   go[0].props.onclick();
   assert.deepEqual(opened, [`continue:${OTHER}`]);
 });

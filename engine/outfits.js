@@ -4,7 +4,6 @@
 // row down, so they fit any shape: Clawd's block, Chromie's ball, Foldi's folder.
 
 import { clamp } from './core.js';
-import { EVERYONE } from './made-name.js';
 import { isPicture } from './plays-here.js';
 
 export const OUTFITS = {
@@ -21,66 +20,19 @@ export const OUTFITS = {
 const brought = new Map();
 export const bringClothes = (key, clothes) => { brought.set(key, clothes); };
 export const broughtClothes = key => brought.get(key);
-
-// ---------- hats people made ----------
-// All that there are, for everybody, in the place of the ones before: [{ id, name, for, colors: { a: '#…' }, rows }], as engine/own-file.js reads
-// them: rows from the lowest one up, `for` EVERYONE or the id of the one companion that can wear it. placeOf(hat) gives moved(design, view):
-// so many columns to the right of the middle of its head it sits on that companion, seen from there.
-//
-// Where one is chosen it's its id that is kept. Where it's worn (me.outfit.head) it's called "my-…:3", with a number for each time it has changed
-// (hatHere): so whatever keeps a picture or a height by the name of the hat has a new one then. Drawing and measuring go by both names. The one
-// with the number is never saved, and never compared with a choice.
-const made = new Map(), wardrobes = new Map();                 // made: id -> { hat, text, key, draw }. wardrobes: a design's id -> wardrobe(design, 'head')
-let changes = 0;
-export function bringHats(hats, placeOf) {
-  const before = new Map(made);
-  made.clear();
-  wardrobes.clear();
-  for (const hat of hats) {
-    const was = before.get(hat.id), text = JSON.stringify(hat);
-    made.set(hat.id, was?.text === text ? was : { ...drawnBy(JSON.parse(text), placeOf), text, key: `${hat.id}:${++changes}` });
-  }
-}
-// One for a picture only: nobody can choose it, and those above stay as they are. Returns the name to draw it by, until another one comes with
-// this `as`.
-const shown = new Map();
-export function showHat(hat, placeOf, as = 'shown') {
-  shown.set(as, drawnBy(hat, placeOf));
-  return `${as}:${++changes}`;
-}
-const madeHat = name => { const id = String(name).split(':', 1)[0]; return made.get(id) ?? shown.get(id); };
-function drawnBy(hat, placeOf = () => () => 0) {
-  const { colors, rows } = hat, moved = placeOf(hat), wide = rows[0].length;
-  return { hat, draw(b, p) {
-    const left = Math.round(centered(b) - wide / 2 + (b.design ? moved(b.design, p.view === 'side' ? 'side' : 'front') : 0));
-    rows.forEach((row, r) => { for (let c = 0; c < wide; c++) if (row[c] !== '.') b.put(left + c, b.top - 1 - r, colors[row[c]]); });
-    return b.top - rows.length;
-  } };
-}
-// What a hat that was chosen is called where this design wears it, or 'none' when it can't: it isn't here, or it's for another companion.
-export function hatHere(design, name) {
-  if (Object.hasOwn(OUTFITS.head, name)) return name;
-  const its = made.get(String(name).split(':', 1)[0]);
-  return its && [EVERYONE, design.id].includes(its.hat.for) ? its.key : 'none';
-}
-
 // What a design can wear in a slot: { key: label }. This is the one place that says so. Of the clothes everybody shares it's all of them,
 // or those its design names ("wardrobe" in its design.json: { key: true } as everybody has it, or { key: { front, side, ... } } drawn for
-// this one alone: ownPiece), and then its own ones. The hats are everybody's, and then those that people made for everybody or for it, by
-// their ids. (A label of one of those is the name somebody gave it: it's never translated.)
+// this one alone: ownPiece), and then its own ones.
 export function wardrobe(design, slot) {
-  if (slot !== 'body') {
-    if (!made.size) return OUTFITS[slot];
-    if (!wardrobes.has(design.id)) wardrobes.set(design.id, { ...OUTFITS[slot], ...Object.fromEntries([...made].filter(([id]) => hatHere(design, id) !== 'none').map(([id, { hat }]) => [id, hat.name])) });
-    return wardrobes.get(design.id);
-  }
+  if (slot !== 'body') return OUTFITS[slot];
   const { wardrobe: has, clothes } = design, shared = !has ? OUTFITS.body : Object.fromEntries(Object.entries(OUTFITS.body).filter(([key]) => key === 'none' || Object.hasOwn(has, key)));
   return clothes ? { ...shared, ...clothes } : shared;
 }
 
 // The hat and the clothes that were chosen for it (me.chosen), as far as they are here: whatever it has on for a while (me.outfit).
 export function outfitHere({ design, chosen: { outfit } }) {
-  return { body: Object.hasOwn(wardrobe(design, 'body'), outfit.body) ? outfit.body : 'none', head: hatHere(design, outfit.head) };
+  const here = slot => (Object.hasOwn(wardrobe(design, slot), outfit[slot]) ? outfit[slot] : 'none');
+  return { body: here('body'), head: here('head') };
 }
 
 // All a companion has on now: its outfit (dress in settings.js), over it what it put on itself for a while
@@ -101,15 +53,11 @@ export function wornNow(me, wear, now) {
 // page), worked out from its own drawing.
 const hatRows = new Map();
 export function hatHeight(name, capDown = false) {
-  if (!Object.hasOwn(HATS, name)) return madeHat(name)?.hat.rows.length ?? 0;
+  if (!HATS[name]) return 0;
   const key = name + (capDown ? ':down' : '');
   if (!hatRows.has(key)) hatRows.set(key, -HATS[name]({ top: 0, L0: -4, R0: 3, put: () => {} }, { capDown }));
   return hatRows.get(key);
 }
-
-// And how many columns one that somebody made can reach past a head so many wide, to each side. (Ours reach out less than up.)
-export const hatAside = (name, wide) => Math.max(0, Math.ceil(((madeHat(name)?.hat.rows[0].length ?? 0) - wide) / 2));
-const drawHat = name => (Object.hasOwn(HATS, name) ? HATS[name] : madeHat(name)?.draw);
 
 // Returns the highest row the outfit reaches (for placing a thought bubble above a hat).
 export function drawOutfit(outfit, p, b) {
@@ -119,23 +67,24 @@ export function drawOutfit(outfit, p, b) {
   const free = { ...b, put: (c, r, tag) => { if (!b.eyeSquares.has(c + ',' + r)) b.put(c, r, tag); } };
   if (piece?.front) ownPiece(piece, outfit.body, withBody(free, p));
   else CLOTHES[outfit.body]?.(withBody(free, p));
-  const own = outfit.own || { clothes: brought.get(outfit.body) }, head = outfit.head, hat = drawHat(head);
+  const own = outfit.own || { clothes: brought.get(outfit.body) }, head = outfit.head;
   const high = own.clothes?.draw(b, outfit, own.state, p) ?? b.top;
-  if (!hat) return high;
+  if (!head || head === 'none') return high;
   // A hat sits on the head: the whole top of the body, or the head the design marks (a
   // head between its wings). b.putHat, if given, draws it
   // (so the hat goes along when the head turns at the neck).
+  if (!HATS[head]) return b.top;
   const on = { ...b, ...b.hat, top: b.hatOn ?? b.hat?.top ?? b.top };
   // (Eyes that are in the drawing: a picture of somebody's own animation can be without those of its design.)
   const eyes = on.eyes.filter(([c, r]) => b.bodyPx.some(q => q[0] === c && q[1] === r));
-  return Math.min(high, hat({ ...on, top: hatRow(head, { ...on, eyes }, p), put: b.putHat || b.put }, p));
+  return Math.min(high, HATS[head]({ ...on, top: hatRow(head, { ...on, eyes }, p), put: b.putHat || b.put }, p));
 }
 // The row a hat sits on: the top of the head, or where the eyes begin if they are above that, on stalks, and the hat would hide them
 // all (a snail's top hat).
 export function hatRow(name, { L0, R0, top, eyes = [] }, p = {}) {
   const hidden = new Set();
   if (!eyes.length || eyes.some(([, r]) => r >= top)) return top;
-  drawHat(name)?.({ L0, R0, top, put: (c, r) => hidden.add(c + ',' + r) }, p);
+  HATS[name]?.({ L0, R0, top, put: (c, r) => hidden.add(c + ',' + r) }, p);
   return eyes.every(([c, r]) => hidden.has(c + ',' + r)) ? Math.min(...eyes.map(([, r]) => r)) : top;
 }
 

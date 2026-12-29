@@ -73,7 +73,6 @@ const SPEED = 52;  // her pixels per second through the sky, about
 
 export default {
   label: 'Sun boat',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

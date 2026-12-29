@@ -13,7 +13,6 @@ const HAND = 7;                  // how high over the ground the seam goes (his 
 
 export default {
   label: 'Sews together',
-  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, s0 = me.s, s1 = spotScale(me, spot), here = placeOn(from, me.x, me.y);
     let end = spotPoint(me, spot);

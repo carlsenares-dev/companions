@@ -46,7 +46,6 @@ function streamProp(me, st) {
 
 export default {
   label: 'Flows down',
-  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, s = me.s;

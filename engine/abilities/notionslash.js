@@ -8,7 +8,6 @@ import * as fx from '../particles.js';
 
 export default {
   label: 'Opens menu',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     setShape(me, 'normal', 'front');

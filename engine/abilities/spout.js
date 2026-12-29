@@ -99,7 +99,6 @@ export async function blow(g, { height = 11, ms = 1500, rainbow = true } = {}) {
 
 export default {
   label: 'Sprays water',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

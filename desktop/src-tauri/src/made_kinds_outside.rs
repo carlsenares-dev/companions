@@ -19,7 +19,7 @@ use std::{
 };
 
 const FILE: usize = 256 * 1024;
-const COUNT: usize = 2000;
+const COUNT: usize = 200;
 const TOTAL: usize = 16 * 1024 * 1024;
 const DAY: Duration = Duration::from_secs(86_400);
 const COMPANION: &str = r#"{"format":"companion","version":1,"design":[]}"#;

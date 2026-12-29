@@ -94,7 +94,6 @@ export async function askedNicely([g, f]) {
 
 export default {
   label: 'Turns around',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

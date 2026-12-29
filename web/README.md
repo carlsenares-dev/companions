@@ -4,7 +4,7 @@ One script tag puts the companions on any web page. They find places to stand on
 headings, lines of text, search fields and cards, walk and hop between them, nap, travel and now
 and then get together. Visitors can pick them up and change them in a small settings sheet. The
 script and the folder next to it hold every companion and need nothing else: no dependencies, no
-build step on your side, no account, no cookies. A page starts with the script (124 kB gzip limit)
+build step on your side, no account, no cookies. A page starts with the script (121 kB gzip limit)
 and the files of those on screen (12.7–70.5 kB each, including shared parts that load once). With
 nobody on screen, the settings button can load one companion's file for its face.
 
@@ -646,9 +646,6 @@ pictures (its graphics start anew), nobody is there and the page gets its clicks
 
 Known limits:
 
-- When a visitor chooses Still at a moment when something else is under way: a Show me whose files are still loading can come to nothing
-  for one that is in a jump just then (`showMe` answers `false`; asking again plays it), one on its way through the air to build a
-  snowman comes down first, and one that had no free place can be put on one in the middle of a Show me.
 - A form, image, embed or iframe whose name is something of the document that the script needs hides it:
   `createElement`, `addEventListener`, `querySelector`, `createRange`, `elementsFromPoint`, `nodeType`,
   `defaultView`, `readyState`, `activeElement`, `fonts`, `hidden` or
@@ -680,18 +677,7 @@ Known limits:
 - If you call `destroy()` while plain `setOnScreen(id, true)` is loading a companion, the call can stay open until the file comes or fails.
 - If the page moves the overlay with `translate`, snow can take clicks from a control because it looks for the control in the wrong place.
 - Playing a Show me in Still can make snow fall again while the move plays.
-- A finger's tap on a companion that is gone from there before the browser sends the click (it hops or dives just then) can also be a
-  click on the page behind it. Seen once in some 250 taps on one that moves about; they keep off links and controls, so it is mostly text.
 - If you take a custom mount off the page, `snow()` can answer `true` before anyone can see a snowy picture.
-- **A file that couldn't be had** is asked for again the next time it's needed, at another address (`?again=1`): Safari, and Chrome
-  until late in 2026, keep one that failed as failed until the page is loaded again. So they do with the smaller files such a file
-  shares with others (`shared-<hash>.js`), whose addresses can't change, and a request that never ends is waited for by all who ask
-  after it. What needs one of those stays away until the page is loaded again; the companions go on without it.
-- **A place asked for right after a plain `setOnScreen(id, true)`** whose file is still loading can find the companion there
-  already, at a spot of its own: then the answer is `false`. Ask for the place alone, or wait for the first call's promise.
-  And a companion on its way to a place still comes when `setOptions({ companions })` leaves it out before its file is here.
-- A page that takes a companion off and brings it back in the very moment it hears that it came to a place (`change`) gets it at
-  that place, though the order for it answers `false`.
 
 ## As a module
 
@@ -864,11 +850,8 @@ The build stops if a part imports a private name or needs an export missing from
 The menu has pages that only other hosts lead to: making a companion of one's own, with its files, and which of them a click opens the
 menu for. The website's has a few empty functions in their place (`MENU_WITHOUT` in `build.mjs`).
 
-The 124 kB limit includes the action records, the mode table and the check before each start.
-Only a runtime started with a mode loads the size and draw rules, before making its first companion.
-
 It prints the sizes and budgets (the script, the designs, the biggest companion with what it
-shares and each language) and fails on any esbuild warning or when the script exceeds 124 kB gzip
+shares and each language) and fails on any esbuild warning or when the script exceeds 121 kB gzip
 or the designs exceed 255 kB gzip. Both limits are fixed. The designs budget takes the measured
 190.4 kB for 127 companions, adds room for 40 more at that average (about 1.5 kB each), and rounds
 up to the next 5 kB. Above it, reduce the payload or load the menu's designs per group; only raise

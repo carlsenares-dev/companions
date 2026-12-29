@@ -83,7 +83,6 @@ export async function crumpleDown(g, from) {
 
 export default {
   label: 'Paper ball',
-  size: 'small',
   fall: (g, from) => crumpleDown(g, from),
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;

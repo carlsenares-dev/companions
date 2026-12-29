@@ -18,7 +18,6 @@ const PASSES = 3;                // how often it goes over it
 
 export default {
   label: 'Wipes screen',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

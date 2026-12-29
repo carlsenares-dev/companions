@@ -39,7 +39,6 @@ const above = (me, r) => Math.max(0, Math.round(2 * Math.ceil(r) + CHIN + 1 - me
 
 export default {
   label: 'Frog balloon',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

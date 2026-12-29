@@ -19,7 +19,6 @@ const KINDS = ['bluebird', 'sparrow', 'whiteeye', 'chick'];
 
 export default {
   label: 'Birds on nose',
-  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

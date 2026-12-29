@@ -32,7 +32,6 @@ function dotProp(me, x, y) {
 
 export default {
   label: 'Hunts red dot',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

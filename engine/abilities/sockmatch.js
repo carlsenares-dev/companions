@@ -128,7 +128,6 @@ async function notice(g) {
 
 export default {
   label: 'Looks for twin',
-  size: 'medium',
   // Who it has most to say to (Show me brings one on screen when nobody is: runtime/showme.js).
   partners: ['spider', 'elf'],
   async idle(g) {

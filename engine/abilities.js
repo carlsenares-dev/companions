@@ -4,12 +4,6 @@
 //
 //   export default {
 //     label: 'Burrows through the ground',
-//     size: 'medium',                                       // how large what it does of its own accord is (idle or travel): 'small', 'medium' or 'big'. Small: it stays within a walk or a hop,
-//                                                           // what it shows stays close and about its own size, it moves gently, nobody else is in it (or only for hearts, sitting together, a look), about 20 seconds
-//                                                           // at most. Big: a flash or a shake beyond itself, somebody hit, thrown or startled, more than three times its own height at one moment, or three or more in
-//                                                           // it. Medium: everything else, and every trip that isn't big. Between two, the larger one. Where it differs with a friend: [alone, with one friend], null
-//                                                           // for a way there isn't. The pointer's play says it in its own object
-//     snowSize: 'medium',                                   // ... and how large what it does in the snow is
 //     travel: async (spot, g, from) => { ... },             // a way to get somewhere far
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)
 //     up: true,                                             // ... that only goes up (a tower tipping over onto a window)
@@ -38,10 +32,8 @@
 //     snow: async g => { ... },                             // what only it does where snow lies ("weather" in its moves: weather/moves.js), three to eight seconds, also in a Show me
 //                                                           // without any snow; false before its first frame where there is no room for it. The snow itself it touches through insnow.js
 //     always: true,                                         // ... every time it plays there by itself (else two times out of three, and a ball thrown up the third time); or (me) => whether it is so for it now
-//     wide: 40,                                             // ... and so many of its pixels to either side of it it needs snow for that: a Show me brings as much (engine/weather/moves.js); left out: what is around it
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
-//                reach: 'screen', again: [lo, hi],          // ... from anywhere on screen (else only when it lingers close), seconds between plays
-//                size: 'small' },                           // ... and how large it is
+//                reach: 'screen', again: [lo, hi] },        // ... from anywhere on screen (else only when it lingers close), seconds between plays
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
 //     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls)
 //   };

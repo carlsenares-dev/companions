@@ -50,7 +50,6 @@ function settle(me, up = 0) {
 
 export default {
   label: 'Lays egg',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

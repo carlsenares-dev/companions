@@ -9,7 +9,7 @@
 // or jumps.
 
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, lerp, rand } from '../core.js';
+import { env, wait, animate, lerp, rand } from '../core.js';
 import { setShape, spotPoint } from '../companion.js';
 import { walkOn, upInstead } from '../travel.js';
 import { props } from '../stage.js';
@@ -122,7 +122,6 @@ async function thump(g, spot) {
 
 export default {
   label: 'Vine drop',
-  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
@@ -130,7 +129,7 @@ export default {
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);    // not down: another way up, or a jump
     const on = from?.geom();
     try {
-      if (on && Math.abs(on.y - me.y) < 3 && me.x >= on.x1 - 2 && me.x <= on.x2 + 2 && end.y - me.y > 23 * me.s && may(g, 'big')) await offTheEdge(g, from, spot);
+      if (on && Math.abs(on.y - me.y) < 3 && me.x >= on.x1 - 2 && me.x <= on.x2 + 2 && end.y - me.y > 23 * me.s) await offTheEdge(g, from, spot);
       else await thump(g, spot);
     } finally {
       me.jump = 0; me.rot = 0; me.rotAround = 'feet';
