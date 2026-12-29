@@ -3,6 +3,7 @@
 // check-stage.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { setImmediate } from 'node:timers/promises';
 import { createStage } from '../maker/stage-link.js';
 
@@ -47,6 +48,21 @@ function open(t, check = async design => { if (design.refuse) throw Object.assig
     async lost() { const before = frame(); for (let i = 0; i < 300 && frame() === before; i++) await box.pass(100); assert.notEqual(frame(), before, 'loaded again'); } };
   return box;
 }
+
+test('the stage keeps the block and its pixels across a reload and accepts an empty list', async t => {
+  const { stage, frames, first, lost, say } = open(t);
+  const { block } = JSON.parse(await readFile(new URL('./blocks/stripe.json', import.meta.url)));
+  const choice = 'block:' + block.id;
+  const last = () => frames.at(-1).got.findLast(one => one.type === 'wear');
+  stage.wear({ block: choice, blocks: [block] });
+  await first();
+  assert.deepEqual([last().block, last().blocks], [choice, [block]]);
+  await lost();
+  await say('ready');
+  assert.deepEqual([last().block, last().blocks], [choice, [block]]);
+  stage.wear({ block: choice, blocks: [] });
+  assert.deepEqual([last().block, last().blocks], [choice, []]);
+});
 
 test('loaded again while a newer design waits: the last good one is there first', async t => {
   const { stage, said, checked, designs, first, lost, say, pass } = open(t);

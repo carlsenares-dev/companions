@@ -57,8 +57,8 @@ await part('the first page', async () => {
   await me.make();
   check('it opens, with its name', me.title(), me.title() === STRINGS['made.entry'] && !!me.one('.list .lit [data-item="make"], .list .lit[data-item="make"]'));
   const [star, ...others] = me.tiles().map(box), first = me.tiles()[0];
-  check('a companion from a player skin comes first and is the largest', [star, others[0]].map(({ width, height }) => [width, height].map(Math.round)), first.dataset.focus === 'made:choose' && others.length === 3 && others.every(one => one.top >= star.bottom && one.width * one.height < star.width * star.height / 2));
-  check('under it, side by side and as wide: a companion, a skin, an animation', me.names(), me.keys().join() === 'make:companion,make:skin,make:animation' && others.every(one => Math.abs(one.top - others[0].top) < 1 && Math.abs(one.width - others[0].width) < 1));
+  check('a companion from a player skin comes first and is the largest', [star, others[0]].map(({ width, height }) => [width, height].map(Math.round)), first.dataset.focus === 'made:choose' && others.length === 4 && others.every(one => one.top >= star.bottom && one.width * one.height < star.width * star.height / 2));
+  check('under it, side by side and as wide: a companion, a skin, an animation, a hat', me.names(), me.keys().join() === 'make:companion,make:skin,make:animation,make:hat' && others.every(one => Math.abs(one.top - others[0].top) < 1 && Math.abs(one.width - others[0].width) < 1));
   let asked = 0;
   me.one('input[data-files="new"]').click = () => { asked++; };
   await me.click('made:choose');

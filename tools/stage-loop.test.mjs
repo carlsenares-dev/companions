@@ -148,6 +148,21 @@ for (const [who, d, more, beats, beat = BEAT] of [['Bit', design('bit'), {}, 4],
   });
 }
 
+test('a fight repeats the pictures from the one just changed, and a click in the list brings an opponent', async t => {
+  const change = play => ({ ...play, pictures: [play.pictures[0], dotted(play).pictures[0]], hit: 1 });
+  const { loop, frames, play, show, seen } = await staged(t, animated(walker(), ['fight', { change }]));
+  assert.equal(await loop(MY, 1, 1), 'played');
+  // (null: it rests between two rounds. The first one begins with the picture that was changed and is as long as any other.)
+  assert.deepEqual(stretches(await frames(160)).map(one => one.what).slice(0, 8), [1, 0, null, 0, 1, null, 0, 1]);
+  await loop(null);
+  let paired = false;
+  const runtime = show.runtime();
+  const off = runtime.on('frame', () => { if (runtime.inspect.cast.length > 1 && seen.at(-1)?.look === 1) paired = true; });
+  assert.equal((await play(nameOnStage(MY))).played, true);
+  off();
+  assert.ok(paired);
+});
+
 test('dancing with a single picture it hops on every beat', async t => {
   const { loop, frames, fit, me } = await staged(t, animated(design('bit'), ['dance', { way: 'still' }]));
   assert.equal(await loop(MY), 'played');

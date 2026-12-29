@@ -57,7 +57,7 @@ const SKIN = {
   given: (skin, name) => ({ thing: { ...uncounted(skin), name: cleanName(skin.name) || t('made.mySkin') }, name: name ?? skin.name ?? null }),
   whenUsed: (companion, skin, id) => [['skin', id]],
 };
-const FILES = { format: SKIN.format, idOf: SKIN.idOf, thingIn: file => file.skin, write: (companion, skin) => writeSkin({ for: companion, skin }), tooMany: 'made.take.no.too-many-skins' };
+const FILES = { format: SKIN.format, idOf: SKIN.idOf, thingIn: file => file.skin, write: (companion, skin) => writeSkin({ for: companion, skin }) };
 
 const known = new WeakMap();                                   // runtime -> { host, skins }: asked again, the same one
 
