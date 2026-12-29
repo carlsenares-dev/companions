@@ -3,7 +3,7 @@
 //! downloaded in the background and its signature checked against the public key there: an
 //! installer that isn't signed with the release key, or signed for another version, is refused.
 //! It installs at a quiet moment: nobody has used the computer for a few minutes, nothing is full
-//! screen (unless "Show over full-screen apps" keeps the companions there), the settings window is
+//! screen (unless "Also in full screen" keeps the companions there), the settings window is
 //! closed, nobody chose Hide everyone and the session isn't locked. Or at Quit, or when the user
 //! picks the tray's "Install update" item, which appears once it is ready. While it waits, the
 //! app goes on looking, and before it installs it is still what the feed offers (`updates.rs`).

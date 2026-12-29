@@ -75,8 +75,6 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
   for (let i = 1; i < all.length; i++) if (all[i].wide !== all[i - 1].wide) assert.ok(pace(i) <= Math.max(0.3, 2 * Math.max(...paces.filter((_, k) => all[k + 1].wide === all[k].wide))), `a jump: ${JSON.stringify(all.slice(i - 1, i + 1))}`);
   // (How many flakes there are goes up and down a little by itself, whatever the canvas does.)
   const least = { flakes: Math.min(...all.map(e => e.flakes)), heaps: Math.min(...all.map(e => e.heaps)) };
-  const t0 = seen[0].at, line = seen.map(e => [Math.round(e.at - t0), e.wide / 1200, e.heaps, e.flakes, Math.round(e.y)].join('/')).filter((x, i, l) => i < 3 || i > l.length - 3 || seen[i].heaps !== seen[i - 1].heaps || seen[i].wide !== seen[i - 1].wide || i % 15 === 0);
-  console.log(`${least.heaps > 0 ? 'fine' : 'GONE'} ${JSON.stringify(least)} ${seen.length} frames: ${line.join(' ')}`);
   assert.ok(least.flakes > 10 && least.heaps > 0, `it snows on: at the least ${JSON.stringify(least)}`);
   assert.deepEqual(app.errors, []);
 });
