@@ -35,10 +35,9 @@ function test(name, options, run) {
 
 // ---------- what a person does ----------
 const node = key => `document.querySelector('[data-focus="${key}"]')`;
-// (What only one that somebody made has is on its card, a kind of its own in the list on its page, and its eyes are beside its colors: that is
-// opened first.)
-const openCard = `${node('kind:made')}?.click();`, openSkins = `${node('kind:skin')}?.click();`;
-const click = (win, key) => win.evaluate(`${/^made:(arms|save|delete)/.test(key) ? openCard : key === 'made:eyes' ? openSkins : ''} ${node(key)}.click()`);
+// (What only one that somebody made has is on its card, a kind of its own in the list on its page: that is opened first.)
+const openCard = `${node('kind:made')}?.click();`;
+const click = (win, key) => win.evaluate(`${/^made:(eyes|arms|save|delete)/.test(key) ? openCard : ''} ${node(key)}.click()`);
 // The file of a skin, in the page: `files` is what is dragged or chosen.
 const withFile = async (skin, name) => `const files = new DataTransfer();
   files.items.add(new File([Uint8Array.from(atob('${Buffer.from(await encodePng(TEST_SKINS[skin].draw())).toString('base64')}'), ch => ch.charCodeAt(0))], '${name}', { type: 'image/png' }));`;
@@ -589,10 +588,6 @@ test('saved as a file: to the letter, and nothing waits while the system asks wh
   const { settings } = app;
   await click(settings, `roster:${id}`);
   await settings.until(`!!${node('kind:made')}`, 'its page');
-  // (One that nobody changed has no file to save.)
-  await click(settings, 'made:arms:slim');
-  await settings.until(`!!${node('made:save')}`, 'a file to save');
-  assert.equal(JSON.parse(app.kept.files.get(id)).source.arms, 'slim');
   await click(settings, 'made:save');
   await settings.until(`document.body.textContent.includes(${JSON.stringify(STRINGS['made.fileSaved'])})`, 'it says so');
   assert.deepEqual(app.savedAs, [app.kept.files.get(id)]);

@@ -1,7 +1,8 @@
 // The moving picture beside the drawing: the live preview (../stage-link.js) with its buttons. It only shows what it's
 // given and says which drawing an answer is about: `about` is whatever show() was told with a design.
-//   const preview = createPreview(parent, { t, check, wears, on: { fault(about), hat(on) } })
+//   const preview = createPreview(parent, { t, check, wears, on: { fault(about), hat(on), plays(look) } })
 //                                  wears: the key of the skin it has on, of those in the design it's shown (missing: its own colors)
+//                                  plays (may be left out): the look the animation of loop() shows now, or null
 //   preview.show(design, about)    a drawing that moves
 //   preview.hold(text)             one that can't be shown: the last good one goes on moving, or the text has its place
 //   preview.empty(text)            nothing is drawn: the text has its place, and no earlier one comes back
@@ -24,8 +25,6 @@
 //   preview.rest(on)               nobody can see it for now: nothing moves in it, and it goes on afterwards
 //   preview.say(text, buttons)     what stands under it, with buttons if there are any
 //   preview.place(on)              whether that has its place also while nothing stands there, so that nothing below it moves
-//   preview.puts(hat)              from now on it has that one on, one that somebody makes (engine/own-file.js), or none (null). There is no button
-//                                  for a hat then
 //   preview.kind(kind)    preview.destroy()
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
 import { seg } from '../../ui/dom.js';
@@ -50,12 +49,13 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     onState(now) {
       if (now.state === 'shown') { keys = new Set(now.keys); noRoom = new Set(now.noRoom); if (over?.on && over.why === t(CANT.room)) goOn(); if (now.design === blinks) { blinks = 0; stage.blink(); } }
       if (now.state === 'empty' || now.state === 'loading') keys = new Set();
-      if (now.state === 'playing' || now.state === 'picture') return;   // (the tour goes on by itself, and so does the loop: only what was asked for lights up)
+      if (now.state === 'playing') return;                     // (the tour goes on by itself: only what was asked for lights up)
+      if (now.state === 'picture') { on.plays?.(now.look); return; }
+      if (now.state === 'looping' && !now.key) on.plays?.(null);
       if (now.state === 'looping' && over) { if (now.key) over.why = over.says = null; else halted(now.reason); }
       buttons();
     } });
-  let puts;                                                    // the hat of puts(), undefined without it
-  const wear = () => stage.wear({ hat: puts !== undefined ? puts ?? 'none' : hat ? HAT : 'none', skin: wears });
+  const wear = () => stage.wear({ hat: hat ? HAT : 'none', skin: wears });
   stage.ground(ground);
   stage.rest(true);
   if (wears) wear();
@@ -94,7 +94,7 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
       why: covered ? t('begin') : noRoom.has(key) ? t('noRoom') : keys.has(key) ? null : t('notNow'), press: (_, why) => { if (!why) play(key); } });
     const turn = (name, on) => button({ name, label: t(name), text: t(name), focus: `play:${name}`, on: over.on === on, why: covered ? t('begin') : on ? over.why : null, press: (_, why) => { if (!why && over.on !== on) press(on); } });
     redraw(row, over ? [turn('play', true), turn('stop', false)] : [move(kind === 'floats' ? 'fly' : 'walk', MOVES.walk, t(kind === 'floats' ? 'fly' : 'walk')), move('sleep', MOVES.sleep, t('sleep'))],
-      puts === undefined && button({ name: 'hat', label: t('hat'), text: t('hat'), on: hat, press: () => { hat = !hat; wear(); buttons(); on.hat(hat); } }),
+      button({ name: 'hat', label: t('hat'), text: t('hat'), on: hat, press: () => { hat = !hat; wear(); buttons(); on.hat(hat); } }),
       h('span', { class: 'ed-grow' }),
       seg({ label: t('behind'), cls: 'ed-grounds', focus: 'ground', value: ground, onPick: v => { ground = v; stage.ground(v); buttons(); },
         options: ['light', 'dark', 'checkered'].map(v => [v, h('i', { class: `ed-ground ${v}`, role: 'img', 'aria-label': t(`behind.${v}`) }), t(`behind.${v}`)]) }));
@@ -128,7 +128,6 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     hold(text) { return covers(stay() > before ? null : text); },
     empty(text) { before = stay(); last = { text: '', n: 0 }; return covers(text); },
     wait() { stay(); },
-    puts(next) { const isFirst = puts === undefined; puts = next; wear(); if (isFirst) buttons(); },
     kind(next) { if (kind !== next) { kind = next; buttons(); } },
     blink(about) { for (const [n, of] of abouts) if (of === about) blinks = n; },
     async play(key, about) { return abouts.get(last.n) === about ? play(key, last.n) : { played: false, reason: 'dropped' }; },

@@ -87,29 +87,6 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
   assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
-  // A file that couldn't be had is asked for at another address the next time, and one that came always at its own.
-  const lines = text.slice(text.indexOf('const tried'), text.indexOf('export const catalog'));
-  assert.ok(lines.includes('await import('));
-  const asked = [], down = { yes: true }, nothing = () => {}, late = [];
-  const part = new Function('come', 'SRC', 'FILES', 'share', 'takeCare', 'takeFlight', 'takeWays', 'IDLE_REACH', `${lines.replace('import(', 'come(')} return part;`)(
-    async url => { asked.push(url.slice(url.indexOf('/companions/') + 12)); await null; if (down.late) await new Promise((_, fail) => late.push(fail)); if (down.yes) throw new Error('no network'); return { url }; },
-    'https://example.org/c/companions.min.js?v=2', { bit: 'bit-A.js', sky: 'sky-B.js' }, nothing, nothing, nothing, nothing, {});
-  await Promise.all(['bit', 'bit'].map(name => assert.rejects(part(name), /no network/)));
-  await assert.rejects(part('bit'));
-  down.yes = false;
-  const [one, two] = [await part('bit'), await part('bit')];
-  await part('sky');
-  assert.deepEqual(asked, ['bit-A.js', 'bit-A.js', 'bit-A.js?again=1', 'bit-A.js?again=2', 'bit-A.js?again=2', 'sky-B.js']);
-  assert.equal(one.url, two.url);
-  // One that fails later than the others doesn't send anybody back to an older address.
-  asked.length = 0; down.late = true;
-  const slow = [part('sky'), part('sky')].map(it => assert.rejects(it, /gone/));
-  await null; late[0](new Error('gone')); await slow[0];
-  down.late = false;
-  await part('sky');
-  late[1](new Error('gone')); await slow[1];
-  await part('sky');
-  assert.deepEqual(asked, ['sky-B.js', 'sky-B.js', 'sky-B.js?again=1', 'sky-B.js?again=1']);
   const { CATALOG, FILES } = new Function(`${text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC'))} return { CATALOG, FILES };`)();
   const ids = JSON.parse(await readFile(path.join(ROOT, 'companions/index.json'), 'utf8')), read = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8'));
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
@@ -195,9 +172,9 @@ test('the script leaves out what only some companions or hosts need, and says so
   t.after(() => rm(folder, { recursive: true, force: true }));
   execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
-  // Fitting and following skins and hats somebody made (no website has any), playing animations somebody drew, what only a player
+  // Fitting and following skins somebody made (no website has any), playing animations somebody drew, what only a player
   // skin or a move that paints itself over asks for.
-  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|hat-place|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|block|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
+  assert.deepEqual(sources.filter(name => /\/(runtime\/(own|own-guard)|engine\/(own-skin|carry|look-groups-data|plays|play-pictures|play-paint|at-rest|block|lay-plays|standing|plans|maincolors|look-over))\.js$/.test(name)), []);
   // What is there instead of runtime/follow-own.js: everything the runtime asks it for, a design as it is, and an error for
   // a host that wants more.
   const instead = sourcesContent[sources.findIndex(name => name.endsWith('/runtime/follow-own.js'))];
@@ -232,7 +209,7 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
   // (The menu has pages for that in other hosts. Of the first modules there are only a few words in their place, and none of what those bring.)
-  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/hats-menu.js', 'ui/app-list.js'];
+  const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
 });

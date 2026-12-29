@@ -14,20 +14,18 @@
 //
 // A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. It never takes
 // the place of anything. The other way, a companion is saved as such a file with saveFile(id): any but one that was made
-// from an app's icon (isFromIcon). The menu doesn't offer it for a player skin that nobody changed (isOnlySkin).
+// from an app's icon (isFromIcon).
 //
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
 import { canByDefault } from '../engine/catalog.js';
-import { cleanName, isMadeId, isTaken, isTooLong, KINDS, kindOf, listOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
+import { animationWork, cleanName, isMadeId, isTaken, isTooLong, kindOf, MAX_FILE, newMadeId, numbered, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
-import { hatHere } from '../engine/outfits.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
 import { skinsFor } from '../engine/skins.js';
-import { wordsFor } from '../ui/made-words.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
@@ -38,7 +36,6 @@ import { begun, withSkins } from './source.js';
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
 const OFTEN = 10;                                             // times: until nobody is faster any more
-const ADDED = ['painted', 'colors', 'plays', 'picks'];          // what a person can add to a player skin (addedTo in engine/made-file.js)
 const isDrawn = design => design.plan === undefined;           // not made from a player skin (engine/made-file.js)
 // What a file says of how it looks and what that is made from, for a step of Undo.
 const lookOf = ({ design, source, built }) => ({ design, source, built });
@@ -65,13 +62,14 @@ export async function saveAs(host, what) {
 }
 // The same about a file from somebody. (The host has room for so many files of every kind together, and for so much.)
 const refuseFile = (code, otherwise) => (code === 'too-many' || code === 'too-much' ? { refused: { code, text: t('made.take.no.no-room') } } : refuse(code, otherwise, 'made.take.no.'));
+const TOO_MANY = { companion: 'made.no.too-many', 'companion-skin': 'made.take.no.too-many-skins', 'companion-animation': 'made.take.no.too-many-animations' };
 
 // ---------- one of the deleted ones ----------
 // What a host's list of them has about one (runtime/README.md), read like any kept file before anything of it is shown:
 // { id, rev, which, at, name, design, source }, or null when nobody can bring it back. which: the host's own word for this one,
 // when it keeps more than one of an id. design: for its picture, with what its plan adds. One that can't be used here has no
 // design, and the name its text says it has. One that isn't a companion says so, with kind ("companion-skin", …): it has no
-// design, for: whose list it's in (listOf), and its source is that of a draft (`work` in KINDS). The skin of a companion somebody made has a file only
+// design, for: whose it is, and its source is that of a draft (skinWork, animationWork). The skin of a companion somebody made has a file only
 // among the deleted ones (maker/skins-in-drawing.js): then id is the skin's, which is that file's, and isInDrawing is true.
 function deletedOne({ id, rev, which, text, at }) {
   if (!isMadeId(id)) return null;
@@ -82,7 +80,7 @@ function deletedOne({ id, rev, which, text, at }) {
   if (kind && !Object.hasOwn(THING, kind)) return null;
   const isOther = kind && kind !== 'companion', thing = THING[kind ?? 'companion'];
   try { one.name = cleanName((design ?? file[thing] ?? JSON.parse(text)[thing]).name) || null; } catch { /* (it says none) */ }
-  if (isOther) return { ...one, kind, for: listOf(kind, file.for), source: file[thing] ? KINDS[kind].work(file) : null };
+  if (isOther) return { ...one, kind, for: file.for ?? null, source: file.skin ? skinWork(file) : file.play ? animationWork(file) : null };
   try { return design ? { ...one, design: withPlays(applyPlan(design)), source } : one; } catch (error) { console.error(error); return one; }
 }
 
@@ -191,12 +189,12 @@ export function createMade({ runtime, host }) {
     if (!files.kept(id)) return refuse('gone');
     return all[like] && !belongsOnScreen(like) ? { id } : { id, ...await tryOnScreen(id) };
   }
-  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have and a hat it can't wear, and for which of their own
+  // What a person chose for one is chosen for the other too, but for a skin that one doesn't have, and for which of their own
   // animations plays when: those are for the first one only. (The runtime leaves out the clothes and the actions it doesn't have.)
   async function setLike(id, like) {
     try {
-      const { worn, skin, outfit, parachute, plays, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
-      runtime.setCompanion(id, { ...rest, outfit: { ...outfit, head: hatHere(all[id].design, outfit.head) === 'none' ? 'none' : outfit.head }, skin: has(skin) ? skin : 'original', parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
+      const { worn, skin, parachute, plays, ...rest } = runtime.getCompanion(like), skins = skinsFor(all[id].design), has = key => skins.includes(key);
+      runtime.setCompanion(id, { ...rest, skin: has(skin) ? skin : 'original', parachute: { ...parachute, color: has(parachute.color) ? parachute.color : 'match' } });
       return await runtime.isSaved(id);
     } catch (error) { console.error(error); return false; }
   }
@@ -456,7 +454,7 @@ export function createMade({ runtime, host }) {
   }
   async function keepFile(id, text, like) {
     const file = readKept(text, { id }), { kind } = file;
-    if (count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(wordsFor(kind).tooMany) } };
+    if (count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(TOO_MANY[kind]) } };
     coming.set(id, { kind, name: file[THING[kind]].name });
     try {
       const answer = await bring(id, file.design, text, like);
@@ -476,17 +474,11 @@ export function createMade({ runtime, host }) {
   }
   // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.
   const canSave = id => !!files.kept(id) && !files.now(id).problem && !isFromIcon(id);
-  // Whether it's a player skin and nothing else: nobody painted on it, chose its eyes or its arms, or made an animation for it. A file of
-  // it would hold no more than the skin's own file, so the menu doesn't offer one.
-  function isOnlySkin(id) {
-    const now = files.kept(id), { source } = now ?? {};
-    return !!source && !isDrawn(now.design) && source.eyes === 'auto' && source.arms === 'auto' && ADDED.every(key => !Object.keys(source[key] ?? {}).length);
-  }
   // A file can be here even where its companion or its editor isn't. Only act on the version the row showed.
   const isOther = id => !!files.file(id) && !files.kept(id);
-  const otherFiles = () => Object.keys(KINDS).filter(kind => !KINDS[kind].onScreen).flatMap(kind => files.all(kind).map(id => {
+  const otherFiles = () => ['companion-skin', 'companion-animation'].flatMap(kind => files.all(kind).map(id => {
     const file = files.file(id);
-    return { id, kind, for: listOf(kind, file.for), rev: file.rev, name: file[THING[kind]].name };
+    return { id, kind, for: file.for, rev: file.rev, name: file[THING[kind]].name };
   }));
   const stillHere = ({ id, kind, rev }) => isOther(id) && files.file(id).kind === kind && files.rev(id) === rev && !files.now(id).problem;
   const removeFile = row => inTurn(row.id, async () => {
@@ -615,7 +607,7 @@ export function createMade({ runtime, host }) {
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
     ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
-    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, isOnlySkin, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
+    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),

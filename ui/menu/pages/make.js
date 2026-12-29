@@ -5,7 +5,6 @@
 // What came of files that were chosen or dropped is said on the first page, over everything else: whoever drops one anywhere on the menu is led here
 // (../../made.js).
 import { companionName } from '../../content.js';
-import { wordsFor } from '../../made-words.js';
 import { t } from '../../strings.js';
 import { find, foundBy } from '../find.js';
 import { page } from '../page.js';
@@ -13,34 +12,31 @@ import { btn, fold, icon, link, nobody, search } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h } from '../tree.js';
 import { SIGNS, figure, flat } from './make-signs.js';
-import { bin, theirsOf, toBin, yours } from './make-yours.js';
+import { CALLED, bin, theirsOf, toBin, yours } from './make-yours.js';
 
 // (Once an app is picked, the question which one is answered.)
 const apps = (place, does) => page(place, does, { title: t(does.around.icons?.step === 'one' ? 'make.app' : 'apps.which'), body: does.appsPlace });
 const STEPS = { new: begins, who, apps, yours, bin };
 export const make = (place, does) => (STEPS[place.step?.name] ?? first)(place, does);
 
-const named = label => ({ 'aria-label': label, title: label });
 const step = (does, name, more = {}) => does.into('make', { step: { name, ...more } });
 const tile = ({ focus, sign, text, press, cls = '' }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: `tile whole ${cls}`.trim(), onclick: press }, h('span', { class: 'sign', key: 'sign' }, sign), h('span', { class: 'name', key: 'name' }, text));
 
 function first(place, does) {
   const { has, around: { mine, maker } } = does, files = mine.files(maker), { rows } = theirsOf(place, does), kept = rows.filter(one => !one.gone), unfinished = kept.find(one => one.isUnfinished && !one.locked);
-  const big = (kind, press) => tile({ focus: `make:${kind}`, sign: SIGNS[kind](does), text: t(wordsFor(kind).called), press, cls: 'big' });
+  const big = (kind, press) => tile({ focus: `make:${kind}`, sign: SIGNS[kind](does), text: t(CALLED[kind]), press, cls: 'big' });
   return page(place, does, { title: t('made.entry'), kind: 'making' },
     ...fileRows(files),
     h('button', { type: 'button', key: 'star', 'data-focus': 'made:choose', class: 'tile star', onclick: files.choose }, h('span', { class: 'becomes', 'aria-hidden': 'true' }, flat(), icon('open'), figure({ w: 104, h: 112, most: 8 })),
       h('span', { class: 'words' }, h('b', {}, t('make.star')), h('span', { class: files.answers.some(one => one.asked) ? 'btn' : 'btn primary' }, t('make.choose')))),
-    h('div', { class: `tiles ${has.hats ? 'four' : 'three'}`, key: 'three' }, big('companion', () => step(does, 'new')), has.skins ? big('skin', () => step(does, 'who', { kind: 'skin' })) : null, has.animations ? big('animation', () => step(does, 'who', { kind: 'animation' })) : null,
-      has.hats ? big('hat', () => step(does, 'who', { kind: 'hat' })) : null),
+    h('div', { class: 'tiles three', key: 'three' }, big('companion', () => step(does, 'new')), has.skins ? big('skin', () => step(does, 'who', { kind: 'skin' })) : null, has.animations ? big('animation', () => step(does, 'who', { kind: 'animation' })) : null),
     h('div', { class: 'small-ones', key: 'small' },
       // (Also while only an Undo stands there: whoever deleted the last one and went back finds it again.)
       kept.length || rows.some(one => one.gone?.undo) ? btn([t('looks.yours'), kept.length ? h('small', {}, String(kept.length)) : null], () => step(does, 'yours'), { focus: 'make:yours' }) : null,
       toBin(does),
-      unfinished ? link([h('span', {}, t('made.continue')), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on', ...named(t('made.continueWith', { name: unfinished.name })) }) : null),
+      unfinished ? link([h('span', { dir: 'auto' }, t('make.goOn', { name: unfinished.name })), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on' }) : null),
     h('div', { class: 'of-files', key: 'of-files' }, h('p', {}, t('made.worksWith'), ' ', t('made.stays')), fold(does, { focus: 'made:where', title: t('made.where'), kind: 'fold' }),
-      place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null,
-      h('p', { key: 'made.notOfficial' }, t('made.notOfficial'))));
+      place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null));
 }
 // What there is to say of files, as `files` in made.js gives it.
 export function fileRows({ isOpening, tooMany, answers, problems }) {
@@ -75,7 +71,6 @@ const WHO = {
   copy: { title: 'make.copyWhich', way: (does, id) => (does.around.maker.canCopy(id) ? { full: null, make: key => does.around.maker.openCopy(id, key), isBusy: does.around.maker.copying === id } : null) },
   skin: { title: 'make.skinFor', way: (does, id) => does.around.ownSkins.begins(id) },
   animation: { title: 'make.animationFor', way: (does, id) => does.around.ownMoves.begins(id) },
-  hat: { title: 'make.hatFor', way: (does, id) => does.around.ownHats.begins(id) },
 };
 function who(place, does) {
   const { all } = does.runtime.inspect, { title, way } = WHO[place.step.kind], query = place.query.trim();
