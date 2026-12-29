@@ -109,13 +109,14 @@ test('everything an earlier version can have saved is read as it always was, and
     weather: 'snow', 'weather.often': 'often', 'weather.started': '1234', 'weather.more': '1234:2', 'weather.piles': 'fast', 'weather.balls': 'false', 'weather.bottom': 'true', 'weather.hinted': 'true',
     'panel.theme': 'dark', 'panel.colors': 'warm', 'panel.list': 'names', 'panel.density': 'compact', 'panel.columns': '2', 'desktop.cast': '["bit"]', onScreen: '["zeus"]',
     [KEYS.size]: '4.5', 'desktop.alive': 'false', [KEYS.hinted]: 'true', [KEYS.overFullScreen]: 'false', [KEYS.extraSharp]: 'true', 'desktop.axOffered': 'closed', 'desktop.axGiven': 'true', 'desktop.moveAsked': 'true',
-    [PLACES.icons]: 'false', [PLACES.taskbar]: 'true', [PLACES.byHand]: 'false', [APPS_OFF]: '["com.example.mail"]', [APPS_PAGES]: '["com.example.chat"]', [APPS_PAGES_OFF]: '["com.example.web"]',
+    [PLACES.icons]: 'false', [PLACES.taskbar]: 'true', 'desktop.places.byHand': 'false', [APPS_OFF]: '["com.example.mail"]', [APPS_PAGES]: '["com.example.chat"]', [APPS_PAGES_OFF]: '["com.example.web"]',
     [APPS_SEEN]: '[{"app":"com.example.Mail","name":"Mail"},{"app":"com.example.web","name":"Web","web":"browser","engine":"webkit"},{"app":"com.example.chat","name":"Chat","web":"page"}]',
     [own('clawd')]: 'false', [own('chrome')]: 'true', [own(MINE)]: 'true', [own('zeus')]: 'odd',
   };
   const { s, sent, who } = page(values);
   assert.deepEqual(who(), ['bit', 'chrome', MINE]);
   assert.deepEqual([s.saved(), s.overFullScreen(), s.extraSharp(), Object.keys(PLACES).filter(s.placeOn)], [{ size: 4.5, alive: true, reducedMotion: false }, false, true, ['taskbar', 'windows', 'apps']]);
+  assert.equal(s.keepFree(), false, 'what was said of places by hand is no word about it');
   assert.ok(s.apps().every(a => a.window), 'old exclusions only affect contents');
   assert.deepEqual(s.apps().map(a => [a.app, a.on, a.web, a.page]), [['com.example.Mail', false, null, false], ['com.example.web', true, 'browser', false], ['com.example.chat', true, 'page', true]]);
   for (const [key, value] of Object.entries(values)) assert.equal(s.get(key, 'nothing'), key === 'onScreen' ? 'nothing' : value, key);

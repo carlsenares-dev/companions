@@ -541,6 +541,27 @@ fn a_line_keeps_its_origin_on_both_sides_of_a_seam() {
 }
 
 #[test]
+fn what_is_on_the_desktop_to_be_kept_free_is_told_to_the_monitor_it_is_on() {
+    let mut snap = two_monitors(vec![]);
+    assert!(serde_json::to_value(to_world(&snap, PRIMARY, 0.0).unwrap()).unwrap().get("icons").is_none(), "nothing to say");
+    // One on the first monitor with a place on it, and one that lies over the seam of both.
+    let at = Rect::new(100, 200, 220, 270);
+    snap.icons = vec![OnDesktop::icon("icon3", at), OnDesktop::icon("icon4", Rect::new(-100, 400, 60, 470))];
+    snap.spots = vec![spot("icon3", On::Desktop, SpotKind::Edge, 100, 220, 204)];
+    let world = to_world(&snap, PRIMARY, 0.0).unwrap();
+    let place = surface(&world, "desktop:icon3:top").expect("the place on it");
+    assert_eq!(world.icons[0], Icon { id: place.id.clone(), at: Bounds { l: 100.0, t: 200.0, r: 220.0, b: 270.0 } });
+    assert_eq!(world.icons[1].at, Bounds { l: 0.0, t: 400.0, r: 60.0, b: 470.0 });
+    // The laptop (125 %, left of the primary) has only the rest of the second one, in its own logical pixels.
+    let laptop = to_world(&snap, LAPTOP, 0.0).unwrap();
+    assert_eq!(laptop.icons.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["desktop:icon4:top"]);
+    near(laptop.icons[0].at.r - laptop.icons[0].at.l, 100.0 / 1.25);
+    // As the runtime reads it.
+    let json = serde_json::to_value(&world).unwrap();
+    assert_eq!(json["icons"][0], serde_json::json!({ "id": "desktop:icon3:top", "l": 100.0, "t": 200.0, "r": 220.0, "b": 270.0 }));
+}
+
+#[test]
 fn spots_become_surfaces_of_their_window_the_desktop_or_the_taskbar() {
     let mut snap = two_monitors(vec![win(0x2a, 1, Rect::new(100, 100, 900, 700))]);
     let mut field = spot("field1", On::Window(0x2a), SpotKind::Edge, 200, 600, 160);
@@ -884,6 +905,28 @@ fn a_store_apps_window_is_told_by_the_program_in_its_frame() {
     told.in_frames.clear();
     assert_eq!(followed(&mut known, &snap, &off, start + Duration::from_secs(60), &mut told), then);
     assert_eq!(told.asked, 7);
+}
+
+#[test]
+fn whoever_fills_a_monitor_is_named_by_its_window_or_else_by_its_process() {
+    let whole = |left: i32| Rect::new(left, 0, left + 1920, 1080);
+    let owner = |monitor: &str, window: u64, pid: u32| FullScreenOwner { monitor: monitor.into(), window, pid };
+    let mut told = Told { programs: vec![(11, "game.exe"), (20, FRAMES), (21, "photos.exe")], in_frames: vec![(1, 21)], ..Told::default() };
+    let mut snap = two_monitors(vec![AppWindow { owner: FRAMES.into(), ..of(20, win(1, 1, whole(0))) }]);
+    let mut known = programs::Programs::default();
+    let mut named = |snap: &Snapshot, rules: &SpotRules| {
+        let snap = followed(&mut known, snap, rules, Instant::now(), &mut told);
+        ([PRIMARY, LAPTOP].map(|m| snap.filled_by(m).map(|p| p.app.clone())), snap.barred)
+    };
+    let app = |name: &str| Some(name.to_string());
+    assert_eq!(named(&snap, &SpotRules::default()), ([None, None], vec![]), "nothing is in full screen");
+    // A store app's window, and a game that is none of the windows. Nobody can stand on that one, so it is never barred.
+    snap.fullscreen_owners = vec![owner(PRIMARY, 1, 20), owner(LAPTOP, 2, 11)];
+    let off = SpotRules::default().with_windows_off(["game.exe", "photos.exe"]);
+    assert_eq!(named(&snap, &off), ([app("photos.exe"), app("game.exe")], vec![1]));
+    // One that can't be told, and our own.
+    snap.fullscreen_owners = vec![owner(PRIMARY, 3, 12), owner(LAPTOP, 4, std::process::id())];
+    assert_eq!(named(&snap, &SpotRules::default()).0, [None, None]);
 }
 
 #[test]

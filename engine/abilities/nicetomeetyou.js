@@ -6,7 +6,7 @@
 // squash). hello is the meeting with both run tokens (hers first).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, isCurrent, easeInOut } from '../core.js';
+import { during, wait, animate, chance, isCurrent, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -98,6 +98,6 @@ export default {
     const friend = due && chance(me.idle ? 0.5 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
     if (friend && hooks.playWith?.(me, [friend], hello)) { me.helloAt = clockNow(); return; }   // together from here
-    await castleagain.idle(g);                                                                   // (nobody new about)
+    await during(g, 'castleagain', () => castleagain.idle(g));                                                                   // (nobody new about)
   },
 };
