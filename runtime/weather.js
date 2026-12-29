@@ -60,6 +60,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
   let toldEnd = 0, wasClearing = false;
   let failed = false, stepped = null;        // stepped: the time of the frame it has stepped in
   let choice = 0;                            // counts the changes of the choice
+  let changed = null;                        // when it changed for the first time since the one it made was told (wall clock; null: it wasn't)
   let settling = null;                       // the shower whose snow is to be seen settling once it is told of that, by its `started`
 
   // Since when it snows, for a choice that begins a snowfall: from now on. Where it snows already, from now on without a break, it is the snowfall there is, with what somebody asked for in it.
@@ -85,7 +86,7 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
       saved[field] = next[field];
       store.set(KEYS[field], String(next[field]));
     }
-    told = failed = false; choice++;
+    told = failed = false; choice++; changed ??= wall;
     // Off, or without balls, its things are gone at once, also while paused, out of the hand too. It hears of that before
     // anything newer (step).
     if (!on()) wentOff = { ...wentOff, kind: 'off' };
@@ -143,10 +144,10 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     };
   }
   // When a shower that is asked for now begins, for its `started`: `ago` ms before this, and then its snow is to be seen settling. (That is said here only: whoever else hears of that `started`, another
-  // page or this one the next time, shows all of the snow at once.) Null where it snows always, and has for as long as that.
+  // page or this one the next time, shows all of the snow at once.) Null where it snows always, and has for as long as that, or more was asked for in it (that is saved for the `started` there is).
   function begins(ago) {
-    const wall = Date.now(), before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Math.max(wall - before, endAt(wall) + 1);
-    if (snowsAlways(options(wall)) && times.started <= started) return null;
+    const wall = Date.now(), before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Math.max(wall - before, endAt(wall) + 1), now = options(wall);
+    if (snowsAlways(now) && (now.started <= started || now.more)) return null;
     settling = started < wall ? started : null;
     return started;
   }
@@ -175,7 +176,8 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
         if (missed && on() && !offFirst && !clearing && (missed.kind || balls())) it.set({ ...options(wall), ...missed });
         const next = asked(wall);
         if (offFirst || clearing) next.kind = 'off';
-        it.set(next, { settles: next.started === settling });
+        it.set(next, { settles: next.started === settling, changed });      // (nothing is told while paused: what fell since then fell by the new choice)
+        changed = null;
         if (next.kind !== 'off' && next.started === times.started) settling = null;      // (not while it only knows the shower of a Show me: once that is over it hears of the one that was asked for)
         toldEnd = ended; wasClearing = clearing;
       }

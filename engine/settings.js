@@ -38,7 +38,7 @@
 // What can be switched for everyone (EVENTS there) is off for this one alone also where it is anyway: while it's on for
 // everyone, that keeps this one out.
 
-import { blockId } from './building.js';
+import { blockId } from './made-name.js';
 import { colorId, lookFor, skinsFor } from './skins.js';
 import { hatHere, outfitHere } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';

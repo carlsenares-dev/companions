@@ -14,7 +14,7 @@ export const SNOW_TIMES = {
     // So many of them are big snowfalls, which build up within `builds` and calm down in as long. Their gusts come one every so often, each with a share of what there
     // can be (`strong`): at most so far sideways, with the shower's own wind.
     heavy: 1 / 6, builds: 40 * SECOND, gusts: { every: 8 * SECOND, strong: [0.55, 1], most: 0.45 },
-    // Where it snows always, or by own times for longer than this: what there is only so often in a snowfall there is again every `anew`, by the clock.
+    // Where it snows always, or by own times for longer than this: what there is only so often in a snowfall there is again after every full `anew` of it.
     anew: 60 * MINUTE,
   },
 

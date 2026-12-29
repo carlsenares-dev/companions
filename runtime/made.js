@@ -148,8 +148,10 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       if (stopped) return;
       const lists = made.of(id), { skins, animations } = lists;
       if (id === EVERYONE) {
-        for (const [name, give] of Object.entries(send)) if (lists[name] !== shared[name]) await give(lists[name]);
-        shared = lists;
+        // (A list that can't be given holds up none of the others, and has its turn again the next time.)
+        for (const [name, give] of Object.entries(send)) if (lists[name] !== shared[name]) {
+          try { await give(lists[name]); shared = { ...shared, [name]: lists[name] }; } catch (error) { console.error(error); }
+        }
       } else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
     }).catch(error => console.error(error)));
     return giving.get(id);

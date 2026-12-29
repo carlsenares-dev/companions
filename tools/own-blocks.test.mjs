@@ -3,7 +3,7 @@ import { world } from './lib/skin-hosts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { blockChoice } from '../engine/building.js';
+import { blockChoice } from '../engine/made-name.js';
 import { EVERYONE, readKept } from '../engine/made-file.js';
 import { writeBlock } from '../engine/own-file.js';
 import { firstFiles } from '../runtime/first-files.js';

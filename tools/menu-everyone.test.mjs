@@ -433,6 +433,39 @@ test('Undo of how often puts back the word that was saved, also one nobody here 
   }
 });
 
+test('Undo of how often, and Redo, begin no snowfall and end none: stopped snow stays stopped, what was asked for on top stays, and so does what somebody asked for since', async t => {
+  const { runtime, choose, does, now, saved, world } = await begin(t, { options: { alive: true } });
+  let wall = Date.now();
+  t.mock.method(Date, 'now', () => wall);
+  const { startShower, moreSnow, stopSnow } = runtime.commands, all = () => [now().weather, saved.get('weather.started'), saved.get('weather.more')], MINUTE = 60000;
+  runtime.setOptions({ weather: { kind: 'snow', often: 'always', started: wall - 90 * MINUTE } });
+  await world.frame(100);
+  moreSnow(); moreSnow();
+  for (const stopped of [false, true]) {
+    if (stopped) { wall += MINUTE; assert.ok(stopSnow()); }
+    const before = all();
+    assert.equal(now().weather.more, stopped ? 0 : 2);
+    choose('weather', 'Rarely');
+    const after = all();
+    for (let turn = 0; turn < 2; turn++) {
+      wall += 20 * MINUTE;
+      await does.undo(); assert.deepEqual(all(), before);
+      wall += 20 * MINUTE;
+      await does.redo(); assert.deepEqual(all(), after);
+    }
+    await does.undo(); assert.deepEqual(all(), before);
+  }
+  // Somebody asks for snow after the choice, or stops it: that stays, whichever way the choice goes.
+  const { ended } = now().weather;
+  choose('weather', 'Often'); wall += MINUTE; startShower(); moreSnow();
+  const asked = wall;
+  await does.undo();
+  assert.deepEqual(now().weather, { ...now().weather, often: 'always', started: asked, ended, more: 1 });
+  choose('weather', 'Often'); wall += MINUTE; assert.ok(stopSnow());
+  await does.undo();
+  assert.deepEqual(now().weather, { ...now().weather, often: 'always', started: asked, ended: wall, more: 0 });
+});
+
 test('where it snows always the button to stop it stays, no timer waits for its end, and once stopped none for the next', async t => {
   const { runtime, on, tree, world, now } = await begin(t, { options: { alive: true } }), long = [];
   runtime.setOptions({ weather: { kind: 'snow', often: 'always' } });
@@ -444,6 +477,23 @@ test('where it snows always the button to stop it stays, no timer waits for its 
   on('weather.stop').onclick({});
   tree();
   assert.deepEqual([on('weather.stop'), now().weather.ended > 0, long], [undefined, true, []]);
+});
+
+test('the clock was set back by weeks, so that the snow asked for begins that much later: the page waits for it as long as a timer can, and looks again then', async t => {
+  const { runtime, at, tree, world } = await begin(t, { options: { alive: true } }), real = globalThis.setTimeout, DAY = 24 * 3600000, waits = [];
+  let wall = Date.now();
+  t.mock.method(Date, 'now', () => wall);
+  // (As in a browser: a longer time than a timer can take is none at all.)
+  globalThis.setTimeout = (does, ms, ...rest) => { if (ms > DAY) waits.push(ms); return real(does, ms > 2 ** 31 - 1 ? 1 : ms, ...rest); };
+  t.after(() => { globalThis.setTimeout = real; });
+  runtime.setOptions({ weather: { kind: 'snow', often: 'always', started: wall + 30 * DAY, ended: wall - 1000 } });
+  tree();
+  const { drawn } = at;
+  for (let k = 0; k < 20; k++) { const before = at.drawn; await world.frame(100); if (at.drawn > before) tree(); }
+  assert.deepEqual([at.drawn - drawn, waits], [0, [2 ** 31 - 1]]);
+  wall += 25 * DAY; await world.frame(25 * DAY);
+  assert.equal(at.drawn - drawn, 1); tree();
+  assert.deepEqual(waits.slice(1), [5 * DAY]);
 });
 
 test('each visit gets its full snow preview and both weather timers end with it', async t => {

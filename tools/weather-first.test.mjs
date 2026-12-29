@@ -82,22 +82,22 @@ test('behind windows that leave nothing to see of the snow nobody catches a flak
   assert.equal(most, 0);
 });
 
-test('Show me with the weather off: from the bottom it goes up on a window first, there it snows more over that one, and after some seconds enough lies under it to play in', async () => {
-  for (const [id, on, x] of [['clawd', 'floor', 790], ['bit', 'w1:top', 1000]]) {
+test('Show me with the weather off: from under a window, or from a narrow gap between two, it goes up on one first, there it snows more over that one, and in a moment enough lies under it to play in', async () => {
+  for (const [id, on, x] of [['clawd', 'floor', 790], ['clawd', 'floor', 400], ['bit', 'w1:top', 1000]]) {
     await page([id], { seed: id, snow: false });
     desk.world.place(id, on, x); await desk.play(500);
     const me = desk.me(id);
-    let over = null, falls = null, deep = null;
+    let over = null, there = desk.world.now, deep = null;
     desk.runtime.showMe.play(id, 'weather').then(answer => { over = answer; });
     while (over === null) {
       await desk.play(100);
-      if (hooks.weather?.falling?.()) falls ??= desk.world.now;
-      if (falls !== null && !me.moving && under(me) >= SNOW_WEATHER.playing.deep) deep ??= { after: desk.world.now - falls, on: me.anchor.ledge.id, beside: [me.x - 200, me.x + 200].map(at => hooks.weather.depthAt(me.anchor.ledge, at)) };
+      if (me.moving) there = desk.world.now;
+      if (!me.moving && under(me) >= SNOW_WEATHER.playing.deep) deep ??= { after: desk.world.now - there, on: me.anchor.ledge.id, beside: [me.x - 200, me.x + 200].map(at => hooks.weather.depthAt(me.anchor.ledge, at)) };
     }
     assert.deepEqual(over, { played: true, reason: null }, id);
     assert.ok(deep, `${id}: none ever lay under it`);
     assert.match(deep.on, /^w\d:top$/, 'on a window');
-    assert.ok(deep.after >= 3 * SECOND && deep.after <= 11 * SECOND, `${id}: after ${deep.after} ms`);
+    assert.ok(deep.after <= 2 * SECOND, `${id}: after ${deep.after} ms`);
     assert.ok(deep.beside.every(units => units < 0.7), `not that much anywhere else: ${deep.beside}`);
     await desk.play(12 * SECOND);
     assert.equal(hooks.weather?.falling?.() ?? false, false, 'and it is over with it');

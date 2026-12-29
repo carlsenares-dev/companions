@@ -233,17 +233,11 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     keyOf = keysIn(own);
     mine = new Set(own.map(([, text]) => text));
     forms = new Set([...mine].map(empty));
-    // The label of a companion's button joins two translated words (everybody.js).
-    const table = new Map(own);
-    for (const [key, name] of own) if (key.startsWith('companion.') && key.endsWith('.name')) {
-      const kind = table.get(key.replace(/\.name$/, '.kind'));
-      if (kind) mine.add(`${name}, ${kind}`);
-    }
   }
   const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
   function strangers(root) {
-    // (Two of them with a colon between, “Skin: Original”: each for itself, since both can be the same word in another language.)
-    const isKnown = text => mine.has(text) || isName(text) || isTime(text, code), isMine = text => isKnown(text) || (text.includes(': ') && text.split(': ').every(isKnown)), out = [];
+    // (Two of them with a colon or a comma between, “Skin: Original” or “Bit, Block”: each for itself, since both can be the same word in another language.)
+    const isKnown = text => mine.has(text) || isName(text) || isTime(text, code), isMine = text => isKnown(text) || [': ', ', '].some(by => text.includes(by) && text.split(by).every(isKnown)), out = [];
     if (code === 'en') for (const [key, selector] of Object.entries(apart)) {
       const button = root.querySelector(selector);
       if (button && isThere(button) && plain(button.innerText) === STRINGS[key]) buttons.add(key);

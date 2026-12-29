@@ -224,6 +224,8 @@ export const STRINGS = {
   'made.draft.backBesideAll': 'Its unfinished changes are back as ones of their own ({names}), because others have their place by now.',   // the same of several
   'made.draft.notBack': 'Its unfinished changes couldn’t be brought back.',
   'made.draft.more': 'Some unfinished changes may still be in Recently deleted.',
+  'made.draft.bothChanged': 'The animations or choices changed in both places, so your drawing is a companion of its own now.',
+  'made.draft.cannotJoin': 'The latest animations couldn’t go with this drawing, so it’s a companion of its own now.',
   'made.draft.usedAsNew': 'It was changed or deleted meanwhile, so what you colored is a companion of its own now.',
   // The companion has something its drawing hasn’t, which building it anew would lose. {which}: the first of them, and "…" for more.
   'made.draft.only.skin': { one: '{name} has a skin that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.', other: '{name} has skins that would be lost with this change ({which}), so {name} stays as it is. What you colored is a new companion.' },
@@ -269,6 +271,10 @@ export const STRINGS = {
   'made.hat.no.unfinished': 'Finish {name} first.',
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
+  'made.play.no.only-there': 'Changing this would lose part of the companion, so it stayed as it was.',
+  'made.play.no.beside': 'The animation or its choice changed, so yours was kept separately and is switched off.',
+  'made.play.no.backOff': 'The animation or its choice changed, so it came back switched off.',
+  'made.play.no.first': 'Use the companion first.',
   'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
   'made.play.apart': 'There are other unfinished changes to the same animation, so what you made is an animation of its own now.',
   'made.play.no.not-picked': 'It’s kept, but it couldn’t be set to play. Try again.',
@@ -336,8 +342,8 @@ export const STRINGS = {
   placeWindows: 'Windows',
   placeApps: 'Inside apps',
   windowAppsNone: 'Open an app to see it here.',
-  placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
-  placeByHandIs: 'Also where they cover something',
+  keepFree: 'Keep text free',                            // they pass over it, but nobody stays there, also where somebody puts them
+  keepFreeIs: 'Nobody stays over text, buttons or pictures',
   chooseApps: 'Choose apps',                             // where companions go with each app: opens the list, each with one of the next four
   chooseAppsChanged: { one: '{n} changed', other: '{n} changed' },   // so many apps have another choice than they had by themselves
   appEverywhere: 'Everywhere',                           // on the app's windows and inside them
@@ -691,7 +697,8 @@ export const STRINGS = {
   'editor.sideGoes': 'This deletes the side you colored.',
   'editor.sideGo': 'Delete it',
   'editor.sideKeep': 'Keep it',
-  'editor.sideLocked': 'This is made from the front. To change it, choose “Color it myself”.',
+  'editor.sideSuggestion': 'This is a suggestion. Color on it, or start with nothing.',
+  'editor.sideStartEmpty': 'Start empty',
   'editor.sideEmpty': 'Color the front first. Its side is made from that.',
 
   // its animations: a row for each moment, with what it does then
@@ -700,6 +707,7 @@ export const STRINGS = {
   'editor.when.hop': 'When it hops',
   'editor.when.travel': 'When it goes far',
   'editor.when.sleep': 'When it sleeps',
+  'editor.when.fight': 'In a fight',
   'editor.when.attack': 'When a bug turns up',
   'editor.when.win': 'When it wins',
   'editor.when.lose': 'When it loses',
@@ -915,19 +923,18 @@ export const STRINGS = {
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
-  'editor.play.begins': 'What it can do',
+  'editor.play.free': 'Draw it yourself',
   'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },
   'editor.play.pictures': { one: '{n} picture', other: '{n} pictures' },
   // the beginnings: what the companion does in them
+  'editor.play.way.bump': 'Bump',
   'editor.play.way.hop': 'Hop',
   'editor.play.way.breathe': 'Breathe',
   'editor.play.way.wave': 'Wave',
   'editor.play.way.step': 'Walk',
-  'editor.play.way.still': 'As it stands',
-  'editor.play.way.stillHow': 'Move it yourself',
   'editor.play.when': 'When it plays',
   'editor.play.about': 'About this animation',
   // why it can't be for a moment
@@ -957,6 +964,9 @@ export const STRINGS = {
   'editor.play.isFirst': 'It’s the first one.',
   'editor.play.isLast': 'It’s the last one.',
   'editor.play.remove': 'Delete this picture',
+  'editor.play.hits': 'This picture hits',
+  'editor.play.touch': 'It has to touch the other companion here.',
+  'editor.play.late': 'The hit has to come within 1.5 seconds.',
   'editor.play.fast': 'How fast',
   'editor.play.mixed': 'Each picture has its own',
   'editor.play.back': 'There and back',
@@ -973,7 +983,7 @@ export const STRINGS = {
   // the grid, and the line over it
   'editor.play.grid': 'Picture {i} of {n}, {w} pixels wide and {h} high',
   'editor.play.before': 'Picture before',
-  'editor.play.beforeHow': 'The picture before shows through faintly, so you see what moves',
+  'editor.play.beforeHow': 'The outline of the picture before, so you see what moves',
   'editor.play.more': 'More room',
   'editor.play.moreHow': 'Make all pictures larger',
   'editor.play.moreTop': 'On top',

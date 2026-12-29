@@ -257,7 +257,7 @@ test('a heap is redrawn at most 4 times a second while it grows, once in 5 secon
 
 test('for a measurement it says how many flakes are in the air, how many heaps show, and how many pictures of them it made', () => {
   const page = open();
-  assert.deepEqual(page.weather.counts(), { flakes: 0, strips: 0, heaps: 0, big: false }, 'before its first frame');
+  assert.deepEqual(page.weather.counts(), { flakes: 0, brought: 0, strips: 0, heaps: 0, big: false }, 'before its first frame');
   page.snow(); page.pass(2 * MINUTE); page.play(SECOND);
   const falls = page.weather.counts(), before = redrawn();
   assert.equal(falls.heaps, new Set(page.heaps().map(one => one.at(-1))).size); assert.ok(falls.heaps > 1);
@@ -1464,7 +1464,7 @@ test('each notices the snow once in a shower, at a moment of its own within 20 s
   assert.equal(hooks.weather.notice(cast[0]), null, 'no flake to notice');
 });
 
-test('where it snows always each notices it again every hour, by the clock; that wakes nobody, and the flakes fall on as they did', () => {
+test('where it snows always each notices it again every hour; that wakes nobody, and the flakes fall on as they did', () => {
   const cast = ['a', 'b', 'c', 'd'].map(id => someone(id)), page = open(APART, { cast }), noticed = () => cast.filter(me => hooks.weather.notice(me)).length;
   page.frame();
   page.snow({ often: 'always' }); page.play(20 * SECOND);

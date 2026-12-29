@@ -143,12 +143,12 @@ function tile(block, h) {
 export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood = 'calm', kind = me.block, of = null, cloth = null, ctx = env.ctx } = {}) {
   if (!(size > 0)) return;
   const what = of ? 'own' : resolve(kind), custom = typeof what === 'object' && !cloth;
-  const h = clamp(custom ? Math.round(HIGH - flat) : HIGH - flat, 3, HIGH + 3), u = me.s * size, w = LONG * u;
+  const h = clamp(HIGH - flat, 3, HIGH + 3), u = me.s * size, w = LONG * u;
   ctx.save();
   if (rot) { ctx.translate(x, y - (HIGH / 2) * u); ctx.rotate(rot); ctx.translate(0, (HIGH / 2) * u); } else ctx.translate(Math.round(x - w / 2) + w / 2, Math.round(y));
   if (custom) {
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tile(what, h), -w / 2, -h * u, w, h * u);
+    ctx.drawImage(tile(what, Math.round(h)), -w / 2, -h * u, w, h * u);   // (as high as it has to be: a stack has no gaps)
   } else for (const [c, r, cw, ch, color] of DRAWN[typeof what === 'string' ? what : 'linen'](LONG, h, of || me, n, mood, cloth)) {
     ctx.fillStyle = color;
     ctx.fillRect(c * u - w / 2, (r - h) * u, cw * u, ch * u);

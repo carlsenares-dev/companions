@@ -16,7 +16,7 @@ export function createColorsMenu(ctx) {
   const shared = { ...ctx, things: colors, find, during: visits.during, hasPage: () => true, forget() {},
     fail: (one, text, why) => visits.tell(why ?? text) };
   const away = createTakenAway({ ...shared, button: 'colors', tellRefusal: true, key: one => one.id, isKept: one => !!find(one),
-    wayTo: one => [`skin:${colorChoice(one.id)}`, `colors:delete:${one.id}`], afterIt: () => ['colors:make'] });
+    wayTo: one => [`skin:${colorChoice(one.id)}`, `colors:delete:${one.id}`, `yours:${one.id}`], afterIt: () => ['colors:make'] });
   const { save } = createOwnName({ ...shared, once: away.once });
 
   let visit = null;

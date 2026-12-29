@@ -5,7 +5,8 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { scene, time, pass, interrupt } from './lib/playerstage.mjs';
 import { bringBlocks } from '../engine/own-blocks.js';
-import { blockChoice, blockKey } from '../engine/building.js';
+import { blockKey } from '../engine/building.js';
+import { blockChoice } from '../engine/made-name.js';
 import { blockOf } from '../engine/own-file.js';
 
 const { kindOf, drawBlock, blockWork } = await import('../engine/abilities/playerblocks.js');
@@ -53,11 +54,11 @@ test('one transparent tile per height, in order, even pressed, stretched, tiny a
   assert.equal(kindOf(me), block);
   const seen = new Set();
   for (const flat of [-40, -3, -2, -1, 0, 0.5, 1, 2, 3, 4, 4.5, 30]) {
-    const h = Math.max(3, Math.min(10, Math.round(7 - flat))), { ctx, calls } = canvas();
+    const high = Math.max(3, Math.min(10, 7 - flat)), h = Math.round(high), { ctx, calls } = canvas();
     drawBlock(me, 50, 40, { ctx, rot: 1, size: 0.125, flat });
     assert.equal(ctx.imageSmoothingEnabled, false);
     const tile = calls[3][0];
-    assert.deepEqual(calls, [[50, 38.25], 1, [0, 1.75], [tile, -2.5, -h / 2, 5, h / 2]]);
+    assert.deepEqual(calls, [[50, 38.25], 1, [0, 1.75], [tile, -2.5, -high / 2, 5, high / 2]]);
     assert.equal(tile, picture(me, { kind: choice, flat: 7 - h, mood: 'falls' })[1][0]);
     assert.deepEqual([tile.width, tile.height], [10, h]);
     assert.deepEqual(tile.calls, Array.from({ length: h }, (_, r) => Array.from({ length: 4 + Math.round(6 * r / (h - 1)) }, (_, c) => [stripe.colors.a, c, r, 1, 1])).flat());

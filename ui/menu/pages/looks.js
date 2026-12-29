@@ -3,13 +3,13 @@
 // looks-size.js, and what a person made themselves, skins and the companion, in looks-yours.js.
 //
 // Which kind is open is part of where somebody is (`looks` in ../place.js). A search, an Undo or a link that leads to one sets that, too.
-import { blockChoice } from '../../../engine/building.js';
+import { blockChoice } from '../../../engine/made-name.js';
 import { can, possible } from '../../../engine/catalog.js';
 import { OUTFITS, wardrobe } from '../../../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../../../engine/props.js';
 import { asChosen, isOwnSkin, settingsOf } from '../../../engine/settings.js';
 import { recipe, skinsFor } from '../../../engine/skins.js';
-import { blockName, clothesName, companionName, hatName, patternName, sizeName, skinName } from '../../content.js';
+import { blockName, clothesName, companionName, hatName, patternName, sizeName, skinName, skinNameHeard } from '../../content.js';
 import { t } from '../../strings.js';
 import { btn, icon } from '../parts.js';
 import { h, kept } from '../tree.js';
@@ -83,7 +83,7 @@ const nameOf = (design, those, key) => (those.includes(key) ? skinName(design, k
 function skinsOf(its) {
   const { place, does, me, now, figure, skin } = its, { design } = me, keys = skinsFor(design), shared = keys.filter(key => recipe(key)), isDots = does.look.dots === 'dots';
   const [, ...others] = shared, isPlain = key => !recipe(key).fx, plain = others.filter(isPlain), large = ['original', ...keys.filter(key => !recipe(key) && !isOwnSkin(key)), ...others.filter(key => !isPlain(key)), ...isDots ? [] : plain];
-  const choice = (key, how = { picture: skin(key) }) => figure({ focus: `skin:${key}`, label: skinName(design, key), on: now.skin === key, trying: { skin: key }, pick: () => its.set({ skin: key }, skinName(design, key)), ...how }), theirs = yourSkins(its, key => choice(key));
+  const choice = (key, how = { picture: skin(key) }) => figure({ focus: `skin:${key}`, label: skinName(design, key), says: skinNameHeard(design, key), on: now.skin === key, trying: { skin: key }, pick: () => its.set({ skin: key }, skinName(design, key)), ...how }), theirs = yourSkins(its, key => choice(key));
   const own = does.around.ownColors, title = own && t('editor.newColor');
   const more = own && btn(icon('plus'), () => own.make(me, does), { focus: 'colors:make', kind: 'small new', 'aria-label': title, title });
   return [figures(its, t('skin'), large.map(key => choice(key)), isDots ? null : more),
@@ -122,8 +122,8 @@ function blocksOf(its, own) {
 // In the big picture it hangs from what is tried on.
 function parachute(its) {
   const { place, does, me, worn, now, figure } = its, { design } = me, { id } = design, { color: chosen, pattern } = now.parachute, isDots = does.look.dots === 'dots', isPlaying = does.isPlaying(id, 'parachute');
-  const choice = (focus, label, on, next, how = { picture: its.canopy({ color: worn.chute, pattern: worn.pattern, ...next }) }) => figure({ focus, label, on, trying: { parachute: next }, pick: () => its.set({ parachute: next }, label), ...how });
-  const color = (key, how) => choice(`chute:${key}`, skinName(design, key), chosen === key, { color: key }, how), stays = chosenHere(place, 'chute', chosen);
+  const choice = (focus, label, on, next, how = { picture: its.canopy({ color: worn.chute, pattern: worn.pattern, ...next }) }, says = label) => figure({ focus, label, says, on, trying: { parachute: next }, pick: () => its.set({ parachute: next }, label), ...how });
+  const color = (key, how) => choice(`chute:${key}`, skinName(design, key), chosen === key, { color: key }, how, skinNameHeard(design, key)), stays = chosenHere(place, 'chute', chosen);
   // (Original only where it was chosen: a host can do that.)
   const keys = skinsFor(design).filter(key => key !== 'original' || stays.has(key)), plain = isDots ? keys.filter(key => recipe(key)?.color && !recipe(key).fx) : [];
   // A skin that colors only a part of it can leave the canopy as it is. So of its own ones and somebody's own only those are there that look

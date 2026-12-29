@@ -1,14 +1,19 @@
 import { settle, skinsPage } from './lib/skins-page.mjs';
-import { world } from './lib/skin-hosts.mjs';
+import { quietly, world } from './lib/skin-hosts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { testDesign } from './skin/test-design.mjs';
+import { writeColor, writeHat } from '../engine/own-file.js';
 import { bindMade } from '../runtime/made.js';
+import { createBlocksMenu } from '../ui/blocks-menu.js';
+import { createColorsMenu } from '../ui/colors-menu.js';
+import { createUndo } from '../ui/undo.js';
 import { theirsOf } from '../ui/menu/pages/make-yours.js';
 
 const example = name => readFileSync(new URL('./blocks/' + name + '.json', import.meta.url), 'utf8');
 const stripe = example('stripe'), { id } = JSON.parse(stripe).block, choice = 'block:' + id;
+const HAT = { id: 'my-000000000003', name: 'Cap', colors: { a: '#112233' }, rows: ['aaaa', 'aaaa'] };
 const builder = testDesign('gardener'), chosen = builder.id;
 async function open(t, host, onBlock) {
   const w = world(host, { designs: { [chosen]: builder } }), window = await w.open();
@@ -81,3 +86,39 @@ test('Make your own shows both pictures without a player skin and says who build
   }
   assert.equal(page.find('kind:blocks'), null);
 });
+
+test('on Make your own the keyboard is on a block or a color again when Undo has brought it back', async t => {
+  const { window } = await open(t, 'preview'), color = 'my-000000000002', asked = [];
+  await window.made.takeIn(writeColor({ color: { id: color, name: 'Pink', colors: ['#ff6fa8'] } }));
+  await settle();
+  const container = document.createElement('div');
+  document.body.append(container);
+  const undo = createUndo({ container, redraw() {} });
+  const ctx = { runtime: window.runtime, blocks: window.blocks, colors: window.colors, undo, redraw() {}, deletedChanged() {}, did() {}, sees: () => true,
+    visits: { during: job => job, tell: assert.fail }, focus: (...keys) => asked.push(keys) };
+  for (const [part, its] of [[createBlocksMenu(ctx), id], [createColorsMenu(ctx), color]]) {
+    const row = () => part.theirs()[0].rows.find(one => one.id === its || one.gone);
+    await row().does.remove(true); await settle();
+    await row().gone.undo.does(); await settle();
+    assert.equal(row().focus, 'yours:' + its);
+    assert.ok(asked.at(-1).includes(row().focus), `${asked.at(-1)}`);
+    part.destroy();
+  }
+  undo.destroy();
+});
+
+test('what can be had is given when a list beside it can’t be, and that one has its turn again', () => quietly(async () => {
+  const window = await world('preview').open(), { setBlocks } = window.runtime, hats = [], { setHats } = window.runtime;
+  window.runtime.setHats = list => { hats.push(list.length); return setHats?.(list); };
+  window.runtime.setBlocks = async () => { throw new Error('its code can’t be had'); };
+  await window.made.takeIn(stripe);
+  await window.made.takeIn(writeHat({ for: 'everyone', hat: HAT }));
+  await settle();
+  assert.equal(hats.at(-1), 1);
+  let given = 0;
+  window.runtime.setBlocks = list => { given = list.length; return setBlocks?.(list); };
+  await window.made.takeIn(writeHat({ for: 'everyone', hat: { ...HAT, id: 'my-000000000004' } }));
+  await settle();
+  assert.deepEqual([given, hats.at(-1)], [1, 2]);
+  window.close();
+}));

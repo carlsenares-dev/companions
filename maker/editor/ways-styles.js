@@ -1,6 +1,5 @@
 // The styles of the two other ways to begin (from-companion.js, from-picture.js) and of their tiles under the first question.
 // As in styles.js every rule is inside the editor, and it lays itself out by the editor's own size.
-import { checks } from './styles.js';
 
 const rules = String.raw`
 /* the tiles under the first question */
@@ -81,7 +80,7 @@ const rules = String.raw`
 & .ed-view { container-type: size; min-height: 0; position: relative; display: grid; place-items: center; margin: 0 6px; }
 /* (as large as fits, in its own shape) */
 & .ed-crop, & .ed-view > .spr { width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); max-width: none; max-height: none; }
-& .ed-view > .spr, & .ed-crop { background: ${checks('var(--checks)', 'var(--squares)')} 0 0 / 16px 16px; }
+& .ed-view > .spr, & .ed-crop { background: var(--stage); }
 & .ed-view > .spr { transition: opacity var(--quick); }
 & .ed-view > .spr.ed-old { opacity: .5; }
 & .ed-view > [hidden] { display: none; }
@@ -138,9 +137,9 @@ const rules = String.raw`
 /* and in a low one: the empty square with its words and sizes beside it, then the button for the templates */
 @container editor (min-width: 700px) and (max-height: 610px) {
   & .ed-start .card:not(.ed-way) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); }
-  & .card:not(.ed-way) > * { grid-column: 1 / -1; }
-  & .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
-  & .card > .ed-templates { grid-column: 3; align-self: center; }
+  & .ed-start .card:not(.ed-way) > * { grid-column: 1 / -1; }
+  & .ed-start .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
+  & .ed-start .card > .ed-templates { grid-column: 3; align-self: center; }
   & .ed-empty .ed-shape { width: auto; grid-auto-flow: column; align-items: center; gap: 12px; padding: 6px 8px; }
   & .ed-empty .ed-shape-pic { width: auto; min-width: 0; }
 }

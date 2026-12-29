@@ -6,6 +6,7 @@ import { quietly, world } from './lib/skin-hosts.mjs';
 import { bringColors, colorId } from '../engine/skins.js';
 import { writeColor } from '../engine/own-file.js';
 import { chooseColor } from '../maker/editor/chooser.js';
+import { skinName } from '../ui/content.js';
 
 async function choosing(t) {
   const window = await world('preview').open();
@@ -34,7 +35,7 @@ test('Done can be undone and redone without taking away the color', async t => {
   await page.click('chooser:done');
   const skin = window.chosen('bit');
   assert.ok(colorId(skin));
-  assert.match(await page.back(), /#FF6FA8/);
+  assert.match(await page.back(), /Pink/);
   assert.equal(window.chosen('bit'), 'blue');
   assert.equal(window.colors.get(colorId(skin)).colors[0], '#FF6FA8');
   await page.again();
@@ -132,7 +133,7 @@ for (const dots of ['dots', 'pictures']) test('choose, cancel, wear and bring ba
   const skin = window.chosen('bit'), id = colorId(skin);
   assert.ok(id);
   assert.equal(page.focus(), 'skin:' + skin);
-  assert.ok(page.find(page.focus()).getAttribute('aria-label').includes('#FF6FA8'));
+  assert.deepEqual([skinName(page.all.bit.design, skin), page.find(page.focus()).getAttribute('aria-label')], ['Pink', 'Pink #FF6FA8'], 'a short name to read, all of it to hear');
   assert.equal(page.find(page.focus()).getAttribute('aria-pressed'), 'true');
   assert.deepEqual(page.lines()[0].buttons, ['Save as a file', 'Delete']);
   runtime.setCompanion('ghost', { parachute: { color: skin } });

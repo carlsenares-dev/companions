@@ -64,7 +64,7 @@ export function createOwnMoves(ctx) {
     open(v, { others, onChange, onDone, ...on }) {
       let told = null;
       return ctx.open(v.el, { ...v.opensWith, check: ctx.check, atHand: others, ...on, onChange(out, ...more) { told = out; return onChange(out, ...more); },
-        onDone: ({ name, ...out }) => onDone({ out: told && told.play === out.play ? told : out, name }) });
+        onDone: ({ name, ...out }, isCurrent) => onDone({ out: told && told.play === out.play ? told : out, name }, isCurrent) });
     },
     keep: (v, ...step) => animations.keep(v.for, v.id, ...step),
     use(v, { out, name }) {
@@ -95,7 +95,7 @@ export function createOwnMoves(ctx) {
     lost(v, { why, refused }) {
       if (refused?.code === 'gone') return t('moves.own.lost', { name: itsName(v.for), animation: nameOf(v) });
       if (refused) return `${nameOf(v)}: ${refused.text}`;
-      return why && why !== 'none' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
+      return why && why !== 'none' && why !== 'opening' ? t('moves.own.lostStep', { animation: nameOf(v) }) : null;
     },
   });
 
@@ -206,9 +206,9 @@ export function createOwnMoves(ctx) {
   const button = (one, does, words, press) => ({ focus: `own:${does}:${one.id}`, text: t(words), does: press });
   const reason = (one, why) => (why === 'kind' ? t(['walk', 'fly'].includes(one.as) ? `editor.own.no.${one.as}` : 'moves.own.cannot') : t(WHY[why] ?? 'moves.own.no.wrong', { name: itsName(one.for) }));
 
-  // Why one for a fight won or lost never plays now, whatever is picked, or null: its companion neither fights nor turns evil.
+  // Why one for a fight never plays now, whatever is picked, or null: its companion neither fights nor turns evil.
   function noFights(me, as) {
-    if (!['win', 'lose'].includes(as) || ['fight.duel', 'fight.evil'].some(id => can(asChosen(me), id))) return null;
+    if (!['fight', 'win', 'lose'].includes(as) || ['fight.duel', 'fight.evil'].some(id => can(asChosen(me), id))) return null;
     return t(runtime.getOptions().events?.fights === false ? 'moves.offForAll' : 'moves.own.onlyFights');
   }
 
@@ -233,7 +233,7 @@ export function createOwnMoves(ctx) {
     const off = as === 'pointer' && runtime.getOptions().events?.pointer === false;
     const shut = noFights(me, as), on = picked && !shut && (as !== 'pointer' || (!off && can(asChosen(me), 'pointer')));
     const words = off ? t('moves.offForAll') : locked ? t('moves.own.newer') : skin ? skin : isNew ? t('made.unfinished') : rests ? t('moves.own.cannot') : shut ?? (one.draft ? t('made.unfinishedChanges') : null);
-    const when = ['hop', 'travel', 'pointer', 'win', 'lose'].includes(as) ? t(`editor.when.${as}`) : null;
+    const when = ['hop', 'travel', 'pointer', 'fight', 'win', 'lose'].includes(as) ? t(`editor.when.${as}`) : null;
     return { id, label: its.name, as, isNew, isChanged: !isNew && !!one.draft, on, words, when, locked: locked ? t('made.draft.no.locked') : null, shut, isDone: (shut ? picked : on) && !rests && !skin,
       canSave: !isNew && animations.canSave(whose, id), key: isSwitched(moment) ? playName(me.design, { id }) : SHOW[moment], how: { own: id },
       still: () => animations.still(whose, one, worn, me.paint),

@@ -24,6 +24,7 @@ import { findWay, getAway } from '../../engine/getaway.js';
 import { travelTo, arrive, fallDown, fallOn, generalWay } from '../../engine/travel.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
+import { fighters } from '../../engine/abilities/snowballfight.js';
 import { SNOW_WEATHER } from '../../engine/weather/snow.js';
 import { dressFor, manSquares, partSquares, pictureOf as manPicture, stamp } from '../../engine/weather/manlook.js';
 import { snowFight } from '../../engine/weather/fight.js';
@@ -43,7 +44,7 @@ import { shapeIn } from '../../engine/play-pictures.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
-import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
+import { can, canByDefault, possible, ownFight, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
 import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
 import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
 import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
@@ -215,6 +216,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixel
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
 import { testDesign } from '../../tools/skin/test-design.mjs';
+import { fightOf } from '../../tools/lib/drawn-fights.mjs';
 import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
 import { breadLine } from '../../engine/abilities/crumbs.js';
 import { courting } from '../../engine/abilities/cooing.js';
@@ -914,6 +916,34 @@ async function snowPlaySheet(designs) {
     for (let x = 14 * S; x < 80 * S; x += S) hooks.weather.take(me.anchor.ledge, x, 20);
     for (const ms of [140, 200, 300, 400, 500, 600]) { await o.play(ms, 16); show(); }
   });
+  return sheet;
+}
+// What a Show me for the snow looks like where none lies, at the bottom of the screen with snow switched off there: [label, who, what somebody chose]. The snow comes down at once, very fast, they do it, and the snow is gone again.
+const SHOWN = [['Mallow\nfloats', ['ghost']], ['Clawd', ['clawd']], ['The dog\'s\nown way', ['dog']], ['Tux\'s', ['tux']], ['A fight', ['ghost', 'clawd'], 'fight'], ['A snowman', ['ghost'], 'snowman']];
+async function snowShownSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 110, h: 60, floor: 54, effects: true, sparks: true }, times = [0, 0.3, 0.6, 0.9, 1.2, 1.7], cols = times.length + 6;
+  const sheet = makeSheet({ file: 'weather-snow-shown.png', group: 'Weather', title: 'Show me in the snow, where none lies', rows: SHOWN.length, cols, cellW: desk.w * desk.S, cellH: desk.h * desk.S, rowLabels: SHOWN.map(([label]) => label),
+    about: 'Asked to show what it does in the snow, somebody needs some. Where too little lies a lot of it comes down there at once, very fast, for as long as the play takes. The last two pictures are from just after it.' });
+  for (const [r, [, who, what = null]] of SHOWN.entries()) {
+    // Once to see how long it takes, and again for the pictures.
+    let whole = null;
+    for (const shown of [false, true]) await snowScene(designs, `snow-shown:${r}`, {}, who.map((id, i) => [id, 'floor', desk.w / 2 + (who.length > 1 ? 24 * (i ? 1 : -1) : what ? -20 : 0)]), async o => {
+      o.bottom(false);
+      await o.play(300, 16);
+      const all = who.map((id, i) => o.stands(id, !i)), from = o.now();
+      let over = false, fought = false;
+      const until = async done => { while (!done()) { if (o.now() - from > 3 * LONGEST) throw new Error(`snow-shown ${r}: never ends`); await o.play(16, 16); if (fighters()) fought = true; else if (fought) ends(); } };
+      const ends = () => { if (!over) { over = true; whole ??= (o.now() - from) / 1000; for (const me of all) startRun(me); } };      // (as the runtime does: what they do next)
+      o.plays(all[0], async g => { await playInSnow(g, undefined, { friend: all[1] ?? null, what, tells: () => {} }); if (!all[1]) ends(); });
+      if (!shown) { await until(() => over); return; }
+      for (const [c, s] of [...times, ...[0.35, 0.6, 0.8, 0.97].map(part => Math.max(times.at(-1), whole * part)), whole + 0.3, whole + 1.5].entries()) {
+        await until(() => o.now() - from >= s * 1000);
+        const cell = sheet.open(r, c);
+        inCell(sheet.ctx, cell, o.show);
+        drawText(sheet.ctx, `${s.toFixed(1)}s`, cell.x + 5, cell.y + 5, SMALL, '#FFFFFF');
+      }
+    }, desk);
+  }
   return sheet;
 }
 // One thrown at the pointer, from the first look at it to the laugh, by every kind of body: [label, id, size, where the pointer rests, where it goes on to while the ball is in the air].
@@ -4220,6 +4250,19 @@ const momentStrips = [
     g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
 ];
 
+// Attacks somebody drew for a companion's duels, on another companion: drawn back, a long arm out, and back again.
+const leans = (rows, by) => rows.map((row, r) => (r >= rows.length / 2 || !by ? row : by > 0 ? '.'.repeat(by) + row.slice(0, -by) : row.slice(-by) + '.'.repeat(-by)));
+const FIGHTS_MADE = [['bit', 'dino', 50, 'hits'], ['bit', 'dino', 50, 'and misses', { fate: 'out', way: 'back' }], ['clawd', 'bit', 10, 'hits'], ['fox', 'cerberus', 54, 'hits', null, { main: true }], ['bit', 'bee', 50, 'hits', null, { arm: 14 }]];
+const fightMadeStrip = {
+  ...ACT, id: 'fight-made', title: 'Attacks somebody drew', S: 3, w: 70, h: 40, frames: 16, wrap: 8, start: ['floor', 28], longest: 20000, cast: [...new Set(FIGHTS_MADE.flatMap(([id, foe]) => [id, foe]))],
+  about: 'One of the pictures hits. The companion goes over until that one touches the other, and the blow lands there. When the other gets out of the way, it goes past.',
+  rows: ds => FIGHTS_MADE.map(([id, foe, at, what, how, looks]) => {
+    const file = fightOf(ds[id], { times: [200, 260, 160], hit: 1, arm: 6, ...looks, art: (rows, i) => leans(rows, [-1, 1, 0][i]) }), { design } = effective(ds[id], { animations: [file] }, error => { throw error; });
+    return { design, label: `${design.name}\n${what}`, with: [{ design: ds[foe], start: ['floor', at] }], setup: me => { me.shows = how; } };
+  }),
+  run: (g, w, [foe]) => fights.attackOnce(g, foe, { move: ownFight(g.me.design)[0], after: 200, ...g.me.shows, area: pictureOf(w), ledges: () => [FLOOR] }),
+};
+
 // The skins that move, over one cycle of the gold shine.
 const motionStrip = {
   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
@@ -4412,8 +4455,8 @@ async function kobanProof() {
 }
 
 export async function buildPreviewSheets(ids, onProgress = () => {}) {
-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -4482,8 +4525,9 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowmanCompanySheet(designs));
   for (const id of Object.keys(OWN_WAYS)) await add(() => ownWaySheet(designs, id));
   await add(() => snowballFightsSheet(designs));
+  await add(() => snowShownSheet(designs));
   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
   const reference = plain(designs);
-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
   return sheets;
 }

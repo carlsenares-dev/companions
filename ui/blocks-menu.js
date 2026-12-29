@@ -1,5 +1,5 @@
 // Blocks on Looks and in Make your own. The choice itself goes through the usual Looks setting.
-import { blockChoice, blockId } from '../engine/building.js';
+import { blockChoice, blockId } from '../engine/made-name.js';
 import { keeps } from '../engine/lost.js';
 import { EVERYONE } from '../engine/made-name.js';
 import { blockPicture } from './blocks.js';
@@ -18,7 +18,7 @@ export function createBlocksMenu(ctx) {
   const shared = { ...ctx, things: blocks, find, during: visits.during, hasPage: () => true, forget() {},
     fail: (one, text, why) => visits.tell(why ?? text) };
   const away = createTakenAway({ ...shared, button: 'blocks', tellRefusal: true, key: one => one.id, isKept: one => !!find(one),
-    wayTo: one => [blockChoice(one.id), `blocks:delete:${one.id}`], afterIt: () => ['block:own', 'kind:blocks'] });
+    wayTo: one => [blockChoice(one.id), `blocks:delete:${one.id}`, `yours:${one.id}`], afterIt: () => ['block:own', 'kind:blocks'] });
   const { save } = createOwnName({ ...shared, once: away.once });
 
   const copy = away.once(async one => {

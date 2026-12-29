@@ -1,6 +1,8 @@
 // Snow as deep as a test needs it, there at once: how it grows by itself is tested for its own sake (weather-field, weather-rules), and nobody else has to wait for that or know
 // how long it takes.
 
+import { brings, ends, fills, lend, sinksBack } from '../../engine/weather/lent.js';
+
 // On a field (engine/weather/field.js): on every column that shows, and all of the floor where any may lie there, `units` or as much as it can hold, fallen `at` that time (as the field's
 // clock has it).
 export function lay(field, { units = Infinity, at = field.at } = {}) {
@@ -12,6 +14,13 @@ export function lay(field, { units = Infinity, at = field.at } = {}) {
   field.fell = Math.max(field.fell, at);
   return field;
 }
+
+// So much more comes down on that heap at x, the way a Show me brings it (engine/weather/lent.js): up to what that would bring there, and it stays.
+export function brought(field, heap, x, units) { const { S } = field; brings(field, lend(field, heap, x - 20 * S, x + 20 * S, field.kind.above.deep), heap, x, units); }
+// All that it brings for somebody at x, there at once and only lent.
+export function lentAt(field, heap, x) { const { S } = field; fills(field, lend(field, heap, x - 20 * S, x + 20 * S, field.kind.above.deep)); }
+// And all of that is gone again.
+export function allSunk(field) { for (const its of field.lends) ends(field, its); sinksBack(field, Infinity); }
 
 // On a surface of engine/world.js, through what the weather gives the companions (hooks.weather), wherever it can be seen: how many units came to lie there. (`S`: how wide a column is.)
 export function layOn({ depthAt, put }, ledge, S, units = Infinity) {

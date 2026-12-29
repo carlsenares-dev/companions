@@ -71,10 +71,14 @@ export const attackMoveName = ({ id, label }) => tr(id, label);
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
-  if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
   const skin = recipe(key);
-  if (skin?.hex) return skin.label === skin.hex ? skin.hex : `${skin.label} ${skin.hex}`;
+  if (key.startsWith('my-') || skin?.hex) return label;      // (a person's own: the name in its file)
   return skin ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
+}
+// The same for whoever can't see it: two colors of somebody's own can both be called "Blue".
+export function skinNameHeard(design, key) {
+  const name = skinName(design, key), { hex } = recipe(key) ?? {};
+  return hex && name !== hex ? `${name} ${hex}` : name;
 }
 // Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
 export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);

@@ -372,11 +372,14 @@ test('everything undone in one that is kept already: its unfinished changes go, 
   await step(window, id, 3);
   assert.deepEqual(await skins.use('bit', id, { skin: colored(3, id), name: 'Sunset' }), { id, became: 'kept', worn: true });
   assert.deepEqual([inSkin(world.files.made.get(id)), world.files.made.size], [3, 1]);
-  // When the host can't take it away it says so, and what was kept is still there.
+  // When the host can't take it away it says so, and what was kept stays there until the next try.
   await step(window, id, 4);
   window.hook = failing('drafts.remove');
-  assert.deepEqual(await skins.keep('bit', id, null, 'Sunset', 'unchanged'), { id, became: 'refused', refused: { code: 'not-saved', text: STRINGS['made.no.not-saved'] } });
+  assert.deepEqual(await skins.keep('bit', id, null, 'Sunset', 'unchanged'), { id, became: 'refused', refused: { code: 'not-saved', text: STRINGS['made.draft.no.not-saved'] } });
   assert.deepEqual([colorsIn(world.files.drafts), row(window, id).draft], [[4], true]);
+  window.hook = null;
+  await pass(5000);
+  assert.deepEqual([colorsIn(world.files.drafts), row(window, id).draft, skins.unsent()], [[], false, []]);
 });
 
 test('one without a name gets the next free one', async () => {

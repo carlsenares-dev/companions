@@ -3,7 +3,7 @@
 // long it lasts; it never reaches into the next slot. Besides those there is the one somebody asked for, at `started` (0: never).
 // `often` is one of the words in weather-options.js: 'rarely', 'sometimes' or 'often', by chance; own times, whose slots are as long as from one to the next, each with a shower as long as was chosen, somewhere in it; or
 // 'always': it goes on from `started`, however long ago that was (0: since ever), and has no end. All times are the wall clock's, in ms; a shower's start belongs to it, its end doesn't.
-// A stop at `ended` (0: never) takes away every shower that began at or before it. (Of 'always' that is all of it, until `started` is later.)
+// A stop at `ended` (0: never) takes away every shower that began at or before it; by own times all of that slot, also a shower that was still to come in it. (Of 'always' that is all of it, until `started` is later.)
 //
 // Now and then one is a big snowfall (`heavy`): more comes down, faster, with gusts of wind. What lies there gets as high as after any other, only sooner. One that goes on for longer than any by chance has them now and then for a while, at
 // the times of those in the slots by chance.
@@ -33,7 +33,7 @@ let word = null, its = goesBy(word);                       // (the last one aske
 const waysOf = often => { if (often !== word) { its = goesBy(often); word = often; } return its; };
 const slotAt = ({ slot }, t) => Math.floor(t / slot);
 // Whether that slot has one that no stop took away.
-const has = (way, n, ended) => way.snows !== null && way.snows(n) && (!ended || way.startOf(n) > ended);
+const has = (way, n, ended) => way.snows !== null && way.snows(n) && (!ended || (way.lasts ? n > slotAt(way, ended) : way.startOf(n) > ended));
 // Where it snows always: since when, at `t`, or null when it doesn't then. (One that begins later than now, since the clock was set back, is no reason not to snow until then, but where it was stopped before.)
 const always = (way, t, started, ended) => (!way.always || (ended && (started <= ended || t < started)) ? null : t < started ? 0 : started);
 
@@ -58,6 +58,8 @@ export function strengthAt(now, often, started, ended = 0) {
 }
 const between = (now, start, end) => clamp(Math.min(now - start, end - now) / builds, 0, 1);
 const isLong = ({ lasts }) => lasts > longest;
+// Whether it goes on by that word for longer than any shower by chance: always, or by own times as long as that.
+export const snowsLong = often => { const way = waysOf(often); return !!way.always || isLong(way); };
 // In one that goes on for long, from `start` to `end`.
 function bigAt(now, start, end) {
   const n = Math.floor(now / SLOT);
@@ -70,11 +72,9 @@ export function gustAt(now, wind) {
   return (wind < 0 ? -1 : 1) * (gusts.most - Math.abs(wind)) * (least + (most - least) * number(n, 5)) * Math.sin(Math.PI * (now / gusts.every - n)) ** 2;
 }
 
-// Since when it is counted what there is only so often in a snowfall (fights, a snowman, a first snowball), at `now`, in the one that began at `began`: since then, or, in one that goes on for long, since the last full `anew`. (That one isn't
-// too short: at first it counts for one and a half at most, and half of one at least.)
+// Since when it is counted what there is only so often in a snowfall (fights, a snowman, a first snowball), at `now`, in the one that began at `began`: since then, or, in one that goes on for long, since the last full `anew` of it.
 export function countedSince(now, began, often) {
-  const turn = Math.floor(now / anew) * anew;
-  return waysOf(often).chance || turn - began < anew / 2 ? began : turn;
+  return waysOf(often).chance ? began : began + Math.max(0, Math.floor((now - began) / anew)) * anew;
 }
 
 // The two steps from one change to the next, for going through a stretch of time without making anything: until when it
@@ -108,7 +108,7 @@ export function beganAt(t, often, started, ended = 0) {
 export function nextSnow(t, to, often, started, ended = 0) {
   if (snowsUntil(t, often, started, ended) > t) return t;
   const way = waysOf(often), after = ended ? Math.max(t, ended) : t, next = started > ended && started > t && started < to ? started : to;
-  if (way.snows !== null) for (let slot = slotAt(way, after); slot * way.slot < next; slot++) if (way.snows(slot) && way.startOf(slot) > after) return Math.min(next, way.startOf(slot));
+  if (way.snows !== null) for (let slot = slotAt(way, after); slot * way.slot < next; slot++) if (has(way, slot, ended) && way.startOf(slot) > t) return Math.min(next, way.startOf(slot));
   return next;
 }
 
@@ -130,7 +130,7 @@ function countedBetween(from, to, often, started, ended) {
   const way = waysOf(often), isAsked = started > ended;
   if (way.always) { const ms = ended && !isAsked ? 0 : Math.max(0, to - (ended ? Math.max(from, started) : from)); return { ms, last: ms ? to : null }; }
   // (`free`: from then on no stop has taken any.) `until`: how much came by itself until then, counted from the clock's zero: `lasts` in every whole slot, and what there was in the last one.
-  const { slot, lasts } = way, stopped = slotAt(way, ended), free = Math.max(from, !ended ? from : has(way, stopped, ended) ? ended : (stopped + 1) * slot);
+  const { slot, lasts } = way, free = ended ? Math.max(from, (slotAt(way, ended) + 1) * slot) : from;
   const until = t => { const at = Math.max(t, free), n = slotAt(way, at); return n * lasts + clamp(at - way.startOf(n), 0, lasts); };
   const [a, b] = isAsked ? [clamp(started, from, to), clamp(started + asked, from, to)] : [to, to], n = slotAt(way, to), own = way.startOf(n) < to ? Math.min(to, way.endOf(n)) : way.endOf(n - 1);
   const last = Math.max(own > free ? own : from, b > a ? b : from);

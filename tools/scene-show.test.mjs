@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { open } from './lib/open-scene.mjs';
+import { animated, MY } from './lib/animated.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { props } from '../engine/stage.js';
 import { WITH_A_FRIEND, friendOf } from '../maker/scene-moves.js';
@@ -158,6 +159,19 @@ test('another design for one that is there stands in the same place, gray if it 
   put(next);
   assert.ok(await until(() => me('fox').design.name === 'Fox two')); await step(5);
   assert.deepEqual([feet(me('fox')), typeof me('fox').tint], [at, 'function']);
+});
+
+test('a fight animation in the menu plays on a visitor, who leaves again', async t => {
+  const { put, shows, me, cast, step, play } = await open(t);
+  put(animated(design('bit'), 'fight'));
+  await shows('wide', ['bit']); await step(20);
+  let paired = false;
+  const answer = await play('bit', 'bit.' + MY, { own: MY }, () => {
+    if (cast().includes('chrome') && me('bit').pose.variant?.startsWith(MY)) paired = true;
+  });
+  assert.ok(answer.played && paired);
+  await step(5);
+  assert.deepEqual(cast(), ['bit']);
 });
 
 // One of each kind. (Every move of everybody is tried in the browsers: check-scene.mjs.)

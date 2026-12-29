@@ -10,7 +10,11 @@ import { refuse } from './companions.js';
 import { colorName, textsWith } from './editor/kit.js';
 
 const format = 'companion-color', known = new WeakMap();
-export const calledColor = hex => colorName(textsWith(), hex);
+// As a name by itself: "Light blue".
+export function calledColor(hex) {
+  const [first, ...rest] = colorName(textsWith(), hex);
+  return first.toUpperCase() + rest.join('');
+}
 
 export function createColors({ runtime, made, host }) {
   if (known.has(runtime)) return known.get(runtime);

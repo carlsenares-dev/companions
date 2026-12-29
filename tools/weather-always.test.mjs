@@ -1,4 +1,4 @@
-// What lies there where it snows without a break or at own times (engine/weather/index.js, field.js, helpings.js), over days: how high it gets, what a page finds that slept or that opens later, More snow and a stop.
+// What lies there where it snows without a break or at own times (engine/weather/index.js, field.js, helpings.js), over days: how high it gets, what a page finds that slept or that opens later, and More snow. (A stop: tools/weather-long.test.mjs.)
 // On a made-up desktop with a made-up clock.   node --test tools/weather-always.test.mjs
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -92,16 +92,18 @@ test('always: More snow comes on top at any time, up to the highest there can be
   assert.ok(Math.abs(later - its) < 0.03 * its && later > 1.3 * without, `${its}, ${later}, ${without}`);
 });
 
-test('always, stopped: it goes as any other does, none comes for days, and asked for again it snows', async () => {
-  const page = await opens(NOON, { often: 'always', started: NOON });
-  await page.pass(2 * HOUR);
-  const ended = page.wall, still = { often: 'always', started: NOON, ended };
-  page.weather.set({ kind: 'off', bottom: true, ...still }); await page.pass(20 * SECOND, 100);
-  assert.ok(page.weather.over());
-  page.snow(still);
-  for (const ms of [10 * MINUTE, 3 * HOUR, 5 * DAY]) { await page.frame(33, ms); assert.deepEqual([all(lying(page)), page.weather.counts().flakes, page.weather.level()], [0, 0, 'still']); }
-  page.snow({ ...still, started: page.wall }); await page.pass(5 * MINUTE);
-  assert.ok(all(lying(page)) > 300);
+test('own times: what was asked for on top of a long shower a page that opens has, too, hours later in it and while its snow still lies after it; none once that is gone', async () => {
+  const often = '720/600', start = nextSnow(NOON, NOON + DAY, often, 0), { end } = showerAt(start, often, 0), started = start + 10 * MINUTE, chosen = { often, started };
+  const page = await opens(started, chosen);
+  page.snow({ ...chosen, more: 12 });
+  const lies = [];
+  for (const wall of [start + 3 * HOUR, end + 10 * MINUTE]) { await page.pass(wall - page.wall, 1900 * 4); lies.push([wall, all(lying(page))]); }
+  for (const [wall, there] of lies) {
+    const its = all(lying(await opens(wall, { ...chosen, more: 12 }))), without = all(lying(await opens(wall, chosen)));
+    assert.ok(Math.abs(its - there) < 0.05 * there && its > 1.2 * without, `${(wall - start) / MINUTE} minutes in: ${its}, there ${there}, without ${without}`);
+  }
+  const gone = end + 56 * MINUTE;
+  assert.deepEqual(lying(await opens(gone, { ...chosen, more: 12 })), lying(await opens(gone, chosen)));
 });
 
 test('always: now and then it is a big snowfall, with more flakes, and then an ordinary one again', async () => {

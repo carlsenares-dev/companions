@@ -17,12 +17,12 @@
 // next `use` tries that again, until the hat is opened anew.) A change, another `for`, Delete and a copy leave it alone: a hat that is gone is off all
 // heads and stays chosen, so it's on them again once it's back (engine/outfits.js).
 import { EVERYONE, hatWork, newMadeId, numbered } from '../engine/made-file.js';
-import { rowsOfHat } from '../engine/outfits.js';
 import { writeHat } from '../engine/own-file.js';
 import { isOwnSkin as isOwn } from '../engine/settings.js';
 import { bindMade } from '../runtime/made.js';
 import { loadSettings } from '../runtime/storage.js';
 import { t } from '../ui/strings.js';
+import { rowsOfHat } from './hat-rows.js';
 import { keepThings, ourPlace, refuseWith } from './kept-things.js';
 
 const FIRST = 'clawd';                                         // over whose head one is drawn when nobody says so, or that one is gone
@@ -90,9 +90,9 @@ export function createHats({ runtime, made, drafts, host }) {
     return on ? kept.open(EVERYONE, hat, { on }) : refuse('gone');
   });
   // companion: the one a new hat is put on. worn: whether it has it on now.
-  const use = answering(async (whose, id, { hat, name } = {}, companion = null) => {
+  const use = answering(async (whose, id, { hat, name, draft } = {}, companion = null) => {
     if (!hat) return refuse('failed');
-    const { answer, how } = await kept.use(whose, id, hat, name, companion ?? EVERYONE);
+    const { answer, how } = await kept.use(whose, id, hat, name, companion ?? EVERYONE, draft);
     if (answer.refused && !how) return answer;
     if (how?.hat === 'refused') notOn.add(answer.id); else notOn.delete(answer.id);
     return { ...answer, worn: how?.hat === 'saved' && !!get(whose, answer.id) };

@@ -120,10 +120,12 @@ function personAt(page, place, editor, told) {
       await until(() => me.keys().some(key => key.startsWith('begin:')), 'ways to begin');
       if (as) { if (!find('when:sleep')) me.click('when:change'); me.click(`when:${as}`); }
       const [first] = me.keys().filter(key => key.startsWith('begin:'));
-      await me.step(() => me.click(way ? `begin:${way}` : first), `begun ${way ?? first}`);
+      me.click(way ? `begin:${way}` : first);
       await me.laid();
+      await me.changePace();
       return me.last().plays.at(-1).id;
     },
+    changePace() { return me.step(() => me.click(find('pace:quick').getAttribute('aria-pressed') === 'true' ? 'pace:normal' : 'pace:quick'), 'change the first hold'); },
     async change(id) { me.click(`own:change:${id}`); await until(me.pictures, 'its pictures'); await me.laid(); },
     // (Out of one that was begun in there the way back leads over what it could begin with.)
     async home(back = () => me.click('back')) { await pause(); if (me.keys().some(key => key.startsWith('begin:'))) back(); await until(() => !me.making() && find('tab:moves'), 'the companion again'); },
@@ -174,7 +176,8 @@ const escape = me => press(me.find('grid') ? on() : me.place, 'Escape');
 const WAYS = {
   'Use it': async me => { await until(() => !me.off('use'), '“Use it” can be pressed'); me.click('use'); await me.home(); },
   Back: async me => { me.click('back'); await me.home(); },
-  'the key Escape': async me => { escape(me); await me.home(() => escape(me)); },
+  // (The first one closes what is said beside the pictures, when there is something.)
+  'the key Escape': async me => { if ([1, 2].some(n => me.says().includes(words('play.least', { n })))) escape(me); escape(me); await me.home(() => escape(me)); },
   'the window that closes': async me => { me.editor.now(); await me.editor.using(); me.close(); },
   'an end without a word': async me => me.close(),
   'a page that is hidden': async () => hide(),
@@ -500,7 +503,9 @@ async function stands(t, start) {
   await me.tab(); me.click('own:make');
   await until(() => me.find('when:idle'), 'its first question'); me.click('when:idle');
   await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still');
-  await until(() => me.pictures() && (me.told.length || isTight(me)), 'kept, or said why not'); await me.laid(); await pause();
+  await me.laid();
+  me.click('pace:quick');
+  await until(() => me.pictures() && (me.told.length || isTight(me)), 'kept, or said why not'); await pause();
   return me;
 }
 const FEWER = {
@@ -541,7 +546,7 @@ for (const [what, then] of Object.entries(FEWER)) test(`too many colors from the
 
 // ---------- on and off ----------
 // Takes one off. Now and then a click on it does that; where only one can play, a click on the ready one that was on before.
-const takeOff = (me, as, id) => me.step(() => me.click(as === 'idle' ? `own:${id}` : me.keys().find(key => key === `move:${as}:${movesOf(walker())[as]}` || key.startsWith('move:fly:'))), `${id} off`);
+const takeOff = (me, as, id) => me.step(() => me.click(as === 'idle' ? `own:${id}` : me.keys().find(key => key === `move:${as}:${movesOf(walker())[as]}`) ?? me.keys().find(key => key.startsWith(`move:${as}:`))), `${id} off`);
 test('picked and taken off again: the companion does what it did before', async t => {
   const before = { 'by itself': {}, 'nothing now and then': { idle: [] }, 'one thing now and then': { idle: ['topple'] } };
   for (const as of ['walk', 'sleep', 'attack', 'fly', 'idle']) for (const [what, picks] of Object.entries(before)) {
@@ -760,7 +765,7 @@ test('what is open on the companion is finished before one opens: a stroke, a na
     const says = does(me);
     me.click(id); await until(() => me.making(), 'the screen');
     assert.deepEqual(says(), wanted[what], what);
-    if (id === 'own:make') { await until(() => me.find('begin:still'), 'ways to begin'); await me.step(() => me.click('begin:still')); } else { await me.laid(); me.color(GREEN); await me.step(() => me.stroke([0, 0])); }
+    if (id === 'own:make') { await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still'); await me.laid(); await me.changePace(); } else { await me.laid(); me.color(GREEN); await me.step(() => me.stroke([0, 0])); }
     assert.deepEqual(says(), wanted[what], `${what}, with the animation`);
     await WAYS.Back(me);
     assert.deepEqual(says(), wanted[what], `${what}, afterwards`);
@@ -908,7 +913,7 @@ test('the host can’t keep it: that’s said where somebody is, and once it can
   assert.deepEqual([[0, 0], [1, 0]].map(where => at(playIn(me.last(), id), 0, where)), [RED, RED]);
 });
 
-test('a visit the host heard of ends with the companion told once more, so that what the bar says is true', async t => {
+test('a visit undone to its beginning tells the host once that the companion is back as it was', async t => {
   let answers = [], me = await open(t, walker(), { keeps: () => { const one = Promise.withResolvers(); answers.push(one); return one.promise; } });
   const start = me.now();
   await me.tab();
@@ -916,11 +921,9 @@ test('a visit the host heard of ends with the companion told once more, so that 
   await me.undoAll();
   const n = me.told.length;
   me.click('back'); await me.home();
-  await until(() => me.told.length > n, 'told once more');
+  assert.equal(me.told.length, n);
   assert.equal(me.last(), start);
   assert.ok(!me.says().includes(words('kept')), 'nothing is known yet');
-  answers.at(-1).resolve(true);
-  await until(() => me.says().includes(words('kept')), '“Draft kept”');
   answers.forEach(one => one.resolve(null));
 });
 
@@ -969,7 +972,7 @@ test('one whose moment is gone gets another: each can be reached with the keyboa
   const reached = new Set();
   me.find(moments().find(key => me.find(key).tabIndex >= 0)).focus();
   // (Going along them chooses, as everywhere: what can't be chosen for these pictures is passed or says why.)
-  for (let i = 0; i < 8; i++) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
+  for (let i = moments().length; i > 0; i--) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
   assert.deepEqual(moments().filter(key => !reached.has(key) && !me.off(key)), [], `the arrows reach all of them, not only ${[...reached]}`);
   me.color(RED); me.stroke([0, 0]);
   await me.step(() => me.click('when:idle'));
@@ -1154,7 +1157,7 @@ async function oneRun(t, run, did) {
     if (what === 'make') {
       const as = one(floats ? ['fly', 'sleep', 'attack', 'idle'] : ['walk', 'sleep', 'attack', 'idle']);
       const from = me.now(), id = await me.make(as, chance(0.5) ? 'still' : null);
-      visit = { id, from, steps: [null, playIn(me.last(), id)], now: 1, picture: 0 };
+      visit = { id, from, steps: [null, null, playIn(me.last(), id)], now: 2, picture: 0 };
     } else if (what === 'change') {
       const { id, as } = one(plays); did.push(as);
       const from = me.now();
@@ -1179,13 +1182,15 @@ async function oneRun(t, run, did) {
       if (!is) push({ ...next, body });                        // (a mouth can have been found by itself)
     } else if (what === 'stroke' || what === 'held') {
       if (!mine()) { did.pop(); continue; }
-      const [w, h] = me.size(), color = one([RED, GREEN, YELLOW, VIOLET]), [c, r] = [Math.floor(random() * w), Math.floor(random() * h)], next = structuredClone(mine());
-      const picture = visit.picture, row = next.pictures[picture].art[r].split(' '), is = row[c] === color;
+      const next = structuredClone(mine()), picture = visit.picture, { art } = next.pictures[picture], [w, h] = [art[0].split(' ').length, art.length], color = one([RED, GREEN, YELLOW, VIOLET]), [c, r] = [Math.floor(random() * w), Math.floor(random() * h)];
+      const row = art[r].split(' '), is = row[c] === color;
+      // (The paper has more room around the picture than the file: as much on the left as on the right, the rest above.)
+      const [wide, high] = me.size(), on = [c + Math.floor(wide / 2) - Math.floor(w / 2), r + high - h];
       me.color(color);
-      if (what === 'held') me.pointer('down', [c, r]); else me.stroke([c, r]);
+      if (what === 'held') me.pointer('down', on); else me.stroke(on);
       row[c] = color; next.pictures[picture].art[r] = row.join(' ');
       if (!is) add(next);
-      if (what === 'held') { me.now(); me.pointer('up', [c, r]); }
+      if (what === 'held') { me.now(); me.pointer('up', on); }
     } else if (what === 'picture') {
       const cards = me.keys().filter(key => key.startsWith('picture:')); if (!mine() || cards.length < 2) { did.pop(); continue; }
       visit.picture = Math.floor(random() * cards.length); me.click(cards[visit.picture]); await pause();
@@ -1193,10 +1198,10 @@ async function oneRun(t, run, did) {
       const key = what === 'add' ? 'row:add' : 'row:trash'; if (!mine() || me.off(key)) { did.pop(); continue; }
       // (What else goes with it, how long each shows for one, is read from what the host is told. The squares are the model's.)
       const art = mine().pictures.map(({ art }) => art);
-      // (It keeps as many as it needs, a walk two: Delete then says so and does nothing.)
+      // (It keeps as many as it needs, a walk and a flight two: Delete then says so and does nothing.)
       const heard = me.told.length, least = () => [1, 2].some(n => me.says().includes(words('play.least', { n })));
       me.click(key); await until(() => me.told.length > heard || (what === 'trash' && least()), `${key} does something, or says why not`);
-      if (me.told.length === heard) { did.push('(not that one)'); assert.ok(mine().pictures.length <= (mine().as === 'walk' ? 2 : 1), 'it could be deleted'); same(what); continue; }
+      if (me.told.length === heard) { did.push('(not that one)'); assert.ok(mine().pictures.length <= (['walk', 'fly'].includes(mine().as) ? 2 : 1), 'it could be deleted'); same(what); continue; }
       const last = playIn(me.last(), visit.id); await pause(); const open = me.keys().filter(key => key.startsWith('picture:')).findIndex(key => me.find(key).getAttribute('aria-pressed') === 'true');
       if (what === 'add') art.splice(visit.picture + 1, 0, art[visit.picture]); else art.splice(visit.picture, 1);
       assert.deepEqual(last.pictures.map(({ art }) => art), art);

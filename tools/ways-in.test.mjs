@@ -389,6 +389,21 @@ test('of anything else the size and the colors can be chosen', () => quietly(asy
   assert.deepEqual([page.begun[0].name, Object.keys(page.begun[0].source.colors).length], ['', 3], 'a name that says nothing is none');
 }));
 
+test('a detailed picture starts with more squares until somebody chooses a size', () => quietly(async () => {
+  const picture = made(160, 160, (x, y) => {
+    const r = Math.hypot(x - 80, y - 80);
+    return r < 72 && Math.floor(r / 5) % 2 === 0 ? [30, 80, 120, 255] : [0, 0, 0, 0];
+  });
+  const page = pictures({ files: { 'rings.png': { picture } } }), width = () => page.find('.ed-view canvas.spr').width;
+  page.choose('rings.png');
+  await page.drawn();
+  const slider = page.find(key('picture:size'));
+  assert.deepEqual([width(), slider.value], [48, '48']);
+  type(slider, '24');
+  await until(() => width() === 24, 'a smaller drawing');
+  assert.equal(slider.value, '24');
+}));
+
 test('of a part the whole is there again with one press', () => quietly(async () => {
   const page = pictures({ files: { 'a.png': { picture: photo } } });
   page.choose('a.png');
@@ -825,12 +840,13 @@ test('the frame says where the part begins and how large it is in the picture', 
   }
 });
 
-test('the paper and the picture repeat a square of four equal quarters', () => {
-  for (const [css, name, size] of [[EDITOR_CSS, '.ed-paper', 'calc(var(--sq) * 2)'], [WAYS_CSS, '.ed-crop', '16px']]) {
-    const rule = css.split(name + ' {')[1].split('}')[0];
-    assert.match(rule, /background: conic-gradient\((.+) 0deg 90deg, (.+) 90deg 180deg, \1 180deg 270deg, \2 270deg 360deg\)/);
-    assert.ok(rule.includes(`0 0 / ${size} ${size};`));
-  }
+test('the paper and the picture are the sky, and an empty square of the paper has a dot', () => {
+  const rule = (css, name) => css.split(name + ' {')[1].split('}')[0];
+  assert.equal(rule(WAYS_CSS, '.ed-crop').trim(), 'background: var(--stage);');
+  // (The size of the dots is that of a square, and what is under them is the sky.)
+  // (Behind the preview the squares are a pattern of four whole quarters: a repeating gradient can give triangles.)
+  assert.match(rule(EDITOR_CSS, '.ed-ground.checkered'), /conic-gradient\((.+) 0deg 90deg, (.+) 90deg 180deg, \1 180deg 270deg, \2 270deg 360deg\)/);
+  assert.match(rule(EDITOR_CSS, '.ed-paper'), /background: radial-gradient\(circle, .+\) 0 0 \/ var\(--sq\) var\(--sq\), var\(--stage\);/);
 });
 
 // Both can be on the page at once. (One name for the page with a picture and for the small pictures of an animation squeezed

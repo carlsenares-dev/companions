@@ -706,7 +706,8 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                     apps.see(&snap);
                     snap.spots = apps.place(&snap);
                     snap.web = apps.web(&snap);
-                    snap.by_hand = options.control.rules().by_hand;
+                    snap.icons = apps.icons();
+                    snap.by_hand = options.control.rules().by_hand();
                     let wanted = whose_titles(&snap, &options.control);
                     if titles.as_ref().map(|(of, _)| *of) != wanted {
                         titles = wanted.map(|(window, pid)| ((window, pid), Hooks::titles(pid)));

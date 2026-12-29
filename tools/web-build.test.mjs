@@ -16,7 +16,8 @@ import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
 
-const FIGHTS_MOST = 33500, SNOW_MOST = 155000;
+// With action ids and checks before snow notices spend their clocks, snow weighs 157,549 bytes gzip.
+const FIGHTS_MOST = 33500, SNOW_MOST = 158000;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
 
@@ -392,15 +393,16 @@ test('the script has no weather, and something in its place with all the runtime
   assert.ok(!(await readFile(path.join(folder, 'c.js'), 'utf8')).includes('weather.started'), 'the real one is left out');
   // Other stand-ins have the same names and answers as the real modules on a page.
   const standIn = async (name, where = 'runtime') => {
-    await writeFile(path.join(folder, `${name}.mjs`), map.sourcesContent[map.sources.findIndex(source => source.endsWith(`/${where}/${name}.js`))]);
-    return import(pathToFileURL(path.join(folder, `${name}.mjs`)));
+    const file = path.join(folder, `${where}-${name}.mjs`);
+    await writeFile(file, map.sourcesContent[map.sources.findIndex(source => source.endsWith(`/${where}/${name}.js`))]);
+    return import(pathToFileURL(file));
   };
   const compared = {
     'over-top': ['createOverTop', [], [['watch'], ['remember', {}], ['placeOn', {}], ['level', { anchor: { ledge: { geom: () => ({ y: 5 }) } } }, 7]]],
     shake: ['createShake', [{ run() {}, settle() {}, here: () => false, mates: () => [] }], [['see'], ['step'], ['carries', 'window'], ['clear', {}], ['clear']]],
   };
   // (Whatever else the build puts in the place of a module of the runtime: a new one has to be compared here, too.)
-  const elsewhere = ['edges', 'sight', 'follow-own'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
+  const elsewhere = ['edges', 'sight', 'follow-own', 'keep-free'], loaders = ['fights-source', 'paint-source', 'showme-source', 'together-source'], replaced = [];
   for (const [i, source] of map.sources.entries()) {
     const name = source.match(/\/runtime\/([\w-]+)\.js$/)?.[1];
     if (name && map.sourcesContent[i] !== await readFile(path.join(ROOT, 'runtime', `${name}.js`), 'utf8')) replaced.push(name);
@@ -418,6 +420,20 @@ test('the script has no weather, and something in its place with all the runtime
   const sight = await standIn('sight'), its = await import('../runtime/sight.js');
   assert.deepEqual(Object.keys(sight).sort(), Object.keys(its).sort());
   assert.deepEqual([sight.comesOut(it), await sight.intoSight({ me: it })], [its.comesOut(it), await its.intoSight({ me: it })]);
+  // Nor are text and controls kept free on it: the same answers as where a host doesn't ask for that.
+  const box = { l: 0, t: 0, r: 10, b: 10 }, floor = { geom: () => ({ x1: 0, x2: 10, y: 10 }) };
+  for (const [name, asked] of Object.entries({
+    occupied: [['lookAt', {}], ['keepsFree'], ['covers', box, floor, floor, () => 0], ['covers', box], ['clearFloor', floor, () => 0]],
+    'keep-free': [['goesFrom', it, true], ['goesFrom', it, false], ['clear', it, floor, 10, 4, 1, 9]],
+  })) {
+    const none = await standIn(name, 'engine'), real = await import(`../engine/${name}.js`);
+    for (const [what, ...given] of asked) assert.deepEqual(none[what](...given), real[what](...given), `${name}.${what}`);
+    assert.deepEqual(Object.keys(none).sort(), [...new Set(asked.map(([what]) => what))].sort(), `all of ${name}`);
+  }
+  const away = await standIn('keep-free'), hides = await import('../runtime/keep-free.js');
+  assert.deepEqual(Object.keys(away).sort(), Object.keys(hides).sort());
+  for (const what of ['isAway', 'mayComeBack', 'nowhere']) assert.deepEqual(away[what](it), hides[what](it), `keep-free.${what}`);
+  assert.equal(away.backAgain?.({ me: it }) ?? null, hides.backAgain({ me: it }), 'nobody is out of sight for want of a place');
   const transfers = await standIn('edges'), desktop = await import('../runtime/edges.js');
   assert.deepEqual(Object.keys(transfers).sort(), Object.keys(desktop).filter(name => name !== 'leaveSide').sort());
   assert.equal(transfers.SIDES.size, 0, 'the script accepts no monitor transfers');

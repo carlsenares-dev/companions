@@ -1038,9 +1038,14 @@ mod tests {
         let dir = Folder::new("debounce");
         let timing = Timing { quiet: Duration::from_millis(80), at_most: Duration::from_millis(400), retry: Duration::from_secs(5) };
         let s = Settings::open(&dir.0, timing, quiet_log()).settings;
+        let began = Instant::now();
         s.set("gatherings", "often").unwrap();
         std::thread::sleep(Duration::from_millis(20));
-        assert_eq!(dir.read(FILE), None, "not yet");
+        // (A busy computer can wake this thread so late that the quiet time is over: then it may be there, rightly.)
+        let soon = dir.read(FILE);
+        if began.elapsed() < timing.quiet {
+            assert_eq!(soon, None, "not yet");
+        }
         assert!(wait_for(|| dir.read(FILE).is_some(), Duration::from_secs(2)), "saved after the quiet time");
         assert_eq!(saved_values(&dir)["gatherings"], json!("often"));
 
