@@ -160,7 +160,7 @@ pub struct PanelConfig {
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
     /// companions of the first start.
     click_opens_by_default: &'static [&'static str],
-    /// "Also in full screen" until it is switched (`desktop.overFullScreen`), or none where
+    /// "Show over full-screen apps" until it is switched (`desktop.overFullScreen`), or none where
     /// this system has no such switch.
     over_full_screen_default: Option<bool>,
     /// Whether "Extra sharp" changes anything on one of the monitors (`Overlays::fine_screen`): only then
@@ -171,8 +171,6 @@ pub struct PanelConfig {
     places: bool,
     /// Of which engines the pages are read until somebody chooses (`Engine::pages_on`).
     pages_on: Vec<Engine>,
-    /// The apps that have no places inside (`places::NO_INSIDE`): the page offers only their windows.
-    no_inside: &'static [&'static str],
     /// The taskbar is the Dock (macOS): its row is the Dock's icons, not a search box.
     dock: bool,
     /// Whether the Accessibility permission is given now (macOS: the row "Icons and text in
@@ -1049,7 +1047,6 @@ pub async fn settings_attach(
             fine_screen: overlays.fine_screen(),
             places: cfg!(any(windows, target_os = "macos")),
             pages_on: [Engine::Chromium, Engine::WebKit].into_iter().filter(|e| e.pages_on()).collect(),
-            no_inside: crate::places::NO_INSIDE,
             dock: cfg!(target_os = "macos"),
             #[cfg(target_os = "macos")]
             accessibility: Some(crate::system::trusted()),
