@@ -28,7 +28,7 @@ function browser({ room = Infinity } = {}) {
   // blocked: whatever is written is refused for want of room, or only what is written to that key, or what this says of it.
   const lines = new Map(), written = [], how = { blocked: false };
   const locks = { request(name, job) { const answer = (lines.get(name) ?? Promise.resolve()).then(job); lines.set(name, answer.catch(() => {})); return answer; } };
-  function tab({ asleep = false } = {}) {                      // (asleep: it hears of no change in another one)
+  function tab({ asleep = false, unlocked = false } = {}) {    // (asleep: it hears of no change in another one. unlocked: a browser without locks)
     const page = new EventTarget(), heard = [], screen = [];
     const others = (key, newValue) => { for (const one of tabs) if (one !== page) one.dispatchEvent(Object.assign(new Event('storage'), { key, newValue, storageArea: one.storage })); };
     const storage = page.storage = {
@@ -45,7 +45,7 @@ function browser({ room = Infinity } = {}) {
       clear() { values.clear(); others(null, null); },
     };
     if (!asleep) tabs.push(page);
-    const kept = createKept({ storage, page, locks, setOnScreen: (one, on) => screen.push([one, on]) });
+    const kept = createKept({ storage, page, locks: unlocked ? null : locks, setOnScreen: (one, on) => screen.push([one, on]) });
     kept.subscribe(change => heard.push(change));
     return { kept, storage, heard, screen };
   }
@@ -146,7 +146,7 @@ test('an entry whose number can\'t be one hides nothing that was deleted', async
   await drafts.save(id(1), draft('One'), 0);
   values.set('draft.' + id(2), `-9999999999999999999 5 ${draft('Two')}`);
   await quietly(() => drafts.remove(id(1), 1));
-  assert.deepEqual((await tab().kept.drafts.deleted()).all.map(one => [one.id, one.text]), [[id(1), draft('One')]]);
+  assert.deepEqual((await tab().kept.drafts.deleted()).all.map(one => [one.id, one.text]), [[id(1), draft('One')], [id(2), draft('Two')]]);
 });
 
 test('of the deleted ones the 50 newest of a kind stay', async t => {
@@ -522,6 +522,25 @@ test('a skin that was taken out of a drawing and what was unfinished of it make 
   assert.deepEqual(texts(), []);
 });
 
+test('a second tab sees the problem go without writing a deletion in its place', async () => {
+  const { tab, values } = browser(), key = 'made.' + id(1);
+  values.set(key, '7 {');
+  const first = tab(), other = tab();
+  const made = createMade({ host: other.kept, runtime: pretendRuntime() });
+  await made.ready;
+  const row = made.problems()[0];
+  const entry = other.kept.problemEntry(row);
+  await first.kept.list();
+  let changed = 0;
+  made.onProblems(() => changed++);
+  await first.kept.problemEntry(row).remove();
+  await other.kept.list();
+  assert.ok(changed);
+  assert.deepEqual(made.problems(), []);
+  await assert.rejects(entry.remove(), { code: 'changed' });
+  assert.equal(values.has(key), false);
+});
+
 test('what changes in the storage in another way is a change with a number of its own', async () => {
   const { tab, values } = browser();
   values.set('made.' + id(2), '{"without":"a number"}');
@@ -551,7 +570,7 @@ test('a number that can not be a count of changes is damage, and the others go o
     const { rev, files } = await one.kept.list();
     assert.ok(rev < 10, `${number}: ${rev}`);
     assert.deepEqual(files.find(f => f.id === id(2)), change(2, 5, 'two'));
-    assert.equal(files.find(f => f.id === id(1)).text, `${number} text`, 'nothing of it is lost');
+    assert.equal(files.find(f => f.id === id(1)).text, 'text', 'nothing of it is lost');
     const saved = await other.kept.save(id(2), 'two, changed', 5);
     assert.ok(saved.rev > 5 && saved.rev < 10, `${number}: ${saved.rev}`);
     const again = await one.kept.save(id(2), 'and again', saved.rev);
@@ -715,6 +734,32 @@ for (const where of ['a tab', 'a page without a storage']) test(`a draft that wa
   assert.deepEqual([(await drafts.deleted()).all, (await drafts.restore(id(1), 4)).text], [[], draft('Pebble')], 'the same for one in which nothing was left');
 });
 
+test('the text of a draft that was used goes from the storage when a page is opened the next time, and the page it was used in can still take that back', async () => {
+  const { tab, values } = browser(), first = tab(), { kept } = first, texts = () => [1, 2, 3].map(n => values.get('draft.' + id(n)));
+  await kept.save(id(1), 'a companion', 0);
+  for (const [n, name] of [[1, 'Pebble'], [2, 'Moss'], [3, 'Fern']]) await kept.drafts.save(id(n), draft(name), 0);
+  await kept.drafts.remove(id(1), 1, { into: id(1), rev: 1 });
+  await kept.drafts.remove(id(2), 2);
+  const [, moss, fern] = texts();
+  const next = tab();
+  assert.deepEqual((await next.kept.drafts.list()).files, [change(3, 3, draft('Fern'))]);
+  assert.deepEqual(texts(), ['4', moss, fern], 'what is unfinished and what is in the list of the deleted ones stays');
+  assert.deepEqual((await next.kept.drafts.deleted()).all.map(one => one.text), [draft('Moss')]);
+  assert.deepEqual(await kept.drafts.restore(id(1), 4), change(1, 6, draft('Pebble')));
+  assert.deepEqual(await all({ kept: next.kept.drafts }), { [id(1)]: draft('Pebble'), [id(3)]: draft('Fern') });
+  assert.deepEqual(await all(tab()), { [id(1)]: 'a companion' });
+});
+
+test('where no lock keeps other tabs out, opening a page writes nothing over what they keep', async () => {
+  const { tab, values, written } = browser(), { kept } = tab({ unlocked: true });
+  await kept.save(id(1), 'a companion', 0);
+  await kept.drafts.save(id(1), draft('Pebble'), 0);
+  await kept.drafts.remove(id(1), 1, { into: id(1), rev: 1 });
+  const before = [...values], writes = written.length;
+  await tab({ unlocked: true }).kept.drafts.list();
+  assert.deepEqual([[...values], written.length], [before, writes]);
+});
+
 test('the texts of drafts that were used go first when there is no room, and take the place of none that is listed', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: 1 });
   const { tab, values, room } = browser(), { kept } = tab(), { drafts } = kept, size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
@@ -771,7 +816,7 @@ test('a draft from a newer version stays as it is, and a damaged one goes aside;
   assert.deepEqual(files, [change(1, 7, newer), change(3, 4, draft('Moss'))]);
   assert.deepEqual(problems, [2, 4].map(n => ({ id: id(n), problem: 'damaged', file: `draft.${id(n)}.damaged` })));
   assert.deepEqual([values.get(`draft.${id(2)}.damaged`), values.get(`draft.${id(4)}.damaged`), rev], ['{ half of it', 'no number', 9]);
-  assert.deepEqual(await other.kept.drafts.list(), { rev, files, problems: [] });
+  assert.deepEqual(await other.kept.drafts.list(), { rev, files, problems });
   for (const ask of [kept => kept.save(id(1), draft('mine'), 7), kept => kept.remove(id(1)), kept => kept.remove(id(1), 7), kept => kept.save(id(5), newer, 0)]) {
     await assert.rejects(ask(other.kept.drafts), error => error.code === 'newer' && !('now' in error));
   }

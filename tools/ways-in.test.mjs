@@ -840,13 +840,12 @@ test('the frame says where the part begins and how large it is in the picture', 
   }
 });
 
-test('the paper and the picture are the sky, and an empty square of the paper has a dot', () => {
-  const rule = (css, name) => css.split(name + ' {')[1].split('}')[0];
-  assert.equal(rule(WAYS_CSS, '.ed-crop').trim(), 'background: var(--stage);');
-  // (The size of the dots is that of a square, and what is under them is the sky.)
-  // (Behind the preview the squares are a pattern of four whole quarters: a repeating gradient can give triangles.)
-  assert.match(rule(EDITOR_CSS, '.ed-ground.checkered'), /conic-gradient\((.+) 0deg 90deg, (.+) 90deg 180deg, \1 180deg 270deg, \2 270deg 360deg\)/);
-  assert.match(rule(EDITOR_CSS, '.ed-paper'), /background: radial-gradient\(circle, .+\) 0 0 \/ var\(--sq\) var\(--sq\), var\(--stage\);/);
+test('the paper and the picture repeat a square of four equal quarters', () => {
+  for (const [css, name, size] of [[EDITOR_CSS, '.ed-paper', 'calc(var(--sq) * 2)'], [WAYS_CSS, '.ed-crop', '16px']]) {
+    const rule = css.split(name + ' {')[1].split('}')[0];
+    assert.match(rule, /background: conic-gradient\((.+) 0deg 90deg, (.+) 90deg 180deg, \1 180deg 270deg, \2 270deg 360deg\)/);
+    assert.ok(rule.includes(`0 0 / ${size} ${size};`));
+  }
 });
 
 // Both can be on the page at once. (One name for the page with a picture and for the small pictures of an animation squeezed

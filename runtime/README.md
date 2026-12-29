@@ -567,11 +567,17 @@ who is on screen wasn't saved.
 `bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
 `kept(id)` (a companion's `{ rev, text, design, source, locked }`, with `built` when its file has it, or null), `all()` (the companions' ids; `all(kind)`: those
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
-the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
-removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
+the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, with their kind where the text says one.
+With id null and `unreadable` there was no list.
 not in it is the file that a deleted skin of a companion somebody made has for a moment, `maker/skins-in-drawing.js`),
 `settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
 it never rejects) and `stop()`.
+
+A host's `problems()` adds the entries left out of its list, including any damaged copies kept aside.
+`onProblems(fn)` tells when they change. For each file in either list, the host's `problemEntry(row)`
+gives the exact name, a stamp and a `remove()` bound to that entry. Only the second press calls it.
+It checks the entry again under the lock and returns true only after removing it for good.
+Ordinary changes still leave newer and oversized files alone.
 
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:

@@ -90,9 +90,9 @@ export function createHats({ runtime, made, drafts, host }) {
     return on ? kept.open(EVERYONE, hat, { on }) : refuse('gone');
   });
   // companion: the one a new hat is put on. worn: whether it has it on now.
-  const use = answering(async (whose, id, { hat, name, draft } = {}, companion = null) => {
+  const use = answering(async (whose, id, { hat, name } = {}, companion = null) => {
     if (!hat) return refuse('failed');
-    const { answer, how } = await kept.use(whose, id, hat, name, companion ?? EVERYONE, draft);
+    const { answer, how } = await kept.use(whose, id, hat, name, companion ?? EVERYONE);
     if (answer.refused && !how) return answer;
     if (how?.hat === 'refused') notOn.add(answer.id); else notOn.delete(answer.id);
     return { ...answer, worn: how?.hat === 'saved' && !!get(whose, answer.id) };

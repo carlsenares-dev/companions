@@ -1,17 +1,12 @@
 // A drawing and the skins still being colored for it share one Delete. The companion goes last
 // and comes back first. While it's here, any marked drafts in Recently deleted belong back here,
 // too. That holds after a stop between writes, including while putting them back.
-import { listOfWork, markLockedDraft, readDraft, writeDraft } from '../engine/made-file.js';
+import { listOfWork, readDraft, writeDraft } from '../engine/made-file.js';
 import { refuse } from './companions.js';
 
 export function withCompanion({ host, made, ask, live }) {
   const drafts = host.drafts;
-  function mark({ id, rev, ...file }, on) {
-    if (!file.owner) return ask(drafts.save(id, writeDraft({ ...file, withCompanion: on }), rev));
-    const text = !!file.withCompanion === on ? file.text : markLockedDraft(file.text, on);
-    if (!text) throw new Error('Cannot mark this draft.');
-    return ask(drafts.save(id, text, rev));
-  }
+  const mark = ({ id, rev, ...file }, on) => ask(drafts.save(id, writeDraft({ ...file, withCompanion: on }), rev));
 
   // The host can have more than fits in one answer. A draft that's back makes room for the next.
   async function recover(owner) {
@@ -25,7 +20,7 @@ export function withCompanion({ host, made, ask, live }) {
         for (const one of list.all) {
           const file = readDraft(one?.text);
           if (!file.withCompanion) continue;
-          const { id, rev, which } = one, whose = file.kind ? listOfWork(file.owner ?? file.source) : id;
+          const { id, rev, which } = one, whose = file.kind ? listOfWork(file.source) : id;
           if ((owner && owner !== whose) || !made.isMade(whose) || tried.has(id)) continue;
           tried.add(id);
           try {
@@ -36,7 +31,7 @@ export function withCompanion({ host, made, ask, live }) {
         if (!more || !progress) break;
       }
       for (const file of live()) if (file.withCompanion) {
-        const whose = file.kind ? listOfWork(file.owner ?? file.source) : file.id;
+        const whose = file.kind ? listOfWork(file.source) : file.id;
         if ((!owner || owner === whose) && made.isMade(whose)) await mark(file, false);
       }
     } catch { failed = true; }

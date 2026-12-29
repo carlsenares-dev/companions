@@ -6,7 +6,7 @@
 //! - Only this module reads and writes there. A page names a file by its id (`my-` and 12 of `a-z0-9`), and a
 //!   file's name is built from nothing but an id that passed that test (`Id`).
 //! - A file of a kind or a version this app doesn't know (`Newer`), or longer than a file may be, stays exactly as it is,
-//!   also among the deleted: not loaded, never written over, set aside, deleted, removed at the start or brought back.
+//!   also among the deleted. Only erase_problem can unlink the particular entry a person confirmed.
 //! - A file is written whole into a temporary file that then replaces it. `save` answers once it is in
 //!   place, or says why it isn't (`Refused`).
 //! - A damaged file is kept aside as `<id>.damaged.json` and the rest goes on. Files with other names are none of ours.
@@ -107,6 +107,29 @@ pub(crate) struct Limits {
     pub file: u64,
     pub count: usize,
     pub total: Option<u64>,
+}
+
+/// After checking the version, count containers just as the page does, before
+/// taking out the source for an overlay. The JSON has already been parsed.
+pub(crate) fn too_deep(text: &str) -> bool {
+    let (mut depth, mut quoted, mut escaped) = (0usize, false, false);
+    for byte in text.bytes() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if quoted => escaped = true,
+            b'"' => quoted = !quoted,
+            _ if quoted => {}
+            b'{' | b'[' => {
+                depth += 1;
+                if depth > 64 {
+                    return true;
+                }
+            }
+            b'}' | b']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    false
 }
 
 /// What a text is.
@@ -225,6 +248,39 @@ pub struct Problem {
     /// The file's name now.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub file: String,
+}
+
+/// A problem without a change number keeps the identity of the directory entry.
+#[derive(Clone, Debug, Serialize)]
+pub struct ListedProblem {
+    #[serde(flatten)]
+    pub info: Problem,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stamp: Option<String>,
+}
+
+#[derive(Clone, Deserialize)]
+pub struct Target {
+    pub file: String,
+    pub stamp: Option<String>,
+}
+
+fn stamp(path: &Path) -> Option<String> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    let time = meta.modified().ok()?;
+    let tag = format!("{}:{time:?}:{:?}:{}", meta.len(), meta.created().ok(), meta.is_symlink());
+    #[cfg(unix)]
+    let tag = {
+        use std::os::unix::fs::MetadataExt;
+        format!("{tag}:{}:{}:{}:{}", meta.dev(), meta.ino(), meta.ctime(), meta.ctime_nsec())
+    };
+    Some(tag)
+}
+
+fn listed(dir: &Path, info: Problem) -> ListedProblem {
+    // If metadata was unavailable, the first confirmation can only refresh the row.
+    let stamp = (!info.file.is_empty()).then(|| stamp(&dir.join(&info.file)).unwrap_or_default());
+    ListedProblem { info, stamp }
 }
 
 /// A file as a page gets it when it starts. `rev`: the number of its last change.
@@ -662,6 +718,8 @@ fn clear<F: File>(dir: &Path, one: &DeletedFile, log: &Log) -> bool {
 
 struct Files<F> {
     loaded: BTreeMap<String, F>,
+    // Also notice another file with identical text at the same name.
+    stamps: BTreeMap<String, String>,
     /// The number of the last change of anything, and of each file's last one: also of those
     /// that are gone.
     rev: u64,
@@ -669,7 +727,7 @@ struct Files<F> {
     /// The number of each deletion since the app started, and the highest `Which` one has got.
     deletions: BTreeMap<DeletedFile, u64>,
     last_deletion: u64,
-    problems: Vec<Problem>,
+    problems: Vec<ListedProblem>,
 }
 
 impl<F> Files<F> {
@@ -680,7 +738,8 @@ impl<F> Files<F> {
 
     /// `id` changed: the number of that. What was said about its place at the start is over.
     fn changed(&mut self, id: &Id) -> u64 {
-        self.problems.retain(|p| p.id != id.0 || p.file != id.file());
+        self.stamps.remove(&id.0);
+        self.problems.retain(|p| p.info.id != id.0 || p.info.file != id.file());
         let rev = self.next_rev();
         self.revs.insert(id.0.clone(), rev);
         rev
@@ -697,12 +756,12 @@ impl<F> Files<F> {
 
     /// Whether its file was not read at the start because there was no room for it.
     fn had_no_room(&self, id: &Id) -> bool {
-        self.problems.iter().any(|p| p.id == id.0 && matches!(p.problem, Trouble::TooMany | Trouble::TooMuch))
+        self.problems.iter().any(|p| p.info.id == id.0 && matches!(p.info.problem, Trouble::TooMany | Trouble::TooMuch))
     }
 }
 
 fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
-    let mut files = Files { loaded: BTreeMap::new(), rev: 0, revs: BTreeMap::new(), deletions: BTreeMap::new(), last_deletion: 0, problems: Vec::new() };
+    let mut files = Files { loaded: BTreeMap::new(), stamps: BTreeMap::new(), rev: 0, revs: BTreeMap::new(), deletions: BTreeMap::new(), last_deletion: 0, problems: Vec::new() };
     // (Once it couldn't be read, "nobody there" isn't believed at once either: the folder may just be coming back.)
     let mut barred = false;
     let not_yet = |ids: &io::Result<Vec<Id>>| {
@@ -713,16 +772,30 @@ fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
         Ok(ids) => ids,
         Err(e) => {
             log(json!({ "kind": F::LOG, "problem": "the folder can't be read", "error": e.to_string() }));
-            files.problems.push(Problem { id: String::new(), problem: Trouble::Unreadable, file: String::new() });
+            files.problems.push(listed(dir, Problem { id: String::new(), problem: Trouble::Unreadable, file: String::new() }));
             return files;
         }
     };
+    // Only the exact recovery names this store writes. They take no places in the live list.
+    let aside = named_in(dir, |name| {
+        let name = name.to_str()?;
+        let (prefix, _) = name.split_once(".damaged")?;
+        let id = Id::of(prefix).ok()?;
+        (1..=MAX_ASIDE).find(|&n| id.damaged_file(n) == name).map(|n| (id, n))
+    }).unwrap_or_default();
+    for (id, n) in aside {
+        let file = id.damaged_file(n);
+        files.problems.push(listed(dir, Problem { id: id.0, problem: Trouble::Damaged, file }));
+    }
     let mut found = look_at_all(dir, &ids[..ids.len().min(F::LIMITS.count)]).into_iter();
     for id in &ids {
         let (problem, file) = match found.next() {
             None => (Trouble::TooMany, id.file()),
             Some(Found::Good(file)) => {
                 files.changed(id);
+                if let Some(tag) = stamp(&dir.join(id.file())) {
+                    files.stamps.insert(id.0.clone(), tag);
+                }
                 files.loaded.insert(id.0.clone(), file);
                 continue;
             }
@@ -733,7 +806,7 @@ fn load<F: File>(dir: &Path, log: &Log) -> Files<F> {
             Some(Found::Unreadable { .. }) => (Trouble::Unreadable, id.file()),
         };
         log(json!({ "kind": F::LOG, "problem": problem, "id": id.0, "file": file }));
-        files.problems.push(Problem { id: id.0.clone(), problem, file });
+        files.problems.push(listed(dir, Problem { id: id.0.clone(), problem, file }));
     }
     files
 }
@@ -814,8 +887,118 @@ impl<F: File> Store<F> {
         self.files().next_rev()
     }
 
-    /// The files found at start that were not loaded, as long as nothing else became of them.
+    /// The problems without their stamps, for tests of the list.
+    #[cfg(test)]
     pub fn problems(&self) -> Vec<Problem> {
+        self.files().problems.iter().map(|one| one.info.clone()).collect()
+    }
+
+    /// Only for the entry named in the confirmation. The caller gets the new problem
+    /// list under the same lock, even if somebody else changed the file first.
+    pub fn erase_problem(
+        &self, id: &str, on: u64, target: &Target, tell: impl FnOnce(Change<'_, F>),
+        report: impl FnOnce(u64, Vec<ListedProblem>),
+    ) -> Result<Gone, Refused> {
+        let id = Id::of(id)?;
+        let _order = self.hold();
+        let result = self.erase_entry(&id, on, target, tell);
+        let rev = self.next_rev();
+        report(rev, self.listed_problems());
+        result
+    }
+
+    fn erase_entry(&self, id: &Id, on: u64, target: &Target, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
+        let changed = || refused(Code::Changed, "the entry has changed");
+        let active = target.file == id.file();
+        // Only a generated name, or an exact match in the store's own list, can become a path.
+        let numbered = target.stamp.is_none();
+        if numbered {
+            let files = self.files();
+            if !active || on == 0 || files.rev_of(&id.0) != on || !files.loaded.contains_key(&id.0) {
+                return Err(changed());
+            }
+        } else if !self.files().problems.iter().any(|p| p.info.id == id.0 && p.info.file == target.file && p.stamp == target.stamp) {
+            return Err(changed());
+        }
+        let path = self.dir.join(&target.file);
+        if !fs::symlink_metadata(&self.dir).is_ok_and(|meta| meta.is_dir())
+            || (F::LOG == "draft" && !self.dir.parent().is_some_and(|parent| fs::symlink_metadata(parent).is_ok_and(|meta| meta.is_dir())))
+        {
+            return Err(changed());
+        }
+        let now = stamp(&path);
+        let regular = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file());
+        let same = if numbered {
+            let original = self.files().stamps.get(&id.0).cloned();
+            regular && original == now && matches!(self.look_again(id), Found::Good(ref there) if self.is_known(id, there))
+        } else {
+            now == target.stamp
+        };
+        if !same || now.is_none() || stamp(&path) != now {
+            if active {
+                self.refresh_entry(id, tell);
+            } else {
+                let mut files = self.files();
+                files.problems.retain(|p| p.info.file != target.file);
+                if !is_free(&path) {
+                    let info = Problem { id: id.0.clone(), file: target.file.clone(), problem: Trouble::Damaged };
+                    files.problems.push(listed(&self.dir, info));
+                }
+            }
+            return Err(changed());
+        }
+        // Unlink only this name. A link in the problem list never names its target here.
+        fs::remove_file(&path).map_err(|e| self.failed(id, &e.to_string()))?;
+        let rev = {
+            let mut files = self.files();
+            if active {
+                files.loaded.remove(&id.0);
+                files.changed(id)
+            } else {
+                files.problems.retain(|p| p.info.file != target.file);
+                files.next_rev()
+            }
+        };
+        if active {
+            tell(Change::Removed { id: &id.0, rev });
+        }
+        Ok(Gone { id: id.0.clone(), rev, text: None, which: None })
+    }
+
+    // Reclassify a replacement without moving it or saving anything in its place.
+    fn refresh_entry(&self, id: &Id, tell: impl FnOnce(Change<'_, F>)) {
+        let path = self.dir.join(id.file());
+        let problem = match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Ok(meta) if meta.is_file() => match self.look_again(id) {
+                Found::Good(file) => {
+                    let had = self.files().loaded.get(&id.0).map(|known| known.text().len() as u64);
+                    match self.room_for(id, file.text().len() as u64, had) {
+                        Ok(()) => { self.arrived(id, file, tell); return; }
+                        Err(e) if e.code == Code::TooMany => Some(Trouble::TooMany),
+                        Err(_) => Some(Trouble::TooMuch),
+                    }
+                }
+                Found::Nothing => None,
+                Found::Newer(_) => Some(Trouble::Newer),
+                Found::TooLong(_) => Some(Trouble::TooBig),
+                Found::Damaged(_) => Some(Trouble::Damaged),
+                Found::Unreadable { .. } => Some(Trouble::Unreadable),
+            },
+            _ => Some(Trouble::Unreadable),
+        };
+        let row = problem.map(|problem| listed(&self.dir, Problem { id: id.0.clone(), file: id.file(), problem }));
+        let rev = {
+            let mut files = self.files();
+            files.loaded.remove(&id.0);
+            let rev = files.changed(id);
+            files.problems.extend(row);
+            rev
+        };
+        tell(Change::Removed { id: &id.0, rev });
+    }
+
+    pub fn listed_problems(&self) -> Vec<ListedProblem> {
         self.files().problems.clone()
     }
 
@@ -909,7 +1092,11 @@ impl<F: File> Store<F> {
         let file = set_aside(&self.dir, id);
         (self.log)(json!({ "kind": F::LOG, "problem": Trouble::Damaged, "id": id.0, "file": file }));
         match file {
-            Some(_) => Ok(()),
+            Some(file) => {
+                let one = listed(&self.dir, Problem { id: id.0.clone(), problem: Trouble::Damaged, file });
+                self.files().problems.push(one);
+                Ok(())
+            }
             None => Err(refused(Code::WriteFailed, "the damaged file that is there can't be kept aside")),
         }
     }
@@ -920,13 +1107,8 @@ impl<F: File> Store<F> {
     /// one that wasn't loaded because there was no room for it has 0. Ok once that is done and `tell` has been called;
     /// refused, it is still there.
     pub fn delete(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
-        let _order = self.hold();
-        self.delete_held(id, on, used, tell)
-    }
-
-    /// The caller already holds this store, then the drafts, in that order.
-    pub(crate) fn delete_held(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
         let id = Id::of(id)?;
+        let _order = self.hold();
         let there = match self.look_again(&id) {
             Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, other, tell)),
             there => there,
@@ -1206,9 +1388,14 @@ impl<F: File> Store<F> {
 
     /// Its file is in place: it is kept in memory and the pages hear of it. The number of this change.
     fn arrived(&self, id: &Id, file: F, tell: impl FnOnce(Change<'_, F>)) -> u64 {
+        let tag = stamp(&self.dir.join(id.file()));
         let (rev, before) = {
             let mut files = self.files();
-            (files.changed(id), files.loaded.insert(id.0.clone(), file.clone()))
+            let rev = files.changed(id);
+            if let Some(tag) = tag {
+                files.stamps.insert(id.0.clone(), tag);
+            }
+            (rev, files.loaded.insert(id.0.clone(), file.clone()))
         };
         let mut line = json!({ "kind": F::LOG, "event": "saved", "id": id.0, "rev": rev, "bytes": file.text().len() });
         if let Some(line) = line.as_object_mut() {
@@ -1222,5 +1409,97 @@ impl<F: File> Store<F> {
     fn failed(&self, id: &Id, why: &str) -> Refused {
         (self.log)(json!({ "kind": F::LOG, "problem": "not done", "id": id.0 }));
         refused(Code::WriteFailed, why)
+    }
+}
+
+/// The same checks for every kind, including drafts.
+#[cfg(test)]
+pub(crate) fn check_problem_entries<F: File + Send>(root: &Path, refused: &str, repaired: &str) {
+    let id = "my-000000000001";
+    let active = format!("{id}.json");
+    let aside = format!("{id}.damaged-2.json");
+    let open = |dir: &Path| Store::<F>::open(dir.into(), Arc::new(|_| {}), Arc::new(SystemTime::now)).0;
+    let newer = refused.replace("\"version\":1", "\"version\":2");
+    let deep = format!("{{\"nested\":{}0{},{}", "[".repeat(1000), "]".repeat(1000), &newer[1..]);
+    for (n, original) in [refused.to_owned(), "{".into(), deep, "x".repeat(MAX_FILE + 1)].into_iter().enumerate() {
+        let dir = root.join(n.to_string());
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(&aside), "another").unwrap();
+        fs::write(dir.join(&active), original).unwrap();
+        let store = open(&dir);
+        let row = store.listed_problems().into_iter().find(|one| one.info.file != aside);
+        let (on, target) = if let Some(one) = row {
+            assert_ne!(n, 0);
+            assert_eq!(one.info.problem, [Trouble::Damaged, Trouble::Newer, Trouble::TooBig][n - 1]);
+            assert!(one.stamp.is_some());
+            (0, Target { file: one.info.file, stamp: one.stamp })
+        } else {
+            assert_eq!(n, 0);
+            (1, Target { file: active.clone(), stamp: None })
+        };
+        if n >= 2 {
+            assert_eq!(store.delete(id, Some(0), false, |_| {}).unwrap_err().code, Code::Newer);
+            assert_eq!(store.save(id, repaired, 0, |_| {}).unwrap_err().code, Code::Newer);
+        }
+        // A plain file where the deleted folder would go.
+        fs::write(dir.join(DELETED), "full").unwrap();
+        let erase = || store.erase_problem(id, on, &target, |_| {}, |_, _| {});
+        let mut results = std::thread::scope(|scope| {
+            let other = scope.spawn(erase);
+            [erase(), other.join().unwrap()]
+        });
+        results.sort_by_key(Result::is_err);
+        assert!(results[0].as_ref().unwrap().which.is_none());
+        assert_eq!(results[1].as_ref().unwrap_err().code, Code::Changed);
+        assert!(!dir.join(&target.file).exists());
+        assert_eq!(fs::read_to_string(dir.join(&aside)).unwrap(), "another");
+        assert_eq!(fs::read_to_string(dir.join(DELETED)).unwrap(), "full");
+        let next = open(&dir);
+        assert!(next.now(id).text.is_none());
+        let one = next.listed_problems().pop().unwrap();
+        assert_eq!(one.info.file, aside);
+        let target = Target { file: aside.clone(), stamp: one.stamp };
+        next.erase_problem(id, 0, &target, |_| panic!(), |_, _| {}).unwrap();
+        assert!(open(&dir).problems().is_empty());
+    }
+
+    // Both names are replaced after listing. Neither confirmation can take the replacement.
+    fs::write(root.join(&aside), "{").unwrap();
+    fs::write(root.join(&active), &newer).unwrap();
+    let store = open(root);
+    let rows = store.listed_problems();
+    assert_eq!(rows.len(), 2);
+    for one in rows {
+        let target = Target { file: one.info.file, stamp: one.stamp };
+        fs::write(root.join(&target.file), repaired).unwrap();
+        let answer = store.erase_problem(id, 0, &target, |_| {}, |_, _| {});
+        assert_eq!(answer.unwrap_err().code, Code::Changed);
+        assert_eq!(fs::read_to_string(root.join(&target.file)).unwrap(), repaired);
+    }
+    let one = store.listed_problems().pop().unwrap();
+    assert_eq!(one.info.file, aside);
+    let target = Target { file: aside, stamp: one.stamp };
+    store.erase_problem(id, 0, &target, |_| panic!(), |_, _| {}).unwrap();
+    assert_eq!(open(root).now(id).text.as_deref(), Some(repaired));
+
+    let target = Target { file: active.clone(), stamp: None };
+    let rev = store.now(id).rev;
+    fs::write(root.join(&active), refused).unwrap();
+    let answer = store.erase_problem(id, rev, &target, |_| {}, |_, _| {});
+    assert_eq!(answer.unwrap_err().code, Code::Changed);
+    assert_eq!(store.now(id).text.as_deref(), Some(refused));
+
+    #[cfg(unix)]
+    {
+        let neighbor = root.join("neighbor");
+        fs::write(&neighbor, repaired).unwrap();
+        fs::remove_file(root.join(&active)).unwrap();
+        std::os::unix::fs::symlink(&neighbor, root.join(&active)).unwrap();
+        let answer = store.erase_problem(id, store.now(id).rev, &target, |_| {}, |_, _| {});
+        assert_eq!(answer.unwrap_err().code, Code::Changed);
+        assert!(fs::symlink_metadata(root.join(&active)).unwrap().is_symlink());
+        let target = Target { file: active, stamp: store.listed_problems()[0].stamp.clone() };
+        store.erase_problem(id, 0, &target, |_| {}, |_, _| {}).unwrap();
+        assert_eq!(fs::read_to_string(neighbor).unwrap(), repaired);
     }
 }

@@ -15,14 +15,15 @@
 // that it changed. What somebody wrote or cleared there in another way gets a number of its own then, also when the
 // storage has no room to write that down: so nothing goes over what this page hasn't seen.
 // The limits are the app's (LIMITS and MAX_FILE in engine/made-file.js), though a browser's storage is usually full
-// long before. An entry that is longer than that wasn't written here and can't be read, so nobody knows what a delete
-// would take away: it isn't deleted ("newer"), as in the app.
+// long before. Ordinary changes leave longer files alone ("newer"). Only the confirmation
+// on an individual problem can remove one.
 //
 // What was deleted stays in its entry, for an undo and the list: "-8 1700000000000 { ... }", the number of the deletion, when
 // that was and the text. A delete needs room for the time, an undo gives it back. The newest ones
 // of each kind keep their text (MOST_LISTED), as long as there is room.
 // A draft that was used, or in which nothing was left, stays in the same way with 0 for the time, "-8 0 { ... }": no list has it, but whoever
-// knows its number can bring it back.
+// knows its number can bring it back. That is only the page it was used in, which has its text itself: from the storage that goes
+// when a page is opened the next time, where there are locks.
 //
 // When the storage is full, room is made only from what is over: first the texts of drafts that were used, then those of what was deleted
 // longest ago. (Of both kinds, so both have one lock.) A companion (or a skin, an animation) and what was unfinished for it went together, and
@@ -32,23 +33,23 @@
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, listOfWork, markLockedDraft, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
+import { LIMITS, bytesIn, isMadeId, isTooDeep, listOfWork, MAX_FILE, MOST_MADE, readDraft, readKept, readTaken } from '../engine/made-file.js';
 
 const MOST_LISTED = { count: 50, bytes: 4 * 1024 * 1024 };     // of the deleted ones in one answer
 const KEYS = { made: 'made.', drafts: 'draft.' };
 const LOCK = 'companions.made';
 const TOGETHER = 60 * 1000;                                    // ms
 const MOST_ASIDE = 20;                                         // damaged entries kept for one id. One more stays where it is
-// A number that can't be a count of changes: from here on the next one may not be exact any more (a whole number is up
-// to about 9.007e15). An entry with one is damaged, and the others go on counting from their own.
-const TOO_HIGH = 9e15;
+// Leave at least a million changes before the old reader's limit. Only the number is suspect:
+// a deletion is still a deletion, and its time and text still belong to Undo.
+const TOO_HIGH = 9e15 - 1000000;
 // { rev, text, was }: text null for a deleted one, was: { text, at } of it, or null.
 const GONE = /^-(\d+) (\d+) ([\s\S]*)$/;
 const write = ({ rev, text, was = null }) => (text !== null ? `${rev} ${text}` : was ? `-${rev} ${was.at} ${was.text}` : String(rev));
 function read(entry) {
   const [, gone, at, before] = entry.match(GONE) ?? [], [, rev = gone, text = null] = entry.match(/^(\d+)(?: ([\s\S]*))?$/) ?? [];
-  if (!(Number(rev) < TOO_HIGH)) return { rev: 0, text: entry, was: null };   // (no number: not written here)
-  return { rev: Number(rev), text, was: gone ? { text: before, at: Number(at) } : null };
+  if (rev === undefined) return { rev: 0, text: entry, was: null };   // (no number: not written here)
+  return { rev: Number(rev) < TOO_HIGH ? Number(rev) : 0, text, was: gone ? { text: before, at: Number.isSafeInteger(Number(at)) ? Number(at) : 1 } : null };
 }
 
 // What was deleted and still has its text, [key, entry], the longest ago first.
@@ -61,8 +62,7 @@ function textsIn(storage) {
 // (maker/drafts-with-companion.js). names: the ids of all it belongs to. (Ours aren't among them, nor everybody: they have as many skins and hats as somebody likes.)
 function whoseIs(key, text) {
   const isDraft = key.startsWith(KEYS.drafts), id = key.slice((isDraft ? KEYS.drafts : KEYS.made).length);
-  const { withCompanion: isMarked = false, source: read, owner } = isDraft ? readDraft(text) : {}, taken = isDraft ? null : readTaken(text);
-  const source = owner ?? read;
+  const { withCompanion: isMarked = false, source } = isDraft ? readDraft(text) : {}, taken = isDraft ? null : readTaken(text);
   const whose = listOfWork(source) ?? taken?.for, thing = source?.id ?? taken?.skin.id;
   return { its: KEYS.made + ((isMarked ? whose : thing) ?? id), isMarked, names: [id, thing, whose].filter(isMadeId) };
 }
@@ -112,14 +112,14 @@ function put(storage, key, file) {
 }
 
 // What a draft's text is: null when it's a good one.
-const inDraft = text => { const { problem, locked, owner } = readDraft(text); return problem ? 'damaged' : locked && !owner ? 'newer' : null; };
+const inDraft = text => { const { problem, locked } = readDraft(text); return problem ? 'damaged' : locked ? 'newer' : null; };
 // The same of the other files, for the list of the deleted ones. (One that is only refused is in it: its name can be read.)
 const inKept = text => { const { problem = null } = readKept(text); return problem === 'refused' ? null : problem; };
 
 export function createKept({ setOnScreen, storage = null, page = null, locks = null }) {
-  const made = createStore({ key: KEYS.made, storage, page, locks, limits: LIMITS, children: () => drafts.live() });
+  const made = createStore({ key: KEYS.made, storage, page, locks, limits: LIMITS });
   const drafts = createStore({ key: KEYS.drafts, storage, page, locks, wrongIn: inDraft, anyChange: true,
-    limits: { file: MAX_FILE, count: MOST_MADE, together: Infinity }, isKept: made.isStill, hasOwner: made.has });
+    limits: { file: MAX_FILE, count: MOST_MADE, together: Infinity }, isKept: made.isStill });
   // Only after a second press. Check all the numbers under one lock before taking anything away. The companion goes first: when that is
   // refused nothing has gone, and when the page ends after it, its drafts are still there, as unfinished ones.
   const removeForGood = (files, owner, unchanged = () => true) => made.inTurn(() => {
@@ -141,12 +141,15 @@ export function createKept({ setOnScreen, storage = null, page = null, locks = n
 // long all of them together. wrongIn(text): "newer", "damaged" or null, for a store that looks at its texts.
 // anyChange: a delete and an undo needn't name the change they build on; without it they are for the newest one.
 // isKept(id, rev): whether the other store still has that one with this number, asked under the lock of both.
-function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, anyChange = false, isKept, hasOwner, children }) {
+function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, anyChange = false, isKept }) {
   const idIn = key => (key?.startsWith(KEY) && isMadeId(key.slice(KEY.length)) ? key.slice(KEY.length) : null);
   const files = new Map();                                     // id -> { rev, text, was }, as `read` has them: as this page was told
-  const unwritten = new Map();                                 // id -> its entry there, whose number isn't the one in `files`: that couldn't be written
+  const unwritten = new Map();                                 // id -> its entry there, when the number here differs
   const listeners = new Set();
+  const issues = new Set();
+  const snapshots = new Map();                                 // the exact strings listed, including entries without a number
   const damaged = new Map();                                   // the key of a damaged one, where it is now -> its id
+  let small = 0;                                               // storage count after reaching the boundary
   let last = 0;                                                // the highest number so far
 
   const nothing = { rev: 0, text: null, was: null };
@@ -159,17 +162,34 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     return now(id);
   }
   // was: { text, at } of one that is deleted, at 0 when no list has it.
-  function keep(id, text, was = null) {
-    const file = { rev: last + 1, text, was };
+  function keep(id, text, was = null, replacing = null) {
+    // When the highest accepted number and the first rejected one are both
+    // present, even the page's temporary number must differ from the rejected one.
+    const rev = last + (last + 1 === replacing ? 2 : 1);
+    // At the boundary the page still needs increasing numbers. Give storage a free small
+    // number and remember the correspondence just as when there was no room for a number.
+    let written = rev;
+    if (storage && rev >= TOO_HIGH) {
+      const used = new Set();
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (idIn(key)) used.add(read(storage.getItem(key) ?? '0').rev);
+      }
+      do { written = ++small; } while (used.has(written));
+    }
+    const file = { rev: written, text, was };
     if (storage) try {
       if (text === null && !was) storage.setItem(KEY + id, write(file));
       else if (was?.at !== 0) put(storage, KEY + id, file);
       // (One that was used takes nobody's place. Without room it's only here until the page is loaded again.)
-      else try { storage.setItem(KEY + id, write(file)); } catch { storage.setItem(KEY + id, write({ ...file, was: null })); }
+      else try { storage.setItem(KEY + id, write(file)); } catch { file.was = null; storage.setItem(KEY + id, write(file)); }
     } catch (error) { throw Object.assign(no('write-failed', String(error), id), { noRoom: quota(error) }); }
-    last = file.rev;                                           // (only now: a number that was never kept isn't one)
-    unwritten.delete(id);
-    return tell(id, file);
+    last = rev;
+    const raw = write(file);
+    snapshots.set(KEY + id, raw);
+    if (written === rev) unwritten.delete(id);
+    else unwritten.set(id, raw);
+    return tell(id, { rev, text, was });
   }
   // A save, a delete and an undo name the change they build on: this page's newest.
   function buildsOn(id, on) {
@@ -194,74 +214,143 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       try { keep(id, null); } catch (error) { storage.removeItem(at); throw error; }
       damaged.delete(KEY + id);
       damaged.set(at, id);
+      snapshots.set(at, text);
     } catch (error) {
       if (!damaged.has(KEY + id)) console.error(error);
       damaged.set(KEY + id, id);
     }
   }
+  function asideId(key) {
+    const match = key?.match(/^(.*)\.damaged(?:-([2-9]|1[0-9]|20))?$/);
+    return match && idIn(match[1]);
+  }
+  const problems = () => [...damaged].map(([file, id]) => ({ id, problem: 'damaged', file }));
+  const notify = id => { for (const fn of issues) fn(id); };
   // Reads what other tabs changed since.
   function catchUp() {
-    const entries = new Map();
+    const entries = new Map(), before = new Map([...damaged].map(([file]) => [file, snapshots.get(file)]));
+    damaged.clear();
     // (How many there are is asked once: for a part of a storage, as Try it has, that is a look at all of its keys.)
     for (const key of Array.from({ length: storage?.length ?? 0 }, (_, i) => storage.key(i))) {
       const id = idIn(key);
-      if (id) entries.set(id, storage.getItem(key));
+      const aside = !id && asideId(key);
+      if (!id && !aside) continue;
+      const raw = storage.getItem(key);
+      if (raw === null) continue;
+      snapshots.set(key, raw);
+      if (id) entries.set(id, raw); else damaged.set(key, aside);
     }
     for (const entry of entries.values()) last = Math.max(last, read(entry).rev);
     for (const id of storage ? new Set([...entries.keys(), ...files.keys()]) : []) {
       const written = entries.get(id) ?? null, entry = written === null ? nothing : read(written), had = files.get(id);
       if (unwritten.has(id) && unwritten.get(id) === written) continue;   // (this page has heard of it)
       unwritten.delete(id);
-      if (entry.text !== null && entry.text !== had?.text && wrongIn?.(entry.text) === 'damaged') setAside(id, entry.text);
+      if (written === null) {
+        snapshots.delete(KEY + id);
+        unwritten.set(id, null);
+        tell(id, { ...nothing, rev: ++last });
+      } else if (entry.text !== null && entry.text !== had?.text && wrongIn?.(entry.text) === 'damaged') setAside(id, entry.text);
       else if (entry.rev > (had?.rev ?? 0)) tell(id, entry);
-      else if (entry.rev !== had?.rev || entry.text !== had.text) {
-        try { keep(id, entry.text, entry.was); } catch (error) {   // (no room for its number)
+      else if (had?.rev >= TOO_HIGH && entry.rev) {
+        unwritten.set(id, written);
+        tell(id, { ...entry, rev: ++last });
+      } else if (entry.rev !== had?.rev || entry.text !== had.text) {
+        const replacing = Number(written?.match(/^-?(\d+)/)?.[1]);
+        try { keep(id, entry.text, entry.was, replacing); } catch (error) {   // (no room for its number)
           console.error(error);
           unwritten.set(id, written);
+          if (last + 1 === replacing) last++;
           tell(id, { ...entry, rev: ++last });
         }
       } else had.was = entry.was ?? had.was;                   // (its text went for want of room: this page still has it)
     }
+    for (const [file, raw] of before) if (!damaged.has(file)) {
+      if (asideId(file)) snapshots.delete(file);
+      notify(asideId(file) || idIn(file));
+    } else if (raw !== snapshots.get(file)) notify(damaged.get(file));
+    for (const [file, id] of damaged) if (!before.has(file)) notify(id);
   }
   // One thing at a time, over all tabs.
   let before = Promise.resolve();
   const oneByOne = job => { const answer = before.then(job); before = answer.catch(() => {}); return answer; };
-  const inTurn = job => oneByOne(() => (locks ? locks.request(LOCK, () => { catchUp(); return job(); }) : (catchUp(), job())));
+  const locked = job => oneByOne(() => locks ? locks.request(LOCK, job) : job());
+  const inTurn = job => locked(() => { catchUp(); return job(); });
+
+  // One particular entry, even when several share an id. No move to the bin, no write
+  // to make room. Comparing the complete entry also catches a reused change number.
+  function problemEntry({ id, rev, file = KEY + id }) {
+    const raw = snapshots.get(file), active = file === KEY + id;
+    if (raw == null || !isMadeId(id) || !(damaged.get(file) === id || (active && rev === now(id).rev && now(id).text !== null))) return null;
+    return { file, stamp: raw, remove: () => locked(() => {
+      // Refresh only this row. Even assigning a number or moving a broken draft
+      // aside would be a write to somebody else's replacement.
+      const changed = () => {
+        const latest = storage ? storage.getItem(file) : snapshots.get(file);
+        if (latest !== (snapshots.get(file) ?? null)) {
+          if (latest == null) snapshots.delete(file); else snapshots.set(file, latest);
+          if (latest == null || active) damaged.delete(file);
+          if (active) {
+            const found = latest == null ? nothing : read(latest);
+            unwritten.set(id, latest);
+            last = Math.max(last + 1, found.rev);
+            tell(id, { ...found, rev: last });
+          }
+          notify(id);
+        }
+        throw no('changed', 'The entry has changed.');
+      };
+      if (snapshots.get(file) !== raw || (rev != null && now(id).rev !== rev)) return changed();
+      if (storage) {
+        if (storage.getItem(file) !== raw) return changed();
+        if (!locks && storage.getItem(file) !== raw) return changed();
+        storage.removeItem(file);
+        if (storage.getItem(file) !== null) return changed();
+      }
+      snapshots.delete(file);
+      damaged.delete(file);
+      if (active) {
+        if (storage) unwritten.set(id, null);
+        tell(id, { ...nothing, rev: ++last });
+      }
+      notify(id);
+      return true;
+    }) };
+  }
 
   // What a newer version wrote is neither written over nor deleted, nor is a damaged one that is still in its place.
   function mayChange(id) {
     const { text } = now(id);
-    if (text !== null && wrongIn?.(text) === 'newer') throw no('newer', `A newer version wrote ${id}.`);
-    if (damaged.has(KEY + id)) throw no('write-failed', `The damaged entry of ${id} can't be set aside.`, id);
+    if (text !== null && (wrongIn ? wrongIn(text) === 'newer' : ['newer', 'too-big'].includes(inKept(text)))) throw no('newer', `A newer version wrote ${id}.`);
+    if (damaged.has(KEY + id) || (text !== null && wrongIn?.(text) === 'damaged')) throw no('write-failed', `The damaged entry of ${id} can't be set aside.`, id);
   }
 
   if (storage) {
     page?.addEventListener('storage', ({ key, storageArea }) => {
-      if (storageArea === storage && (key === null || idIn(key))) inTurn(() => {}).catch(error => console.error(error));
+      if (storageArea === storage && (key === null || idIn(key) || asideId(key))) inTurn(() => {}).catch(error => console.error(error));
     });
+    // (Without locks another tab could write one of them between the look at it and this.)
+    if (locks) inTurn(() => {
+      for (const [key, { was }] of textsIn(storage)) if (was.at === 0 && idIn(key)) withoutText(storage, key);
+    }).catch(error => console.error(error));
   }
   function checkRemoval(id, on) {
-    mayChange(id);
     buildsOn(id, on);
+    mayChange(id);
     const { text } = now(id);
     if (text === null) throw no('not-found', `There is no ${id}.`, id);
     if (bytesIn(text) > limits.file) throw no('newer', `What is kept as ${id} is too long to be read.`);
     return text;
   }
   const store = {
-    list: () => inTurn(() => ({ rev: last, files: there(), ...(wrongIn && { problems: [...damaged].map(([file, id]) => ({ id, problem: 'damaged', file })) }) })),
+    problems, problemEntry,
+    onProblems(fn) { issues.add(fn); return () => issues.delete(fn); },
+    list: () => inTurn(() => ({ rev: last, files: there(), ...((wrongIn || damaged.size) && { problems: problems() }) })),
     save: (id, text, on) => inTurn(() => {
       if (bytesIn(text) > limits.file) throw no('too-big', `It is longer than ${limits.file} bytes.`);
       const wrong = wrongIn?.(text);
       if (wrong) throw no(wrong === 'newer' ? 'newer' : 'not-a-draft', 'This text isn\'t one that this version writes.');
       mayChange(id);
       buildsOn(id, on);
-      const { source, owner } = hasOwner ? readDraft(text) : {};
-      const before = hasOwner && now(id).text, previous = before && before !== text && readDraft(before);
-      if (previous?.owner && text !== markLockedDraft(before, !previous.withCompanion)) {
-        throw no('newer', 'Only the mark can change on a locked animation.');
-      }
-      if ((owner || (source?.plan === 'animation' && source.by === 2)) && !hasOwner((owner ?? source).for)) throw no('not-found', 'Its companion is gone.', id);
       roomFor(id, text);
       return keep(id, text);
     }),
@@ -270,10 +359,11 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     remove: (id, on, used = false, together) => inTurn(() => {
       const text = checkRemoval(id, anyChange && on === undefined ? now(id).rev : on);
       // Check under the lock, too: a tab that just opened can have put a draft back.
-      if (children) for (const child of children()) {
-        const draft = readDraft(child.text);
-        if ((listOfWork(draft.owner ?? draft.source) === id && (together || draft.kind === 'animation')) ||
-            (together && child.id === id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
+      if (together && storage && KEY === KEYS.made) for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (!key?.startsWith(KEYS.drafts) || !isMadeId(key.slice(KEYS.drafts.length))) continue;
+        const draft = readDraft(read(storage.getItem(key) ?? '0').text);
+        if (listOfWork(draft.source) === id || (key === KEYS.drafts + id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
       }
       if (used?.into !== undefined && !isKept(used.into, used.rev)) throw no('changed', `What ${id} was used in, ${used.into}, has changed since ${used.rev}.`, id);
       const gone = keep(id, null, { text, at: used ? 0 : Date.now() });
@@ -288,9 +378,12 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       mayChange(id);
       buildsOnAny(id, on);
       // Another tab may have finished deleting the group while this one was opening.
-      if (owner && hasOwner && !hasOwner(owner)) throw no('changed', 'Its companion is gone.', id);
+      if (owner && storage && read(storage.getItem(KEYS.made + owner) ?? '0').text === null) throw no('changed', 'Its companion is gone.', id);
       const { was } = files.get(id) ?? {};
       if (!was) throw no('not-found', `Nothing that was deleted as ${id} is here any more.`, id);
+      const problem = (wrongIn ?? inKept)(was.text);
+      if (problem === 'newer' || problem === 'too-big') throw no('newer', 'This file cannot be brought back.');
+      if (problem === 'damaged' && (wrongIn || isTooDeep(was.text))) throw no('damaged', 'This file is damaged.');
       roomFor(id, was.text);
       return keep(id, was.text);
     }),
@@ -307,7 +400,5 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
   };
   // (For the other store, under the lock both have: what is there now, also when this page hasn't heard of it yet.)
   const isStill = (id, rev) => { catchUp(); const is = now(id); return is.text !== null && is.rev === rev; };
-  const has = id => { catchUp(); return now(id).text !== null; };
-  const live = () => { catchUp(); return there(); };
-  return { store, inTurn, catchUp, checkRemoval, isStill, has, live, erase: id => keep(id, null) };
+  return { store, inTurn, catchUp, checkRemoval, isStill, erase: id => keep(id, null) };
 }

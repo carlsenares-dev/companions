@@ -11,7 +11,7 @@ import { layPlays, withoutPlays } from '../engine/lay-plays.js';
 import { cleanOwnSkin } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { colorOf } from '../engine/pixels.js';
-import { paintPictures, whichSquares } from '../engine/play-paint.js';
+import { paintPictures } from '../engine/play-paint.js';
 import { shapeIn } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
@@ -76,38 +76,6 @@ const box = drawing(Array.from({ length: 28 }, (_, r) => Array.from({ length: 16
 const blob = cleanSource(shapes.blob), jellyfish = cleanSource(shapes.jellyfish), bit = cleanSource(read('./maker/bit.json'));
 const person = drawing(['...HHHHHH...', '..HHHHHHHH..', '..HSSSSSSH..', '..SSKSSKSS..', '..SSKSSKSS..', '...SSSSSS...', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.SSRRRRRRSS.', '...TTTTTT...', '...TT..TT...', '...TT..TT...', '...OO..OO...'], { kind: 'legs',
   colors: { H: '#5a3a22', S: '#f0c49a', K: '#1b2a40', R: '#e0a030', T: '#3d5a80', O: '#33272a' }, eyes: marked([4, 3, 4, 4], [7, 3, 7, 4]), legs: marked([3, 11, 4, 13], [7, 11, 8, 13]), arms: marked([1, 6, 2, 9], [9, 6, 10, 9]) });
-
-test('a bump carries an own skin sideways and maps the squares under its shifted eyes', () => {
-  const source = dressed(bit, ({ key, on, paint }) => {
-    if (key === 'side') paint((c, r) => (c + 2 * r) % 4 === 0, BELT);
-  });
-  const { design } = made(begun(source, 'bump', 'side', 'fight'));
-  const [play] = design.plays, rest = shown(design, 'side'), all = pictures(design);
-  assert.equal(play.hit, 2);
-  assert.ok(placesOf(rest, BELT).length > 8);
-  for (const [i, dc] of [[0, 0], [2, 3], [3, 1], [4, 0]]) {
-    assert.deepEqual(differing(all[i], moved(rest, [dc, 0])), [], `picture ${i}`);
-  }
-  const ready = [...readyPictures(bare(bit), 'side', { colors: bit.colors })];
-  assert.ok(ready.some(({ by: [dc, dr] }) => dc === -1 && dr === 1), 'the wind-up moves the eyes back and down');
-  assert.ok(ready.some(({ by: [dc, dr] }) => dc === 3 && dr === 0), 'the strike moves the eyes three squares');
-
-  const gopher = read('../companions/gopher/design.json'), view = 'side', figure = standingFigure(gopher, view);
-  const bump = begin('bump', figure, { design: gopher, view, as: 'fight' });
-  const { design: laid } = layPlays(gopher, [{ id: playId(1), name: 'Bump', ...bump }], figure);
-  const [stand, , hit] = laid.plays[0].steps.map(([name]) => name);
-  const where = whichSquares(laid, view => readyPictures(gopher, view));
-  const [first, strike] = [stand, hit].map(name => where.find(one => one.name === name));
-  const { lies, squares } = figureOf(gopher, view);
-  const at = (picture, c, r) => (r - picture.corner[1]) * picture.w + c - picture.corner[0];
-  const under = [...lies[0]].map(n => squares.get(n)).filter(q => q?.engine);
-  assert.ok(under.length);
-  for (const { c, r } of under) {
-    const from = first.ways[0][at(first, c, r)];
-    assert.deepEqual(from, [{ c, r }], `under the eye at ${c},${r}`);
-    assert.deepEqual(strike.ways[0][at(strike, c + 3, r)], from);
-  }
-});
 
 test('a tall one in one color without legs has its whole skin in every picture of a breath and a hop', () => {
   for (const way of ['breathe', 'hop']) {

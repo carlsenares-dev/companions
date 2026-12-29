@@ -639,6 +639,35 @@ test('one entry without a name stands for the whole folder', async t => {
   assert.ok(m.page().includes(STRINGS['made.problemList']));
 });
 
+test('a problem asks in its own row and only confirms the entry first shown', async t => {
+  const id = 'my-000000000001', file = id + '.json', pressed = [], focus = [];
+  let stamp = 1;
+  const m = start(t, { problems: () => [{ id, file, problem: 'newer' }, { problem: 'unreadable' }],
+    problemEntry: () => ({ file, stamp, async remove() { pressed.push(stamp); return true; } }) }, { goTo: at => focus.push(at) });
+  const rows = () => m.menu.files().problems, press = n => rows()[0].buttons[n].does();
+  assert.equal(rows()[1].buttons.length, 0);
+  assert.equal(rows()[0].buttons[0].text, 'Delete');
+  press(0);
+  assert.ok(m.page().includes(STRINGS['made.problemNewer']));
+  assert.deepEqual(rows()[0].buttons.map(one => one.text), ['Delete for good', 'Cancel']);
+  assert.equal(focus.at(-1), rows()[0].buttons[0].focus);
+  const row = [...nodes(answersOn(m.menu.files()))].find(node => node.attributes?.role === 'group');
+  row.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }));
+  assert.equal(focus.at(-1), rows()[0].buttons[0].focus);
+  assert.equal(rows()[0].buttons.length, 1);
+  press(0);
+  press(1);
+  press(0);
+  const old = rows()[0].buttons[0];
+  stamp++;
+  assert.equal(rows()[0].buttons.length, 1);
+  await old.does();
+  assert.deepEqual(pressed, []);
+  press(0);
+  await press(0);
+  assert.deepEqual(pressed, [2]);
+});
+
 // ---------- before it's closed ----------
 test('finish takes over a typed name before it returns and waits for all that is under way; it never rejects', async t => {
   const wait = {}, sent = [];

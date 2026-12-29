@@ -5,12 +5,10 @@
 //! { "format": "companion-draft", "version": 1, "name": "Pebble", "was": null, "source": { … } }
 //! ```
 //!
-//! Version 2 holds either a drawing's body and animation marks or a separate
-//! animation for a drawn companion. Only these two shapes are writable.
 //! - Its id is that of the companion it's for, or is going to be for. The two are kept apart: a draft never changes
 //!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other. Only
 //!   a draft that went into a companion waits for that one's (`delete_used_in`): `Made::hold` first, then the drafts'.
-//! - Only the settings window hears of drafts. Nothing here has to do with who is on screen or what they look like.
+//! - Only the settings window sees draft contents. Nothing here has to do with who is on screen or what they look like.
 //! - One with a higher `version`, whatever else it says, with a field this version doesn't know, or with a source by a newer
 //!   one counts as a newer version's: it stays
 //!   as it is. What is in a source beyond that is the page's to judge (`engine/made-file.js`): it doesn't write over a
@@ -87,7 +85,9 @@ use serde_json::value::RawValue;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::kept::{self, refused, Change, Clock, Code, Deleted, File, Gone, Kept, Listing, Now, Problem, Refused, Saved, Store};
+#[cfg(test)]
+pub use crate::kept::Problem;
+use crate::kept::{self, refused, Change, Clock, Code, Deleted, File, Gone, Kept, Listing, Now, Refused, Saved, Store};
 use crate::made::{self, asked_by_settings, off_thread, whole_from_one, Made};
 use crate::panel::Panel;
 use crate::settings::Log;
@@ -148,26 +148,12 @@ fn examine(text: &str) -> Content {
         Err(e) => return Content::Damaged(format!("not a JSON object this app can read: {e}")),
     };
     // The version first: what a later one may look like otherwise, its format too, is not known here.
-    let mut marked = false;
-    let mut separate = false;
-    if value(&fields, "version").as_f64() == Some(2.0) {
-        if value(&fields, "format").as_str() != Some(FORMAT) {
-            return Content::Newer;
-        }
-        let source = value(&fields, "source");
-        separate = source["plan"] == "animation" && source["by"] == 2;
-        marked = source["plan"] == "free"
-            && (!fields.contains_key("was") || value(&fields, "was").is_string())
-            && value(&fields, "body").is_string() && value(&fields, "acts").is_string()
-            && value(&fields, "touched").is_boolean();
-        if !marked && !separate {
-            return Content::Newer;
-        }
-    } else {
-        match by_version(fields.get("version")) {
-            Content::Good => {}
-            other => return other,
-        }
+    match by_version(fields.get("version")) {
+        Content::Good => {}
+        other => return other,
+    }
+    if kept::too_deep(text) {
+        return Content::Damaged("nested too deeply".into());
     }
     if value(&fields, "format").as_str() != Some(FORMAT) {
         return Content::Damaged(format!("its format is not {FORMAT:?}"));
@@ -175,11 +161,10 @@ fn examine(text: &str) -> Content {
     let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) else {
         return Content::Damaged("its source is not an object".into());
     };
-    let knows_all = fields.keys().all(|name| FIELDS.contains(&name.as_str())
-        || (marked && matches!(name.as_str(), "body" | "acts" | "touched")));
+    let knows_all = fields.keys().all(|name| FIELDS.contains(&name.as_str()));
     let reads = |name: &str| matches!(value(&fields, name), Value::Null | Value::String(_));
     let by_newer = value(&source, "by").as_f64().is_some_and(|by| by > BY as f64);
-    if knows_all && reads("name") && reads("was") && (separate || !by_newer) {
+    if knows_all && reads("name") && reads("was") && !by_newer {
         Content::Good
     } else {
         Content::Newer
@@ -235,22 +220,17 @@ impl Drafts {
         self.0.busy()
     }
 
-    /// Called under both locks, including on the path that saw no drafts.
-    pub(crate) fn has_work(&self, owner: &str, together: bool) -> bool {
-        self.whole().files.iter().any(|entry| {
-            let file = serde_json::from_str::<Value>(&entry.text).unwrap_or_default();
-            let source = &file["source"];
-            (source["for"] == owner && (source["plan"] == "animation" || (together && source["plan"] == "skin")))
-                || (together && entry.id == owner && source["withCompanion"] == true)
-        })
-    }
-
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
         self.0.listing(Draft::text)
     }
 
     /// The files at start that are not among the drafts.
+    pub fn listed_problems(&self) -> Vec<kept::ListedProblem> {
+        self.0.listed_problems()
+    }
+
+    #[cfg(test)]
     pub fn problems(&self) -> Vec<Problem> {
         self.0.problems()
     }
@@ -298,23 +278,7 @@ async fn on_disk<T: Send + 'static>(
 /// Saves a draft (`Store::save`): `on` is the number of what the page has for it.
 #[tauri::command]
 pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64) -> Result<Saved, Refused> {
-    let app = asked_by_settings(&window)?;
-    let parent = app.clone();
-    on_disk(app, move |drafts, panel| {
-        let file = serde_json::from_str::<Value>(&text).unwrap_or_default();
-        let source = &file["source"];
-        let made = parent.state::<Made>();
-        let _guard = if source["plan"] == "animation" && source["by"] == 2 {
-            let guard = made.hold();
-            if !source["for"].as_str().is_some_and(|id| made.is_companion(id)) {
-                return Err(refused(Code::NotFound, "its companion is gone"));
-            }
-            Some(guard)
-        } else {
-            None
-        };
-        save(drafts, panel, &id, &text, on)
-    }).await
+    on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
 }
 
 /// With `on`, only delete that revision. `used`: "Use it" has put it into its companion. That can have changed again since, so
@@ -328,8 +292,18 @@ pub async fn draft_delete(
     used: Option<bool>,
     into: Option<String>,
     into_rev: Option<u64>,
+    entry: Option<kept::Target>,
 ) -> Result<Gone, Refused> {
     let app = asked_by_settings(&window)?;
+    if let Some(entry) = entry {
+        let handle = app.clone();
+        return on_disk(app, move |drafts, panel| {
+            drafts.0.erase_problem(&id, on.unwrap_or_default(), &entry, |change| announce(panel, change), |rev, problems| {
+                panel.file_problems(true, rev, problems);
+                handle.state::<crate::overlay::Overlays>().file_problems(true, rev);
+            })
+        }).await;
+    }
     let made = app.clone();
     on_disk(app, move |drafts, panel| match into {
         Some(into) if used == Some(true) => {
@@ -343,17 +317,8 @@ pub async fn draft_delete(
 /// Brings back a deleted one (`Store::restore`): the one that `which` names, with `on` only if that is its number. Without
 /// `which` the one that was deleted last, with `on` only if nothing has become of it since that number.
 #[tauri::command]
-pub async fn draft_restore(window: WebviewWindow, id: String, on: Option<u64>, which: Option<String>, owner: Option<String>) -> Result<Kept, Refused> {
-    let app = asked_by_settings(&window)?;
-    let parent = app.clone();
-    on_disk(app, move |drafts, panel| {
-        let made = parent.state::<Made>();
-        let _guard = owner.as_ref().map(|_| made.hold());
-        if owner.is_some_and(|id| !made.is_companion(&id)) {
-            return Err(refused(Code::Changed, "its companion is gone"));
-        }
-        restore(drafts, panel, &id, on, which.as_deref())
-    }).await
+pub async fn draft_restore(window: WebviewWindow, id: String, on: Option<u64>, which: Option<String>) -> Result<Kept, Refused> {
+    on_disk(asked_by_settings(&window)?, move |drafts, panel| restore(drafts, panel, &id, on, which.as_deref())).await
 }
 
 /// Those that were deleted and can be brought back, the newest first (`Store::deleted`).
@@ -378,6 +343,13 @@ mod tests {
     const B: &str = "my-b0b0b0b0b0b0";
     const DAY: Duration = Duration::from_secs(24 * 60 * 60);
     const COMPANION: &str = r#"{ "format": "companion", "version": 1, "design": {} }"#;
+
+    #[test]
+    fn only_the_confirmed_entry_goes_even_without_a_bin() {
+        let config = Config::new("one-problem");
+        let refused = r#"{"format":"companion-draft","version":1,"source":{}}"#;
+        kept::check_problem_entries::<Draft>(&config.at("files"), refused, &text("repaired"));
+    }
 
     /// A config folder for one test, removed when it ends.
     struct Config(PathBuf);

@@ -2,7 +2,21 @@ import { t } from './strings.js';
 
 // The files of kept ones that aren't here, as plain data: which one, and what helps.
 const NEWER = new Set(['newer', 'too-big']);   // (an older version never wrote one that big)
-export const problemRows = list => list.map(({ id, file = id && `${id}.json`, problem, isDraft }) => ({ file: file || null, text: t(!file ? (isDraft ? 'made.problemDrafts' : 'made.problemList') : NEWER.has(problem) ? 'made.problemNewer' : 'made.problemRead') }));
+export function problemRows(list, ctx) {
+  return list.map(one => {
+    const { id, file = id && `${id}.json`, problem, isDraft } = one;
+    const entry = file && ctx.entry(one), key = `problem:${isDraft ? 'draft' : 'made'}:${entry?.file ?? file}`;
+    const newer = NEWER.has(problem), text = t(!file ? (isDraft ? 'made.problemDrafts' : 'made.problemList') : newer ? 'made.problemNewer' : 'made.problemRead');
+    const row = { key, file: file || null, text, buttons: [] };
+    if (!entry) return row;
+    const asked = ctx.asking, same = asked?.key === key && asked.entry.stamp === entry.stamp;
+    if (!same) return { ...row, buttons: [{ focus: key + ':delete', text: t('made.delete'), does: () => ctx.ask(key, entry) }] };
+    const cancel = () => ctx.cancel(asked);
+    return { ...row, asked: t('made.problemDelete'), text: newer ? text : '', isBusy: asked.busy, cancel,
+      buttons: [{ focus: key + ':first', text: t('made.skin.forGood.yes'), does: asked.busy ? null : () => ctx.remove(asked) },
+        { focus: key + ':no', text: t('made.take.cancel'), does: asked.busy ? null : cancel }] };
+  });
+}
 
 // What came of one file (made.js), { key, file, … what `made` answered }: why it can't be used (refused), a question
 // (unsure: whether it's a skin; ask: what becomes of the one that is there; app: that is what it stands for), or what it became. As plain data:

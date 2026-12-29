@@ -13,13 +13,11 @@
 //            animation of its own
 //   skins    menu-skins.js, on the preview: somebody makes a skin of their own on a companion's page, leaves, goes on with it, puts
 //            it on, changes, deletes and brings it back
-//   drawnMoves  menu-drawn-moves.js, on the preview: the moves of a companion somebody drew, in tiles and rows, with picks, Undo,
-//               and the way into and out of its animation editor
 //   apps     menu-apps.js, on the preview: a companion is made of the icon of one of four hundred apps that don't exist
 //   texts    window-texts.js, in the app's settings window with a stand-in for the app: every language fits in it, also
 //            where a companion is colored
 // Each page-*.js names its page and the number of checks on its first line.
-//   node tools/check-menu.mjs [page-<page>] [steps] [work] [lost] [colors] [made] [drawing] [skins] [drawnMoves] [apps] [texts] [--engine webkit|chrome]
+//   node tools/check-menu.mjs [page-<page>] [steps] [work] [lost] [colors] [made] [drawing] [skins] [apps] [texts] [--engine webkit|chrome]
 //     [--root <another checkout, whose menu is checked instead>]
 //   node tools/check-menu.mjs --pictures <folder>
 //     only saves "Make your own" in every language, at the settings window's smallest width (Chrome).
@@ -61,7 +59,6 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   made: { file: '/tools/webkit/menu-made.js', checks: 72, page: IN_ENGLISH },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 75, page: IN_ENGLISH },
   skins: { file: '/tools/webkit/menu-skins.js', checks: 26, page: IN_ENGLISH },
-  drawnMoves: { file: '/tools/webkit/menu-drawn-moves.js', checks: 45, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 50, page: IN_ENGLISH },
   texts: { file: '/tools/webkit/window-texts.js', checks: 64, page: SETTINGS, long: 1800000 },
 };

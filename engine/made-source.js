@@ -60,7 +60,7 @@
 
 import { MADE_MOVES } from './made-moves.js';
 import { NAMES, PAINT_LETTERS, cleanDesign } from './design-check.js';
-import { isMadeId } from './made-name.js';
+import { isMadeId, MAX_DEPTH } from './made-name.js';
 import { LIMBS, cleanOwnSkin, cleanPlay, followsOf, namesOf } from './own-file.js';
 import { MOMENTS, PICKED, SWITCHED } from './play-moments.js';
 
@@ -90,8 +90,14 @@ const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(val
 const listOf = (value, most) => (Array.isArray(value) ? value.slice(0, most) : []);
 
 // Whether two pieces of plain data are the same, in whatever order their fields are.
-export const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
-  || (isObject(a) && isObject(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && same(a[key], b[key])));
+export const same = (a, b) => equal(a, b, 0);
+function equal(a, b, depth) {
+  if (a === b) return true;
+  if (depth >= MAX_DEPTH) return false;
+  if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((v, i) => equal(v, b[i], depth + 1));
+  return isObject(a) && isObject(b) && Object.keys(a).length === Object.keys(b).length
+    && Object.keys(a).every(key => Object.hasOwn(b, key) && equal(a[key], b[key], depth + 1));
+}
 
 // A new source with everything known here that is right, or null when it can't be used: another plan or version,
 // no kind, or a drawing that isn't one. A part that isn't right is left out ("none"), and so is any other field.

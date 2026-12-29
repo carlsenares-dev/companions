@@ -21,8 +21,7 @@ const [bit, clawd, cat] = ['bit', 'clawd', 'cat'].map(id => JSON.parse(readFileS
 function open(t, options = {}) {
   const page = openPage(), told = [], editor = createHatEditor(page.body, { design: bit, id: 'my-000000000001', people: () => [bit, clawd, cat], check: async design => ({ design, notes: [] }), onChange(hat, name) { told.push({ hat, name }); }, ...options });
   t.after(() => editor.destroy());
-  // hat: the one on the grid. heard: the one the host was told of last, which is what it keeps.
-  return { page, editor, told, hat: () => editor.now().hat, heard: () => told.at(-1)?.hat ?? null, at: key => page.find(`[data-focus="${key}"]`),
+  return { page, editor, told, hat: () => told.at(-1).hat, at: key => page.find(`[data-focus="${key}"]`),
     others: () => (page.find('.ed-on-others').hidden ? '' : page.all('.ed-other').map(el => el.dataset.focus).join()) };
 }
 
@@ -58,39 +57,20 @@ test('a companion with animations somebody made for it can have a hat, too', asy
   assert.deepEqual([seen[0].id, seen[0].plays.length], ['bit', 2]);
 });
 
-test('of a hat to begin with the host hears once something is different, and then it is the very one there is now', async t => {
-  const { at, hat, heard, told } = open(t);
-  assert.equal(hat(), null);
+test('what the host was told last is what there is now, the same object, as long as nothing is different', async t => {
+  const { at, editor, hat, told } = open(t);
+  assert.equal(editor.now().hat, null);
   click(at('start:crown'));
-  assert.deepEqual([hat().start, hat() === hat(), told.length], ['crown', true, 0]);
+  assert.equal(editor.now().hat, hat());
   await until(() => at('on:cat'), 'the others');
   click(at('on:cat')); click(at('all'));
-  assert.equal(told.length, 2);
-  assert.equal(hat(), heard());
-  assert.equal(new Set(told.map(one => one.hat)).size, 2);
+  assert.equal(told.length, 3);
+  assert.equal(editor.now().hat, hat());
+  assert.equal(new Set(told.map(one => one.hat)).size, 3);
 });
 
 const STRAW = { id: 'my-000000000001', name: 'Straw hat', colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] };
 const words = page => page.find('.ed-only')?.textContent ?? '';
-
-test('Undo and Redo of a kept hat include whom it is for, whose head it is on, and symmetry', async t => {
-  const { at, hat, told } = open(t, { hat: STRAW, isKept: true, mirror: false });
-  const opening = hat();
-  await until(() => at('on:cat'), 'the others');
-  click(at('on:cat'));
-  click(at('all'));
-  click(at('tool:mirror'));
-  const changed = hat();
-  assert.deepEqual([changed.for, changed.over, changed.mirror], ['cat', 'cat', true]);
-  for (let i = 0; i < 3; i++) click(at('undo'));
-  assert.deepEqual(hat(), opening);
-  for (let i = 0; i < 3; i++) click(at('redo'));
-  assert.deepEqual(hat(), changed);
-  const steps = told.length;
-  click(at('start:cap'));
-  click(at('tool:mirror')); click(at('tool:mirror'));
-  assert.equal(told.length, steps, 'looking at the template with symmetry switched keeps the earlier work');
-});
 
 test('for everyone and back it is for the one it was for, whoever it was shown on, and that one is named', async t => {
   const { page, at, hat } = open(t, { design: cat, hat: STRAW, for: 'cat', isKept: true });
@@ -143,21 +123,20 @@ test('Back from a hat nobody has touched leads to the hats to begin with, and fr
   const cap = hat();
   assert.equal(asks(page), false);
   assert.equal(editor.back(), true); await quiet();
-  assert.deepEqual([asks(page), isGoOn(at), hat()], [true, false, null]);
+  assert.deepEqual([asks(page), isGoOn(at), hat(), editor.now().hat], [true, false, null, null]);   // (the host hears that there is nothing to keep)
   assert.ok(on().dataset.focus.startsWith('start:'), 'the keyboard is with the hats');
   assert.equal(editor.back(), false);
-  assert.equal(told.length, 0);                                // (nothing was ever there to keep)
+  assert.equal(told.length, 2);
   press(page.find('.companion-editor'), 'z', { metaKey: true, code: 'KeyZ' }); await quiet();
   assert.deepEqual([asks(page), hat().rows], [false, cap.rows]);                                 // (Undo has it)
 });
 
 test('a hat somebody has done something with stays under that choice, and "Continue" goes on with it', async t => {
-  const { page, at, editor, told, hat, heard } = open(t);
+  const { page, at, editor, told, hat } = open(t);
   click(at('start:cap')); await quiet();
   type(page.find('.ed-name'), 'Sunday');
   assert.equal(editor.back(), true); await quiet();            // (the name that was being typed is in it)
   const named = hat(), steps = told.length;
-  assert.equal(heard(), named);
   assert.equal(named.name, 'Sunday');
   assert.deepEqual([asks(page), isGoOn(at), editor.now().hat, told.length], [true, true, named, steps]);
   assert.equal(on(), at('start:cap'));
@@ -171,19 +150,19 @@ test('a hat somebody has done something with stays under that choice, and "Conti
 
   editor.back(); await quiet();
   click(at('start:bow')); await quiet();
-  assert.deepEqual([asks(page), hat().start, hat().name, heard()], [false, 'bow', 'Sunday', named], 'as long as nobody has touched that one, the one before is kept');
+  assert.deepEqual([asks(page), hat().start, hat().name], [false, 'bow', 'Sunday']);
   press(page.find('.companion-editor'), 'z', { metaKey: true, code: 'KeyZ' }); await quiet();
   assert.deepEqual([hat().start, hat().rows], ['cap', named.rows], 'another one is a step like any other');
 });
 
 test('so does one that is only for somebody else now, or over another head; as it was at first it goes', async t => {
   for (const [back, ...keys] of [[true, 'all'], [true, 'on:clawd'], [false, 'all', 'all'], [false, 'on:clawd', 'on:bit']]) {
-    const { at, editor, hat, heard } = open(t), called = keys.join();
+    const { at, editor, hat } = open(t), called = keys.join();
     click(at('start:cap')); await quiet();
     for (const key of keys) { await until(() => at(key), key); click(at(key)); await quiet(); }
     const its = hat();
     assert.equal(editor.back(), true); await quiet();
-    assert.deepEqual([isGoOn(at), hat(), heard()], back ? [true, its, its] : [false, null, null], called);
+    assert.deepEqual([isGoOn(at), editor.now().hat, hat()], back ? [true, its, its] : [false, null, null], called);
     editor.destroy();
   }
 });

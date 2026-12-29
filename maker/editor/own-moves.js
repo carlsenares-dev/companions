@@ -17,10 +17,10 @@
 //   on        picked for its moment          plays: it's what the companion does then
 //   why       why it isn't played although it's on: "size", "empty" or "room" (../plans/plays.js); of those that are gone "walk" or
 //             "fly", what this kind of body doesn't do. Else null
+import { limbColors } from '../../engine/arms.js';
 import { cleanName } from '../../engine/made-name.js';
 import { isSwitched } from '../../engine/play-moments.js';
-import { MOST, pickedOf, pickPlay } from '../source.js';
-export { shownColors } from '../source.js';
+import { MOST, followsNow, pickedOf, pickPlay } from '../source.js';
 import { keyOf, placesOf } from './moves.js';
 
 export function ownMoves(source, made) {
@@ -43,6 +43,13 @@ export function ownPicked(source, id) {
   if (isOn && isSwitched(as)) return { ...same, source: pickPlay(source, id, false) };
   const next = pickPlay(source, id);
   return next === source && !isOn ? { ...same, full: true } : { source: next, key: keyOf(as, id), full: false };
+}
+
+// (The source's own colors when none is different, so whoever draws them sees that nothing is.)
+export function shownColors(source, design) {
+  const { colors } = source, named = design && { ...design.body.palette, ...limbColors(design.body) };
+  const others = !design ? [] : Object.entries(followsNow(source, design.body)).filter(([ch, to]) => named[to] && named[to] !== colors[ch]).map(([ch, to]) => [ch, named[to]]);
+  return others.length ? { ...colors, ...Object.fromEntries(others) } : colors;
 }
 
 export function nextName({ plays = [] }, nameOf) {

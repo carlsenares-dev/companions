@@ -17,18 +17,7 @@ import { createDrafts } from '../../maker/drafts.js';
 import { createMade } from '../../maker/companions.js';
 
 const MOST = { count: 50, bytes: 4 * 1024 * 1024, ofOne: 20 };   // (the first two: in one answer)
-function envelope(text) {
-  try { return JSON.parse(text) ?? {}; } catch { return {}; }
-}
-const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKept(text).problem), drafts(text) {
-  const file = envelope(text);
-  if (file.version === 2 && file.source?.plan === 'animation' && file.source.by === 2) {
-    return file.format === 'companion-draft' && Object.keys(file).every(k => ['format', 'version', 'source', 'name', 'was'].includes(k))
-      && [file.name, file.was].every(value => value == null || typeof value === 'string');
-  }
-  const { problem, locked } = readDraft(text);
-  return !problem && !locked;
-} };
+const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKept(text).problem), drafts: text => { const { problem, locked } = readDraft(text); return !problem && !locked; } };
 
 export function keptApp() {
   const folder = () => ({ files: new Map(), deleted: new Map(), older: [], used: new Map() }), disk = { made: folder(), drafts: folder() };
@@ -65,19 +54,9 @@ export function keptApp() {
     }
     const isText = text => typeof text === 'string', isFlag = is => (is ?? null) === null || typeof is === 'boolean', isTextOrNone = text => (text ?? null) === null || isText(text);
     const commands = what => ({
-      save({ id, text, on }) {
-        buildsOn(what, id, on);
-        const source = what === 'drafts' && envelope(text).source;
-        if (source?.plan === 'animation' && source.by === 2 && !disk.made.files.has(source.for)) throw no('not-found', what, id);
-        return changed(what, id, text);
-      },
+      save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
       // into, intoRev: what it was used in, which has to be there with that number still.
-      delete({ id, on, used = false, into, intoRev, together }) {
-        if (what === 'made') for (const [other, text] of disk.drafts.files) {
-          const { source } = envelope(text);
-          if ((source?.for === id && (source.plan === 'animation' || (together && source.plan === 'skin'))) ||
-              (together && other === id && source?.withCompanion === true)) throw no('changed', what, id);
-        }
+      delete({ id, on, used = false, into, intoRev }) {
         if (used && into !== undefined && (now('made', into).text === null || now('made', into).rev !== intoRev)) throw no('changed', what, id);
         buildsOn(what, id, on);
         const { text } = now(what, id);
@@ -95,8 +74,7 @@ export function keptApp() {
         return gone;
       },
       // which: one of the list, on is its own number then. Else the newest.
-      restore({ id, on, which, owner }) {
-        if (owner && !disk.made.files.has(owner)) throw no('changed', what, id);
+      restore({ id, on, which }) {
         const { deleted, older, used } = disk[what], at = which === undefined ? -1 : older.findIndex(one => one.id === id && one.which === which);
         const last = deleted.get(id), its = used.get(id), isUsed = !!its && (which === undefined ? its.nth > (last?.nth ?? 0) : its.which === which);
         const was = isUsed ? its : at >= 0 ? older[at] : last, isIt = !!was && (which === undefined || was.which === which);
