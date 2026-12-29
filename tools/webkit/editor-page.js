@@ -24,10 +24,10 @@ window.Worker = class extends Worker {
 
 const place = document.getElementById('place');
 document.body.style.margin = '0';
-const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { createHatEditor } = await import('/maker/editor/hat-editor.js'), { createPlayEditor } = await import('/maker/editor/play-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { wear, LOOK_CSS } = await import('/ui/menu/css/look.js'), { addStyles } = await import('/ui/styles.js');
+const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { createPlayEditor } = await import('/maker/editor/play-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { wear, LOOK_CSS } = await import('/ui/menu/css/look.js'), { addStyles } = await import('/ui/styles.js');
 addStyles(document.body, LOOK_CSS);
 wear(place, { theme: 'light', color: 'sky', density: 'comfortable' });
-Object.assign(window, { createEditor, createSkinEditor, createHatEditor, createPlayEditor, checkDesign, wear, ready: true });
+Object.assign(window, { createEditor, createSkinEditor, createPlayEditor, checkDesign, wear, ready: true });
 // In Chrome the page runs the checks itself and hands back what they give.
 if (new URLSearchParams(location.search).has('run')) {
   await fetch('/result', { method: 'POST', body: await import('./editor.js').then(({ default: all }) => all()).catch(e => JSON.stringify([{ what: `the script: ${e.stack || e.message}`, ok: false }])) });

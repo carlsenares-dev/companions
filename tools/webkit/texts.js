@@ -49,6 +49,8 @@ function keysIn(texts) {
 }
 // The longest names a person can give (engine/made-file.js: 24 characters), each one word of wide letters.
 const LONGEST = { ru: 'Щ'.repeat(24), ja: 'ウルトラスーパーハイパーデラックスロボットマスタ' };
+// A time is written by the system in the language it's in ("30 min", everyone-snow.js: inWords), and several write it as English does.
+const isTime = (text, code) => ['minute', 'hour'].some(unit => plain(new Intl.NumberFormat(code, { style: 'unit', unit, unitDisplay: 'short' }).format(Number(text.match(/\d+/)?.[0]))) === text);
 const KEYS = new Set(ENGLISH.flatMap(([key]) => [key, key.replace(/^menu\./, '')]).filter(key => key.includes('.')));
 
 const CONTROLS = 'button, input, summary';
@@ -150,9 +152,9 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const scrollers = [];
       for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (scrolls(style(at).overflowY)) scrollers.push(at);
       thing.scrollers = scrollers;
-      // The "…" of a text that is a hair too wide, and the words in an empty field, which are no text of the page.
+      // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
       if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
-      if (node.placeholder && node.matches(':placeholder-shown')) {
+      if (node.placeholder) {
         const paint = document.createElement('canvas').getContext('2d'), s = style(node);
         paint.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
         const over = paint.measureText(node.placeholder).width - node.clientWidth + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
@@ -241,7 +243,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
   const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
   function strangers(root) {
     // (Two of them with a colon between, “Skin: Original”: each for itself, since both can be the same word in another language.)
-    const isKnown = text => mine.has(text) || isName(text), isMine = text => isKnown(text) || (text.includes(': ') && text.split(': ').every(isKnown)), out = [];
+    const isKnown = text => mine.has(text) || isName(text) || isTime(text, code), isMine = text => isKnown(text) || (text.includes(': ') && text.split(': ').every(isKnown)), out = [];
     if (code === 'en') for (const [key, selector] of Object.entries(apart)) {
       const button = root.querySelector(selector);
       if (button && isThere(button) && plain(button.innerText) === STRINGS[key]) buttons.add(key);

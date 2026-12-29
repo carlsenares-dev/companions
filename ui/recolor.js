@@ -10,7 +10,7 @@ import { asShown, colorGroups, placesOn } from './colorgroups.js';
 import { canChoose, choiceOf } from './recolor-choice.js';
 import { eyesApart } from '../engine/paint.js';
 import { settingsOf } from '../engine/settings.js';
-import { recipe, choicesOf, lookFor } from '../engine/skins.js';
+import { SKINS, choicesOf, lookFor } from '../engine/skins.js';
 import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
 import { h, icon, seg } from './dom.js';
@@ -102,7 +102,7 @@ const SLIP = 8;
 function picker(ctx, me) {
   const { design } = me, { key } = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), places = placesOf(design), figure = asShown(design), isPixels = state.by === 'pixels';
   // (In a skin without a color of ours a choice changes nothing yet: it's seen as it was drawn then.)
-  const hasColor = !!recipe(key)?.color, look = hasColor ? lookFor(figure, key, paint) : lookFor(figure), choice = () => choiceOf(design, settingsOf(me).paint, key), first = choice();
+  const hasColor = !!SKINS[key]?.color, look = hasColor ? lookFor(figure, key, paint) : lookFor(figure), choice = () => choiceOf(design, settingsOf(me).paint, key), first = choice();
   // A changed design can have another color at the same place in the list.
   if (state.groups !== groups) Object.assign(state, { groups, at: -1, square: null });
   // (Some take the color in part, as their design says: a click makes all of it take it.)

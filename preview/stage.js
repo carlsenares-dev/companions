@@ -2,7 +2,7 @@
 import { createStage } from '../maker/stage-link.js';
 import { checkDesign } from '../maker/stage-check.js';
 import { loadDesigns } from '../engine/designs.js';
-import { wardrobe } from '../engine/outfits.js';
+import { OUTFITS } from '../engine/outfits.js';
 import { skinsFor } from '../engine/skins.js';
 
 const $ = id => document.getElementById(id);
@@ -26,7 +26,7 @@ function open() {
 const wear = () => stage.wear({ hat: $('hat').value, skin: $('skin').value });
 function show() {
   const design = designs[$('companion').value];
-  options('hat', design.outfits?.includes('head') ? Object.keys(wardrobe(design, 'head')) : ['none'], $('hat').value);
+  options('hat', design.outfits?.includes('head') ? Object.keys(OUTFITS.head) : ['none'], $('hat').value);
   options('skin', skinsFor(design), $('skin').value);
   wear();
   stage.show(design);

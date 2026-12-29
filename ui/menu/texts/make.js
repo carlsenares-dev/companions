@@ -18,6 +18,5 @@ export const make = {
   'make.copyWhich': 'Copy which one?',
   'make.skinFor': 'A skin for …',
   'make.animationFor': 'An animation for …',
-  'make.hatFor': 'A hat for …',
   'make.others': 'The others',                  // those that aren’t on the screen
 };

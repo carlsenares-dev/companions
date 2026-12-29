@@ -9,9 +9,9 @@
 import { drawingOf } from '../engine/drawings.js';
 import { choose } from '../engine/paint.js';
 import { marksOn, packed } from '../engine/paint-squares.js';
-import { recipe, choicesOf, lookFor, skinsFor, usualIn } from '../engine/skins.js';
+import { SKINS, choicesOf, lookFor, skinsFor, usualIn } from '../engine/skins.js';
 
-const hasColor = key => !!recipe(key)?.color;
+const hasColor = key => !!SKINS[key]?.color;
 // Whether there is anything to choose for: a shared skin with a color.
 export const canChoose = design => skinsFor(design).some(hasColor);
 
