@@ -66,7 +66,7 @@ export function covers(box, ledge, floor, zOf) {
   if (!kept || ledge?.kind === 'top') return false;          // (on somebody's head it is where that one is)
   // (A chair and a bed stand on the floor, as in cover.js.)
   const on = ledge?.kind === 'chair' || ledge?.kind === 'bed' ? floor : ledge, z = on ? zOf(on) : Infinity;
-  const its = q => !!on && (q.id === on.id || q.z === 0);    // the icon or widget it is on
+  const its = q => !!on && (q.id === on.id || (q.z === 0 && q.id === on.ownerId));    // the icon or widget it is on
   const under = kept.filter(q => q.z <= z && over(q, box) && !its(q));
   if (!under.length) return false;
   const shows = without(box, kept.filter(q => q.z > z && over(q, box))), own = on?.ownerId ? under.find(q => q.id === on.ownerId) : null;

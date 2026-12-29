@@ -34,7 +34,7 @@ const mayStay = me => (aloft(me) ? inOpenAir(me, me.x, me.y) : !isOver(me));
 export async function hideAway(g) {
   const { me } = g, as = asNow(me);
   await animate(FADE, g, t => { me.alpha = 1 - t; });
-  if (true) await animate(FADE, g, t => { me.alpha = t; }); else goesAway(me, as);
+  if (mayStay(me)) await animate(FADE, g, t => { me.alpha = t; }); else goesAway(me, as);
 }
 // Whether there may be a place for it by now. Asked every frame; it looks for one once something has changed and windows stand still, and now and then in any case.
 export function mayComeBack(me) {
