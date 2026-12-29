@@ -33,7 +33,8 @@ function fileOf(base, as, options) {
 }
 const exampleOf = (source, as) => fileOf({ ...build(source).design, id: 'bit' }, as);
 
-for (const as of MOMENTS) test(`the ${as} tile picks a removed choice again`, () => {
+// (The editor has no tile for an attack in a duel yet.)
+for (const as of MOMENTS.filter(as => as !== 'fight')) test(`the ${as} tile picks a removed choice again`, () => {
   const air = as === 'fly', source = small(undefined, { kind: air ? 'floats' : 'legs' });
   const file = leaningOf(design(air ? 'jellyfish' : 'bit'), as);
   const kept = keepPlay(source, file);

@@ -398,9 +398,10 @@ Clawd, whose body is a block, gets them on the drawing there is of him (`engine/
 `side`, and is drawn as one whenever no picture is on.
 A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
 animations in its design it takes none here.
-`runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
-keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
-has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
+`runtime/follow-own.js` does all this. The website's script goes without it, because no website keeps such files: `setOwn` throws
+there, and `setSkins` answers `false`, so a companion somebody made is replaced when its skins change and begins anew. A choice of
+a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody has. Until then `setSkins`
+answers `false` there as well.)
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -413,17 +414,22 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 - `plays`: `{ walk, fly, sleep, attack, hop, pointer, win, lose }`, each the id of an animation for that moment. What isn't in it, the companion does
   by itself. It's always there, `{}` too, and is given as a whole. Anything else in it is dropped.
-- Those for now and then, dances and ways to go far are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
-  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle` and
-  `moves.dance` and `moves.travel`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
+- Those for now and then, dances, ways to go far and attacks for a duel are switches in `does`, by the name `playName` (`engine/play-pictures.js`) gives them,
+  `bit.my-000000000001`: on unless it's `false`. While they are laid in, the design has these names in `moves.idle`,
+  `moves.dance`, `moves.travel` and `moves.fight`, and the actions of the companion (`actionsFor` in `engine/catalog.js`) have them with `own: true`.
 - `does.pointer` switches Pointer play for a companion. The maker saves it with a pointer pick when a person chooses an animation.
   `events: { pointer: false }` switches off spontaneous pointer play for everyone.
 - A dance plays wherever the companion dances (`engine/together.js`), taking turns with the ready moves, bar by bar. A round of
   it is stretched or squeezed to the beat, at most 1.4 times (`danceIn` in `engine/plays.js`); one longer than a bar goes on to
   its end, or to the song's: known limit, the last long one of a party can be cut short. One from the side that has to turn
   first misses the pictures of that moment. Show me has each on its own, by its name in `does`.
+- One for a fight (`fight`) is an attack of a duel. Its number `hit` says which picture hits. The companion goes over until that picture touches
+  the other one, and the blow lands only where it does, on one up in the air too, which costs what a big blow costs, and half as much again when the hit comes more than
+  1.2 seconds after the first picture (those are easier to get away from, too). It takes turns with the other attacks, comes early in a duel, and is
+  at most half of what the companion begins (`fightMove` in `engine/plays.js`). One that shoots uses it on whoever has come close. A companion that
+  never fights a duel has none. Show me has each on its own, by its name in `does`, on another companion: it hits once, and nobody wins.
 - When room runs out, the picked moments take priority in the order above. Then come the switched animations that are on in
-  the order idle, dance and travel, followed by those that are off.
+  the order idle, dance, travel and fight, followed by those that are off.
 - One that isn't here, now or yet, stays picked or switched off, is written back with every save, and counts as soon as its file
   is here for that moment. (Of such switches the newest 100 are kept. `does: {}` drops them with the others.)
 
@@ -450,7 +456,7 @@ empty for one nobody has made anything for (on the website always). It throws fo
 
 **A version that doesn't know a moment** (`engine/play-moments.js`) refuses the file of an animation for it (`refused`) and leaves
 the file where it is. A companion somebody made that has one is shown without it there, and nothing writes over its file. Dance,
-hop, travel, pointer, win and lose use version 1 while no released app reads animations without those moments. If one does,
+hop, travel, pointer, win, lose and fight use version 1 while no released app reads animations without those moments. If one does,
 files for the moments it lacks need a newer version, which the page can explain: `writeAnimation` in `engine/own-file.js`, and `KINDS` in
 `engine/made-file.js` and in the desktop app's `src-tauri/src/made.rs`.
 
@@ -1194,7 +1200,8 @@ they still decide themselves.
   middle gets this too),
   `paused` (the runtime isn't running), `partner` (nobody to take part, or a partner that can't, or a duel while two others are in one: a big attack
   and an attack on another companion count as duels),
-  `elsewhere` (it is on another screen), `unknown` (a key it doesn't have), `nothing` (the move was
+  `elsewhere` (it is on another screen), `unknown` (a key it doesn't have, or an attack somebody drew that is gone, or for another
+  moment, once what plays it has loaded), `nothing` (the move was
   over before it began: nothing came of it), `replaced` (a newer Show me took it over, or during loading
   someone gave either companion a command, picked it up or took it off, even briefly) or `failed`
   (an error in it or its partner ended it, it failed too often and stays off, or the host couldn't bring
@@ -1509,8 +1516,7 @@ and what the module keeps do.
 An error in `start` or `restore` is the module's: the weather is over, the companion goes on. A reaction goes on when the weather ends.
 `node --test tools/strike.test.mjs` checks this.
 
-On a website it comes only when the page asks for it, with `Companions.snow()` (`web/README.md`, Snow): the script has a stand-in for `runtime/weather.js` (`web/snow-later.js`)
-and loads the real one, and what only the weather needs, the first time.
+The website has no weather yet: its script has an empty `runtime/weather.js` (`LEFT_OUT` in `web/build.mjs`).
 
 `node --test tools/weather-slot.test.mjs` checks this in Node, `tools/weather-games.test.mjs` what the companions do, `tools/weather-hills.test.mjs` how the snow settles, `tools/weather-big.test.mjs` and `tools/weather-caught.test.mjs` who goes along in a snowball or is stuck in it, `tools/weather-inside.test.mjs` that their faces show in there, `tools/weather-in-the-ball.test.mjs` what everybody else has to do with them and what becomes of the snow, `tools/weather-man.test.mjs` the snowman, `tools/weather-sizes.test.mjs` its three sizes (`tools/lib/snow-sizes.mjs` has a test build only one of them), `tools/weather-beside.test.mjs` the tiny one beside a big one, `tools/weather-stack.test.mjs` and `tools/weather-stackface.test.mjs` the person's own, `tools/weather-child.test.mjs` the tiny one beside one of those, `tools/weather-company.test.mjs` who keeps one company, `tools/weather-builders.test.mjs` how every body builds one, `tools/weather-lands-outside.test.mjs` how
 much comes down and where, and the other `tools/weather-*.test.mjs` one part each (their first lines say which); `tools/snow-from-outside*.test.mjs` and `tools/snow-more-from-outside.test.mjs` hold what a person would see against what is said here, whatever the code is like (they share `tools/lib/snow-outside.mjs`); `desktop/tests/weather.test.mjs` checks it with the app's pages. All numbers of the weather are in `engine/weather/snow.js`.
@@ -1535,10 +1541,6 @@ and fail for page errors or missing companions. The contract check uses a minima
 controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
 saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
-
-`node tools/hour.mjs` counts what happens in an hour on somebody's screen, without a browser and on a pretend clock: how often each does something
-of its own, trips, parties, duels, and how long nothing goes on. `--level all`, `--with clawd,bit`, `--person idle` and `--minutes 600` ask for other
-hours; its first lines say the rest. An hour with four companions takes about 20 seconds.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most

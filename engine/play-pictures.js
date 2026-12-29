@@ -3,13 +3,14 @@
 //
 //   "plays": [{ "id", "label", "as", "view", "steps": [[look, ms], ...], ... }]
 //
-//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up), "idle" (now and then) or "dance"
+//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up), "idle" (now and then), "dance",
+//           "fight" (one of its attacks in a duel) ... (play-moments.js has all of them)
 //   view    "front" or "side" (mirrored when it goes left)
 //   steps   its pictures, looks of that view ("variants"), and how long each shows. Each is the whole figure, limbs too
 //   back    true: after the last picture it goes backwards to the first (1 2 3 2), and that is one round
 //   stride  walk: how many of its own squares it moves in one round
 //   times   idle: how many rounds
-//   hit     attack: the number of the picture that hits the bug, from 0
+//   hit     attack, fight: the number of the picture that hits the bug or the other one, from 0
 //   notIn   the skins it rests in, by their keys
 
 import { atRest } from './at-rest.js';
@@ -96,6 +97,17 @@ export function edgesOf(play, design) {
     });
   }
   return edges;
+}
+
+// The square of picture `i` that goes furthest to a side, as it is drawn: { out: how far from the middle of its feet, up: how
+// high the middle of it is above the ground }.
+export function tipOf(play, design, i, right) {
+  const { art } = looksOf(design, play)[play.steps[i][0]], middle = Math.floor(art[0].length / 2), under = heightUnder(design, play.view), tip = { out: -Infinity, up: 0 };
+  art.forEach((row, r) => {
+    const first = row.search(/[^. ]/), out = right ? row.search(/[. ]*$/) - middle : middle - first;
+    if (first >= 0 && out > tip.out) Object.assign(tip, { out, up: art.length - r - 0.5 + under });
+  });
+  return tip;
 }
 
 // Where its main drawing (of the view) lies in one of its pictures, { w, h, body, head, below }: how big it is, how far a

@@ -8,11 +8,11 @@
 import { snowballDesk } from './snowball-desk.mjs';
 import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 
-export const WIDE = 1128, HIGH = 600, FLOOR = 594;
-export const BROWSER = { id: 'browser', l: 34, t: 84, r: 598, b: 444, z: 1 }, WRITER = { id: 'writer', l: 620, t: 150, r: 1094, b: 480, z: 2 };
+const WIDE = 1128, HIGH = 600, FLOOR = 594;
+const BROWSER = { id: 'browser', l: 34, t: 84, r: 598, b: 444, z: 1 }, WRITER = { id: 'writer', l: 620, t: 150, r: 1094, b: 480, z: 2 };
 // (The lines of text, the bars and the search box, where they are on the page.)
 const inside = (win, kind, name, x1, x2, y, more = {}) => ({ id: `${win.id}:${name}`, ownerId: win.id, kind, x1, x2, y, ...more });
-export const SURFACES = [
+const SURFACES = [
   ...[BROWSER, WRITER].map(win => inside(win, 'edge', 'top', win.l + 4, win.r - 4, win.t, { weight: 2, sitWeight: 0.6 })),
   inside(BROWSER, 'edge', 'box0', 52, 580, 124, { weight: 4 }), inside(BROWSER, 'edge', 'tb0', 38, 594, 114, { weight: 1.4 }), inside(WRITER, 'edge', 'tb0', 624, 1090, 180, { weight: 1.4 }),
   ...[[BROWSER, 't0.0', 227, 576, 203], [BROWSER, 't1.1', 140, 576, 257], [BROWSER, 't2.0', 508, 576, 361], [WRITER, 't0.0', 826, 1052, 267], [WRITER, 't1.1', 782, 1052, 321]]
