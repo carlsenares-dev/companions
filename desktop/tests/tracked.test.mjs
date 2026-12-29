@@ -14,7 +14,7 @@ import { tracked } from '../app/tracked.js';
 mock.timers.enable({ apis: ['setTimeout'] });
 const [A, B, C] = [1, 2, 3].map(madeId), KINDS = Object.fromEntries(['companion-skin', 'companion-animation'].map(kind => [TABLE[kind].list, { kind, list: TABLE[kind].list, unnamed: wordsFor(kind).unnamed }]));
 // What changes nothing somebody could lose, or says for itself what isn't kept (keep, flush), or can stay open for as long as somebody likes (saveFile).
-const NOT = ['ready', 'canHave', 'whose', 'noMore', 'counts', 'fullTrip', 'list', 'draftsOf', 'unreadable', 'byItself', 'still', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile', 'asItIs'];
+const NOT = ['ready', 'canHave', 'canEdit', 'showReady', 'actionPictures', 'loadActionNames', 'whose', 'noMore', 'counts', 'fullTrip', 'list', 'draftsOf', 'unreadable', 'byItself', 'still', 'open', 'keep', 'beforeUse', 'unfinished', 'unsent', 'flush', 'on', 'canSave', 'saveFile', 'asItIs'];
 
 async function start(kind, files) {
   const world = skinWindows();
@@ -89,6 +89,19 @@ for (const kind of ['skins', 'animations']) test(`what isn't kept yet is named, 
   assert.deepEqual(await names(its => its.discard('bit', one)), [['Sunset'], 'done']);
   assert.deepEqual(await names(its => its.undoDiscard('bit', one)), [['Sunset'], 'done']);
   assert.deepEqual(ofs, [`bit ${one}`, `bit ${one}`], 'and it says of which one, as notKept does');
+});
+
+for (const kind of ['skins', 'animations']) test(`an editor asks with its visit, and it's still about the one it has open, under its name (${kind})`, async () => {
+  const { names, ofs, window } = await start(kind, [kind === 'skins' ? skin(1, A, 'Sunset') : play(1, A, 'walk', 'Sunset')]), things = window[kind];
+  const { visit } = await things.open('bit', kind === 'skins' ? { skin: A } : { animation: A }), value = kind === 'skins' ? { skin: colored(2, A), name: null } : { ...moved(2, A, 'walk'), name: null };
+  assert.deepEqual(await names(its => its.use('bit', visit, value)), [['Sunset'], 'done']);
+  assert.deepEqual(ofs, [`bit ${A}`]);
+});
+
+test('an order and the wish for the pointer are waited for, too, and a copy is about the one it is made of', async () => {
+  const { names } = await start('animations', [play(1, A, 'walk', 'Strut')]), none = STRINGS['made.myAnimation'];
+  const said = async run => (await names(its => quietly(() => run(its))))[0];
+  assert.deepEqual([await said(its => its.copy('bit', A)), await said(its => its.order('bit', 'dance', [])), await said(its => its.pointer('bit', true))], [['Strut'], [none], [none]]);
 });
 
 test('one without a name is called by what it is', () => {

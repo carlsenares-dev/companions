@@ -354,7 +354,7 @@ export function createPlayer(rt) {
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
   // snow's), turn, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false, pending }) {
+  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.file(rt.weather());
@@ -385,11 +385,7 @@ export function createPlayer(rt) {
     rt.emit('showMe', { id, key, playing: true });
     session.snows = key === 'weather' ? rt.letItSnow() : null;
     let finished;
-    try {
-      const begin = () => start(me, key, partner, step);
-      if (pending) pending.start(begin); else begin();
-      finished = await frameUntil(over(session), LONGEST);
-    } finally { session.snows?.over(); }
+    try { start(me, key, partner, step); finished = await frameUntil(over(session), LONGEST); } finally { session.snows?.over(); }
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.
     const alone = broken(session);

@@ -8,7 +8,6 @@
 // Sekhmet is her own outfit ("sekhmet" in her skins: the lioness with her mane and sun disk), put
 // on for the move and taken off after; worn already, she simply roars and charges.
 
-import { doing } from '../records.js';
 import { env, wait, animate, clamp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
@@ -87,7 +86,6 @@ export default {
       fx.burst(me.x, me.y - 7 * s, s, [...sun.slice(0, 3), ...fireOf(me).slice(0, 3)], 22, 16, 0, 520);
       sparkle(me, me.x, me.y - 12 * s, 10, 10);
       if (lion) layOver(me, lion);
-      if (lion) doing(me)?.event?.layers.push([me, lion]);
       pulse(me, 'stretch');
       await animate(300, g, t => { me.tint = glowing(sun[1], 0.55 * (1 - t)); flare.k = 1 - t; flare.alpha = 1 - t; });
       me.tint = null;

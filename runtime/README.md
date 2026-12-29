@@ -1095,13 +1095,6 @@ Only one pair can duel at a time, including preparation and a last resort shown 
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
 
-Set `options.mode` at startup to `ambient`, `relaxed`, `lively` or `wild`.
-`runtime.commands.setMode(mode)` switches modes and stops automatic actions the new mode
-excludes. Pass `{ gently: true }` as the second argument to let those actions finish.
-`runtime.inspect.mode` gives the current mode. On a change, the `mode` event carries the
-new name. Repeating the current mode returns `true` without an event. An unknown name
-returns `false`. A runtime started without a mode reports `null` and returns `false` from `setMode`.
-
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):
@@ -1355,17 +1348,7 @@ Without `weather` there is none, and `runtime.hasWeather` is false. With it, the
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-With a screen mode, a host that supplies the module can give `options.snowByMode: true` at startup. In Ambient only
-`calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
-`often` means rarely. Timing, extra snow and the other switches are shared. Without that option or without a mode the
-ordinary choice holds. A website still requests its own snow.
-
-`runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
-More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,
-even through a pause or resize. Continuous snow begins gently again. A Show me keeps its own snow until it ends.
-
-`setOptions({ weather: { kind, calm, often, started, ended, more, piles, balls, bottom, overFull } })` changes the saved
-choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
+`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom, overFull } })` changes any of these, and `getOptions().weather` gives them:
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`, by chance; `'always'`, without a break; or own times, `'<every>/<lasts>'` in whole
   minutes (`'30/5'`: every 30 minutes for 5). The names are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default (`runtime.inspect.weatherChoice()` has it as it is saved,
@@ -1410,10 +1393,8 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
   with `bottom`, no higher than in front of any window that reaches down to it (3 units). Companions play in it there, but none throws a ball at the pointer, and no hill there takes a press.
   Known limit: of two windows side by side neither covers the page, so nothing falls in front of those.
 
-They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` and `weather`, in this order.
-A host can relay what another page saved with `runtime.readWeather({ started, more, often, piles, balls, bottom, overFull, calm, kind })`.
-Pass the stored strings, including the paired time when there is one. An empty string clears a choice. Omitted fields
-stay as they are. This writes nothing back and never supplies a start of its own. `more` can arrive before its `started` or after it.
+They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull` and `weather`, in this order. A host with several pages passes on
+what another page saved, with the `started` that is stored, and every page has the same shower. `more` can come before its `started` or after it.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
 now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last

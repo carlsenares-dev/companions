@@ -5,6 +5,8 @@
 //! { "format": "companion-draft", "version": 1, "name": "Pebble", "was": null, "source": { … } }
 //! ```
 //!
+//! Version 2 holds either a drawing's body and animation marks or a separate
+//! animation for a drawn companion. Only these two shapes are writable.
 //! - Its id is that of the companion it's for, or is going to be for. The two are kept apart: a draft never changes
 //!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other. Only
 //!   a draft that went into a companion waits for that one's (`delete_used_in`): `Made::hold` first, then the drafts'.
@@ -146,9 +148,26 @@ fn examine(text: &str) -> Content {
         Err(e) => return Content::Damaged(format!("not a JSON object this app can read: {e}")),
     };
     // The version first: what a later one may look like otherwise, its format too, is not known here.
-    match by_version(fields.get("version")) {
-        Content::Good => {}
-        other => return other,
+    let mut marked = false;
+    let mut separate = false;
+    if value(&fields, "version").as_f64() == Some(2.0) {
+        if value(&fields, "format").as_str() != Some(FORMAT) {
+            return Content::Newer;
+        }
+        let source = value(&fields, "source");
+        separate = source["plan"] == "animation" && source["by"] == 2;
+        marked = source["plan"] == "free"
+            && (!fields.contains_key("was") || value(&fields, "was").is_string())
+            && value(&fields, "body").is_string() && value(&fields, "acts").is_string()
+            && value(&fields, "touched").is_boolean();
+        if !marked && !separate {
+            return Content::Newer;
+        }
+    } else {
+        match by_version(fields.get("version")) {
+            Content::Good => {}
+            other => return other,
+        }
     }
     if value(&fields, "format").as_str() != Some(FORMAT) {
         return Content::Damaged(format!("its format is not {FORMAT:?}"));
@@ -156,10 +175,11 @@ fn examine(text: &str) -> Content {
     let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) else {
         return Content::Damaged("its source is not an object".into());
     };
-    let knows_all = fields.keys().all(|name| FIELDS.contains(&name.as_str()));
+    let knows_all = fields.keys().all(|name| FIELDS.contains(&name.as_str())
+        || (marked && matches!(name.as_str(), "body" | "acts" | "touched")));
     let reads = |name: &str| matches!(value(&fields, name), Value::Null | Value::String(_));
     let by_newer = value(&source, "by").as_f64().is_some_and(|by| by > BY as f64);
-    if knows_all && reads("name") && reads("was") && !by_newer {
+    if knows_all && reads("name") && reads("was") && (separate || !by_newer) {
         Content::Good
     } else {
         Content::Newer
@@ -215,6 +235,16 @@ impl Drafts {
         self.0.busy()
     }
 
+    /// Called under both locks, including on the path that saw no drafts.
+    pub(crate) fn has_work(&self, owner: &str, together: bool) -> bool {
+        self.whole().files.iter().any(|entry| {
+            let file = serde_json::from_str::<Value>(&entry.text).unwrap_or_default();
+            let source = &file["source"];
+            (source["for"] == owner && (source["plan"] == "animation" || (together && source["plan"] == "skin")))
+                || (together && entry.id == owner && source["withCompanion"] == true)
+        })
+    }
+
     /// Each one's whole file.
     pub fn whole(&self) -> Listing {
         self.0.listing(Draft::text)
@@ -268,7 +298,23 @@ async fn on_disk<T: Send + 'static>(
 /// Saves a draft (`Store::save`): `on` is the number of what the page has for it.
 #[tauri::command]
 pub async fn draft_save(window: WebviewWindow, id: String, text: String, on: u64) -> Result<Saved, Refused> {
-    on_disk(asked_by_settings(&window)?, move |drafts, panel| save(drafts, panel, &id, &text, on)).await
+    let app = asked_by_settings(&window)?;
+    let parent = app.clone();
+    on_disk(app, move |drafts, panel| {
+        let file = serde_json::from_str::<Value>(&text).unwrap_or_default();
+        let source = &file["source"];
+        let made = parent.state::<Made>();
+        let _guard = if source["plan"] == "animation" && source["by"] == 2 {
+            let guard = made.hold();
+            if !source["for"].as_str().is_some_and(|id| made.is_companion(id)) {
+                return Err(refused(Code::NotFound, "its companion is gone"));
+            }
+            Some(guard)
+        } else {
+            None
+        };
+        save(drafts, panel, &id, &text, on)
+    }).await
 }
 
 /// With `on`, only delete that revision. `used`: "Use it" has put it into its companion. That can have changed again since, so
@@ -297,8 +343,17 @@ pub async fn draft_delete(
 /// Brings back a deleted one (`Store::restore`): the one that `which` names, with `on` only if that is its number. Without
 /// `which` the one that was deleted last, with `on` only if nothing has become of it since that number.
 #[tauri::command]
-pub async fn draft_restore(window: WebviewWindow, id: String, on: Option<u64>, which: Option<String>) -> Result<Kept, Refused> {
-    on_disk(asked_by_settings(&window)?, move |drafts, panel| restore(drafts, panel, &id, on, which.as_deref())).await
+pub async fn draft_restore(window: WebviewWindow, id: String, on: Option<u64>, which: Option<String>, owner: Option<String>) -> Result<Kept, Refused> {
+    let app = asked_by_settings(&window)?;
+    let parent = app.clone();
+    on_disk(app, move |drafts, panel| {
+        let made = parent.state::<Made>();
+        let _guard = owner.as_ref().map(|_| made.hold());
+        if owner.is_some_and(|id| !made.is_companion(&id)) {
+            return Err(refused(Code::Changed, "its companion is gone"));
+        }
+        restore(drafts, panel, &id, on, which.as_deref())
+    }).await
 }
 
 /// Those that were deleted and can be brought back, the newest first (`Store::deleted`).

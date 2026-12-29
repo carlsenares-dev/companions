@@ -27,26 +27,47 @@
 // Beside the grid is one of two tabs: "body" (all of the above) and "moves", with a row for each moment, one of them open
 // (`moment`). They change only what stands there: the grid is for coloring with both.
 import { cleanName } from '../../engine/made-file.js';
+import { same } from '../../engine/made-source.js';
 import { couldBeEye, couldHaveEyes, eyeAt, foundAgain } from '../guess.js';
 import { build, sideToPaint } from '../plans/free.js';
 import { hasRoom } from '../room.js';
-import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, removePlay, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
+import { createHistory, hasRoomFor, LARGEST, lay, partIn, PARTS, removePlay, resize, setFacing, setFirm, setKind, setSide, SMALLEST, viewOf } from '../source.js';
 import { STARTER } from './colors.js';
 import { createHand, middle } from './hand.js';
 import { added, colorOf, eyeTaken, framed, isBlank, lookedFor, markGone, markMoved, markSized, marksCut, marksOf, mostOf, mouthFor, partOf, readyOn, settled, tinted, without } from './marks.js';
 import { keyOf, picked, placesOf } from './moves.js';
 import { ownPicked } from './own-moves.js';
+import { clearEdges, roomStep } from '../edges.js';
 import { emptied, flipped, isMoved, laid, moved, pieceAt, pieceOf, placeFor, unchangedMove } from './selection.js';
-import { boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
+import { areaAt, boxBetween, boxMoved, colorAt, colorsIn, filled, fitsEdges, isInside, linesLost, mirrorColumn, painted, recolored, resized, shifted, squaresIn, within } from './tools.js';
 
 const MOST = 64;                                               // colors a drawing can have
+const LEAST_ROOM = 8;
 const isFar = by => by.some(v => v !== 0);
+
+function occupiedMarks(drawing, ready) {
+  const { arms, head, hanging } = drawing;
+  const boxes = [...PARTS, 'mouth'].flatMap(part => partIn(drawing, part).boxes ?? []);
+  for (const point of arms.turn ?? []) if (point) {
+    const [c, r] = point.map(n => n / 2);
+    boxes.push([Math.ceil(c) - 1, Math.ceil(r) - 1, Math.floor(c), Math.floor(r)]);
+  }
+  if (head) boxes.push([head.cols[0], head.top, head.cols[1], head.top]);
+  for (const { at: [c, r], art } of hanging.parts ?? []) boxes.push([c, r, c + art[0].length - 1, r + art.length - 1]);
+  boxes.push(...Object.values(ready?.boxes ?? {}).flat());
+  if (arms.how === 'added' && !ready?.boxes.arms) {
+    const w = drawing.art[0].length;
+    for (const row of [arms.row, arms.right?.row]) if (row !== undefined) boxes.push([0, row, w - 1, row]);
+  }
+  return boxes;
+}
 
 export function createWork({ source, name = '', enablePointer = false }, { kept = () => {}, changed = () => {}, release = () => {}, clipboard = { piece: null }, built = about => build(about.source, { name: about.name }), carry = () => {} } = {}) {
   const history = createHistory({ source, name, ...(enablePointer && { pointer: true }) }), now = () => history.now();
   // A tile can switch pointer play back on even when the picture is already picked.
   // Keep the request with the step until the companion itself is used.
   const pointer = (step = now()) => !!step.pointer;
+  const roomSteps = new WeakSet();
   let view = 'front';
   // Whether both sides are done at once. (Seen from the side nothing has two halves alike.) One state: the button, its key and the
   // switch beside the eyes, arms and legs all go through DOES.mirror, and everything that has another half asks here.
@@ -58,17 +79,51 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   let eyed = null;                                             // the step that gave it its eyes, for the preview to blink once
   let plays = null;                                            // { key, about, id }: the move somebody is to see of the step they just made, once; none after an Undo or a Redo. id: of an animation of their own
 
-  const drawn = () => viewOf(now().source, view), size = () => { const { art } = drawn() ?? now().source.front; return [art[0].length, art.length]; };
+  const drawn = () => viewOf(now().source, view), size = () => { const { art } = toolView() ?? now().source.front; return [art[0].length, art.length]; };
   const sides = new WeakMap();                                 // a source -> the side that is made from its front, to draw on
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
+  const suggestions = new WeakMap();
+  const paintedFrom = new WeakMap();
+  function sideToEdit(of) {
+    if (viewOf(of, 'side')) return of;
+    if (!suggestions.has(of)) suggestions.set(of, withSide(of, of === now().source ? startingSide() : madeSide(of)));
+    return suggestions.get(of);
+  }
+  const toEdit = (of = now().source) => view === 'side' ? sideToEdit(of) : of;
+  const toolView = () => viewOf(toEdit(), view);
+  const pickedColor = square => colorAt(toEdit(), view, square);
+  // The suggestion is only kept along with a change. Letters in the same color can differ without changing any square.
+  function sideInColors({ side: { art, ...parts }, colors }) {
+    return { ...parts, art: art.map(row => [...row].map(ch => colors[ch]?.toLowerCase() ?? null)) };
+  }
+  function afterEdit(of, paper, next) {
+    if (!next || of === paper) return next;
+    if (next === paper || same(sideInColors(paper), sideInColors(next))) return of;
+    const changed = settled(next);
+    paintedFrom.set(changed, paper);
+    return changed;
+  }
+  function paint(squares, color) {
+    const of = now().source, paper = toEdit();
+    const changed = paper === of ? squares : squares.filter(square => (colorAt(paper, view, square)?.toLowerCase() ?? null) !== (color?.toLowerCase() ?? null));
+    keep(afterEdit(of, paper, painted(paper, view, changed, color)));
+  }
+  function fill([c, r], color) {
+    const of = now().source, paper = toEdit();
+    if (paper === of) { keep(filled(of, view, [c, r], color, mirror[view])); return; }
+    const { art } = paper.side;
+    paint([...areaAt(art, [c, r]), ...(mirror[view] ? areaAt(art, [mirrorColumn(c, art[0].length), r]) : [])], color);
+  }
 
   // (False when the files have no room for it.)
-  function keep(what, called = now().name, begun = null, enable = false) {
-    const next = what === now().source ? what : settled(what);
+  function keep(what, called = now().name, begun = null, enable = false, paper = false) {
+    const next = paper || what === now().source ? what : settled(what);
     if (next === now().source && called === now().name && (!enable || pointer())) return true;
     if (!hasRoom(next, called, now().source)) { say({ at: 'top', key: 'fileFull' }); return false; }
     const stillPicked = pointer() && next.picks.pointer === now().source.picks.pointer;
-    history.push({ source: next, name: called, ...((enable || stillPicked) && { pointer: true }), ...(begun && { begun }) });
+    const suggestion = now().source.side?.from !== 'drawn' && paintedFrom.get(what);
+    history.push({ source: next, name: called, ...((enable || stillPicked) && { pointer: true }), ...(begun && { begun }), ...(suggestion && { suggestion }) });
+    if (paper) roomSteps.add(now());
     kept(now());
     return true;
   }
@@ -131,8 +186,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   // message: { at: 'top' | 'colors' | 'locked' | 'marks' | 'moves', key, vars }.
   const hand = createHand({
     tool: 'pencil', paints: ['pencil', 'fill'], color: colorsIn(source)[0]?.[1].toLowerCase() ?? STARTER[0],
-    size: () => drawn() && size(), mirrored: () => mirror[view], colorAt: square => colorAt(now().source, view, square), hasRoom: one => hasRoomFor(now().source, one), own: () => colorsIn((trial() ?? now()).source),
-    paint: (squares, color) => keep(painted(now().source, view, squares, color)), fill: (square, color) => keep(filled(now().source, view, square, color, mirror[view])), rename: text => keep(now().source, cleanName(text)),
+    size: () => toolView() && size(), mirrored: () => mirror[view], colorAt: pickedColor, hasRoom: one => hasRoomFor(toEdit(), one), own: () => colorsIn((trial() ?? now()).source),
+    paint, fill, rename: text => keep(now().source, cleanName(text)),
     recolor: ({ letter, to, of, which }) => keep(of ? tinted(now().source, view, of, to, which) : recolored(now().source, letter, to)),
     canUndo, coloring: leaveMarks, takes, goes: GOES, ends: ENDS, back: BACK,
   }, { changed, release });
@@ -142,7 +197,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   // A press for something else than coloring: an eye, a rectangle around a part, a selection. copies: whether what is dragged is a copy,
   // and what is selected stays.
   function takes(place, copies) {
-    if (!drawn()) return false;
+    if (!toolView()) return false;
     if (mark === 'head') { mark = null; changed('picture'); }  // (the hat's line stays there, but isn't what the arrows move any more)
     if (aim === 'eye') return true;                            // (the grid says which square was clicked: tap)
     if (aim === 'frame') { hand.begin({ kind: 'box', of: about, corner: place, box: null, keys: false }); mark = null; return true; }
@@ -204,11 +259,15 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
 
   // ---------- a selection ----------
   // of: the drawing under it. made: what putting it down gives, for each place it has been to: the grid shows that, and that is kept.
-  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, made: new Map(), ...more }); }
+  function float(box, more) { hand.begin({ kind: 'float', box, by: [0, 0], held: null, of: now().source, paper: toEdit(), made: new Map(), ...more }); }
   // (null when its colors have no room there)
-  function putDownAt({ box, by: far, piece, pasted, of, made }, by = far) {
+  function putDownAt({ box, by: far, piece, pasted, of, paper, made }, by = far) {
     if (!pasted && !isFar(by)) return of;
-    if (!made.has(by.join())) { const next = piece ? laid(of, view, piece, cornerOf({ box, by })) : moved(of, view, box, by); made.set(by.join(), next === of ? of : next && settled(next)); }
+    if (!made.has(by.join())) {
+      const next = piece ? laid(paper, view, piece, cornerOf({ box, by })) : moved(paper, view, box, by);
+      const edited = afterEdit(of, paper, next);
+      made.set(by.join(), edited === of || paintedFrom.has(edited) ? edited : edited && settled(edited));
+    }
     return made.get(by.join());
   }
   // What the grid shows: the newest step, or with what is open now.
@@ -244,7 +303,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   function confirm(square) {
     const { open, tool } = hand;
     if (open?.kind === 'mark' || open?.kind === 'box') { end(); return true; }
-    if (!drawn()) return false;
+    if (!toolView()) return false;
     if (mark && !square) { act(() => { mark = null; }); return true; }   // (it's kept, and let go of)
     if (aim === 'frame' && square) { const corner = middle(square), of = about; act(() => { hand.begin({ kind: 'box', of, corner, box: boxBetween(corner, corner, size()), keys: true }); mark = null; }); return true; }
     if (about || tool !== 'select') return false;
@@ -267,11 +326,14 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   // (null when nothing is colored there)
   function lifted() {
     const one = wentFar();
-    if (!one) return pieceOf(now().source, view, selection);
-    const piece = one.piece ?? pieceOf(one.of, view, one.box);
+    if (!one) return pieceOf(toEdit(), view, selection);
+    const piece = one.piece ?? pieceOf(one.paper, view, one.box);
     return piece && pieceAt(piece, cornerOf(one), size());
   }
-  function leftBehind() { const one = wentFar(); return !one ? emptied(now().source, view, selection) : one.piece ? one.of : emptied(one.of, view, one.box); }
+  function leftBehind() {
+    const one = wentFar(), of = one?.of ?? now().source, paper = one?.paper ?? toEdit();
+    return one?.piece ? of : afterEdit(of, paper, emptied(paper, view, one?.box ?? selection));
+  }
   function empty() { act(() => { if (selection) keep(leftBehind()); }); }
   // Into the editor's own clipboard, never the system's.
   function copy(cuts = false) {
@@ -294,14 +356,15 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
 
   // ---------- everything else ----------
   function jump(to) {
-    const was = now().source;
+    const before = now(), was = before.source;
     plays = null;
     to();
     const next = now().source;
     selection = null;
     const at = view;
     // To where something changed, if that isn't what is being looked at.
-    if (view === 'side' && (next.faces || (next.side === was.side && next.front !== was.front))) view = 'front';
+    const paper = roomSteps.has(to === history.undo ? before : now());
+    if (view === 'side' && (next.faces || (!paper && next.side === was.side && next.front !== was.front))) view = 'front';
     else if (view === 'front' && next.front === was.front && next.side !== was.side && next.side?.from === 'drawn' && was.side?.from === 'drawn') view = 'side';
     if (view !== at) aim = mark = null;
     kept(now());
@@ -310,36 +373,62 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   function withoutSide(does) { const { side } = now().source; if (side?.from === 'drawn' && (/[^.]/.test(side.art.join('')) || PARTS.some(part => side[part].how === 'added'))) ask({ about: 'side', does }); else does(); }
   // A side of its own with nothing on it, as large as the one that is shown.
   const FOUND = { how: 'auto', boxes: [] }, emptySide = () => ({ art: (madeSide() ?? now().source.front).art.map(row => '.'.repeat(row.length)), ...Object.fromEntries(PARTS.map(part => [part, FOUND])) });
+  const startingSide = () => built(now()).notes?.includes('side-gone') ? emptySide() : madeSide();
+  const withSide = (of, side) => side ? setSide(of, { from: 'drawn', ...side }) : of;
+
+  function roomChange(grow) {
+    const { source: of, name } = now(), at = drawn() ? view : 'front', drawing = viewOf(of, at);
+    const { art } = drawing, size = [art[0].length, art.length], limit = grow ? [LARGEST, LARGEST] : [LEAST_ROOM, LEAST_ROOM];
+    if (!roomStep(size, limit, { grow })) return { why: grow ? 'most' : 'least' };
+    const clear = grow ? undefined : clearEdges([art], occupiedMarks(drawing, readyOn(of, at)));
+    const edges = roomStep(size, limit, { grow, clear });
+    if (!edges) return { why: 'drawn' };
+    const next = resize(of, at, edges, { paper: true });
+    const back = Object.fromEntries(Object.entries(edges).map(([edge, n]) => [edge, -n]));
+    if (next === of || !same(resize(next, at, back, { paper: true }), of)) return { why: 'drawn' };
+    if (!hasRoom(next, name, of)) return { why: 'most' };
+    return { next, why: null };
+  }
+
+  function changeRoom(grow) {
+    const before = now(), { next } = roomChange(grow);
+    if (!next) return;
+    selection = null;
+    keep(next, before.name, null, false, true);
+  }
   const DOES = {
     ...hand.does,
     undo() { if (unchangedMove(hand.ended, now().source)) selection = hand.ended.had; else if (history.can().undo) { const back = turned.get(now()); jump(history.undo); if (back) mirror.front = back.from; } },
     redo() { if (history.can().redo) { jump(history.redo); const again = turned.get(now()); if (again) mirror.front = again.to; } },
     look(next) { selection = aim = mark = null; view = next; },
     // (Once somebody has switched it themselves, no Undo or Redo of an earlier step does.)
-    mirror() { if (!drawn()) { locked(); return; } mirror[view] = !mirror[view]; if (view === 'front') turned = new WeakMap(); },
+    mirror() { if (!toolView()) { locked(); return; } mirror[view] = !mirror[view]; if (view === 'front') turned = new WeakMap(); },
     chooser(from, isNew = false) {
       // (One that isn't in the drawing yet becomes another one that isn't: that needs room too.)
       const colors = colorsIn(now().source), isMore = isNew || !colors.some(([, one]) => one.toLowerCase() === from.toLowerCase());
       if (isMore && colors.length >= MOST) { leaveMarks(); say({ at: 'colors', key: 'tooMany' }); } else hand.does.chooser(from, isNew);
     },
-    flip(way) { if (selection) keep(flipped(now().source, view, selection, way)); },
+    flip(way) { if (selection) { const of = now().source, paper = toEdit(); keep(afterEdit(of, paper, flipped(paper, view, selection, way))); } },
     unselect() { selection = null; },
     // What was copied floats over the drawing until it's put down, also in another view or another drawing.
     paste() {
       const { piece } = clipboard;
       if (!piece) return;
-      if (!drawn()) { locked(); return; }
+      if (!toolView()) { locked(); return; }
       take('select');
       const [c, r] = placeFor(piece, size()), box = [c, r, c + piece.size[0] - 1, r + piece.size[1] - 1];
-      if (lay(now().source, view, piece, [c, r])) float(box, { piece, pasted: true, had: null });
+      if (lay(toEdit(), view, piece, [c, r])) float(box, { piece, pasted: true, had: null });
       else say({ at: 'top', key: 'tooManyPasted' });
       selection = null;
     },
     shift(by) {
-      if (!drawn()) return;
-      const next = shifted(now().source, view, by);
-      if (next === now().source && PARTS.some(part => drawn()[part].how === 'added')) say({ at: 'top', key: 'readyHolds' }); else keep(next);
+      const drawing = toolView();
+      if (!drawing) return;
+      const of = now().source, paper = toEdit(), next = shifted(paper, view, by);
+      if (next === paper && PARTS.some(part => drawing[part].how === 'added')) say({ at: 'top', key: 'readyHolds' }); else keep(afterEdit(of, paper, next));
     },
+    more() { changeRoom(true); },
+    less() { changeRoom(false); },
     // One line of squares more (1) or less (-1) at an edge. Before colored ones go it says how many, and asks.
     edge(edge, way) {
       if (!drawn()) return;
@@ -359,8 +448,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       const of = now().source;
       if (from === of.side?.from) return;
       if (from !== 'drawn') { withoutSide(() => keepWith(() => { selection = null; }, setSide(now().source, { from }))); return; }
-      const made = isNew ? emptySide() : madeSide() ?? (built(now()).notes?.includes('side-gone') ? emptySide() : null);
-      if (made) keepWith(() => { selection = null; }, setSide(of, { from: 'drawn', ...made })); else locked();
+      const next = isNew ? withSide(of, emptySide()) : sideToEdit(of);
+      if (next !== of) keepWith(() => { selection = null; }, next); else locked();
     },
     yes() { hand.asked?.does(); },
     no() {},
@@ -426,11 +515,13 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     ...hand.work(DOES),
     down, up, nudge, confirm, reach, empty, copy,
     now, pointer, can: () => ({ undo: canUndo(), redo: history.can().redo }), drawn, size, selected, trial, madeSide,
+    room: () => ({ more: roomChange(true).why, less: roomChange(false).why }),
+    suggestion: () => drawn() ? null : toolView(), colorAt: pickedColor, canEdit: () => !!toolView(),
     canPaste: () => !!clipboard.piece,
     // What the grid shows: the squares of a view, with what is open in them. held: a stroke, over them.
     picture() {
-      const source = shown();
-      return { source, colors: source.colors, art: viewOf(source, view)?.art ?? null, ready: readyOn(source, view)?.squares ?? [], held: hand.held() };
+      const source = shown(), paper = toEdit(source);
+      return { source, colors: paper.colors, art: viewOf(paper, view)?.art ?? null, ready: readyOn(paper, view)?.squares ?? [], held: hand.held() };
     },
     // The marks there are to take hold of, [] when nothing is open: see marksOf. eyed, plays: see above.
     marks, eyed: () => eyed, plays: () => plays,

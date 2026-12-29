@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MOST_MADE, markOf, newMadeId, readDraft, readMade, writeDraft, writeMade } from '../engine/made-file.js';
 import { createMade } from '../maker/companions.js';
+import { drawingMarks } from '../maker/drawing-marks.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createWork } from '../maker/editor/work.js';
 import { build } from '../maker/plans/free.js';
@@ -503,7 +504,8 @@ test('what is colored while it is used is a draft of the companion as it is then
     window.hook = async (go, name) => { if (name === when) { window.hook = null; drafts.keep(id, colored(n + 1), 'Pebble'); if (when === 'made.save') await drafts.flush(); } return go(); };
     assert.equal((await drafts.use(id, { design, source: colored(n), name: 'Pebble' })).became, 'kept');
     await pass(800);
-    assert.deepEqual([kept(id), draft(id), readDraft(files.drafts.get(id)).was], [n, n + 1, markOf(colored(n))], when);
+    const { body, acts, touched } = readDraft(files.drafts.get(id));
+    assert.deepEqual([kept(id), draft(id), { body, acts }, touched], [n, n + 1, drawingMarks(colored(n)), false], when);
   }
   assert.equal((await drafts.use(id, { design, source: colored(9), name: 'Pebble' })).id, id, 'so the next use changes the same one');
   assert.deepEqual([files.made.size, kept(id), files.drafts.size], [1, 9, 0]);

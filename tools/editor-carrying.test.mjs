@@ -45,6 +45,23 @@ function somebody(source, { used = null, ms = 8, isFree = () => true, builds = b
 const OFFER = { n: 1, all: 1 }, DONE = { n: 1, all: 1, isDone: true, left: 0, first: playId(1) };
 
 // ---------- a stroke, a press, Undo ----------
+test('a walk can take the first stroke that made its suggested side editable', () => {
+  const source = withPlay(person, 1, 'walk'), me = somebody(source), { work } = me;
+  assert.equal(source.plays[0].view, 'side');
+  work.look('side');
+  const { art } = work.suggestion(), r = Math.floor(art.length * 0.6);
+  const columns = [...art[r]].flatMap((ch, c) => ch === '.' ? [] : [c]), c = columns[columns.length >> 1];
+  work.tip(2); me.color(RED, [c, r]);
+  assert.deepEqual(me.rest(), OFFER);
+  me.color(PINK, [c, r - 2]); me.rest();
+  work.carry();
+  assert.ok(seenIn(me.now(), RED) && seenIn(me.now(), PINK));
+  work.undo(); work.undo(); work.undo();
+  assert.equal(me.now(), source);
+  work.redo();
+  assert.deepEqual(me.rest(), OFFER);
+});
+
 test('half a nose, a press, the other half, a press, and all of it back and there again', () => {
   const me = somebody(one), { work } = me;
   assert.equal(me.rest(), null, 'nothing is missing at first');

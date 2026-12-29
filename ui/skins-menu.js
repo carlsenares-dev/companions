@@ -61,8 +61,8 @@ export function createSkinsMenu(ctx) {
   const mine = visits.add({
     what: 'skin',
     open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, ...on }),
-    keep: (v, ...step) => skins.keep(v.for, v.id, ...step),
-    use: (v, about) => skins.use(v.for, v.id, about),
+    keep: (v, ...step) => skins.keep(v.for, v.visit ?? v.id, ...step),
+    use: (v, about) => skins.use(v.for, v.visit ?? v.id, about),
     unsent: () => skins.unsent(),
     isAbout: (v, one) => v.for === one.for && v.id === one.id,
     nameOf,
@@ -96,7 +96,7 @@ export function createSkinsMenu(ctx) {
     const { editor, id } = found, its = { for: one.for, id }, whose = itsName(one.for);   // (from here on it's known, also when the companion goes)
     if (one.id) away.opened(its);
     forget(its);
-    mine.begin({ ...its, from: key, opensWith: editor, isWorn: false,
+    mine.begin({ ...its, visit: found.visit, from: key, opensWith: editor, isWorn: false,
       label: one.id ? t('made.coloring', { name: editor.name || t('made.mySkin') }) : t('editor.skin.title', { name: whose }) });
   }
   // A new one asks nothing: it begins with the design's own skin that is on, or with the plain colors.
@@ -272,10 +272,10 @@ export function createSkinsMenu(ctx) {
     }, size));
   }
 
-  const off = skins.on((whose, answer) => {
+  const off = skins.on((whose, answer, visit) => {
     if (wearing.has(whose) && runtime.getCompanion(whose)?.skin !== wearing.get(whose).id) wearing.delete(whose);
     if (!answer && visits.isOpen) return;                      // (nothing behind an editor needs drawing)
-    if (!mine.heard({ ...answer, for: whose })) redraw();
+    if (!mine.heard({ ...answer, visit, for: whose })) redraw();
   });
   // Another page is open now, or another skin was clicked: what was said is over. (Unfinished changes that aren't back still aren't.)
   function left() {

@@ -112,18 +112,30 @@ test('a bridge keeps each block through edits, deletion and the fall', () => {
   } finally { env.ctx = ctx; props.clear(); }
 });
 
-test('the bed stays a bed whatever its maker builds with', async () => {
-  const { makeBed } = await import('../engine/abilities/playerbedparts.js');
-  const [me] = scene(), before = env.ctx;
+test('the bed stays a bed and the wall sheet distinguishes two pictures with the same id', async () => {
+  const { makeBed, bedOfOne, makeWall, wallPlaces } = await import('../engine/abilities/playerbedparts.js');
+  const [me] = scene(), at = { ledge: me.anchor.ledge, x: me.x }, plan = bedOfOne(), before = env.ctx;
   me.block = choice;
-  bringBlocks([blockOf(stripe)]);
-  const bed = makeBed(me, { ledge: me.anchor.ledge, x: me.x });
-  bed.stands();
+  const first = blockOf(stripe), second = made('#123456');
+  bringBlocks([first]);
+  const bed = makeBed(me, at, plan), wall = makeWall(me, at, wallPlaces(plan));
+  bed.stands(); wall.stands();
   const drawn = [];
   try {
     env.ctx = new Proxy({ drawImage: tile => drawn.push(tile) }, { get: (o, k) => o[k] ?? before[k] });
     bed.draw?.(time()); bed.drawFront?.(time());
     assert.ok(!drawn.some(tile => tile.width === 10 && tile.height === 7));
+    wall.drawFront(time());
+    const sheet = drawn.at(-1), n = sheet.calls.length;
+    bringBlocks([second]);
+    wall.drawFront(time());
+    assert.equal(sheet.calls.length, n);
+    assert.ok(wall.blocks.every(b => b.kind === first));
+    wall.blocks[0].kind = kindOf(me);
+    bringBlocks([]);
+    wall.drawFront(time());
+    const colors = sheet.calls.slice(n).flatMap(([tile]) => tile?.calls ? [tile.calls[0][0]] : []);
+    assert.ok(colors.includes('#123456') && colors.includes(first.colors.a));
   } finally { env.ctx = before; props.clear(); }
 });
 
