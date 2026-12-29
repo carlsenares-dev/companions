@@ -861,8 +861,10 @@ export async function moveOn(g, covered = false, from = undefined) {
   if (!covered && !isOver(me)) return;
   if (await hooks.intoSight?.(g)) return;                    // (from behind windows it has a way of its own: runtime/sight.js)
   const kept = keepsFree(), spot = kept ? closest(me, from) : spots.near(me) || elsewhere(me);
-  if (spot) await travelTo(spot, g, undefined, true);
-  else if (isOver(me) || aloft(me)) await during(g, 'hide', kept ? hooks.hideAway : awayUntilFree);   // nowhere it may stay: out of sight until there is
+  if (spot) {
+    me.hurry = kept;                                         // (off somebody's text faster than on a walk of its own choice)
+    try { await travelTo(spot, g, undefined, true); } finally { me.hurry = false; }
+  } else if (isOver(me) || aloft(me)) await during(g, 'hide', kept ? hooks.hideAway : awayUntilFree);   // nowhere it may stay: out of sight until there is
 }
 
 // Staying where it is: a companion at Still (its own last behavior level, activity.js), and one
