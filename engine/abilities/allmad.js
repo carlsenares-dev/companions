@@ -103,6 +103,7 @@ export async function mad([g, gF]) {
 
 export default {
   label: 'All mad here',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

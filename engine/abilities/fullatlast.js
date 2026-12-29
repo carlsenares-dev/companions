@@ -11,7 +11,7 @@
 // with every run token (its own first).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, chance, isCurrent, clamp, easeInOut } from '../core.js';
+import { may, wait, animate, lerp, chance, isCurrent, clamp, easeInOut } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -120,13 +120,14 @@ export async function atLast([g, ...others]) {
 
 export default {
   label: 'Last percent',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
     me.hundredAt ??= clockNow();                       // (not in its first hour and a half either)
     const due = !me.idle || (clockNow() - me.hundredAt > AGAIN && chance(0.2));
-    if (!due) { setShape(me, 'normal', 'front'); await notYet(g); return; }
+    if (!due || !may(g, 'big')) { setShape(me, 'normal', 'front'); await notYet(g); return; }
     me.hundredAt = clockNow();
     const friends = me.idle && gatherings().wait === Infinity ? [] : cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST);

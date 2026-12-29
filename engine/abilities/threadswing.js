@@ -14,6 +14,7 @@ const FUN = { up: 11, wide: 10, swings: 3 };           // how far up, how far to
 
 export default {
   label: 'Swings',
+  size: 'big',
   async idle(g) {
     const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom();
     if (!q || q.at || base.kind === 'text') return;

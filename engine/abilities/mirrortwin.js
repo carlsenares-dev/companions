@@ -46,6 +46,7 @@ function mirrorProp(me, x, W, H) {
 
 export default {
   label: 'Mirror twin',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, { bw, bh, leg } = me.shapes.normal, more = painted(me) ? 6 : MORE, W = bw + more, H = bh + leg + more;
     standHere(me);

@@ -201,6 +201,7 @@ async function letDown({ face }, spot, g, from, how = {}) {
 
 export default {
   label: 'Climbs walls',
+  size: 'big',
   // Up a wall straight onto the spot's surface, or down (or across) a thread.
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
@@ -216,7 +217,7 @@ export default {
       // Up a wall; down (or across) a thread. With neither (or after a few tries), another way.
       const up = end.y < me.y - 6 * me.s, tries = me.climbs <= 3;
       const wall = tries && up && wallUp(me, start, target), edge = tries && !up && edgeDown(me, start, end);
-      if (!wall && !edge) { await (how.otherwise || upInstead)(spot, g, start); return; }
+      if ((!wall && !edge) || (how.otherwise && how.quiet?.())) { await (how.otherwise || upInstead)(spot, g, start); return; }
       const on = wall ? ((await climbUp(wall, g, start, how)) ? wall.top : null) : await letDown(edge, spot, g, start, how);
       upright(me);
       const q = on?.geom();

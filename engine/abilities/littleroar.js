@@ -12,6 +12,7 @@ import { firePuff } from './smokering.js';
 
 export default {
   label: 'Tiny roar',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

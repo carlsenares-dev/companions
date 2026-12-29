@@ -35,7 +35,7 @@ export function watchRecords(root, inspect = null, failed = null) {
       const result = next(url, context);
       if (url !== new URL('engine/records.js', root).href) return result;
       const source = result.source.toString()
-        .replace('what) { return true;', 'what) { ' + tag + '.ask(me, what); return true;')
+        .replace('if (!decision) return false;', 'if (!decision) return false; ' + tag + '.ask(me, decision.what);')
         .replace('r.over = true;', tag + '.end(r); r.over = true;')
         .replace('active.set(g.me, r);\n  }', 'active.set(g.me, r);\n  } ' + tag + '.begin(r, continued);');
       return { ...result, source };

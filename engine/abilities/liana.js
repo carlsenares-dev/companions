@@ -286,6 +286,7 @@ async function sway(g, top, ms) {
 
 export default {
   label: 'Vine swing',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, s = me.s, end = spotPoint(me, spot);
     if (!end) return;

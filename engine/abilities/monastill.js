@@ -92,5 +92,6 @@ export async function visit([g, gF]) {
 
 export default {
   label: 'Moves in secret',
+  size: ['small', 'medium'],
   idle: g => withFriend(g, visit),
 };

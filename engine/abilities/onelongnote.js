@@ -80,6 +80,7 @@ function roseProp(me) {
 
 export default {
   label: 'Long note',
+  size: 'big',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, look = me.design.body.variants?.pulse ? 'pulse' : null;
     standHere(me);

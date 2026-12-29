@@ -22,6 +22,7 @@ const RIBBON = 1500;             // ms the ribbon trails behind it
 
 export default {
   label: 'Rainbow dance',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, x0 = me.x, half = (me.shape.bw / 2) * s, { bw, bh, leg } = me.shapes.normal;
     const most = !painted(me) ? WIDE[1] : bw > 15 ? NEAR + (bw - 15) / 2 : fitted(NEAR, bw, 11, 15);

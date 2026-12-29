@@ -156,6 +156,7 @@ export async function post([gR, gA, gB = null]) {
 
 export default {
   label: 'Rude mail',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

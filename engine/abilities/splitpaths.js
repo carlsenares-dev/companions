@@ -19,6 +19,7 @@ const WAYS = [{ rise: 1.25, quick: 1 }, { rise: 0.35, quick: 1.3 }, { rise: 0.75
 
 export default {
   label: 'Three ways',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

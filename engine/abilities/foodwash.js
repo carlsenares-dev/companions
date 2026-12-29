@@ -24,6 +24,7 @@ const HOLD = -1.15;              // both hands at its chest, holding it (seen fr
 
 export default {
   label: 'Washes food',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

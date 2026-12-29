@@ -234,6 +234,7 @@ export async function counting([g, gF], visitor = visit) {
 
 export default {
   label: 'Counts gold',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

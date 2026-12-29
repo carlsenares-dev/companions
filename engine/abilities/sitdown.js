@@ -35,6 +35,7 @@ export async function standUp(g) {
 
 export default {
   label: 'Sits down',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     if (me.anchor?.rest !== 'stand') return;

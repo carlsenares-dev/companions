@@ -24,6 +24,7 @@ function glint(me, n = 1) {
 
 export default {
   label: 'Walks on wind',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

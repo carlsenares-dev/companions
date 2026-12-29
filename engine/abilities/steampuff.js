@@ -8,6 +8,7 @@ import { crank, exhaust, VAPOR } from './steamparts.js';
 
 export default {
   label: 'Smoke rings',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me); setShape(me, 'normal', 'front');

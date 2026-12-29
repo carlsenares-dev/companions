@@ -33,6 +33,7 @@ function garden(t) {
 
 export default {
   label: 'Time left',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);

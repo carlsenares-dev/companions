@@ -6,6 +6,7 @@ import { glints } from './gilded.js';
 
 export default {
   label: 'Golden repair',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     setShape(me, 'normal', 'front');

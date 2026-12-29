@@ -6,7 +6,7 @@
 // takes a little walk first and doesn't like how it went, or where there's no room for one, turns
 // itself over to see what's on the other side.
 
-import { wait, animate, clamp, easeInOut, rand } from '../core.js';
+import { may, wait, animate, clamp, easeInOut, rand } from '../core.js';
 import { clockNow } from '../clock.js';
 import { spotPoint, setShape, pulse } from '../companion.js';
 import { travelTo, arrive, baseOf, fallDown } from '../travel.js';
@@ -98,15 +98,14 @@ export async function rewindTrip(g, trip) {
 
 export default {
   label: 'Rewinds',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
     let trip = lastTrip(me);
-    if (!trip) {
-      if (!await littleWalk(g)) { await flipOver(g); await wait(300, g); return; }
-      trip = lastTrip(me);
-    }
+    if (!may(g, 'big') || (!trip && !await littleWalk(g))) { await flipOver(g); await wait(300, g); return; }
+    trip ??= lastTrip(me);
     if (trip) await rewindTrip(g, trip);
   },
 };

@@ -34,6 +34,7 @@ const LOOKS = { 1: [REST, NECK], [-1]: [mirror(REST), mirror(NECK)] };
 
 export default {
   label: "King's horse",
+  size: 'big',
   async travel(spot, g0, start) {
     const g = hurried(g0), me = g.me, p = me.pose;
     const goal = spotPoint(me, spot);

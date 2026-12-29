@@ -93,6 +93,7 @@ const SPEED = 50;  // its pixels per second through the air, about
 
 export default {
   label: 'Swan ride',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

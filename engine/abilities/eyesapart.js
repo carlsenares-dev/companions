@@ -15,6 +15,7 @@ const R = 1.65;                  // how big each half is
 
 export default {
   label: 'Eyes apart',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

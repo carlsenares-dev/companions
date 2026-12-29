@@ -240,6 +240,7 @@ async function alone(g) {
 
 export default {
   label: 'Borrows color',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);
