@@ -2,7 +2,7 @@
 export const looks = {
   'looks.yours': 'Yours',                       // those that somebody made
   'looks.made': 'Name and file',                       // of one that somebody made: its name, its file, Delete
-  'looks.newSkin': 'New',                       // the button beside them: a new skin
+  'looks.newSkin': 'New',                       // the button beside them: a new skin, or a new hat
   'looks.colors': 'What changes color',         // which parts of it take the color of a skin
   'looks.sameSize': 'Same as everyone',
   'looks.sameSkin': 'Same as skin',             // its parachute

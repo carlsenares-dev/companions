@@ -235,7 +235,8 @@ runtime = await createRuntime({
   options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
-runtime.on('change', change => { if (change.type === 'options') sharpen(); });
+// (Another hat or color is no step of anybody's: a window in which nothing moves draws again for it.)
+runtime.on('change', change => { if (change.type === 'options') sharpen(); else if (['hats', 'colors', 'blocks'].includes(change.type)) pacer.wake(); });
 store.bind(runtime);
 // The app's side of the companions a person made (runtime/made.js): config.made is { rev, files }, and each event
 // carries its number. Nothing is changed here.

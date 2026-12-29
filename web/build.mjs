@@ -213,7 +213,7 @@ const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => pa
 // own module (it lists them on globalThis under SHARED), with those of its names that any part uses.
 const SHARED = 'companions.modules';
 // For these the parts bring their own code, including the real modules behind the script's stand-ins.
-const COPIED = new Set(['engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
+const COPIED = new Set(['engine/building.js', 'engine/clickable.js', 'engine/made-name.js', 'engine/play-pictures.js', 'engine/weather-options.js', 'engine/wander.js', 'runtime/edges.js',
   ...Object.keys(SNOW_LATER).map(name => name + '.js')]);
 // What a companion's own way with snow needs (abilities/insnow.js). It has none here (readDesign in web/parts.mjs), but one that does
 // something else, too, is in its file all the same: of this only the question whether it snows is asked then.
