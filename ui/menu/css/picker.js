@@ -12,8 +12,7 @@ const picker = `
 & .btn.find { flex: none; justify-content: center; width: var(--control-high); padding: 0; }
 & .bar .kinds { flex: 1; min-width: 0; display: flex; margin: 0; padding: 0; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; }
 & .bar .kinds::-webkit-scrollbar { display: none; }
-& .bar .kinds button { flex: none; margin: 0; padding: 0 var(--space-2); font-size: var(--text-mid); }
-& .bar .kinds button:not(.on, :hover) { --fill: transparent; }
+& .bar .kinds button { flex: none; min-height: var(--control-high); margin: 0; padding: 0 var(--space-2); }
 /* (its ring is in it: around it the line’s edge would cut it) */
 & .bar .kinds button:focus-visible { outline-offset: calc(-1 * var(--focus-wide)); }
 & .bar .kinds button.on:focus-visible { outline-color: var(--set-ink); outline-offset: calc(-3 * var(--focus-wide)); }

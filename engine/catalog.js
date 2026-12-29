@@ -45,7 +45,6 @@ export const ownTravel = design => design.moves?.travel || [];
 export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
 export const ownIdle = design => design.moves?.idle || [];
 export const ownDance = design => design.moves?.dance || [];
-export const ownFight = design => design.moves?.fight || [];                 // (attacks somebody drew for it, for a duel alone: plays.js)
 export const attackStyle = design => design.moves?.attack || 'sword';
 export const sleepStyle = design => design.moves?.sleep || (design.bed ? 'bed' : 'sit');
 // One that ever walks. (Not one that floats, nor Corner, which stands on the ground and has only its own way to get about.)
@@ -86,7 +85,7 @@ export const ACTIONS = [
 
   // Games have a part each companion can play; the menu shows a game's parts on one row ("part").
   { id: 'party.host', group: 'together', label: 'Starts parties', part: 'Throws them', on: false },
-  { id: 'party.join', group: 'together', label: 'Dances at parties', part: 'Joins in' },
+  { id: 'party.join', group: 'together', label: 'Joins parties', part: 'Joins in' },
   // Fights (fights.js): a duel with another, now and then, and rarely turning evil.
   { id: 'fight.duel', group: 'together', label: 'Fights others', part: 'Fights' },
   { id: 'fight.evil', group: 'together', label: 'Turns evil', part: 'Can turn evil', on: false },
@@ -150,7 +149,6 @@ function actionOf(design, id) {
   if (ownTravel(design).includes(id)) return { id, group: 'travel', label: ability(id)?.label || id, own: true };
   if (ownIdle(design).includes(id)) return { id, group: 'idle', label: ability(id)?.label || id, own: true };
   if (ownDance(design).includes(id)) return { id, group: 'dance', label: ability(id)?.label || id, own: true };
-  if (ownFight(design).includes(id)) return { id, group: 'attack', label: ability(id)?.label || id, own: true };
   return null;
 }
 
@@ -162,9 +160,9 @@ export function possible(design, id) {
 }
 
 // The actions a design can do at all, in the list's order, its own ways to travel first and its
-// own things to do, dances and drawn attacks last. (Not its single attacks: attackMoves.)
+// own things to do and dances last. (Not its single attacks: attackMoves.)
 export const actionsFor = design => [...ownTravel(design).map(id => actionOf(design, id)), ...ACTIONS.filter(a => possible(design, a.id)),
-  ...[...ownIdle(design), ...ownDance(design), ...ownFight(design)].map(id => actionOf(design, id))];
+  ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
 
 // On unless set otherwise: a general way to travel starts off for one with ways of its own.
 const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);

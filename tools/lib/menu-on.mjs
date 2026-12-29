@@ -34,7 +34,6 @@ export function menuOn(t, { made, runtime, named = null, did = null }, coloring 
     page: () => answersOn(files()).textContent,
     rows: () => answersOn(files()).children.filter(node => isClass(node, 'answer')).map(node => ({ ...seen(node), file: all(node, 'answer-file')[0]?.textContent, says: node.children.find(({ tag }) => tag === 'p')?.textContent ?? node.textContent })),
     card: id => menu.card(runtime.inspect.all[id], coloring),
-    eyes: id => menu.eyes(runtime.inspect.all[id]),
     take: (...files) => menu.takeFiles(files),
     // Presses a button by its words, also one that is off, and waits for what comes of it.
     async press(row, text) {

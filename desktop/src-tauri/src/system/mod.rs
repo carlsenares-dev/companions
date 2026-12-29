@@ -103,10 +103,9 @@
 //!   slower on battery), and `spots::backoff` how long to leave alone an app that failed or was
 //!   slow.
 //! - **The user's switches** (`SpotRules` in `WatchOptions::control`, set from the settings):
-//!   desktop icons, the taskbar's search box, inside apps, text kept free, and each program on
+//!   desktop icons, the taskbar's search box, inside apps, the lines by hand, and each program on
 //!   its own (by `Spot::app`). What they switch off is not read at all: a program's windows are passed over
-//!   before any accessibility call, and with everything off nothing is called. (Only where the desktop's icons are is still
-//!   read while text is kept free: `SpotRules::looks_at_icons`.) A change applies
+//!   before any accessibility call, and with everything off nothing is called. A change applies
 //!   at once: what was switched off is gone from the next snapshot, what was switched on is
 //!   looked at on the finder's next wake-up.
 //! - **Web pages** are read only for a program whose pages are on (`SpotRules::page_on`: what the
@@ -301,16 +300,6 @@ pub struct Slide {
     pub out: i32,
 }
 
-/// The window that fills a monitor in full screen.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FullScreenOwner {
-    /// `Monitor::id`.
-    pub monitor: String,
-    /// `AppWindow::id`. It can be none of `Snapshot::windows`: a game above the ordinary windows (macOS), a pop-up (Windows).
-    pub window: u64,
-    pub pid: u32,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -327,12 +316,10 @@ pub struct Snapshot {
     /// Monitors with a full-screen window (even behind small windows), or every monitor in
     /// Windows presentation mode. The overlays follow the user's full-screen setting.
     pub fullscreen: Vec<String>,
-    /// Whose window each of those is, also behind small windows or without the focus, and one below a menu bar. A monitor whose
-    /// window nobody can name (presentation mode) isn't here.
+    /// Native full-screen windows, including those below a menu bar.
     #[serde(skip)]
-    pub fullscreen_owners: Vec<FullScreenOwner>,
+    pub fullscreen_owners: Vec<(String, u64)>,
     /// The program of each window, by the window's id, in their order: of those whose program is known, and never of our own (`programs.rs`).
-    /// After them that of a window in full screen that is none of `windows` (`FullScreenOwner::window`).
     #[serde(skip)]
     pub programs: Vec<(u64, Arc<Program>)>,
     /// The windows nobody may use (`programs.rs`): they hide what is behind them, and nothing else.
@@ -358,9 +345,6 @@ pub struct Snapshot {
     /// are switched off (`SpotRules::icons`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<Widget>,
-    /// While text and controls are kept free (`SpotRules::keep_free`): where the desktop's icons are, and the widgets that are left out.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub icons: Vec<OnDesktop>,
     /// The monitors whose desktop is on screen, for the finder of its icons (macOS only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub desktops: Vec<Desktop>,
@@ -396,39 +380,11 @@ pub struct Desktop {
     pub icons_hidden: bool,
 }
 
-/// Something on the desktop that a companion would cover (`Snapshot::icons`).
-#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct OnDesktop {
-    /// As its top is called in a world, without the `:top`: `desktop:icon1`, `widget:<id in hex>`.
-    pub key: String,
-    pub bounds: Rect,
-}
-
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-impl OnDesktop {
-    /// The icon whose spot has this id.
-    fn icon(spot: &str, bounds: Rect) -> OnDesktop {
-        OnDesktop { key: format!("{DESKTOP_KEY}:{spot}"), bounds }
-    }
-
-    fn widget(widget: &Widget) -> OnDesktop {
-        OnDesktop { key: widget_key(widget.id), bounds: widget.bounds }
-    }
-}
-
 impl Snapshot {
     /// The window with the keyboard, when it fills its whole screen (`fullscreen`).
     pub fn full_screen_in_use(&self) -> Option<u64> {
         let front = self.windows.iter().find(|w| Some(w.id) == self.foreground)?;
         self.monitors.iter().any(|m| self.fullscreen.contains(&m.id) && front.bounds.contains(&m.bounds)).then_some(front.id)
-    }
-
-    /// The program that fills this monitor in full screen (`fullscreen_owners`), wherever the focus is; `None` when nothing does or
-    /// nobody knows whose window it is.
-    pub fn filled_by(&self, monitor: &str) -> Option<Arc<Program>> {
-        let owner = self.fullscreen_owners.iter().find(|o| o.monitor == monitor)?;
-        self.programs.iter().find(|(id, _)| *id == owner.window).map(|(_, program)| Arc::clone(program))
     }
 }
 
@@ -634,9 +590,6 @@ pub struct World {
     pub floor: Floor,
     pub surfaces: Vec<Surface>,
     pub occluders: Vec<Occluder>,
-    /// `Snapshot::icons` on this monitor (engine/occupied.js).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub icons: Vec<Icon>,
     /// `Snapshot::over` on this monitor (`overIn` in engine/world.js).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub over: Vec<Bounds>,
@@ -780,15 +733,6 @@ pub struct Bounds {
     pub b: f64,
 }
 
-/// Something on the desktop that nobody may stay over but who is on it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Icon {
-    /// The id of its top, if that is a surface (`Surface::id`).
-    pub id: String,
-    #[serde(flatten)]
-    pub at: Bounds,
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Occluder {
     pub id: String,
@@ -900,7 +844,7 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
             surfaces.extend(Surface::edge(format!("{key}:top"), key.clone(), ends, width, y(w.bounds.top), EDGE_WEIGHT));
         }
         let (l, t, r, b) = (x(seen.left), y(seen.top), x(seen.right), y(seen.bottom));
-        let fullscreen = snapshot.fullscreen_owners.iter().any(|o| o.monitor == m.id && o.window == w.id);
+        let fullscreen = snapshot.fullscreen_owners.iter().any(|(screen, id)| screen == &m.id && *id == w.id);
         occluders.push(Occluder { id: key, fullscreen, walkable: barred(w.id).then_some(false), z: w.z, l, t, r, b });
     }
     // Taskbars hide things. The top of a bottom one is the floor, or, on one that hides itself, a surface
@@ -1007,12 +951,11 @@ pub fn to_world_in(snapshot: &Snapshot, monitor_id: &str, inset: f64, unit: f64)
     }
     let surfaces = around_cutouts(surfaces, &cutouts, reach);
 
-    let on_page = |r: &Rect| r.intersect(&m.bounds).map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) });
-    let over = snapshot.over.iter().filter_map(on_page).collect();
-    let icons = snapshot.icons.iter().filter_map(|i| Some(Icon { id: format!("{}:top", i.key), at: on_page(&i.bounds)? })).collect();
+    let over = snapshot.over.iter().filter_map(|r| r.intersect(&m.bounds));
+    let over = over.map(|r| Bounds { l: x(r.left), t: y(r.top), r: x(r.right), b: y(r.bottom) }).collect();
 
     let ceiling = y(m.work.top).clamp(0.0, height);
-    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, icons, over, by_hand: snapshot.by_hand })
+    Some(World { viewport: Viewport { width, height, dpr }, ceiling, floor, surfaces, occluders, over, by_hand: snapshot.by_hand })
 }
 
 /// Whether a bar that hides itself is on this monitor only because it went out over the side of its own that this one

@@ -2,5 +2,5 @@
 export const one = {
   'one.add': 'Add to screen',
   'one.moves': 'Moves',
-  'one.still': 'With its Activity on “Still” it does none of these by itself.',     // over its moves
+  'one.still': 'While its Activity is “Still”, it does none of these by itself.',     // over its moves
 };

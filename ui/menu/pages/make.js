@@ -19,7 +19,6 @@ const apps = (place, does) => page(place, does, { title: t(does.around.icons?.st
 const STEPS = { new: begins, who, apps, yours, bin };
 export const make = (place, does) => (STEPS[place.step?.name] ?? first)(place, does);
 
-const named = label => ({ 'aria-label': label, title: label });
 const step = (does, name, more = {}) => does.into('make', { step: { name, ...more } });
 const tile = ({ focus, sign, text, press, cls = '' }) => h('button', { type: 'button', key: focus, 'data-focus': focus, class: `tile whole ${cls}`.trim(), onclick: press }, h('span', { class: 'sign', key: 'sign' }, sign), h('span', { class: 'name', key: 'name' }, text));
 
@@ -35,10 +34,9 @@ function first(place, does) {
       // (Also while only an Undo stands there: whoever deleted the last one and went back finds it again.)
       kept.length || rows.some(one => one.gone?.undo) ? btn([t('looks.yours'), kept.length ? h('small', {}, String(kept.length)) : null], () => step(does, 'yours'), { focus: 'make:yours' }) : null,
       toBin(does),
-      unfinished ? link([h('span', {}, t('made.continue')), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on', ...named(t('made.continueWith', { name: unfinished.name })) }) : null),
+      unfinished ? link([h('span', { dir: 'auto' }, t('make.goOn', { name: unfinished.name })), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on' }) : null),
     h('div', { class: 'of-files', key: 'of-files' }, h('p', {}, t('made.worksWith'), ' ', t('made.stays')), fold(does, { focus: 'made:where', title: t('made.where'), kind: 'fold' }),
-      place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null,
-      h('p', { key: 'made.notOfficial' }, t('made.notOfficial'))));
+      place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null));
 }
 // What there is to say of files, as `files` in made.js gives it.
 export function fileRows({ isOpening, tooMany, answers, problems }) {

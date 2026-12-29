@@ -14,7 +14,7 @@ import { btn, icon } from '../parts.js';
 import { h } from '../tree.js';
 import { figures, group, looksOf } from './looks-figures.js';
 import { STEPS, size } from './looks-size.js';
-import { copyThis, isTheirs, madeByYou, recolor, theirEyes, yourLines, yours } from './looks-yours.js';
+import { copyThis, isTheirs, madeByYou, recolor, yourLines, yours } from './looks-yours.js';
 
 // The kinds there are for this one, in the order of the list: { key, title, now, all, open }.
 //   now    what it wears of that, in a few words: as it is set, not what is tried on
@@ -43,14 +43,14 @@ export function kindsOf(place, does) {
     blocks.length ? { key: 'blocks', title: t('blocks'), now: blockName(now.block ?? blocks[0], design), all: blocks.map(kind => blockName(kind, design)), open: blocksOf } : null,
     { key: 'size', title: t('size'), now: sizeOf(now.size), all: STEPS.map(sizeOf), open: size },
     hasParachute ? { key: 'parachute', title: t('parachute'), now: canopy(color, pattern), all: ['match', ...missing('chute', colors, color)].flatMap(key => [...patterns, ...missing('pattern', patterns, pattern)].map(one => canopy(key, one))), open: parachute } : null,
-    isTheirs(does, id) ? { key: 'made', title: t('looks.made'), now: companionName(design), all: [], open: madeByYou } : null,
+    isTheirs(does, id) ? { key: 'made', title: t('make.companion'), now: companionName(design), all: [], open: madeByYou } : null,
   ].filter(Boolean);
 }
 // All that was chosen of that (`what`) while its page is open, with what is chosen now (`key`). What is only there because it was chosen stays
 // when another one is pressed, or all that comes after it would move under the pointer.
 const chosenHere = (place, what, key) => place.still(`chosen ${what}`, () => new Set()).add(key);
 // The kind that something changed belongs to: what is changed is named as in ../history.js ('clawd outfit head'). Gives { id, kind }, or null.
-const CHANGES = { skin: 'skin', paint: 'skin', 'outfit head': 'hat', 'outfit body': 'clothes', block: 'blocks', size: 'size', parachute: 'parachute', name: 'made', arms: 'made', eyes: 'skin' };
+const CHANGES = { skin: 'skin', paint: 'skin', 'outfit head': 'hat', 'outfit body': 'clothes', block: 'blocks', size: 'size', parachute: 'parachute', name: 'made', arms: 'made', eyes: 'made' };
 export function kindOf(change) {
   const [id, what, more] = (change ?? '').split(' '), kind = CHANGES[what] ?? CHANGES[`${what} ${more}`];
   return kind ? { id, kind } : null;
@@ -82,7 +82,7 @@ function skinsOf(its) {
   return [figures(its, t('skin'), large.map(key => choice(key))),
     h('div', { class: 'colors', key: 'colors' }, group(its, t('colors'), isDots ? plain.map(key => choice(key, { dot: SKINS[key].color })) : [], { tried: nameOf(design, plain, place.trying?.skin) }),
       theirs && group(its, t('looks.yours'), theirs.skins, { more: theirs.more })),
-    yourLines(does, me), recolor(place, does, me), theirEyes(does, me)];
+    yourLines(does, me), recolor(place, does, me)];
 }
 
 // ---------- a hat, clothes ----------

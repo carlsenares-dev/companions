@@ -8,7 +8,7 @@
   "startsup": {"at":6,"of":"1541b9bb"},
   "dinnerserved": {"at":7,"of":"1b3fcef9"},
   "eggonfeet": {"at":8,"of":"538e0137"},
-  "pointer": {"at":9,"of":"e0aa83dd"},
+  "pointer": {"at":9,"of":"ea6aaaf7"},
   "pests:bug": {"at":10,"of":"aa473b86"},
   "fight.duel": {"at":11,"of":"38e2658c"},
   "lounge": {"at":12,"of":"8c0c81f6"},
@@ -20,5 +20,5 @@
   "party.host": {"at":18,"of":"38e2658c"},
   "party.join": {"at":19,"of":"38e2658c"},
   "fight.evil": {"at":20,"of":"558da140"},
-  "weather": {"at":21,"of":"b05c496b"}
+  "weather": {"at":21,"of":"1ff630c7"}
 }

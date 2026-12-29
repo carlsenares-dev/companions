@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { createStore, KEYS } from '../desktop/app/store.js';
-const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { snowsAlways } = await import('../engine/weather-options.js');
+const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { readLook } = await import('../ui/theme.js');
 
 async function begin(t, { everyone = null, weather = null, store = null, changed } = {}) {
@@ -283,26 +283,6 @@ test('of the weather only what was changed goes back', async t => {
   assert.equal(now()[key], !before[key]);
   await does.undo();
   assert.deepEqual(now(), before);
-});
-
-for (const order of [['stop', 'rarely'], ['rarely', 'stop']]) test(`snow without a break is back after Undo of another choice, and still stopped where somebody stopped it (always, ${order.join(', ')})`, async t => {
-  const { does, runtime } = await begin(t, { weather: () => import('../engine/weather/index.js') }), now = () => runtime.getOptions().weather;
-  const choose = often => does.setAll({ weather: { kind: 'snow', often } }, 'Snow');
-  choose('always');
-  assert.equal(snowsAlways(now()), true);
-  const { started } = now();
-  for (const step of order) if (step === 'stop') assert.equal(runtime.commands.stopSnow(), true); else choose(step);
-  for (const turn of ['Undo', 'Undo once more, after Redo']) {
-    await does.undo();
-    assert.deepEqual([now().often, now().started, snowsAlways(now())], ['always', started, false], turn);
-    await does.redo();
-    assert.equal(now().often, 'rarely');
-  }
-  // What wasn't stopped snows again.
-  choose('always');
-  choose('often');
-  await does.undo();
-  assert.deepEqual([now().often, snowsAlways(now())], ['always', true]);
 });
 
 test('how the menu looks goes back, too', async t => {
