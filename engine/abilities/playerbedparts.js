@@ -289,7 +289,7 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne()) {
     if (inHand()) behind();
     front(now);
   };
-  props.add(bed);
+  props.add(bed, me);
   return bed;
 }
 
@@ -405,6 +405,6 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
     if (rest.length) picture(rest, now);
     for (const b of there) if (loose(b)) { if (b.t < 1) drawCushion(me, at, b); else one(b, now, env.ctx, wall.x, wall.y); }
   };
-  props.add(wall);
+  props.add(wall, me);
   return wall;
 }

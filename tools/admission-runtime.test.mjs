@@ -33,7 +33,7 @@ registerHooks({ load(url, context, next) {
     .replace('raise(decision.owner, decision.size);', '$& globalThis.committedEffect(me, decision);')
     .replace('active.set(g.me, r);', 'active.set(g.me, r); globalThis.opened(r);');
   if (url.endsWith('/runtime/index.js')) source = source.replace('inspect: { all, cast,', `
-    inspect: { all, cast, run, runGroup, runDuel, join, director, fightDirector, runs, inGroup,
+    inspect: { all, cast, run, runGroup, runDuel, join, director: direct, fightDirector, runs, inGroup,
       liveForTest(value) { alive = value; },`);
   if (url.endsWith('/engine/acts.js')) {
     source = source.replace('waited || weighted(things, t => t[1])', 'state.draw?.[0] ?? (waited || weighted(things, t => t[1]))')
@@ -496,16 +496,18 @@ test('the director waits to ask and skips a barred party for a Relaxed ball game
   const { w, rt, people } = await desk(t, ['clawd', 'explorer'], { mode: 'relaxed' });
   const { clocks } = rt;
   rt.liveForTest(true);
-  Object.assign(clocks, { last: w.now, play: 0, playDue: 1000, played: null });
+  const [ball] = clocks;
+  assert.deepEqual(clocks.map(t => t.kind), ['ball']);
   allow();
   rt.director(w.now);
   assert.equal(questions.length, 0);
-  clocks.playDue = 0;
+  ball.elapsed = ball.interval;
   rt.director(w.now);
-  assert.ok(asked('party.host').length);
+  assert.equal(asked('party.host').length, 0);
   assert.ok(asked('basketball.throw').length);
   assert.ok(people.every(me => doing(me)?.id === 'basketball.throw'));
-  assert.ok(clocks.playDue > 0);
+  await w.until(() => ball.elapsed === 0, 1000);
+  assert.ok(ball.interval >= 12 * 60000);
   rt.liveForTest(false);
 });
 

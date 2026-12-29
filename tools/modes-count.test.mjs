@@ -2,7 +2,7 @@ import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { displays } from './lib/mode-watch.mjs';
 import assert from 'node:assert/strict';
-import { add, hour, problems, starved, longWaits, totals, sourceOf } from './lib/mode-table.mjs';
+import { add, gameTime, expectedGames, hour, problems, starved, longWaits, totals, sourceOf } from './lib/mode-table.mjs';
 
 test('Ambient excludes only requested effects and travel, including nested steps', () => {
   const trip = { id: 'walk' }, trips = new Set([trip]);
@@ -27,6 +27,23 @@ test('seed totals add hours, reasons and meetings but keep the longest quiet int
   const combined = add(add(totals(), part), part);
   assert.deepEqual([combined.awake, combined.ms, combined.no.turn, combined.longest, combined.starts.small, combined.friends.medium],
     [6 * hour, 2 * hour, 34, 3400, 68, 6]);
+});
+
+test('only ready time after the deadline and inside the gap reduces the expectation', () => {
+  const minute = 60000;
+  const sample = { mean: 8, eligible: 0, held: 0, due: 0, longest: 0 };
+  const timer = { elapsed: 0, interval: 8 * minute };
+  // A party ends at minute five. The ball comes due at eight. The
+  // catcher is still busy for half a minute, then only the gap holds it.
+  for (const [at, ready] of [[5, true], [8.5, false], [9, true], [10.5, true]]) {
+    const dt = at * minute - timer.elapsed;
+    timer.elapsed += dt;
+    gameTime(sample, timer, dt, (10 - at) * minute, () => ready);
+  }
+  assert.equal(sample.due, 2.5 * minute);
+  assert.equal(sample.held, 1.5 * minute);
+  assert.equal(expectedGames(sample), 9 / 8);
+  assert.equal(add(add({}, sample), { longest: 4000 }).longest, 2.5 * minute);
 });
 
 test('the 15 percent bound uses beginnings, not draws or replacements from a separate draw', () => {
@@ -80,6 +97,20 @@ test('one flash can last several frames on a prop already there', () => {
 
 const run = rows => spawnSync(process.execPath, ['tools/modes-sum.mjs'], {
   cwd: new URL('../', import.meta.url), input: rows.join('\n'), encoding: 'utf8',
+});
+
+test('the game summary takes a maximum across seeds and rejects missing measurements', () => {
+  const lines = [4, 6, 12].map(n => {
+    const row = { ...totals(), ms: 400 * 60000, expected: 1 };
+    row.starts.small = 1;
+    const ball = { eligible: row.ms, due: 300000, held: 240000, longest: 10000 * n, starts: 50, expected: 49.5, tries: 50, noRoom: 0 };
+    return 'MODE ' + JSON.stringify({ mode: 'lively', n, cast: 'games', seed: 1, row, people: {}, games: { ball } });
+  });
+  const result = run(lines);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /gap alone ms 720000 expected 148.50 max wait ms 120000/);
+  assert.match(run(lines.map(line => line.replace('"longest":40000', '"longest":null'))).stderr, /invalid clock/);
+  assert.match(run(lines.map(line => line.replace('"starts":50', '"starts":42'))).stderr, /ball frequency/);
 });
 
 test('pool all casts and sizes within a mode to catch a companion that never gets a turn', () => {

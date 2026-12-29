@@ -248,7 +248,7 @@ export function blockWork(me, at) {
     }
     if (work.done && !list.length) props.delete(work);
   };
-  props.add(work);
+  props.add(work, me);
   return work;
 }
 

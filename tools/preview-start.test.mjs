@@ -87,3 +87,17 @@ test('the page starts when it can not hear what is kept', { timeout: 60000 }, as
   assert.deepEqual([onScreen, menu, kept], [['clawd'], MENU, true]);
   assert.ok(saved.includes(id), 'it is on screen again the next time');
 });
+
+test('the four modes and next event appear only on an opted-in preview', async () => {
+  const hidden = "!document.querySelector('#mode') && __companion.runtime.inspect.mode === null";
+  assert.ok(await open('', { inspect: hidden }));
+  assert.ok(await open('', { query: '?mode=unknown', inspect: hidden }));
+  const shown = await open('', { query: '?mode=lively', inspect: `(() => {
+    const select = document.querySelector('#mode select'), before = select.value;
+    select.value = 'ambient';
+    select.dispatchEvent(new Event('change'));
+    return [before, Array.from(select.options, o => o.value), __companion.runtime.inspect.mode,
+      document.querySelector('#mode small').textContent];
+  })()` });
+  assert.deepEqual(shown, ['lively', ['ambient', 'relaxed', 'lively', 'wild'], 'ambient', 'No event due']);
+});

@@ -9,7 +9,7 @@ import { pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { shift } from '../pixels.js';
-import { FILE } from '../props.js';
+import { FILE } from '../game-art.js';
 import * as fx from '../particles.js';
 import { groundLift } from './roll.js';
 import { CRUMPLE, PAPER_BITS, mouthOf, paperBall } from './burp.js';
