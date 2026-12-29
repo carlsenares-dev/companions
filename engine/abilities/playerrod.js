@@ -18,7 +18,7 @@ const HEAVY = 1.6;               // so many times as heavy as itself: it isn't p
 const FACE = 3;                  // how much air there is between the two, face to face (screen-size pixels)
 
 // ---------- the rod ----------
-function drawRod(me, x, y, angle, u, bent, spin) {
+export function drawRod(me, x, y, angle, u, bent, spin) {
   const main = ownColor(me, 'main'), bright = ownColor(me, 'bright'), second = ownColor(me, 'second');
   paint(x, y, angle, u, box => {
     // The stick gives, the more the nearer to its tip.
@@ -32,7 +32,7 @@ function drawRod(me, x, y, angle, u, bent, spin) {
 }
 // Down the shank, round the bend and up to the point, thinner and thinner: [x, y, how thick], from the ring it hangs on.
 const BEND = 2.6, HOOK = [...Array(10).keys()].map(i => [0, i * 0.5, 1.2]).concat([...Array(16).keys()].map(i => [BEND * (1 - Math.cos(Math.PI * i / 15)), 4.6 + BEND * Math.sin(Math.PI * i / 15), 1.2 - 0.02 * i]), [[2 * BEND, 4, 0.8], [2 * BEND, 3.4, 0.6], [2 * BEND, 2.9, 0.4]]);
-function drawHook(x, y, angle, u) {
+export function drawHook(x, y, angle, u) {
   paint(x, y, angle, u, box => {
     for (const [dx, dy, color] of [[0.25, 0.25, STEEL[2]], [0, 0, STEEL[1]]]) {
       box(-1.1 + dx, -2 + dy, 2.2, 0.7, color); box(-1.1 + dx, -2 + dy, 0.7, 2.2, color); box(0.4 + dx, -2 + dy, 0.7, 2.2, color);

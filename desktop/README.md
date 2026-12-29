@@ -1961,11 +1961,15 @@ near its top, under a window that covers it and in full screen, that Show me mak
 every general way, that one finds a window by itself, that nobody is ever drawn off the screen for
 long, what the app uses at rest, and that it quits cleanly. On macOS, where the page of the settings
 window has a process of its own, that process has to end within 30 seconds after the window is closed,
-and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once, and
-after a minute five times more: each of these may leave 5 MB at most, two minutes later. There somebody also has a window by its
-title bar, with the real pointer: an ordinary drag takes whoever stands on it along and throws nobody off, one jerked to and fro throws them off (by
-the log: one that only falls, as its place went, wasn't thrown). It judges positions, never pixels, but
-for the part `taskbar`.
+and the check says how much memory it had. On Windows, where all pages may share one process, the window is opened and closed once,
+then five more times after a minute. Over the next two minutes the memory must come down to at most 25 MB above what remained after the first
+closing. The settled difference in completed runs with these timings was 0 to 25 MB. On those samples a uniform increase above
+5 MB per close would always cross the limit, and 5 MB can still pass. The readings between closings vary too much to resolve
+a steady 4 MB per close.
+
+On Windows a real pointer also takes a window by its title bar, slowly there and back and then at an ordinary speed. The companion has to
+stay on the window both times, and to go along in samples taken in the middle of the slow drag. A window jerked to and fro has to throw it off
+(the log distinguishes a throw from a fall). The checks use positions from the log, with pictures for the part `taskbar`.
 
 The part `made` makes a companion of a person's own and starts the app four times, each time with what
 the start before left. A skin file dropped on the settings window becomes a companion that is saved and
@@ -2052,7 +2056,9 @@ where the Dock isn't in English, those checks are not tested. An icon or a Quit 
 The part `taskbar`, on Windows only, measures in a picture of the screen how many rows of pixels are between a companion's feet and what it
 stands on, a window and the taskbar: one at most, at 100, 125, 150 and 175 % (`live/picture.mjs`,
 `rowsUnder`; the pictures are kept). A scale that Windows doesn't show makes it "not tested", with its name. Then the taskbar hides itself: the floor has to be the bottom of the screen, and the taskbar a place that
-carries whoever is there while the pointer at the screen's edge keeps it out, right on its edge as Windows itself has it. Both are settings of the whole computer, so they are changed
+carries whoever is there while the pointer at the screen's edge keeps it out. Windows must give the same visible edge in three
+successive samples, again after the companion settles. A bar that Windows keeps moving is reported as "not tested".
+Both are settings of the whole computer, so they are changed
 only on one that GitHub lends out, and back again.
 
 The part `clicks` is about where clicks go (Clicks in `runtime/README.md`), with the real pointer. Two companions
@@ -2476,9 +2482,11 @@ window's title says which of them it is, a moment after the page has changed: wh
 Two more are in `live.rs`. `live_what_windows_opens_over_the_screen` opens Alt+Tab, Task View, Start, search, quick settings, the notifications, the
 widgets and the snap layouts over a browser's window and prints each window that comes, with its class: none may count as a window or as full screen
 (`src-tauri/src/system/shell.rs`), and the browser stays the one in front. `live_a_browser_in_full_screen_and_out_of_it` maximizes Chrome and Edge, takes
-them to full screen and back, and prints how many places are on their bars and in the page each time. Each of the two that is installed has to
-have places on both, in full screen only in the page, and just its own monitor in full screen (`src-tauri/src/system/f11.rs`); a step that isn't
-over after a minute and a half ends the test with its name.
+them to full screen and back, and prints the native maximize state and how many places are on their bars and in the page each time.
+The maximize step requires Windows to report a maximized window. Each installed browser has to have places on its bars and page
+when windowed, and places in the page and just its own monitor in full screen (`src-tauri/src/system/f11.rs`). A step that takes longer
+than a minute and a half ends the test with its name, including closing the browser and its watcher.
+Browser discovery reads App Paths for the user and the machine before checking the usual installation paths. The test names any missing browser.
 
 ## Layout
 
