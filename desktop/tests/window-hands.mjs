@@ -59,7 +59,8 @@ export async function handsOn(win) {
       const letter = name.length === 1, modifiers = held.reduce((sum, one) => sum + MODIFIERS[one], 0), code = letter ? `Key${name.toUpperCase()}` : name;
       const windowsVirtualKeyCode = letter ? name.toUpperCase().charCodeAt(0) : { Escape: 27, Enter: 13, Tab: 9 }[name];
       const now = held.includes('shift') && letter ? name.toUpperCase() : name;
-      for (const type of ['rawKeyDown', 'keyUp']) await win.page.send('Input.dispatchKeyEvent', { type, key: now, code, modifiers, windowsVirtualKeyCode });
+      const down = name === 'Enter' ? { type: 'keyDown', text: '\r' } : { type: 'rawKeyDown' };           // (what presses a button is the character)
+      for (const how of [down, { type: 'keyUp' }]) await win.page.send('Input.dispatchKeyEvent', { ...how, key: now, code, modifiers, windowsVirtualKeyCode });
     },
     undo: () => hands.key('z', 'meta'),
     redo: () => hands.key('z', 'meta', 'shift'),

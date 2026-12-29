@@ -9,7 +9,7 @@ import { aboveHead, bodyAt, insideMargin, spotScale } from '../companion.js';
 import { freeBeside } from '../apart.js';
 import { nextChange, setTo } from '../changes.js';
 import { travelTo, baseOf } from '../travel.js';
-import { FLOOR, castleLeft, floorRest, floorStretches, visibleOn } from '../world.js';
+import { FLOOR, castleLeft, floorFree, floorStretches, visibleOn } from '../world.js';
 
 const FADED = 0.55;              // how solid it is asleep (at least half: it can still be picked up and clicked)
 const STEPS = 12;                // asleep it fades in and out by that many
@@ -28,7 +28,7 @@ export function cornerOf(me) {
   if (!geo) return null;
   const s = me.s, half = geo.inside ? insideMargin(me, spotScale(me, { ledge: base })) : 9 * s;
   let lo = geo.x1 + half, hi = (base === FLOOR ? Math.min(geo.x2, castleLeft()) : geo.x2) - half;
-  if (base === FLOOR && floorRest()) {
+  if (base === FLOOR && floorFree()) {
     const piece = floorStretches(lo - half, hi + half).find(([a, b]) => me.x >= a + half - 1 && me.x <= b - half + 1);
     if (!piece) return null;
     lo = Math.max(lo, piece[0] + half); hi = Math.min(hi, piece[1] - half);

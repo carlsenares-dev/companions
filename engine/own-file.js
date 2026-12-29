@@ -1,7 +1,8 @@
-// A skin and an animation somebody made themselves: what may be in them, and the text of the files they are kept in.
+// A skin, an animation and a hat somebody made themselves: what may be in them, and the text of the files they are kept in.
 //
 //   { "format": "companion-skin", "version": 1, "for": id, "skin": SKIN }
 //   { "format": "companion-animation", "version": 1, "for": id, "colors", "follows", "on", "play": PLAY }
+//   { "format": "companion-hat", "version": 1, "for": "everyone" or id, "hat": HAT }
 //
 //   SKIN = { "id", "name", "from": key or missing,        from: the companion's own skin it was started from
 //            "palette": { letter or part: color },        the companion's colors when it was colored
@@ -15,16 +16,21 @@
 //                  on: the drawing it was colored on, in the companion's letters.  ink: a grid over it, letters of "inks"
 //   PLAY = { "id", "name", "as": one of MOMENTS (play-moments.js), "view": "front" | "side",
 //            "back": true or missing,                     true: 1 2 3 2, and that is one round
-//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack: a picture's number, from 0). The others have none
+//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack, fight: a picture's number, from 0). The others have none
 //            "pictures": [{ "art": rows, "ms", "head": { "cols": [c, c], "top": r } or missing }] }
 //   colors, on (animation) = { letter: "#rrggbb" }, the letters of the pictures, and { "view", "palette", "art" }, the
 //            companion's main drawing as it was, with the colors of its limbs by their names ("arms", "legs", …: LIMBS);
 //            follows = { letter of colors: letter or limb of on.palette }
+//   HAT = { "id", "name": it can be missing, "colors": { letter: "#rrggbb" }, "rows": rows }
+//            rows: from the lowest one up. The first one is right on the head (it can be empty: then the hat floats), and the middle of
+//            them, empty columns and all, is over the middle of the head. for: also a companion somebody made
 //
 // Anybody can hand on such a file, so nothing in it is believed: what comes out is new, built field by field. And it's
 // somebody's work, so what can't be used is left out alone, where the rest is good without it, and `left` says so:
 // something came out another way than it went in, or is unknown. Nothing may write over the file then. null: refused as
 // a whole. Reading never throws, whatever the data holds.
+//
+// A hat comes whole or not at all: too large, with a letter that has no color or a color that is none, it's refused, never cut.
 //
 // An animation in a file of its own has to fit the drawing it brings along ("on"), too: its pictures as wide in odd or
 // even as that one, so its middle column stays the middle of the feet, and for "fly" exactly as large. Else it's refused.
@@ -45,9 +51,10 @@
 // Pure: nothing from Node or the browser. (Modules import each other in a circle here: nothing imported is used
 // before all of them are there.)
 
+import { checkedBlock } from './building.js';
 import { NUMBERED, OF_A_LOOK } from './drawings.js';
 import { LIMITS, isColor, isKey, isLetter, isSize } from './design-check.js';
-import { cleanName, inOrder, isColorName, isMadeId } from './made-name.js';
+import { cleanName, EVERYONE, inOrder, isColorName, isMadeId } from './made-name.js';
 import { LARGEST, PAINT_LETTERS, headOf, isObject, isWhole, same } from './made-source.js';
 import { LONGEST, MOMENTS } from './play-moments.js';
 
@@ -56,6 +63,8 @@ export const LIMBS = ['arms', 'hands', 'armsR', 'handsR', 'legs', 'feet'];
 const PARTS = [...LIMBS, 'eye', 'white', 'iris', 'lid', 'body'];
 const VIEWS = ['front', 'side'];
 const MOST = { drawings: 160, colors: 32, pictures: 24 };
+// How large a hat may be, in squares, and how many colors it may have.
+export const HAT = { wide: 24, high: 12, colors: MOST.colors };
 
 // ---------- one skin, one animation ----------
 
@@ -97,16 +106,72 @@ export function cleanAnimation(file) {
   } catch { return null; }
 }
 
+// A shared color. A richer recipe can be worn in its first color, but only its original file can be handed on.
+export function colorParts(file) {
+  if (!isObject(file)) return null;
+  const { format, version, ...parts } = file, given = parts.color;
+  if (parts.for !== EVERYONE || !isObject(given) || !isMadeId(given.id)) return null;
+  const { colors, moves, sparkle } = given;
+  if (!Array.isArray(colors) || !colors.length || colors.length > 3 || !colors.every(isSolid)
+    || (moves !== undefined && !(typeof moves === 'string' && /^[a-z]{1,16}$/.test(moves)))
+    || (sparkle !== undefined && sparkle !== true)) return null;
+  const name = cleanName(given.name) || colors[0].toUpperCase();
+  const out = { for: EVERYONE, color: { id: given.id, name, colors: [colors[0]] } };
+  return { ...out, left: !same(out, { ...parts, color: { name, ...given } }) };
+}
+
+export const writeColor = ({ color }) => JSON.stringify({ format: 'companion-color', version: 1, for: EVERYONE, color: inOrder(color) });
+
+// A building block. Rows go from the top down, with the last one against the ground.
+export function blockParts(file) {
+  try {
+    const { format, version, ...parts } = file, block = parts.for === EVERYONE && blockOf(parts.block);
+    if (!block) return null;
+    const out = { for: EVERYONE, block };
+    return { ...out, left: !same(out, { ...parts, block: { name: UNNAMED, ...parts.block } }) };
+  } catch { return null; }
+}
+
+export function blockOf(json) {
+  const { id, colors: given, rows: drawn } = isObject(json) ? json : {};
+  if (!isMadeId(id) || !isObject(given) || !Array.isArray(drawn) || drawn.length !== 7) return null;
+  const colors = solidsOf(given, isPaint, 32);
+  if (Object.keys(colors).length !== Object.keys(given).length) return null;
+  const rows = rowsOf(drawn, ch => Object.hasOwn(colors, ch));
+  if (!rows || rows[0].length !== 10 || !/[^.]/.test(rows[6]) || rows.join('').replaceAll('.', '').length < 35) return null;
+  return checkedBlock(Object.freeze({ id, name: nameOf(json), colors: Object.freeze(colors), rows: Object.freeze(rows) }));
+}
+
+export const writeBlock = ({ block }) => JSON.stringify({ format: 'companion-block', version: 1, for: EVERYONE, block: inOrder(block) });
+
+// Returns { for, hat, left } or null.
+export function hatParts(file) {
+  try {
+    const { format, version, ...parts } = file, hat = isForSome(parts.for) && hatOf(parts.hat), out = { for: parts.for, hat };
+    return hat ? { ...out, left: !same(out, { ...parts, hat: { name: UNNAMED, ...parts.hat } }) } : null;
+  } catch { return null; }
+}
+// One hat as it's in a file, without anything that isn't known here, or null. isBegun: only begun (a draft's), so there needn't be anything on it.
+export function hatOf(json, { isBegun = false } = {}) {
+  const { id, colors: given, rows: drawn } = isObject(json) ? json : {};
+  if (!isMadeId(id) || !isObject(given) || !Array.isArray(drawn)) return null;
+  const letters = Object.keys(given), colors = solidsOf(given, isPaint, HAT.colors), rows = isBegun && !drawn.length ? [] : rowsOf(drawn, ch => Object.hasOwn(colors, ch));
+  if (letters.length !== Object.keys(colors).length || !rows || rows.length > HAT.high || rows[0]?.length > HAT.wide || !(isBegun || /[^.]/.test(rows.join('')))) return null;
+  return { id, name: nameOf(json), colors, rows };
+}
+
 // The files' texts: the same thing always gives the same one. Nothing is checked here.
 export const writeSkin = ({ for: id, skin }) => JSON.stringify({ format: 'companion-skin', version: 1, for: id, skin: inOrder(skin) });
 export const writeAnimation = ({ for: id, colors, follows, on, play }) => JSON.stringify({ format: 'companion-animation', version: 1,
   for: id, colors: inOrder(colors), follows: inOrder(follows), on: inOrder(on), play: inOrder(play) });
+export const writeHat = ({ for: id, hat }) => JSON.stringify({ format: 'companion-hat', version: 1, for: id, hat: inOrder(hat) });
 
 // ---------- names and colors ----------
 
 // The id of one of our companions. (By isKey: "constructor", which every object has, is none.)
-const isOurs = id => isKey(id) && !/[A-Z]/.test(id) && !isMadeId(id);
-const nameOf = json => cleanName(json.name) || 'Unnamed';
+const isOurs = id => isKey(id) && !/[A-Z]/.test(id) && !isMadeId(id) && id !== EVERYONE;
+export const isForSome = id => id === EVERYONE || isMadeId(id) || isOurs(id);
+const UNNAMED = 'Unnamed', nameOf = json => cleanName(json.name) || UNNAMED;
 export const isSolid = value => isColor(value) && value.length === 7;
 export const isPaint = key => key.length === 1 && PAINT_LETTERS.includes(key);
 // A letter in a drawing of our own companions, which can have more of them than a made one.
@@ -249,7 +314,7 @@ const roundMs = (pictures, back) => msOf(pictures) + (back ? msOf(pictures.slice
 function numberOf({ as, stride, times, hit }, pictures, round) {
   if (as === 'walk') return typeof stride === 'number' && stride >= 2 && stride <= 96 ? { stride } : null;                 // (in parts of a square too)
   if (as === 'idle') return isWhole(times, 1, 20) && times * round <= LONGEST.idle ? { times } : null;
-  if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= LONGEST.attack ? { hit: hit + 0 } : null;          // (+ 0: -0 is 0)
+  if (as === 'attack' || as === 'fight') return isWhole(hit, 0, pictures - 1) && round <= LONGEST[as] ? { hit: hit + 0 } : null;   // (+ 0: -0 is 0)
   return round <= (LONGEST[as] ?? Infinity) ? {} : null;
 }
 

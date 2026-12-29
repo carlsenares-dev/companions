@@ -1,12 +1,13 @@
 // Settings. (What a host's rows say is the host's.)
 export const settings = {
   'settings.app': 'App',                                // what is set for the app itself
-  'settings.computer': 'This computer',                 // what is set for the computer: starting with it, over full screen
-  'settings.walk': 'Where they walk',                   // where companions go: icons, the Dock, inside apps
+  'settings.computer': 'This computer',                 // what is set for the computer: starting with it, attacks over windows
+  'settings.walk': 'Where companions go',               // full screen, icons, the Dock, windows, inside apps
   'settings.about': 'About',
   'settings.theme': 'Appearance',                       // how the menu looks: light or dark (not “Look”: a companion’s page has the tab “Looks”)
   'settings.sameTheme': 'Same as computer',              // light or dark, and the language
-  'settings.sky': 'Sky',                                // what color the menu has: these five
+  'settings.accent': 'Accent color',                    // the one color of the menu, for what is chosen and on: these five
+  'settings.sky': 'Blue',
   'settings.lilac': 'Lilac',
   'settings.mint': 'Mint',
   'settings.rose': 'Rose',

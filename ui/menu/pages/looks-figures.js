@@ -3,10 +3,12 @@
 //
 // Whatever the pointer or the keyboard is on is tried on in the big picture and saved only when it's pressed. Every picture shows what was
 // chosen, not the companion as it looks on the screen at that moment: it can have another one's colors for a while.
+import { blockKey } from '../../../engine/building.js';
+import { hatHere } from '../../../engine/outfits.js';
 import { colorOf } from '../../../engine/pixels.js';
 import { chutePixels } from '../../../engine/props.js';
 import { settingsOf, wornOf } from '../../../engine/settings.js';
-import { lookFor } from '../../../engine/skins.js';
+import { lookFor, recipe } from '../../../engine/skins.js';
 import { blockPicture } from '../../blocks.js';
 import { fitScale, picture, sprites } from '../../portrait.js';
 import { beside, icon } from '../parts.js';
@@ -27,6 +29,7 @@ function sizeOf(them, { w, h: high, over = 0 }) {
 // here are more beside each other: without this each of them would be another one at every drawing.)
 const painted = new WeakMap();
 function lookOf(design, key, paint) {
+  if (recipe(key)?.hex) return lookFor(design, key, paint);
   const choice = JSON.stringify(paint);
   if (painted.get(design)?.choice !== choice) painted.set(design, { choice, looks: new Map() });
   const { looks } = painted.get(design);
@@ -66,12 +69,15 @@ export function looksOf(place, does, me) {
     skin(key) { bare ??= sizeOf([[design, lookFor(design, 'original'), BARE]], SKIN); return pic(me, { ...SKIN, ...bare, outfit: BARE, look: lookOf(design, key, now.paint) }); },
     // It in what it wears, with each of these hats, or in each of these clothes, and as high as those the sign for nothing.
     dressed(slot, keys) {
-      const box = WORN[slot], outfits = keys.map(key => ({ ...worn.outfit, [slot]: key })), size = sizeOf(outfits.map(outfit => [design, look, outfit]), box);
+      const box = WORN[slot], outfits = keys.map(key => ({ ...worn.outfit, [slot]: slot === 'head' ? hatHere(design, key) : key })), size = sizeOf(outfits.map(outfit => [design, look, outfit]), box);
       return { pictures: outfits.map(outfit => pic(me, { ...box, ...size, look, outfit })), nothing: h('span', { class: 'none', key: 'none', style: { height: `${size.h}px` } }, icon('none')) };
     },
     canopy: chute => pic(me, { ...CANOPY, look, top: true, most: MOST, chute }),
     canopyColors: color => colorsOfCanopy(color === 'match' ? look.whole ?? look : lookFor(design, color), me.shapes.normal.bh + me.shapes.normal.leg),      // (as it's drawn: engine/companion.js)
-    block: (kind, kinds) => part({ key: 'block', me, facts: [look.id], build() { const all = kinds.map(one => blockPicture({ design, look }, one)); return picture(all[kinds.indexOf(kind)], fitScale(all, BLOCK.w, BLOCK.h, MOST)); } }),
+    block: kind => part({ key: 'block', me, facts: [look.id, blockKey(kind)], build() {
+      const one = blockPicture({ design, look }, kind);
+      return picture(one, fitScale([one], BLOCK.w, BLOCK.h, MOST));
+    } }),
   };
 }
 

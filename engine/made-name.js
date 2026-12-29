@@ -9,6 +9,12 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 export const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
   : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, inOrder(value[key])])) : value);
 
+// The word of its own that a kind of file has: "skin" for "companion-skin". (Drafts and the names of files have just that word.)
+export const wordOf = kind => kind.replace(/^companion-/, '');
+
+// Whom something is for that isn't for one companion alone ("for" in a file), and whose list it is in then. No companion has this id.
+export const EVERYONE = 'everyone';
+
 // ---------- its id ----------
 // (A draft has the id of its companion, or the one its companion is going to have.)
 
