@@ -70,6 +70,7 @@ async function takePictures(cdp, pageUrl) {
     }
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'log') {
       const text = msg.params.args.map(a => a.value ?? '').join(' ');
+      if (text.startsWith('@pest ')) console.log(text);
       // GALLERY_PROGRESS=1 lists each picture as it's drawn, with the seconds since the start.
       if (text.startsWith('gallery: ')) {
         last = text.slice(9); heardAt = Date.now();
@@ -141,7 +142,12 @@ async function main() {
     const page = `http://127.0.0.1:${server.address().port}/preview/gallery.html?save`;
     if (ONLY) {
       if (!PREVIEW_OUT) throw new Error('--only needs --out <folder> for the pictures');
-      const sheets = await takePictures(cdp, `${page}&only=${encodeURIComponent(ONLY)}`);
+      const query = new URLSearchParams({ only: ONLY });
+      if (arg('--attack')) {
+        const { selected, targets } = await import('./fights/targets.mjs');
+        query.set('attacks', JSON.stringify(selected(arg('--attack')).map(name => [name, ...targets[name]])));
+      }
+      const sheets = await takePictures(cdp, `${page}&${query}`);
       for (const s of sheets) {
         const file = path.resolve(PREVIEW_OUT, s.file);
         await fsp.mkdir(path.dirname(file), { recursive: true });
