@@ -5,8 +5,8 @@
 //     parachute: { color: 'match', pattern: 'stripes' }, block: 'linen',
 //     plays: { walk: 'my-…', sleep: 'my-…' },
 //     does: { jetpack: false, 'party.host': true, 'attack.hoplite.thrust': false } }       (only what differs from the defaults)
-// paint is which of its colors take the skin's and which stay (paint.js), and which single squares do ("squares": paint-squares.js),
-// or {}: as its design says. It's always there, also when the choice is empty.
+// paint is which of its colors take the skin's and which stay (paint.js), or {}: as its design says. It's always
+// there, also when the choice is empty.
 // size is a step bigger or smaller than the others (see SIZES in companion.js). activity is its own
 // behavior level (OWN_LEVELS in activity.js: the screen's levels, then Still), or null: like
 // everyone (the screen's level). Settings saved before it existed have none, so they stay like
@@ -38,9 +38,8 @@
 // What can be switched for everyone (EVENTS there) is off for this one alone also where it is anyway: while it's on for
 // everyone, that keeps this one out.
 
-import { blockId } from './building.js';
-import { colorId, lookFor, skinsFor } from './skins.js';
-import { hatHere, outfitHere } from './outfits.js';
+import { lookFor, skinsFor } from './skins.js';
+import { outfitHere } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { ability } from './abilities.js';
 import { actionsFor, attackMoves, attackStyle, canByDefault, cleanEvents, eventOf, hasSwitch, possible } from './catalog.js';
@@ -53,23 +52,13 @@ const MOMENTS = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'los
 const isName = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,39}$/i.test(key) && !(key in Object.prototype);
 const MOST = 400, NAME = /^(?:(?:head|(?:top|legs)(?:-skin)?)#[0-9A-F]{6}|[^#]{1,6})$/u;   // (more names than any drawing has aren't a choice)
 
-const recordOf = its => (typeof its === 'object' && its !== null && !Array.isArray(its) ? its : {});
 // A choice of its colors (paint.js) as it can be kept, from whatever was saved. Names the drawing doesn't have stay in it: the drawing they
 // belong to may come after it.
-const knownPaint = (name, on) => (name === 'squares' ? gridsIn(on).length > 0 : NAME.test(name) && (on === null || typeof on === 'boolean'));
-// Single squares (paint-squares.js): a grid for each of some drawings, by its key, as it's written there. Larger ones, and more of them, than any
-// drawing has are no choice. One that can't be read is left out, and the others count.
-function isGrid([key, text]) {
-  const [, w, h, marks] = (typeof text === 'string' && /^([1-9]\d?)x([1-9]\d?):([#-[\]-t]*)$/.exec(text)) || [];
-  return /^[a-z][\w.-]{0,59}$/i.test(key) && w <= 64 && h <= 64 && marks.length <= Math.ceil(w * h / 4);
-}
-function gridsIn(squares) {
-  const all = Object.entries(recordOf(squares)).filter(isGrid);
-  return all.length <= 40 ? all : [];
-}
+const knownPaint = (name, on) => NAME.test(name) && (on === null || typeof on === 'boolean');
 export function checkPaint(paint) {
-  const its = Object.entries(recordOf(paint)).filter(([name, on]) => knownPaint(name, on));
-  return its.length > MOST ? {} : Object.fromEntries(its.map(([name, on]) => [name, name === 'squares' ? Object.fromEntries(gridsIn(on)) : on]));
+  if (typeof paint !== 'object' || paint === null || Array.isArray(paint)) return {};
+  const its = Object.entries(paint).filter(([name, on]) => knownPaint(name, on));
+  return its.length > MOST ? {} : Object.fromEntries(its);
 }
 
 // What it builds with when nobody chose.
@@ -119,9 +108,6 @@ export function settingsToSave(design, chosen, saved, change) {
     const was = saved[key];
     if (was && typeof was === 'object' && !Array.isArray(was)) both[key] = beside(chosen[key], was, key === 'paint' ? colors : change?.[key], known);
   }
-  // (A grid of single squares that can't be read here stays beside the others.)
-  const unread = Object.entries(recordOf(recordOf(saved.paint).squares)).filter(one => !isGrid(one));
-  if (unread.length) both.paint = { ...both.paint, squares: { ...Object.fromEntries(unread), ...both.paint.squares } };
   // A switch set before its moves arrive waits in storage too.
   for (const [id, on] of Object.entries(change?.does ?? {})) {
     if (typeof on !== 'boolean' || !waiting(design, id) || !possible(design, id)) continue;
@@ -167,7 +153,7 @@ export function wear(me, look) {
 
 // Its hat, its clothes and its parachute from now on: what was chosen, and over it what it has on for a while.
 export function dress(me) {
-  const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow, ...(me.wornForNow?.head && { head: hatHere(me.design, me.wornForNow.head) }) };   // (one that somebody made can have changed, or be gone)
+  const { chute: color, pattern, outfit } = wornOf(me), { body, head } = { ...outfit, ...me.wornForNow };
   // (Other clothes: what it had put on itself comes off, and they are new, also if it has had the same before: dressed counts that.)
   if (body !== me.outfit.body) Object.assign(me, { over: null, dressed: (me.dressed ?? 0) + 1 });
   if (body !== me.outfit.body || head !== me.outfit.head) me.outfit = { body, head };
@@ -182,7 +168,7 @@ export function wearChosen(me) {
 }
 
 export function applySettings(me, s = {}) {
-  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key) || (!import.meta.companionsEmbed && colorId(key));
+  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key);
   const color = s.parachute?.color, pattern = s.parachute?.pattern, inSlot = slot => (design.outfits?.includes(slot) && isName(s.outfit?.[slot]) ? s.outfit[slot] : 'none');
   me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match', outfit: { body: inSlot('body'), head: inSlot('head') }, pattern: isName(pattern) ? pattern : 'plain' };
   me.paint = checkPaint(s.paint);
@@ -191,7 +177,7 @@ export function applySettings(me, s = {}) {
   me.size = sizeStep(s.size, SIZES);
   me.s = me.anchor ? spotScale(me, me.anchor) : scaleOf(me);
   me.chosen.activity = choice(OWN_LEVELS, s.activity, null);
-  if (design.blocks) me.block = typeof s.block === 'string' && (Object.hasOwn(design.blocks, s.block) || (!import.meta.companionsEmbed && blockId(s.block))) ? s.block : firstBlock(design);
+  if (design.blocks) me.block = typeof s.block === 'string' && Object.hasOwn(design.blocks, s.block) ? s.block : firstBlock(design);
   me.plays = Object.fromEntries(MOMENTS.map(as => [as, s.plays?.[as]]).filter(([, id]) => isOwnSkin(id)));
   // (What is off of the animations that aren't here, the last ones first: a choice goes to the end.)
   const actions = new Set(actionsFor(design).map(a => a.id));

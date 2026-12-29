@@ -8,7 +8,7 @@ import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
 import { FILE, PARTY_COLORS, NOTES } from './props.js';
 import { STAND, SPEAKER_ROWS, drawSpeaker, drawStand, drawPartyLight } from './party-props.js';
 import { travelTo, walkOn, arrive, baseOf } from './travel.js';
-import { surfaceBelow, FLOOR, floorY, castleLeft, floorFree, floorStretches, restsOnFloor } from './world.js';
+import { surfaceBelow, FLOOR, floorY, castleLeft, floorRest, floorStretches, restsOnFloor } from './world.js';
 import { props } from './stage.js';
 import { blit } from './pixels.js';
 import * as fx from './particles.js';
@@ -243,7 +243,7 @@ async function partyPlace(g) {
   if (!here) {
     const lo = 12 * s + room, hi = castleLeft() - room;
     if (hi < lo) return null;
-    const pieces = floorFree() && floorStretches(lo - room, hi + room, 2 * room).map(([a, b]) => [a + room, b - room]);
+    const pieces = floorRest() && floorStretches(lo - room, hi + room, 2 * room).map(([a, b]) => [a + room, b - room]);
     if (pieces && !pieces.length) return null;
     const somewhere = pieces ? () => { const [a, b] = weighted(pieces, ([p, q]) => q - p + 1); return rand(a, b); } : () => rand(lo, hi);
     const others = cast.filter(o => o !== me && o.alpha > 0 && Math.abs(o.y - floorY()) < 4 * s).map(o => o.x);

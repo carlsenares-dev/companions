@@ -1,4 +1,4 @@
-// page-everyone: 28 checks, on the preview
+// page-everyone: 26 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Everyone, the page the menu opens on. What its switches show and do is
 // tools/menu-everyone.test.mjs, what stands around it is page-frame.js; here is what only a browser knows. Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js');
@@ -6,7 +6,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
-const MORE = ['weather.now', 'weather.fold', 'weather.piles:slowly', 'weather.piles:fast', 'weather.bottom', 'weather.overFull', 'weather.balls'];
+const MORE = ['weather.fold', 'weather.piles', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.now'];
 
 let me = null;
 await part('the page', async () => {
@@ -54,7 +54,7 @@ await part('an event in the picture', async () => {
   await until(() => !me.one('.little').hasAttribute('data-still'), 'the picture lives');
   const cast = () => ['bit', 'clawd', 'tux'].map(id => Math.round(me.runtime.inspect.all[id].x)).join(), before = cast(), node = me.on('show:fights');
   await me.click('show:fights'); await pause(200);
-  check('its button plays it there, and says so', node.getAttribute('aria-pressed'), node.getAttribute('aria-pressed') === 'true' && me.all('.body .show[aria-pressed="true"]').length === 1);
+  check('its name plays it there, and says so', node.getAttribute('aria-pressed'), node.getAttribute('aria-pressed') === 'true' && node.classList.contains('now') && me.all('.body .play.now').length === 1);
   check('nobody on the screen has to fight for it', cast(), cast() === before);
   await me.click('show:fights'); await pause(80);
   check('a second press ends it', node.getAttribute('aria-pressed'), node.getAttribute('aria-pressed') === 'false' && me.on('show:fights') === node);
@@ -63,8 +63,8 @@ await part('an event in the picture', async () => {
 await part('the snow', async () => {
   await me.click('weather');
   const names = me.all('.pop button').map(node => node.textContent), [x, y, w, h] = box(me.one('.pop')), [, , width, height] = box(menu(me));
-  check('off, or how often, in a menu that lies inside the window', names, names.length === 6 && x >= 0 && y >= 0 && x + w <= width && y + h <= height);
-  me.key('End'); me.key('ArrowUp'); me.key('ArrowUp'); me.d.activeElement.click(); await pause(80);
+  check('off, or how often, in a menu that lies inside the window', names, names.length === 4 && x >= 0 && y >= 0 && x + w <= width && y + h <= height);
+  me.key('End'); me.d.activeElement.click(); await pause(80);
   check('with the keyboard, too; the focus is on its button, and there is more to set', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, me.focus() === 'weather' && now(me).weather.kind === 'snow' && now(me).weather.often === 'often' && !!me.on('weather.fold'));
   await me.click('weather.fold'); await pause(80);
   const there = me.all('.body [data-focus]').map(node => node.dataset.focus);
@@ -75,26 +75,18 @@ await part('the snow', async () => {
   me.runtime.setOptions({ alive: true }); await pause(60);
   await me.click('weather.now'); await pause(60);
   check('more of it falls at once', `${button.textContent}: ${more}, then ${now(me).weather.more}`, button.textContent === STRINGS['weather.more'] && now(me).weather.more === more + 1 && me.focus() === 'weather.now');
-  const line = me.one('[data-line="snow"]'), [name, next, stop, often] = [line.querySelector('.name'), ...['weather.now', 'weather.stop', 'weather'].map(me.on)].map(box), row = box(line), middle = ([, y, , h]) => y + h / 2;
-  check('more of it, and to stop it, stand in the snow’s row, between its name and how often', { row, name, next, stop, often }, [name, next, stop, often].every((one, i, all) => Math.abs(middle(one) - middle(row)) <= 2 && (!i || one[0] >= all[i - 1][0] + all[i - 1][2])));
+  const row = box(me.one('[data-line="snow-now"]')), [stop, next] = ['weather.stop', 'weather.now'].map(key => box(me.on(key)));
+  check('to stop it and to have more of it stand beside each other, where the row begins', { row, stop, next }, Math.abs(stop[0] - row[0]) <= 1 && next[1] === stop[1] && next[0] > stop[0] + stop[2] && next[0] - stop[0] - stop[2] <= 16);
   await me.click('weather.stop'); await pause(80);
-  check('stopped, that button goes, and how often it snows stays', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, !me.on('weather.stop') && me.focus() === 'weather.now' && me.on('weather.now') === button && now(me).weather.kind === 'snow' && now(me).weather.often === 'often');
+  check('stopped, the row goes, and how often it snows stays', `${me.focus()}, ${now(me).weather.kind} ${now(me).weather.often}`, !me.one('[data-line="snow-now"]') && !me.on('weather.stop') && me.focus() === 'weather' && now(me).weather.kind === 'snow' && now(me).weather.often === 'often');
   await me.click('weather.now'); await pause(80);
   check('and it can snow again right away', me.focus(), !!me.on('weather.stop') && me.focus() === 'weather.now');
-  await me.click('weather'); me.key('End'); me.d.activeElement.click(); await pause(80);
-  const under = ['snow', 'every', 'lasts'].map(key => box(me.one(`[data-line="${key}"]`))), edge = ['weather', 'weather.every', 'weather.lasts'].map(key => { const [left, , wide] = box(me.on(key)); return left + wide; });
-  await me.click('weather.every');
-  const [left, top, wide, high] = box(me.one('.pop'));
-  check('at own times two rows stand right under it, what is set in line with how often, each with a menu inside the window', { under, edge, pop: [left, top, wide, high] }, under.every(([, y], i) => !i || Math.abs(y - under[i - 1][1] - under[i - 1][3]) <= 1) && Math.max(...edge) - Math.min(...edge) <= 1 && left >= 0 && top >= 0 && left + wide <= width && top + high <= height);
-  me.d.activeElement.click(); await pause(80);
-  me.on('weather.every').focus(); undo(me); await until(() => !me.on('weather.every'), 'the rows to go');
-  check('they go by themselves, and the focus is on how often', `${me.focus()}, ${now(me).weather.often}`, me.focus() === 'weather' && now(me).weather.often === 'often');
 });
 
 await part('nobody there', async () => {
   me.runtime.setOptions({ companions: [] }); await pause(80);
   const locked = me.all('.body [aria-disabled="true"]').map(node => node.dataset.focus);
-  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.now', 'weather.stop', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
+  check('the page stays; what needs somebody is locked', locked, locked.join() === ['weather.stop', 'weather.now', ...KEYS.filter(key => /^(show|event):/.test(key))].join() && me.title() === STRINGS.everyone && !!me.one('.stage'));
   me.runtime.setOptions({ weather: { kind: 'off' }, events: {} });
   me.close();
 });
@@ -118,7 +110,7 @@ await part('every size', async () => {
       for (const line of page.querySelectorAll('.body .line')) { const [a, b] = [...line.children].map(node => box(node)); if (a && b && a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]) wrong.push(`${how}: ${line.dataset.line}, its name and what is set lie over each other`); }
     };
     look('in English');
-    const piles = me.one('[data-line="piles"] .seg'), line = piles.closest('.line'), label = line.querySelector('.name'), choice = piles.querySelector('button'), was = [label.textContent, choice.textContent];
+    const piles = me.on('weather.piles'), line = piles.closest('.line'), label = line.querySelector('.name'), choice = piles.querySelector('span'), was = [label.textContent, choice.textContent];
     line.style.maxWidth = '180px';
     label.textContent = 'Снег накапливается';
     choice.textContent = 'Медленно';
@@ -127,11 +119,9 @@ await part('every size', async () => {
     [label.textContent, choice.textContent] = was;
     if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
-      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const [, top, , high] = box(me.on(key).closest('.line, .grouprow').querySelector('.name')), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
+      const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const row = me.on(key).closest('.line, .grouprow'), [, top, , high] = box(row), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));
     }
-    me.runtime.setOptions({ weather: { often: '30/5' } }); await pause(40);
-    look('at own times');
     const walk = me.d.createTreeWalker(me.one('.body'), me.w.NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) { const text = walk.currentNode, { length } = text.data; text.data += ` ${'lorem ipsum dolor '.repeat(9).slice(0, Math.ceil(length / 3))}`.trimEnd(); }
     look('in longer words');

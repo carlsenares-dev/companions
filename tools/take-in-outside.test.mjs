@@ -453,21 +453,23 @@ for (const [hostName, makeWorld] of [['browser', tabs], ['desktop', app]]) {
     });
   }
 
-  test(`${hostName}: the host counts all 2000 occupants even when the requested kind has space`, async () => {
-    const limit = 2000;
-    // Everything is on the disk before the page opens: 2000 saves would each look at all the files before them. Most are of a later kind, which
-    // take a place like any other and are quick to read.
-    const expected = new Map(Array.from({ length: limit }, (_, i) => [idFor(i + 1), i < 200 ? encoded(skin, idFor(i + 1)) : unknown]));
-    const world = makeWorld({ files: new Map(expected) });     // (the app reads what is there when it starts, and a tab when it's opened)
-    for (const [fileId, text] of expected) world.write(fileId, text);
+  test(`${hostName}: the host counts all 200 occupants even when the requested kind has space`, async () => {
+    const world = makeWorld();
     const page = await world.open();
-    const incoming = encoded(animation, idFor(limit + 1));
+    const expected = new Map();
+    for (let n = 1; n <= 200; n++) {
+      const fileId = idFor(n);
+      const text = encoded(skin, fileId);
+      await page.files.save(fileId, text, 0);
+      expected.set(fileId, text);
+    }
+    const incoming = encoded(animation, idFor(201));
     refused(await page.made.takeIn(incoming), 'too-many');
     assert.deepEqual(store(world), expected);
     await page.files.remove(id, page.files.rev(id));
-    took(await page.made.takeIn(incoming), animation, idFor(limit + 1));
+    took(await page.made.takeIn(incoming), animation, idFor(201));
     expected.delete(id);
-    expected.set(idFor(limit + 1), incoming);
+    expected.set(idFor(201), incoming);
     assert.deepEqual(store(world), expected);
   });
 
