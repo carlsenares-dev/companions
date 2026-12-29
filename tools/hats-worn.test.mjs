@@ -82,6 +82,14 @@ test('one whose lowest row is only at a side rests on the head, however far the 
   assert.ok(placeOf(small)(designs.ziggy, 'side') < 0);
 });
 
+test('one that touches the companion where it was drawn stays there: cut out around a flame, or against an ear', () => {
+  const above = headUnder(designs.spark, 16).filter(([, r]) => r < 0 && r >= -4), rows = Array.from({ length: 4 }, () => Array(16).fill('a'));
+  assert.ok(above.length > 3, 'its flame stands above its head');
+  rows[0].fill('.', 2);
+  for (const [c, r] of above) if (rows[-1 - r]?.[c]) rows[-1 - r][c] = '.';
+  assert.equal(placeOf(hat(STRAW, { rows: rows.map(row => row.join('')) }))(designs.spark, 'front'), 0);
+});
+
 test('a hat for a picture only is in no wardrobe and leaves the others alone', () => {
   bringHats([hat(STRAW)], placeOf);
   const before = hatHere(designs.bit, STRAW), name = showHat(hat(id(7), { rows: ['aa', 'aa'] }), placeOf);

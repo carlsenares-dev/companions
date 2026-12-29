@@ -25,21 +25,22 @@ export function yourSkins({ does, me, figure, skin }, wear) {
       picture: skin(one.id), ...marked(one.name, one.mark) })),
     more: makes(its, 'skins:make', t('made.skin.make')), lines: its.skins.length || its.lines.length ? its.lines : null };
 }
-// The same of their hats, which are among the others: { marks, more, lines }, marks by their ids, or null where none can be made.
+// The same of their hats, which are among the others: { marks, more, lines, room }, marks by their ids, or null where none can be made.
 export function yourHats({ does, me }) {
   const its = does.around.ownHats?.about(me) ?? null;
-  return its && { marks: new Map(its.hats.map(one => [one.id, one.mark])), more: makes(its, 'hats:make', t('editor.hat.title')), lines: its.hats.length || its.lines.length ? its.lines : null };
+  return its && { marks: new Map(its.hats.map(one => [one.id, one.mark])), more: makes(its, 'hats:make', t('editor.hat.title')), lines: its.lines, room: its.room };
 }
 
 // A line for the one that is on, for those that can't be put on, and in the place of one that was just deleted. (With skins of one's own the
-// place of a line is always there, so that nothing below moves when one of them is put on.) theirs: as above.
+// place of a line is always there, so that nothing below moves when one of them is put on. Under the hats' lines there are more hats to choose
+// from: room keeps the place of the one that is on while none is.) theirs: as above.
 export function yourLines(theirs) {
   if (!theirs?.lines) return null;
   const line = ({ key, name, text = null, asks = false, says, isNew = false, picture = null, buttons }) => hinted({ key, class: 'draft', role: asks ? 'group' : null, 'aria-label': asks ? name : null },
     isNew ? h('span', { class: 'draft-pic', key: 'picture' }, picture && kept('picture', picture)) : null,
     text === null ? h('div', { class: 'draft-name', key: 'name' }, h('b', { dir: 'auto' }, name), says.map(one => h('small', { key: one }, one))) : h('p', { class: 'draft-name', key: 'text' }, text),
     buttons.length ? h('div', { class: 'draft-does', key: 'does' }, buttons.map(({ focus, text: words, label, sign, kind, does: press }) => btn([sign ? icon(sign) : null, words], event => press(event.detail === 0), { focus, kind: kind || 'small', 'aria-label': label }))) : null);
-  return h('div', { class: 'drafts', key: 'drafts' }, theirs.lines.map(line));
+  return h('div', { class: 'drafts', key: 'drafts' }, theirs.room ? h('div', { class: 'draft-room', key: 'room' }) : null, theirs.lines.map(line));
 }
 
 // What changes color: closed until somebody opens it, and closed again on another page. Its Undo takes the menu's own steps back, those that

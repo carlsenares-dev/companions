@@ -64,6 +64,26 @@ both('a new one is made over the companion whose page it is, and is on that one 
   assert.deepEqual([page.isOpen(), w.made().size, w.drafts().size], [false, 1, 0]);
 });
 
+both('the place of the line about what is on is there with nothing on, too, also over the one of an unfinished hat', async ({ window, open }) => {
+  const page = await open(window), its = () => ['.draft-room', '.draft'].map(what => page.row.querySelectorAll(what).length);
+  assert.deepEqual(its(), [1, 0]);
+  await page.click('hat:crown');
+  assert.deepEqual(its(), [0, 1]);
+  await page.click('hat:none');
+  assert.deepEqual(its(), [1, 0]);
+  await page.click('hats:make');
+  page.editor.color({ ...STRAW, id: page.editor.given.id, for: EVERYONE, over: 'bit', start: 'cap', mirror: true }, null);
+  await page.editor.goBack(); mock.timers.tick(5000); await settle();
+  assert.deepEqual(its(), [1, 1]);
+  await page.click('hat:crown');
+  assert.deepEqual([its(), page.lines().map(({ text }) => text)], [[0, 2], ['Crown', 'Straw hat | Unfinished']]);
+  // A copy has a line of its own, and keeps that one when it's put on.
+  await page.click('hats:copy:crown');
+  assert.deepEqual(its(), [0, 3]);
+  await page.click(`hat:${window.hats.list().hats[0].id}`);
+  assert.deepEqual(its(), [1, 2]);
+});
+
 both('who else wears it is said beside Change and Delete', async ({ window, open }) => {
   const page = await open(window);
   await window.made.takeIn(file(1));

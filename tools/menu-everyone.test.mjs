@@ -302,11 +302,11 @@ test('no snow where the host has none', async t => {
 });
 
 test('More of the weather comes into view, and in the end what was pressed is in view, too', async t => {
-  const { choose, on, at, place } = await begin(t), section = {}, button = { closest: () => section };
+  const { choose, on, at, place } = await begin(t), last = {}, button = { parentElement: { lastElementChild: last } };
   choose('weather', 'Often');
   on('weather.fold').onclick({ currentTarget: button });
   assert.ok(place.isOpen('weather.fold'));
-  assert.deepEqual(at.revealed, [section, button]);
+  assert.deepEqual(at.revealed, [last, button]);
 });
 
 test('unknown weather shows no translation key and no choice that was never made', async t => {

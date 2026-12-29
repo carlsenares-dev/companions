@@ -188,8 +188,12 @@ ${CONTROLS}
 }
 @container editor (min-width: 700px) and (max-width: 899px) {
   &.ed-hat-maker .ed-body { --beside: 280px; }
-  &.ed-hat-maker .ed-name { flex: 0 3 150px; }   /* (it gives way before those words) */
-  &.ed-hat-maker .ed-use { max-width: 30cqw; }
+  /* (one line, in which the words of who it's for give way the most, then the name. The button has room for a long name in two lines. With
+     the widest letters it takes three, and the bar grows with it.) */
+  &.ed-hat-maker .ed-bar { height: auto; min-height: calc(var(--ctl) + 12px); }
+  &.ed-hat-maker .ed-name { flex: 0 1 120px; }
+  &.ed-hat-maker .ed-use { max-width: 34cqw; }
+  &.ed-hat-maker :is(.ed-back span:not(.ic), .ed-state:not(.ed-bad) .ed-state-words) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   &.ed-hat-maker .ed-chooser-head .hint { white-space: normal; }
 }
 
@@ -334,7 +338,7 @@ ${CONTROLS}
 
 /* the first question */
 & .ed-start { grid-column: 1 / -1; min-height: 0; overflow: auto; display: grid; place-items: center; }
-& .ed-start .card { width: min(640px, 100%); padding: 26px 28px 28px; display: grid; gap: 20px; }
+& .ed-start .card { width: min(820px, 100%); padding: 26px 28px 28px; display: grid; gap: 20px; }
 & .ed-go-on { justify-self: center; }
 & .ed-start h1 { font-size: var(--text-question); font-weight: var(--heavy); letter-spacing: -.01em; text-align: center; }
 & :is(.ed-shape, .ed-begin) { --under: var(--key-edge); }
@@ -351,7 +355,8 @@ ${CONTROLS}
 & .ed-with h2 { font-size: var(--text-mid); font-weight: var(--bold); color: var(--ink-3); text-align: center; }
 & .ed-templates { justify-self: center; }
 & .ed-templates[aria-expanded="true"] .ic { transform: scaleY(-1); }
-& .ed-shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* (all in one row, unless the letters are large) */
+& .ed-shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.4em, 1fr)); gap: 8px; }
 & .ed-shapes[hidden] { display: none; }
 & .ed-shape { display: grid; justify-items: center; align-content: space-between; gap: 8px; padding: 12px 4px 11px; --fill: var(--field); color: var(--ink); }
 & .ed-shape .ed-shape-pic { width: 0; min-width: 100%; height: 72px; }       /* (its picture makes it no wider) */
@@ -415,6 +420,9 @@ ${CONTROLS}
 & .ed-play-card .ed-about { display: block; }
 & .ed-play-card .ed-about > * + * { margin-top: var(--apart); }
 & .ed-when > * + *, & .ed-play-more > * + * { margin-top: 6px; }
+/* (the chosen one's name can take two lines, as high as the button beside it: with the arrow keys the list under it stays where it is) */
+& .ed-when .ed-for { flex-wrap: nowrap; }
+& .ed-when .ed-for b { min-width: 0; line-height: calc(var(--ctl) / 2); }
 /* Keep the same line breaks when a moment is chosen, even when the words just fit. */
 & .ed-when .ed-moments { display: grid; grid-template-columns: repeat(2, minmax(0, auto)); }
 & .ed-when .ed-moments > * { min-width: 0; padding-inline: 6px; font-size: var(--text-small); overflow-wrap: anywhere; }

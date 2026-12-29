@@ -70,9 +70,8 @@ function weather(place, does) {
     look(place, does, key !== 'off');
   }
   function opened({ currentTarget }) {
-    const section = currentTarget.closest('section');
     does.fold('weather.fold');
-    does.reveal(section); does.reveal(currentTarget);          // (in a low window the section is higher than what is seen of it)
+    does.reveal(currentTarget.parentElement.lastElementChild); does.reveal(currentTarget);      // (down to the last row it opens, as far as there is room for them under it)
   }
   const turned = (key, is, about, says = null) => line(named(t(`weather.${key}`), says, about), sw({ focus: `weather.${key}`, on: is, label: t(`weather.${key}`), toggle: to => set({ [key]: to }, t(`weather.${key}`)) }), { key, kind: 'inner' });
   const chosen = (key, steps, to) => line(t(`weather.${key}`), value(does, { focus: `weather.${key}`, label: t(`weather.${key}`), now: times[key], options: steps(times).map(n => [n, inWords(n)]), pick: n => set({ often: to(times, n) }, t('everyone.snow')) }), { key, kind: 'inner', orElse: 'weather' });

@@ -137,7 +137,7 @@ export function createHatsMenu(ctx) {
   }
   // All of it for the page of one that can wear hats, or null:
   //   hats     [{ id, name, mark }]. mark: it has unfinished changes, in words
-  //   lines    as `about` in skins-menu.js
+  //   lines    as `about` in skins-menu.js. room: the first place is empty, which is for the one that is on, or was until it was deleted
   //   make()   opens a new one. full: why there can't be one more, or null
   function about(me) {
     const { id: whom } = me.design;
@@ -145,14 +145,15 @@ export function createHatsMenu(ctx) {
     wearers = null;
     const { hats: kept, drafts, missing } = hats.list(whom), chosen = settingsOf(me).outfit.head, full = hats.noMore()?.text ?? null;
     const of = (kind, one) => ({ ...one, kind, for: EVERYONE, whose: one.for, name: nameIn(one, missing) });
-    const kindOf = one => (one.id === chosen ? 'on' : copied.has(one.id) ? 'copied' : away.half({ for: EVERYONE, id: one.id }) ? 'half' : null);
+    // (One that has a line already keeps that one when it's put on, or all below would move up.)
+    const kindOf = one => (copied.has(one.id) ? 'copied' : away.half({ for: EVERYONE, id: one.id }) ? 'half' : one.id === chosen ? 'on' : null);
     const lines = [...kept.flatMap(one => (kindOf(one) ? [of(kindOf(one), one)] : [])), ...drafts.map(one => of('new', one))];
     if (chosen !== 'none' && Object.hasOwn(OUTFITS.head, chosen)) lines.push({ kind: 'ours', id: chosen, for: EVERYONE, name: hatName(chosen) });
     for (const { one, from, undo: back } of away.away(EVERYONE)) if ([EVERYONE, whom, null].includes(one.whose)) lines.push({ ...one, was: one.kind, kind: 'gone', from, back });
     for (const { id } of lines) if (!places.has(id)) places.set(id, places.size);
     linesNow = new Set(lines.filter(({ kind }) => kind !== 'gone').map(({ id }) => id));
     const rank = ({ was, kind }) => (['on', 'ours'].includes(was ?? kind) ? 0 : 1);
-    return { full, make: () => { if (full) undo.say(full); else make(whom); }, hats: kept.map(one => ({ id: one.id, name: nameIn(one, missing), mark: one.draft ? t('made.unfinishedChanges') : null })),
+    return { full, make: () => { if (full) undo.say(full); else make(whom); }, hats: kept.map(one => ({ id: one.id, name: nameIn(one, missing), mark: one.draft ? t('made.unfinishedChanges') : null })), room: lines.every(one => rank(one)),
       lines: lines.sort((a, b) => rank(a) - rank(b) || places.get(a.id) - places.get(b.id)).map(one => lineAbout(me, one)) };
   }
 

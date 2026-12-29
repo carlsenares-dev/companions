@@ -71,7 +71,9 @@ await part('a new companion', async () => {
 
 await part('a new hat', async () => {
   const cap = async () => { await me.click('makeentry'); await me.click('make:hat'); await me.click('who:bit'); await until(() => me.one('.ed-first'), 'the hats to begin with'); await me.click('start:cap'); await until(() => !me.one('.ed-first'), 'the grid'); };
-  for (const how of ['Back', 'Escape']) await leads(`${how}: from a ready hat nobody has touched to the hats to begin with, to who it is for, to Make your own`, me, cap, ['the question', STRINGS['make.hatFor'], MAKE], how);
+  await leads('Back: from a ready hat nobody has touched to the hats to begin with, to who it is for, to Make your own', me, cap, ['the question', STRINGS['make.hatFor'], MAKE]);
+  // (Escape is the editor's: on a page of the menu it leads nowhere.)
+  await leads('Escape: from a ready hat nobody has touched to the hats to begin with, and out of the editor to who it is for', me, cap, ['the question', STRINGS['make.hatFor']], 'Escape');
   await cap(); await me.stroke([7, 4], [9, 4]); await me.kept();
   await me.click('back');
   const asked = screen(me);

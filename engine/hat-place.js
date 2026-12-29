@@ -1,7 +1,7 @@
-// Where a hat that somebody made sits on a head: its middle over the middle of the head, on everybody. Only one that was drawn far to the side
-// would hang in the air beside a narrow head. There it goes towards the head, no further than until its lowest row rests on two squares of it.
-// One whose lowest row reaches over the head to both sides stays. That goes by how the companion stands, once for each side: in every pose
-// it's the same, so the hat doesn't jump.
+// Where a hat that somebody made sits on a head: its middle over the middle of the head, on everybody, as it was drawn. Only one that would
+// hang in the air there, beside a narrow head, goes towards it, no further than until its lowest row rests on two squares of it. One that
+// touches the companion anywhere (it's cut out around a flame or lies against an ear) stays, and so does one whose lowest row reaches over the
+// head to both sides. That goes by how the companion stands, once for each side: in every pose it's the same, so the hat doesn't jump.
 import { laidFlat, standsAtRest } from './at-rest.js';
 import { showHat } from './outfits.js';
 import { buildCompanion } from './rig.js';
@@ -43,10 +43,16 @@ export function topOf(design, columns, view = 'front') {
 export function placeOf({ rows }) {
   const row = rows.find(one => /[^.]/.test(one)), known = { front: new WeakMap(), side: new WeakMap() };
   if (!row) return () => 0;                                    // (nothing is drawn on it yet)
-  const wide = row.length, lowest = [...row].flatMap((letter, c) => (letter === '.' ? [] : [c]));
+  const wide = row.length, drawn = one => [...one].flatMap((letter, c) => (letter === '.' ? [] : [c])), lowest = drawn(row);
+  const squares = rows.flatMap((one, up) => drawn(one).map(c => [c, -1 - up]));
+  // How many of its squares are on the companion or right above or beside a square of it.
+  function touching(design, view) {
+    const there = new Set(headUnder(design, wide, view).map(([c, r]) => `${c} ${r}`));
+    return squares.filter(([c, r]) => [[c, r], [c, r + 1], [c - 1, r], [c + 1, r]].some(([c, r]) => there.has(`${c} ${r}`))).length;
+  }
   function movedOn(design, view) {
     const head = topOf(design, wide, view), want = Math.min(RESTS, lowest.length);
-    if (Math.min(...lowest) <= Math.min(...head) && Math.max(...lowest) >= Math.max(...head)) return 0;
+    if (Math.min(...lowest) <= Math.min(...head) && Math.max(...lowest) >= Math.max(...head) || touching(design, view) >= want) return 0;
     let best = 0, by = 0;
     for (let far = 0; far <= wide && best < want; far++) for (const way of [-far, far]) {
       const on = Math.min(want, lowest.filter(c => head.has(c + way)).length);

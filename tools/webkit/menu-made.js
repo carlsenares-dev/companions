@@ -54,6 +54,13 @@ const isAtSwitch = id => document.activeElement === (focusOn('hero:onScreen') ??
 const tab = name => (focusOn(`tab:${name}`)?.getAttribute('aria-selected') === 'false' ? press(focusOn(`tab:${name}`), () => focusOn(`tab:${name}`).getAttribute('aria-selected') === 'true') : null);
 // One of the kinds of its looks: only one of them is open.
 const kind = name => (focusOn(`kind:${name}`)?.getAttribute('aria-selected') === 'false' ? press(focusOn(`kind:${name}`), () => focusOn(`kind:${name}`).getAttribute('aria-selected') === 'true') : null);
+// Its own arms, so that there is a file of it to save: one that nobody changed has none, and another picture takes what was changed along.
+async function withFile() {
+  await kind('made');
+  if (focusOn('made:save')) throw new Error('one that nobody changed has a file to save');
+  focusOn('made:arms:wide').click();
+  await until(() => focusOn('made:save'), 'its file');
+}
 // "Recently deleted" under "Make your own".
 const bin = {
   text: n => (`Recently deleted${n}`), isOpen: () => (title() === 'Recently deleted'),
@@ -370,7 +377,7 @@ await part('two deletes', async () => {
 // ---------- out as a file, and in again ----------
 let text = null;
 await part('saved as a file', async () => {
-  await kind('made');
+  await withFile();
   const { click } = HTMLAnchorElement.prototype, links = [];
   HTMLAnchorElement.prototype.click = function () { links.push({ name: this.download, blob: fetch(this.href).then(answer => answer.blob()) }); };
   try {
@@ -492,6 +499,7 @@ await part('when it can not be seen', async () => {
 });
 
 await part('one from a newer version', async () => {
+  await withFile();
   const { get } = made;
   made.get = id => ({ ...get(id), locked: true });
   panel.refresh();

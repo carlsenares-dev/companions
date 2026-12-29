@@ -12,7 +12,7 @@
 //   ability.<name>             an ability's own label (its own ways  ability.sleigh: Flying sleigh
 //                              to travel and things to do, and how   ability.spook: Says boo
 //                              it walks, fights and sleeps)
-//   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Walks
+//   style.walk.<style>         how it walks, the engine's own ways  style.walk.profile: Strolls
 //   style.attack.<style>       how it fights pests (sword)          style.attack.sword: Sword swing
 //   attack.<style>.<move>      one move of an attack made of        attack.hoplite.thrust: Spear thrust
 //                              several (an ability's "moves")
@@ -45,7 +45,7 @@ const rank = me => GROUP_ORDER.indexOf(groupOf(me.design)) + 1 || GROUP_ORDER.le
 export const inListOrder = companions => [...companions].sort((a, b) => rank(a) - rank(b));
 
 // The engine's own ways of walking, fighting and sleeping (the others are abilities with a label).
-export const WALKS = { walk: 'Walks', profile: 'Walks', hop: 'Hops', fly: 'Flies', roll: 'Rolls', none: 'Floats' };
+export const WALKS = { walk: 'Walks', profile: 'Strolls', hop: 'Hops', fly: 'Flies', roll: 'Rolls', none: 'Floats' };
 export const ATTACKS = { sword: 'Sword swing' };
 export const SLEEPS = { bed: 'Sleeps in bed', sit: 'Naps' };
 // The screen's behavior levels, and a companion's own: those and Still, which only a companion can be.
