@@ -205,12 +205,11 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function reason(about) { if (isEmpty(about)) return t('no.none'); const why = problem(resultOf(about)); return why && t(why); }
 
   // ---------- what is on the screen ----------
-  // What the grid shows: a view, or the side that's made from the front, which nobody can color.
+  // What the grid shows: a view, or the side that's made from the front.
   function draw() {
     const { source, colors, art, held, ready } = work.picture(), { view, tool, tip, color, mirror, about, aim, mark, question } = work.state(), open = !!work.drawn(), [w, tall] = work.size();
     const tools = work.canEdit(), paints = tools && !aim && ['pencil', 'eraser', 'fill'].includes(tool);
-    const suggestion = source === now().source ? work.suggestion() : work.madeSide(source);
-    parts.grid.show({ key: view, art: art ?? suggestion?.art ?? source.front.art.map(row => '.'.repeat(row.length)), colors, fixed: false, tools, ready, label: t('grid', { w, h: tall }) });
+    parts.grid.show({ key: view, art: art ?? source.front.art.map(row => '.'.repeat(row.length)), colors, fixed: false, tools, ready, label: t('grid', { w, h: tall }) });
     if (held) parts.grid.hold(held.squares, held.color);
     el.classList.toggle('ed-made', !open);
     parts.grid.pen({ color: tool === 'eraser' || !paints ? null : color, tip: aim || tool === 'size' || tool === 'select' ? 0 : ['pencil', 'eraser'].includes(tool) ? tip : 1, mirror: (paints || (about !== 'mouth' && (aim === 'frame' || (open && about)))) && mirror });

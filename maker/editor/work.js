@@ -84,12 +84,12 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
   const madeSide = (of = now().source) => { if (!sides.has(of)) sides.set(of, sideToPaint(of)); return sides.get(of); };
   const suggestions = new WeakMap();
   const paintedFrom = new WeakMap();
-  function toEdit() {
-    const of = now().source;
-    if (view !== 'side' || drawn()) return of;
-    if (!suggestions.has(of)) suggestions.set(of, withSide(of, startingSide()));
+  function sideToEdit(of) {
+    if (viewOf(of, 'side')) return of;
+    if (!suggestions.has(of)) suggestions.set(of, withSide(of, of === now().source ? startingSide() : madeSide(of)));
     return suggestions.get(of);
   }
+  const toEdit = (of = now().source) => view === 'side' ? sideToEdit(of) : of;
   const toolView = () => viewOf(toEdit(), view);
   const pickedColor = square => colorAt(toEdit(), view, square);
   // The suggestion is only kept along with a change. Letters in the same color can differ without changing any square.
@@ -448,8 +448,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       const of = now().source;
       if (from === of.side?.from) return;
       if (from !== 'drawn') { withoutSide(() => keepWith(() => { selection = null; }, setSide(now().source, { from }))); return; }
-      const made = isNew ? emptySide() : startingSide();
-      if (made) keepWith(() => { selection = null; }, withSide(of, made)); else locked();
+      const next = isNew ? withSide(of, emptySide()) : sideToEdit(of);
+      if (next !== of) keepWith(() => { selection = null; }, next); else locked();
     },
     yes() { hand.asked?.does(); },
     no() {},
@@ -520,8 +520,8 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     canPaste: () => !!clipboard.piece,
     // What the grid shows: the squares of a view, with what is open in them. held: a stroke, over them.
     picture() {
-      const source = shown();
-      return { source, colors: source.colors, art: viewOf(source, view)?.art ?? null, ready: readyOn(source, view)?.squares ?? [], held: hand.held() };
+      const source = shown(), paper = toEdit(source);
+      return { source, colors: paper.colors, art: viewOf(paper, view)?.art ?? null, ready: readyOn(paper, view)?.squares ?? [], held: hand.held() };
     },
     // The marks there are to take hold of, [] when nothing is open: see marksOf. eyed, plays: see above.
     marks, eyed: () => eyed, plays: () => plays,

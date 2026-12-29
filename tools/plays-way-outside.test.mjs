@@ -60,6 +60,9 @@ const bodyOf = ({ plays, picks, colors, names, follows, ...rest }) => { const vi
 // What the companion does then, its own animations among it.
 const movesOf = source => { const { moves, plays = [] } = build(source, { name: 'Pebble' }).design; return { ...moves, plays: plays.map(({ id, as }) => `${as} ${id}`) }; };
 const at = (play, picture, [c, r]) => play.pictures[picture].art[r].split(' ')[c];
+// Where a square of a kept picture is on the paper, which has room around it: the middle over the middle, the feet at the bottom.
+const onPaper = ([c, r], [w, h], [wide, high]) => [c + Math.floor(wide / 2) - Math.floor(w / 2), r + high - h];
+const sizeOf = (play, picture = 0) => { const { art } = play.pictures[picture]; return [art[0].split(' ').length, art.length]; };
 
 // ---------- a person with the editor of a companion ----------
 // keeps(source, n): what the host answers to the n-th it's told. uses(value): what it does with "Use it".
@@ -448,7 +451,7 @@ test('room to keep but not to play: it’s kept and not picked, and its row says
   const start = nearlyFull(1800), me = await open(t, start);
   await me.tab();
   const id = await me.make('idle', 'still');
-  for (let i = 0; i < 5; i++) await me.step(() => me.click('row:add'));
+  for (let i = 0; i < 30 && hasRoom(pickPlay(me.last(), id), 'Pebble', start); i++) await me.step(() => me.click('row:add'));
   assert.ok(!me.says().includes(words('own.file')), 'there is room for it');
   const large = me.last();
   assert.equal(hasRoom(pickPlay(large, id), 'Pebble', start), false, 'but not twice');
@@ -1058,7 +1061,7 @@ test('in the menu, while its pictures are open: another page, the window that cl
     assert.ok(again.find(`own:${id}`), `${what}: it’s in its list`);
     await again.change(id);
     assert.deepEqual([at(playIn(again.now(), id), 0, [0, 0]), pickedIn(again.now())], [RED, on], what);
-    again.color(GREEN); again.stroke([2, 0]);
+    again.color(GREEN); again.stroke(onPaper([2, 0], sizeOf(playIn(again.now(), id)), again.size()));
     await WAYS.Back(again);
     again.menu.leave(); await again.window.drafts.flush();
     assert.deepEqual([[0, 0], [2, 0]].map(where => at(playIn(disk.draft(), id), 0, where)), [RED, GREEN], `${what}: and goes on`);
@@ -1295,7 +1298,8 @@ test('in a browser: colored with the mouse, played by the companion, and still t
   // Once more on its pictures, and there the page goes.
   const before = await drafts(), [{ id }] = before.flatMap(one => one.plays ?? []);
   await clicks(`own:change:${id}`); await is('row:add', 'its pictures'); await clicks(`color:${YELLOW}`);
-  await stroke([2, 2]);
+  const paper = (await run(`${button('grid')}.getAttribute('aria-label')`)).match(/\d+/g).slice(-2).map(Number);
+  await stroke(onPaper([2, 2], [w, h], paper));
   const there = async () => (await drafts()).filter(one => one.plays?.some(play => play.id === id && seen(one, play.pictures[0].art)[2].split(' ')[2] === YELLOW));
   for (const end = Date.now() + 10000; Date.now() < end && !(await there()).length;) await pause(50);
   assert.equal((await there()).length, 1, 'it’s kept');

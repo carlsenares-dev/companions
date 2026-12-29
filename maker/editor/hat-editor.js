@@ -17,7 +17,8 @@
 // mirror: whether both halves are colored at once, as it was with the hat before; undefined: nobody has said (hat-work.js).
 // check(design): the check the preview goes through (../stage-check.js).
 // people(): the designs of others who could wear it, for the small pictures. A click on one draws it over that one's head.
-// onChange(hat, name, why): after every step. hat is null while there is nothing to keep, why is 'unchanged' then. What a promise it gives
+// onChange(hat, name, why): after every step. A null hat with 'opening' restores the draft from when a kept hat was opened.
+// A null hat with 'unchanged' clears work on a new hat. What a promise it gives
 //     means is in editor.js.
 // onDone({ hat, name }, isCurrent): the button at the end. isCurrent() says whether that state is still on the grid.
 // onMirror(on): the preference for the next hat. onBack(): Back was pressed. The host asks back() first.
@@ -55,10 +56,16 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
   const behind = new WeakMap();                               // a template step -> what still belongs in the draft
   let choosing = null;
   let head = { design: null, columns: 0, squares: [] };        // what of the companion is on the grid, as headUnder says it
-  const work = createHatWork({ hat, isNamed: !!name, id, mirror, behind: ([c, r]) => head.squares.find(one => one[0] === c && one[1] === r - ROWS)?.[2].toLowerCase() ?? null, called: start => cleanName(start && start !== 'blank' ? nameOf(start) : t('hat')) }, {
-    kept(about) {
-      if (choosing) behind.set(about, choosing);
+  const work = createHatWork({ hat, isNamed: !!name, id, mirror, place: isKept ? first : null, behind: ([c, r]) => head.squares.find(one => one[0] === c && one[1] === r - ROWS)?.[2].toLowerCase() ?? null, called: start => cleanName(start && start !== 'blank' ? nameOf(start) : t('hat')) }, {
+    kept(about, mirroredFrom) {
+      const before = choosing ?? behind.get(mirroredFrom);
+      if (before) behind.set(about, before);
       if (about !== over) over = null;
+      if (about.place) {
+        const was = whose;
+        ({ whose, design } = about.place);
+        if (whose !== was) forWhom();
+      }
       screen.tell(about);
     },
     changed: what => screen.changed(what), release: () => screen.release(),
@@ -85,7 +92,9 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
     return { hat: told.hat, name: about.isNamed ? called : null };
   }
   const forAll = h('span', { class: 'ed-whose' });
-  let sent = made().hat;
+  const opening = work.now(), original = made();
+  let sent = original.hat, restoreOpening = isKept;
+  const draftAt = about => isKept && about.step === opening ? original : made(about);
   function beforeTemplate(about = now()) {
     const before = behind.get(about.step);
     return before?.whose === about.for && before.on === about.over ? before.value : null;
@@ -96,14 +105,16 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
     check: async one => (one.rows ? { design: one } : check(asInFile(one))),
     now, typing: work.typing, undo: () => (over ? goOn() : work.undo()), can: () => (over ? { undo: true, redo: false } : work.can()),
     onStep() {
-      const current = made(), toKeep = beforeTemplate() ?? current;
-      onMirror(current.hat?.mirror);
+      const current = now(), toKeep = beforeTemplate(current) ?? draftAt(current);
+      onMirror(current.start === null ? undefined : current.mirror);
       if (sent === toKeep.hat) return null;
       sent = toKeep.hat;
+      if (restoreOpening && toKeep === original && !screen.using()) return onChange(null, toKeep.name, 'opening');
       return onChange(toKeep.hat, toKeep.name, toKeep.hat ? null : 'unchanged');
     },
     onUse(_, about) {
       const draft = beforeTemplate(about);
+      restoreOpening = false;
       sent = undefined;
       const answer = onDone({ ...made(about), ...(draft && { draft }) }, () => now() === about);
       if (!gone && now() !== about) screen.tell(work.now());
@@ -171,7 +182,7 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
   function begin(key) {
     work.end();
     if (gone) return;
-    const value = beforeTemplate() ?? made();
+    const value = beforeTemplate() ?? draftAt(now());
     const namedBeforeChoosing = !work.now().start && work.now().isNamed;
     if (!namedBeforeChoosing && (value.hat || (whose === first.whose && design.id === first.design.id))) choosing = { whose, on: design.id, value };
     try { work.begin(key); } finally { choosing = null; }
@@ -193,11 +204,17 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
     if (isAsking()) (parts.starts.get(start) ?? [...parts.starts.values()][0]).el.focus(); else screen.focus();
   }
   // Something besides the grid is another one: a step of its own.
-  function another() { work.end(); screen.tell(work.now()); screen.changed(); }
+  function another(nextWhose, nextDesign) {
+    if (isKept) { work.place({ whose: nextWhose, design: nextDesign }); return; }
+    const was = whose;
+    whose = nextWhose; design = nextDesign;
+    if (whose !== was) forWhom();
+    work.end(); screen.tell(work.now()); screen.changed();
+  }
   // The switch, and when it's off beside it who it's for. That one has it on then, if it's here.
   function forWhom() {
     const isAll = whose === EVERYONE, one = isAll ? null : known(whose), words = one ? menu('made.hat.only', { name: companionName(one) }) : menu('made.no.companion');
-    redraw(forAll, labeledSwitch({ on: isAll, text: t('hat.all'), focus: 'all', onToggle(on) { whose = on ? EVERYONE : only ?? design.id; if (!on) design = known(whose) ?? design; forWhom(); another(); } }),
+    redraw(forAll, labeledSwitch({ on: isAll, text: t('hat.all'), focus: 'all', onToggle(on) { const next = on ? EVERYONE : only ?? design.id; another(next, on ? design : known(next) ?? design); } }),
       !isAll && h('span', { class: 'ed-only', title: words }, words));
   }
   // The others with it on, as long as they can wear it.
@@ -210,7 +227,7 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
     }
     them.forEach((one, i) => drawWith(parts.others.children[i].firstChild, one, its, { ...OTHER, scale: scaleFor(one, { ...OTHER, hat: 7 }) }));
   }
-  function dress(next) { design = next; another(); focus(); }
+  function dress(next) { another(whose, next); focus(); }
 
   const parts = screen.begin(work), space = parts.top.parentElement;
   Object.assign(parts, { head: h('canvas', { 'aria-hidden': 'true' }), hues: h('div', { class: 'ed-hues-own', role: 'group', 'aria-label': t('thisDrawing') }), starts: new Map(STARTS.map(cardOf)), goOn: h('button', { type: 'button', class: 'btn ed-go-on', 'data-focus': 'start:goOn', hidden: true, onclick: goOn }, t('goOn')), others: h('div', { class: 'ed-others', role: 'group', 'aria-label': t('hat.others') }) });

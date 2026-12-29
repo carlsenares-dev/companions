@@ -1,12 +1,14 @@
 // The work of a hat's editor (hat-editor.js), without a page: the hat somebody colors, what is in the hand (hand.js), and every action.
 //
-//   const work = createHatWork({ hat, isNamed, id, mirror, called, behind }, { kept, changed, release })
+//   const work = createHatWork({ hat, isNamed, id, mirror, place, called, behind }, { kept, changed, release })
 //
 // hat: a kept one to go on with, or an unfinished one, on which there needn't be anything: with `start`, the hat it was begun with. isNamed: whether somebody gave
 //     it its name. id: for a new one. called(start): what a new one is called as long as nobody has, by the hat it was begun with (STARTS in hat-starts.js; null:
 //     none yet). mirror: whether both halves are colored at once, as work.mirrored() gave it; undefined: nobody has said. Then the first hat that
 //     somebody takes says it, and from then on only they do. behind(square): the color of whoever wears it there, or null.
-// kept(about), changed(what), release(): there is a new step, something else is to be shown, the grid's pointer is to be let go.
+// place: whom a kept hat is for and whose head it is on. Its steps include that and symmetry.
+// kept(about, mirroredFrom), changed(what), release(): there is a new step, something else is to be shown, the grid's pointer is to be let go.
+// mirroredFrom is the step before a change of symmetry alone.
 //
 // about: one state of it, { name, isNamed, start, art, colors }, the same object as long as nothing is different. start: the hat it was begun
 // with, null as long as none is, "kept" for one that was there. art: its rows from the top down, as wide and as high as the grid, a letter of `colors` or '.' each.
@@ -53,14 +55,15 @@ export function drawn({ name, art, colors }, id) {
 }
 export const startHat = ({ colors, art }, id, name) => drawn({ name, art: onGrid(art), colors }, id);
 
-export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.id ?? newMadeId(), mirror: said, called = () => 'Hat', behind = () => null } = {}, { kept, changed, release }) {
+export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.id ?? newMadeId(), mirror: said, place = null, called = () => 'Hat', behind = () => null } = {}, { kept, changed, release }) {
   const nothing = () => ({ name: called(null), isNamed: false, start: null, art: onGrid([]), colors: {} });
-  const steps = createHistory(hat ? { name: hat.name, isNamed: hasName, start: hat.start ?? 'kept', art: onGrid([...hat.rows].reverse()), colors: { ...hat.colors } } : nothing());
+  const steps = createHistory(hat ? { name: hat.name, isNamed: hasName, start: hat.start ?? 'kept', art: onGrid([...hat.rows].reverse()), colors: { ...hat.colors }, ...(place && { place: { ...place, mirror: said } }) } : nothing());
   const now = steps.now;
-  let mirror = said ?? !hat;
+  const mirrored = () => now().place ? now().place.mirror : said;
+  const mirror = () => mirrored() ?? !hat;
 
-  function keep(next) {
-    if (steps.push(next) === next) kept(next);
+  function keep(next, mirroredFrom) {
+    if (steps.push(next) === next) kept(next, mirroredFrom);
   }
   function go(way) { if (steps.can()[way]) { steps[way](); kept(now()); } }
   // Another art. A color whose last square goes with that goes, too.
@@ -80,7 +83,7 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
   }
   function fill(square, color) {
     const wide = now().art[0].length, area = new Map();
-    for (const start of mirror ? [square, [mirrorColumn(square[0], wide), square[1]]] : [square]) {
+    for (const start of mirror() ? [square, [mirrorColumn(square[0], wide), square[1]]] : [square]) {
       const from = at(start), found = [start];
       for (const [c, r] of found) {
         if (area.has(`${c} ${r}`) || at([c, r]) !== from) continue;
@@ -99,7 +102,7 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
   }
 
   const hand = createHand({
-    tool: 'pencil', paints: ['pencil', 'fill'], color: Object.values(now().colors)[0] ?? RED, size: () => [now().art[0].length, now().art.length], mirrored: () => mirror,
+    tool: 'pencil', paints: ['pencil', 'fill'], color: Object.values(now().colors)[0] ?? RED, size: () => [now().art[0].length, now().art.length], mirrored: mirror,
     colorAt: square => now().colors[at(square)] ?? behind(square), hasRoom: color => !!letterOf(color) || Object.keys(now().colors).length < HAT.colors,
     own: () => Object.entries((trial() ?? now()).colors), paint, fill, recolor: ({ letter, to }) => keep(withColor(letter, to)),
     rename(text) { const name = cleanName(text); if (name && name !== now().name) keep({ ...now(), name, isNamed: true }); },
@@ -108,15 +111,20 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
 
   const work = hand.work({
     ...hand.does,
-    undo() { go('undo'); }, redo() { go('redo'); }, mirror() { said = mirror = !mirror; kept(now()); },
+    undo() { go('undo'); }, redo() { go('redo'); },
+    place(next) { keep({ ...now(), place: { ...now().place, ...next } }); },
+    mirror() {
+      if (now().place) keep({ ...now(), place: { ...now().place, mirror: !mirror() } }, now());
+      else { said = !mirror(); kept(now()); }
+    },
     // One of STARTS, by its key: it's the hat then, whatever was there before.
     begin(key) {
       const { art, colors, mirrored } = STARTS.find(one => one.key === key), next = onGrid(art), { isNamed, name, start, art: before, colors: had } = now();
-      if (said === undefined && start === null) said = mirror = mirrored;      // (never again: a switch that moves by itself is one nobody understands)
+      if (said === undefined && start === null) said = mirrored;      // (never again: a switch that moves by itself is one nobody understands)
       if (hand.tool !== 'pencil') hand.does.tool('pencil');
       hand.does.choose(Object.values(colors)[0] ?? RED);
       if (start === key && String(before) === String(next) && JSON.stringify(had) === JSON.stringify(colors)) return;
-      const its = { name: isNamed ? name : called(key), isNamed, start: key, art: next, colors: { ...colors } };
+      const its = { ...now(), name: isNamed ? name : called(key), isNamed, start: key, art: next, colors: { ...colors } };
       keep(its);
     },
     // Nothing again, as it was before the first of them.
@@ -129,8 +137,8 @@ export function createHatWork({ hat = null, isNamed: hasName = !!hat, id = hat?.
   return {
     ...work, id, now, trial,
     can: () => ({ ...steps.can(), undo: steps.can().undo || trial() !== null }),
-    state: () => ({ ...hand.state(), mirror }),
-    mirrored: () => said,
+    state: () => ({ ...hand.state(), mirror: mirror() }),
+    mirrored,
     // Its colors, each with its letter.
     own: () => Object.entries((trial() ?? now()).colors),
   };

@@ -54,19 +54,9 @@ export function keptApp() {
     }
     const isText = text => typeof text === 'string', isFlag = is => (is ?? null) === null || typeof is === 'boolean', isTextOrNone = text => (text ?? null) === null || isText(text);
     const commands = what => ({
-      save({ id, text, on }) {
-        buildsOn(what, id, on);
-        const source = what === 'drafts' && readDraft(text).source;
-        if (source?.plan === 'animation' && source.by === 2 && !disk.made.files.has(source.for)) throw no('not-found', what, id);
-        return changed(what, id, text);
-      },
+      save({ id, text, on }) { buildsOn(what, id, on); return changed(what, id, text); },
       // into, intoRev: what it was used in, which has to be there with that number still.
-      delete({ id, on, used = false, into, intoRev, together }) {
-        if (what === 'made') for (const [other, text] of disk.drafts.files) {
-          const { source, withCompanion } = readDraft(text);
-          if ((source?.for === id && (source.plan === 'animation' || (together && source.plan === 'skin'))) ||
-              (together && other === id && withCompanion)) throw no('changed', what, id);
-        }
+      delete({ id, on, used = false, into, intoRev }) {
         if (used && into !== undefined && (now('made', into).text === null || now('made', into).rev !== intoRev)) throw no('changed', what, id);
         buildsOn(what, id, on);
         const { text } = now(what, id);
@@ -84,8 +74,7 @@ export function keptApp() {
         return gone;
       },
       // which: one of the list, on is its own number then. Else the newest.
-      restore({ id, on, which, owner }) {
-        if (owner && !disk.made.files.has(owner)) throw no('changed', what, id);
+      restore({ id, on, which }) {
         const { deleted, older, used } = disk[what], at = which === undefined ? -1 : older.findIndex(one => one.id === id && one.which === which);
         const last = deleted.get(id), its = used.get(id), isUsed = !!its && (which === undefined ? its.nth > (last?.nth ?? 0) : its.which === which);
         const was = isUsed ? its : at >= 0 ? older[at] : last, isIt = !!was && (which === undefined || was.which === which);

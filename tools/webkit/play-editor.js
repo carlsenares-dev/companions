@@ -33,15 +33,17 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     const laid = () => companion()?.design.plays?.find(one => one.id === ID), art = () => { const { colors, art: rows } = picture(); return { colors, rows }; };
     // The picture on the grid, as the row has it.
     const picture = () => { const { out } = me.editor.now(), i = me.cards().findIndex(el => el.getAttribute('aria-pressed') === 'true'); return { colors: out.colors, art: out.play.pictures[i].art }; };
+    // The paper has room around a picture: how far in that is, its middle over the middle and its feet at the bottom.
+    const around = rows => { const [wide, high] = me.one('[data-focus="grid"]').getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number); return [Math.floor(wide / 2) - Math.floor(rows[0].length / 2), high - rows.length]; };
     return Object.assign(me, {
       design, companion, laid,
       cards: () => me.all('.ed-picture'), canvas: el => el.querySelector('canvas'), at: me.at,
       opened: () => me.cards().findIndex(el => el.getAttribute('aria-pressed') === 'true') + 1,
       begins: () => !!me.one('.ed-play-start'),
       // The first square on the grid that shows a color, from the n-th on.
-      find(hex, n = 0) { const { rows, colors } = art(); return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (colors[ch]?.slice(0, 7).toLowerCase() === hex ? [[c, r]] : [])))[n]; },
+      find(hex, n = 0) { const { rows, colors } = art(), [dc, dr] = around(rows); return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (colors[ch]?.slice(0, 7).toLowerCase() === hex ? [[c + dc, r + dr]] : [])))[n]; },
       // The color the companion beside the grid has there in its n-th picture.
-      shows(n, [c, r]) { const play = laid(); if (!play?.steps[n]) return null; const { body } = asDrawing(companion().design), { art } = (play.view === 'side' ? body.side : body).variants[play.steps[n][0]]; return body.palette[art[r]?.[c]]?.slice(0, 7).toLowerCase() ?? null; },
+      shows(n, [c, r]) { const play = laid(); if (!play?.steps[n]) return null; const { body } = asDrawing(companion().design), { art } = (play.view === 'side' ? body.side : body).variants[play.steps[n][0]], [dc, dr] = around(art); return body.palette[art[r - dr]?.[c - dc]]?.slice(0, 7).toLowerCase() ?? null; },
       // How many of its pictures were seen on it in that many ms.
       async moves(ms = 1500) { const all = new Set(), end = performance.now() + ms; while (performance.now() < end) { all.add(companion()?.pose.variant); await pause(16); } return laid() ? laid().steps.filter(([one]) => all.has(one)).length : 0; },
       async begin(way) { await until(() => me.one('.ed-begin')); await me.click(`[data-focus="begin:${way}"]`); await until(() => !me.begins() && me.cards().length); },
@@ -223,7 +225,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       check('and stays there while somebody goes on, the same button', offer() === el);
       const one = arts(me); await me.click(offer());
       check('one click, and it’s in all of them', await until(() => count(me, RED).join() === '2,2,2,2,2,2') && !offer() && text(me, '.ed-row-line p') === 'Done in 5 more pictures.', { red: count(me, RED), says: text(me, '.ed-row-line') });
-      check('where the eye is there', me.told.at(-1).out.play.pictures.map(({ art }) => art.findIndex(row => [...row].some(ch => me.told.at(-1).out.colors[ch] === RED)) - eye[1]).join() === '0,1,-1,-2,-1,1', { rows: me.told.at(-1).out.play.pictures.map(({ art }) => art.findIndex(row => [...row].some(ch => me.told.at(-1).out.colors[ch] === RED)) - eye[1]) });
+      check('where the eye is there', me.told.at(-1).out.play.pictures.map(({ art }) => art.findIndex(row => [...row].some(ch => me.told.at(-1).out.colors[ch] === RED))).map((row, _, [first]) => row - first).join() === '0,1,-1,-2,-1,1', { rows: me.told.at(-1).out.play.pictures.map(({ art }) => art.findIndex(row => [...row].some(ch => me.told.at(-1).out.colors[ch] === RED)) - eye[1]) });
       await me.key('z', undo);
       check('and one Undo takes it back, and offers it again', await until(() => arts(me).join() === one.join()) && await until(offer) && was.join() !== one.join());
       await me.click(me.cards()[1]);

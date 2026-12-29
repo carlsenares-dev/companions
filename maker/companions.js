@@ -33,9 +33,8 @@ import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
-import { drawingMarks } from './drawing-marks.js';
 import { choicesOf } from './choices.js';
-import { begun, lettersByName, withSkins } from './source.js';
+import { begun, withSkins } from './source.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -350,8 +349,8 @@ export function createMade({ runtime, host }) {
   // that moment (maker/skins-in-drawing.js). `source` in the answer is what was kept. What its drawing can't give again stays, and the
   // change goes on as a new one. "only-there" says so, and names a skin or an animation that would be lost. When nothing else is new in
   // it, it gets the name and stays as it is.
-  async function changeDrawn(id, { design, source, name = null, enablePointer }, fits, record) {
-    let before, next = null, picked = false, joined = false;
+  async function changeDrawn(id, { design, source, name = null, enablePointer }, fits) {
+    let before, next = null, picked = false;
     const choices = isMadeId(source.picks?.pointer) && choicesOf(runtime);
     const number = choices && choices.press(id);
     const done = await again(id, async now => {
@@ -359,25 +358,10 @@ export function createMade({ runtime, host }) {
       const { canRebuild, drawnWith } = await import('./plans/with-skins.js');
       before = now.source;
       next = drawnWith({ design, source }, before.skins);
-      const called = cleanName(name ?? '') || now.design.name, only = onlyIn(now);
-      joined = false;
-      if (record) {
-        const { body, acts } = drawingMarks(before);
-        if (body !== record.body) return refuse('changed');
-        if (acts !== record.acts) {
-          const apart = why => ({ refused: { code: 'only-there', text: t(why) } });
-          if (record.touched) return apart('made.draft.bothChanged');
-          const { joinPlays } = await import('./join-plays.js');
-          const result = joinPlays(next.source, before, called);
-          if (result.problem) return apart('made.draft.cannotJoin');
-          const { build } = await import('./plans/free.js');
-          next = { source: result.source, design: build(result.source, { name: called }).design };
-          if (!next.design) return apart('made.draft.cannotJoin');
-          joined = true;
-        }
-      } else if (!fits(now.source, next.source)) return refuse('changed');
+      if (!fits(now.source, next.source)) return refuse('changed');
       const pointer = next.source.picks.pointer;
-      picked = !joined && isMadeId(pointer) && (enablePointer ?? pointer !== now.source.picks.pointer);
+      picked = isMadeId(pointer) && (enablePointer ?? pointer !== now.source.picks.pointer);
+      const called = cleanName(name ?? '') || now.design.name, only = onlyIn(now);
       if (!only && canRebuild(now)) return { ...next, built: true, name: called, sure: true };
       if (!same(now.source, next.source)) return { refused: { code: 'only-there', text: only ?? t('made.draft.only.look', { name: now.design.name }) } };
       next = now;
@@ -391,7 +375,7 @@ export function createMade({ runtime, host }) {
       const how = await choices.choose(id, number, () => isPicked() ? [['does:pointer', true]] : []);
       if (isPicked() && !['saved', 'later'].includes(how?.['does:pointer'])) return { ...done, source: next.source, ...refuse('not-picked', 'failed', 'made.play.no.') };
     }
-    return done.id || done.kept === 'new' ? { ...done, source: next.source, ...(joined && { joined }) } : done;
+    return done.id ? { ...done, source: next.source } : done;
   }
   // Whether its own switch for that is on.
   const isPointerOn = id => !!all[id] && (runtime.getCompanion(id).does.pointer ?? canByDefault(all[id].design, 'pointer'));
@@ -399,7 +383,7 @@ export function createMade({ runtime, host }) {
   function followColors(id, before, after) {
     const { paint } = runtime.getCompanion(id);
     if (!Object.keys(paint).length) return;
-    const letters = lettersByName(after), next = {};
+    const letters = new Map(Object.keys(after.colors).map(ch => [after.names?.[ch] ?? ch, ch])), next = {};
     for (const [ch, choice] of Object.entries(paint)) {
       if (!Object.hasOwn(before.colors, ch)) {
         if (!Object.hasOwn(after.colors, ch)) next[ch] = choice;   // (a limb, for example)
@@ -425,22 +409,6 @@ export function createMade({ runtime, host }) {
     const { canRebuild, reskinned } = await import('./plans/with-skins.js'), next = await make(source);
     return next.refused ? next : { name: design.name, design: reskinned(file, next), source: next, built: canRebuild(file) || built, sure: true };
   }, { most: OFTEN });
-  // Prepare one edit on each attempt, including the draft's description of
-  // what will be written. A skin that only the design has must survive too.
-  function changeActs(id, edit) {
-    return again(id, async file => {
-      if (!isDrawn(file.design) || !file.source) return refuse('gone');
-      const { canRebuild } = await import('./plans/with-skins.js'), only = onlyIn(file);
-      if (only || !canRebuild(file)) return { refused: { code: 'only-there', text: t('made.play.no.only-there') } };
-      const { name } = file.design, result = await edit(file.source, name);
-      if (result.refused) return result;
-      const { build } = await import('./plans/free.js'), { hasRoom } = await import('./room.js');
-      const { source } = result, { design } = build(source, { name });
-      if (!design || !hasRoom(source, name)) return refuse('too-big', 'failed', 'made.draft.no.');
-      const failure = await result.beforeWrite?.();
-      return failure ?? { source, design, name, built: true, sure: true };
-    });
-  }
   // { name, source, locked, kept } of any of them, or null when it isn't one; source null: it's no drawing, or none that can be used.
   // kept: { into, rev }, the file all of this is in, and the number that one has. (A host can say whether it still has it: runtime/README.md.)
   function drawing(id) {
@@ -711,7 +679,7 @@ export function createMade({ runtime, host }) {
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
     ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind, value }) => restore(id, rev, which, kind, value), setOnScreen, get,
-    addDrawn, changeDrawn, isPointerOn, changeSkins, changeActs, drawing, freeName, isFromIcon, isOnlySkin, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
+    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, isOnlySkin, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),

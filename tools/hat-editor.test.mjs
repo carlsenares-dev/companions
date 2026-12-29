@@ -73,6 +73,25 @@ test('of a hat to begin with the host hears once something is different, and the
 const STRAW = { id: 'my-000000000001', name: 'Straw hat', colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] };
 const words = page => page.find('.ed-only')?.textContent ?? '';
 
+test('Undo and Redo of a kept hat include whom it is for, whose head it is on, and symmetry', async t => {
+  const { at, hat, told } = open(t, { hat: STRAW, isKept: true, mirror: false });
+  const opening = hat();
+  await until(() => at('on:cat'), 'the others');
+  click(at('on:cat'));
+  click(at('all'));
+  click(at('tool:mirror'));
+  const changed = hat();
+  assert.deepEqual([changed.for, changed.over, changed.mirror], ['cat', 'cat', true]);
+  for (let i = 0; i < 3; i++) click(at('undo'));
+  assert.deepEqual(hat(), opening);
+  for (let i = 0; i < 3; i++) click(at('redo'));
+  assert.deepEqual(hat(), changed);
+  const steps = told.length;
+  click(at('start:cap'));
+  click(at('tool:mirror')); click(at('tool:mirror'));
+  assert.equal(told.length, steps, 'looking at the template with symmetry switched keeps the earlier work');
+});
+
 test('for everyone and back it is for the one it was for, whoever it was shown on, and that one is named', async t => {
   const { page, at, hat } = open(t, { design: cat, hat: STRAW, for: 'cat', isKept: true });
   assert.equal(words(page), `Only for ${cat.name}`);

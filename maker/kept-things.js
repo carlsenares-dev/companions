@@ -244,8 +244,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
   const willUse = async (place, id, thing) => { if (kind.asUsed) await place.prepare(id); return asUsed(id, thing); };
   const side = {
     unnamed: () => t(kind.unnamed),
-    proof: source => placeOf(source.for)?.proof?.(source),
-    publish: (source, pressed, record) => placeOf(source.for).publish(source, pressed, record),
     about(draft) { const { for: id = null, id: one = null } = targets.get(draft) ?? {}; return { for: id, id: one }; },
     ready: Promise.all(places.map(place => place.ready)),
     drawing(draft) {
@@ -331,7 +329,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     },
     under(draft, source) {
       const one = targets.get(draft);
-      if (source.by === 2 && source.plan === 'animation' && one && one.id !== source.id) return { ...source, id: one.id, play: { ...source.play, id: one.id } };
       return !one || one.id === source.id ? source : kind.work(one.for, called(kind.inWork(source), { id: one.id }));
     },
     another: draft => begin(targets.get(draft).for, freeId()),
@@ -433,19 +430,19 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     opened.set(keyOf(id, one), draft);
     const about = targets.get(draft), given = kind.given(value, name);
     if (about.of && !about.isTold) { freed.set(draft, { from: about.of, text: text('apart') }); about.isTold = true; }
-    const place = placeOf(id), thing = called(given.thing, { id: now });
-    return { draft, source: place.step ? place.step(id, thing, one) : kind.work(id, thing), name: given.name };
+    return { draft, source: kind.work(id, called(given.thing, { id: now })), name: given.name };
   }
   // value: the thing as an editor gives it, null while there is none to keep. name: "" as long as it has none. Resolves once the
   // host has it, 0.8 seconds later at the latest, or has refused it: then this page still has it, and it's tried again.
   // An open skin keeps its draft even while the drawing is gone.
   // why: what an editor says with null. The kind's word for nothing: everything is undone, so what was kept of this work goes (the thing itself
   // stays, when there is one), and the next step is kept as before. (With kind.onlyBegun not a draft that was there when it was opened.)
+  // 'opening' restores the draft from when the editor opened, or clears it if there was none.
   // Any other null changes nothing. With a value it says only why that can't be shown now, and the value is kept.
   const keep = answering(async (id, one, value, name, why) => {
     if (canHave(id) === false && !(isMadeId(id) && opened.has(keyOf(id, one)))) return refuse('gone');
     if (!value) {
-      const opening = kind.draft === 'animation' && why === 'opening';
+      const opening = why === 'opening';
       const draft = opening || why === kind.nothing ? work.nowIn(opened.get(keyOf(id, one))) : null;
       return draft && work.isHere(draft) && (opening || !(kind.onlyBegun && work.isEarlier(draft))) ? withThem(named(await work.undone(draft, opening))) : { id: one, became: 'empty' };
     }
@@ -460,10 +457,6 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     if (!its) return { answer: refuse('gone'), how: null };
     const first = freed.get(its.draft), { onScreen, unsaved, ...answer } = named(await work.use(its.draft, { source: its.source, name: its.name, pressed }, draft));
     if (answer.refused) return { answer: pressed.refused ? { ...answer, refused: pressed.refused } : withThem(answer), how: null };
-    if (answer.destination) {
-      const { destination, ...rest } = answer;
-      return { answer: { ...rest, id: destination }, how: null };
-    }
     if (!first && answer.id === its.source.id) { answer.became = 'kept'; delete answer.from; delete answer.text; }   // (only the draft has another id: `again`)
     const isOther = answer.became === 'as-new' && answer.text === t('made.draft.usedAsNew');
     return { answer: { ...answer, ...(answer.became === 'kept' && first && { became: 'as-new', ...first }), ...(isOther && { text: text('usedAsNew') }), ...(isRefused(pressed.how) && notChosen()) }, how: pressed.how };

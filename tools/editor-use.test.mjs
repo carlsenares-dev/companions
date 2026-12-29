@@ -214,6 +214,33 @@ async function opening(window, kind, used, earlier) {
   return me.v.id;
 }
 
+for (const kind of ['hat', 'skin']) test(`undo to the opening of a kept ${kind} restores its draft`, async t => {
+  const disk = world('app'), window = await disk.open();
+  t.after(() => window.close());
+  const id = await opening(window, kind, true, false), kept = [...disk.made().values()];
+  for (const earlier of [false, true]) {
+    if (earlier) {
+      const me = await open(window, kind, id);
+      me.name('Earlier changes');
+      await me.leave();
+    }
+    const before = [...disk.drafts()];
+    assert.equal(before.length, Number(earlier));
+    for (const saved of [false, true]) {
+      const me = await open(window, kind, id);
+      me.name('This visit');
+      if (saved) {
+        await window.drafts.flush();
+        assert.equal(readDraft([...disk.drafts().values()][0]).name, 'This visit');
+      }
+      me.tap('undo');
+      await me.leave();
+      assert.deepEqual([...disk.drafts()], before, `earlier draft ${earlier}, saved edit ${saved}`);
+      assert.deepEqual([...disk.made().values()], kept);
+    }
+  }
+});
+
 async function sequence(disk, kind, when, act, earlier, used, refuse) {
   const window = await disk.open(), stop = gate();
   let me;

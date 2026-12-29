@@ -258,7 +258,7 @@ test('one stroke keeps a side of its own and one Undo brings back the suggestion
   const before = text();
   work.look('side');
   assert.equal(work.madeSide().art.join('\n') + '\n', fixture('side-paper', 'pixels'));
-  assert.equal(work.picture().art, null);
+  assert.deepEqual(work.picture().art, work.madeSide(source).art);
   assert.deepEqual(JSON.parse(text()).source.side, { from: 'front' });
   const explicit = createWork({ source, name: design.name });
   explicit.look('side');

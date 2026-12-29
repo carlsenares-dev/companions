@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { drawing, marked } from './lib/drawn-sources.mjs';
 import { colorWord, fromHsv, keepPlaces, readHex, STARTER, toHsv } from '../maker/editor/colors.js';
 import { gripOn, wayRound } from '../maker/editor/canvas.js';
+import { added } from '../maker/editor/marks.js';
 import * as S from '../maker/editor/selection.js';
 import * as T from '../maker/editor/tools.js';
 import { known, noteAt, problem } from '../maker/editor/words.js';
@@ -69,6 +70,29 @@ test('a missing suggestion stays locked and a side with nothing left starts empt
   assert.equal(plain.now().source.side.from, 'drawn');
   assert.equal(plain.now().source.side.art.join('').replaceAll('.', '').length, 1);
   plain.undo(); assert.equal(plain.now().source, front);
+});
+
+test('the suggested side shows the same ready eyes and arms before and after the first stroke', () => {
+  const body = drawing(['..........', ...Array(8).fill('.BBBBBBBB.'), '..........']);
+  const source = added(added(body, 'front', 'eyes', 'round'), 'front', 'arms', 'block');
+  const work = createWork({ source });
+  work.look('side');
+  const squares = () => {
+    const { art, colors, ready } = work.picture(), pixels = (art ?? work.suggestion().art).map(row => [...row].map(ch => colors[ch] ?? null));
+    for (const [c, r, color] of ready) if (pixels[r]?.[c] !== undefined) pixels[r][c] = color;
+    return pixels;
+  };
+  const before = squares();
+  work.side('drawn');
+  const ready = work.picture().ready;
+  assert.equal(work.now().source.side.eyes.how, 'added');
+  assert.equal(work.now().source.side.arms.how, 'added');
+  assert.ok(ready.length > 0);
+  assert.deepEqual(squares(), before);
+  work.undo();
+  work.choose(RED); work.press([0, 0]);
+  before[0][0] = RED;
+  assert.deepEqual(squares(), before);
 });
 
 // ---------- mirroring ----------
