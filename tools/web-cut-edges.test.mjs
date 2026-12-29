@@ -25,13 +25,24 @@ test('places on an edge stay where they are while something covers its beginning
   placesHeld.length = 0;
 });
 
-test('a place on an edge that is gone for a while, on another one, or without a distance of its own is left alone', () => {
-  const other = { ledge: ledge('other:top'), dx: 40 }, gone = { ledge: ledge('box:top'), dx: 400 }, bare = { ledge: ledge('box:top') };
-  placesHeld.push(() => [other, gone, bare]);
+test('a place on an edge that is gone for a while is where it was when that is back, covered or not', () => {
+  const place = { ledge: ledge('box:top'), dx: 400 };
+  placesHeld.push(() => [place]);
+  tell(OPEN);
+  for (const next of [world(), COVERED, world(), OPEN, COVERED, world(), COVERED]) {
+    tell(next);
+    if (next.size) assert.equal(xOf(place), 500);
+  }
+  placesHeld.length = 0;
+  tell(OPEN);
+});
+
+test('places on another edge, or without a distance of their own, are left alone', () => {
+  const other = { ledge: ledge('other:top'), dx: 40 }, bare = { ledge: ledge('box:top') };
+  placesHeld.push(() => [other, bare]);
   tell(world({ id: 'box:top', x1: 100, x2: 700 }, { id: 'other:top', x1: 10, x2: 90 }));
-  tell(world({ id: 'other:top', x1: 10, x2: 90 }));
-  tell(COVERED);
-  assert.deepEqual([other.dx, gone.dx, bare.dx], [40, 400, undefined]);
+  tell(world({ id: 'box:top', x1: 250, x2: 700, from: 100 }, { id: 'other:top', x1: 10, x2: 90 }));
+  assert.deepEqual([other.dx, bare.dx], [40, undefined]);
   placesHeld.length = 0;
 });
 
