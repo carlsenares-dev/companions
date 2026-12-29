@@ -55,6 +55,7 @@ export async function huddleUp(g, t, { heart = false, bounce = true } = {}) {
 
 export default {
   label: 'Mixes colors',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

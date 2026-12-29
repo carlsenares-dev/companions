@@ -16,6 +16,7 @@ const roll = (row, dir) => (dir < 0 ? (row << 1 | row >> 3) : (row >> 1 | row <<
 
 export default {
   label: 'Running lights',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     turn(me, 0);

@@ -129,6 +129,7 @@ const watch = (me, e) => { me.pose.eyes = e.x < me.x - 6 * me.s ? 'left' : e.x >
 
 export default {
   label: 'Eagle visit',
+  size: 'big',
   range: 'far',
   // Lands on its outstretched arm (its left), looks about and preens, and flies off again.
   async idle(g) {

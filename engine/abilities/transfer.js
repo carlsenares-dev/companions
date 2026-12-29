@@ -33,6 +33,7 @@ function packetsOf(me, now) {
 
 export default {
   label: 'File transfer',
+  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

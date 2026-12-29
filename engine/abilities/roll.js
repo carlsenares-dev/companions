@@ -12,6 +12,7 @@ export { groundLift };
 
 export default {
   label: 'Rolls',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();

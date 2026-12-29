@@ -59,6 +59,7 @@ const crumbs = (me, n = 4) => {
 
 export default {
   label: 'Eats cookies',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

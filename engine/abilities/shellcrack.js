@@ -21,6 +21,7 @@ const chest = me => cellPoint(me, me.design.body.side?.variants?.float?.paws || 
 
 export default {
   label: 'Opens shell',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.anchor?.rest !== 'stand') return;

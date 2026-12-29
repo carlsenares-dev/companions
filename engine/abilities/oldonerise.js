@@ -11,6 +11,7 @@ import { feeler, tipTo, slipAway, ripples, drops, bubbles, sinkTo, upright, EYES
 
 export default {
   label: 'Dives and rises',
+  size: 'medium',
   async travel(spot, g0, start) {
     const g = hurried(g0), me = g.me, p = me.pose, out = [];
     if (!spotPoint(me, spot)) return;

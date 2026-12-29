@@ -25,7 +25,6 @@
 //   - The first step: the source it was last used with, as long as its animations are still drawn as they were there. Otherwise its own source: a draft
 //     that is opened again doesn't say whether what is different in them is what was colored since (untouched, below).
 //   - One that brings the first animation, and one that a press made: its own source, and nothing is missing then.
-//   - The first edit on a suggested side: the suggestion as it stood just before the edit.
 //   - Every other: those of the step before it, as they are once that one has its answer. So steps without one are asked first, in their order.
 // The older one is asked first, the newer one only when the older one says "different". Then:
 //   - "same": nothing is missing by now, so the step's own source takes the place of the base that said so. From the older one it's the only one.
@@ -76,12 +75,11 @@ export function createCarrying({ first, used = null, build, later, ms = PIECE, i
   const steps = new WeakMap(), carries = new Map();            // (carries: the source of a base -> what openCarry gave for it)
   let now = null, said = null, pressed = null, stop = null, gone = false;   // pressed: the answer that is being kept; stop: calls off the next piece
 
-  function begin({ source, begun = null, suggestion }) {
+  function begin({ source, begun = null }) {
     const one = { source, begun, before: null, bases: [], at: 0, says: undefined };
     if (!hasPlays(source)) one.says = null;
     else if (!now) one.bases = [passed(baseOf(used && hasPlays(used) && untouched(source, used) ? used : source), one)];
     else if (pressed || !hasPlays(now.source)) Object.assign(one, { bases: [baseOf(source)], says: pressed && done(source, pressed) });
-    else if (suggestion) one.bases = [baseOf(suggestion)];     // The first coloring is a change to the side that was on the grid.
     else one.before = now;
     return one;
   }

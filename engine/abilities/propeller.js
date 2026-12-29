@@ -32,6 +32,7 @@ function draft(me) {
 
 export default {
   label: 'Propeller',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

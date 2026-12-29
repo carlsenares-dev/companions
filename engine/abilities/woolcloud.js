@@ -33,6 +33,7 @@ function become(me, name, art) {
 
 export default {
   label: 'Wool cloud',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s = me.s, p = me.pose, art = me.design.body.side.variants.cloud.art;
     let end = spotPoint(me, spot);

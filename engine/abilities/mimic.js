@@ -219,6 +219,7 @@ async function nobodys(g) {
 
 export default {
   label: 'Copies friends',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

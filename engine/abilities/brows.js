@@ -13,6 +13,7 @@ export async function raiseBrows(g, ms) {
 
 export default {
   label: 'Raises eyebrows',
+  size: 'small',
   async idle(g) {
     const p = g.me.pose;
     p.eyes = 'up';

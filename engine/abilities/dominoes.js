@@ -163,6 +163,7 @@ async function upAgain(g, dir) {
 
 export default {
   label: 'Dominoes',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

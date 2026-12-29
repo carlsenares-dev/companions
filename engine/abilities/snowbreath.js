@@ -28,6 +28,7 @@ function puddleProp(me, at) {
 
 export default {
   label: 'Warms snowball',
+  snowSize: 'small',
   always: isHot,                  // (its icy outfit's breath melts none: that one throws a ball up like others)
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = isHot(me) && snowUnder(g), face = me.face || 1;

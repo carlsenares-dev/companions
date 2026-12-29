@@ -19,6 +19,7 @@ const TACHE = sprite(['M.......M', 'MMMM.MMMM', '.MMMMMMM.'].join('\n'), { M: '#
 
 export default {
   label: 'Acts grown-up',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

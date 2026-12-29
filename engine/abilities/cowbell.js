@@ -35,6 +35,7 @@ const swung = k => (k > 0.4 ? 'bellR' : k < -0.4 ? 'bellL' : null);
 
 export default {
   label: 'Rings bell',
+  size: 'small',
 
   async walk(ledge, toX, g, opts) {
     const me = g.me, p = me.pose;

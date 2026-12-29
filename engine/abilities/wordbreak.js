@@ -12,6 +12,7 @@ const PAGE_W = 16, PAGE_H = 17;            // the page it stands on, in its pixe
 
 export default {
   label: 'Page break',
+  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s0 = me.s;
     let end = spotPoint(me, spot);

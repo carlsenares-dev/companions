@@ -50,7 +50,7 @@ export function createHatsMenu(ctx) {
   const headOf = v => v.last?.hat?.over ?? v.on;
   const mine = visits.add({
     what: 'hat',
-    open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, people: () => people(v.opensWith.keptFor), onMirror: remember, ...on }),
+    open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, people: () => people(v.opensWith.keptFor), ...on, onChange(hat, ...more) { remember(hat); return on.onChange(hat, ...more); } }),
     keep: (v, ...step) => hats.keep(EVERYONE, v.id, ...step),
     use: (v, about) => hats.use(EVERYONE, v.id, about, about.hat?.over ?? v.on),
     unsent: () => hats.unsent(),
@@ -71,7 +71,7 @@ export function createHatsMenu(ctx) {
   const waysTo = ({ id }) => [`hat:${id}`, ...['continue', 'change', 'delete'].map(what => `hats:${what}:${id}`), 'hats:make'];
   const focusOn = (one, ...first) => ctx.focus(...first, ...waysTo(one));
   const remembered = () => ({ true: true, false: false })[runtime.getPreference(MIRROR)];
-  function remember(mirror) { if (mirror !== undefined && mirror !== remembered()) runtime.setPreference(MIRROR, String(mirror)); }
+  function remember(hat) { if (hat?.mirror !== undefined && hat.mirror !== remembered()) runtime.setPreference(MIRROR, String(hat.mirror)); }
 
   let opening = null;                        // { key, turn }: a second press on the same button asks for nothing
   // id: of the one to go on with, null for a new one. whom: the companion on whose page that was, or null. key: of what opened it.

@@ -166,5 +166,6 @@ async function grandmother(g) {
 
 export default {
   label: 'What big eyes',
+  size: 'medium',
   idle: g => withFriend(g, looks),
 };

@@ -193,10 +193,10 @@ export function createAnimations({ runtime, made, drafts, host }) {
   // nothing any more, so what was kept of this visit's work goes again. (A draft that was there already when it was opened stays.) Any other:
   // the last good state stays the draft. (With an animation it can say why that one waits, "kind" or "size": it's kept like any other.)
   const { keep } = kept;
-  const use = answering(async (id, one, { name, draft, ...its } = {}) => {
+  const use = answering(async (id, one, { name, ...its } = {}) => {
     if (canHave(id) === false) return refuse('gone');
     if (!its.play) return say('none', 'editor.play.no.none');
-    const was = stateNow(id), { answer, how } = await kept.use(id, one, its, name, id, draft);
+    const was = stateNow(id), { answer, how } = await kept.use(id, one, its, name);
     if (answer.refused && !how) return answer;
     await place.prepare(id);
     const now = nowOn(id, answer.id, was);

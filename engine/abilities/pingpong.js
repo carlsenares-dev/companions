@@ -5,7 +5,7 @@
 // longer. With nobody about it pings itself (localhost): out and straight back, "pong 1 ms".
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, stoppable, lerp, rand, clamp } from '../core.js';
+import { may, env, wait, animate, stoppable, lerp, rand, clamp } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
 import { cast } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -35,11 +35,13 @@ async function fly(g, tiny, a, b, ms, high) {
 
 export default {
   label: 'Pings friends',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0];
+    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+      .find(o => may(g, 'medium', [o]));
     const present = friend && recipient(friend);
     const trip = friend ? stoppable(g, () => !present()) : g;
     let restoreEyes;

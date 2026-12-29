@@ -18,6 +18,7 @@ const digit = ch => glyph(ch).flatMap((row, r) => [...row].flatMap((c, x) => (c 
 
 export default {
   label: 'More nines',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);

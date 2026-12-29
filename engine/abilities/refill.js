@@ -48,6 +48,7 @@ function potProp(me, side) {
 
 export default {
   label: 'Gets refill',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     me.filledAt ??= clockNow();

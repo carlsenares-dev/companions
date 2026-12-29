@@ -158,6 +158,7 @@ async function practise(g) {
 
 export default {
   label: 'High five',
+  size: 'big',
   async idle(g) {
     const me = g.me;
     standHere(me);

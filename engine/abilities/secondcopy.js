@@ -34,6 +34,7 @@ function drawLabel(x, y, s, turn = 0) {
 
 export default {
   label: 'Second copy',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

@@ -156,6 +156,7 @@ const skyBy = (me, side) => ({ x: me.x + side * rand(70, 95) * me.s, y: Math.max
 
 export default {
   label: 'Owl visit',
+  size: 'big',
   range: 'far',
   // It lands on her shoulder for a while.
   async idle(g) {

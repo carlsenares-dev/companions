@@ -108,6 +108,7 @@ function moustacheProp(me) {
 
 export default {
   label: 'Toy cannon',
+  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose, { normal } = me.shapes;
     let end = spotPoint(me, spot);

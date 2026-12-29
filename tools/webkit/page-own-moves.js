@@ -1,4 +1,4 @@
-// page-own-moves: 45 checks, on the preview
+// page-own-moves: 44 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): a person's own animations on a companion's tab Moves, with the real
 // editor and what the browser keeps. What each button does, on both hosts and whatever is refused, is tools/menu-own-moves.test.mjs. Here is
 // what only an engine can say: a click where the button is, the keyboard, what plays in the big picture, and the layout. Returns a JSON
@@ -74,8 +74,8 @@ await part('a new one', async () => {
   await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');
   check('the editor opens in the place of the page', me.focus(), !!me.editor() && !me.seen(me.on('tab:moves')) && me.focus().startsWith('begin:'));
-  await me.click(me.one('.ed-begin'));                                 // (drawing it from the first side: Bit has no template for a walk)
-  await me.canUse();                                                   // (nothing is drawn yet, so nothing is kept: it can be used as it is)
+  await me.click(me.one('.ed-begin'));
+  await me.kept(); await me.canUse();
   await me.click('use'); await me.gone();
   walk = me.ids()[0];
   await until(() => me.on(`own:${walk}`), 'its tile'); await pause(60);
@@ -190,18 +190,10 @@ await part('deleted, and back', async () => {
 });
 
 await part('left in the middle', async () => {
-  async function begin() {
-    await me.click('moves:new:free');
-    await me.click(me.one('.pop button'));
-    await until(() => me.one('.ed-begin'), 'the editor');
-    await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])')); await pause(40);
-  }
-  await begin();
-  await me.panel.finish(); me.close(); me = await open('bit');
-  check('a window that closes with an untouched template leaves no draft', me.list().drafts.length, me.list().drafts.length === 0);
-  await begin();
-  await me.click('row:add');
-  await me.kept();
+  await me.click('moves:new:free');
+  await me.click(me.one('.pop button'));
+  await until(() => me.one('.ed-begin'), 'the editor');
+  await me.click(me.one('.ed-begin')); await pause(40);
   const id = me.ids().find(one => one !== walk && !me.list().animations.some(({ id: its }) => its === one));
   await me.panel.finish();                                             // (what the app does before its window closes)
   me.close();
@@ -244,8 +236,8 @@ await part('a still of the hop', async () => {
   const { id, editor } = await me.animations.open('bit', { as: 'hop' }), work = createPlayWork(editor), name = 'Bounce';
   work.begin('still');
   const { out } = work.result(), { art } = out.play.pictures[0], row = '.'.repeat(art[0].length);
-  // Give every frame the same space above Bit, then lift only the second.
-  const hop = up => ({ ...out, play: { ...out.play, pictures: [0, up, 0, 0, 0].map(n => ({ ms: 200, art: [...Array(up - n).fill(row), ...art, ...Array(n).fill(row)] })) } });
+  // The editor leaves four empty rows above Bit. Lift it in just the second picture.
+  const hop = up => ({ ...out, play: { ...out.play, pictures: [0, up, 0, 0, 0].map(n => ({ ms: 200, art: [...art.slice(n), ...Array(n).fill(row)] })) } });
   const tile = () => me.tile(id), canvas = () => tile()?.querySelector('.still canvas');
   // Count only solid pixels. The floor is translucent.
   function pixels(film) {
@@ -342,7 +334,7 @@ await part('the pictures of one in a narrow window, in other languages', async (
     me.runtime.setOptions({ language: lang }); await until(() => menu(me).lang === lang, lang); await me.moves();
     me.on('moves:new:free').scrollIntoView({ block: 'nearest' }); await pause(60);
     await me.click('moves:new:free'); await me.click(me.one('.pop button'));
-    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])'));
+    await until(() => me.one('.ed-begin'), 'how to begin'); await me.click(me.one('.ed-begin'));
     await until(() => me.all('.ed-picture').length > 1, 'its pictures'); await pause(60);
     const row = me.one('.ed-pictures'), line = me.one('.ed-row-line'), cards = me.all('.ed-picture');
     seen[lang] = `${cards.length} pictures, ${row.scrollWidth} in ${row.clientWidth}, ${line.offsetHeight} high over them`;
