@@ -40,7 +40,6 @@ export function rhythm(me) {
 
 // Only exceptions to the big default. An ability supplies its own size.
 const sizes = {
-  jetpack: 'medium', parachute: 'medium', wormhole: 'medium', hook: 'big', skywindows: 'big',
   shuffle: 'small', near: 'small', wander: 'small', chair: 'small', watch: 'small', lateReply: 'small', shower: 'small',
   shareBed: 'medium', giveBed: 'medium', dream: 'medium', wake: 'medium', startle: 'medium', cheer: 'medium', 'basketball.throw': 'medium',
 };

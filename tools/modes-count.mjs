@@ -3,12 +3,9 @@
 import assert from 'node:assert/strict';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { observe, audio, displays, flash, sound } from './lib/mode-watch.mjs';
-import { observeTrips } from './lib/trip-watch.mjs';
 import { add, totals, print, sourceOf } from './lib/mode-table.mjs';
 
 const observer = {};
-const travel = {};
-observeTrips(travel);
 observe(observer);
 audio(kind => observer.display(kind));
 const { live, designs } = await import('./lib/live.mjs');
@@ -16,7 +13,6 @@ const { testDesign } = await import('./skin/test-design.mjs');
 const { MODES, modeOf, louder } = await import('../engine/modes.js');
 const { sizeOf, events, strictest } = await import('../engine/mode-rules.js');
 const { doing, refusal } = await import('../engine/records.js');
-const { trips: rules } = await import('../engine/mode-trips.js');
 const { ability } = await import('../engine/abilities.js');
 const { clockNow } = await import('../engine/clock.js');
 const { goHome, comeOut } = await import('../engine/acts.js');
@@ -52,70 +48,6 @@ async function run(cast, seed) {
     if (!problems.has(message)) problems.set(message, { first: row.ms, count: 0 });
     problems.get(message).count++;
   }
-  const actions = new WeakMap(), refused = new WeakSet();
-  const leaving = new WeakMap(), far = new WeakSet();
-  function logTrip(info) {
-    console.log('TRIP', label, info.at, info.who, info.purpose, info.distance.toFixed(1), info.hops, info.ways.join('>'));
-  }
-  function ownAction(r) {
-    for (; r; r = r.outer) if (actions.has(r)) return r;
-  }
-  Object.assign(travel, {
-    request(g, spot, purpose) {
-      const me = g.me, r = doing(me);
-      const previous = leaving.get(me), info = { who: me.design.id, at: row.ms, action: ownAction(r),
-        purpose: r?.asked ? 'asked' : purpose ?? r?.id ?? 'action', hops: 0, ways: [] };
-      leaving.set(me, info);
-      return () => {
-        info.done = true;
-        if (leaving.get(me) === info) {
-          if (previous && !previous.done) leaving.set(me, previous);
-          else leaving.delete(me);
-        }
-        if (!info.ways.length) info.ways.push('no departure');
-        info.distance ??= 0;
-        logTrip(info);
-      };
-    },
-    far(check) {
-      if (!far.has(check)) { far.add(check); row.far++; }
-    },
-    depart(me, spot, from, way, check) {
-      const choice = check?.choice ?? rules.measure(me, spot, from, way);
-      const info = leaving.get(me);
-      if (check?.far) row.allowedFar++;
-      const limited = check && !check.unlimited && !check.rescue;
-      if (check?.rescue) info.purpose = 'quiet';
-      else if (check?.unlimited && !doing(me)?.asked) info.purpose = 'host or exit';
-      info.distance = choice.distance;
-      info.ways.push(choice.name);
-      info.size = choice.size;
-      info.limit = limited && (check.life ? MODES[mode].largest : check.limit);
-      if (limited && (louder(choice.size, info.limit) || !choice.near && (mode === 'ambient' || check.limit === 'small'))) {
-        row.overTrip++;
-        fault('trip outside limits ' + choice.name);
-      }
-    },
-    hop(me) { const info = leaving.get(me); if (info) info.hops++; },
-    substitute(me, id) {
-      const info = leaving.get(me);
-      if (info) {
-        info.ways.push(id);
-        const size = id === 'hop' ? 'small' : sizeOf(me, { id });
-        if (info.limit && louder(size, info.limit)) { row.overTrip++; fault('substitute ' + id); }
-      }
-      return id;
-    },
-    result(check, answer) {
-      if (answer !== 'refused') return;
-      const info = leaving.get(check.me), action = info.action;
-      if (check.rescue) { info.ways.push('lost'); return; }
-      if (action && !refused.has(action)) { refused.add(action); actions.get(action).refused++; }
-      info.distance = check.tried?.distance ?? 0;
-      info.ways.push('refused');
-    },
-  });
-
   function check(r, d) {
     if (d.asked || trips.has(d) || !d.size) return;
     const members = new Set([...d.members, ...r?.runs.keys() ?? []]);
@@ -185,8 +117,9 @@ async function run(cast, seed) {
       const me = r.asker, id = me.design.id;
       if (trips.has(d)) {
         trips.add(r);
-        const info = leaving.get(me);
-        if (info.purpose !== 'quiet') row.trips[info.size]++;
+        const size = ['walk', 'hop', 'route'].includes(r.id) ? 'small' : ability(r.id)?.size ?? 'big';
+        row.trips[size]++;
+        if (louder(size, MODES[mode].largest)) row.overTrip++;
       }
       check(r, d);
       liveRecords.add(r);
@@ -208,11 +141,6 @@ async function run(cast, seed) {
         missed.set(me, 0);
         current.set(me, 0);
         origins.set(r, { x: me.x, y: me.y, members: new Set([id]) });
-      }
-      if (!continued && !r.asked && !trips.has(r) && ability(r.id)?.idle) {
-        const tally = row.ownTrips[id + '/' + r.id] ??= { starts: 0, refused: 0 };
-        tally.starts++;
-        actions.set(r, tally);
       }
       const own = origins.get(r);
       if (own) for (const member of r.runs.keys()) own.members.add(member.design.id);

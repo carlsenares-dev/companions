@@ -8,7 +8,6 @@ import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, directorPace, activity, keepsStill } from '../engine/activity.js';
 import { modeOf, setMode } from '../engine/modes.js';
 import { loadModeRules } from '../engine/mode-rules.js';
-import { trips } from '../engine/mode-trips.js';
 import { alongEdge, comesAndGoes } from '../engine/edges.js';
 import { initWorld, discoverLedges, sameLine, newName, visibleOn, visibleUnder, wallOf, surfaceBelow, FLOOR, castleLeft, refreshWorld, viewport } from '../engine/world.js';
 import { drawStage, drawStageFront, props, clearProps } from '../engine/stage.js';
@@ -565,7 +564,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const joins = (me, asker = null) => {
       const session = showMe.of(me), asking = showMe.of(asker);
       return free(me) && (!asking || asking.members.size === 1 || session === asking)
-        && (session ? session === asking : own(me)) && trips?.friends(asker, me) !== false;
+        && (session ? session === asking : own(me));
     };
     // Could play once it's free: the director's clock for games runs while someone could.
     const playsAlong = me => reachable(me) && own(me) && !showMe.of(me);
@@ -689,11 +688,10 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
     // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
     acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
-      if (trips?.blocksAside(players[0])) return;
       for (const me of cast) {
         if (players.includes(me) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
           || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
-        if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0] }, g => trips?.quiet(me) ? trips.rescue(g, 'aside') : goes(g));
+        if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0] }, g => goes(g));
       }
     };
 
@@ -705,7 +703,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // it's still there: isCurrent), and is over for all when the asker leaves. `alone`: so it is with one friend, too.
     const shared = (others, script, alone) => (alone || others.length > 1 ? ledBy : asOne)(script);
     Object.assign(acts.hooks, { intoSight, hideAway, backAgain });
-    acts.hooks.lostTrip = g => { if (g.n === g.me.gen && cast.includes(g.me)) goOn(g.me); };
     acts.hooks.joins = joins;                                  // (who may be asked: free in abilities/company.js)
     function recruit(me, others, script, alone, what) {
       // Another run may already own the asker while this one's continuation is queued in the same frame.
@@ -964,7 +961,6 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       for (const me of [...cast]) {
         try {
           blink(me, now); morph(me, now); follow(me, now); keepsSize(me); gaze(me);
-          trips?.floorTime(me, now);
           acts.updateBabies(me, now);
           skinEffects(me, now);
         } catch (e) { fail(me, e); }
@@ -1942,7 +1938,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     unguardOwn?.();
     unguardOwn = null;
     cast.length = 0; props.clear(); fx.clear();
-    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame', 'lostTrip']) delete acts.hooks[name];
+    for (const name of ['makeRoom', 'playWith', 'partOver', 'takeAlong', 'napApart', 'joins', 'intoSight', 'hideAway', 'backAgain', 'paintCame']) delete acts.hooks[name];
     finish?.();
     useClock(null); initWorld(null); env.ctx = null; env.unit = 1; env.dpr = null;
     if (globalThis[runtimeSlot] === reservation) delete globalThis[runtimeSlot];

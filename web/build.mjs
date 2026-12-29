@@ -126,7 +126,7 @@ const MENU_WITHOUT = {
 for (const file of Object.keys(MENU_WITHOUT)) await fs.access(path.join(ROOT, file)).catch(() => { console.error(`${file} isn't there, and web/build.mjs has something in its place (MENU_WITHOUT).`); process.exit(1); });
 
 addPart('colors', `export * from './${PAINT}';`);
-addPart('modes', "export { modeRefusal, sizeWith, takesTurn, rhythm, losesRoll } from './engine/mode-rules.js'; export { trips } from './engine/mode-trips.js';");
+addPart('modes', "export { modeRefusal, sizeWith, takesTurn, rhythm, losesRoll } from './engine/mode-rules.js';");
 // The settings sheet and its menu (web/menu.js loads it).
 addPart('menu', `export { createSheet } from './web/sheet.js'; export * as paint from './${PAINT}';`);
 // The fights, what companions play together, and what plays a Show me: a part of their own each (the runtime asks for it when a
@@ -161,9 +161,9 @@ for (const name of [...ids.filter(id => airborne(designs[id])), 'made']) {
   entries[name] += "\nexport * as flight from './engine/wander.js';";
 }
 // The general ways to travel but the sky windows: the script has WAYS_LATER in the place of engine/generalways.js, and the file
-// of a companion that can go by them brings them (`ways`). A rescue may also take one in place of a louder way of its own.
+// of a companion that can go by them brings them (`ways`). None of ours can as long as each has a way of its own.
 const GENERAL = 'engine/generalways.js', WAYS_LATER = path.join(WEB, 'ways-later.js'), THEIRS = 'jetpackTo, parachuteTo, hookTo, wormholeTo, wormholeEnds';
-for (const name of [...ids.filter(id => !ownTravel(designs[id]).length), 'made', 'modes']) {
+for (const name of [...ids.filter(id => !ownTravel(designs[id]).length), 'made']) {
   entries[name] += `\nimport { ${THEIRS} } from './${GENERAL}';\nexport const ways = { ${THEIRS} };`;
 }
 addPart('directed', "export * from './web/directed.js';");
@@ -178,7 +178,7 @@ const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'imp
 const loaders = sources => ({
   name: 'companions-loaders',
   setup(b) {
-    b.onResolve({ filter: /[\\/]mode-(rules|trips)\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
+    b.onResolve({ filter: /[\\/]mode-rules\.js$/ }, () => ({ path: path.join(WEB, 'modes-later.js') }));
     b.onResolve({ filter: /[\\/]wander\.js$/ }, a => (a.importer === path.join(ROOT, 'engine/acts.js') ? { path: path.join(WEB, 'wander-later.js') } : null));
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
@@ -237,7 +237,7 @@ const PRIVATE = {
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver placeAside restBox restless stayLoop stepAside updateBabies',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver moveOn placeAside restBox restless stayLoop stepAside updateBabies',
   'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn seatX',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
@@ -281,6 +281,10 @@ const partsPlugin = {
     // What the player skins fight with, loaded with the first duel one of them is in.
     build.onLoad({ filter: /[\\/]abilities[\\/]playerweapons-source\.js$/ }, a => ({
       contents: "export const bringWeapons = () => import('./playerweapons.js').then(m => m.weapons);", loader: 'js', resolveDir: path.dirname(a.path),
+    }));
+    // And their duel with two beds.
+    build.onLoad({ filter: /[\\/]abilities[\\/]playerbedfight-source\.js$/ }, a => ({
+      contents: "export const bringBeds = () => import('./playerbedfight.js').then(m => m.bedfight);", loader: 'js', resolveDir: path.dirname(a.path),
     }));
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
