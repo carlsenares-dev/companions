@@ -73,11 +73,11 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     return true;
   }
   // A step that turns the front's mirror along with it: Undo and Redo of that step turn it too.
-  function turn(to, next, also, called) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next, called)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
+  function turn(to, next, also) { const from = mirror.front, was = now(); mirror.front = to; if (!keepWith(also, next)) mirror.front = from; if (now() !== was && from !== to) turned.set(now(), { from, to }); }
   // A step that has another selection or shows another view with it (`also`). Without room for it those stay as they are, too.
-  function keepWith(also, next, called) { const was = [selection, view]; also(); const fits = keep(next, called); if (!fits) [selection, view] = was; return fits; }
+  function keepWith(also, next) { const was = [selection, view]; also(); const fits = keep(next); if (!fits) [selection, view] = was; return fits; }
   // Back to coloring. True when marks were open.
-  function leaveMarks() { const was = about || aim; isOther = false; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
+  function leaveMarks() { const was = about || aim; if (hand.tool !== 'select') selection = null; about = aim = null; if (mark !== 'head') mark = null; return !!was; }
 
   // ---------- what is open ----------
   // What becomes of each when it ends.
@@ -127,7 +127,7 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     },
     mark(open, place) { if (open.from) { const half = open.id.startsWith('turn') ? 2 : 1; drag(now().source, [0, 1].map(i => Math.round((place[i] - open.from[i]) * half))); } },
   };
-  // question: { about: 'edge', edge, n, lost, cut } or { about: 'side' }, with what `yes` does.
+  // question: { about: 'edge', edge, n, lost, cut }, { about: 'side' } or { about: 'eye', boxes }, with what `yes` does.
   // message: { at: 'top' | 'colors' | 'locked' | 'marks' | 'moves', key, vars }.
   const hand = createHand({
     tool: 'pencil', paints: ['pencil', 'fill'], color: colorsIn(source)[0]?.[1].toLowerCase() ?? STARTER[0],
@@ -178,21 +178,15 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
     const { open } = hand, pair = inPairs(open.id), next = open.way ? markSized(from, view, open.id, open.way, by, pair) : markMoved(from, view, open.id, by, pair);
     if (next !== open.next) hand.goesOn('picture', () => { open.next = next; });
   }
-  // A click while its eyes are asked for: a press that begins on an eye and ends on it too (last: where it ended). It's kept at once,
-  // with a frame around it to change. Where in front only one was found (the other one looks different, or each is done alone), the next click
-  // takes the other one; on something else it's over, for one that has a single eye (`isOther`).
-  let isOther = false;
+  // A click while its eyes are asked for: a press that begins on an eye and ends on it too (last: where it ended).
+  const taken = got => { aim = mark = null; keepMarks(eyeTaken(now().source, view, got), 'eyes'); };
   function eye(square, last = square) {
     if (aim !== 'eye' || !drawn()) return;
     const { art } = drawn(), found = couldBeEye(art, square) ? eyeAt(art, square) : null, got = found && isInside(middle(last), found.box) ? found : null;
     // (One side alone: only the one that was clicked.)
     const eyes = got && view === 'front' && !mirror.front ? { ...got, twin: null } : got;
-    if (!eyes && isOther && marksOf(now().source, view, 'eyes').length) { aim = null; isOther = false; return; }
-    if (!eyes) { say({ at: 'marks', key: couldHaveEyes(art) ? 'noEye' : 'noEyeYet' }); return; }
-    aim = mark = null;
-    keepMarks(eyeTaken(now().source, view, eyes), 'eyes');
-    isOther = view === 'front' && marksOf(now().source, view, 'eyes').length === 1;
-    if (isOther) aim = 'eye';
+    if (!eyes) say({ at: 'marks', key: couldHaveEyes(art) ? 'noEye' : 'noEyeYet' }); else if (eyes.sure) taken(eyes);
+    else ask({ about: 'eye', boxes: [eyes.box, eyes.twin].filter(Boolean), does: () => taken(eyes) });
   }
   // A ready mouth: it's colored on the drawing and framed, in one step.
   function mouth(kind) {
@@ -374,14 +368,14 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       const first = { eyes: 'eye', mouth: 'frame' }[part];
       if (first && !marksOf(now().source, view, part).length && partIn(drawn(), part).how !== 'none') aim = first;
     },
-    aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; isOther = false; },
+    aim(next, part = about) { if (!drawn() || !part) return; const same = aim === next && about === part; selection = mark = null; about = part; aim = same ? null : next; },
     tap: eye,
     hold(id) { if (id === null || marks().some(one => one.id === id)) mark = id; },
     ready(kind) { if (!drawn() || !about) return; aim = mark = null; if (about === 'mouth') { mouth(kind); return; } const other = otherView(), stays = other && ['auto', 'painted'].includes(other[about].how) && other[about].boxes.length; if (keepMarks(added(now().source, view, about, kind), about) && stays) say({ at: 'marks', key: `stay.${otherName()}.${about}` }); },
     // The color of the ready ones.
     tint() { const value = drawn()?.[about]; if (value?.how !== 'added') return; const which = armTinted(), was = colorOf(value, which ?? 0); hand.change(was, { of: about, which, two: which === null && was !== colorOf(value, 1) }); },
     none(part = about) { if (!drawn() || !part) return; aim = mark = null; keep(without(now().source, view, part)); },
-    find() { if (!drawn() || !about) return; mark = null; isOther = false; if (about === 'eyes') aim = 'eye'; else { aim = null; keep(lookedFor(now().source, view, about)); } },
+    find() { if (!drawn() || !about) return; mark = null; if (about === 'eyes') aim = 'eye'; else { aim = null; keep(lookedFor(now().source, view, about)); } },
     away(id = mark) { if (!id || !drawn()) return; keep(markGone(now().source, view, id, inPairs(id))); mark = null; },
     hat(on) { hat = !!on; if (mark === 'head') mark = null; },
     // Its moves (moves.js). A click on one is one step, and the preview plays it, also when it has that one already.
@@ -411,8 +405,6 @@ export function createWork({ source, name = '', enablePointer = false }, { kept 
       moment = play.as;
       if (says) say({ at: 'moves', key: says }); else if (used) plays = { key: keyOf(play.as, id), about: now(), id };
     },
-    // Another beginning in the place of all there is, chosen at the first question that somebody went back to. It's one step: Undo has the rest.
-    anew(source, called) { leaveMarks(); tab = 'body'; moment = null; turn(!source.faces, source, () => { selection = null; view = 'front'; }, called); },
     // What was colored goes into them, too. (Asked only here, once what was open is a step: that has to go in as well.)
     carry() { carry(source => keep(source)); },
     // To one of them, in its row. (One for a moment it hasn't any more stands under the rows.)

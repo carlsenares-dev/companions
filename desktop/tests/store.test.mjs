@@ -1,5 +1,5 @@
 // Every page's view of the settings store (app/store.js): the size it starts at, whose click opens
-// the settings window, "Also in full screen", and where companions go.
+// the settings window, "Show over full-screen apps", and where companions go.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from '../app/store.js';
@@ -351,7 +351,7 @@ test('saved values win over the default, and a change from another page applies 
   assert.deepEqual(sent, [], 'what another page changed is never sent back');
 });
 
-test('"Also in full screen" follows the system\'s default until switched, then the saved value', async () => {
+test('"Show over full-screen apps" follows the system\'s default until switched, then the saved value', async () => {
   const sent = [];
   const send = async (key, value) => { sent.push([key, value]); };
   assert.equal(createStore({ send, overFullScreenDefault: true }).overFullScreen(), true, 'macOS: on until switched');
@@ -417,9 +417,9 @@ test('apps are switched off one by one under one key, compared without case', as
   assert.equal(s.appOn('notepad.EXE'), false);
   s.setAppOn('chrome.exe', true);
   assert.equal(s.appOn('chrome.exe'), true);
-  await s.allSent();
-  // One after the other, each with the one app it is about.
-  assert.deepEqual(sent, [[APPS_OFF, '["notepad.exe"]'], [APPS_OFF, '["notepad.exe","chrome.exe"]'], [APPS_OFF, '["notepad.exe"]']]);
+  await settle();
+  // One change of a key at a time: the first goes out, the latest of those waiting follows.
+  assert.deepEqual(sent, [[APPS_OFF, '["notepad.exe"]'], [APPS_OFF, '["notepad.exe"]']]);
   // A list that can't be read switches nothing off.
   assert.equal(store({ [APPS_OFF]: 'notepad.exe' }).s.appOn('notepad.exe'), true);
   assert.equal(store({ [APPS_OFF]: '["notepad.exe", 3, null]' }).s.appOn('notepad.exe'), false);
@@ -435,7 +435,7 @@ test('the list shows the apps seen, most recent first, then any switched off it 
     7,
   ]);
   const { s } = store({ [APPS_SEEN]: seen, [APPS_OFF]: '["notepad.exe", "gone.exe"]' });
-  const plain = { window: true, web: null, page: false, pageByItself: false };
+  const plain = { window: true, web: null, page: false };
   assert.deepEqual(s.apps(), [
     { app: 'chrome.exe', name: 'Google Chrome', on: true, ...plain },
     { app: 'Notepad.exe', name: 'Notepad', on: false, ...plain },
@@ -467,7 +467,7 @@ test('where the web pages of an engine are on until somebody chooses, and both c
   await settle();
   assert.deepEqual(sent.slice(2), [[APPS_PAGES, '["com.example.chat","com.example.mail"]'], [APPS_PAGES_OFF, '[]']]);
   // One the list no longer has still shows, so it can be switched on again.
-  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', window: true, on: true, web: 'page', page: false, pageByItself: false }]);
+  assert.deepEqual(open({ [APPS_PAGES_OFF]: '["gone"]' }).s.apps(), [{ app: 'gone', name: 'gone', window: true, on: true, web: 'page', page: false }]);
 });
 
 test("an app's web page that nobody chose is off where the app names no engine, and has a key of its own", async () => {
@@ -492,12 +492,12 @@ test("an app's web page that nobody chose is off where the app names no engine, 
   assert.equal(s.pageOn('chrome.exe'), false);
   // Its own key, apart from the apps switched off.
   assert.equal(s.appOn('chrome.exe'), true);
-  await s.allSent();
+  await settle();
   // What was switched off is kept as well: it stays off when what holds for the rest changes.
-  assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES, '["discord.exe","chrome.exe"]'], [APPS_PAGES, '["discord.exe"]'], [APPS_PAGES_OFF, '["chrome.exe"]']]);
+  assert.deepEqual(sent, [[APPS_PAGES, '["discord.exe"]'], [APPS_PAGES_OFF, '["chrome.exe"]'], [APPS_PAGES, '["discord.exe"]']]);
   // A page switched on that the list no longer has still shows, so it can be switched off.
   const left = store({ [APPS_PAGES]: '["slack.exe", 4]' }).s;
-  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', window: true, on: true, web: 'page', page: true, pageByItself: false }]);
+  assert.deepEqual(left.apps(), [{ app: 'slack.exe', name: 'slack.exe', window: true, on: true, web: 'page', page: true }]);
   // A list that can't be read switches no page on.
   assert.equal(store({ [APPS_PAGES]: 'discord.exe' }).s.pageOn('discord.exe'), false);
   // From another page (the settings window), applied without being sent back.

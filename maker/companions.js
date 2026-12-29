@@ -14,7 +14,7 @@
 //
 // A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. It never takes
 // the place of anything. The other way, a companion is saved as such a file with saveFile(id): any but one that was made
-// from an app's icon (isFromIcon). The menu doesn't offer it for a player skin that nobody changed (isOnlySkin).
+// from an app's icon (isFromIcon).
 //
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
@@ -36,7 +36,6 @@ import { begun, withSkins } from './source.js';
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
 const OFTEN = 10;                                             // times: until nobody is faster any more
-const ADDED = ['painted', 'colors', 'plays', 'picks'];          // what a person can add to a player skin (addedTo in engine/made-file.js)
 const isDrawn = design => design.plan === undefined;           // not made from a player skin (engine/made-file.js)
 // What a file says of how it looks and what that is made from, for a step of Undo.
 const lookOf = ({ design, source, built }) => ({ design, source, built });
@@ -475,12 +474,6 @@ export function createMade({ runtime, host }) {
   }
   // Whether it can be saved as a file: what the host has of it can be read here, and it isn't somebody else's picture.
   const canSave = id => !!files.kept(id) && !files.now(id).problem && !isFromIcon(id);
-  // Whether it's a player skin and nothing else: nobody painted on it, chose its eyes or its arms, or made an animation for it. A file of
-  // it would hold no more than the skin's own file, so the menu doesn't offer one.
-  function isOnlySkin(id) {
-    const now = files.kept(id), { source } = now ?? {};
-    return !!source && !isDrawn(now.design) && source.eyes === 'auto' && source.arms === 'auto' && ADDED.every(key => !Object.keys(source[key] ?? {}).length);
-  }
   // A file can be here even where its companion or its editor isn't. Only act on the version the row showed.
   const isOther = id => !!files.file(id) && !files.kept(id);
   const otherFiles = () => ['companion-skin', 'companion-animation'].flatMap(kind => files.all(kind).map(id => {
@@ -614,7 +607,7 @@ export function createMade({ runtime, host }) {
   return {
     replacement, setLike, watchDrafts(read) { draftOf = read; },
     ready: files.ready, addSkin, takeIn, change, useFile, hasLook, putLook, remove, restore, deleted: listDeleted, restoreDeleted: ({ id, rev, which, kind }) => restore(id, rev, which, kind), setOnScreen, get,
-    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, isOnlySkin, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
+    addDrawn, changeDrawn, isPointerOn, changeSkins, drawing, freeName, isFromIcon, canSave, saveFile, otherFiles, removeFile, onFiles: files.on,
     forDeletion: (id, kind = 'companion') => files.file(id)?.kind === kind && { id, rev: files.rev(id), settled: () => files.settled(id) },
     isMade: id => files.kept(id) !== null,
     hasDrawings: () => files.all().some(id => isDrawn(files.kept(id).design)),

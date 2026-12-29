@@ -50,14 +50,13 @@ export function movesOf(runtime, me, theirs = []) {
   const ball = id === BASKETBALL ? ['basketball.throw', 'basketball.catch'].map(key => always('basketball', key, t('playsBasketball'))) : [];
 
   return [
-    { key: 'walk', title: t('moves.walk'), rows: [always('walk', 'near', walkName(design))] },
+    { key: 'walk', title: t('editor.walk'), rows: [always('walk', 'near', walkName(design))] },
     { key: 'sleep', title: t('editor.sleep'), rows: [always('sleep', 'nap', sleepName(design))] },
     { key: 'travel', title: t('moves.travel'), rows: [...own('travel'), ...general(true)] },
     { key: 'free', title: t('moves.free'), rows: [...own('idle'), ...these('babies', 'pointer'), ...ball] },
-    // (The dances everybody has are danced at parties, and none has a switch of its own.)
-    { key: 'dances', title: t('editor.when.dance'), rows: these('party.join', 'party.host') },
+    { key: 'dances', title: t('editor.when.dance'), rows: [] },
     { key: 'attacks', title: t('moves.attacks'), rows: [...attacks, ...these('fight.duel'), ...last] },
-    { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'fight.evil', 'weather', 'bed')] },
+    { key: 'basics', title: t('moves.basics'), rows: [...these('wander', 'lounge', 'lean', 'text', 'sunglasses', 'chair', 'think'), ...general(false), ...these('pests', 'party.host', 'party.join', 'fight.evil', 'weather', 'bed')] },
     // (What this host has no Show me for isn't there at all: snow, without the weather.)
   ].map(group => ({ ...group, moments: MOMENTS[group.key] ?? [], rows: [...group.rows.filter(({ key }) => keys.has(key)), ...hostRows(theirs, group.key)] }));
 }

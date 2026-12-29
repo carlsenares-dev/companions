@@ -1,0 +1,26 @@
+// Whether a test sees a part that is missing: that part is taken out of the file, the test is run, and the file is put back.
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+const PLAYS = 'engine/plays.js', FIGHTS = 'engine/fights.js', SHOW = 'runtime/showme.js', PLAYER = 'runtime/showme-play.js', OWN = 'tools/own-fights.test.mjs', BLOWS = 'tools/fights-blows.test.mjs', LATER = 'tools/showme-later.test.mjs';
+const PARTS = [
+  ['a pixel or two above or below', PLAYS, '[0, 1, -1, TOUCHES, -TOUCHES].some(', '[0].some(', OWN, 'one that hovers is hit'],
+  ['only so far it catches up', PLAYS, 'const CATCHES = 3;', 'const CATCHES = 300;', OWN, 'the blow is judged by that picture'],
+  ['a step back', PLAYS, 'from < 0 ? most * (last - now) : 0', '0', OWN, 'too close for a long arm'],
+  ['a plain blow’s name keeps them apart', FIGHTS, 'if (ALL_BLOWS.some(m => m.id === move) || movesOf(A)?.some(m => m.id === move && m.blow)) duelBegins(D);', 'if (pickMove(D, A, B, move ?? \'any\').blow) duelBegins(D);', BLOWS, 'with the name of a plain blow'],
+  ['a drawn one keeps them apart', PLAYS, 'if (move) duelBegins(D);', '', OWN, 'one up in the air is hit too'],
+  ['the picture says whether it touches', PLAYS, 'Object.assign(S, { close: false, at:', 'Object.assign(S, { at:', OWN, 'one up in the air is hit too'],
+  ['still for a fight when they stand there', PLAYER, 'move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== \'fight\'', 'move.drawn && !playsFor(gA.me.design)?.playOf(gA.me, move.id)', OWN, 'for now and then by the time the two stand there'],
+  ['still for a fight when all has come', SHOW, 'if (roleOf(me, key) !== role) return false;', '', LATER, 'while it loads, '],
+];
+for (const [what, file, from, to, tests, test] of PARTS) {
+  const whole = readFileSync(file, 'utf8');
+  if (whole.split(from).length !== 2) { console.log('@without', what, 'NOT FOUND'); continue; }
+  try {
+    for (const [how, text] of [['with', whole], ['without', whole.replace(from, () => to)]]) {
+      writeFileSync(file, text);
+      const { stdout } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', `--test-name-pattern=${test}`, tests], { encoding: 'utf8', timeout: 180000 });
+      const ran = (stdout.match(/^# (pass|fail) \d+/gm) ?? []).join(' '), red = Number(ran.match(/fail (\d+)/)?.[1] ?? NaN);
+      console.log('@without', what, how, ran, (how === 'with' ? red === 0 && !/pass 0/.test(ran) : red > 0) ? 'AS IT SHOULD' : 'NOT AS IT SHOULD', (stdout.match(/error: .*/g) ?? []).slice(0, 2).join(' | ').slice(0, 300));
+    }
+  } finally { writeFileSync(file, whole); }
+}
