@@ -20,12 +20,12 @@ const PARTS = [makeDynamite, makeFire];
 const SMOKE = ['#6E6470', '#A79FA8', '#D8D2D6'], BURSTS = 480;     // ms that something bursts
 
 export function makeKit(F) {
-  const { D, base, ground, feet, pair, stands, tell, drawn, kinds, RULES } = F, { standIn } = D.support, asks = RULES.brings && [...RULES.brings], mine = new Set();
+  const { D, base, ground, feet, pair, stands, sword, tell, drawn, kinds, RULES } = F, { standIn } = D.support, asks = RULES.brings && [...RULES.brings], mine = new Set();
   const asked = what => !!asks?.includes(what), shown = new Set(), due = what => asked(what) && !shown.has(what);
 
   // ---------- who has what ----------
   // From the duel's own numbers, or what somebody wants to see: then that, for certain, and nothing else.
-  for (const q of pair) Object.assign(q, { has: { dynamite: 0, fireball: 0 }, fire: null, answers: null, swats: null, leapAt: 0 });
+  for (const q of pair) Object.assign(q, { has: { dynamite: 0, fireball: 0 }, fire: null, answers: null, swats: null, leapAt: 0, putAt: 0 });
   const [both, only, balls] = RULES.has, at = drawn(31), some = { dynamite: asks ? asked('dynamite') || asked('blastjump') : at < both + only, fireball: asks ? asked('fireball') || asked('jump') : at < both || at >= both + only && at < both + only + balls };
   if (some.dynamite) {
     // (At a cover with glass round it it is of no use: whoever is to go for that one doesn't take any along.
@@ -44,6 +44,9 @@ export function makeKit(F) {
     jump: some.fireball && (asks ? asked('jump') : drawn(36) < RULES.leaps), leapt: false,
     // Who is on its way up there: the other one looks after it.
     rider: null,
+    // Who is about to do what somebody has asked to see: the other one keeps off until that's done.
+    star: null,
+    stars(q) { const { f, cutting } = q.foe; kit.star = q; if (f.act && sword.up(q.foe) && !cutting && !feet.falls(q.foe)) f.act.cut = true; },
     // Whether a cord burns at that one's cover: no time to do anything there.
     hot: q => kit.live?.kind === 'dynamite' && kit.live.on === q,
     // What somebody wants to see: that is all there is of these things then (only), and until it has been seen (due, shows) it goes before everything else, again when it
@@ -143,6 +146,7 @@ export function makeKit(F) {
     frame(now, dt) {
       if (F.decided()) { if (kit.live || pair.some(q => q.fire)) kit.calm(); return; }
       for (const part of parts) part.frame(now, dt);
+      if (kit.star) { const o = kit.star.foe; o.ready = Math.max(o.ready, now + 250); }
       const q = kit.rider?.foe;
       if (q && q.state === 'up' && q.b.on && !q.cutting && now > F.breath) q.me.pose.eyes = 'up';
     },

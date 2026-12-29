@@ -65,6 +65,11 @@ export function makeRaid(F) {
     if (not !== undefined) { const other = not === null ? near(o) : null; return (other === null ? side : top) > (other === null ? top : side) + 500 ? not : other; }
     return chance(side <= top ? 0.85 : 0.5) ? null : near(o);
   }
+  // And the quicker one from where it is now: up on that cover, or down here.
+  function quicker(q) {
+    const o = q.foe, high = ground.feet(q.me) > BLOCK * o.s;
+    return work(o, null) + (high ? 500 : 0) <= work(o, near(o)) + (high ? 0 : 700) ? null : near(o);
+  }
   // Whether whoever's bed that is has to be seen to first: it is up, near, and nothing is in between. (Now and then one takes the blow for one more block.)
   function pressed(q) {
     const o = q.foe, now = clockNow();
@@ -82,7 +87,12 @@ export function makeRaid(F) {
         await feet.runs(g, q, x, { climbs: c !== null, near: c === null ? 1.5 : 2.2, until: ends, ms: 2600, fast: 1.1 });
         await feet.lands(g, q);
         if (ends()) return;
-        if (Math.abs(q.me.x - x()) > 7 * env.S) return;
+        if (Math.abs(q.me.x - x()) > 7 * env.S) {
+          // (No step left that it would get up there by: along the ground then.)
+          const high = c !== null && feet.rise(q, Math.sign(x() - q.me.x));
+          if (high && !feet.canHop(high)) W.c = null;
+          return;
+        }
         if (!W.told) { W.told = true; tell('raid', q, { way: c === null ? 'side' : 'top', kind: cover.kind }); }
         // (Whoever comes from behind has to get through this first.)
         if (c === null && !W.screen && !walled(q) && sword.up(o) && (o.me.x - q.me.x) * o.dir > 0 && blocks(q, o) > 2.2) await screens(g, q, W);
@@ -306,5 +316,5 @@ export function makeRaid(F) {
     } finally { leaves(q); }
     await wait(40, g);
   }
-  return { raids, plans, screened, wallTo, through, blocksIt, buildsUp, stepsUp, goesOver, closes, hole, work, blocks, builds, open, clear, leaves };
+  return { raids, plans, quicker, screened, wallTo, through, blocksIt, buildsUp, stepsUp, goesOver, closes, hole, work, blocks, builds, open, clear, leaves };
 }

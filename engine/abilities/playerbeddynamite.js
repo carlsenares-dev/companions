@@ -20,7 +20,7 @@ export const CORD = 1600;        // ms that the cord burns
 const PUTS = 220, TOSS = 200;    // ms that it takes to put it down (a hit until then, and it stays in the hand), and from the hand to where it lies
 const TWICE = 1.6, ONCE = 2.4, THROWS = 3.2;     // so near, in blocks of air in between, it costs two hits, one, and nothing but one's footing
 const WOOL = 1.6;                // so near blocks go that somebody has put up, from middle to middle
-const SAFE = 41, OUT = 38, FOOT = 20;            // from its middle, its pixels: where nothing happens to anybody, how much further out one turns round, and right at the cover
+const SAFE = 41, OUT = 38, FOOT = 20, NEAR = 14; // from its middle, its pixels: where nothing happens to anybody, how much further out one turns round, right at the cover, and how much further out whoever is to ride on it goes
 const SEES = [240, 480], LATE = [950, 1300];     // ms until the other one has seen it, and when it is late with that
 const STAYS = 750, FURTHER = 24;                 // ms before it goes off that whoever stays at the other one has to go; and how much further off one is where the other one is out there
 const LEAST = 700;               // ms of work that it has to save
@@ -63,7 +63,7 @@ export function makeDynamite(F, kit) {
   // What somebody does as it burns, another thing than the other one: 'stays' (at that one, which doesn't get out of there for that), 'hides' (a block in between), 'up' (on
   // top of its own cover), 'out'; and 'jump', whoever rides on it.
   function plansOf(it, q) {
-    const o = q.foe, mine = it.by === q, theirs = it.plans.get(o), near = q.f.hp > 1 && sword.up(o) && Math.abs(o.me.x - q.me.x) < 6 * BLOCK * env.S, low = ground.feet(q.me) < 1;
+    const o = q.foe, mine = it.by === q, theirs = it.plans.get(o), near = q.f.hp > 1 && kit.star !== o && sword.up(o) && Math.abs(o.me.x - q.me.x) < 6 * BLOCK * env.S, low = ground.feet(q.me) < 1;
     const ways = { stays: near ? 3 : 0, hides: !it.high && low && left(it) > 900 ? (mine ? 1.5 : 2) : 0, up: !mine && !it.high && (!low || left(it) > 1000) ? 4 : 0, out: mine ? 3 : 2 };
     const can = Object.entries(ways).filter(([how, w]) => w && how !== theirs);
     return can.length ? weighted(can, ([, w]) => w)[0] : 'stays';
@@ -88,8 +88,9 @@ export function makeDynamite(F, kit) {
   }
   // Up to where it gets it there, without stopping for long, and then what it had in mind.
   async function puts(g, q) {
-    const { me, b } = q, o = q.foe, W = F.war, asked = kit.due('blastjump'), high = !asked && upThere(q), t0 = clockNow(), inHand = kit.live = { kind: 'in hand', by: q }, at = () => (me.x - bedAt(o)) * o.dir / o.s, near = () => high || (at() <= half + 24 && ground.feet(me) < 2 * o.s);
+    const { me, b } = q, o = q.foe, W = F.war, asked = kit.due('blastjump'), high = !asked && upThere(q), t0 = clockNow(), inHand = kit.live = { kind: 'in hand', by: q }, at = () => (me.x - bedAt(o)) * o.dir / o.s, near = () => high || (at() <= half + 24 && ground.feet(me) < (BLOCK + 2) * o.s);
     let it = null;
+    if (asked) kit.stars(q);
     putting = { by: q, seen: t0 + rand(...SEES), told: false, stops: !asked && !kit.due('dynamite') && !chance(RULES.lets) };
     feet.grabs(q, STICK);
     try {
@@ -114,9 +115,11 @@ export function makeDynamite(F, kit) {
       }
     } finally {
       if (!it && (q.hitAt >= t0 || q.hop)) tell('put off', q);
+      // (It didn't get there: first of all it has it out with whoever or whatever is in its way.)
+      if (!it) q.putAt = clockNow() + 1300;
       // (Somebody wants to see it ride on that, and it hasn't: once more.)
       if (it && kit.due('blastjump')) { q.has.dynamite ||= 1; if (F.war?.by === q) F.war.dynamite = true; }
-      putting = null;
+      putting = kit.star = null;
       if (kit.live === inHand) kit.live = null;
       b.go = 0; feet.grabs(q, 'sword');
       if (it?.with) it.with = null;
@@ -131,7 +134,7 @@ export function makeDynamite(F, kit) {
     let hops = 1;
     try {
       while (kit.live === it && !D.stop) {
-        const far = (me.x - spot(it).x) * dir / U, want = inner + Math.min(OUT, SPEED * 0.8 * Math.max(0, left(it) - before) / 1000), off = want - far;
+        const far = (me.x - spot(it).x) * dir / U, want = inner + Math.min(stays ? NEAR : OUT, SPEED * 0.8 * Math.max(0, left(it) - before) / 1000), off = want - far;
         if (!stays && far > SAFE - 4 && sword.up(q.foe) && Math.abs(q.foe.me.x - me.x) < 32 * U) return false;
         const go = Math.abs(off) < 1 && !last() ? 0 : off;
         if (Math.abs(go) > 3) feet.face(me, { x: me.x + 99 * Math.sign(go) * dir });
@@ -150,7 +153,7 @@ export function makeDynamite(F, kit) {
   async function jumpsWith(g, q, it) {
     it.with = q;
     await drifts(g, q, it, { inner: FOOT, before: 120, stays: true });
-    if (q.b.flung && await kit.rides(g, q)) { tell('rode the blast', q); kit.done('blastjump'); if (F.war?.by === q) F.war.c = quicker(q); }
+    if (q.b.flung && await kit.rides(g, q)) { tell('rode the blast', q); kit.done('blastjump'); if (F.war?.by === q) F.war.c = raid.quicker(q); }
   }
   // A block in between, and down behind that; a look over it now and then. False: it has none there.
   async function hides(g, q, it) {
@@ -189,7 +192,6 @@ export function makeDynamite(F, kit) {
   }
 
   // ---------- off it goes ----------
-  const quicker = q => { const o = q.foe, c = o.dir > 0 ? 1 : 0, high = ground.feet(q.me) > BLOCK * o.s; return raid.work(o, null) + (high ? 500 : 0) <= raid.work(o, c) + (high ? 0 : 700) ? null : c; };
   function goesOff(it, now) {
     const { on: o, by } = it, { x, y } = spot(it), s = o.s, mid = y - BLOCK / 2 * s;
     // (All of it from how it stood the moment before.)
@@ -211,7 +213,7 @@ export function makeDynamite(F, kit) {
     }
     tell('blast', by, { gone: gone.length, hit, kind: o.cover.kind });
     kit.done('dynamite');
-    if (F.war?.by === by) F.war.c = quicker(by);
+    if (F.war?.by === by) F.war.c = raid.quicker(by);
   }
   // Whatever somebody was at, it has something better to do now.
   function sees(q) { if (q.state !== 'up' || feet.falls(q) || q.cutting) return; mark(q.me, BANG); if (q.f.act) q.f.act.cut = true; }
@@ -240,7 +242,7 @@ export function makeDynamite(F, kit) {
     calm() { const it = mineIs(); putting = null; if (it) { const { x, y } = spot(it); kit.drops(it.prop); kit.smokes(x, y, it.on.s, 4, 8); } },
     rows: [
       ['gets out of there', (q, k) => (danger(q, k.now) && !feet.falls(q) ? 400 : 0), getsOut],
-      ['puts dynamite there', (q, k) => { const due = kit.due('dynamite') || kit.due('blastjump'); return k.raids && k.theirBed && F.war.dynamite && q.has.dynamite && !kit.live && k.now >= F.breath && (due || k.goal < 10) && !inWay(q) && !k.walled && (due || !(k.there && k.now < F.war.sword)) ? (due ? Infinity : 500) : 0; }, puts],
+      ['puts dynamite there', (q, k) => { const due = kit.due('dynamite') || kit.due('blastjump'); return (k.now > q.putAt || !k.there) && k.raids && k.theirBed && F.war.dynamite && q.has.dynamite && !kit.live && k.now >= F.breath && (due || k.goal < 10) && !inWay(q) && !k.walled && (due || !(k.there && k.now < F.war.sword)) ? (due ? Infinity : 500) : 0; }, puts],
       ['waits for the bang', (q, k) => (mineIs()?.by === q && !k.there ? 350 : 0), (g, q) => { const it = mineIs(); return it ? drifts(g, q, it) : null; }],
     ],
   };

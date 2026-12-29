@@ -128,10 +128,12 @@ export function makeEnds(F) {
   // ---------- it is over ----------
   // (The covers go then, and nobody is up there any more when they do.)
   const under = me => F.pair.reduce((a, c) => (Math.abs(bedAt(c) - me.x) < Math.abs(bedAt(a) - me.x) ? c : a));
-  // The last blow, up on a cover: off that it goes, over and over, down to the ground in front of it, and there it sits. (On the ground that is the duel's.)
+  // The last blow, up on a cover: off that it goes, over and over, down to the ground in front of it, and there it sits. (On the ground that is the duel's,
+  // from the moment it is down there: until then its own feet move it, and both of them at once would send it up and up.)
   async function tumbles(g, q) {
     const { me, b, f } = q, way = under(me).dir, high = ground.feet(me) / env.S;
-    if (!b.on || high < 5) return;
+    if (!b.on) return;
+    if (high < 5) { b.vy = Math.min(b.vy, 0); await feet.lands(g, q); b.on = false; return; }
     resetPose(me);
     Object.assign(me.pose, { eyes: 'closed', armL: 'up', armR: 'up' });
     for (const [vx, vy, turns] of [[70, 95, 1], [32, 45, 0]]) {
@@ -142,7 +144,7 @@ export function makeEnds(F) {
       try { while (b.on && b.air && clockNow() - t0 < 2500) { me.rot = way * turns * TAU * clamp((clockNow() - t0) / long, 0, 1); await tick(g); } } finally { Object.assign(me, { rot: 0, rotAround: 'feet' }); b.rolls = false; }
       dust(me, () => me, 0, 3);
     }
-    f.thrown = true;
+    f.thrown = true; b.on = false;
   }
   // Whoever has won up on one gets down from it.
   async function comesOff(g, q) {

@@ -130,7 +130,7 @@ function begin(D, place, t0) {
   Object.assign(F, makeEnds(F));
   const moves = makeMoves(F);
   D.ledges = () => [base];
-  D.beds = { sides: pair, place, told: [], ground, own: F.own, war: () => F.war, live: () => F.kit.live, hurts: F.kit.hurts, kit: F.kit, moves };
+  D.beds = { sides: pair, place, told: [], ground, own: F.own, war: () => F.war, live: () => F.kit.live, hurts: F.kit.hurts, breaks: F.breaks, kit: F.kit, moves };
 
   function lookAt(x, y, ms = 1100) { eyed = { x, y, until: clockNow() + ms }; }
 

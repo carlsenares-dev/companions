@@ -16,13 +16,15 @@ import { paint, pound } from './playersewing.js';
 
 const FLIES = 155;               // how fast it is, its pixels at screen size a second: across the middle in not half a second
 const WINDS = 170, CASTS = 120;  // ms: back with it, and off
-const LEADS = { over: 215, back: 165, block: 240 };        // ms before it is there that somebody does something about it
+const LEADS = { over: 215, back: 235, block: 240 };        // ms before it is there that somebody does something about it
 const ROUND = 4.6;               // as far as this from the middle of one the blade is on it, its pixels: half of it, and half of the blade
 const AROUND = 1.3;              // so near to where it bursts wool goes that somebody has put up, in blocks
 const SENDS = [56, 86];          // where it sends whom it hits: across and up
 const BURNS = 2500, PANICS = [700, 1000];                  // ms that somebody burns, and that it runs to and fro first
 const SINGES = 550;              // and so long after the great leap: that costs it nothing
 const TOUCHES = 120, AGAIN = 1500;                         // ms at a block that burns until it has caught fire, and that it doesn't once it's out
+const NEAR = 6;                  // so many blocks from a bed one is at least that throws one at its cover: it is to be seen on its way
+const WORTH = 900;               // ms of work that there has to be on the way in along the ground for somebody to leap up there
 const LEAP = 21, RUNS = [3.3, 11.5];                       // so many of its pixels above the cover the great leap goes; and it takes its run so many blocks from that cover, and from the bed
 
 const BALL = { name: 'fireball', draws: (me, hand, angle, u) => drawFireball(hand.x, hand.y - 3 * u, 0.7 * u, { now: clockNow() }) };
@@ -161,6 +163,7 @@ export function makeFire(F, kit) {
     if (q) {
       // (A little into the block it has hit.)
       const at = (x - bedAt(q)) / (BLOCK * q.s) + 0.5 + 0.15 * Math.sign(it.vx), { gone: went, burning } = on.fire({ at, up: up / (BLOCK * q.s) - 0.5, near: 0.6 }, now);
+      for (const b of burning) b.litBy = it.by;
       tell('ball at a cover', it.by, { kind: on.kind, gone: went.length, burning: burning.length });
     } else if (F.own.has(on)) for (const b of on.list) if (b.there && Math.abs((b.up + 0.5) * BLOCK * on.s - up) < AROUND * BLOCK * on.s) on.loses(b, now);
   }
@@ -170,6 +173,7 @@ export function makeFire(F, kit) {
   // one's cover.
   async function leaps(g, q) {
     const { me, b } = q, o = q.foe, W = F.war, c = near(o), x = () => bedAt(o) + (c - 0.5) * BLOCK * o.s, way = Math.sign(x() - me.x) || 1, far = () => Math.abs(me.x - x()) / (BLOCK * env.S), inHand = kit.live = { kind: 'in hand', by: q };
+    if (kit.due('jump')) kit.stars(q);
     q.leapAt = clockNow() + 900;                          // (so long until it tries that again, if it doesn't come to anything)
     try {
       // (From too far off a bit closer, and from too near a bit back, for the run it takes.)
@@ -197,9 +201,10 @@ export function makeFire(F, kit) {
       tell('leaps', q, { over: sword.up(o) && (o.me.x - me.x) * (x() - o.me.x) > 0 });
       F.lookAt(x(), y() - 60 * me.s, 900);
       // (It is a bit on fire itself as it comes down.)
-      if (kit.flings(q, x(), LEAP) && await kit.rides(g, q, () => burns(q, { ms: SINGES, costs: false }))) { tell('leapt', q); kit.done('jump'); if (F.war === W) W.c = c; }
+      if (kit.flings(q, x(), LEAP) && await kit.rides(g, q, () => burns(q, { ms: SINGES, costs: false }))) { tell('leapt', q); kit.done('jump'); if (F.war === W) W.c = raid.quicker(q); }
     } finally {
       if (kit.leapt && kit.due('jump')) { kit.leapt = false; q.has.fireball ||= 1; }
+      kit.star = null;
       b.go = 0;
       if (kit.live === inHand) kit.live = null;
       if (me.pose.eyes === 'down') me.pose.eyes = 'center';
@@ -255,11 +260,11 @@ export function makeFire(F, kit) {
       await feet.lands(g, q);
     } finally { b.go = 0; Object.assign(me.pose, { eyes: 'center', armL: 'side' }); }
   }
-  // Whether it is at a block that burns.
-  function atFire({ me }, now) {
-    const w = wide(me) + 0.7 * me.s, low = ground.feet(me), high = low + tall(me);
+  // Whether it is at a block that burns. (Not one that it has lit itself: it knows about that.)
+  function atFire(who, now) {
+    const { me } = who, w = wide(me) + 0.7 * me.s, low = ground.feet(me), high = low + tall(me);
     return pair.some(q => q.cover?.blocks.some(b => {
-      if (!(b.burns > now) || !b.there || b.near < 0) return false;
+      if (!(b.burns > now) || !b.there || b.near < 0 || b.litBy === who) return false;
       const B = BLOCK * q.s, l = bedAt(q) + (b.at - 1) * B;
       return me.x + w > l && me.x - w < l + B && (b.up + 1) * B > low - 1.5 * me.s && b.up * B < high;
     }));
@@ -293,9 +298,9 @@ export function makeFire(F, kit) {
     rows: [
       ['does something about the ball', q => (q.answers ? Infinity : 0), answers],
       ['is in flames', (q, k) => (q.fire && k.now < q.fire.panics ? 300 : 0), panics],
-      ['leaps with a fire ball', (q, k) => (k.raids && k.theirBed && kit.jump && !kit.leapt && k.now > q.leapAt && q.has.fireball && !kit.live && k.now >= F.breath && k.goal > F.half / BLOCK && k.goal < 13 && !k.walled && ground.feet(q.me) < 1 && !(k.higher > 1 && Math.abs(k.o.me.x - bedAt(k.o)) < 2 * BLOCK * env.S) ? (kit.due('jump') ? Infinity : 600) : 0), leaps],
-      ['a fire ball at its cover', (q, k) => (k.raids && k.theirBed && F.war.ball && spare(q) > 0 && !kit.live && k.now >= F.breath && k.goal > 4.8 && !(k.there && k.far < 2.4) && ground.feet(q.me) < 1 && faceOf(k.o) ? (kit.due('fireball') ? Infinity : 400) : 0), atCover],
-      ['a fire ball at it', (q, k) => (k.there && spare(q) > 0 && !kit.live && !k.o.fire && k.now >= F.breath && !F.early() && k.far > 3.2 && k.far < 10 && !feet.falls(q) && (k.bed || k.theirBed || k.theirs > 1 || F.left().includes('ball')) && clear(q, chest(k.o)) ? likes(q, k) : 0), atIt],
+      ['leaps with a fire ball', (q, k) => (k.raids && k.theirBed && kit.jump && !kit.leapt && k.now > q.leapAt && q.has.fireball && !kit.live && k.now >= F.breath && k.goal > F.half / BLOCK && k.goal < 13 && (kit.due('jump') || raid.work(k.o, null) > WORTH) && !k.walled && ground.feet(q.me) < 1 && !(k.higher > 1 && Math.abs(k.o.me.x - bedAt(k.o)) < 2 * BLOCK * env.S) ? (kit.due('jump') ? Infinity : 600) : 0), leaps],
+      ['a fire ball at its cover', (q, k) => (k.raids && k.theirBed && F.war.ball && spare(q) > 0 && !kit.live && k.now >= F.breath && k.goal > NEAR && !(k.there && k.far < 2.4) && ground.feet(q.me) < 1 && faceOf(k.o) ? (kit.due('fireball') ? Infinity : 400) : 0), atCover],
+      ['a fire ball at it', (q, k) => (k.there && spare(q) > 0 && !kit.live && !k.o.fire && kit.star !== k.o && k.now >= F.breath && !F.early() && k.far > 3.2 && k.far < 10 && !feet.falls(q) && (k.bed || k.theirBed || k.theirs > 1 || F.left().includes('ball')) && clear(q, chest(k.o)) ? likes(q, k) : 0), atIt],
     ],
   };
 }

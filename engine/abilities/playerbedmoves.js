@@ -44,8 +44,10 @@ export function makeMoves(F) {
       const t0 = clockNow();
       while (!inReach(q)) {
         if (!sword.up(o) || clockNow() - t0 > (i ? 420 : ms) || !feet.falls(q) && above(q)) return;
+        const at = clockNow();
         await runs(g, q, () => o.me.x - dirTo(q) * 11 * U(), { ms: 60, near: 2.5, fast: o.flees ? 1.35 : 1 });
-        if (!feet.falls(q)) await tick(g);
+        // (Always a frame at least: it may be right there already, and still stunned.)
+        if (!feet.falls(q) || clockNow() === at) await tick(g);
         // (Something is in between that it doesn't get over.)
         if (!q.b.air && raid.wallTo(q) && clockNow() - q.b.blocked < 100) return 'walled';
       }
@@ -137,7 +139,7 @@ export function makeMoves(F) {
     if (!await runs(g, q, x, { near: 3, ms: 2200 }) && clockNow() - q.stuck < 50) q.planned = -Infinity;
     await feet.lands(g, q);
   }
-  const tired = (q, k) => k.now < q.next || q.plan === 'run' && !q.foe.flees && k.theirs === 1 || q.plan === 'top';
+  const tired = (q, k) => k.now < q.next || kit.star === q.foe || q.plan === 'run' && !q.foe.flees && k.theirs === 1 || q.plan === 'top';
 
   // ---------- what there is to choose from ----------
   // [its name, how much it would like to be next, what it does]
