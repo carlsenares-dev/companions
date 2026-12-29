@@ -94,7 +94,10 @@ export async function open(name, ids, { on = 'floor', at = 0.5, n = 1, options =
     }
   };
   let current = world;
-  const canvas = document.createElement('canvas');
+  // (Nobody looks at the picture: it is one pixel large, whatever size it is given. Of a whole screen, frame by frame, a computer without a
+  // graphics card would do little else.)
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 });
+  for (const side of ['width', 'height']) { let given = 1; Object.defineProperty(canvas, side, { get: () => given, set(size) { given = size; } }); }
   const runtime = await createRuntime({ canvas, designs: await designsOf(ids), clock, languages: { preferred: () => ['en'] },
     world: { snapshot: () => current }, storage: { get: k => saved.get(k), set: (k, v) => saved.set(k, v) },
     options: { companions: ids, alive: false, ...options } });

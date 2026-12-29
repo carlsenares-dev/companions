@@ -70,7 +70,6 @@ export const naps = {
   },
   after(me, ordinary) {
     const row = MODES[modeOf(me)];
-    if (row && me.napLater && clockNow() < me.napLater) return Infinity;
     return !row ? ordinary : row.tired == null ? Infinity : Math.max(ordinary, row.tired * 60000);
   },
   asleep(me) { if (me.napState) me.napState.slept = true; },
@@ -170,7 +169,6 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   if (!size || louder(size, row.largest) || id === 'pointer' && !row.pointer ||
       ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil) return 'mode';
   const owner = outer?.turn?.owner;
-  if (size === 'big' && screenMode.events?.waiting && !owner?.event && !events.has(id)) return 'turn';
   if (!takesTurn(what) && !owner) return null;
   if (mode === 'ambient' && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < 600000) return 'mode';
   if (row.turn && !louder(row.turn, size)) {

@@ -6,7 +6,6 @@ import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
 import { loadEveryone } from '../engine/designs.js';
-import { order, screenMode } from '../engine/modes.js';
 import { createRuntime } from '../runtime/index.js';
 import { firstFiles, restoreCast } from '../runtime/first-files.js';
 import { createBrowserInput } from '../runtime/input.js';
@@ -86,35 +85,11 @@ const runtime = await createRuntime({ canvas, designs: await loadEveryone(), wor
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { mode: params.get('mode'), companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
 const { run, runPair, runGroup, startParty, startDuel, turnEvil } = runtime.commands;
-
-if (runtime.inspect.mode) {
-  const box = document.createElement('label'), select = document.createElement('select'), next = document.createElement('small');
-  box.id = 'mode';
-  box.append('Mode ', select, next);
-  for (const mode of order) select.add(new Option(mode[0].toUpperCase() + mode.slice(1), mode));
-  document.querySelector('.tools').prepend(box);
-  const names = { party: 'Party', duel: 'Duel', ball: 'Basketball', evil: 'Evil spell', bug: 'Bug', own: 'Own move' };
-  function update() {
-    select.value = runtime.inspect.mode;
-    const opening = screenMode.events.opening;
-    const left = t => t.interval - t.elapsed;
-    const timer = clocks.filter(t => t.possible).sort((a, b) => left(a) - left(b))[0];
-    const kind = opening?.due.values().next().value ?? timer?.kind;
-    const s = opening || !timer ? 0 : Math.ceil(left(timer) / 1000);
-    const when = s <= 0 ? 'due now' : 'in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-    const text = kind ? names[kind] + ' ' + when : 'No event due';
-    if (next.textContent !== text) next.textContent = text;
-  }
-  on(select, 'change', () => runtime.commands.setMode(select.value));
-  runtime.on('mode', update);
-  runtime.on('frame', update);
-  update();
-}
 const setOnScreen = (me, on) => runtime.setOnScreen(me.design.id, on);
 const restored = restoreCast(runtime, kept, first);
 // Clawd starts on the search bar.

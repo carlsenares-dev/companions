@@ -70,7 +70,7 @@ function dropped(me, { x, y }, angle, colors, { vx, vy, spin, spills }) {
     if (gone >= 1) { fx.star(cup.x, cup.y, 280); props.delete(cup); return; }
     drawCup(look, cup.x, cup.y, cup.rot, s * (gone > 0 ? 1 - gone : 1), colors, { full: spills && !cup.lies ? 0.8 : 0 });
   }, last: born };
-  props.add(cup, me);
+  props.add(cup);
 }
 
 // ---------- the sip ----------
@@ -110,7 +110,7 @@ export function drink({ D, me, f, foe, o, tell, late }, kind) {
       // (Cut short: down it falls, and all that was in it is on the ground. Not where somebody has put it since, nor when it is off the screen.)
       const hand = handPoint(me, 'R'), angle = pointing(me, held.tilt);
       props.delete(held);
-      if (!D.cancelled && me.alpha >= 0.5 && !putSince(g)) dropped(me, hand, angle, colors, drunk ? { vx: -dir * 26, vy: -62, spin: -dir * 11 } : { vx: dir * 6, vy: -14, spin: dir * 7, spills: true });
+      if (me.alpha >= 0.5 && !putSince(g)) dropped(me, hand, angle, colors, drunk ? { vx: -dir * 26, vy: -62, spin: -dir * 11 } : { vx: dir * 6, vy: -14, spin: dir * 7, spills: true });
       me.rot = 0;
       if (!drunk) { state = 'over'; tell.spilt = true; }
     }
@@ -164,18 +164,25 @@ const DOES = { quick, high: leaps, unseen };
 
 // A third quicker. (What it is in the middle of goes on as it began: a move asks for its pace once. And somebody whose blow is on its way
 // counts on the quicker answer, so that long it stays.)
-function quick({ me, f, o, colors, until }) {
+export function speedTrail(me, colors) {
   let last = { x: me.x, y: me.y - me.jump }, n = 0;
+  return () => {
+    const s = me.s, x = me.x, y = me.y - me.jump, dx = x - last.x, far = Math.abs(dx);
+    if (me.alpha >= 0.5 && far > 0.12 * s && far < 12 * s) for (let k = 0, m = Math.ceil(far / (0.8 * s)); k < m; k++) {
+      const t = k / m, low = 0.6 + 1.5 * (n++ % 2);
+      fx.emit({ kind: 'square', x: lerp(last.x, x, t) - Math.sign(dx) * 2.5 * s, y: lerp(last.y, y, t) - low * s, life: 460, size: 0.75, color: colors[n % 3 ? 0 : 1], shrink: true, fade: 0.9 });
+    }
+    last = { x, y };
+  };
+}
+
+function quick({ me, f, o, colors, until }) {
+  const trail = speedTrail(me, colors);
   f.pace = PACE; f.quick /= PACE;
   const it = { over: false,
     frame(now) {
       if (now > until && !o.attack) return it.ends();
-      const s = me.s, x = me.x, y = me.y - me.jump, dx = x - last.x, far = Math.abs(dx);
-      if (me.alpha >= 0.5 && far > 0.12 * s && far < 12 * s) for (let k = 0, m = Math.ceil(far / (0.8 * s)); k < m; k++) {
-        const t = k / m, low = 0.6 + 1.5 * (n++ % 2);
-        fx.emit({ kind: 'square', x: lerp(last.x, x, t) - Math.sign(dx) * 2.5 * s, y: lerp(last.y, y, t) - low * s, life: 460, size: 0.75, color: colors[n % 3 ? 0 : 1], shrink: true, fade: 0.9 });
-      }
-      last = { x, y };
+      trail();
     },
     ends() { if (it.over) return; it.over = true; f.pace = 1; f.quick *= PACE; } };
   return it;
