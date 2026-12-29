@@ -318,7 +318,7 @@ export function canBeFound(source, name, part) {
 export const without = (source, name, part) => setPart(name === 'front' && addedAt(source, 'side', part) ? setPart(source, 'side', part, NONE) : source, name, part, NONE);
 
 export const touch = ([a0, b0, a1, b1], [c0, d0, c1, d1]) => a0 <= c1 && c0 <= a1 && b0 <= d1 && d0 <= b1;
-// An eye the finder is sure about is looked for again when it's colored anew; one a person said yes to stays where it is.
+// An eye the finder is sure about is looked for again when it's colored anew; one only a person saw stays where it is.
 export function eyeTaken(source, name, { box, twin, sure }) {
   const value = viewOf(source, name).eyes, fresh = [box, twin].filter(Boolean), old = value.how === 'auto' || value.how === 'painted' ? value.boxes.filter(one => !fresh.some(q => touch(one, q))) : [];
   const boxes = [...old, ...fresh].sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MOST.eyes);

@@ -1,4 +1,4 @@
-import { accepted, drawn, gate, idFor, inFile, isSwitched, listOf, rowOf, scenario } from './lib/animation-windows.mjs';
+import { MOMENTS, accepted, drawn, gate, idFor, inFile, isSwitched, listOf, rowOf, scenario } from './lib/animation-windows.mjs';
 import { byChance } from './lib/dances-outside.mjs';
 import { fileOut, hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
@@ -104,10 +104,12 @@ scenario(import.meta.url, 'Travel is a separate action and its off switch stays 
 
 // Each day covers all the operation families, in a different order. The book contains only the
 // bytes a person agreed to save. File checks run after every operation, in both open windows.
-const MOMENTS = ['hop', 'travel', 'pointer', 'win', 'lose', 'walk', 'fly', 'sleep', 'attack', 'idle', 'dance'];
+// Keep the same seed for the moments that came first here.
+const first = ['hop', 'travel', 'pointer', 'win', 'lose'];
+const days = [...first, ...MOMENTS.filter(as => !first.includes(as))];
 onBoth(import.meta.url, 'Seeded days preserve files through edits, refusals, reloads and transfers', async ({ w, kind, finish, tick, t }) => {
   const failed = [];
-  for (const [seed, as] of MOMENTS.entries()) {
+  for (const [seed, as] of days.entries()) {
     const random = byChance(`${kind} ${seed}`), companion = as === 'fly' ? JELLY : BIT;
     let left = await finish(w.restart()), right = kind === 'preview' ? await finish(w.open()) : left;
     const id = idFor(seed + 12), trail = [];

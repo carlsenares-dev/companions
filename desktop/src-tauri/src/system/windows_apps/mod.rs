@@ -21,7 +21,7 @@
 //!
 //! The user's switches (`SpotRules`, from `AppsControl`) come first: what they switch off is not
 //! read at all (a program's windows are passed over before any UI Automation call, as are the
-//! desktop's icons and the taskbar), and is forgotten the moment they do; what they switch on is
+//! desktop's icons, unless text is to be kept free, and the taskbar), and is forgotten the moment they do; what they switch on is
 //! looked at on the next wake-up. With everything off nothing is called.
 //!
 //! - `uia.rs`: the automation object, elements as cached, visible lines, programs.
@@ -71,7 +71,7 @@ use super::spots::{
 };
 use super::tab::{Tab, Why};
 use super::windows::DpiScope;
-use super::{AppParts, AppWindow, Engine, On, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
+use super::{AppParts, AppWindow, Engine, On, OnDesktop, Rect, Snapshot, Spot, WebWindow, DEFAULT_SIZE};
 use self::controls::Web;
 use self::page::Pages;
 use self::uia::{app_pid, collect, hwnd, image_path, read_lines, timed_out, El, Pattern, Program, Programs, Text, Uia};
@@ -183,6 +183,8 @@ struct Found {
     /// front (`placed`).
     pages: HashMap<u64, PagePlaced>,
     desktop: Vec<Spot>,
+    /// Where the desktop's icons are, while text is kept free (`SpotRules::keep_free`).
+    icons: Vec<OnDesktop>,
     taskbars: Vec<Spot>,
     taskbar_at: Vec<(u64, Rect)>,
     /// Windows that show web content, as told apart.
@@ -249,6 +251,11 @@ impl Apps {
     pub(super) fn place(&self, snapshot: &Snapshot) -> Vec<Spot> {
         let found = Arc::clone(&self.shared.lock().found);
         placed(&found, snapshot, front(snapshot), &self.control.rules(), &self.control.bodies())
+    }
+
+    /// Where the desktop's icons are, as far as they are to be kept free (`Snapshot::icons`).
+    pub(super) fn icons(&self) -> Vec<OnDesktop> {
+        if self.control.rules().keep_free { self.shared.lock().found.icons.clone() } else { Vec::new() }
     }
 
     /// The windows of this snapshot that show web content, the one in front marked.
@@ -600,6 +607,8 @@ struct Looker {
     control: AppsControl,
     seen: HashMap<u64, Seen>,
     desktop: Vec<Spot>,
+    /// The cells of the icons those are on.
+    icons: icons::Cells,
     desktop_looked: Option<Instant>,
     background: super::spots::Background,
     taskbars: Vec<Spot>,
@@ -638,6 +647,7 @@ impl Looker {
             size: DEFAULT_SIZE,
             seen: HashMap::new(),
             desktop: Vec::new(),
+            icons: Vec::new(),
             desktop_looked: None,
             background: Default::default(),
             taskbars: Vec::new(),
@@ -727,9 +737,10 @@ impl Looker {
         }
         let was = std::mem::replace(&mut self.rules, rules);
         let rules = &self.rules;
-        if !rules.icons {
+        if !rules.looks_at_icons() {
             self.desktop.clear();
-        } else if !was.icons {
+            self.icons.clear();
+        } else if !was.looks_at_icons() {
             self.desktop_looked = None;
         }
         if !rules.taskbar {
@@ -815,9 +826,11 @@ impl Looker {
                 super::spots::expire(&mut s.controls, s.looked, started, cadence.back_controls, &self.control);
             }
         }
-        if rules.icons && self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
+        if rules.looks_at_icons() && self.parts.desktop && in_budget() && due(self.desktop_looked, cadence.desktop, now) {
             let t0 = Instant::now();
-            let result = refresh_desktop(&mut self.desktop, snapshot, || icons::icon_spots(&self.uia, &mut self.programs, &snapshot.monitors));
+            let mut known = (std::mem::take(&mut self.icons), std::mem::take(&mut self.desktop));
+            let result = refresh_desktop(&mut known, snapshot, || icons::icon_spots(&self.uia, &mut self.programs, &snapshot.monitors));
+            (self.icons, self.desktop) = known;
             if let Some(success) = result {
                 self.desktop_looked = Some(now);
                 self.count(t0.elapsed(), !success);
@@ -1259,7 +1272,8 @@ impl Looker {
             let spots = seen.controls.iter().chain(&seen.lines).map(on).collect();
             windows.insert(w.id, Placed { at: seen.at, spots });
         }
-        Found { windows, pages, desktop: self.desktop.clone(), taskbars: self.taskbars.clone(), taskbar_at: self.taskbar_at.clone(), web }
+        let icons = if self.rules.keep_free { icons::occupied(&self.icons) } else { Vec::new() };
+        Found { windows, pages, desktop: self.desktop.clone(), icons, taskbars: self.taskbars.clone(), taskbar_at: self.taskbar_at.clone(), web }
     }
 
     fn count(&mut self, took: Duration, failed: bool) {
@@ -1339,15 +1353,15 @@ fn mostly_inside(r: &Rect, outer: &Rect) -> bool {
     outer.intersect(r).is_some_and(|i| area(&i) * 2 > area(r))
 }
 
-/// None while covered. Keep the last supports and leave the scan due.
-fn refresh_desktop(desktop: &mut Vec<Spot>, snapshot: &Snapshot, read: impl FnOnce() -> Option<Vec<Spot>>) -> Option<bool> {
+/// None while covered. Keep what is known of the icons (`desktop`) and leave the scan due.
+fn refresh_desktop<T: Default>(desktop: &mut T, snapshot: &Snapshot, read: impl FnOnce() -> Option<T>) -> Option<bool> {
     let shows = snapshot.monitors.iter().any(|m| !snapshot.windows.iter().any(|w| w.bounds.contains(&m.work)));
     if !shows && !icons_always() {
         return None;
     }
-    let spots = read();
-    let success = spots.is_some();
-    *desktop = spots.unwrap_or_default();
+    let found = read();
+    let success = found.is_some();
+    *desktop = found.unwrap_or_default();
     Some(success)
 }
 
@@ -1649,6 +1663,22 @@ mod tests {
         let here = placed(&looker.found(&snap), &screen_with(&w, shift(&at, 0, -10)), None, &SpotRules::default(), &[]);
         let search = here.iter().find(|s| s.id == "search").unwrap();
         assert_eq!((search.y, search.bar), (1060, Some(Rect::new(10, 1030, 250, 1060))));
+    }
+
+    #[test]
+    fn the_icons_are_told_while_text_is_kept_free_also_when_nobody_goes_there() {
+        let (_, mut looker, w) = window_with(&[]);
+        let snap = screen_with(&w, Rect::new(0, 1030, 1920, 1080));
+        let (cell, off) = (Rect::new(0, 100, 120, 170), || SpotRules::new(false, true, true, Vec::<String>::new()));
+        (looker.icons, looker.desktop) = (vec![(1, cell)], vec![Spot { on: On::Desktop, ..spot("icon1", 104, "explorer.exe") }]);
+        let told = |looker: &Looker| looker.found(&snap).icons.iter().map(|i| (i.key.clone(), i.bounds)).collect::<Vec<_>>();
+        let places = |looker: &Looker, rules: &SpotRules| placed(&looker.found(&snap), &snap, None, rules, &[]).iter().filter(|s| s.on == On::Desktop).count();
+        assert_eq!((told(&looker), places(&looker, &SpotRules::default())), (vec![], 1), "off: nothing more is told than their places");
+        let free = off().with_keep_free(true);
+        looker.follow(free.clone());
+        assert_eq!((told(&looker), places(&looker, &free)), (vec![("desktop:icon1".to_string(), cell)], 0));
+        looker.follow(off());
+        assert!(looker.icons.is_empty() && looker.desktop.is_empty() && told(&looker).is_empty());
     }
 
     #[test]

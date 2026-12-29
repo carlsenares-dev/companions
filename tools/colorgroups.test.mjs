@@ -22,15 +22,18 @@ test('hair, face, jacket and shoes are a group each, with their shades', () => {
   assert.deepEqual([at('#4E9B47').part, at('#4E9B47').bare, at('#4E9B47').colors], ['top', false, ['#4E9B47', '#3B7A38']]);
   assert.deepEqual(groups.filter(g => g.bare).map(g => [g.part, g.colors]), [['top', ['#F0C09A']]]);
   assert.deepEqual(at('#5A3418').part, 'legs');
-  // From its top left on: its hair first, its boots last. Its left side is its right one mirrored, so it isn't there.
+  // From its top left on: its hair first, its boots last.
   assert.deepEqual([groups[0], groups.at(-1)], [at('#B4441F'), at('#5A3418')]);
-  assert.deepEqual(views, ['front', 'right']);
+  assert.deepEqual(views, ['front', 'right', 'left']);
   assert.deepEqual(groups[0].squares.front[0], [-4, -16]);
 });
 
-test('its left side is there when it shows something that the others don\'t', () => {
-  const sides = Object.fromEntries(skins.map(design => [design.id, colorGroups(design).views.join()]));
-  assert.ok(Object.values(sides).includes('front,right'));
+test('a player skin always has the same three views; of others the left side is there when it shows something that the rest don\'t', () => {
+  for (const design of skins) assert.deepEqual(colorGroups(design).views, ['front', 'right', 'left'], design.id);
+  const alike = skins.filter(({ body }) => !body.side.left);
+  assert.ok(alike.length > 0, 'one without a left side of its own');
+  for (const design of alike) for (const { squares } of colorGroups(design).groups) assert.deepEqual(squares.left.map(([c, r]) => [-1 - c, r]).sort(), squares.right.toSorted(), `${design.id}: mirrored`);
+  assert.ok(ours.some(design => colorGroups(design).views.join() === 'front,right'));
   const one = testDesign('gardener'), { side } = one.body;
   const patch = { ...one, body: { ...one.body, palette: { ...one.body.palette, '\u01D0': '#1030F0' }, side: { ...side, left: { art: side.art.map((row, r) => (r === 2 ? row.slice(0, 3) + '\u01D0' + row.slice(4) : row)), arm: one.body.arms.art, leg: one.body.legs.sideArt } } } };
   assert.deepEqual(colorGroups(patch).views, ['front', 'right', 'left']);

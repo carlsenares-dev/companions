@@ -171,7 +171,7 @@ const CHECKS = {
     const dark = await isOne(page);
     await page.choose('look:color', 3);
     const rose = await isOne(page);
-    check(dark === seen.true && rose && rose !== dark && await page.see("const { theme, color } = $('.sheet').dataset; return theme === 'dark' && color === 'rose';"), 'looks: what is chosen in the menu is the head\'s, too', { dark, rose });
+    check(dark === seen.true && rose === dark && await page.see("const { theme, color } = $('.sheet').dataset; return theme === 'dark' && color === 'rose';"), 'looks: what is chosen in the menu is the head\'s, too, and the ground is the same in every color', { dark, rose });
     await page.send('Page.reload');
     await page.until('return Companions.regions().length > 0;');
     await page.send('Network.setBlockedURLs', { urls: ['*/designs-*'] });
@@ -196,7 +196,7 @@ const CHECKS = {
     check(everyone.keys.includes('size') && everyone.keys.includes('level') && everyone.keys.includes('event:parties'), 'rows: Everyone has their size, their activity and what happens now and then', everyone.keys.join());
     check(add.keys.filter(key => key.startsWith('add:')).length === ALL && add.keys.filter(key => key.startsWith('put:')).length === ALL, `rows: Add companions has all ${ALL}, each with its switch`);
     check(looks.keys.includes('skin:gold') && moves.keys.includes('show:sleep:nap') && moves.keys.some(key => key.startsWith('does:')), 'rows: one of them has its looks, and its moves with their check marks');
-    check(settings.parts.join() === 'app,about' && ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'source'].every(key => settings.keys.includes(key)), 'rows: Settings has the language, how the menu looks and where the code is, and nothing about a computer', settings);
+    check(settings.parts.join() === 'app,about' && ['language', 'look:theme', 'look:color', 'look:density', 'look:moves:groups', 'look:dots:pictures', 'source'].every(key => settings.keys.includes(key)), 'rows: Settings has the language, how the menu looks and where the code is, and nothing about a computer', settings);
     check(await page.see("return !$('.companions-menu iframe') && $('.little canvas.little-still').width > 0;"), 'rows: the picture is a still one');
     await page.fine('rows');
   },
@@ -261,8 +261,8 @@ const CHECKS = {
     await page.choose('look:theme', 1);
     await page.choose('look:color', 1);
     await page.press(at('look:density'));
-    await page.choose('look:moves', 1);
-    await page.choose('look:dots', 1);
+    await page.press(at('look:moves:groups'));
+    await page.press(at('look:dots:pictures'));
     const looks = Object.fromEntries(Object.entries(await page.kept()).filter(([key]) => /panel\.(theme|color|density|moves|dots|colors|list|filter|columns|tab)$/.test(key)).map(([key, value]) => [key.replace('companions.panel.', ''), value]));
     check(same(Object.entries(looks).sort(), [['color', 'lilac'], ['density', 'compact'], ['dots', 'pictures'], ['moves', 'groups'], ['theme', 'light']]), 'keeps: how the menu looks, each under its name', looks);
     await page.press('.motion label', 1);

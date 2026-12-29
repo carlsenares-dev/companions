@@ -49,6 +49,8 @@ function keysIn(texts) {
 }
 // The longest names a person can give (engine/made-file.js: 24 characters), each one word of wide letters.
 const LONGEST = { ru: 'Щ'.repeat(24), ja: 'ウルトラスーパーハイパーデラックスロボットマスタ' };
+// A time is written by the system in the language it's in ("30 min", everyone-snow.js: inWords), and several write it as English does.
+const isTime = (text, code) => ['minute', 'hour'].some(unit => plain(new Intl.NumberFormat(code, { style: 'unit', unit, unitDisplay: 'short' }).format(Number(text.match(/\d+/)?.[0]))) === text);
 const KEYS = new Set(ENGLISH.flatMap(([key]) => [key, key.replace(/^menu\./, '')]).filter(key => key.includes('.')));
 
 const CONTROLS = 'button, input, summary';
@@ -92,7 +94,8 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       return new DOMRect(x + left, y, width - left - right, height);
     }
 
-    const skips = [isHeard, '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
+    // (.heard: a hint that only a screen reader reads out. It takes no room, but its words count as looked at, textsIn.)
+    const skips = [isHeard, '.heard', '[hidden], svg, canvas, details:not([open]) > :not(summary)', leaveOut].filter(Boolean).join(', ');
     const things = [], walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
       node => (node.nodeType === 1 && (node.matches(skips) || !isThere(node)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT));
     for (let node = walker.currentNode; node; node = walker.nextNode()) {
@@ -149,9 +152,9 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const scrollers = [];
       for (let at = isText ? parent : parent.parentElement; at && at !== root && !at.matches(menu); at = at.parentElement) if (scrolls(style(at).overflowY)) scrollers.push(at);
       thing.scrollers = scrollers;
-      // The "…" of a text that is a hair too wide, and a search field's words, which are no text of the page.
+      // The "…" of a text that is a hair too wide, and the words in an empty field, which are no text of the page.
       if (isText && !said && style(parent).textOverflow === 'ellipsis' && parent.scrollWidth > parent.clientWidth && !readable(parent, text)) add('cut', text, `cut off by ${parent.scrollWidth - parent.clientWidth} px in ${name(parent)}`);
-      if (node.placeholder) {
+      if (node.placeholder && node.matches(':placeholder-shown')) {
         const paint = document.createElement('canvas').getContext('2d'), s = style(node);
         paint.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
         const over = paint.measureText(node.placeholder).width - node.clientWidth + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
@@ -230,17 +233,11 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
     keyOf = keysIn(own);
     mine = new Set(own.map(([, text]) => text));
     forms = new Set([...mine].map(empty));
-    // The label of a companion's button joins two translated words (everybody.js).
-    const table = new Map(own);
-    for (const [key, name] of own) if (key.startsWith('companion.') && key.endsWith('.name')) {
-      const kind = table.get(key.replace(/\.name$/, '.kind'));
-      if (kind) mine.add(`${name}, ${kind}`);
-    }
   }
   const inWords = ({ text, says }) => `“${short(text)}”${keyOf(text) ? ` (${keyOf(text)})` : ''} ${says}`;
   function strangers(root) {
-    // (Two of them with a colon between, “Skin: Original”: each for itself, since both can be the same word in another language.)
-    const isKnown = text => mine.has(text) || isName(text), isMine = text => isKnown(text) || (text.includes(': ') && text.split(': ').every(isKnown)), out = [];
+    // (Two of them with a colon or a comma between, “Skin: Original” or “Bit, Block”: each for itself, since both can be the same word in another language.)
+    const isKnown = text => mine.has(text) || isName(text) || isTime(text, code), isMine = text => isKnown(text) || [': ', ', '].some(by => text.includes(by) && text.split(by).every(isKnown)), out = [];
     if (code === 'en') for (const [key, selector] of Object.entries(apart)) {
       const button = root.querySelector(selector);
       if (button && isThere(button) && plain(button.innerText) === STRINGS[key]) buttons.add(key);
@@ -318,7 +315,8 @@ export async function stroke(...squares) {
   send('pointerup', squares.at(-1));
   await frames();
 }
-const key = which => one(`[data-focus="${which}"]`);
+// (An open editor lies over the page it came from, which has a Back of its own.)
+export const key = which => one(`.companion-maker [data-focus="${which}"]`) ?? one(`[data-focus="${which}"]`);
 // A press whose answer takes a while.
 export async function pressed(which, done, what = which) { key(which).click(); await until(done, what); }
 
@@ -327,22 +325,20 @@ export async function pressed(which, done, what = which) { key(which).click(); a
 export async function throughEditor({ visit, open, other, app }) {
   const has = which => () => key(which) !== null;
   await open();
-  await until(has('start:legs'), 'the first question');
-  for (const kind of ['legs', 'noLegs', 'floats']) {
-    await pressed(`start:${kind}`, () => all('.ed-shape[data-shape]').length && all('.ed-shape[data-shape]').every(shape => shape.dataset.kind === kind), 'its shapes');
-    await visit(`coloring, what it will be: ${kind}`);
-  }
-  await pressed('start:legs', () => key('start:legs').classList.contains('on'));
+  await until(has('start:empty'), 'the first question');
+  await visit('coloring, the first question');
+  await pressed('start:templates', () => all('.ed-shape[data-shape]').length, 'the templates');
+  await visit('coloring, the templates');
   await pressed('start:empty', () => one('.ed-paper'), 'the grid');
   for (const tool of ['pencil', 'fill', 'picker', 'select', 'size']) {
     await pressed(`tool:${tool}`, () => key(`tool:${tool}`).getAttribute('aria-pressed') === 'true');
     await visit(`coloring, an empty grid: ${tool}`);
   }
-  await pressed('back', () => !one('.companion-maker'));
+  await pressed('back', has('start:empty'), 'Back from an empty grid to the first question');
+  await pressed('back', () => !one('.companion-maker'), 'Back from the first question to the menu');
   await other();
-  await until(() => one('.ed-paper') && key('known:eyes') && key('blink:click'), 'the editor');
+  await until(() => one('.ed-paper') && key('known:eyes'), 'the editor');
   await visit('coloring one without eyes');
-  await pressed('blink:none', () => !key('blink:none'));
   for (const [part, kind] of [['eyes', 'round'], ['arms', 'block'], ['legs', 'block2']]) {
     await pressed(`known:${part}`, () => key(`ready:${part}:${kind}`), `the row ${part}`);
     await visit(`coloring, its ${part}`);
@@ -364,6 +360,6 @@ export async function throughEditor({ visit, open, other, app }) {
   await until(() => one('.ed-bad') && one('.notice'), '“Not kept”');
   await visit('coloring, not kept');
   delete app.fail.draft_save;
-  await pressed('back', () => !one('.companion-maker'));
+  await pressed('back', () => !one('.companion-maker'), 'Back to the menu after one that was not kept');
   await until(() => !one('.notice'), 'the next try');
 }

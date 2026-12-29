@@ -1,11 +1,11 @@
-// page-looks: 65 checks, on the preview
+// page-looks: 66 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: the list of kinds
 // and the one that is open, what is tried on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // page-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
-const { openColoring } = await import('/maker/coloring.js'), { check, menu, openFresh, openWindow, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
+const { writeHat } = await import('/engine/own-file.js'), { openColoring } = await import('/maker/coloring.js'), { check, menu, openFresh, openWindow, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 const RED = '#e5484d', BLUE = '#3db4f5', say = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 document.querySelector('#settings').scrollIntoView();
 
@@ -72,8 +72,9 @@ await part('trying on', async () => {
   await me.kind('hat');
   const none = me.on('hat:none');
   check('“None” is a word and has no picture; the other hats have one', none.textContent, none.textContent === 'None' && !none.querySelector('canvas') && !!me.on('hat:crown').querySelector('canvas'));
-  const box = el => [el.offsetWidth, el.offsetHeight], name = el => Math.round(el.querySelector('small').getBoundingClientRect().top);
-  check('it is as large as the pictures, and its word stands where their names do', [none, me.on('hat:crown')].map(el => [box(el), name(el)]), String(box(none)) === String(box(me.on('hat:crown'))) && name(none) === name(me.on('hat:crown')));
+  // (It has a row of its own, over somebody's own hats.)
+  const box = el => [el.offsetWidth, el.offsetHeight], name = el => Math.round(el.querySelector('small').getBoundingClientRect().top - el.getBoundingClientRect().top);
+  check('it is as large as the pictures, and its word stands as high as their names do', [none, me.on('hat:crown')].map(el => [box(el), name(el)]), String(box(none)) === String(box(me.on('hat:crown'))) && name(none) === name(me.on('hat:crown')));
   await me.kind('skin');
   on(me, 'skin:gold', 'pointerenter'); await pause(260);
   await me.click('skin:blue'); on(me, 'skin:blue', 'pointerenter'); leaves(me, 'skin:blue'); await pause(300);
@@ -131,12 +132,10 @@ await part('what is tried on, and its control goes', async () => {
   check('it’s over, whatever took it away', seen, Object.entries(seen).every(([way, its]) => its === (way.endsWith('seen') ? 'close, close' : 'chute, close')));
 });
 
-await part('a press', async () => {
-  me.close(); me = await listens(await openFresh([760, 532]));
-  me.runtime.setCompanion('clawd', { skin: 'original', outfit: { head: 'none', body: 'none' } });
-  me.panel.choose('clawd'); await pause(100);
+// Presses these, one after the other, and gives what was wrong: something moved, or it isn't on.
+async function presses(keys) {
   const body = () => me.one('.body'), wrong = [];
-  for (const [kind, key] of [['skin', 'skin:gold'], ['skin', 'skin:blue'], ['skin', 'skin:original'], ['hat', 'hat:crown'], ['hat', 'hat:none'], ['clothes', 'clothes:cape']]) {
+  for (const [kind, key] of keys) {
     await me.kind(kind);
     const el = me.on(key);
     if (!el) { wrong.push(`there is no ${key}`); continue; }
@@ -148,12 +147,35 @@ await part('a press', async () => {
     if (me.focus() !== key || me.on(key) !== el) wrong.push(`${key}: the focus is on ${me.focus()}`);
     if (el.getAttribute('aria-pressed') !== 'true') wrong.push(`${key} isn’t on`);
   }
+  return wrong;
+}
+await part('a press', async () => {
+  me.close(); me = await listens(await openFresh([760, 532]));
+  me.runtime.setCompanion('clawd', { skin: 'original', outfit: { head: 'none', body: 'none' } });
+  me.panel.choose('clawd'); await pause(100);
+  const wrong = await presses([['skin', 'skin:gold'], ['skin', 'skin:blue'], ['skin', 'skin:original'], ['hat', 'hat:crown'], ['hat', 'hat:none'], ['clothes', 'clothes:cape']]);
   check('takes effect at once, and the page’s height, where it’s scrolled to and the focus stay', wrong, !wrong.length);
   undo(me); await until(() => told(me), 'what was undone');
   check('it has its Undo, which says what it was', told(me), told(me).startsWith('Undone: Clawd: ') && me.on('clothes:none').getAttribute('aria-pressed') === 'true');
   undo(me, { shiftKey: true }); await until(() => me.on('clothes:cape').getAttribute('aria-pressed') === 'true', 'the cape');
   check('and its Redo', told(me), told(me).startsWith('Redone: Clawd: '));
   me.runtime.setCompanion('clawd', { outfit: { body: 'none' } });
+});
+
+await part('a press on a hat of one’s own', async () => {
+  const wrong = [], hat = newMadeId();
+  for (const size of [[1040, 782], [760, 532], [420, 720]]) {
+    me.close(); me = await openFresh(size);
+    await me.made.takeIn(writeHat({ for: 'everyone', hat: { id: hat, name: 'Straw hat', colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] } }));
+    me.runtime.setCompanion('bit', { outfit: { head: hat, body: 'none' } });      // (so that the line of the other one says who else wears it)
+    me.runtime.setCompanion('clawd', { outfit: { head: 'none', body: 'none' } });
+    me.panel.choose('clawd'); await pause(100); await me.kind('hat'); await until(() => me.on(`hat:${hat}`), 'the hat');
+    wrong.push(...(await presses([['hat', `hat:${hat}`], ['hat', 'hat:crown'], ['hat', `hat:${hat}`], ['hat', 'hat:none']])).map(what => `${size.join(' x ')}: ${what}`));
+  }
+  me.runtime.setCompanion('bit', { outfit: { head: 'none', body: 'none' } }); await pause(60);
+  me.close();
+  for (const key of Object.keys(localStorage)) if (key.includes(hat)) localStorage.removeItem(key);
+  check('one’s own, one of ours, nothing: whatever is on, the hats to choose from stay where they are', wrong, !wrong.length);
 });
 
 await part('how large', async () => {
@@ -312,7 +334,8 @@ await part('the list where there is little room', async () => {
     me.panel.hide(); await pause(40); me.panel.show();         // (Chrome only looks at a container again, in the letters it has, when that is another size)
     me.runtime.setOptions({ language: 'de' }); await until(() => menu(me).lang === 'de', 'German');
     const { id: nova } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
-    const boxes = () => [...me.all('.kind button, .kind p, .kind small, .looks .copy')].filter(el => el.getClientRects().length).map(el => [el, el.getBoundingClientRect()]);
+    // (What is there for screen readers only has one dot of room, and nobody sees it.)
+    const boxes = () => [...me.all('.kind button, .kind p:not(.heard), .kind small, .looks .copy')].filter(el => el.getClientRects().length).map(el => [el, el.getBoundingClientRect()]);
     function look(where) {
       const body = me.one('.page > .body'), pane = body.getBoundingClientRect(), all = boxes(), name = el => `“${el.textContent.trim().slice(0, 24)}”`;
       for (const [el, b] of all) {
@@ -496,7 +519,7 @@ await part('deleted, with another page and another window open', async () => {
   const other = window.__companion;
   await until(() => other.skins.list('bit').skins.length === 2, 'both in the other window');
   await me.click(`skin:delete:bit:${sunset}`); await until(() => !me.on(`own:${sunset}`), 'it to go');
-  check('it’s gone, its line has its Undo, and the other one is untouched', me.one('.drafts').textContent, me.one('.drafts').textContent.includes(say('made.deleted', { name: 'Sunset' })) && !!me.on(`own:${moss}`) && keptOf() !== kept);
+  check('it’s gone, its line has its Undo, and the other one is untouched', me.one(':not(.own-colors) > .drafts').textContent, me.one(':not(.own-colors) > .drafts').textContent.includes(say('made.deleted', { name: 'Sunset' })) && !!me.on(`own:${moss}`) && keptOf() !== kept);
   me.panel.choose('clawd'); await pause(60);
   me.runtime.setCompanion('clawd', { skin: 'gold' }); await pause(40);
   me.on('tab:looks').focus();

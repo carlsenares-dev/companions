@@ -2,7 +2,7 @@
   "near": {"at":0,"of":"939e3b45"},
   "nap": {"at":1,"of":"cdc529bd"},
   "snowdive": {"at":2,"of":"643999c6"},
-  "snowhunt": {"at":3,"of":"1cd2ca26"},
+  "snowhunt": {"at":3,"of":"61da0391"},
   "tailtap": {"at":4,"of":"a39251ed"},
   "sitdown": {"at":5,"of":"efb1ada4"},
   "pointer": {"at":6,"of":"f931ad26"},
@@ -16,5 +16,5 @@
   "party.host": {"at":14,"of":"351e56f4"},
   "party.join": {"at":15,"of":"351e56f4"},
   "fight.evil": {"at":16,"of":"7f9e8d77"},
-  "weather": {"at":17,"of":"1cd2ca26"}
+  "weather": {"at":17,"of":"61da0391"}
 }

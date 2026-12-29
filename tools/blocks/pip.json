@@ -1,0 +1,22 @@
+{
+  "format": "companion-block",
+  "version": 1,
+  "for": "everyone",
+  "block": {
+    "id": "my-000000000002",
+    "name": "Pip",
+    "colors": {
+      "a": "#75CBBC",
+      "b": "#242D51"
+    },
+    "rows": [
+      ".aaaaaaa..",
+      "aaaaaaaaa.",
+      "aabaabaaaa",
+      "aabaabaaaa",
+      "aaaaaaaaaa",
+      ".aabbaaaa.",
+      "..aaaaaa.."
+    ]
+  }
+}
