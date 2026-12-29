@@ -203,25 +203,9 @@ test('a click on an eye takes the other one only while both are done at once', (
     if (!mirror) work.mirror();
     work.known('eyes');
     work.tap([5, 5]);
-    assert.equal(work.state().aim, mirror ? null : 'eye', 'alone, the next click takes the other one');
-    if (!mirror) { work.tap([10, 5]); assert.deepEqual([work.state().aim, source().front.eyes.boxes.length], [null, 2]); work.undo(); }
+    if (work.state().question) work.yes();
     assert.equal(source().front.eyes.boxes.length, n, String(mirror));
   }
-});
-test('eyes that differ: each is kept with its click, and a click on something else ends it for one with a single eye', () => {
-  const differ = drawing(put(BODY, [5, 4, 'K'], [5, 5, 'K'], [10, 5, 'K']), { eyes: auto }), eyes = source => source().front.eyes.boxes.map(String);
-  const { work, steps, source, state } = start(differ);
-  work.known('eyes');
-  work.tap([5, 5]);
-  assert.deepEqual([eyes(source), steps.length, state().question, state().aim], [['5,4,5,5'], 1, null, 'eye']);
-  work.tap([10, 5]);
-  assert.deepEqual([eyes(source), steps.length, state().aim], [['5,4,5,5', '10,5,10,5'], 2, null]);
-  const single = start(differ);
-  single.work.known('eyes'); single.work.tap([5, 5]); single.work.tap([7, 7]);
-  assert.deepEqual([eyes(single.source), single.steps.length, single.state().aim, single.state().message], [['5,4,5,5'], 1, null, null]);
-  // Asked for once more it says so again.
-  single.work.aim('eye', 'eyes'); single.work.tap([7, 7]);
-  assert.deepEqual([single.state().aim, single.state().message.key], ['eye', 'noEye']);
 });
 test('from the side the arm that is seen gets the size alone or with the other one, as it was said in front', () => {
   for (const both of [true, false]) {

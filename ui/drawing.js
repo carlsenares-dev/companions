@@ -49,7 +49,7 @@ export function createDrawingMenu(ctx) {
   const mine = visits.add({
     what: 'source',
     open: (v, on) => {
-      const { source, begins, name, enablePointer } = v.opensWith, editor = ctx.open(v.el, { source, begins, ways: [], enablePointer, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard,
+      const { source, begins, name, enablePointer } = v.opensWith, editor = ctx.open(v.el, { source, begins, enablePointer, used: made.drawing(v.id)?.source ?? null, name: name ?? '', check: ctx.check, clipboard,
         isOn: action => can(asChosen(runtime.inspect.all[v.id] ?? NEW), action), ...on });
       v.el.addEventListener('companions:begun', ({ detail: { way } }) => begun(v, way));
       return editor;
@@ -60,6 +60,8 @@ export function createDrawingMenu(ctx) {
     isAbout: (v, { id }) => v.id === id,
     nameOf: ({ id }) => nameOf(id),
     companion: ({ id }) => id,
+    // A page of the first question goes back to the question, and only from there out.
+    stepBack: v => tellStart(v, 'back'),
     // A ready shape that has a name is kept too: choosing it was no step. A copy of one of ours that was only looked at isn't, whatever
     // its name: it's there again with one click.
     leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name); },
@@ -262,7 +264,7 @@ export function createDrawingMenu(ctx) {
     // maker/editor/start.js). When that turns out to be a player skin, it calls otherwise().
     takeFiles: (files, otherwise) => !!mine.open && tellStart(mine.open, 'dropped', { files, otherwise }),
     // Whether they would be taken for that, so that whoever holds one over the menu can be told what is asked for.
-    takesPicture: () => !!mine.open?.el.querySelector('.ed-start:not(.ed-play-start, .ed-at-way), .ed-start .ed-way-picture'),
+    takesPicture: () => !!mine.open?.el.querySelector('.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture'),
     problems: () => drafts.problems().map(one => ({ ...one, isDraft: true })),
     destroy() { copying?.stop(); visits.leave({ destroying: true }); offDrafts(); },
   };

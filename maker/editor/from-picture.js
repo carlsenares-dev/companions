@@ -37,15 +37,15 @@ export function oneOf(files) {
 }
 
 // The drawing as a source, with its eyes, legs and arms found as in any drawing that is colored (../guess.js).
-export function sourceOf({ art, colors }) {
-  const empty = emptySource('legs', art[0].length, art.length);
+export function sourceOf({ art, colors }, kind) {
+  const empty = emptySource(kind, art[0].length, art.length);
   return cleanSource(foundAgain({ ...empty, colors, front: { ...empty.front, art } }, 'front', empty));
 }
 
-// t: the editor's texts; onStart(source, { name }); onSkin(file) or null. state:
+// t: the editor's texts; kind(): the kind of body that was chosen; onStart(source, { name }); onSkin(file) or null. state:
 // what state() gave when it was left before; file: a picture that is there already, others: the files that came with it.
 // title(text): what the page asks or shows by now. reader: how drawings are worked out (tests give their own).
-export function createFromPicture({ t, onStart, onSkin = null, title = () => {}, state = null, file: given = null, others = [], open = openPicture, reader: readerFor = createReader }) {
+export function createFromPicture({ t, kind, onStart, onSkin = null, title = () => {}, state = null, file: given = null, others = [], open = openPicture, reader: readerFor = createReader }) {
   let its = state?.its ?? null;                                // { picture, name, part, size, colors, background, drawing, problem }: the picture that is worked on
   let asks = state?.asks ?? null, opening = 0, opens = null, why = null, reader = null, working = false, goes = false, gone = false;   // asks: { file, picture }: is it a skin? opens: the file that is being opened
   let parts = null, slow = 0, later = 0, unused = [];          // unused: the names of the files that came with the last one, which aren't used
@@ -114,7 +114,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     if (opens) return;                                        // (they wanted another one, and that is seen first)
     if (working) { goes = true; parts.waits(true); return; }                      // (what was asked for last is what they want)
     if (its.problem || !its.drawing) return;
-    onStart(sourceOf(its.drawing), { name: its.name });
+    onStart(sourceOf(its.drawing, kind()), { name: its.name });
   }
 
   // ---------- what is on the page ----------
