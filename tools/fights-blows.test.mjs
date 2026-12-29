@@ -13,7 +13,7 @@ const { ability } = await import('../engine/abilities.js');
 const { attackStyle, walkStyle } = await import('../engine/catalog.js');
 const { attackOnce, plains, rangeOf } = await import('../engine/fights.js');
 const { BLOWS, SHOTS, push } = await import('../engine/blows.js');
-const { outline } = await import('../engine/bodies.js');
+const { airBeside, outline } = await import('../engine/bodies.js');
 
 const WINDOWS = [{ id: 'left', kind: 'edge', x1: 60, x2: 1010, y: 270 }, { id: 'right', kind: 'edge', x1: 1060, x2: 1860, y: 390 }];
 const desk = (some, seed) => live(some, { surfaces: WINDOWS, width: 1920, height: 1080, size: 6, seed, options: { gatherings: 'never' } });
@@ -142,6 +142,29 @@ for (const [a, b] of BODIES) {
     } finally { await world.close(); }
   });
 }
+
+test('an attack of its own with the name of a plain blow: the two are kept apart from the first moment, as with that blow', async () => {
+  // (Any other attack of its own may take hold of the other one, so nobody keeps those apart.)
+  for (const [a, b, move, kept] of [['sloth', 'bit', 'swipe', true], ['bit', 'dino', 'flick', true], ['sloth', 'bit', 'yawn', false]]) {
+    const world = await desk([a, b], `named:${a}`), [A, B] = [a, b].map(world.me), its = ability(attackStyle(designs[a])).moves.find(({ id }) => id === move), says = `${a}'s ${move}`;
+    const air = () => { const P = outline(A, world.now), Q = outline(B, world.now); return Math.max(airBeside(P, Q), airBeside(Q, P)) / env.S; };
+    try {
+      assert.ok(its && !its.blow && [...BLOWS, ...SHOTS].some(({ id }) => id === move) === kept, says);
+      await world.until(() => A.idle && B.idle, 5000);         // (they hop once for joy first: until then the dino is where its own hop has it, wherever it is put)
+      world.place(a, 'left', 500); world.place(b, 'left', 500 + 4 * env.S);
+      await world.frame();
+      assert.ok(air() < -2, `${says}: they stand in each other as it begins, ${air()}`);
+      let begun = false, over = false;
+      world.runtime.commands.runPair(A, B, async (gA, gB) => { begun = true; try { await attackOnce(gA, gB, { move, after: 300 }); } finally { over = true; } });
+      await world.until(() => begun, 2000);
+      await world.frame(); await world.frame();
+      assert.equal(!!duelOn(), kept, says);
+      if (kept) assert.ok(air() > 0.5, `${says}: ${air()} pixels of air`);
+      await world.until(() => over, 20000);
+      assert.deepEqual(world.errors.map(String), [], says);
+    } finally { await world.close(); }
+  }
+});
 
 test('a shot reaches one that takes it, goes past one that gets out of its way, and the one held back catches it as it comes down', async () => {
   const world = await desk(['snowman', 'bit'], 'shots');

@@ -1,0 +1,673 @@
+diff --git a/engine/beginnings.js b/engine/beginnings.js
+--- a/engine/beginnings.js
++++ b/engine/beginnings.js
+@@ -66,7 +66,7 @@ const WAYS = {                                                 // (as: the first
+   breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
+   wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
+   step: { as: ['walk'], make: step },
+-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], make: still },
++  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], make: still },
+ };
+ export function hasMoment(as, design, floats) {
+   if (as === 'walk') return !floats && walks(design);
+@@ -74,7 +74,7 @@ export function hasMoment(as, design, floats) {
+   if (as === 'hop') return !floats && walks(design) && walkStyle(design) !== 'fly';
+   if (as === 'travel') return !floats;
+   if (as === 'pointer') return possible(design, 'pointer');
+-  if (as === 'win' || as === 'lose') return possible(design, 'fight.duel');
++  if (['win', 'lose', 'fight'].includes(as)) return possible(design, 'fight.duel');
+   return true;
+ }
+ 
+@@ -379,7 +379,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+ function numberOf(as, pictures, back) {
+   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
+   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
+-  return as === 'attack' ? { hit: pictures.length - 1 } : {};
++  return as === 'attack' || as === 'fight' ? { hit: pictures.length - 1 } : {};
+ }
+ 
+ // as: another moment it's for now (without it, the one it has). set: which of its numbers a person chose ("times",
+diff --git a/engine/catalog.js b/engine/catalog.js
+--- a/engine/catalog.js
++++ b/engine/catalog.js
+@@ -45,6 +45,7 @@ export const ownTravel = design => design.moves?.travel || [];
+ export const readyTravel = design => (design.plays?.length ? ownTravel(design).filter(name => !isPlayName(name)) : ownTravel(design));
+ export const ownIdle = design => design.moves?.idle || [];
+ export const ownDance = design => design.moves?.dance || [];
++export const ownFight = design => design.moves?.fight || [];                 // (attacks somebody drew for it, for a duel alone: plays.js)
+ export const attackStyle = design => design.moves?.attack || 'sword';
+ export const sleepStyle = design => design.moves?.sleep || (design.bed ? 'bed' : 'sit');
+ // One that ever walks. (Not one that floats, nor Corner, which stands on the ground and has only its own way to get about.)
+@@ -149,6 +150,7 @@ function actionOf(design, id) {
+   if (ownTravel(design).includes(id)) return { id, group: 'travel', label: ability(id)?.label || id, own: true };
+   if (ownIdle(design).includes(id)) return { id, group: 'idle', label: ability(id)?.label || id, own: true };
+   if (ownDance(design).includes(id)) return { id, group: 'dance', label: ability(id)?.label || id, own: true };
++  if (ownFight(design).includes(id)) return { id, group: 'attack', label: ability(id)?.label || id, own: true };
+   return null;
+ }
+ 
+@@ -160,9 +162,9 @@ export function possible(design, id) {
+ }
+ 
+ // The actions a design can do at all, in the list's order, its own ways to travel first and its
+-// own things to do and dances last. (Not its single attacks: attackMoves.)
++// own things to do, dances and drawn attacks last. (Not its single attacks: attackMoves.)
+ export const actionsFor = design => [...ownTravel(design).map(id => actionOf(design, id)), ...ACTIONS.filter(a => possible(design, a.id)),
+-  ...[...ownIdle(design), ...ownDance(design)].map(id => actionOf(design, id))];
++  ...[...ownIdle(design), ...ownDance(design), ...ownFight(design)].map(id => actionOf(design, id))];
+ 
+ // On unless set otherwise: a general way to travel starts off for one with ways of its own.
+ const onByDefault = (design, action) => (action.general && readyTravel(design).length ? false : action.on ?? true);
+diff --git a/engine/design-check.js b/engine/design-check.js
+--- a/engine/design-check.js
++++ b/engine/design-check.js
+@@ -574,7 +574,7 @@ const NOTHING = value => (Array.isArray(value) && !value.length ? [] : WRONG), M
+ // The whole figure is in the picture: no limbs, tail or hanging parts beside it.
+ const PICTURE = { art: need(ART), arms: need(only(false)), legs: need(NOTHING), hanging: need(only(false)), eyes: core(EYE_PLACES), lids: core(SWAP), eyelids: core(list(either(only(''), eyeTint), 8)), moved: core(row(whole(-LIMITS.side, LIMITS.side), whole(-LIMITS.side, LIMITS.side))), head: core(headWith(core(ROW))) };
+ const PICTURES = { front: object(PICTURE, { drawn: true }), side: object({ ...PICTURE, tail: need(only(false)) }, { drawn: true }) };
+-const ONLY_IN = { stride: 'walk', times: 'idle', hit: 'attack' };
++const ONLY_IN = { stride: ['walk'], times: ['idle'], hit: ['attack', 'fight'] };
+ const PLAY = object({
+   id: need(value => (isMadeId(value) ? value : WRONG)), label: name, as: need(oneOf(MOMENTS)), view: need(oneOf(['front', 'side'])),
+   back: core(value => (typeof value === 'boolean' ? value : WRONG)), stride: core(number(2, 96)), times: core(whole(1, 20)), hit: core(whole(0, LIMITS.pictures - 1)),
+@@ -585,9 +585,9 @@ function fitPlay(play, c) {
+   play.label ??= 'Unnamed';
+   if (!play.back) delete play.back;                                             // (false says what leaving it out says)
+   if (!numbers.every(n => /^(0|[1-9]\d?)$/.test(n) && n < LIMITS.pictures)) return WRONG;
+-  for (const [key, one] of Object.entries(ONLY_IN)) if (as === one ? play[key] === undefined : play[key] !== undefined) { if (as === one) return WRONG; c.note('dropped', key); delete play[key]; }
++  for (const [key, those] of Object.entries(ONLY_IN)) if (those.includes(as) === (play[key] === undefined)) { if (those.includes(as)) return WRONG; c.note('dropped', key); delete play[key]; }
+   if ((as === 'walk' || as === 'fly') && steps.length < 2) return WRONG;
+-  if ((as === 'attack' && play.hit >= steps.length) || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
++  if (play.hit >= steps.length || (play.times ?? 1) * roundMs(play) > (LONGEST[as] ?? Infinity)) return WRONG;
+ }
+ 
+ // Its body without the pictures: [the body, { front, side } with the pictures by name]. They are read once it's known
+@@ -614,7 +614,7 @@ export function cleanPlays(input, pictures, body, c, moves) {
+     const play = PLAY(value, c);
+     if (play === WRONG || had.has(play.id) || (play.as === 'fly' ? !floats : floats && ['walk', 'hop', 'travel'].includes(play.as))) return WRONG;
+     if ((play.as === 'hop' && ['fly', 'none'].includes(moves?.walk)) || (play.as === 'pointer' && moves?.no?.includes('pointer'))
+-      || (['win', 'lose'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
++      || (['win', 'lose', 'fight'].includes(play.as) && moves?.no?.includes('fight.duel'))) return WRONG;
+     const main = (play.view === 'side' ? body.side : body)?.art, looks = {};
+     if (!main) return WRONG;
+     for (const [look] of play.steps) {
+diff --git a/engine/fights.js b/engine/fights.js
+--- a/engine/fights.js
++++ b/engine/fights.js
+@@ -879,7 +879,7 @@ async function pushOff(D, g) {
+   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), S = standIn(D, me, foe), away = Math.sign(me.x - foe.x) || 1;
+   S.fate = fateOf(D, me, foe, S, true);
+   f.runAt = clockNow() + 1400;
+-  await strike(D, g, { id: push.id, blow: push }, S);
++  await strike(D, g, pickMove(D, me, foe, push.id), S);
+   if (roomToward(me, away, D) > 18 * env.S) await backflip(D, g, away * Math.min(roomToward(me, away, D), 26 * env.S));
+   f.next = clockNow() + rand(0, 250);
+ }
+@@ -894,7 +894,8 @@ async function strike(D, g, m, S, how = null) {
+   const away = () => !level(from, foe) || Math.abs(from.x - foe.x) - half(me) - half(foe) > from.most * S0 || (blow && toward * (foe.x - me.x) < -half(foe));   // (or behind it)
+   const gone = () => { if (strikes && !S.broken && S.firstAt === undefined && S.mode === 'on' && away()) S.broken = { ...me.pose, rot: me.rot }; return !!S.broken; };
+   const reaching = stoppable(g, gone), k = blow && kitOf(D, reaching, S, toward);
+-  Object.assign(S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, short: T.short, close: blow ? !blow.far : near });
++  // (m.S: one that somebody drew can be easier to get away from, since it takes long: fightMove in plays.js.)
++  Object.assign(S, m.S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, short: T.short, close: blow ? !blow.far : near });
+   // (It strikes once more out of the same attack, and the other one has the time and the ways out that this one gives it. False when the
+   // duel is decided already, or the other one is down to its last stand: another blow wouldn't cost it anything.)
+   if (k) k.again = async (next, odds) => {
+@@ -1020,15 +1021,13 @@ async function gather(g, foe, ms) {
+ // plain one, by each move's "duel" weight; the ones that take long rather to end it), or a plain blow (blows.js). Never the same twice
+ // running, and from afar only one that reaches that far ("reach"; all of a ranged attack's do). One with a single attack of its own
+ // keeps that for a special moment: not at once, twice a duel at the most and never twice running, and rather when it decides the duel.
+-// id: the one that was asked for (attackOnce): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes soonest,
+-// 'big' for the strongest.
++// id: the one that was asked for (attackOnce, pushOff): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes
++// soonest, 'big' for the strongest.
+ export const plains = (me, far) => blowsOf(me, weightOf(me), far).map(({ blow, w }) => ({ id: blow.id, blow, duel: w }));
+ const ALL_BLOWS = [...BLOWS, ...SHOTS, push].map(blow => ({ id: blow.id, blow }));
+ const powerOf = m => m.power ?? (m.blow ? PLAIN : m.own ? OWN : 1);
+ function pickMove(D, me, foe, id = null, how = null) {
+   const f = fighterOf(D, me), moves = movesOn(me, f), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
+-  const asked = id && [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id);
+-  if (asked) return asked;
+   const gap = gapBetween(me, foe) / env.S, soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
+   let ok = own.filter(m => (f.kit ? f.kit.fits(m, foe, gap) : far || gap <= Math.max(DASH + 6, m.reach ?? 0)));
+   if (how === 'quick') ok = ok.filter(m => soon(m) <= Math.max(900, Math.min(...ok.map(soon)) * 1.4));
+@@ -1041,8 +1040,9 @@ function pickMove(D, me, foe, id = null, how = null) {
+   // when it's about to lose, or nobody would ever see it.
+   const share = !sum(ok) ? 0 : id || !plain.length ? 1 : moves ? (moves.length > 3 && !f.kit ? (far ? 1 : 0.88) : how === 'big' ? 0.85 : 0.66)
+     : used >= 2 ? 0 : !used && (f.moves.length >= (how === 'quick' ? 3 : 2) || (f.hp <= OWN && how !== 'quick')) ? 1 : how === 'big' ? 0.8 : !f.moves.length || how === 'quick' ? 0.12 : used ? 0.35 : 0.5;
+-  const m = chance(share) ? weighted(ok, weigh) : weighted(plain, weigh);
+-  return m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
++  const m = [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id) ?? weighted(chance(share) ? ok : plain, weigh);
++  // (What somebody drew for it comes in the place of some of these.)
++  return playsFor(me.design)?.fightMove(D, me, foe, gap, far, id, how, moves, m) ?? m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
+ }
+ 
+ // Both go for it at the same moment: they meet in the middle, sparks fly, and both are thrown back.
+diff --git a/engine/lay-plays.js b/engine/lay-plays.js
+--- a/engine/lay-plays.js
++++ b/engine/lay-plays.js
+@@ -235,7 +235,7 @@ function layIn(now, { name, pictures, ...rest }, own) {
+   if (now.plays?.some(one => one.id === id)) return { why: 'room' };
+   if ((as === 'walk' && !own.walks) || (as === 'fly' && !own.floats)) return { why: 'kind' };
+   if ((as === 'travel' && own.floats) || (as === 'hop' && (own.floats || !own.walks || walkStyle(own.base) === 'fly'))) return { why: 'kind' };
+-  if ((as === 'win' || as === 'lose') && !possible(own.base, 'fight.duel')) return { why: 'kind' };
++  if (['win', 'lose', 'fight'].includes(as) && !possible(own.base, 'fight.duel')) return { why: 'kind' };
+   if (as === 'pointer' && !possible(own.base, 'pointer')) return { why: 'kind' };
+   if (!main || w % 2 !== main[0].length % 2 || (as === 'fly' && (w !== main[0].length || h !== main.length))) return { why: 'size' };
+   // Its looks by their names, each picture once, with the letters they came with for now.
+diff --git a/engine/made-source.js b/engine/made-source.js
+--- a/engine/made-source.js
++++ b/engine/made-source.js
+@@ -17,7 +17,7 @@
+ //     "plays": [PLAY], or missing: the animations somebody drew for it, in the order they came in,
+ //     "follows": { letter: letter or limb }, or missing: for the pictures of all plays together,
+ //     "picks": { "walk", "hop", "sleep", "attack", "pointer": name or id, "fly", "win", "lose": id,
+-//                "travel", "idle": [names and ids], "no": [names], "dance": [ids] } }
++//                "travel", "idle": [names and ids], "no": [names], "dance", "fight": [ids] } }
+ //            only what a person chose
+ //   VIEW = { "art": rows, "eyes": PART, "legs": PART, "arms": PART, "hanging": PART,
+ //            "mouth": BOX (marked by a person) | { "how": "auto", "boxes": [BOX] } | { "how": "none" } (a person said so)
+@@ -209,7 +209,7 @@ function addedOf(part, json, art, colors) {
+ }
+ 
+ // The places in "moves" that have one move, and those that have several. And those that can have an animation of its own, one
+-// (PICKED) or several (SWITCHED). "fly", "win", "lose" and "dance" have only animations in "picks", so they're not in ONE or SOME.
++// (PICKED) or several (SWITCHED). "fly", "win", "lose", "dance" and "fight" have only animations in "picks", so they're not in ONE or SOME.
+ export const ONE = ['walk', 'hop', 'sleep', 'attack', 'pointer'], SOME = ['travel', 'idle'], PLAYED = MOMENTS;
+ const WITH_ONE = [...new Set([...ONE, ...PICKED])], WITH_SOME = [...new Set([...SOME, ...SWITCHED])];
+ // Whether that place can have a move of this name.
+diff --git a/engine/own-file.js b/engine/own-file.js
+--- a/engine/own-file.js
++++ b/engine/own-file.js
+@@ -15,7 +15,7 @@
+ //                  on: the drawing it was colored on, in the companion's letters.  ink: a grid over it, letters of "inks"
+ //   PLAY = { "id", "name", "as": one of MOMENTS (play-moments.js), "view": "front" | "side",
+ //            "back": true or missing,                     true: 1 2 3 2, and that is one round
+-//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack: a picture's number, from 0). The others have none
++//            "stride" (walk: squares a round), "times" (idle: rounds), "hit" (attack, fight: a picture's number, from 0). The others have none
+ //            "pictures": [{ "art": rows, "ms", "head": { "cols": [c, c], "top": r } or missing }] }
+ //   colors, on (animation) = { letter: "#rrggbb" }, the letters of the pictures, and { "view", "palette", "art" }, the
+ //            companion's main drawing as it was, with the colors of its limbs by their names ("arms", "legs", …: LIMBS);
+@@ -249,7 +249,7 @@ const roundMs = (pictures, back) => msOf(pictures) + (back ? msOf(pictures.slice
+ function numberOf({ as, stride, times, hit }, pictures, round) {
+   if (as === 'walk') return typeof stride === 'number' && stride >= 2 && stride <= 96 ? { stride } : null;                 // (in parts of a square too)
+   if (as === 'idle') return isWhole(times, 1, 20) && times * round <= LONGEST.idle ? { times } : null;
+-  if (as === 'attack') return isWhole(hit, 0, pictures - 1) && round <= LONGEST.attack ? { hit: hit + 0 } : null;          // (+ 0: -0 is 0)
++  if (as === 'attack' || as === 'fight') return isWhole(hit, 0, pictures - 1) && round <= LONGEST[as] ? { hit: hit + 0 } : null;   // (+ 0: -0 is 0)
+   return round <= (LONGEST[as] ?? Infinity) ? {} : null;
+ }
+ 
+diff --git a/engine/play-moments.js b/engine/play-moments.js
+--- a/engine/play-moments.js
++++ b/engine/play-moments.js
+@@ -2,7 +2,7 @@
+ // (own-file.js, play-pictures.js), and the picks of a companion somebody made (made-source.js).
+ //
+ //   PICKED     one animation per moment, the one that is picked, by its id
+-//   SWITCHED   now and then, dancing and going far: any number of them, each on or off by itself. In the settings of one
++//   SWITCHED   now and then, dancing, going far and a blow of its own in a duel: any number of them, each on or off by itself. In the settings of one
+ //              of ours that is a switch under its name (playName in play-pictures.js), on at the start; the picks of a companion
+ //              somebody made have a list of the ids that are on
+ //   MOMENTS    all of them. Where there isn't room for every animation they are laid in in this order
+@@ -11,6 +11,6 @@
+ //
+ // In a module of its own, without imports: the checks of files, the engine and the maker all ask it.
+ export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
+-export const SWITCHED = ['idle', 'dance', 'travel'], MOMENTS = [...PICKED, ...SWITCHED];
++export const SWITCHED = ['idle', 'dance', 'travel', 'fight'], MOMENTS = [...PICKED, ...SWITCHED];
+ export const isSwitched = as => SWITCHED.includes(as);
+-export const LONGEST = { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000 };
++export const LONGEST = { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000, fight: 4000 };
+diff --git a/engine/play-pictures.js b/engine/play-pictures.js
+--- a/engine/play-pictures.js
++++ b/engine/play-pictures.js
+@@ -3,13 +3,14 @@
+ //
+ //   "plays": [{ "id", "label", "as", "view", "steps": [[look, ms], ...], ... }]
+ //
+-//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up), "idle" (now and then) or "dance"
++//   as      when it plays: "walk", "fly", "sleep", "attack" (a bug turns up), "idle" (now and then), "dance",
++//           "fight" (one of its attacks in a duel) ... (play-moments.js has all of them)
+ //   view    "front" or "side" (mirrored when it goes left)
+ //   steps   its pictures, looks of that view ("variants"), and how long each shows. Each is the whole figure, limbs too
+ //   back    true: after the last picture it goes backwards to the first (1 2 3 2), and that is one round
+ //   stride  walk: how many of its own squares it moves in one round
+ //   times   idle: how many rounds
+-//   hit     attack: the number of the picture that hits the bug, from 0
++//   hit     attack, fight: the number of the picture that hits the bug or the other one, from 0
+ //   notIn   the skins it rests in, by their keys
+ 
+ import { atRest } from './at-rest.js';
+@@ -98,6 +99,17 @@ export function edgesOf(play, design) {
+   return edges;
+ }
+ 
++// The square of picture `i` that goes furthest to a side, as it is drawn: { out: how far from the middle of its feet, up: how
++// high the middle of it is above the ground }.
++export function tipOf(play, design, i, right) {
++  const { art } = looksOf(design, play)[play.steps[i][0]], middle = Math.floor(art[0].length / 2), under = heightUnder(design, play.view), tip = { out: -Infinity, up: 0 };
++  art.forEach((row, r) => {
++    const first = row.search(/[^. ]/), out = right ? row.search(/[. ]*$/) - middle : middle - first;
++    if (first >= 0 && out > tip.out) Object.assign(tip, { out, up: art.length - r - 0.5 + under });
++  });
++  return tip;
++}
++
+ // Where its main drawing (of the view) lies in one of its pictures, { w, h, body, head, below }: how big it is, how far a
+ // place on its body and one on its head are from there, each [columns, rows], and how many rows of a picture come after its
+ // last one at rest: its legs, and what reaches further down. A picture can have another size and has its legs in it, so a
+diff --git a/engine/plays.js b/engine/plays.js
+--- a/engine/plays.js
++++ b/engine/plays.js
+@@ -7,10 +7,11 @@
+ //   walkIn(play, ledge, toX, g, options) as an ability's walk (abilities.js)
+ //   sleepIn(play)                        as an ability's sleep: made anew for each nap
+ //   attackIn(play)                       as an ability's attack
++//   fightMove(D, me, foe, ...)           one of those for a fight as a move of a duel (fights.js), or null: with a blow as blows.js has them
+ //   danceIn(play)                        one move of a dance (dance in together.js), made anew for each: { frame(me, beat), cutShort(me) }
+ //   flying(me, trip)                     runs a way of its own with the pictures on it
+ //   withPlays(design)                    the design as it runs: with the ones for now and then among its "idle" moves, and its
+-//                                        dances as "dance", which no design has in its file
++//                                        dances as "dance" and those for a fight as "fight", which no design has in its file
+ //
+ // Each begins with its first picture. Only the editor's preview wants another beginning: `me.playFrom` is the number of a
+ // picture, which somebody just changed, or { ms }, how far into a round. The next one to play takes it, once.
+@@ -20,16 +21,18 @@
+ // companion has its own size again at once.
+ 
+ import { clockNow } from './clock.js';
+-import { animate, clamp, easeInOut, env, lerp, tick } from './core.js';
++import { animate, chance, clamp, easeInOut, easeOut, env, lerp, pick, tick } from './core.js';
+ import { baseOf, edgesIn, heightOf, reachOf, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
+ import { can } from './catalog.js';
++import { duelBegins } from './duel.js';
+ import { unseen } from './cover.js';
+ import { registerAbilities } from './abilities.js';
++import * as fx from './particles.js';
+ import { killMite, miteTo, pestLeaves } from './pests.js';
+ import { calm, chase, clearOf, eyesOn, halfWidth, pointerAt, spotBeside, target } from './pointer.js';
+ import { SWITCHED, isSwitched } from './play-moments.js';
+-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, untilNext } from './play-pictures.js';
+-import { bringPlayer } from './plays-here.js';
++import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, tipOf, untilNext } from './play-pictures.js';
++import { bringPlayer, isPlayName } from './plays-here.js';
+ import { buildCompanion } from './rig.js';
+ export { playNow, playOf, roomOf } from './play-pictures.js';
+ 
+@@ -188,6 +191,157 @@ export const attackIn = play => async (g, mite) => {
+ const TURNS = 160;
+ const attackTime = (me, play) => [TURNS + startOf(play, play.hit), 2 * TURNS + roundMs(play)];
+ 
++// ---------- a duel ----------
++// One for a fight is a blow of a duel (ready and strike, as blows.js has them), so whatever a duel does about a blow holds for it too: the
++// other one sees it coming, gets out of its way or doesn't, and it is broken off when that one is gone. It draws itself together, goes over
++// until the picture that hits touches the other one, and shows its pictures at their own pace. The blow is judged by that picture: it lands
++// where that is at the other one as both are drawn then, else it goes past in front of it. For a picture that reaches less far than its body
++// does as it stands there (a jump on the spot) it goes in so much closer while that one shows. (The other one flies off then, so there is room again.)
++const WIND = 300;               // how long it draws itself together, ms
++const LONG = 1200, LONGER = 2400;   // a blow that comes later than this after the first picture costs the other one more, and is easier to get away from: most from LONGER on
++const HEAVY = 1.5, SLOW = 0.25; // ... so much more, and so many of those that would have hit don't
++const BESIDE = 1, INTO = 1;     // how near they get (pixels at screen size): two that fight are kept so far apart (bodies.js), and the picture that hits goes so far into the other one
++const TOUCHES = 2;              // ... and how much air there may be between them at a blow that lands, to the side, above or below: one that hovers goes up and down meanwhile
++const SHORT = { back: 3, hop: 2, block: 12 };   // ... and how much is left to one that gets out of its way so, or it would look like a blow that landed (as with the plain ones: blows.js)
++const CATCHES_UP = 100, CATCH = 0.2;   // pictures that reach further before that one hold it off, and so does its body: then it goes on up to the other so long (ms), at least so fast (pixels a ms),
++const CATCHES = 3;              // ... as far as they held it off, and so much more. Whoever is further off by then isn't hit
++
++// How much air there is between it and the other one as it stands there, and with that picture on (pixels at screen size, Infinity where one is
++// over the other). up: so much higher than it is.
++function airWith({ me, air }, play, i, up = 0) {
++  const { shape, view, jump, pose: { variant } } = me, design = me.look.design || me.design;
++  try {
++    me.jump += up * env.S;
++    Object.assign(me, { view: play.view, shape: { ...me.shapes[play.view === 'side' ? 'side' : 'normal'] } });
++    me.pose.variant = null;
++    const stands = air();
++    me.shape = shapeIn(design, play, i);
++    me.pose.variant = play.steps[i][0];
++    return [stands, air()];
++  } catch { return [Infinity, Infinity]; /* one of them can't be drawn: said where it's drawn (runtime/index.js) */ } finally { Object.assign(me, { shape, view, jump }); me.pose.variant = variant; }
++}
++
++function blowOf(play, until) {
++  // How much air there is between that picture and the other one, and whether it touches it: also from just above or below, whatever else of it is beside that one.
++  // (One that is about to get out of its way is hit only by what is right at it.)
++  const airNow = (k, up) => airWith(k, play, play.hit, up)[1];
++  const touches = k => (k.way ? [0] : [0, 1, -1, TOUCHES, -TOUCHES]).some(up => airNow(k, up) <= TOUCHES);
++  // How far it has to go until that picture is at the other one: never further than right beside it.
++  const toGo = k => {
++    const [stands, shows] = airWith(k, play, play.hit), left = Math.min(stands - BESIDE, shows + INTO);
++    return (Number.isFinite(left) ? left : k.gap()) - (k.way ? INTO + (SHORT[k.way] ?? 0) : 0);
++  };
++  const comesOver = gap => clamp(gap * 8, 90, 230);
++  return {
++    id: play.id, label: play.label ?? play.id, wind: WIND, first: gap => comesOver(gap) + until,
++    async ready({ me, g, dir, go }, ms) {
++      const side = play.view === 'side', j0 = me.jump, low = me.shapes[side ? 'sideSquash' : 'squash'];
++      setShape(me, side ? 'side' : 'normal', play.view, dir);
++      snapShape(me);
++      go(0);                                                   // (from the side it can be wider, and it stands at the end of something)
++      Object.assign(me, { rotAround: 'feet', bob: 0, ...(low && { shape: { ...low }, nextMorph: clockNow() + ms }) });
++      me.pose.eyes = dir < 0 ? 'left' : 'right';
++      fx.star(me.x + dir * me.shape.bw / 2 * me.s, me.y - me.jump - heightOf(me) * 0.6, ms + 120);
++      await animate(ms, g, t => { me.rot = -dir * 0.13 * easeOut(t); me.jump = j0 * (1 - t * t); });
++    },
++    async strike(k, ms) {
++      const { me, g, S, dir } = k;
++      S.overAt += roundMs(play);                               // (a duel only waits so long for the end of a blow, and there can be more pictures after it)
++      Object.assign(me, { rot: 0, jump: 0 });
++      snapShape(me);
++      if (!plays(me, play)) return;
++      await over(k, toGo, ms - until);
++      if (!plays(me, play)) return;
++      const design = me.look.design || me.design, from = beginsAt(me, play), within = Math.min(play.steps[play.hit][1], CATCHES_UP);
++      const [stands, shows] = airWith(k, play, play.hit), inside = Number.isFinite(shows - stands) ? shows - stands : 0;
++      let struck = false, first = true, last = clockNow(), left = CATCHES + Math.max(0, inside, ...play.steps.slice(0, play.hit).map((_, i) => BESIDE - airWith(k, play, i)[1]));
++      const fast = Math.max(CATCH, 1.5 * left / within);
++      const blow = now => {
++        const passed = clockNow() - last;
++        last = clockNow();
++        if (struck) return;
++        // (Up to it as long as it can get there: at least once, however long a frame is.)
++        const early = now < until + within, may = !k.way && S.mode === 'on', near = () => air > TOUCHES && air - left <= TOUCHES;
++        let air = airNow(k);
++        if (may && (early || first) && near()) {
++          const dx = Math.min(air + INTO, fast * passed, left);
++          left -= dx;
++          k.go(dir * dx);
++          air = airNow(k);
++        }
++        first = false;
++        if (may && early && (near() || !touches(k))) return;
++        struck = true;
++        const { out, up } = tipOf(play, design, play.hit, dir > 0 || mirrors(play, design)), { foe } = k, y = me.y - up * me.s;
++        // (Where the picture touches it, it lands, however high up that one is. How near and how low one has to be for any other blow up close
++        // is asked of those with S.close alone: standIn in fights.js.)
++        if (S.mode === 'on' && touches(k)) Object.assign(S, { close: false, at: { x: foe.x - dir * foe.shape.bw / 2 * foe.s, y: clamp(y, foe.y - foe.jump - heightOf(foe), foe.y - foe.jump - foe.s) } });
++        else S.freeze({ x: me.x + dir * out * me.s, y });
++        S.hit = 1;
++      };
++      await run(g, play, roundMs(play) - from, t => { if (from + t >= until) blow(from + t); else last = clockNow(); }, from);
++      if (plays(me, play)) blow(Infinity);                     // (a long frame went past it)
++    },
++  };
++}
++// Over to the other one in a low leap, all the way to where that one is by then, or to right in front of one that steps back. When it gets out of
++// the way otherwise, on to where it stood. And a step back, where it is too close for what reaches so far.
++async function over(k, toGo, ms) {
++  const { me, g, S, dir } = k, follows = !k.way || k.way === 'back', goes = toGo(k), from = follows ? goes : Math.max(0, goes), most = Math.max(CATCH, 3 * Math.abs(from) / ms);
++  let done = 0, last = clockNow();
++  try {
++    await animate(ms, g, t => {
++      const now = clockNow(), left = toGo(k), x = from * easeOut(t);
++      const dx = clamp(follows && S.mode === 'on' ? left - (from - x) : SHORT[k.way] ? Math.min(x - done, left) : x - done, from < 0 ? most * (last - now) : 0, most * (now - last));
++      last = now;
++      if (dx) k.go(dir * dx, true);
++      done += dx;
++      me.jump = 4 * 1.5 * me.s * t * (1 - t);
++    });
++  } finally { me.jump = 0; me.pose.legs = 'stand'; }
++}
++
++// All it has for a fight that can play now, as moves: by the name of the switch (playName), with what the blow costs the other one (power).
++// until: ms until it hits. reach: the blow judges that itself.
++// (Only those for a fight are asked, each by itself: one that throws rests from then on, if fault says so, and the others are there as before.)
++const fightMoves = (me, fault) => (me.design.plays ?? []).filter(({ as }) => as === 'fight').flatMap(play => {
++  try {
++    if (!plays(me, play)) return [];
++    const until = startOf(play, play.hit);
++    return [{ id: playName(me.design, play), play, blow: blowOf(play, until), until, reach: Infinity, power: until > LONG ? HEAVY : 1 }];
++  } catch (error) { if (!fault(me, play, error)) throw error; return []; }
++});
++// How much easier it is to get away from: so often it doesn't hit where another would.
++const slowness = until => SLOW * clamp((until - LONG) / (LONGER - LONG), 0, 1);
++// Which of them it begins now in that duel (D: fights.js) against foe, or null:
++//   gap    how far off that one is (pixels at screen size). From further off than NEAR none begins, nor at one that stands on something else
++//   far    it is one that shoots, which has the other one close only now and then: then it has to be so close that it would push it off
++//   id     this one, by its name, also one that is switched off: by itself, outside a duel (attackOnce). 'push': one in the place of the push
++//   how    'quick' right after a miss of the other one: then rather one that hits soon. 'big' for the blow that would decide it, which has to
++//          cost all the other one has left
++//   moves  the attacks of its own that it has, if several
++//   other  what it does without a drawn one. Beside several of its own a drawn one has its turn first. A single one, and what is to decide it,
++//          keep their place, and it comes in that of a plain blow
++// Whoever made one wants to see it: so it comes early in a duel, and as the third thing at the latest. But at most half of what somebody
++// begins are drawn ones, and none comes twice running.
++const FIRST = [0.45, 0.7], AGAIN = 0.4, SOON = 900;
++const NEAR = 34, RIGHT_ON_IT = 13;   // (as far as attacks from up close begin, and as close as one that shoots lets the other one come: fights.js)
++function fightMove(D, me, foe, gap, far, id, how, moves, other, fault = () => false) {
++  const { moves: did, lastMove } = D.f.get(me), { hp } = D.f.get(foe);
++  if (id && id !== 'push') {
++    const move = fightMoves(me, fault).find(m => m.id === id) ?? null;
++    if (move) duelBegins(D);                                   // (the two are kept apart as in a duel: with a plain blow attackOnce sees to that)
++    return move;
++  }
++  if (!id && other && (moves ? how === 'big' && moves.includes(other) : other.own)) return null;
++  const had = did.filter(isPlayName).length, on = ({ anchor }) => anchor && baseOf(anchor).id;
++  if (gap > (far ? RIGHT_ON_IT : NEAR) || !on(me) || on(me) !== on(foe) || (had && 2 * (had + 1) > did.length + 1)) return null;
++  const ok = fightMoves(me, fault).filter(m => can(me, m.id) && m.id !== lastMove && (how !== 'quick' || !had || m.until <= SOON) && (how !== 'big' || m.power >= hp));
++  if (!ok.length || !chance(had ? AGAIN : far ? 1 : FIRST[did.length] ?? 1)) return null;
++  const move = pick(ok), slow = slowness(move.until);
++  return { ...move, slow, ...(chance(slow) && { S: { fate: 'out' } }) };
++}
++
+ // ---------- dancing ----------
+ // Asked for every frame of the dance, since the beat waits for nobody: true while this move is on, false once it's over or the
+ // animation doesn't play any more, and then no picture of it is on. beat: { n, f, ms }, its number, how far into it (0..1) and how
+@@ -390,7 +544,8 @@ export async function flying(me, trip) {
+ // middle of its feet. plain: the pose it stands in (reachOf in companion.js).
+ function edgesSeen(me, plain) {
+   const { look } = me, design = look.design || me.design;
+-  return playsOf(me).map(play => {
++  // (Not of those for a fight: only in a duel it is ever so wide, and there it isn't at rest.)
++  return playsOf(me).filter(({ as }) => as !== 'fight').map(play => {
+     const edges = { left: 0, right: 0, up: 0 };
+     play.steps.forEach(([variant], i) => {
+       if (play.steps.findIndex(([look]) => look === variant) < i) return;
+@@ -416,11 +571,11 @@ export function withPlays(design) {
+     const move = play.as === 'travel' ? {
+       travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
+       goes: (me, spot, from) => travelFits(me, name, spot, from),
+-    } : { idle: g => idle(g, name) };
++    } : play.as === 'fight' ? {} : { idle: g => idle(g, name) };                 // (a duel asks fightMove)
+     return [name, { label: play.label, ...move }];
+   })));
+   return { ...design, moves };
+ }
+ 
+ // What the engine asks for, of a companion that has some.
+-bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });
++bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesSeen, fightMove, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, settingsChanged, sleepIn, walkIn, winIn });
+diff --git a/preview/gallery/sheets.js b/preview/gallery/sheets.js
+--- a/preview/gallery/sheets.js
++++ b/preview/gallery/sheets.js
+@@ -43,7 +43,7 @@ import { shapeIn } from '../../engine/play-pictures.js';
+ import { openColoring } from '../../maker/coloring.js';
+ import { createPlayWork } from '../../maker/editor/play-work.js';
+ import { build } from '../../maker/plans/free.js';
+-import { can, canByDefault, possible, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
++import { can, canByDefault, possible, ownFight, ownTravel, ownIdle, attackStyle, sleepStyle } from '../../engine/catalog.js';
+ import { pointerInput, pointerAt, resetPointer, play as playWithPointer } from '../../engine/pointer.js';
+ import { ability, importMoves, registerAbilities } from '../../engine/abilities.js';
+ import { hopWithFriend, name as hopWithFriendName, withAttack } from '../../tools/lib/together-attack.mjs';
+@@ -215,6 +215,7 @@ import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixel
+ import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
+ import { wander } from '../../engine/wander.js';
+ import { testDesign } from '../../tools/skin/test-design.mjs';
++import { fightOf } from '../../tools/lib/drawn-fights.mjs';
+ import { leaningOf, madeOf } from '../../tools/lib/our-plays.mjs';
+ import { breadLine } from '../../engine/abilities/crumbs.js';
+ import { courting } from '../../engine/abilities/cooing.js';
+@@ -4220,6 +4221,19 @@ const momentStrips = [
+     g => fights.defeat(g, null, null), { frames: 10, ms: 850 }),
+ ];
+ 
++// Attacks somebody drew for a companion's duels, on another companion: drawn back, a long arm out, and back again.
++const leans = (rows, by) => rows.map((row, r) => (r >= rows.length / 2 || !by ? row : by > 0 ? '.'.repeat(by) + row.slice(0, -by) : row.slice(-by) + '.'.repeat(-by)));
++const FIGHTS_MADE = [['bit', 'dino', 50, 'hits'], ['bit', 'dino', 50, 'and misses', { fate: 'out', way: 'back' }], ['clawd', 'bit', 10, 'hits'], ['fox', 'cerberus', 54, 'hits', null, { main: true }], ['bit', 'bee', 50, 'hits', null, { arm: 14 }]];
++const fightMadeStrip = {
++  ...ACT, id: 'fight-made', title: 'Attacks somebody drew', S: 3, w: 70, h: 40, frames: 16, wrap: 8, start: ['floor', 28], longest: 20000, cast: [...new Set(FIGHTS_MADE.flatMap(([id, foe]) => [id, foe]))],
++  about: 'One of the pictures hits. The companion goes over until that one touches the other, and the blow lands there. When the other gets out of the way, it goes past.',
++  rows: ds => FIGHTS_MADE.map(([id, foe, at, what, how, looks]) => {
++    const file = fightOf(ds[id], { times: [200, 260, 160], hit: 1, arm: 6, ...looks, art: (rows, i) => leans(rows, [-1, 1, 0][i]) }), { design } = effective(ds[id], { animations: [file] }, error => { throw error; });
++    return { design, label: `${design.name}\n${what}`, with: [{ design: ds[foe], start: ['floor', at] }], setup: me => { me.shows = how; } };
++  }),
++  run: (g, w, [foe]) => fights.attackOnce(g, foe, { move: ownFight(g.me.design)[0], after: 200, ...g.me.shows, area: pictureOf(w), ledges: () => [FLOOR] }),
++};
++
+ // The skins that move, over one cycle of the gold shine.
+ const motionStrip = {
+   ...ACT, id: 'skins-in-motion', title: 'Skins in motion', about: 'The skins that move, over 2.6 seconds.', w: 30, h: 22, ms: 2600, frames: 8,
+@@ -4412,7 +4426,7 @@ async function kobanProof() {
+ }
+ 
+ export async function buildPreviewSheets(ids, onProgress = () => {}) {
+-  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, motionStrip].filter(st => !st.own && ids.includes(st.id));
++  const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
+   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
+   const sheets = [];
+@@ -4484,6 +4498,6 @@ export async function buildSheets(onProgress = () => {}) {
+   await add(() => snowballFightsSheet(designs));
+   const only = ids => Object.fromEntries(Object.entries(designs).filter(([id]) => ids.includes(id)));
+   const reference = plain(designs);
+-  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
++  for (const strip of [...STRIPS.filter(st => !st.own), ...danceStrips(reference), danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip]) await add(() => stripSheet(strip, strip.cast === 'all' ? designs : strip.cast ? only(strip.cast) : reference));
+   return sheets;
+ }
+diff --git a/runtime/own-guard.js b/runtime/own-guard.js
+--- a/runtime/own-guard.js
++++ b/runtime/own-guard.js
+@@ -9,7 +9,7 @@
+ //
+ // What the companion does then:
+ //   walking        walks the rest of the way by itself, or in the new pictures of one that was changed
+-//   a bug          fights it by itself. (A duel: this one blow comes to nothing, the next is its own again)
++//   a bug          fights it by itself. (A duel: this one blow comes to nothing, the next is its own again. So with one for a fight)
+ //   asleep         sleeps on as it is
+ //   in the air     the rest of the way without pictures
+ //   now and then   that is over, and its life goes on
+@@ -81,6 +81,14 @@ bringPlayer({
+ 
+   attackTime: (me, play) => safely(me, play, () => player.attackTime(me, play)),
+ 
++  // (One for a fight: when it is out, or throws, this one blow comes to nothing, and what has landed has landed.)
++  fightMove(D, me, foe, gap, far, id, how, moves, other) {
++    const move = player.fightMove(D, me, foe, gap, far, id, how, moves, other, fault);
++    if (!move) return null;
++    const { play, blow } = move, guarded = part => (k, ms) => inRun(k.g, play, () => blow[part](Object.create(k, { g: { value: whileIn(k.g, play) } }), ms));
++    return { ...move, blow: { ...blow, ready: guarded('ready'), strike: guarded('strike') } };
++  },
++
+   // (The nap goes on between these: sleepOn in acts.js.)
+   sleepIn(play) {
+     const its = player.sleepIn(play);
+@@ -119,7 +127,7 @@ bringPlayer({
+ const guarded = new WeakSet();
+ export function guardNamedPlays(design) {
+   for (const { as, id } of design.plays ?? []) {
+-    const name = playName(design, { id }), its = isSwitched(as) ? ability(name) : null;
++    const name = playName(design, { id }), its = isSwitched(as) && as !== 'fight' ? ability(name) : null;   // (a fight's: fightMove, above)
+     if (!its || guarded.has(its)) continue;
+     const safe = its.travel ? {
+       ...its, travel: (spot, g, from) => its.travel(spot, g, from, fault),
+diff --git a/runtime/showme-play.js b/runtime/showme-play.js
+--- a/runtime/showme-play.js
++++ b/runtime/showme-play.js
+@@ -4,7 +4,7 @@
+ // imports it. A visitor is only ever there for one, so it leaves by this too.
+ import { clockNow } from '../engine/clock.js';
+ import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
+-import { attackMoves, possible, ownDance, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
++import { attackMoves, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+ import { ability, readyUltras } from '../engine/abilities.js';
+ import { isPlayName, playsFor } from '../engine/plays-here.js';
+ import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
+@@ -221,8 +221,15 @@ export function createPlayer(rt) {
+   };
+   const attackOf = (me, key) => attackMoves(me.design).find(({ id }) => id === key)?.move;
+   // An attack that takes another companion: they stand there with some room between them, the other one gets out of the way once, and then
+-  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.)
++  // it doesn't. (Its own `show` has the first of the two where it is there to answer with, too.) One that somebody drew for its duels hits at once.
++  const onFoe = (me, key) => {
++    if (ownFight(me.design).includes(key)) return { id: key, drawn: true };
++    const move = attackOf(me, key);
++    return move?.partner ? move : null;
++  };
+   async function onAnother(gA, gB, move) {
++    const rests = (why = 'skin') => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, why); return it; };
++    if (rests()) return;
+     const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
+     // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
+     const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
+@@ -236,8 +243,10 @@ export function createPlayer(rt) {
+     const there = () => isCurrent(gA) && isCurrent(gB);
+     if (!there() || !me.anchor || !o.anchor) return;
+     if (move.ready && !move.blow) { couldnt(me, 'failed'); return; }
+-    if (move.show) await move.show(gA, gB, attackOnce); else await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
+-    if (there()) await attackOnce(gA, gB, { move: move.id, after: 700 });
++    if (rests()) return;                                       // (it can be gone by now, or for another moment, or the skin another)
++    if (move.show) await move.show(gA, gB, attackOnce); else if (!move.drawn) await attackOnce(gA, gB, { move: move.id, fate: 'out', after: 500 });
++    // (Gone in the middle, a drawn one has come to nothing. One that is there and hits nobody, since it goes over that one, has been shown.)
++    if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && rests('nothing')) return;
+     if (there()) await acts.happyHop(gA);
+   }
+   // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
+@@ -300,8 +309,8 @@ export function createPlayer(rt) {
+           await rt.together.code.danceAlong(g, partyOn());
+         });
+       default: {
+-        const attack = partner && attackOf(me, key);
+-        if (attack?.partner) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
++        const attack = partner && onFoe(me, key);
++        if (attack) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
+         const step = own || stepOf(me, key);
+         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
+         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
+@@ -351,7 +360,7 @@ export function createPlayer(rt) {
+     const members = new Set([me, partner].filter(Boolean));
+     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
+     // (One duel at a time, and an attack on another companion is one, too: a new one only takes the place of its own two's.)
+-    if ((key === 'fight.duel' || key === 'fight.ultra' || attackOf(me, key)?.partner) && !rt.canDuel(me, partner)) return no('partner');
++    if ((key === 'fight.duel' || key === 'fight.ultra' || onFoe(me, key)) && !rt.canDuel(me, partner)) return no('partner');
+     if (key === 'weather' && partner && !joinsInSnow(partner)) return no('partner');
+ 
+     // (`asked`: with whom, or what, was said for the snow. Until that begins, nothing has come of a `what`: whatever ends it before.)
+diff --git a/runtime/showme.js b/runtime/showme.js
+--- a/runtime/showme.js
++++ b/runtime/showme.js
+@@ -36,7 +36,7 @@
+ // What plays one is showme-play.js. Most hosts have it from the start. A host can also bring it with the first Show me, as the
+ // website does (showme-source.js, and later.js as for the fights): that one waits for it, and whoever is asked goes on with
+ // their life meanwhile. What there is to show can be asked at any time, here or not.
+-import { actionsFor, attackMoves, possible, can, ownDance, ownIdle } from '../engine/catalog.js';
++import { actionsFor, attackMoves, possible, can, ownDance, ownFight, ownIdle } from '../engine/catalog.js';
+ import { ability, readyUltras } from '../engine/abilities.js';
+ import { home } from '../engine/world.js';
+ import { WEATHER_PLAYS } from '../engine/weather-options.js';
+@@ -52,8 +52,8 @@ const ROLES = {
+   'basketball.catch': 'basketball.throw', // catching them: one that throws
+   'party.join': 'party.host',             // joining a party: one who throws it
+ };
+-// (An attack that takes another companion: one who fights, too.)
+-const roleOf = (me, key) => ROLES[key] ?? (attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
++// (An attack that takes another companion, or that somebody drew for a duel: one who fights, too.)
++const roleOf = (me, key) => ROLES[key] ?? (ownFight(me.design).includes(key) || attackMoves(me.design).some(({ id, move }) => id === key && move.partner) ? 'fight.duel' : undefined);
+ const FIGHTS = new Set(['fight.duel', 'fight.ultra', 'fight.evil']);   // what needs the fights (fights.js)
+ const TOGETHER = /^(basketball|party|dance)\./;          // ... and what needs engine/together.js (together.js), as a dance somebody made does
+ 
+@@ -155,12 +155,14 @@ export function createShowMe(rt, source) {
+       if (away.has(chosen) || !mayName(me, key, chosen)) return no('partner');
+       partner = chosen;
+     } else partner = partnerOf(me, key, away);
+-    if (roleOf(me, key) && !partner) return no('partner');     // a duel needs someone to fight
++    const role = roleOf(me, key);
++    if (role && !partner) return no('partner');                // a duel needs someone to fight
+     // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
+     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
+     bring(partFor(key, me));
+     if (partner && !await ready(partner)) return no(rt.started() ? 'failed' : 'paused');
+     const here = (await file(Promise.all(coming.values())))?.every(Boolean);
++    if (roleOf(me, key) !== role) return false;                // (an attack somebody drew for a duel: it can be gone by now, or for another moment)
+     if (here && !rt.destroyed()) wake?.();
+     if (!rt.started()) return no('paused');
+     if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had

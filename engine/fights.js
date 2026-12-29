@@ -205,8 +205,7 @@ async function both(...runs) {
 }
 
 // Where it can stand on a surface: not over its ends (the floor ends at the sandcastle), with all
-// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture. A duel can have things of its
-// own that are in the way and to stand on (D.ground: the covers round two beds, abilities/playerground.js).
+// of it on the screen (wings reach further than the body) and, in the gallery, inside the picture.
 function span(me, base, D) {
   const g = base?.geom();
   if (!g) return null;
@@ -215,7 +214,6 @@ function span(me, base, D) {
   const room = (me.shape.bw / 2 + 1) * me.s, now = newName({ ledge: base, dx: 0 }).ledge.geom() ?? g;
   let lo = Math.max(g.x1, now.x1) + room, hi = (base === FLOOR ? castleLeft() : g.x2) - room;
   if (D?.area) { lo = Math.max(lo, D.area.x1 + room); hi = Math.min(hi, D.area.x2 - room); }
-  if (D?.ground) [lo, hi] = D.ground.within(me, base, lo, hi);
   if (hi < lo) return null;
   [lo, hi] = onScreen(me, me.s, lo, hi);
   // (Nearer to the side of the screen than this it counts as hidden there, however small it is: visibleOn in world.js. A website takes it
@@ -395,8 +393,8 @@ const inDuel = (g, D) => Object.assign(stoppable(g, () => !D.live()), { duel: tr
 // faster), as that is when a move begins; me.leap is how much higher it jumps than others for a while (2: twice as high).
 // The duel also knows until when nobody begins anything (calm), who's on the way to the other's surface (goes), who's
 // watching (watchers), the ultra going off (ultra) and since when two that shoot have been without room for it (short).
-// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js, and their beds). It says so as the duel begins
-// (`begins` in its kit), and the duel asks it from then on, all of them at one place (abilities/playerplaces.js): bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
+// Somebody can have more with it than its attacks (the player skins: abilities/playerextras.js). It says so as the duel begins (`begins` in its
+// kit), and the duel asks it from then on: bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
 // up at a blow that would decide it (without S: a big attack's), undo(attack) before the end or a big attack, sees(me) what it sees in the
 // place of the other one, when it can't see that one.
 function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, onGodResult, ultra }, favorGod = false) {
@@ -458,8 +456,7 @@ const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
-// ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. Such a duel (abilities/playerbedfight.js)
-// asks for one thing of its own: joy(g), what each of them does at the end. The host supplies wins, onGodResult(won), canHelp(me)
+// ledges (what to stand on). The host supplies wins, onGodResult(won), canHelp(me)
 // and runHelper(me, action) for a separate, interruptible run.
 export function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts, !opts.shown);
@@ -469,14 +466,14 @@ export function duel(gA, gB, opts = {}) {
     D.canHelp = opts.canHelp;
   }
   D.gods = godsIn(D);
-  D.f.forEach(f => f.kit?.begins(D, opts));
+  D.f.forEach(f => f.kit?.begins(D));
   return fightOut(D);
 }
 async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || D.parts || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.extras || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();
@@ -702,11 +699,9 @@ function tidy(D, me, savedFeet) {
   } else me.jump = savedFeet === undefined ? jump : Math.max(0, me.y - savedFeet);
 }
 
-// What is under it, in this duel. (lands: only where that says it can.)
-const under = (me, D, lands) => surfaceBelow(me.x, me.y - 1, D.ground?.ledges(me.x), undefined, lands);
 // If it's on a surface (not up in the air), it stands on it where it is: true.
 function standsOn(me, D) {
-  const below = under(me, D);
+  const below = surfaceBelow(me.x, me.y - 1);
   if (Math.abs(below.g.y - me.y) >= 2 * me.s) return false;
   landHere(me, D);
   return true;
@@ -884,7 +879,7 @@ async function pushOff(D, g) {
   const me = g.me, f = fighterOf(D, me), foe = foeOf(D, me), S = standIn(D, me, foe), away = Math.sign(me.x - foe.x) || 1;
   S.fate = fateOf(D, me, foe, S, true);
   f.runAt = clockNow() + 1400;
-  await strike(D, g, { id: push.id, blow: push }, S);
+  await strike(D, g, pickMove(D, me, foe, push.id), S);
   if (roomToward(me, away, D) > 18 * env.S) await backflip(D, g, away * Math.min(roomToward(me, away, D), 26 * env.S));
   f.next = clockNow() + rand(0, 250);
 }
@@ -899,7 +894,8 @@ async function strike(D, g, m, S, how = null) {
   const away = () => !level(from, foe) || Math.abs(from.x - foe.x) - half(me) - half(foe) > from.most * S0 || (blow && toward * (foe.x - me.x) < -half(foe));   // (or behind it)
   const gone = () => { if (strikes && !S.broken && S.firstAt === undefined && S.mode === 'on' && away()) S.broken = { ...me.pose, rot: me.rot }; return !!S.broken; };
   const reaching = stoppable(g, gone), k = blow && kitOf(D, reaching, S, toward);
-  Object.assign(S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, short: T.short, close: blow ? !blow.far : near });
+  // (m.S: one that somebody drew can be easier to get away from, since it takes long: fightMove in plays.js.)
+  Object.assign(S, m.S, { reach: m.reach, power: powerOf(m), hits: blow?.hits, ways: blow?.ways, low: T.low, more: T.more, short: T.short, close: blow ? !blow.far : near });
   // (It strikes once more out of the same attack, and the other one has the time and the ways out that this one gives it. False when the
   // duel is decided already, or the other one is down to its last stand: another blow wouldn't cost it anything.)
   if (k) k.again = async (next, odds) => {
@@ -1025,15 +1021,13 @@ async function gather(g, foe, ms) {
 // plain one, by each move's "duel" weight; the ones that take long rather to end it), or a plain blow (blows.js). Never the same twice
 // running, and from afar only one that reaches that far ("reach"; all of a ranged attack's do). One with a single attack of its own
 // keeps that for a special moment: not at once, twice a duel at the most and never twice running, and rather when it decides the duel.
-// id: the one that was asked for (attackOnce): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes soonest,
-// 'big' for the strongest.
+// id: the one that was asked for (attackOnce, pushOff): 'own', or a move or a blow by its name. how: 'quick' for the ones whose blow comes
+// soonest, 'big' for the strongest.
 export const plains = (me, far) => blowsOf(me, weightOf(me), far).map(({ blow, w }) => ({ id: blow.id, blow, duel: w }));
 const ALL_BLOWS = [...BLOWS, ...SHOTS, push].map(blow => ({ id: blow.id, blow }));
 const powerOf = m => m.power ?? (m.blow ? PLAIN : m.own ? OWN : 1);
 function pickMove(D, me, foe, id = null, how = null) {
   const f = fighterOf(D, me), moves = movesOn(me, f), far = rangeOf(me) === 'far', own = moves ?? [{ id: 'own', own: true, move: { attack: attackOf(me) } }];
-  const asked = id && [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id);
-  if (asked) return asked;
   const gap = gapBetween(me, foe) / env.S, soon = m => timesOf(me, m, gap).first, last = m => m.id === f.lastMove;
   let ok = own.filter(m => (f.kit ? f.kit.fits(m, foe, gap) : far || gap <= Math.max(DASH + 6, m.reach ?? 0)));
   if (how === 'quick') ok = ok.filter(m => soon(m) <= Math.max(900, Math.min(...ok.map(soon)) * 1.4));
@@ -1046,8 +1040,9 @@ function pickMove(D, me, foe, id = null, how = null) {
   // when it's about to lose, or nobody would ever see it.
   const share = !sum(ok) ? 0 : id || !plain.length ? 1 : moves ? (moves.length > 3 && !f.kit ? (far ? 1 : 0.88) : how === 'big' ? 0.85 : 0.66)
     : used >= 2 ? 0 : !used && (f.moves.length >= (how === 'quick' ? 3 : 2) || (f.hp <= OWN && how !== 'quick')) ? 1 : how === 'big' ? 0.8 : !f.moves.length || how === 'quick' ? 0.12 : used ? 0.35 : 0.5;
-  const m = chance(share) ? weighted(ok, weigh) : weighted(plain, weigh);
-  return m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
+  const m = [...(movesOf(me) ?? own), ...plains(me, far), ...ALL_BLOWS].find(m => m.id === id) ?? weighted(chance(share) ? ok : plain, weigh);
+  // (What somebody drew for it comes in the place of some of these.)
+  return playsFor(me.design)?.fightMove(D, me, foe, gap, far, id, how, moves, m) ?? m ?? plain[0] ?? ok[0] ?? (f.kit ? all : own)[0];
 }
 
 // Both go for it at the same moment: they meet in the middle, sparks fly, and both are thrown back.
@@ -1649,21 +1644,20 @@ function popBack(me, spot, D) {
   fx.puff(me.x, me.y - height(me) / 2, me.s);
 }
 
-// Its place on that, right under it or as near to there as it can stand.
-function placeOn(me, D, { ledge, g }) {
-  const sp = span(me, ledge, D);
-  return { ledge, dx: (sp ? clamp(me.x, sp.lo, sp.hi) : me.x) - g.x1, rest: 'stand' };
-}
 // It stands on whatever is under it, right away.
-function landHere(me, D) { arrive(me, placeOn(me, D, under(me, D))); }
+function landHere(me, D) {
+  const below = surfaceBelow(me.x, me.y - 1), sp = span(me, below.ledge, D);
+  arrive(me, { ledge: below.ledge, dx: (sp ? clamp(me.x, sp.lo, sp.hi) : me.x) - below.g.x1, rest: 'stand' });
+}
 
 // Struck or let go of up in the air: straight down onto what is under it, whatever way down it has otherwise (a sled, a
 // parachute); tumbling, once round, if that's asked for. An edge across its body is nearer: up onto that. How far it fell.
 async function drop(D, g, tumbling = false) {
   const me = g.me, s = me.s, x0 = me.x, y0 = me.y, lands = l => landsOn(me, l), across = surfaceAcross(x0, y0 - height(me), y0, undefined, undefined, lands);
-  let below = under(me, D, lands);
+  let below = surfaceBelow(x0, y0 - 1, undefined, undefined, lands);
   if (across && y0 - across.g.y < Math.abs(below.g.y - y0)) below = across;
-  const spot = placeOn(me, D, below), high = below.g.y - y0;
+  const sp = span(me, below.ledge, D), high = below.g.y - y0;
+  const spot = { ledge: below.ledge, dx: (sp ? clamp(x0, sp.lo, sp.hi) : x0) - below.g.x1, rest: 'stand' };
   const turn = tumbling && high > 6 * s ? Math.sign(me.x - foeOf(D, me).x) || 1 : 0;
   Object.assign(me, { moving: true, dest: spot, anchor: null, rotAround: turn ? 'center' : 'feet' });
   if (high > 1) {
@@ -1825,7 +1819,6 @@ async function ending(g, D) {
   if (R.off) { mark(me); await lookAround(g); }
   else if (R.assisted) { if (me === R.winner && fighterOf(D, R.loser).down) await helpsUp(g, D, R.loser); }   // (they have cheered)
   else if (R.peace) await befriend(g, D);
-  else if (D.joy) await D.joy(g);
   else if (me === R.winner) await victory(g, D);
   else if (R.draw) { lookAt(me, foeOf(D, me)); await wait(300, g); await happyHop(g, 1); }
   else {

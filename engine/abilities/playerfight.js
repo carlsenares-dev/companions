@@ -11,8 +11,6 @@ import { baseOf } from '../travel.js';
 import playerbox from './playerbox.js';
 import swing from './swing.js';
 import { bringWeapons } from './playerweapons-source.js';
-import { bringBeds } from './playerbedfight-source.js';
-import { joins } from './playerplaces.js';
 
 let weapons = null;
 // (Where they are a file of their own that comes later: until it is here they stay in the box.)
@@ -54,28 +52,6 @@ const MOST = 2;                  // weapons in one duel
 const SNIPES = 0.7;              // so often it begins something from further off, or over to another window, when it could
 
 // ---------- a duel ----------
-// Two player skins, one time of three: each has its bed there (playerbedfight.js), from the same kind of number as its weapons. That has to be
-// here by the time they bow, and there has to be room, else it is a duel like any other. DRAWN: for a strip, a film or a test, always or never;
-// both: whether they have what else they can have in a duel with their beds, too (extras; for now they don't).
-const BEDS = 1 / 3;
-export const DRAWN = { beds: null, both: false };
-// asked: with them (true), or without; undefined: that is drawn.
-function beds(D, asked) {
-  const pair = [...D.f.values()], [a, b] = pair.map(f => Math.floor(f.sway * 1e6)), more = DRAWN.both;
-  D.beds = !D.alone && D.friendly && pair.every(f => f.kit) && (D.beds ?? asked ?? DRAWN.beds ?? hash(a, b, 23) < BEDS);
-  if (!D.beds || D.parts?.beds) return;
-  let begins = null, bows = null;
-  const found = bringBeds();
-  if (found.then) found.then(it => { begins = it; }, () => {}); else begins = found;
-  // (Like any other then, with what the two have with them there. next: what comes in the place of the bow, or null when they have bowed.)
-  const without = (g, foe, next) => {
-    if (D.beds) { D.beds = false; joins(D, 'beds', null); if (!more) for (const f of pair) f.kit.brings(D); }
-    return next ? next(g, foe) : more ? null : D.bows(g, foe, async () => {});
-  };
-  joins(D, 'beds', { bows: (g, foe, next) => (bows ??= begins?.(D, without, asked) ?? without)(g, foe, next) });
-  if (more) for (const f of pair) f.kit.brings(D);
-}
-
 // What it brings along, drawn once from what is switched on: { moves, fits(move, foe, far), may(foe, far), guards(S), guard(k) }. And once it is
 // settled who fights whom (begins), what else it has with it: armor, a drink or a charm (extra: playerextras.js). f: its side of the duel (engine/fights.js), where a number drawn for something else decides all of this too, so that nothing else changes.
 // (What needs more sky than there is over it here is the last thing it takes along.)
@@ -94,9 +70,8 @@ function kit(me, f) {
     // and on; and over its head only where that comes down on them (tops).
     guards: S => !!weapons && drawn.some(m => m.id === 'blocks') && !S.more && !S.low && !S.ways?.vault && (!S.hits?.flat || !!S.hits.tops),
     guard: k => weapons.guard(k),
-    // (With their beds it is only them and what they always have. Where the rest comes later: it is still at the bow, or it does without.)
-    begins: (D, opts) => { beds(D, opts?.beds); if (!D.beds) its.brings(D); },
-    brings: D => {
+    // (Where that comes later: it is still at the bow, or it does without.)
+    begins: D => {
       const has = () => { if (weapons && D.live()) its.extra = weapons.extras(D, me, f, seed); }, coming = bring();
       if (coming) coming.then(has); else has();
     } };
@@ -114,7 +89,6 @@ export default {
   range: 'near',
   moves: MOVES,
   kit,
-  beds: bringBeds,
   showcase: MOVES.filter(m => m.pest).map(m => [m.move.label, m.move.attack]),
   attack,
 };
