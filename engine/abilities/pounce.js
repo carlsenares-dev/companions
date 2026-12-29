@@ -3,6 +3,7 @@
 // right in front of it, pinning it under its front legs, and bites it twice.
 
 import { wait, animate, lerp, clamp } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
@@ -37,6 +38,7 @@ export default {
     // Two bites: its head dips at it (snapping down at the neck, if it has one), and the second
     // one finishes it.
     const snap = !!me.design.body.side?.neck;
+    flurry(g, mite, 240, 0.5);
     for (let k = 0; k < 2 && mite.alive; k++) {
       await wait(200, g);
       me.target = { ...side, leg: Math.max(0, side.leg - 1), view: 'side', face: dir };

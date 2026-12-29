@@ -412,8 +412,8 @@ test('a change its files have no room for isn\'t made, and it says so', () => {
   const large = [100000, 100000, 62000].map((size, i) => filler(size, skinId(i))), draft = withSkins(empty, ...large);
   assert.ok(bytesIn(draftOf(draft)) > LIMITS.file);
   assert.equal(hasRoom(draft, 'Pebble'), false);
-  // (That one also says which look, body and animations of its companion it was begun with, marks of up to 16 letters each, and a switch.)
-  const mark = '0'.repeat(16), begun = filledTo(0, empty, of => draftOf(of, { was: mark, body: mark, acts: mark, enablePointer: true }));
+  // (That one also says which look of its companion it was begun with: a mark of up to 16 letters.)
+  const begun = filledTo(0, empty, of => draftOf(of, { was: '0'.repeat(16) }));
   assert.deepEqual(['Pebble', 'Pebbles'].map(name => hasRoom(begun, name)), [true, false]);
   // One that is too large already: a change that makes it no larger has room, any other hasn't.
   assert.equal(hasRoom(removeSkin(more, skin.id), 'Pebble', more), true);

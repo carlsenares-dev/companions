@@ -4634,14 +4634,18 @@ async function kobanProof() {
   return sheet;
 }
 
-export async function buildPreviewSheets(ids, onProgress = () => {}) {
+export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
-  for (const strip of strips) await add(async () => stripSheet(strip, strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE))), `${strip.id}.png`));
+  for (const strip of strips) {
+    const ds = strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE)));
+    if (attacks && strip.id === 'duel-attacks') await add(() => selectedAttacks(strip, ds, attacks));
+    else await add(() => stripSheet(strip, ds, `${strip.id}.png`));
+  }
   for (const design of Object.values(designs)) {
     const one = { [design.id]: design };
     await add(() => portraitSheet(design));
@@ -4658,6 +4662,33 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     if (design.id === 'lucky-cat') await add(kobanProof);
   }
   return sheets;
+}
+
+// A close look at particular moves, even when their companion has several. For each pest, keep a digest
+// of the pixels of every frame in order, including the ones between the moments a strip would show.
+async function selectedAttacks(strip, ds, attacks) {
+  const rows = [];
+  for (const [name, id, move = 'own'] of attacks) {
+    const design = ds[id], style = attackStyle(design), label = `${id}\n${name}`;
+    const attack = move === 'own' ? acts.attackWith(style) : ability(style).moves.find(m => m.id === move).move.attack;
+    for (const type of ['bug', 'glitch']) {
+      const frames = [], digest = data => crypto.subtle.digest('SHA-256', data);
+      await play({ ...strip, id: type, run: g => acts.pestFight(g, g.me.anchor, type, attack) }, { design, label }, (_, draw) => {
+        const { width, height } = scratch.canvas;
+        scratch.clearRect(0, 0, width, height);
+        draw(scratch);
+        frames.push(digest(scratch.getImageData(0, 0, width, height).data));
+        return true;
+      });
+      const sum = await digest(await new Blob(await Promise.all(frames)).arrayBuffer());
+      console.log(`@pest ${name} ${type} ${frames.length} ${Array.from(new Uint8Array(sum), v => v.toString(16).padStart(2, '0')).join('')}`);
+    }
+    for (const way of [null, 'back']) rows.push({ design, label: way ? 'back' : label,
+      with: [{ design: ds.clawd, start: ['floor', 18 + Math.ceil(sizeOf(design).w / 2) + 10] }],
+      setup: me => { me.stripMove = { move, way, fate: way ? 'out' : 'hit' }; } });
+  }
+  return stripSheet({ ...strip, frames: 16, wrap: 8, S: 3, rows: () => rows,
+    run: (g, w, [foe]) => fights.attackOnce(g, foe, { ...g.me.stripMove, area: pictureOf(w), ledges: () => [FLOOR] }) }, ds, 'duel-attacks.png');
 }
 
 // ---------- all of it ----------

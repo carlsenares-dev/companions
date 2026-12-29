@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { live, designs, ids } from './lib/live.mjs';
 import { fightOf, nameOf } from './lib/drawn-fights.mjs';
 import { designOf, small } from './lib/drawn-skins.mjs';
-import { leaningOf, madeOf, momentsOf } from './lib/our-plays.mjs';
+import { leaningOf, momentsOf } from './lib/our-plays.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
 const { env } = await import('../engine/core.js');
@@ -51,28 +51,6 @@ async function once(world, a, b, { move = world.name(a), fate = 'hit', far = 20,
   return hits;
 }
 const air = (A, B, now) => (A.x < B.x ? airBeside(outline(A, now), outline(B, now)) : airBeside(outline(B, now), outline(A, now))) / env.S;
-
-test('a fight begun with either template lands once, on its hit picture, facing either way', async () => {
-  for (const [way, view, hit] of [['bump', 'side', 2], ['hop', 'front', 5]]) {
-    const file = madeOf(designs.bit, way, 'fight', { view });
-    const world = await desk(['bit', 'clawd'], {}, way);
-    try {
-      world.runtime.setOwn('bit', { animations: [file] });
-      await world.play(100);
-      const A = world.me('bit'), [play] = A.design.plays;
-      assert.equal(play.hit, hit, way);
-      for (const right of [true, false]) {
-        let frame;
-        const each = () => {
-          if (duelOn()?.f.get(A)?.attack?.firstAt !== undefined) frame ??= A.pose.variant;
-        };
-        assert.equal(await once(world, 'bit', 'clawd', { right, move: nameOf(designs.bit, file), each }), 1, way);
-        assert.equal(frame, play.steps[hit][0], way);
-      }
-      assert.deepEqual(world.errors.map(String), []);
-    } finally { await world.close(); }
-  }
-});
 
 const SHAPES = { 'an arm': {}, 'a very long arm': { arm: 14 }, 'nothing that reaches out': { to: 'none', arm: 1 }, 'the first picture': { hit: 0 }, 'the last picture': { hit: 2 }, 'both ways, from the front': { view: 'front', to: 'both' }, 'and back again': { back: true } };
 for (const [what, shape] of Object.entries(SHAPES)) test(`${what}: it hits once, in the picture that hits, where that one is at the other, whoever that is`, async () => {

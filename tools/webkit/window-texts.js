@@ -894,7 +894,7 @@ const PARTS = {
     one('[data-focus="when:change"]').click();
     await until(() => one('.ed-moments'), 'what it can be for');
     await visit('an animation, what it can be for');
-    one('.ed-begin:not([data-focus^="begin:still"])').click();
+    one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
     one('.ed-when [data-focus="when:change"]').click();

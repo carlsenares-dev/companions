@@ -99,7 +99,7 @@ export default {
       await animate(mite.foe ? 200 : 380, g, t => { me.bob = -Math.round(Math.abs(Math.sin(t * 9)) * 0.5 * s); });
       me.bob = 0;
       const at = { x: mite.x - dir * 2 * s, y: Math.min(groundOf(mite) - 3 * s, mite.y - 3 * s) };
-      await strike(g, at);
+      await strike(g, at, mite.mode === 'off' && mite.way === 'back' ? 0.35 : 1);
       // It hasn't noticed yet.
       p.eyes = 'center';
       if (!mite.foe) { await wait(720, g); await animate(260, g, t => { mite.face = Math.floor(t * 4) % 2 ? 1 : -1; }); }

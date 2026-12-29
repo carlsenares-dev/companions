@@ -57,14 +57,14 @@ export function createDrawingMenu(ctx) {
       return editor;
     },
     keep: (v, source, name, wish) => drafts.keep(v.id, source, name, withStart(v, wish ?? undefined)),
-    use: (v, about) => { v.wasUsed = true; return drafts.use(v.id, withStart(v, about)); },
+    use: (v, about) => drafts.use(v.id, withStart(v, about)),
     unsent: () => drafts.unsent().filter(({ kind }) => !kind),
     isAbout: (v, { id }) => v.id === id,
     nameOf: ({ id }) => nameOf(id),
     companion: ({ id }) => id,
     // A ready shape that has a name is kept too: choosing it was no step. A copy of one of ours that was only looked at isn't, whatever
-    // its name: it's there again with one click. Nor is one that was used: "Use it" kept it first.
-    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && !v.wasUsed && source && name) drafts.keep(v.id, source, name, withStart(v)); },
+    // its name: it's there again with one click.
+    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name, withStart(v)); },
     // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
     back({ id, from, isOut, whenKept }) {
       if (isOut) ctx.show(id); else if (whenKept && find(id)) whenKept(); else redraw();

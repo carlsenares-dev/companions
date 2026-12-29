@@ -10,8 +10,6 @@ import { cleanSource } from '../engine/made-source.js';
 import { LIMITS, markOf, newMadeId, readDraft, readKept, skinWork, writeDraft } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';
 import { createSkins } from '../maker/own-skins.js';
-import { createDrafts } from '../maker/drafts.js';
-import { world as onHost } from './lib/skin-hosts.mjs';
 import { openColoring } from '../maker/coloring.js';
 import { MOST_OF } from '../runtime/made.js';
 import { STRINGS } from '../ui/strings.js';
@@ -150,22 +148,6 @@ test('a chosen one that isn\'t here is named as far as its name is known, and is
 });
 
 // ---------- opening ----------
-for (const host of ['app', 'preview']) test(host + ' opens the same work until another window changes the draft', async t => {
-  const disk = onHost(host), first = await disk.open(), second = await disk.open();
-  const drafts = createDrafts(second), work = drafts.forKind('skin', { drawing: () => null });
-  t.after(() => { drafts.stop(); first.close(); second.close(); });
-  const { id } = await first.skins.open('bit');
-  await step(first, id, 1);
-  const [draft] = disk.drafts().keys();
-  assert.equal((await work.open(draft)).from, 'draft');
-  const held = work.holding(draft);
-  await work.open(draft);
-  assert.equal(work.idOf(held), draft);
-  await step(first, id, 2);
-  assert.equal(which((await work.open(draft)).source.skin), 2);
-  assert.equal(work.idOf(held), null);
-});
-
 test('what an editor needs: a new one with its id, a kept one, and its unfinished state before that', async () => {
   const world = skinWindows(), window = await world.start(), { skins } = window;
   const first = await skins.open('bit'), from = await skins.open('bit', { from: 'subpixels' });
@@ -390,14 +372,11 @@ test('everything undone in one that is kept already: its unfinished changes go, 
   await step(window, id, 3);
   assert.deepEqual(await skins.use('bit', id, { skin: colored(3, id), name: 'Sunset' }), { id, became: 'kept', worn: true });
   assert.deepEqual([inSkin(world.files.made.get(id)), world.files.made.size], [3, 1]);
-  // When the host can't take it away it says so, and what was kept stays there until the next try.
+  // When the host can't take it away it says so, and what was kept is still there.
   await step(window, id, 4);
   window.hook = failing('drafts.remove');
-  assert.deepEqual(await skins.keep('bit', id, null, 'Sunset', 'unchanged'), { id, became: 'refused', refused: { code: 'not-saved', text: STRINGS['made.draft.no.not-saved'] } });
+  assert.deepEqual(await skins.keep('bit', id, null, 'Sunset', 'unchanged'), { id, became: 'refused', refused: { code: 'not-saved', text: STRINGS['made.no.not-saved'] } });
   assert.deepEqual([colorsIn(world.files.drafts), row(window, id).draft], [[4], true]);
-  window.hook = null;
-  await pass(5000);
-  assert.deepEqual([colorsIn(world.files.drafts), row(window, id).draft, skins.unsent()], [[], false, []]);
 });
 
 test('one without a name gets the next free one', async () => {
@@ -1123,25 +1102,4 @@ test('whoever listens hears whose skins, drafts or choice changed, and what beca
     await skins.wear('bit', B);
     assert.deepEqual(heard, []);
   });
-});
-
-for (const host of ['app', 'preview']) test(host + ' the menu keeps its visit when the same skin is opened again', async t => {
-  const { skinsPage } = await import('./lib/skins-page.mjs');
-  const disk = onHost(host), window = await disk.open(), { skins } = window;
-  t.after(() => window.close());
-  const page = skinsPage(t, window);
-  await page.click('skins:make');
-  const { id } = page.editor.given;
-  page.editor.color(colored(1, id), 'Sunset');
-  await pass(800);
-  const current = await skins.open('bit', { skin: id });
-  await step(window, id, 2);
-  page.editor.color(colored(3, id), 'Sunset');
-  await pass(800);
-  assert.deepEqual(colorsIn(disk.drafts()), [2, 3]);
-  await page.editor.use();
-  await settle();
-  assert.deepEqual(colorsIn(disk.drafts()), [2]);
-  assert.equal(which(skins.asItIs('bit', current.visit).unfinished.source.skin), 2);
-  assert.equal(inSkin([...disk.made().values()][0]), 3);
 });

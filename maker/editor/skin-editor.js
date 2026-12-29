@@ -11,12 +11,10 @@
 // check(design): the check the preview and "Use it" go through (../stage-check.js).
 // onChange(skin, name, why): after every step, once it's worked out what the skin is: strokes made quickly one after the other are told
 //     once, and nothing is ever left untold before now(), "Use it", onBack, destroy(), or when the page is hidden or left. skin is
-//     null while there is nothing to keep, and why says which: 'opening' (restore the draft from when the skin was opened),
-//     'unchanged' (a new one as it began: what was kept of it before can go)
+//     null while there is nothing to keep, and why says which: 'unchanged' (a new one as it began: what was kept of it before can go)
 //     or 'colors' (more than 64: what was kept before stays, and the bar says that this isn't). What a promise it gives means is in
 //     editor.js.
-// onDone({ skin, name }, isCurrent): "Use it". isCurrent() says whether that state is still on the grid.
-// Its id is another one than that of the kept skin when that doesn't fit any more, because the
+// onDone({ skin, name }): "Use it". Its id is another one than that of the kept skin when that doesn't fit any more, because the
 //     companion became another character: then it's a new skin, and the old one stays.
 // onBack(): the way out.
 // Where a skin is kept, and who else has it on, is the host's.
@@ -39,13 +37,8 @@ const HERE = { part: 'skin.part', eraser: 'skin.eraser', nameIt: 'skin.title', t
 export function createSkinEditor(root, { design, skin, from, id, name = '', check, others = () => [], onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce } = {}) {
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createSkinWork({ design, skin, from, id, name }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release() });
-  let opening = skin ? work.now() : null;
   const screen = createScreen(root, { t, nonce, check, others, onBack() { telling.now(); onBack(); }, tools: TOOLS, wears: work.id,
-    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) {
-      opening = null;
-      telling.now();
-      return onDone({ skin: about.skin, name: about.name }, () => work.now() === about);
-    },
+    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) { telling.now(); return onDone({ skin: about.skin, name: about.name }); },
     design: about => work.dressed(work.workedOut(about)), reason: about => reasons[work.workedOut(about).problem]?.() ?? null, knows: about => !!about.worn, show,
     draw, line, beside: words, describe, locked: () => null, mirrors: () => work.picture().axis, hat() {},
     grid: { over: square => point(square), cursor: square => point(square) }, escape, keys: () => false });
@@ -54,7 +47,6 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
 
   // What the host is told of a step: what the skin is with it.
   const telling = createTelling(about => {
-    if (about === opening && !screen.using()) return onChange(null, about.name, 'opening');
     const { skin: made, problem = null } = work.workedOut(about), answer = onChange(made, about.name, problem);
     return problem === 'colors' ? Promise.resolve(answer).then(() => false) : answer;
   });

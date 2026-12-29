@@ -20,10 +20,14 @@ export function watcher() {
       const { get, set } = Object.getOwnPropertyDescriptor(S, key);
       Object.defineProperty(S, key, { configurable: true, enumerable: true, get, set(v) {
         const o = D.f.get(foe), blow = falls(v) && !D.result && { t: Math.round(clockNow() - t0), kind: key === 'hit' ? 'blow' : 'end', gap: gap(me, foe), air: air(me, foe), high: whole((Math.abs(me.y - me.jump - foe.y + foe.jump)) / env.S),
-          held: S.mode === 'held' || !!o.heldBy, was: S.connected ? 'hit' : S.missed ? 'missed' : '', foe: String(o.doing).replace(/^(quick|big|again): /, '').replace(/, \w*$/, ''), dodging: o.dodging, seen: foe.alpha >= 0.5, down: o.down, hits: D.hits };
+          held: S.mode === 'held' || !!o.heldBy, was: S.connected ? 'hit' : S.missed ? 'missed' : '', foe: String(o.doing).replace(/^(quick|big|again): /, '').replace(/, \w*$/, ''), dodging: o.dodging, seen: foe.alpha >= 0.5, down: o.down, hits: D.hits, hp: o.hp };
         if (blow) { airs.push({ t: clockNow(), v: blow.air }); const some = airs.filter(q => clockNow() - q.t <= MOMENTS && q.v !== null).map(q => q.v); blow.near = some.length ? Math.min(...some) : null; }
         set.call(S, v);
-        if (blow) { const { hits, ...rest } = blow; one.blows.push({ ...rest, lands: !!(S.connected && !blow.was) || D.hits > hits }); }
+        // A second blow within 200 ms may make no sparks (D.hits). The stand-in still freezes on a miss.
+        if (blow) {
+          const { hits, hp, ...rest } = blow;
+          one.blows.push({ ...rest, damage: hp - o.hp, contact: !!S.connected && S.mode !== 'off', lands: !!(S.connected && !blow.was) || D.hits > hits });
+        }
       } });
     }
   }

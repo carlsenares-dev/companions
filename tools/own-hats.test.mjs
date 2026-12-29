@@ -18,7 +18,6 @@ const both = (name, run) => { for (const host of ['preview', 'app']) test(`${nam
 const head = (window, who) => window.runtime.getCompanion(who).outfit.head, choose = async (window, who, key) => { window.runtime.setCompanion(who, { outfit: { body: 'none', head: key } }); await settle(); };
 const names = (window, who = EVERYONE) => window.hats.list(who).hats.map(({ name }) => name);
 async function begin(window, who, how) { const found = await window.hats.open(who, how); assert.ok(!found.refused, found.refused?.text); return found; }
-const over = async kept => { mock.timers.tick(5000); await settle(); return kept; };   // (what is colored is kept a moment later)
 // A new hat, made over somebody's head and kept with the button at the end.
 async function made(window, who, more = {}) {
   const { id: its } = await begin(window, who);
@@ -259,21 +258,4 @@ both('the name with the number of the change is in nothing that is kept', async 
   const window = await w.open(), { id: its } = await made(window, 'bit');
   await choose(window, 'ghost', its);
   assert.ok(![...w.made().values(), ...w.drafts().values(), JSON.stringify([head(window, 'bit'), head(window, 'ghost')])].some(text => /my-[a-z0-9]{12}:\d/.test(text)));
-});
-
-both('two windows go on with the same unfinished hat: the second one goes on as one of its own, and undone it leaves nothing', async w => {
-  const here = await w.open(), { id: its } = await made(here, 'bit'), hat = more => ({ ...STRAW, id: its, over: 'bit', start: 'cap', mirror: true, ...more }), wide = n => ({ rows: ['a'.repeat(6 + n)] });
-  await begin(here, 'bit', { hat: its });
-  await over(here.hats.keep(EVERYONE, its, hat(wide(1)), null));
-  const there = await w.open();
-  await begin(there, 'bit', { hat: its });
-  await over(here.hats.keep(EVERYONE, its, hat(wide(2)), null));
-  const apart = await over(there.hats.keep(EVERYONE, its, hat(wide(3)), null));
-  assert.deepEqual([apart.became, apart.id === its, w.drafts().size], ['as-new', false, 2]);
-  // (Undo right after it: the editor there has only just been told the id.)
-  const undone = await over(there.hats.keep(EVERYONE, apart.id, null, null, 'opening'));
-  assert.deepEqual([undone.became, w.drafts().size], ['empty', 1]);
-  assert.deepEqual([...w.drafts().values()].map(text => readDraft(text).source.hat.rows), [wide(2).rows], 'the other window still has its own');
-  const again = await w.restart();
-  assert.deepEqual(again.hats.list(EVERYONE).drafts, []);
 });

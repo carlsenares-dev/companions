@@ -3,9 +3,6 @@
 import { EDITOR_VALUES } from '../../ui/menu/css/look.js';
 import { CONTROLS } from './controls.js';
 
-// The sky, with a dot in the middle of every empty square: what is drawn covers it.
-const DOT = 'color-mix(in srgb, var(--stage-ink) 34%, var(--stage))';
-const dots = size => `radial-gradient(circle, ${DOT} max(1.2px, ${size} * .06), transparent calc(max(1.2px, ${size} * .06) + .6px)) 0 0 / ${size} ${size}, var(--stage)`;
 // Four whole quarters: a repeating gradient can give triangles in Firefox.
 export const checks = (a, b) => `conic-gradient(${a} 0deg 90deg, ${b} 90deg 180deg, ${a} 180deg 270deg, ${b} 270deg 360deg)`;
 const chooser = String.raw`
@@ -71,10 +68,6 @@ ${CONTROLS}
 & .ed-work { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 & .ed-top { flex: none; min-height: calc(var(--ctl) + 2px); display: flex; align-items: center; gap: 10px; }
 & .ed-top .seg { flex: none; }
-& .ed-top.ed-suggest { flex-wrap: wrap; }
-& .ed-suggestion { flex: 1 1 235px; min-width: 0; display: flex; align-items: center; gap: 7px; }
-& .ed-suggestion > p { margin: 0; }
-& .ed-suggestion > button { flex: none; }
 & .ed-count { flex: none; height: var(--ctl); padding: 0 9px; color: var(--ink-3); font-size: var(--text-small); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; }
 & .ed-count:where(:hover) { --fill: var(--hover); color: var(--ink); }
 & .ed-tips button { padding: 0; width: calc(var(--ctl) + 2px); display: grid; place-items: center; }
@@ -88,18 +81,14 @@ ${CONTROLS}
 & .ed-paper, & .ed-over { position: absolute; }
 & .ed-over { pointer-events: none; }
 & .ed-paper { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair; overflow: hidden;
-  background: ${dots('var(--sq)')}; }
+  background: ${checks('var(--checks)', 'var(--squares)')} 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2); }
 & .ed-paper:focus-visible { outline-offset: 4px; }
 & .ed-paper.ed-locked { cursor: default; }
 & .ed-squares { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-/* The suggestion has a plain sky until it becomes a side of its own. */
-&.ed-made .ed-paper { background: var(--stage); }
+&.ed-made .ed-paper { background: var(--squares); }
 & .ed-paper > div { position: absolute; pointer-events: none; }
 /* A line crossing the paint has two colors. Either half can fall on a square of its own color. */
-& .ed-middle { top: 0; bottom: 0; width: 2px; margin-inline-start: -1px; background: repeating-linear-gradient(var(--set) 0 6px, var(--set-ink) 6px 12px); }
-& .ed-outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-& .ed-outline path { fill: none; stroke: var(--stage); stroke-width: 4px; stroke-linecap: square; vector-effect: non-scaling-stroke; }
-& .ed-outline path + path { stroke: var(--stage-ink); stroke-width: 2px; }
+& .ed-middle { top: 0; bottom: 0; width: 2px; margin-inline-start: -1px; background: repeating-linear-gradient(var(--ink) 0 4px, var(--sheet) 4px 8px); opacity: .45; }
 & .ed-hover { box-shadow: inset 0 0 0 2px var(--sheet), 0 0 0 2px var(--ink); }
 & .ed-hover.ed-empties { background: color-mix(in srgb, var(--sheet) 55%, transparent); }
 & .ed-frame { border: 2px dashed var(--ink); background: transparent; box-shadow: 0 0 0 2px var(--sheet), inset 0 0 0 2px var(--sheet); }
@@ -387,7 +376,7 @@ ${chooser}
 & .ed-empty .seg button { min-width: 32px; padding-inline: 6px; }
 & .ed-sizes { padding: 0 8px; }
 /* (as many squares as it will have) */
-& .ed-blank { width: 96px; height: 96px; box-shadow: 0 0 0 2px var(--rule-on-ground); background: ${dots('calc(96px / var(--n))')}; }
+& .ed-blank { width: 96px; height: 96px; box-shadow: 0 0 0 2px var(--rule-on-ground); background: ${checks('var(--checks)', 'var(--sheet)')} 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); }
 
 /* What an animation or a companion begins with lies over the rest when that is there already */
 &:is(.ed-play, .ed-to-begin) .ed-start { position: absolute; inset: 44px 0 0; z-index: 4; padding: 12px; background: var(--sheet); }
@@ -407,12 +396,8 @@ ${chooser}
 & .ed-moments .ed-choice { padding: 4px 11px; font-size: var(--text-detail); line-height: 1.2; }
 & .ed-choice.ed-cant:not(.on) { --fill: transparent; --frame: var(--rule); color: var(--ink-3); }
 & .ed-begins { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-& .ed-begin-some { display: grid; gap: 8px; }
-& .ed-begin-some[hidden] { display: none; }
-& .ed-begin-part { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; min-height: var(--ctl); }
-& .ed-begin-part h2 { font-size: var(--text-head); font-weight: var(--bold); }
-& .ed-begin { flex: 1 1 128px; max-width: 200px; display: grid; justify-items: center; align-content: end; gap: 6px; padding: 8px 8px 9px; --fill: var(--field); color: var(--ink); }
-& .ed-begin-pic { display: grid; place-items: end center; width: 100%; padding: 8px 4px 7px; background: linear-gradient(var(--floor) 0 0) 0 calc(100% - 5px) / 100% 2px no-repeat, var(--stage); clip-path: var(--steps); }
+& .ed-begin { flex: 1 1 128px; max-width: 200px; display: grid; justify-items: center; align-content: end; gap: 8px; padding: 14px 8px 9px; --fill: var(--field); color: var(--ink); }
+& .ed-begin-pic { display: grid; place-items: end center; }
 & .ed-begin-pic canvas { display: block; image-rendering: pixelated; }
 & .ed-begin b { font-size: var(--text); font-weight: var(--bold); }
 & .ed-begin small { font-size: var(--text-small); color: var(--ink-3); }

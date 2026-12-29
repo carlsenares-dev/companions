@@ -35,36 +35,6 @@ function limitList(window, limit) {
 }
 
 for (const kind of ['preview', 'app']) {
-  for (const action of ['delete', 'discard']) test(`a locked animation can go by ${action} (${kind})`, async t => {
-    const app = kind === 'app' && world(kind), tabs = browser(t, () => false);
-    if (app) t.after(() => { for (const win of [...app.windows]) win.close(); });
-    const open = () => app ? app.restart() : tabs.open();
-    const first = await open(), id = skinId(42);
-    await put(first, source);
-    const text = writeDraft({ name: 'Sun', source: { plan: 'animation', by: 2, for: ID, id, play: null, extra: ['later'] } });
-    if (app) app.drafts().set(copy, text);
-    else tabs.entries.set('draft.' + copy, '2 ' + text);
-    let win = await open();
-    await win.animations.ready;
-    if (action === 'delete') {
-      const gone = await win.drafts.remove(ID);
-      assert.equal(gone.id, ID, JSON.stringify(gone));
-      assert.deepEqual((await win.host.drafts.list()).files, []);
-      win = await open();
-      assert.equal((await win.drafts.restoreDeleted(await row(win))).id, ID);
-      await win.animations.ready;
-    } else {
-      const gone = await win.animations.discard(ID, id);
-      assert.equal(gone.id, id, JSON.stringify(gone));
-      assert.deepEqual((await win.host.drafts.list()).files, []);
-      assert.equal((await win.animations.undoDiscard(ID, id)).id, id);
-    }
-    assert.equal((await win.host.drafts.list()).files[0].text, text);
-    assert.deepEqual(win.drafts.unfinished(), [{ kind: 'companion-animation', for: ID, id, name: 'Sun', locked: true }]);
-    assert.equal(win.animations.list(ID).drafts[0].canDiscard, true);
-    assert.equal((await win.animations.open(ID, { animation: id })).refused.code, 'locked');
-  });
-
   for (const n of [1, 50]) test(`all ${n} unfinished skins go and come back with one Undo or one row after a restart (${kind})`, async t => {
     const { w, window } = await begin(t, kind, n), before = new Map(w.drafts());
     const gone = await window.drafts.remove(ID);

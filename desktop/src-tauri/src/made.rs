@@ -335,7 +335,6 @@ impl Made {
     }
 
     /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
-    #[cfg(test)]
     pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
         self.store.delete(id, Some(on), false, as_told(tell))
     }
@@ -402,7 +401,6 @@ pub(crate) fn save(parts: &Parts<'_>, id: &str, text: &str, on: u64) -> Result<S
 }
 
 /// Deletes one, takes it off the screen and tells the pages (`made_delete`).
-#[cfg(test)]
 pub(crate) fn delete(parts: &Parts<'_>, id: &str, on: u64) -> Result<Gone, Refused> {
     parts.made.delete(id, on, |change| announce(parts, change))
 }
@@ -468,18 +466,8 @@ pub async fn made_save(window: WebviewWindow, id: String, text: String, on: u64)
 
 /// Deletes it (`Made::delete`), and takes it off the screen if it is there. `on` as for a save.
 #[tauri::command]
-pub async fn made_delete(window: WebviewWindow, id: String, on: u64, together: Option<bool>) -> Result<Gone, Refused> {
-    let app = asked_by_settings(&window)?;
-    let owner = app.clone();
-    on_disk(app, move |parts| {
-        let drafts = owner.state::<crate::drafts::Drafts>();
-        let _made = parts.made.hold();
-        let _drafts = drafts.hold();
-        if drafts.has_work(&id, together.unwrap_or(false)) {
-            return Err(refused(Code::Changed, "a draft is back"));
-        }
-        parts.made.store.delete_held(&id, Some(on), false, as_told(|change| announce(parts, change)))
-    }).await
+pub async fn made_delete(window: WebviewWindow, id: String, on: u64) -> Result<Gone, Refused> {
+    on_disk(asked_by_settings(&window)?, move |parts| delete(parts, &id, on)).await
 }
 
 /// Brings back what was deleted with the change `on` (`Made::bring_back`): the one that `which` names. It is on screen again if it was when it was

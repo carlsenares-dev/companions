@@ -28,7 +28,7 @@ function browser({ room = Infinity } = {}) {
   // blocked: whatever is written is refused for want of room, or only what is written to that key, or what this says of it.
   const lines = new Map(), written = [], how = { blocked: false };
   const locks = { request(name, job) { const answer = (lines.get(name) ?? Promise.resolve()).then(job); lines.set(name, answer.catch(() => {})); return answer; } };
-  function tab({ asleep = false, unlocked = false } = {}) {    // (asleep: it hears of no change in another one. unlocked: a browser without locks)
+  function tab({ asleep = false } = {}) {                      // (asleep: it hears of no change in another one)
     const page = new EventTarget(), heard = [], screen = [];
     const others = (key, newValue) => { for (const one of tabs) if (one !== page) one.dispatchEvent(Object.assign(new Event('storage'), { key, newValue, storageArea: one.storage })); };
     const storage = page.storage = {
@@ -45,7 +45,7 @@ function browser({ room = Infinity } = {}) {
       clear() { values.clear(); others(null, null); },
     };
     if (!asleep) tabs.push(page);
-    const kept = createKept({ storage, page, locks: unlocked ? null : locks, setOnScreen: (one, on) => screen.push([one, on]) });
+    const kept = createKept({ storage, page, locks, setOnScreen: (one, on) => screen.push([one, on]) });
     kept.subscribe(change => heard.push(change));
     return { kept, storage, heard, screen };
   }
@@ -713,32 +713,6 @@ for (const where of ['a tab', 'a page without a storage']) test(`a draft that wa
   assert.deepEqual(await drafts.restore(id(1), 2), change(1, 3, draft('Pebble')));
   assert.deepEqual(await drafts.remove(id(1), 3, true), change(1, 4, null));
   assert.deepEqual([(await drafts.deleted()).all, (await drafts.restore(id(1), 4)).text], [[], draft('Pebble')], 'the same for one in which nothing was left');
-});
-
-test('the text of a draft that was used goes from the storage when a page is opened the next time, and the page it was used in can still take that back', async () => {
-  const { tab, values } = browser(), first = tab(), { kept } = first, texts = () => [1, 2, 3].map(n => values.get('draft.' + id(n)));
-  await kept.save(id(1), 'a companion', 0);
-  for (const [n, name] of [[1, 'Pebble'], [2, 'Moss'], [3, 'Fern']]) await kept.drafts.save(id(n), draft(name), 0);
-  await kept.drafts.remove(id(1), 1, { into: id(1), rev: 1 });
-  await kept.drafts.remove(id(2), 2);
-  const [, moss, fern] = texts();
-  const next = tab();
-  assert.deepEqual((await next.kept.drafts.list()).files, [change(3, 3, draft('Fern'))]);
-  assert.deepEqual(texts(), ['4', moss, fern], 'what is unfinished and what is in the list of the deleted ones stays');
-  assert.deepEqual((await next.kept.drafts.deleted()).all.map(one => one.text), [draft('Moss')]);
-  assert.deepEqual(await kept.drafts.restore(id(1), 4), change(1, 6, draft('Pebble')));
-  assert.deepEqual(await all({ kept: next.kept.drafts }), { [id(1)]: draft('Pebble'), [id(3)]: draft('Fern') });
-  assert.deepEqual(await all(tab()), { [id(1)]: 'a companion' });
-});
-
-test('where no lock keeps other tabs out, opening a page writes nothing over what they keep', async () => {
-  const { tab, values, written } = browser(), { kept } = tab({ unlocked: true });
-  await kept.save(id(1), 'a companion', 0);
-  await kept.drafts.save(id(1), draft('Pebble'), 0);
-  await kept.drafts.remove(id(1), 1, { into: id(1), rev: 1 });
-  const before = [...values], writes = written.length;
-  await tab({ unlocked: true }).kept.drafts.list();
-  assert.deepEqual([[...values], written.length], [before, writes]);
 });
 
 test('the texts of drafts that were used go first when there is no room, and take the place of none that is listed', async t => {

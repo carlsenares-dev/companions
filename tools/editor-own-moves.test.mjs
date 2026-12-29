@@ -210,14 +210,14 @@ test('beside twelve that are on a new one is kept, also with Back, and so is one
     assert.deepEqual([back.source.plays.length, back.source.picks, back.says], [13, twelve.picks, null]);
     assert.deepEqual([used.source, used.says, used.problem], [back.source, 'twelve', null]);
     assert.deepEqual([standFor(back.source, 12), own(back.source).rows.idle.map(one => one.plays)], [standFor(source, 12), [...Array(12).fill(true), false]], 'and the others are as they were');
-    assert.equal(work.pictureRoom(), 23, 'it can have as many pictures as any other');
+    assert.equal(work.room(), 23, 'it can have as many pictures as any other');
   }
 });
 
 test('the pictures of the others leave no room: it’s kept and picked, and its row says so', () => {
   const full = crowd(2, 24), { got, work, draft } = visit(full, null, begun), back = draft.back(), used = draft.used();
   assert.deepEqual(own(full).rows.idle.map(one => one.plays), [true, true]);
-  assert.deepEqual([got.problem, got.design?.plays.map(one => one.id), work.pictureRoom()], [null, [playId(13)], 23]);
+  assert.deepEqual([got.problem, got.design?.plays.map(one => one.id), work.room()], [null, [playId(13)], 23]);
   assert.deepEqual([back.source.plays.length, back.source.picks], [3, full.picks]);
   assert.deepEqual([used.says, used.problem, row(used.source, 'idle')], [null, null, [[playId(1), true, true, null], [playId(2), true, true, null], [playId(13), true, false, 'room']]]);
   assert.deepEqual(standFor(used.source, 2), standFor(full, 2));
@@ -234,12 +234,12 @@ function drawing(source, { which = playId(9), answer = () => 'kept' } = {}) {
 
 test('every step is told as the companion with the animation in it, not picked yet, and the same answer gives the same source', async () => {
   const { draft, told } = drawing(bit), [one, two] = [animated(bit, 'sleep', 9), animated(bit, 'sleep', 9, { squares: 5 })];
-  assert.equal(await draft.take(null, 'none'), undefined);
+  assert.equal(await draft.take(null, 'none'), 'kept');
   assert.equal(draft.now(), bit, 'nobody has begun: it\'s the very source');
   assert.equal(await draft.take(one, null), 'kept');
   assert.deepEqual([draft.now().plays, draft.now().picks], [[one.play], {}]);
   draft.take(two, null); draft.take(one, null);
-  assert.equal(told[2], told[0]);
+  assert.equal(told[3], told[1]);
   // Undone to nothing.
   draft.take(null, 'none');
   assert.deepEqual([told.at(-1) === bit, draft.now() === bit, draft.used().source === bit], [true, true, true]);

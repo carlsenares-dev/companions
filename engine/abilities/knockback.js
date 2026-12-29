@@ -1,10 +1,29 @@
 // A pest (or, in a duel, the other one) knocked flying by a blow. Not an ability itself.
 
-import { animate } from '../core.js';
+import { animate, tick } from '../core.js';
+import { clockNow } from '../clock.js';
 import { killMite } from '../acts.js';
 import * as fx from '../particles.js';
 
 export const IMPACT = ['#FFFFFF', '#FFF3A0', '#FFD84A'];
+
+// Each blow knocks the other's feet up a little. It braces as it comes down, still rocking
+// back on its heels. Only the end of the flurry lets the ordinary recoil carry it away.
+export function flurry(g, mite, ms, high = 1) {
+  if (!mite.foe) return;
+  const beat = ms * (g.tempo ?? 1);
+  mite.follow = true;
+  mite.flinch = async (hurt, tilt) => {
+    const me = hurt.me;
+    while (mite.alive && !mite.done) {
+      const t = (clockNow() - mite.lastBlow) / beat, kick = t < 1 ? Math.sin(Math.PI * t) : 0;
+      me.jump = high * me.s * kick;
+      me.rot = tilt * (0.25 + 0.35 * kick + 0.1 * Math.sin(2 * Math.PI * t));
+      me.pose.legs = kick > 0.35 ? 'kick' : 'spread';
+      await tick(hurt);
+    }
+  };
+}
 
 // Knocked flying `dir`-wards: it leaves the ground and tumbles through the air in an arc, `far`
 // and `high` (its pixels), and it's beaten where it comes down. In a duel this throws the other one
