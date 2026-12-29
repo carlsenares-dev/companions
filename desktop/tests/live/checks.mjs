@@ -18,7 +18,7 @@ import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, n
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'beds', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -80,7 +80,7 @@ export function stableTaskbarTop(tops, bottom) {
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, other, pictureFile, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
@@ -427,6 +427,27 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       try { return await byHand({ do: 'press', on: 'makeentry' }); } catch (e) { if (times === 4 || !/out of reach/.test(e.message)) throw e; }
     }
   }
+
+  // ---------- two player skins and their beds ----------
+  await run('beds', ['bit'], { ...alone, start: 1 }, async () => {
+    const two = [];
+    if (!await check('two player skins come on the screen', async () => {
+      await openSettings();
+      for (const one of [skin, other]) two.push(await dropSkin(one));
+      for (const id of two) await until(`${id} is there`, () => notResting(here(id), where()), 60000);
+      await closeSettings();
+      return two.map(id => here(id).on).join(', ');
+    })) return;
+    for (const time of [1, 2]) await check(`asked to, they fight for their beds to the end (${time})`, async () => {
+      const from = app.log.read(), key = 'fight.beds', start = here(two[0]);
+      await ask('the fight for the beds', { do: 'showMe', id: two[0], key }, at => { const r = showMeResult(app.log.since(at), two[0], key); return r.answered ? { at: at + r.answeredAt } : null; }, 240000);
+      const r = showMeResult(app.log.since(from), two[0], key, start), problem = notPlayed(r, key, 8000);
+      if (problem) throw new Error(problem);
+      for (const id of two) await until(`${id} rests again`, () => notResting(here(id), where()), 60000);
+      return `${Math.round(r.ms / 1000)} s, up to ${r.far} px along and ${r.rise} px up`;
+    });
+    return ['bit', ...two];
+  });
 
   await run('made', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) }, start: 1 }, async () => {
     if (!await check('a skin file dropped on the settings window becomes a companion, saved and on its page there', async () => {

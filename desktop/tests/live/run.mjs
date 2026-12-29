@@ -23,7 +23,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { freshFolder } from '../../../tools/lib/out-folder.mjs';
 import { decodePng } from '../../../web/test/png.mjs';
 import { programOf, startApp } from './app.mjs';
-import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeApp, writePicture, writeSkin } from './cast.mjs';
+import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeApp, writePicture, writeOther, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
 import { placesIn } from './places.mjs';
 import { lentOut } from './unattended.mjs';
@@ -101,7 +101,7 @@ try {
   note(about);
   let running = null;
   try {
-    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), pictureFile: only.includes('own') ? await writePicture(tmp) : null,
+    done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), other: await writeOther(tmp), pictureFile: only.includes('own') ? await writePicture(tmp) : null,
       installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, underFeet, only, note, trace, lent: lentOut(),
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
