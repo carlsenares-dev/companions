@@ -85,7 +85,7 @@ export const ACTIONS = [
 
   // Games have a part each companion can play; the menu shows a game's parts on one row ("part").
   { id: 'party.host', group: 'together', label: 'Starts parties', part: 'Throws them', on: false },
-  { id: 'party.join', group: 'together', label: 'Dances at parties', part: 'Joins in' },
+  { id: 'party.join', group: 'together', label: 'Joins parties', part: 'Joins in' },
   // Fights (fights.js): a duel with another, now and then, and rarely turning evil.
   { id: 'fight.duel', group: 'together', label: 'Fights others', part: 'Fights' },
   { id: 'fight.evil', group: 'together', label: 'Turns evil', part: 'Can turn evil', on: false },

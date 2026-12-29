@@ -49,7 +49,7 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 
 | For | What a round is |
 |---|---|
-| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest: enough to see where a turn ends, and not long to wait |
+| now and then | one turn on the floor, its `times` counted, then 0.7 seconds of rest, as long as the editor's small moving pictures have: enough to see where a turn ends, and not long to wait |
 | walking | along the floor at the pace its `stride` gives; at the end it turns and comes back |
 | flying | its own way through the air, there and back: of several the first on which it's seen from the view of its pictures (`ways-seen.js`). The ways that turn to the side for a trip across, and are seen from the front only straight up and down, go up and down when the pictures are from the front. A flight goes on in the pictures where the last one ended, since many are shorter than a round and the last pictures would never be seen. On the screen each trip begins with the first |
 | sleeping | it falls asleep once, and stays so |

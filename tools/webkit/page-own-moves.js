@@ -57,15 +57,15 @@ const cleared = () => { for (const key of Object.keys(localStorage)) if (/my-|co
 let me = await open('bit'), walk = null;
 await part('a new one', async () => {
   const titles = me.all('.page section').map(node => node.dataset.part);
-  check('each group that can have some has a way to a new one', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
+  check('each group that can have some has a way to a new one, Dances only that', titles, ['walk', 'sleep', 'free', 'dances', 'attacks'].every(key => me.on(`moves:new:${key}`)) && me.on('moves:new:travel') && titles.includes(STRINGS['editor.when.dance']));
   const dance = me.on('moves:new:dances').closest('section').querySelector('h2'), title = dance.textContent, words = me.d.createRange();
   dance.textContent = 'ダンス';
   words.selectNodeContents(dance);
-  check('a longer title has room, too', box(dance), words.getClientRects().length === 1 && isIn(words.getBoundingClientRect(), box(dance)));
+  check('a group with only New has room for its title', box(dance), words.getClientRects().length === 1 && isIn(words.getBoundingClientRect(), box(dance)));
   dance.textContent = title;
-  const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['moves.walk']).querySelector('.movetile')), its = box(add);
+  const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['editor.walk']).querySelector('.movetile')), its = box(add);
   check('it stands beside the others, and is narrower', [its, beside], Math.abs(its.top - beside.top) < 1 && its.left >= beside.right && its.width < beside.width);
-  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['moves.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
+  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['editor.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
   const label = add.querySelector('span:not(.ic)');
   label.textContent = 'Nouveaux';
   check('a longer word fits on New beside the move', box(add), isIn(box(label), box(add)) && box(add).top === beside.top);
@@ -79,7 +79,7 @@ await part('a new one', async () => {
   await me.click('use'); await me.gone();
   walk = me.ids()[0];
   await until(() => me.on(`own:${walk}`), 'its tile'); await pause(60);
-  check('used it has a tile in its group, and the companion does it now', me.group(STRINGS['moves.walk']).textContent, me.group(STRINGS['moves.walk']).contains(me.tile(walk)) && me.isOn(walk) && !me.isOn('walk') && me.runtime.getCompanion('bit').plays.walk === walk);
+  check('used it has a tile in its group, and the companion does it now', me.group(STRINGS['editor.walk']).textContent, me.group(STRINGS['editor.walk']).contains(me.tile(walk)) && me.isOn(walk) && !me.isOn('walk') && me.runtime.getCompanion('bit').plays.walk === walk);
   check('the keyboard is on it', me.focus(), me.focus() === `own:${walk}`);
   check('and it was said', me.said(), me.said().includes(text('moves.own.plays', { name: 'Bit', animation: me.list().animations[0].name })));
 });
@@ -126,7 +126,7 @@ await part('choosing a walk', async () => {
       }
     }
     group.removeAttribute('dir');
-    check(`${way}: one stop for walks, arrows choose and wrap in both directions`, wrong, !wrong.length && radios.length === 3 && group.getAttribute('aria-label') === STRINGS['moves.walk']);
+    check(`${way}: one stop for walks, arrows choose and wrap in both directions`, wrong, !wrong.length && radios.length === 3 && group.getAttribute('aria-label') === STRINGS['editor.walk']);
   }
 });
 
@@ -343,7 +343,7 @@ await part('the pictures of one in a narrow window, in other languages', async (
       const [number, stays] = [...card.querySelectorAll('b, small')].map(wordsIn);
       if (!isIn(number, box(card)) || !isIn(stays, box(card)) || (number.right > stays.left && number.bottom > stays.top + 1)) wrong.push(`${lang}: ${card.textContent}`);
     }
-    await me.click('back'); await me.click('back'); await me.gone();   // (over what it can begin with)
+    await me.click('back'); await me.gone();
   }
   check('all six stand side by side, their words are in them, and what is over them takes one line', wrong.length ? { wrong, seen } : seen, !wrong.length);
   me.runtime.setOptions({ language: 'en' });
