@@ -9,8 +9,7 @@
 // arms with "arms", and both hands with "hands" (arms.js). Only the import of player skins hands its letters out anew each time
 // (other eyes, other arms), so there it's the part and the color: "head", "top" (the body and the arms) or "legs",
 // and "top-skin" or "legs-skin" for what the import takes for bare skin there (clothes can have the same color).
-// Found from the drawing, and nothing in it. Eyes have none: they never take the color. Single squares are chosen under a name of
-// their own, "squares": paint-squares.js.
+// Found from the drawing, and nothing in it. Eyes have none: they never take the color.
 //
 // A choice says something about every color the drawing had. One that isn't in it is new, the drawing is another
 // one by now: it does what the nearest one of its part does (the import blends close shades a little
@@ -20,8 +19,6 @@
 // script has web/paint-later.js in its place, with what skins.js and runtime/paint.js take from here.
 import { armDrawings, RIGHT_COLORS } from './arms.js';
 import { ALIKE, apart, farApart, lightness, toLab } from './color.js';
-
-export { inSquares } from './paint-squares.js';
 
 // Whether it's here: a stand-in says no.
 export const HERE = true;
@@ -133,10 +130,10 @@ function addedToo({ added, colors, main, keep }, choice) {
 // The choice (paint) after these names were all switched on or off. usual: the letters that stay with nothing chosen,
 // a Set for each of the shared skins (skins.js: usualIn). What was clicked holds in all of them, so it is only null,
 // "as its design says", where that is the same in every one. It says something about every color there is; {} when all
-// of them are as usual. (What was said of single squares stays.)
-export function choose(names, { squares, ...paint }, usual, changed, on) {
+// of them are as usual.
+export function choose(names, paint, usual, changed, on) {
   const says = saysOf(paint), next = [...names].map(([ch, name]) => [name, !changed.has(name) ? says(name) : usual.every(stays => stays.has(ch) === !on) ? null : on]);
-  return { ...(next.every(([, its]) => its === null) ? {} : Object.fromEntries(next)), ...(squares && { squares }) };
+  return next.every(([, its]) => its === null) ? {} : Object.fromEntries(next);
 }
 
 // What its shades are placed around when its main color stays: [[letter in the middle, letters around it], …].
@@ -170,11 +167,6 @@ export function chosenPalette(design, pal, paint) {
 const UNSEEN = 0.15, LIGHT_EYE = '#F3F0EA', DARK_EYE = '#1E1A17', MOVING = ['rainbow', 'aurora'];
 export function clearEyes(design, look, pal, now, before) {
   const { eyes, art, side } = design.body, closed = Object.entries(eyes?.closed || {});
-  // A person's shared color has no hand-checked palette to compare with.
-  if (!before && (design.body.kind !== 'art' || design.body.edged)) {
-    look.eye = lightness(look.main) > 0.55 ? DARK_EYE : LIGHT_EYE;
-    return;
-  }
   // The colors a letter has, one after the other in a skin that moves.
   const around = letter => (MOVING.includes(look.fx) && !pal.keep.has(letter) ? Array.from({ length: 24 }, (_, i) => look.color('@' + letter, i % 5, i % 7, i * 410).slice(0, 7)) : [now[letter]]);
   const unseen = (eye, letter) => around(letter).some(hex => apart(eye, hex) < UNSEEN);
@@ -182,39 +174,17 @@ export function clearEyes(design, look, pal, now, before) {
   if (eyes?.style === 'none') {                                     // drawn into the picture: each view has its own
     for (const view of [art, side?.art, side?.left?.art]) {
       const its = closed.filter(([eye]) => view?.some(row => row.includes(eye)));
-      if (before && its.every(([, lid]) => now[lid] === before[lid])) continue;
+      if (its.every(([, lid]) => now[lid] === before[lid])) continue;
       for (const [eye, lid] of its) if (now[lid] === pal.colors[lid]) now[eye] = pal.colors[eye];
       if (its.every(([eye, lid]) => unseen(now[eye], lid))) for (const [eye, lid] of its) now[eye] = showing(now[eye], lid);
     }
     return;
   }
-  if (!before) {
-    // One iris has to show both from the front and from the side. Where there is a white, check
-    // against that. A bead or a notch is drawn straight on the face.
-    const resolve = tag => tag.startsWith('#') ? tag : look.color(tag, 0, 0, 0);
-    const pairs = [design.body, side].flatMap(view => {
-      const first = view === design.body ? eyes.at?.[0] : view?.eyes?.[0];
-      if (!first) return [];
-      const def = { ...eyes, ...view.eye, ...look.eyes }, iris = resolve(def.iris || (eyes.style === 'block' ? '#1A1A1A' : 'E'));
-      if (!['bead', 'notch'].includes(eyes.style)) return [[iris, resolve(def.white || '#FFFFFF')]];
-      const face = besideEye(view.art, first, def, now);
-      return now[face] ? [[iris, now[face]]] : [];
-    });
-    if (pairs.some(([iris, face]) => apart(iris, face) < UNSEEN)) {
-      const contrast = hex => Math.min(...pairs.map(([, face]) => apart(hex, face)));
-      const iris = [DARK_EYE, LIGHT_EYE, '#807A77'].sort((a, b) => contrast(b) - contrast(a))[0];
-      look.eyes = { ...look.eyes, iris };
-    }
-    return;
-  }
   if (!['bead', 'notch'].includes(eyes?.style) || !eyes.at?.length || !art) return;   // (the others have a white of their own)
-  const face = besideEye(art, eyes.at[0], eyes, now), iris = look.eyes?.iris || eyes.iris;
+  const [c, r] = eyes.at[0], [w, h] = eyes.style === 'bead' ? [eyes.w || 2, eyes.h || 3] : [1, 1], count = {};
+  for (let y = r - 1; y <= r + h; y++) for (let x = c - 1; x <= c + w; x++) if (y < r || y === r + h || x < c || x === c + w) { const ch = art[y]?.[x]; if (now[ch]) count[ch] = (count[ch] || 0) + 1; }
+  const face = Object.keys(count).sort((a, b) => count[b] - count[a])[0], iris = look.eyes?.iris || eyes.iris;
   if (!face || now[face] === before[face]) return;
   if (!iris) look.eye = showing(now[face] === pal.colors[face] ? pal.eye : look.eye, face);
   else if (iris[0] === '#') look.eyes = { ...look.eyes, iris: showing(iris, face) };
-}
-function besideEye(art, [c, r], eyes, now) {
-  const [w, h] = eyes.style === 'bead' ? [eyes.w || 2, eyes.h || 3] : [1, 1], count = {};
-  for (let y = r - 1; y <= r + h; y++) for (let x = c - 1; x <= c + w; x++) if (y < r || y === r + h || x < c || x === c + w) { const ch = art[y]?.[x]; if (now[ch]) count[ch] = (count[ch] || 0) + 1; }
-  return Object.keys(count).sort((a, b) => count[b] - count[a])[0];
 }

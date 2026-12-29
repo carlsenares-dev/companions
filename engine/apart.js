@@ -27,6 +27,8 @@ export function freeBeside(me, { but = [], boxOf = bodyAt, over = TOUCH, least =
     const to = o.dest && spotPoint(o, o.dest), s = to && spotScale(o, o.dest);
     if (to) taken.push({ ...to, s, box: boxOf(o, to.x, to.y, s, o.dest.rest) });
   }
+  // (And what a thing keeps free for those it is for: `keeps` of it, the box on screen, or null for one of them.)
+  for (const p of props) { const box = p.keeps?.(me); if (box) taken.push({ s: 0, box }); }
   return (lo, hi, y, s, body = null) => {
     let free = lo <= hi ? [[lo, hi]] : [];
     const without = (from, to) => { free = free.flatMap(([a, b]) => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]].filter(([p, q]) => p <= q))); };

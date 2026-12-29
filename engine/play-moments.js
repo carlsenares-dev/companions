@@ -2,7 +2,7 @@
 // (own-file.js, play-pictures.js), and the picks of a companion somebody made (made-source.js).
 //
 //   PICKED     one animation per moment, the one that is picked, by its id
-//   SWITCHED   now and then, dancing, going far and a blow of its own in a duel: any number of them, each on or off by itself. In the settings of one
+//   SWITCHED   now and then, dancing and going far: any number of them, each on or off by itself. In the settings of one
 //              of ours that is a switch under its name (playName in play-pictures.js), on at the start; the picks of a companion
 //              somebody made have a list of the ids that are on
 //   MOMENTS    all of them. Where there isn't room for every animation they are laid in in this order
@@ -11,6 +11,6 @@
 //
 // In a module of its own, without imports: the checks of files, the engine and the maker all ask it.
 export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
-export const SWITCHED = ['idle', 'dance', 'travel', 'fight'], MOMENTS = [...PICKED, ...SWITCHED];
+export const SWITCHED = ['idle', 'dance', 'travel'], MOMENTS = [...PICKED, ...SWITCHED];
 export const isSwitched = as => SWITCHED.includes(as);
-export const LONGEST = { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000, fight: 4000 };
+export const LONGEST = { idle: 20000, attack: 10000, dance: 8000, hop: 4000, travel: 8000, pointer: 8000, win: 5000, lose: 5000 };

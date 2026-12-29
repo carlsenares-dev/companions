@@ -100,17 +100,14 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   }
   drawIcons(ICONS);                          // (what the older parts draw has them, too)
   const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
-    show: (id, looks) => showOne(id, { tab: 'looks', ...(looks && { looks }) }),
+    show: (id, looks) => choose(id, looks),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
-    seesColors: () => !editor && !isCovered() && openLooks(place.id)?.key === 'skin',
-    seesBlocks: () => !editor && !isCovered() && openLooks(place.id)?.key === 'blocks',
-    seesHats: () => !editor && !isCovered() && openLooks(place.id)?.key === 'hat',
     seesCard: id => !editor && !isCovered() && openLooks(id)?.key === 'made',
     seesApps: () => !editor && !isCovered() && place.step?.name === 'apps',
     openMake, openApps, leaveApps: goBack,
     showMake: () => { openMake(); container.scrollIntoView({ block: 'nearest' }); },
-    showMoves: id => showOne(id, { tab: 'moves' }),
+    showMoves: id => { if (inPlace(id)) does.go('one', { id, tab: 'moves' }); },
     seesMoves: id => !editor && !isCovered() && place.page === 'one' && place.id === id && place.tab === 'moves',
     leavePage: id => { if (place.page === 'one' && place.id === id) goBack(); },
     opened, closed } });
@@ -143,8 +140,8 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     // To a page from its start. into: to one that belongs to this one, and Back leads here again. more: { id, tab, looks, step, kind, query }.
     go(page, more) { leaving(); place.go(page, more); arrive(); },
     into: (page, more) => into(page, more),
-    // From something on a page to a companion's: Back leads there again. looks: the kind that is open there then.
-    companion(id, looks) { const to = { id, ...(looks && { looks }) }; if (place.page === 'one') does.go('one', to); else does.into('one', to); },
+    // From something on a page to a companion's: from Add companions Back leads there again. looks: the kind that is open there then.
+    companion(id, looks) { const to = { id, ...(looks && { looks }) }; if (place.page === 'add') does.into('one', to); else does.go('one', to); },
     // The first page of Make your own, as somebody asks for it: what came of earlier files is over.
     openMake: () => makeAnew(),
     // The page with the apps, a step of Make your own: this is the only way to it.
@@ -180,13 +177,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     // Tries something on, for as long as the pointer or the focus is on it: { id, skin }, { id, outfit: { head } }, { id, parachute }.
     // null: that is over. Nothing is saved. event: what the control it is on has heard. When that goes, whatever has taken it away, it's over,
     // too. The pointer and the focus can each be on another one: what one of them has left is not over for the other.
-    tryColor() {
-      stopTrying();
-      if (playing?.isLive) stopPlaying();
-      attempt(putPicture);
-    },
     tryOn(what, event = null) {
-      if (around.ownColors?.element) return;
       const by = event && (event.type.startsWith('pointer') ? 'pointer' : 'focus');
       if (!what && triedOn && by && by !== triedOn.by) return;
       clearTimeout(tryAt);
@@ -270,9 +261,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (lit) reveal(lit);
     edges();
   }
-  // One screen back. (The apps and the one that was picked are two of them on one page.)
   function goBack() {
-    if (place.step?.name === 'apps' && around.icons.back()) return;
     const { page, id } = place;
     leaving();
     const was = place.back(inPlace), entry = { one: `roster:${id}`, make: 'makeentry', settings: 'appentry', clicks: 'appentry' }[page] ?? page;
@@ -297,14 +286,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (!inPlace(id)) return false;
     does.go('one', { id, ...(looks && { looks }) });
     return true;
-  }
-  // What was done with a companion of theirs is to be seen on its page. When that is where they came from, it stays the same page, with its way back.
-  function showOne(id, more) {
-    if (!inPlace(id)) return;
-    if (place.page !== 'one' || place.id !== id) { does.go('one', { id, ...more }); return; }
-    leaving();
-    place.turn({ ...more, isList: false });
-    arrive();
   }
   // What is open of a companion's looks (pages/looks.js) while its page is there, else null.
   function openLooks(id) {
@@ -432,7 +413,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     if (!editor) scrollApps();
     after();
     if (triedOn && !tree.contains(triedOn.at)) { stopTrying(); queue(); }      // (switched off or taken away elsewhere)
-    around.ownColors?.mount();
     putPop(); edges(); attempt(putPicture);
   }
   // The page with the apps: what is on it is made once and stays where it is, or the search would be gone from under whoever types in it.
@@ -468,11 +448,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
-    const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
-    const blocks = around.ownBlocks?.all() ?? [];
-    const colors = around.ownColors?.prepare(those) ?? [];
-    const hats = [...new Set(those.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
-    picture.put(spot, those.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: those, hats, colors, blocks } : null);
+    picture.put(spot, spot && cast.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.
@@ -631,7 +607,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
       stopTrying();
       if (place.step?.name === 'apps') openMake();
       stopPlaying();
-      around.ownColors?.left();
       container.hidden = true;
       picture.rest(true);
     },

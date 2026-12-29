@@ -48,7 +48,7 @@ function joined(group, its, { design }) {
     return !usual && row.isSwitch && attacks.some(one => one.isDone) && row.id !== 'fight.duel' ? { ...row, words: row.words ?? t('moves.own.onlyFights') } : row;
   });
   const extra = !usual && attacks.length
-    ? [...theirs.filter(row => row.as === 'fight'), { id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack' && row.as !== 'fight')] : theirs;
+    ? [{ id: 'yours', heading: t('moves.own.yours') }, ...attacks, ...theirs.filter(row => row.as !== 'attack')] : theirs;
   return { ...group, rows: [...rows, ...extra], lines, make, available, full };
 }
 
@@ -70,8 +70,8 @@ export function goesOn(row) {
   const { does: can, locked, id } = row.own, key = `own:open:${id}`, label = t('made.continueWith', { name: row.label });
   return h('button', { type: 'button', key: 'check', 'data-focus': key, class: 'goes-on', 'aria-label': label, title: locked ?? label, 'aria-disabled': locked ? 'true' : null, onclick: () => { if (!locked) can.change(key); } }, icon('change'));
 }
-// What stands in the place of one that was deleted.
-export const undoOf = ({ gone: { undo } }) => (undo ? btn([icon('undo'), t('undo')], undo.does, { focus: undo.focus, kind: 'undo' }) : null);
+// What stands in the place of one that was deleted. isShort: there is no room for the word.
+export const undoOf = ({ gone: { undo } }, isShort = false) => (undo ? btn([icon('undo'), isShort ? null : t('undo')], undo.does, { focus: undo.focus, kind: 'undo', ...(isShort && { 'aria-label': t('undo'), title: t('undo') }) }) : null);
 // The way to a new one. kind: 'tile' or 'row'.
 export function newOne({ key, title, make, available, full }, kind, does) {
   if (!make) return null;

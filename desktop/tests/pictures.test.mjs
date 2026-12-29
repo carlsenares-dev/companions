@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
-import { LANGUAGES } from '../../engine/i18n.js';
 import { STRINGS } from '../../ui/strings.js';
 import { mountPictures, view } from '../app/pictures.js';
 import { PLACES } from '../app/store.js';
@@ -14,16 +13,15 @@ import { servePages, startApp } from './fake-app.mjs';
 test('what the row says for what the app knows', () => {
   assert.deepEqual(view('unasked'), { on: false, text: 'ask', button: 'allow', quiet: false, open: false });
   assert.deepEqual(view('asking'), { on: false, text: 'asking', button: null, quiet: false, open: false });
-  assert.deepEqual(view('allowed'), { on: true, text: null, button: 'change', quiet: true, open: true });
+  assert.deepEqual(view('allowed'), { on: true, text: 'given', button: 'change', quiet: true, open: true });
   assert.deepEqual(view('refused'), { on: false, text: 'refused', button: 'open', quiet: false, open: true });
-  for (const key of ['title', 'ask', 'asking', 'refused']) assert.ok(STRINGS['pictures.' + key], `the menu's strings have its ${key} text`);
+  for (const key of ['title', 'ask', 'asking', 'given', 'refused']) assert.ok(STRINGS['pictures.' + key], `the menu's strings have its ${key} text`);
 });
 
-test('before the button, the text says what macOS will ask to allow whom, and that nothing leaves the Mac; macOS says what is read', async () => {
-  assert.match(STRINGS['pictures.ask'], /macOS asks if Companions may see all files on your desktop\. Nothing leaves your Mac\.$/);
-  for (const code of Object.keys(LANGUAGES).filter(code => code !== 'en')) {
-    const ask = JSON.parse(await readFile(new URL(`../../i18n/${code}.json`, import.meta.url), 'utf8'))['menu.pictures.ask'];
-    assert.match(ask, /macOS.*Companions|Companions.*macOS/, `${code}: who asks, and for whom`);
+test('before the button and after it, the texts say what macOS allows and what is read', async () => {
+  for (const key of ['pictures.ask', 'pictures.given']) {
+    assert.match(STRINGS[key], /all files on your desktop/);
+    assert.match(STRINGS[key], /only looks at how wide and high the pictures are/);
   }
   const plist = await readFile(new URL('../src-tauri/Info.plist', import.meta.url), 'utf8');
   assert.match(plist, /<key>NSDesktopFolderUsageDescription<\/key>\s*<string>[^<]*how wide and high[^<]*<\/string>/, "the reason in macOS's own question");
@@ -39,9 +37,9 @@ function open(t, access, { showing = () => true } = {}) {
   Object.assign(globalThis, { setInterval: f => { check = f; }, addEventListener() {} });
   t.after(() => Object.assign(globalThis, kept));
   mountPictures(root, { access, state: async () => { app.looks++; return app.access; }, ask: open => { asks.push(open); return Promise.resolve(app.answer ?? app.access); },
-    text: key => key, sign: '', showing, report: e => { throw e; } });
+    text: key => key, showing, report: e => { throw e; } });
   const settle = () => new Promise(done => setImmediate(done));
-  return { app, asks, says: () => [part('text').hidden ? null : part('text').textContent, part('button').hidden ? null : part('button').textContent],
+  return { app, asks, says: () => [part('text').textContent, part('button').hidden ? null : part('button').textContent],
     press: async () => { part('button').click(); await settle(); }, tick: async () => { check(); await settle(); },
     turns: async now => { app.access = now; check(); await settle(); } };
 }
@@ -60,7 +58,7 @@ test('allowed: macOS is asked once, and the row says so for as long as it asks',
   row.app.access = 'allowed';
   answers('allowed');
   await row.tick();
-  assert.deepEqual(row.says(), [null, 'change']);
+  assert.deepEqual(row.says(), ['given', 'change']);
   await row.press();
   assert.deepEqual(row.asks, [false, true], 'from then on its button opens System Settings');
 });
@@ -73,7 +71,7 @@ test('refused, allowed in System Settings later, and taken back', async t => {
   await row.press();
   assert.deepEqual(row.asks, [false, true]);
   await row.turns('allowed');
-  assert.deepEqual(row.says(), [null, 'change']);
+  assert.deepEqual(row.says(), ['given', 'change']);
   await row.turns('refused');
   assert.deepEqual(row.says(), ['refused', 'open']);
   // Another copy of the app, signed otherwise: nobody asked that one.
@@ -121,7 +119,6 @@ test('the row shows only on a Mac, with the permission above it and the switch f
   assert.deepEqual(await openWith({ accessibility: false, desktopPictures: 'unasked' }), first);
   assert.deepEqual(await openWith({ accessibility: true, desktopPictures: 'unasked' }), both);
   assert.deepEqual(await says(), [STRINGS['pictures.ask'], STRINGS['access.allow']]);
-  assert.deepEqual(await app.windows.settings.evaluate(`[...document.querySelectorAll('.access-state')].map(one => [one.textContent.trim(), one.querySelector('svg').checkVisibility()])`), [[STRINGS['access.on'], true], [STRINGS['access.off'], false]]);
   const click = selector => app.windows.settings.evaluate(`document.querySelector('${selector}').click()`);
   await click('[data-focus="place:icons"]');
   assert.deepEqual([await rows(), kept.store[PLACES.icons]], [first, 'false'], 'of no use without the icons');
@@ -133,9 +130,7 @@ test('the row shows only on a Mac, with the permission above it and the switch f
   await sleep(100);
   assert.deepEqual([await says(), app.picturesAsked], [[STRINGS['pictures.asking'], false], [false]]);
   app.config.desktopPictures = 'allowed';
-  await app.windows.settings.until(`[...document.querySelectorAll('.access [data-ui="is"]')].at(-1).textContent === ${JSON.stringify(STRINGS['access.on'])}`, 'the row says that it is allowed');
-  const seen = part => app.windows.settings.evaluate(`[...document.querySelectorAll('.access ${part}')].map(one => one.checkVisibility())`);
-  assert.deepEqual([await seen('.access-state svg'), await seen('.hint')], [[true, true], [false, false]], 'with the check mark, and without a sentence');
+  await app.windows.settings.until(`[...document.querySelectorAll('.access [data-ui="text"]')].at(-1).textContent === ${JSON.stringify(STRINGS['pictures.given'])}`, 'the row says On');
   // Without the permission above it is of no use any more, whatever macOS says of the files.
   app.config.accessibility = false;
   await app.windows.settings.until(`document.querySelectorAll('.access').length === 1`, 'the row goes with the permission');

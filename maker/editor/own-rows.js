@@ -55,7 +55,7 @@ export function createOwnRows({ t, on }) {
       stops: as ? [face, change, remove] : [change, remove], el: h('div', { class: 'ed-own' }, face, h('div', { class: 'ed-does' }, change, remove)),
       show({ play, on: isOn, plays, why }, colors) {
         const { name } = play;
-        put(called, name); put(says, why ? ['kind', 'hop', 'fight', 'win', 'lose'].includes(why) ? menu('moves.own.cannot') : t(`own.no.${why}`) : ''); says.hidden = !why;
+        put(called, name); put(says, why ? ['kind', 'hop', 'win', 'lose'].includes(why) ? menu('moves.own.cannot') : t(`own.no.${why}`) : ''); says.hidden = !why;
         face.className = `ed-tile${plays ? ' on' : why ? ' ed-waits' : ''}`;
         if (as) face.setAttribute('aria-pressed', String(isOn));
         for (const [el, text, no] of [[change, t('own.changeOne', { name }), noChange], [remove, t('own.deleteOne', { name }), null]]) { el.setAttribute('aria-label', text); closed(el, no, text); }

@@ -10,11 +10,8 @@ import { pathToFileURL } from 'node:url';
 import { startLive, design } from './live-runtime.mjs';
 import { answer as answerIn, pickUp as pickUpIn, sender as bringing, website } from './lib/comes-later.mjs';
 import { buildWith } from './lib/build-with.mjs';
-import { fightOf, nameOf } from './lib/drawn-fights.mjs';
-import { leaningOf } from './lib/our-plays.mjs';
 
 const { duelOn } = await import('../engine/duel.js');
-const { wait } = await import('../engine/core.js');
 const theFights = await import('../engine/fights.js');
 const thePlayer = await import('../runtime/showme-play.js');
 
@@ -171,27 +168,6 @@ for (const [who, id] of [['the one it is of', 'elf'], ['the friend it needs', 's
   });
 }
 
-// ---------- an attack somebody drew ----------
-const drawn = fightOf(design('bit')), nowAndThen = leaningOf(design('bit'), 'idle');
-for (const [how, before, after] of [['an attack somebody drew is deleted', drawn, []], ['an attack somebody drew is made one for now and then', drawn, [nowAndThen]], ['one for now and then is made an attack', nowAndThen, [drawn]]]) {
-  test(`while it loads, ${how}: nobody stops what they do, and nothing comes in its place`, async () => {
-    const player = sender(), fights = bringing(theFights), showMe = await start(['bit', 'dino'], player.from, { fights: fights.from }), busy = new Set(['bit', 'dino']);
-    live.runtime.setOwn('bit', { animations: [before] });
-    for (const id of ['bit', 'dino']) live.runtime.commands.run(live.all[id], async g => { try { await wait(60000, g); } finally { busy.delete(id); } });
-    await live.step(10);
-    const shown = showMe.play('bit', nameOf(design('bit'), before));
-    await live.step(5);
-    assert.deepEqual([player.asked.length, fights.asked.length, busy.size], [1, before === drawn ? 1 : 0, 2]);
-    live.runtime.setOwn('bit', { animations: after });
-    player.arrive();
-    if (before === drawn) fights.arrive();
-    assert.deepEqual(await answer(shown), not('unknown'));
-    await live.step(30);
-    assert.deepEqual([[...busy].join(), events, duelOn()], ['bit,dino', [], null]);
-    fine();
-  });
-}
-
 // ---------- when it can't be had ----------
 test('a Show me says so when it can\'t be had, brings nobody, and the next one asks again, at once', async () => {
   const host = sender(), showMe = await start(['duck', 'bit'], host.from, { options: { companions: ['duck'] } });
@@ -289,25 +265,6 @@ test('a stalled player times out without playing when the file eventually arrive
   host.arrive();
   await setImmediate();
   assert.deepEqual(events, []);
-});
-
-test('out of sight, where a Show me wakes everybody, it says that something could not be had, and not that they are paused', async () => {
-  const host = sender(), showMe = await start(['duck'], host.from);
-  live.runtime.pause();
-  let woken = 0;
-  const wake = () => { woken++; live.runtime.resume(); };
-  const asked = showMe.play('duck', 'think', { wake }), without = showMe.play('duck', 'think');
-  await setImmediate();
-  host.fail();
-  assert.deepEqual([await asked, await without, woken], [not('failed'), not('paused'), 0]);
-  warnings = [];
-  const again = showMe.play('duck', 'think', { wake });
-  await setImmediate();
-  host.arrive();
-  let answer;
-  again.then(result => { answer = result; });
-  assert.ok(await live.until(() => answer));
-  assert.deepEqual([answer, woken], [{ played: true, reason: null }, 1]);
 });
 
 test('a runtime destroyed while it comes leaves nothing behind, and the next one has its Show me', async () => {

@@ -12,7 +12,6 @@ import { ability, importMoves } from '../../engine/abilities.js';
 import { forAll } from '../../engine/activity.js';
 import { ACTIONS } from '../../engine/catalog.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
-import { isSwitched } from '../../engine/play-moments.js';
 import { actionName, attackName, hopName, sleepName, walkName } from '../../ui/content.js';
 import { t as menu } from '../../ui/strings.js';
 import { GENERAL, STAND } from '../film-moves.js';
@@ -45,13 +44,13 @@ export function createAnimations(el, { t, on }) {
     return actionName({ own: true, id, label: ability(id)?.label ?? id });
   }
   function loadNames() {
-    naming ??= importMoves(Object.entries(MADE_MOVES).flatMap(([id, { as }]) => as.map(one => ({ moves: { [one]: isSwitched(one) ? [id] : id } })))).catch(console.error).then(() => { named = true; if (!gone && last?.rows) show(last); });
+    naming ??= importMoves(Object.entries(MADE_MOVES).flatMap(([id, { as }]) => as.map(one => ({ moves: { [one]: ['travel', 'idle'].includes(one) ? [id] : id } })))).catch(console.error).then(() => { named = true; if (!gone && last?.rows) show(last); });
   }
   // (Theirs first. Those have their names already. off: its switch for playing with the pointer, as in show().)
   function doesNow({ as, on: ids }, { rows: all }, off) {
     if (as === 'pointer' && off) return t('noMoves');
     const played = (all[as] ?? []).filter(one => one.plays), n = played.length + ids.length;
-    if (!n) return t(['dance', 'fight', 'win', 'lose'].includes(as) ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
+    if (!n) return t(['dance', 'win', 'lose'].includes(as) ? 'fliesItself' : 'noMoves');    // (it dances the ready ones: those are switches of its settings, and no tiles)
     const move = played[0]?.play.name ?? (named || ids[0] === GENERAL || as === 'fly' ? name(as, ids[0]) : '');
     return n === 1 || !move ? move : t('andMore', { move, n: n - 1 });
   }

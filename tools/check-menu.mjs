@@ -55,12 +55,12 @@ const PAGE = '/tools/webkit/menu.html', PREVIEW = '/preview/index.html', SETTING
   steps: { file: '/tools/webkit/menu-steps.js', checks: 14 },
   work: { file: '/tools/webkit/menu-work.js', checks: 41 },
   lost: { file: '/tools/webkit/menu-lost.js', checks: 7, page: `${IN_ENGLISH}&timer` },
-  colors: { file: '/tools/webkit/menu-colors.js', checks: 56 },
-  made: { file: '/tools/webkit/menu-made.js', checks: 72, page: IN_ENGLISH },
+  colors: { file: '/tools/webkit/menu-colors.js', checks: 48 },
+  made: { file: '/tools/webkit/menu-made.js', checks: 71, page: IN_ENGLISH },
   drawing: { file: '/tools/webkit/menu-drawing.js', checks: 75, page: IN_ENGLISH },
   skins: { file: '/tools/webkit/menu-skins.js', checks: 26, page: IN_ENGLISH },
   apps: { file: '/tools/webkit/menu-apps.js', checks: 50, page: IN_ENGLISH },
-  texts: { file: '/tools/webkit/window-texts.js', checks: 64, page: SETTINGS, long: 1800000 },
+  texts: { file: '/tools/webkit/window-texts.js', checks: 63, page: SETTINGS, long: 1800000 },
 };
 for (const file of (await readdir(join(here, 'tools/webkit'))).filter(file => /^page-.*\.js$/.test(file)).sort()) {
   const name = file.slice(0, -3), said = (await readFile(join(here, 'tools/webkit', file), 'utf8')).split('\n')[0].match(/^\/\/ ([\w-]+): (\d+) checks?, on (the preview|the menu alone)\b/);
@@ -143,7 +143,7 @@ const ENGINES = {
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
     const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
-      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,940',   // (the page gets less than that: of 840 on a Mac less than 730, and a menu is up to 744 high)
+      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,840',
       `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));
     let timer;

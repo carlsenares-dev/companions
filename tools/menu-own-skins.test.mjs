@@ -38,7 +38,7 @@ async function colors(page, n, name, { key = 'skins:make', uses = true, skin = c
   const { id } = page.editor.given;
   page.editor.color(skin === colored ? colored(n, id, name) : skin(id, name), name);
   await settle();
-  if (uses) await page.editor.use(); else page.editor.goBack();
+  if (uses) await page.editor.use(); else page.editor.back();
   await settle();
   mock.timers.tick(800);
   await settle();
