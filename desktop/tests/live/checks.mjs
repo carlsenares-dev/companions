@@ -391,7 +391,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     kept = await check('it comes on the screen, whole, and stands somewhere, drawn like its file', () => isThere('it was dropped', skin));
     // (Only a worker makes them, and only here is it seen whether one starts in the app. Nothing is colored, so nothing is kept.)
     await check('in the editor the animations to pick have their pictures', async () => {
-      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:templates', 'start:shape:block', 'tab:moves', 'moment:sleep']) await byHand({ do: 'press', on });
       let seen;
       for (const end = now() + 20000; ; await sleep(250)) {
         const { tiles = 0, pictures = 0 } = seen = await byHand({ do: 'look' });
@@ -452,7 +452,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     let second = null;
     await check('an animation picked in the editor comes through "Use it", and is what the companion plays on the screen', async () => {
       const before = app.drafts().map(d => d.text);
-      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
+      for (const on of ['makeentry', 'make:companion', 'made:color', 'start:templates', 'start:shape:block', 'tab:moves', `moment:${PICK.as}`, `move:${PICK.as}:${PICK.move}`]) await byHand({ do: 'press', on });
       const from = app.log.read(), saved = () => app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id !== mine, from);
       const unfinished = () => app.drafts().filter(({ text }) => !before.includes(text));
       await until('the drawing is kept while it is unfinished', () => (unfinished().length ? null : 'it is not'), 10000);

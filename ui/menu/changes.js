@@ -3,6 +3,7 @@
 //
 // what: a few words for it in the menu's language, as Undo says it ("Rainbow", "Size"); a companion's name comes before it by itself.
 // pull: a key for something that is pulled (a slider): until it's let go of, all of it is one step.
+import { wardrobe } from '../../engine/outfits.js';
 import { wornOf } from '../../engine/settings.js';
 import { beginsSnow } from '../../engine/weather-options.js';
 import { companionName } from '../content.js';
@@ -42,8 +43,8 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
   }
   // What of these settings it can't wear: a skin somebody deleted, or whose file can't be read, and a hat, clothes or a pattern that isn't here.
   function missing(id, { skin, outfit = {}, parachute: { color: chute, pattern } = {} }) {
-    const here = wornOf({ design: all[id].design, chosen: { skin, chute, outfit, pattern } });
-    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, here.outfit[slot]])];
+    const { design } = all[id], here = wornOf({ design, chosen: { skin, chute, outfit, pattern } });
+    const isGone = [['skin', skin, here.skin], ['chute', chute, here.chute], ['pattern', pattern, here.pattern], ...Object.entries(outfit).map(([slot, key]) => [slot, key, key != null && Object.hasOwn(wardrobe(design, slot), key) ? key : 'none'])];
     return isGone.filter(([, key, worn]) => key != null && key !== worn).map(([what, key]) => `${what} ${key}`);
   }
 
@@ -108,6 +109,13 @@ export function createChanges({ runtime, around, everyone, history, say, redraw 
 
     undo: () => step('undo', 'frame.undone', 'frame.nothingToUndo'),
     redo: () => step('redo', 'frame.redone', 'frame.nothingToRedo'),
+    // For an Undo that stands beside one setting of a companion (its colors: 'paint') and takes back only that. It's the same step as the one Undo
+    // has, so whichever is pressed, it goes back once. What went back is seen there; only what didn't is said.
+    canUndoOf: (id, setting) => history.canUndo(`${id} ${setting}`),
+    async undoOf(id, setting) {
+      if (await history.undo(`${id} ${setting}`) === false) say(t('made.no.failed'));
+      redraw();
+    },
   };
   // Something at the host that is on or off, or one of a few. all: { also, read, write } when it stands for more than that, which goes back as a whole.
   async function turn(key, name, now, set, next, temporary = false, all = null) {

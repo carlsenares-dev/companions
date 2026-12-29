@@ -51,7 +51,7 @@ function start(t, own = {}) {
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
   return {
-    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
+    menu, editor, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
     // "Use it" is pressed, and what the editor hands over is still being checked.
     checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
@@ -548,8 +548,8 @@ test('Escape and the editor’s Back go one page back first, wherever the keyboa
   const ways = { 'the editor’s Back': m => m.back(), 'Escape in the editor': m => m.places[0].dispatchEvent(escape()), 'Escape with the focus on nothing': () => document.dispatchEvent(escape()) };
   for (const [way, go] of Object.entries(ways)) {
     const m = start(t);
-    let page = true;                                           // (one of the question's pages is there)
-    m.question.addEventListener('companions:back', e => { if (page) e.preventDefault(); page = false; });
+    let page = true;                                           // (there is a screen before this one in the editor)
+    m.editor.back = () => { const was = page; page = false; return was; };
     m.press('made:color');
     m.did();
     go(m);
@@ -605,6 +605,6 @@ test('whether files that are held over the menu would be taken for a picture to 
   m.menu.openNew(null, 'made:color');
   const [place] = m.places;
   assert.equal(m.menu.takesPicture(), false, 'something is on the grid');
-  place.found = { '.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture': m.question };
+  place.found = { '.ed-start:not(.ed-play-start, .ed-at-way), .ed-start .ed-way-picture': m.question };
   assert.equal(m.menu.takesPicture(), true);
 });

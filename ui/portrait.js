@@ -2,6 +2,7 @@
 // once at one art pixel and cropped (sprites), then shown at a whole number of pixels per art pixel
 // (picture), so it stays crisp at any size. Pictures are drawn when they come into view, so a list
 // of a hundred companions or a dog's twenty skins doesn't hold up opening the menu.
+import { recipe } from '../engine/skins.js';
 import { env } from '../engine/core.js';
 import { clockNow } from '../engine/clock.js';
 import { makeCompanion, drawCompanion, holdIdle, idleIsHeld } from '../engine/companion.js';
@@ -34,7 +35,7 @@ export function sprites(list) {
     const [design, look, outfit = BARE, parachute = null, view = '', instead = null] = one, art = design.body.art;
     if (!numbers.has(design)) numbers.set(design, ++designs);
     return { design, look, outfit, parachute, view, instead,
-      key: `${numbers.get(design)}|${look.id}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + ':' + parachute.pattern : ''}|${view}`,
+      key: `${numbers.get(design)}|${look.id}|${outfit.head}|${outfit.body}${broughtClothes(outfit.body) ? '+' : ''}|${parachute ? parachute.color + (recipe(parachute.color)?.hex ?? '') + ':' + parachute.pattern : ''}|${view}`,
       W: (art?.[0].length ?? 12) + 60, H: (art?.length ?? 5) + (design.body.legs?.length ?? 1) + 60 };   // room for hats, wings and tails
   });
   for (let tries = 2, isRead = false; tries && !isRead; tries--) {

@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'attacks', 'full', 'icons', 'dock', 'windows', 'inside', 'apps', 'keepFree', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves:tiles', 'look:moves:groups', 'look:dots:dots', 'look:dots:pictures', 'clicks', 'login', 'attacks', 'full', 'icons', 'dock', 'windows', 'inside', 'apps', 'keepFree', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
@@ -101,7 +101,7 @@ await part('the color', async () => {
   await until(() => frame()?.documentElement.style.getPropertyValue('--stage'), 'the picture has its colors');
   await theme(1); await me.click('look:color');
   const patches = me.all('.pop .patch').map(node => me.w.getComputedStyle(node).backgroundColor), items = me.all('.pop button'), [x, y, w, high] = box(me.one('.pop')), [, , width, height] = box(menu(me));
-  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.stage)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
+  check('five names, each with a little of its color beside it, in a menu that lies inside the window', [items.map(node => node.textContent), patches], patches.join() === names.map(name => rgb(COLORS[name].light.set)).join() && items.length === 5 && x >= 0 && y >= 0 && x + w <= width && y + high <= height && items.every(node => node.scrollWidth <= node.clientWidth + 1));
   me.key('Escape'); await pause(40);
   const light = [], dark = [], missing = [];
   async function ring(name, mode) {
@@ -254,18 +254,20 @@ await part('two menus in one document', async () => {
     })));
   const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
+  await me.made.change(id, { arms: 'wide' });                 // (one that nobody changed has no file to save)
   for (const { panel, root } of menus) {
     panel.choose(id);
-    await until(() => root.querySelector('[data-focus="kind:made"]'), 'the kinds of its looks');
-    root.querySelector('[data-focus="kind:made"]').click();
-    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its card');
+    await until(() => root.querySelector('[data-focus="made:eyes"]'), 'its eyes');
     root.querySelector('[data-focus="made:eyes"][aria-expanded="false"]')?.click();
   }
   await until(() => menus.every(({ root }) => root.querySelector('.eyes-face')), 'both faces');
-  const hints = menus.flatMap(({ root }) => ['made:save', 'made:face'].map(key => {
+  const hintOf = key => menus.map(({ root }) => {
     const id = root.querySelector(`[data-focus="${key}"]`).getAttribute('aria-describedby');
     return root.contains(d.getElementById(id)) ? id : null;
-  }));
+  }), hints = hintOf('made:face');
+  for (const { root } of menus) root.querySelector('[data-focus="kind:made"]').click();
+  await until(() => menus.every(({ root }) => root.querySelector('[data-focus="made:save"]')), 'both cards');
+  hints.push(...hintOf('made:save'));
   check('Save and the eyes have their hints in their own menu', hints, hints.every(Boolean) && new Set(hints).size === 4);
   for (const { panel } of menus) panel.destroy();
   me.close();

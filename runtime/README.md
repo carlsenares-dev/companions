@@ -245,8 +245,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   An own `false` for what can be switched for everyone (`events`, above) is kept even where it is off anyway. `turn(design, does, id, on)`
   (`ui/turn.js`) is for a menu: it changes a switch in a `does` that is to be saved, and takes the choice out where that is
   what the companion does without one.
-  `block`, only for a design with `blocks` (the player skins), is one of its ids: what it builds with
-  from then on (what's already built stays), or `null`: its own colors.
+  For a player skin, `block` names a built-in block, a file with the prefix `block:`, or `null` for its own colors.
+  A change applies to the next block it builds with. Everything already built keeps its picture.
   `paint` is which of its colors take a shared skin's color, by name: `{ 'head#B4441F': true,
   'top#4E9B47': false }`, true: it takes it, false: it stays as it is drawn, `null`: as its design says
   (`keep` and `paint` in `design.json`, and its own colors for some skins), like one that isn't named;
@@ -258,9 +258,14 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
   (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
   arms with `arms`, and both hands with `hands`.
+  `squares` in it is what was said of single squares, over that: `{ front: '3x2:…' }`, a grid as large
+  as the drawing with that key (`engine/ink.js`), `+` takes the color, `-` stays, `.` goes by its letter, written
+  short by `packed(['...', '.+-'])` (`engine/paint-squares.js`, which also puts them on the drawing's other looks, sizes and
+  idle steps). A version without it leaves it in the storage.
   `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
-  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
-  them each square of its pictures shows, and `engine/paint.js` has the rules.
+  which belong together to a person's eye and where they are, `placesOn(design)` there which square of which
+  drawing that is, `seenOn(design)` (`ui/recolor.js`) which of them each square of its pictures shows, and
+  `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
@@ -274,7 +279,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   game. A Show me still plays on it. It applies at once: it stops where it is.
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
-  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. A hat,
+  meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. So it is with a hat
+  somebody made (`setHats`, below): one that isn't here stays chosen, and nothing of it is on its head meanwhile. A hat of ours,
   clothes or a parachute's pattern that isn't here (a newer version's) stays chosen and saved the same way:
   nothing is on its head or its body, and the parachute is `plain`. Any other unknown key is the default.
   `getCompanion(id)` returns a plain settings object (it throws for one whose design isn't here
@@ -318,8 +324,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `onScreen`, `loaded` (`{ ids, moves }`), `options`, `visit` (`{ id, on }`: one came on screen
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
-  `added`, `replaced` or `removed`; Companions that come and go, below) or `own` (`{ id, again, gone, rests }`:
-  Skins and animations somebody made, below) changes. `showMe` supplies
+  `added`, `replaced` or `removed`; Companions that come and go, below), `own` (`{ id, again, gone, rests }`:
+  Skins and animations somebody made, below) or `hats`, `colors` or `blocks` (shared lists, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
@@ -401,6 +407,29 @@ animations in its design it takes none here.
 `runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
 keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
 has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
+
+### Colors somebody made
+
+`setColors(colors)` replaces the whole list, including when it is empty. Each has an id, a name and a list of colors.
+The first color is worn as a plain skin. The saved choice for the skin or parachute is `color:my-…`, even when the file
+has gone. A missing skin shows the companion as itself and a missing parachute color follows the skin. Replacing the list
+updates the look underneath a temporary coat or pose. A `colors` change follows.
+
+### Hats somebody made
+
+`setHats(hats, placeOf)` gives the runtime all the hats a person made, in the place of those before: `hatOf`'s (`engine/own-file.js`), each with
+`for`, which is `EVERYONE` (`engine/made-name.js`) or the id of the one companion that can wear it. It's one list for everybody, and nothing of
+it is in a design. Whoever has chosen one of them wears it from here on as it is now, and does without one that isn't there any more or is for
+somebody else; `change` `{ type: 'hats' }` follows, after which a menu asks again what there is (`wardrobe` in `engine/outfits.js`).
+What is chosen, saved and compared is always the plain id, `my-…`. What a companion has on (`outfit.head` of the runtime's own companion) is that id
+with a number for each time the hat has changed, `my-…:3`, so that whatever is kept by a hat's name is drawn and measured anew; `hatHere(design, id)` gives it.
+`placeOf` is `engine/hat-place.js`'s: where each sits on each head (without it, in the middle).
+Like `setOwn` it isn't in the website's script. `runtime/made.js` calls it at the start with an empty list and after each change.
+
+`setBlocks(blocks)` replaces the building blocks for all player skins and emits `{ type: 'blocks' }`. Each entry is the
+`block` from a `companion-block` file. Rows run from the top down. The runtime checks each entry, including ones from a frame.
+A setting like `block:my-000000000001` stays chosen even without its file. Until the file comes, the player builds in its own colors.
+Blocks already placed keep their picture through edits and deletion. This method is absent from the website script.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -518,12 +547,13 @@ gives numbers under one lock. Files changed from outside count from the next sta
 `rev` if the host notices.
 
 A host keeps every kind of file a person can make (`KINDS` in `engine/made-file.js`: a companion, a skin or an
-animation for one of ours), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
+animation for one of ours, or a hat), and what it doesn't know it leaves alone. A file is sorted by its kind. Companions go into
 the runtime: with `replaceDesign` when one changes, or with `setSkins` when only the skins in it do. Skins and
 animations are kept at hand, by the companion they are for. All skins and animations of one companion go to
-`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
+`setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. All hats go to
+`setHats` together. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
-100 skins and 50 animations (`MOST_OF`).
+100 skins, 50 animations, 50 colors, 50 blocks and 100 hats (`MOST_OF`).
 
 The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
 `write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
@@ -541,7 +571,7 @@ it never rejects) and `stop()`.
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same.
+lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also
@@ -1572,10 +1602,6 @@ and fail for page errors or missing companions. The contract check uses a minima
 controlled clock, and presses the settings menu in a ShadowRoot: what is pressed there has to be saved, whoever only looks around
 saves nothing, and nothing of the menu gets out into the host's page. The exercise check starts uncommon games and interrupts actions. In a
 restricted test runner only, `COMPANIONS_NO_SANDBOX=1` adds Chrome's no-sandbox launch flag.
-
-`node tools/hour.mjs` counts what happens in an hour on somebody's screen, without a browser and on a pretend clock: how often each does something
-of its own, trips, parties, duels, and how long nothing goes on. `--level all`, `--with clawd,bit`, `--person idle` and `--minutes 600` ask for other
-hours; its first lines say the rest. An hour with four companions takes about 20 seconds.
 
 `node tools/check-menu.mjs` opens the settings menu in the engines people see it in, a hidden WebKit
 view (the Mac app's windows; macOS with Xcode's command line tools) and Chrome (Windows, most

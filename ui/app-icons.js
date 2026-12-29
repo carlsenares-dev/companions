@@ -31,11 +31,11 @@ const LEAST = 64, MOST = 148, AROUND = 20, GAP = 10;   // css pixels: a companio
 //   addMade({ design, source, name }, isHere) (made.js), change({ source, name }) opens the editor with it, usePicture(file) with a
 //   picture somebody has; both null: there is no editor }.
 export function createIconsMenu(ctx) {
-  let at = null;                               // the page, while it's open: { list, elements, picked (the one app, or null), since, top, isDrawn, code }
+  let at = null;                               // the page, while it's open: { list, elements, picked (the one app, or null), isFromList (whether it was picked there), since, top, isDrawn, code }
 
   function begin() {
     const place = h('section', { class: 'card app-one', hidden: true });
-    at = { list: null, place, picked: null, since: 0, top: 0, isDrawn: false, code: language() };
+    at = { list: null, place, picked: null, isFromList: false, since: 0, top: 0, isDrawn: false, code: language() };
     at.list = createAppList({ apps: ctx.apps, main: ctx.main, say: ctx.say, goTo: ctx.goTo, usePicture: ctx.usePicture, back: () => ctx.back(), pick, isSeen: () => !!at && !at.picked });
     at.elements = [at.list.el, place];
     for (const el of at.elements) {
@@ -50,7 +50,7 @@ export function createIconsMenu(ctx) {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) if (at.picked) toList(); else ctx.back();
+    if (!e.repeat && !back()) ctx.back();
   }
   // What is seen now: the list, or the app that was picked. (It changes when the panel draws, which looks first where the keyboard is.)
   function step(picked) {
@@ -60,7 +60,8 @@ export function createIconsMenu(ctx) {
     ctx.redraw();
   }
   function pick(app) {
-    if (!at.picked && at.isDrawn) at.top = ctx.main.scrollTop;
+    at.isFromList = !at.picked && at.isDrawn;
+    if (at.isFromList) at.top = ctx.main.scrollTop;
     step(createPicked(ctx, app, { toList, hasNone: () => at.list.hasNone(app.id) }));
     ctx.goTo('apps:use');
   }
@@ -68,6 +69,12 @@ export function createIconsMenu(ctx) {
     const { id } = at.picked.app;
     step(null);
     ctx.focus(...at.list.keysOf(id));
+  }
+  // From the app that was picked to the list it was picked in. false: there is no such step, so the page is left.
+  function back() {
+    if (!at?.picked || !at.isFromList) return false;
+    toList();
+    return true;
   }
 
   return {
@@ -89,6 +96,7 @@ export function createIconsMenu(ctx) {
       at.isDrawn = true;
       return at.elements;
     },
+    back,
     get step() { return at?.picked ? 'one' : 'list'; },
     get top() { return at && !at.picked ? at.top : 0; },   // where the page is scrolled to when this step comes
     rest(on) { at?.picked?.rest(on); },        // nobody can see it now: nothing moves

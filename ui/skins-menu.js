@@ -20,7 +20,7 @@
 //   - "Continue" does nothing while something from "Recently deleted" is still being brought back.
 //   - When unfinished changes that were discarded earlier are brought back from "Recently deleted", the Undo for newer ones goes from the
 //     line. Those can be brought back from there, too.
-import { SKINS, lookFor } from '../engine/skins.js';
+import { recipe, lookFor } from '../engine/skins.js';
 import { isOwnSkin, wornOf } from '../engine/settings.js';
 import { effective } from '../runtime/own.js';
 import { t } from './strings.js';
@@ -102,7 +102,7 @@ export function createSkinsMenu(ctx) {
   // A new one asks nothing: it begins with the design's own skin that is on, or with the plain colors.
   // key: of what opened it.
   function make(me, key = 'skins:make') {
-    const { design } = me, { skin } = wornOf(me), isItsOwn = !!design.skins?.[skin] && !SKINS[skin] && !isOwnSkin(skin);
+    const { design } = me, { skin } = wornOf(me), isItsOwn = !!design.skins?.[skin] && !recipe(skin) && !isOwnSkin(skin);
     return open({ for: design.id, id: null, name: itsName(design.id) }, key, ...isItsOwn ? [{ from: skin }] : []);
   }
 
