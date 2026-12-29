@@ -3,7 +3,7 @@
 // stands on his toes. All right, he sees them. The nose goes in, and he's on his face.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, easeInOut, easeOut, isCurrent, may } from '../core.js';
+import { wait, animate, lerp, easeInOut, easeOut, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -17,49 +17,10 @@ const LONG = 21;                 // his nose with room for four (his pixels)
 const SEATS = [15, 8.5, 2.5, 20]; // where they sit on it, in the order they come
 const KINDS = ['bluebird', 'sparrow', 'whiteeye', 'chick'];
 
-// His nose grows a little, a bluebird perches and looks back, then both go away.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target, rot, nextBlink } = me, { eyes, legs, sit, swap, blink } = p;
-  const dir = me.x <= env.W / 2 ? 1 : -1;
-  let nose, bird;
-  try {
-    sideOn(me, dir);
-    me.rot = 0;
-    me.nextBlink = Infinity;
-    p.blink = false;
-    p.eyes = dir > 0 ? 'right' : 'left';
-    await wait(700, g);
-    nose = longNose(me, 0, true);
-    await animate(1500, g, t => { nose.len = Math.round(7 * easeInOut(t)); });
-    bird = birdVisit(me, () => {
-      const q = nose.at(5);
-      return { x: q.x - me.s / 2, y: q.y - me.s };
-    }, { kind: KINDS[0], from: dir, perched: true });
-    bird.alpha = 0;
-    await animate(1100, g, t => { bird.alpha = easeInOut(t); });
-    await wait(1550, g);
-    bird.head = -bird.dir;
-    await wait(900, g);
-    bird.head = bird.dir;
-    await animate(1100, g, t => { bird.alpha = 1 - easeInOut(t); });
-    props.delete(bird);
-    await animate(1450, g, t => { nose.len = Math.round(7 * (1 - easeInOut(t))); });
-  } finally {
-    if (bird) props.delete(bird);
-    nose?.end();
-    Object.assign(p, { eyes, legs, sit, swap, blink });
-    Object.assign(me, { target, rot, nextBlink });
-  }
-}
-
 export default {
   label: 'Birds on nose',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const q = me.anchor && baseOf(me.anchor).geom();

@@ -12,7 +12,6 @@
 // moves (where it is, walking, a hop, its eyes). Where there's no room for the river, the fox gets
 // a chase instead (catchme.js).
 
-import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
 import { during, wait, animate, tick, lerp, rand, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
@@ -28,7 +27,7 @@ import { topAt } from './ontop.js';
 import { pond, rise, sink, waterLine, waterOf, shakeDry } from './pond.js';
 import { splash } from './water.js';
 import { flipLeap } from './flipdown.js';
-import { chase, tease, stretchFor } from './catchme.js';
+import { chase, tease } from './catchme.js';
 import { holding } from './footing.js';
 
 const FOXES = ['fox', 'kitsune'];
@@ -199,10 +198,7 @@ async function hopOnto(g, where) {
   pulse(me, 'sideSquash');
 }
 
-const roomForPair = (me, fox) => riverFor(me, fox) || stretchFor([fox, me]);
-
 export default {
-  roomForPair,
   label: 'Rides fox',
   size: [null, 'big'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
@@ -213,7 +209,7 @@ export default {
     // asked to (the preview's test button), whenever the fox is free.
     const due = !me.idle || clockNow() - (me.rodeAt ?? -Infinity) > AGAIN * gatherings().wait;
     const fox = due && !me.evil ? cast.find(o => FOXES.includes(o.design.id) && free(me, o) && o.idle) : null;
-    if (fox && (!modeOf(me) || roomForPair(me, fox)) && hooks.playWith?.(me, [fox], ([gG, gF]) => ride(gG, gF))) { me.rodeAt = clockNow(); return; }
+    if (fox && hooks.playWith?.(me, [fox], ([gG, gF]) => ride(gG, gF))) { me.rodeAt = clockNow(); return; }
     // Without it, he peeks about warily for the fox, one way and the other.
     for (const face of chance(0.5) ? [1, -1] : [-1, 1]) { setShape(me, 'side', 'side', face); me.pose.eyes = face > 0 ? 'right' : 'left'; await wait(rand(600, 900), g); }
     setShape(me, 'normal', 'front');

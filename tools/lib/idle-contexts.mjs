@@ -18,8 +18,3 @@ export async function contexts(id, seen = new Set()) {
   }
   return { solo, local };
 }
-
-// Whether its calm way can bring a friend in too: then the script for the two of them asks how lively it may be, `may(ga, ...)`.
-export async function calmTogether(id) {
-  return /\bmay\(ga,/.test(await readFile(new URL(`../../engine/abilities/${id}.js`, import.meta.url), 'utf8'));
-}

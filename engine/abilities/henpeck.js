@@ -10,7 +10,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { turnTo } from './jump.js';
 import { shove, groundOf } from './weapons.js';
-import { knockFlying } from './knockback.js';
+import { flurry, knockFlying } from './knockback.js';
 import { peck } from './scratchcorn.js';
 import { featherPuff } from './henflap.js';
 import { ownLook, plainLook } from './ownlook.js';
@@ -43,6 +43,7 @@ export default {
       dir = Math.sign(mite.x - me.x) || dir;
       plainLook(me, dir);
       // Tock tock tock tock tock.
+      flurry(g, mite, 120, 0.65);
       await peck(g, 5, k => {
         if (!mite.alive) return;
         mite.hit = k % 2 ? 0 : 1;
@@ -51,7 +52,7 @@ export default {
       if (!mite.alive) return;
       if (duel) {
         await animate(90, g, t => { p.nod = t; });
-        const flying = knockFlying(g, mite, dir, { far: 14, high: 9, ms: 520 });
+        const flying = mite.final ? killMite(mite) : knockFlying(g, mite, dir, { far: 14, high: 9, ms: 520 });
         await animate(160, g, t => { p.nod = 1 - t; });
         await flying;
         return;

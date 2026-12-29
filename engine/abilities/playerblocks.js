@@ -15,7 +15,7 @@
 import { buildingBlock } from '../building.js';
 import { keeps } from '../lost.js';
 import { clockNow } from '../clock.js';
-import { env, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { env, clamp, rand, easeOut } from '../core.js';
 import { handPoint } from '../companion.js';
 import { toLab, fromLab } from '../color.js';
 import { mainColors } from '../maincolors.js';
@@ -30,7 +30,6 @@ import { useGift, putBack } from './playergift.js';
 export const LONG = 10, HIGH = 7;   // a block, its pixels
 const G = 260;                   // gravity, its pixels per second squared
 const POP = 130;                 // ms a block takes to puff up
-const SHRINK = 200;              // ms to fold back into its middle
 const GIVE = 190, DEEP = 2;      // ms it gives under a foot, and how far (its pixels)
 const AWAKE = 700;               // ms it stays awake after that, if it has a face
 const FLUFF = ['#FFFDF6', '#F4EEE2', '#E6DDCD'];
@@ -178,11 +177,10 @@ export function stackOf(rise) {
 
 // at(): the screen point the work stands on. Its blocks are placed in its builder's pixels from
 // there: put(x, top), the middle of the block across and its top edge upward. list: those there are, in the order they were put down.
-// Bound to a ledge, it goes with its builder or the ledge, whichever goes first.
-export function blockWork(me, at, { on = null } = {}) {
+export function blockWork(me, at) {
   const s = me.s, list = [], gift = 1 + Math.floor(Math.random() * 3);   // (one of the first few is a friend's, if it was given one)
   let last = clockNow(), count = 0;
-  const work = { kind: 'blocks', owner: on ? me : null, sway: 0, list,
+  const work = { kind: 'blocks', owner: null, sway: 0, list,
     // How far something `up` pixels above the ground sways to the side now (a high stack: sway 1).
     swayAt: up => (work.sway ? work.sway * Math.min(3, (Math.max(0, up) / 55) ** 1.6) * Math.sin(clockNow() / 190) : 0) };
 
@@ -213,31 +211,20 @@ export function blockWork(me, at, { on = null } = {}) {
   };
   // One of them is gone, at once.
   work.take = b => { if (list.includes(b)) list.splice(list.indexOf(b), 1); };
-  work.clear = () => { list.length = 0; putBack(me, work); props.delete(work); };
   // Lets go of all of it, one block after the other, `every` ms apart, in the order they were put
-  // down (or the other way round). Shrinking in place: when the last one will be gone.
-  work.letGo = ({ every = 45, after = 0, backward = false, shrink = false } = {}) => {
+  // down (or the other way round).
+  work.letGo = ({ every = 45, after = 0, backward = false } = {}) => {
     const rest = list.filter(b => !b.loose && b.goes === undefined);
     if (backward) rest.reverse();
-    rest.forEach((b, i) => {
-      b.goes = clockNow() + after + i * every;
-      if (shrink) b.shrinks = true;
-    });
+    rest.forEach((b, i) => { b.goes = clockNow() + after + i * every; });
     work.done = true;
-    if (shrink) return rest.length ? rest.at(-1).goes + SHRINK : 0;
   };
 
   work.draw = now => {
-    if (on && !on.geom()) return work.clear();
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     for (const b of [...list]) {
-      if (b.shrinks && now >= b.goes + SHRINK) {
-        work.take(b);
-        if (b.of) putBack(me, work);
-        continue;
-      }
-      if (!b.shrinks && b.goes !== undefined && !b.loose && now >= b.goes) work.loosen(b);
+      if (b.goes !== undefined && !b.loose && now >= b.goes) work.loosen(b);
       if (b.home !== undefined) {
         // Back into its pocket, for next time.
         const t = clamp((now - b.home) / 520, 0, 1), k = t * t * (3 - 2 * t);
@@ -256,14 +243,12 @@ export function blockWork(me, at, { on = null } = {}) {
         continue;
       }
       // Puffing up into place: a little too fat for a moment, then it sits.
-      const q = foot(b), t = clamp((now - b.born) / POP, 0, 1);
-      let size = t < 1 ? 0.3 + 0.7 * easeOut(t) + 0.2 * Math.sin(t * Math.PI) : 1;
-      if (b.shrinks && now > b.goes) size *= 1 - easeInOut((now - b.goes) / SHRINK);
-      drawBlock(me, q.x, q.y - (1 - size) * (HIGH / 2) * s, { size, rot: q.rot, flat: b.squeezed + work.dip(b), n: b.n, kind: b.kind, mood: now - b.trod < AWAKE ? 'trod' : 'calm', of: b.of });
+      const q = foot(b), t = clamp((now - b.born) / POP, 0, 1), size = t < 1 ? 0.3 + 0.7 * easeOut(t) + 0.2 * Math.sin(t * Math.PI) : 1;
+      drawBlock(me, q.x, q.y - (t < 1 ? (1 - size) * (HIGH / 2) * s : 0), { size, rot: q.rot, flat: b.squeezed + work.dip(b), n: b.n, kind: b.kind, mood: now - b.trod < AWAKE ? 'trod' : 'calm', of: b.of });
     }
     if (work.done && !list.length) props.delete(work);
   };
-  props.add(work, me);
+  props.add(work);
   return work;
 }
 

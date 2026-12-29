@@ -89,7 +89,7 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], r
     letGo(me) { me.held = false; resetPose(me); me.pose.stride = 0; start([me], g => fallDown(g), { snap: false }); },
     leave(me) { me.gen++; clearProps(me); cast.splice(cast.indexOf(me), 1); },
     // ms of it, frame by frame; each() is asked every frame, and true ends it (me.busy: a run is going on).
-    async play(ms, each, painted) {
+    async play(ms, each) {
       for (const end = t + ms; t < end;) {
         t += 1000 / fps;
         for (;;) {
@@ -109,9 +109,7 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], r
           morph(me, t); skinEffects(me, t);
         }
         env.ctx.reset();
-        drawStage(t); for (const me of cast) drawCompanion(me, t); drawStageFront(t);
-        painted?.(env.ctx.bounds);   // bodies and props, before the particles
-        fx.draw(t);
+        drawStage(t); for (const me of cast) drawCompanion(me, t); drawStageFront(t); fx.draw(t);
         if (env.ctx.stack.length) throw new Error('A drawing left the canvas saved');
         if (await each?.()) return true;
       }

@@ -5,34 +5,24 @@
 //
 // The copy is only a drawing (drawCopy). Where there's no room beside Foldi, it stands on its head.
 
-import { env, wait, animate, lerp, clockNow, isCurrent, easeInOut, rand, may } from '../core.js';
+import { env, wait, animate, lerp, clockNow, isCurrent, easeInOut, rand } from '../core.js';
 import { setShape, pulse } from '../companion.js';
-import { standHere, lookAround } from '../acts.js';
+import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { drawText, textWidth } from '../pixelfont.js';
 import * as fx from '../particles.js';
-import { drawCopy } from './onecopy.js';
+import { drawCopy } from './superposition.js';
 import { roomBeside } from './roombeside.js';
 import { restingX } from './anybody.js';
 import { footing } from './footing.js';
-import { roomierSide, tight } from './endsof.js';
 
 const APART = 15;                                      // from the middle of the one to that of the other (its pixels)
 const NAME = '(2)', PAPER = '#FFFDF6', EDGE = '#CDBFA3', INK = '#3A3A44';
 
 // The label with its middle at (x, y).
-function drawLabel(x, y, s, turn = 0, compact = false) {
+function drawLabel(x, y, s, turn = 0) {
   const ctx = env.ctx, u = Math.max(1, Math.round(s * 0.45)), w = (textWidth(NAME) + 4) * u, h = 9 * u;
-  if (compact) {
-    const L = Math.round(x) - 4 * s, T = Math.round(y) - 4 * s;
-    ctx.fillStyle = '#706755'; ctx.fillRect(L, T, 9 * s, 7 * s);
-    ctx.fillStyle = PAPER; ctx.fillRect(L + s, T + s, 7 * s, 5 * s);
-    drawText(ctx, '(', L + s, T + s, s, INK);
-    drawText(ctx, '2', L + 3 * s, T + s, s, INK);
-    drawText(ctx, ')', L + 5 * s, T + s, s, INK);
-    return;
-  }
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.rotate(turn);
@@ -42,47 +32,10 @@ function drawLabel(x, y, s, turn = 0, compact = false) {
   ctx.restore();
 }
 
-// A see-through copy peeks out, slides back in, and leaves its label behind.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  if (tight(me, 11)) return lookAround(g);
-  const dir = roomierSide(me), reach = Math.floor(me.shapes.normal.bw / 2);
-  let dx = 0, alpha = 0, labeled = 0;
-  const copy = { kind: 'secondFolder', owner: me, draw(now) {
-    drawCopy(me, now, { x: me.x + dir * Math.round(dx) * me.s, y: me.y, alpha, pose: { eyes: dir > 0 ? 'left' : 'right', blink: false } });
-  } };
-  const label = { kind: 'copyLabel', owner: me, drawFront() {
-    if (!labeled) return;
-    const ctx = env.ctx, s = me.s;
-    ctx.save(); ctx.globalAlpha *= labeled;
-    drawLabel(me.x + dir * Math.round(1.3 * dx) * s, me.y - 3 * s, s, 0, true);
-    ctx.restore();
-  } };
-  props.add(copy); props.add(label);
-  try {
-    p.eyes = dir > 0 ? 'right' : 'left';
-    await animate(1750, g, t => { dx = reach * easeInOut(t); alpha = 0.7 * t; });
-    await animate(750, g, t => { labeled = t; });
-    await wait(2400, g);
-    await animate(1800, g, t => { dx = reach * (1 - easeInOut(t)); alpha = 0.7 * (1 - t); });
-    p.eyes = 'down';
-    await wait(1800, g);
-    await animate(950, g, t => { labeled = 1 - t; });
-  } finally {
-    props.delete(copy); props.delete(label);
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Second copy',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     if (!me.anchor) return;

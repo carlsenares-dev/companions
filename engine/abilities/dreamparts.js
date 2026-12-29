@@ -21,7 +21,6 @@ const MOODS = {
   bad: { rim: '#7A7F9C', shade: '#565B78', sky: ['#23253A', '#2B2D47', '#363957'] },
   good: { rim: '#FFFFFF', shade: '#D6E4F5', sky: ['#9FDBFA', '#BFE8FF', '#DDF5FF'] },
   night: { rim: '#FFFFFF', shade: '#CBD6F0', sky: ['#1F2A63', '#2C3A7C', '#3E4F98'] },
-  dusk: { rim: '#708CD4', shade: '#4656A6', sky: ['#9FDBFA', '#80B9E6', '#699BD3'] },
   soft: { rim: '#FFFFFF', shade: '#9DBDF0', sky: ['#F4F9FF', '#E2EEFF', '#CDE0FB'] },
 };
 // The puffs of a dream cloud, [x, y, radius] from its middle.
@@ -40,7 +39,7 @@ export const crown = o => (o.bbox ? { x: (o.bbox.l + o.bbox.r) / 2, y: o.bbox.t 
 // A dream over someone: head() is where it comes out (read live), at() its middle (over the head by
 // default, kept on screen), k how much of it is there (0..1), size its scale, scene(q) what's drawn
 // in it (q: { x, y, s, now, k, pull, sky }), pull (0..1) how far it's been sucked to to(). All live.
-export function dreamProp(me, { head, at = null, mood = 'bad', scene = null, size = 1, k = 0, front = true, lead = true, puffs: shape = PUFFS, still = false } = {}) {
+export function dreamProp(me, { head, at = null, mood = 'bad', scene = null, size = 1, k = 0, front = true, lead = true, puffs: shape = PUFFS } = {}) {
   const prop = { kind: 'dream', owner: me, alpha: 1, mood, scene, size, k, pull: 0, to: null, seed: rand(0, 9) };
   prop.middle = () => {
     if (at) return at();
@@ -55,10 +54,10 @@ export function dreamProp(me, { head, at = null, mood = 'bad', scene = null, siz
     const reach = shape.map(([x, y]) => (end ? Math.hypot(end.x - x * prop.size, end.y - y * prop.size) : 0));
     const order = reach.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0]).map(e => e[1]);
     const puffs = shape.map(([x, y, r], i) => {
-      const grow = clamp(prop.k * 1.5 - (i % 4) * 0.16, 0, 1) * prop.size, breath = still ? 1 : 1 + 0.05 * Math.sin(now / 420 + i * 1.7 + prop.seed);
+      const grow = clamp(prop.k * 1.5 - (i % 4) * 0.16, 0, 1) * prop.size, breath = 1 + 0.05 * Math.sin(now / 420 + i * 1.7 + prop.seed);
       let X = x * grow, Y = y * grow, R = r * grow * breath;
       if (end) {
-        const u = still ? clamp(prop.pull * 2 - i / Math.max(1, shape.length - 1), 0, 1) : clamp((prop.pull * 1.75 - order.indexOf(i) * 0.107), 0, 1), v = u * u;
+        const u = clamp((prop.pull * 1.75 - order.indexOf(i) * 0.107), 0, 1), v = u * u;
         X = lerp(X, end.x, v); Y = lerp(Y, end.y, v); R *= 1 - 0.9 * v;
         if (u >= 1) R = 0;
       }
@@ -73,7 +72,7 @@ export function dreamProp(me, { head, at = null, mood = 'bad', scene = null, siz
     const x0 = Math.floor(Math.min(...puffs.map(p => p[0] - p[2]))), x1 = Math.ceil(Math.max(...puffs.map(p => p[0] + p[2])));
     const y0 = Math.floor(Math.min(...puffs.map(p => p[1] - p[2]))), y1 = Math.ceil(Math.max(...puffs.map(p => p[1] + p[2])));
     const X = Math.round(q.x), Y = Math.round(q.y), a = ctx.globalAlpha;
-    ctx.globalAlpha = still ? a : a * prop.alpha;
+    ctx.globalAlpha = a * prop.alpha;
     for (let r = y0; r <= y1; r++) {
       let run = null, from = 0;
       const flush = c => { if (run) { ctx.fillStyle = run; ctx.fillRect(X + from * s, Y + r * s, (c - from) * s, s); } };

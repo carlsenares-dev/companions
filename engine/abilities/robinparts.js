@@ -123,12 +123,12 @@ export function leaves(me, x, y, n = 8, wide = 6) {
     size: rand(0.6, 1), color: colors[k % 3], fade: 0.9 });
 }
 // The bush by itself, `up` of his pixels above where it stands on him.
-export function costume(me, up, front, alpha = 1) {
+function costume(me, up, front) {
   const { body } = designOf(me), { art } = body.variants.hush;
   const wide = art[0].length, feet = me.shapes.normal.leg + art.length;
   // (The feather in it is the one on his hat.)
   const px = art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' || ch === 'R' || ch === 'r' ? [] : [[c - (wide >> 1), r - feet, '@' + ch, inkAt(body, 'front.hush', c, r)]])));
-  const o = { kind: 'bush', owner: me, up, front, alpha }, paint = now => blit(px, Math.round(me.x), Math.round(me.y - me.jump - o.up * me.s), me.s, now, me.look);
+  const o = { kind: 'bush', owner: me, up, front, alpha: 1 }, paint = now => blit(px, Math.round(me.x), Math.round(me.y - me.jump - o.up * me.s), me.s, now, me.look);
   o.draw = now => { if (!o.front) paint(now); };
   o.drawFront = now => { if (o.front) paint(now); };
   props.add(o);

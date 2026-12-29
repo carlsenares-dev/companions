@@ -7,10 +7,10 @@
 // with every run token (its own first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, easeInOut, env, wait, animate, lerp, easeOut } from '../core.js';
+import { env, wait, animate, lerp, easeOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
-import { hooks, happyHop, standHere, lookAround } from '../acts.js';
+import { hooks, happyHop, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
 import { say, spoken } from '../speech.js';
@@ -19,7 +19,6 @@ import * as fx from '../particles.js';
 import { beside, free, sameSurface } from './company.js';
 import { drawCopy } from './superposition.js';
 import { roomBeside } from './roombeside.js';
-import { roomierSide, nowhereToPut, tight } from './endsof.js';
 
 const AGAIN = 4 * 60000;               // it asks someone at most once in this long (ms), at normal activity
 const STRIPY = ['elf', 'spider'];      // whose stripes it hopes up at most
@@ -83,29 +82,15 @@ export async function match([g, gO]) {
 
 // The notice on its stick: `up` (0..1) of it is out of the ground.
 const WIDE = 21, TALL = 25, STICK = 4;
-function noticeProp(me, x, side = 0) {
-  const title = side && spoken('LOST'), mid = title && Math.ceil(title.length / 2);
-  const lines = side && (textWidth(title) > 15 ? [title.slice(0, mid), title.slice(mid)] : [title]);
-  const wide = side ? Math.max(17, ...lines.map(word => textWidth(word) + 2)) : WIDE;
-  const tall = side ? (lines.length > 1 ? 25 : 22) : TALL, stick = side ? 1 : STICK;
+function noticeProp(me, x) {
   const N = { kind: 'notice', owner: me, up: 0, draw(now) {
-    const ctx = env.ctx, s = me.s;
-    const X = side ? Math.round(me.x + (side > 0 ? 17 - wide : -17) * s) : Math.round(x - WIDE * s / 2);
-    const Y = Math.round(me.y - (side ? Math.round((tall + stick) * N.up) : (TALL + STICK) * N.up) * s);
+    const ctx = env.ctx, s = me.s, X = Math.round(x - WIDE * s / 2), Y = Math.round(me.y - (TALL + STICK) * s * N.up);
     if (N.up <= 0) return;
     const rect = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(X + c * s, Y + r * s, w * s, h * s); };
     ctx.save();
-    ctx.beginPath(); ctx.rect(X, Y, wide * s, me.y - Y); ctx.clip();
-    rect((wide - 1) / 2, tall, 1, stick, '#A9773F');
-    rect(0, 0, wide, tall, '#FFF9EA'); rect(0, tall - 1, wide, 1, side ? '#9D6746' : '#E2D5BC'); rect(wide - 1, 0, 1, tall, side ? '#B78963' : '#EFE4CD');
-    if (side) {
-      const col = Math.floor(wide / 2), size = lines.length > 1 ? 10 : 13;
-      lines.forEach((word, i) => drawText(ctx, word, X + Math.floor((wide - textWidth(word)) / 2) * s, Y + (1 + 6 * i) * s, s, '#5C1F38'));
-      drawCopy(me, now, { x: X + col * s, y: Y + (tall - 2) * s, s, pose: { eyes: 'center', variant: null },
-        shape: { bw: size, bh: size, leg: 0, view: 'front', face: -1 } });
-      ctx.restore();
-      return;
-    }
+    ctx.beginPath(); ctx.rect(X, Y, WIDE * s, me.y - Y); ctx.clip();
+    rect((WIDE - 1) / 2, TALL, 1, STICK, '#A9773F');
+    rect(0, 0, WIDE, TALL, '#FFF9EA'); rect(0, TALL - 1, WIDE, 1, '#E2D5BC'); rect(WIDE - 1, 0, 1, TALL, '#EFE4CD');
     rect((WIDE - 1) / 2, 1, 1, 1, '#D9486E');
     const word = spoken('LOST'), u = Math.max(1, Math.min(s, Math.floor((WIDE - 2) * s / textWidth(word))));
     drawText(ctx, word, Math.round(x - textWidth(word, u) / 2), Y + 3 * s, u, '#5C1F38');
@@ -141,45 +126,12 @@ async function notice(g) {
   await wait(200, g);
 }
 
-// It holds up the lost sock notice, studies the picture and smooths the bottom with its toe.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const { target } = me, { eyes, variant } = p;
-  if (nowhereToPut(me) || tight(me, 14)) return lookAround(g);
-  const side = roomierSide(me);
-  let sign;
-  try {
-    setShape(me, 'normal', 'front', side);
-    await wait(600, g);
-    sign = noticeProp(me, me.x, side);
-    look(me, side);
-    await animate(2500, g, t => { sign.up = easeInOut(t); });
-    p.eyes = 'up';
-    await wait(1200, g);
-    look(me, side);
-    await wait(1900, g);
-    p.eyes = 'down';
-    p.variant = 'reach';
-    await animate(2600, g, t => { me.target.bw = 13 + Math.round(4 * Math.sin(Math.PI * t) ** 2); });
-    p.variant = null;
-    look(me, side);
-    await animate(2500, g, t => { sign.up = 1 - easeInOut(t); });
-  } finally {
-    props.delete(sign);
-    me.target = target;
-    Object.assign(p, { eyes, variant });
-  }
-}
-
 export default {
   label: 'Looks for twin',
-  size: ['small', 'medium'],
+  size: 'medium',
   // Who it has most to say to (Show me brings one on screen when nobody is: runtime/showme.js).
   partners: ['spider', 'elf'],
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     const due = !me.idle || clockNow() - (me.matchedAt ?? -Infinity) > AGAIN * gatherings().wait;   // (asked to, always)

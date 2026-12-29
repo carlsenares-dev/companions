@@ -5,25 +5,22 @@
 // of him, though it's much too small, and comes out blue, but for the tip of his tail.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, lerp, clamp, isCurrent, easeInOut, easeOut, may, env } from '../core.js';
+import { wait, animate, chance, lerp, clamp, isCurrent, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
-import { blendHex } from '../color.js';
-import { inked } from '../ink.js';
-import { dyed, redyed, undyed, onFours, drops, DYED, worn } from './bluedye.js';
+import { redyed, undyed, onFours, drops, DYED, worn } from './bluedye.js';
 
 const CLAY = { C: '#B5643C', c: '#D58A5A', d: '#8A4527', W: '#F1D9B0' };
 // A small clay pot with a band of white dots; the letter q is the dye in it.
 const POT = ['.qqqqq.', 'cCCCCCd', '.cCCCd.', 'cWCWCWd', 'cCCCCCd', '.ddddd.'];
 const OFF = 14;                  // how far behind him it stands
 
-export function potProp(me, x, at = null) {
+export function potProp(me, x) {
   const pot = { kind: 'dyepot', owner: me, x, y: me.y, up: 0, tip: 0, drawFront(now) {
-    if (at) Object.assign(pot, at());
     const s = me.s, n = Math.round(POT.length * pot.up), art = sprite(POT.slice(0, n).join('\n'), { ...CLAY, q: undyed(me).color('@i', 0, 0, now) }, -3, -n);
     blit(art, pot.x + pot.tip * s, pot.y, s, now, null);
   } };
@@ -43,52 +40,10 @@ function thin(me, k) {
   me.target = { ...me.shape, view: 'front', face: me.face };
 }
 
-// He inspects the pale tip, dips it once if the pot fits and admires the blue.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target } = me, { eyes, tail } = p;
-  const room = roomBeside(me, 8, { gap: 2.5, height: 6 });
-  const side = room?.side ?? (me.x < env.W / 2 ? 1 : -1);
-  let pot, coat, blue = 0;
-  const lift = k => { p.tail = 1.12 * k; };
-  const raise = k => { pot.up = pot.alpha = k; };
-  try {
-    setShape(me, 'side', 'side', -side);
-    await wait(800, g);
-    p.eyes = side > 0 ? 'right' : 'left';
-    await animate(1800, g, t => lift(easeInOut(t)));
-    await wait(1000, g);
-    if (!room) {
-      await animate(2500, g, t => lift(1 - easeInOut(t)));
-      return;
-    }
-    pot = potProp(me, me.x, () => ({ x: me.x + (side * 12 - 0.5) * me.s, y: me.y }));
-    raise(0);
-    await animate(1500, g, t => raise(easeInOut(t)));
-    await animate(1500, g, t => lift(1 - 0.8 * easeInOut(t)));
-    coat = dyed(me, own => (tag, c, r, now, ink) => {
-      const color = own.color(tag, c, r, now, ink), to = tag[0] === '@' && DYED[tag.slice(1)];
-      return to && blue ? blendHex(color, own.color('@' + to, c, r, now, inked(ink, false)), blue) + color.slice(7) : color;
-    });
-    await animate(950, g, t => { blue = easeInOut(t); });
-    await animate(1600, g, t => lift(0.2 + 0.8 * easeInOut(t)));
-    await wait(900, g);
-    p.eyes = 'closed';
-    await animate(1500, g, t => raise(1 - easeInOut(t)));
-    await animate(1700, g, t => { blue = 1 - easeInOut(t); lift(blue); });
-  } finally {
-    if (pot) props.delete(pot);
-    coat?.();
-    Object.assign(p, { eyes, tail });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Paints tail',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

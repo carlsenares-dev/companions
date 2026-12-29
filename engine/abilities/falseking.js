@@ -9,7 +9,7 @@
 // eyes, a turn at its feet). court() is the scene with every run token, his own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, easeInOut, wait, animate, chance, lerp, isCurrent, easeOut } from '../core.js';
+import { wait, animate, chance, lerp, isCurrent, easeOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -168,45 +168,10 @@ async function reign([g, ...friends]) {
 }
 export const court = tokens => (tokens.length > 2 ? asOne(reign)(tokens) : reign(tokens));
 
-// On his cushion he pricks his ears, clamps his mouth shut, then looks straight at us.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const cushion = { kind: 'cushion', owner: me, alpha: 0, draw(now) { blit(CUSHION, me.x, me.y, me.s, now, null); } };
-  const sit = k => { cushion.alpha = k; me.jump = Math.round(UP * k) * me.s; };
-  props.add(cushion);
-  try {
-    setShape(me, 'normal', 'front');
-    await animate(1200, g, t => sit(easeInOut(t)));
-    pose(me, 'throne');
-    await wait(1350, g);
-    p.eyes = 'left';
-    await animate(1100, g, t => { me.rot = -0.13 * easeInOut(t); });
-    pose(me, 'held');
-    await wait(900, g);
-    p.eyes = 'closed';
-    await animate(1500, g, t => { me.rot = -0.13 * (1 - easeInOut(t)); });
-    await wait(800, g);
-    pose(me, 'throne');
-    await wait(650, g);
-    p.eyes = 'center';
-    await wait(1450, g);
-    onFours(me);
-    await animate(1200, g, t => sit(1 - easeInOut(t)));
-  } finally {
-    props.delete(cushion);
-    me.rot = me.jump = 0;
-    onFours(me);
-    p.eyes = 'center';
-  }
-}
-
 export default {
   label: 'Plays king',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

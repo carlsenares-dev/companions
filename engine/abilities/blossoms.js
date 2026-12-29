@@ -61,8 +61,8 @@ export function flowerPx(kind, colors, grow = 1, dry = 0) {
 export function meadow(me, { front = false, scale = me.s } = {}) {
   const flowers = [];
   const m = { kind: 'meadow', owner: me, alpha: 1, done: false, flowers,
-    plant(x, y, { ledge = null, kind = pick(KINDS), grow = 320, life = 2600, wilt = 600, delay = 0, colors = bloomOf(me), size = 1, shown = null } = {}) {
-      const q = ledge?.geom(), f = { dx: q ? x - q.x1 : x, dy: q ? y - q.y : y, ledge, kind, grow, life, wilt, colors, size, shown, t0: clockNow() + delay, until: null };
+    plant(x, y, { ledge = null, kind = pick(KINDS), grow = 320, life = 2600, wilt = 600, delay = 0, colors = bloomOf(me), size = 1 } = {}) {
+      const q = ledge?.geom(), f = { dx: q ? x - q.x1 : x, dy: q ? y - q.y : y, ledge, kind, grow, life, wilt, colors, size, t0: clockNow() + delay, until: null };
       flowers.push(f);
       return f;
     },
@@ -80,7 +80,7 @@ export function meadow(me, { front = false, scale = me.s } = {}) {
       if (dry >= 1) { flowers.splice(i, 1); continue; }
       const at = m.where(f);
       if (!at) continue;
-      const px = flowerPx(f.kind, f.colors, f.shown ?? age / f.grow, Math.max(0, dry));
+      const px = flowerPx(f.kind, f.colors, age / f.grow, Math.max(0, dry));
       blit(px, at.x - scale / 2, at.y, scale * f.size, now, RAW);
     }
     if (m.done && !flowers.length) props.delete(m);

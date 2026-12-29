@@ -9,7 +9,7 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has (walking, its
 // eyes, a hop). together() is the scene with both run tokens, Spoti's first.
 
-import { env, may, wait, animate, lerp, clamp, chance, easeInOut, easeOut, isCurrent, hash } from '../core.js';
+import { env, wait, animate, lerp, clamp, chance, easeInOut, easeOut, isCurrent, hash } from '../core.js';
 import { clockNow } from '../clock.js';
 import { cast, setShape, spotScale, pulse, handPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
@@ -21,8 +21,6 @@ import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { SCALE } from './onegroove.js';
-import { bodyPoint } from './snooze.js';
-import { tip } from './straighten.js';
 
 const AGAIN = 3 * 60000;               // a friend at most once in this long (ms), at normal activity
 const NEAR = 150;                      // how far it goes for one (its pixels)
@@ -38,14 +36,9 @@ const earOf = (o, side) => {
 
 // The cable with an earphone on each end, a() and b(): where they are just now. It hangs down in the middle, less
 // the further apart they get.
-function cableProp(me, a, b, single = false) {
+function cableProp(me, a, b) {
   const prop = { kind: 'earphones', owner: me, a, b, long: 30, drawFront() {
-    const p = prop.a();
-    if (single) {
-      if (p) drawBud(p, me.s);
-      return;
-    }
-    const q = prop.b();
+    const p = prop.a(), q = prop.b();
     if (!p || !q) return;
     const s = me.s, ctx = env.ctx, u = Math.max(1, Math.round(s * 0.6)), far = Math.hypot(q.x - p.x, q.y - p.y) / s;
     const sag = Math.sqrt(Math.max(0, prop.long * prop.long - far * far)) * 0.5 * s;
@@ -57,15 +50,13 @@ function cableProp(me, a, b, single = false) {
       ctx.fillStyle = CABLE[(i >> 2) % 2]; ctx.fillRect(x * u, y * u, u, u);
       last = [x, y];
     }
-    for (const e of [p, q]) drawBud(e, s);
+    for (const e of [p, q]) {
+      const x = Math.round(e.x - s), y = Math.round(e.y - s);
+      for (const [c, r, k] of [[0, 0, 0], [1, 0, 1], [0, 1, 1], [1, 1, 2]]) { ctx.fillStyle = BUD[k]; ctx.fillRect(x + c * s, y + r * s, s, s); }
+    }
   } };
   props.add(prop);
   return prop;
-}
-
-function drawBud(e, s) {
-  const ctx = env.ctx, x = Math.round(e.x - s), y = Math.round(e.y - s);
-  for (const [c, r, k] of [[0, 0, 0], [1, 0, 1], [0, 1, 1], [1, 1, 2]]) { ctx.fillStyle = BUD[k]; ctx.fillRect(x + c * s, y + r * s, s, s); }
 }
 
 // Where it stands beside the friend, far enough off that the cable shows; null when there's no room for that.
@@ -259,34 +250,9 @@ async function alone(g) {
   await wait(250, g);
 }
 
-// One earbud in, it closes its eyes and sways gently in place.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const eyes = p.eyes, { rot, rotAround, jump } = me;
-  const bud = cableProp(me, () => {
-    const q = bodyPoint(me, [12, 4]), x = Math.round(me.x), y = Math.round(me.y), s = me.s;
-    return { x: x + Math.round((q.x - x) / s) * s, y: y + Math.round((q.y - y) / s) * s };
-  }, null, true);
-  bud.alpha = 0;
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'right';
-    await animate(950, g, t => { bud.alpha = easeInOut(t); });
-    p.eyes = 'closed';
-    await animate(7200, g, t => tip(me, 0.14 * Math.sin(4 * Math.PI * t) * Math.sin(Math.PI * t)));
-    await animate(950, g, t => { bud.alpha = 1 - easeInOut(t); });
-  } finally {
-    props.delete(bud);
-    Object.assign(me, { rot, rotAround, jump });
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Shares music',
-  size: ['small', 'medium'],
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);
@@ -296,8 +262,7 @@ export default {
     const due = !me.idle || clockNow() - (me.sharedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s && besideFriend(me, o))
       .sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (friend && hooks.playWith && may(g, 'medium', [friend]) && hooks.playWith(me, [friend], together)) { me.sharedAt = clockNow(); return; }      // together from here
-    if (!may(g, 'big')) return quiet(g);
+    if (friend && hooks.playWith?.(me, [friend], together)) { me.sharedAt = clockNow(); return; }      // together from here
     await alone(g);
   },
 };

@@ -5,14 +5,13 @@
 // glow into one white pixel, which gives a happy little bounce, and they pop back apart and bow,
 // one after another.
 
-import { may, wait, animate, lerp, rand, easeInOut, clockNow } from '../core.js';
-import { blendHex } from '../color.js';
+import { wait, animate, lerp, rand } from '../core.js';
 import { setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
-import { trio, hop, homeDx, huddleDx, lookOf, barColor, mixColor, mixLetters, W } from './rgbbars.js';
+import { trio, hop, homeDx, huddleDx, lookOf, barColor, mixColor, W } from './rgbbars.js';
 
 const OUT = 3;                   // how far the outer two step out, its pixels
 
@@ -54,40 +53,10 @@ export async function huddleUp(g, t, { heart = false, bounce = true } = {}) {
   for (const b of t.bars) b.k = 0;
 }
 
-// Two bars at a time warm to their shared color, then all three turn white and cool.
-async function quiet(g) {
-  const me = g.me, tint = me.tint, eyes = me.pose.eyes;
-  if (!me.anchor) return;
-  try {
-    for (const [bars, mix] of [[[0, 1], 'yellow'], [[1, 2], 'cyan'], [[0, 2], 'magenta'], [[0, 1, 2], 'white']]) {
-      const letters = bars.flatMap(i => Object.entries(mixLetters(i, mix)));
-      const paint = k => {
-        const look = lookOf(me), now = clockNow();
-        const colors = new Map(letters.map(([a, b]) => {
-          const from = look.color('@' + a, 0, 0, now), to = look.color('@' + b, 0, 0, now);
-          return [from, blendHex(from, to, k)];
-        }));
-        me.tint = c => {
-          const color = colors.get(c) ?? c;
-          return tint ? tint(color) : color;
-        };
-      };
-      await animate(1050, g, t => paint(easeInOut(t)));
-      if (mix === 'white') me.pose.eyes = 'closed';
-      await wait(mix === 'white' ? 1000 : 550, g);
-      await animate(1050, g, t => paint(1 - easeInOut(t)));
-    }
-  } finally {
-    me.tint = tint;
-    me.pose.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Mixes colors',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

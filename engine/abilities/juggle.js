@@ -5,75 +5,21 @@
 //
 // It needs block arms and a thunderbolt it carries (weapons.js).
 
-import { wait, animate, lerp, rand, pick, easeOut, easeInOut, may } from '../core.js';
-import { setShape, pulse, standHere, groundLift } from '../companion.js';
+import { wait, animate, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { EMPTY, weaponOf, holdAt, carryAngle, fist, itemProp, drawTurned } from './weapons.js';
+import { EMPTY, weaponOf, holdAt, carryAngle, fist, itemProp } from './weapons.js';
 import { lightningOf, zap, flash, crackle } from './lightning.js';
-import { roomierSide } from './endsof.js';
 
 const HOLD = 1.35;                  // the arm held out before it, to toss from (radians out from hanging)
 const TOSSES = [16, 22, 30];        // how high each toss goes, its pixels
 const SMOKE = ['#8C8792', '#6E6A72', '#B4B0B8'];
 
-// He turns the bolt over in his palm, tosses it a little, catches it and nods.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target, rot, rotAround, jump } = me, { armR, grip, eyes } = p;
-  const name = weaponOf(me), carry = carryAngle(me), turn = Math.PI * 2;
-  let bolt, angle = carry, palm = 0, up = 0;
-  try {
-    setShape(me, 'side', 'side', roomierSide(me));
-    p.eyes = 'down';
-    await wait(750, g);
-    const h = fist(me);
-    bolt = itemProp(me, name, { ...h, front: true });
-    const px = bolt.px.map(([c, r, color]) => [c, r, color === '@Q' ? '@g' : color]);
-    bolt.redraw = 'drift';
-    bolt.drawFront = now => {
-      const { s, face } = me, h = fist(me), x = Math.round((h.x - me.x) / s), y = Math.floor((h.y - me.y) / s);
-      const c = Math.round(2 * palm), r = Math.round(-3 * palm);
-      const held = px.map(([col, row, color]) => [face * (col - c), row - r, color]);
-      drawTurned(held, me.x + x * s, me.y + (y - Math.round(up)) * s, s, face * angle, me.look, now);
-    };
-    p.grip = EMPTY;
-    await animate(1500, g, t => {
-      palm = easeInOut(t);
-      p.armR = 1.7 * palm;
-      angle = lerp(carry, 0, palm);
-    });
-    await animate(3100, g, t => { angle = turn * easeInOut(t); });
-    p.eyes = 'up';
-    await animate(1500, g, t => { up = 3 * Math.sin(Math.PI * easeInOut(t)); });
-    p.eyes = 'down';
-    await animate(1250, g, t => {
-      const k = easeInOut(t);
-      palm = 1 - k;
-      p.armR = 1.7 * palm;
-      angle = turn + carry * k;
-    });
-    props.delete(bolt);
-    Object.assign(p, { grip, armR, eyes: 'center' });
-    me.rotAround = 'center';
-    await animate(1300, g, t => {
-      me.rot = me.face * 0.11 * Math.sin(Math.PI * easeInOut(t));
-      me.jump = Math.max(0, groundLift(me, me.rot)) * me.s;
-    });
-  } finally {
-    if (bolt) props.delete(bolt);
-    Object.assign(p, { armR, grip, eyes });
-    Object.assign(me, { target, rot, rotAround, jump });
-  }
-}
-
 export default {
   label: 'Juggles',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), a0 = carryAngle(me), dir = Math.random() < 0.5 ? 1 : -1;
     setShape(me, 'side', 'side', dir);
     await wait(180, g);

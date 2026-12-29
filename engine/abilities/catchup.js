@@ -5,14 +5,11 @@
 // stands. It looks around: did anybody notice?
 
 import { clockNow } from '../clock.js';
-import { may, wait, animate, easeInOut } from '../core.js';
-import { setShape } from '../companion.js';
+import { wait, animate } from '../core.js';
 import { standHere, lookAround } from '../acts.js';
 import { props } from '../stage.js';
 import { turn, squish } from './bounce.js';
 import { stick, unstick, upToDate, onTime } from './lagparts.js';
-import { endsOf } from './endsof.js';
-import { footing } from './footing.js';
 
 // The dance, in parts: from when (ms), how long, and what it does at t (0..1) of it.
 const arc = (t, h) => 4 * h * t * (1 - t);
@@ -32,59 +29,10 @@ const stepAt = ms => {
   return { up: 0, k: 0, dir: 0, eyes: 'center', legs: 'stand', ...(ms >= LENGTH ? {} : does(Math.min(1, (ms - from) / long))) };
 };
 
-// It stalls mid-step while its copy waits, then catches up and steps home.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const foot = footing(me), q = endsOf(me), veil = me.veil, eyes = p.eyes;
-  const dir = q && me.x - q.x1 > q.x2 - me.x ? -1 : 1;
-  let knee = 0, alpha = 0;
-  const copy = onTime(me, () => ({
-    x: me.x + Math.round(4 - Math.abs(foot.off()) / me.s) * dir * me.s,
-    alpha, pose: { eyes: 'center' },
-  }), true);
-  try {
-    setShape(me, 'normal', 'front');
-    me.veil = rig => rig.layers.map(layer => {
-      const limb = layer.of || layer.limb;
-      if (limb?.kind !== 'leg' || limb.pivot[0] * dir <= 0 || !knee) return layer;
-      const angle = -dir * knee, [x, y] = limb.pivot;
-      const low = y + limb.n * Math.cos(angle) + limb.w / 2 * Math.abs(Math.sin(angle));
-      return { limb: { ...limb, angle, pivot: [x, y - Math.max(0, low)] } };
-    });
-    p.eyes = dir > 0 ? 'right' : 'left';
-    await animate(1300, g, t => {
-      knee = 0.9 * easeInOut(t);
-      foot.by(dir * 2 * me.s * easeInOut(t));
-      alpha = 0.72 * easeInOut(t);
-    });
-    await wait(2400, g);
-    await animate(1700, g, t => {
-      const k = easeInOut(t);
-      knee = 0.9 * (1 - k);
-      foot.by(dir * (2 + 2 * k) * me.s);
-      alpha = 0.72 * (1 - k);
-    });
-    p.eyes = 'center';
-    await wait(550, g);
-    await animate(1500, g, t => {
-      knee = 0.55 * Math.sin(Math.PI * t);
-      foot.by(dir * 4 * me.s * (1 - easeInOut(t)));
-    });
-  } finally {
-    props.delete(copy);
-    foot.restore();
-    me.veil = veil;
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Gets stuck',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

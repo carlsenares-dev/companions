@@ -9,7 +9,6 @@ import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse } from '../companion.js';
 import { props } from '../stage.js';
-import { blit, linePx } from '../pixels.js';
 import { floorY } from '../world.js';
 import * as fx from '../particles.js';
 
@@ -37,16 +36,10 @@ export function strand(s, a, b, sag = 0) {
 }
 
 // A thread from from() to to() ({ x, y } on screen, or null while there's none), drawn behind
-// everyone; `out` is how much of it is there, from its beginning (0..1). With whole it uses two full pixels.
-export function threadProp(owner, from, to, whole = false) {
+// everyone; `out` is how much of it is there, from its beginning (0..1).
+export function threadProp(owner, from, to) {
   const o = { kind: 'thread', owner, out: 1, draw() {
     const a = from(), b = to();
-    if (whole && a && b && o.out > 0) {
-      const { s } = owner, c = Math.round((b.x - a.x) * o.out / s), r = Math.round((b.y - a.y) * o.out / s);
-      blit(linePx(1, 0, c + 1, r, '#806681'), a.x, a.y, s, 0, null);
-      blit(linePx(0, 0, c, r, SILK), a.x, a.y, s, 0, null);
-      return;
-    }
     if (a && b && o.out > 0) strand(owner.s, a, { x: lerp(a.x, b.x, o.out), y: lerp(a.y, b.y, o.out) });
   } };
   props.add(o);

@@ -3,7 +3,7 @@
 // window. It keeps that up as long as it can. The hands tremble, and boing, it's as late as it was. At ten past ten
 // itself there's nothing to do but beam.
 
-import { wait, animate, clockNow, easeInOut, rand, may, lerp } from '../core.js';
+import { wait, animate, clockNow, easeInOut, rand } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import * as fx from '../particles.js';
@@ -17,36 +17,10 @@ function glitter(me, n) {
   for (let i = 0; i < n; i++) fx.star(at.x + rand(-6, 6) * s, at.y + rand(-8, 3) * s, rand(350, 700));
 }
 
-// Its hands make a sad face and a smile, then turn back to the time.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  try {
-    p.eyes = 'down';
-    const now = shownTime(me), back = dial(me, 8, 20, -1), forward = dial(me, 8, 20);
-    await turnHands(g, now - back < forward - now ? back : forward, 2200, easeInOut);
-    p.eyes = 'up';
-    await wait(1700, g);
-    await turnHands(g, dial(me, 10, 10), 2100, easeInOut);
-    p.eyes = 'center';
-    await wait(3000, g);
-    p.eyes = 'down';
-    const from = shownTime(me), half = 720 * MINUTE, turns = Math.round((from - timeNow(me)) / half) * half;
-    await animate(2300, g, t => { setHands(me, lerp(from, timeNow(me) + turns, easeInOut(t))); });
-  } finally {
-    realTime(me);
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Makes faces',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

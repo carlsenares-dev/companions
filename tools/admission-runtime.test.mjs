@@ -28,13 +28,12 @@ registerHooks({ load(url, context, next) {
   const result = next(url, context);
   if (!url.startsWith(new URL('../', import.meta.url).href) || !url.endsWith('.js')) return result;
   let source = result.source.toString();
-  if (url.endsWith('/engine/bystander.js')) source = source.replace('function bystander(me, what) {', "$& if (!globalThis.mayStart(me, what, [])) return false;");
   if (url.endsWith('/engine/records.js')) source = source
     .replace('function limits(me, what, others, outer) {', "$& if (!globalThis.mayStart(me, what, others)) return 'mode';")
     .replace('raise(decision.owner, decision.size);', '$& globalThis.committedEffect(me, decision);')
     .replace('active.set(g.me, r);', 'active.set(g.me, r); globalThis.opened(r);');
   if (url.endsWith('/runtime/index.js')) source = source.replace('inspect: { all, cast,', `
-    inspect: { all, cast, run, runGroup, runDuel, join, director: direct, fightDirector, runs, inGroup,
+    inspect: { all, cast, run, runGroup, runDuel, join, director, fightDirector, runs, inGroup,
       liveForTest(value) { alive = value; },`);
   if (url.endsWith('/engine/acts.js')) {
     source = source.replace('waited || weighted(things, t => t[1])', 'state.draw?.[0] ?? (waited || weighted(things, t => t[1]))')
@@ -329,12 +328,12 @@ test('no scent or visit before the sleeper is admitted', async t => {
   b.sleeping = true;
   const g = startRun(a);
   for (const [file, id] of [['aroma', 'wake'], ['dreameat', 'dream']]) {
-    const { default: move, wakes } = await import('../engine/abilities/' + file + '.js');
+    const { default: move } = await import('../engine/abilities/' + file + '.js');
     refuse(id);
     const before = snapshot();
-    if (wakes) await wakes(g, b); else await move.idle(g);
+    await move.idle(g);
     assert.deepEqual(snapshot(), before);
-    assert.equal(wakes ? asked(id)[0].me : asked(id)[0].others[0], b);
+    assert.equal(asked(id)[0].others[0], b);
   }
   allow();
   const { default: baku } = await import('../engine/abilities/dreameat.js');
@@ -353,16 +352,16 @@ test('a refused startle, delayed reply or armor cheer has no visible effect', as
   const { LIVES } = await import('../engine/abilities/playerarmorlives.js');
   let cheers = 0;
   t.mock.method(LIVES.moonarmor, 'won', () => cheers++);
-  refuse('flinch');
+  refuse('startle');
   const before = snapshot();
   startle(a);
-  assert.equal(asked('flinch').length, 1, 'ask before startling the neighbor');
   assert.deepEqual(snapshot(), before);
+  assert.equal(asked('startle').length, 1);
   allow();
   effects.length = 0;
   startle(a);
   assert.equal(b.pose.eyes, 'wide');
-  assert.equal(asked('flinch')[0].me, b);
+  assert.ok(effects.some(([who, id]) => who === b && id === 'startle'), 'a question alone cannot explain a startle');
   const set = setOf('moonarmor'), q = lostBy(a);
   const win = () => {
     Object.assign(q, { set, dressed: a.dressed, next: 0, won: true });
@@ -497,18 +496,16 @@ test('the director waits to ask and skips a barred party for a Relaxed ball game
   const { w, rt, people } = await desk(t, ['clawd', 'explorer'], { mode: 'relaxed' });
   const { clocks } = rt;
   rt.liveForTest(true);
-  const [ball] = clocks;
-  assert.deepEqual(clocks.map(t => t.kind), ['ball']);
+  Object.assign(clocks, { last: w.now, play: 0, playDue: 1000, played: null });
   allow();
   rt.director(w.now);
   assert.equal(questions.length, 0);
-  ball.elapsed = ball.interval;
+  clocks.playDue = 0;
   rt.director(w.now);
-  assert.equal(asked('party.host').length, 0);
+  assert.ok(asked('party.host').length);
   assert.ok(asked('basketball.throw').length);
   assert.ok(people.every(me => doing(me)?.id === 'basketball.throw'));
-  await w.until(() => ball.elapsed === 0, 1000);
-  assert.ok(ball.interval >= 12 * 60000);
+  assert.ok(clocks.playDue > 0);
   rt.liveForTest(false);
 });
 
@@ -681,16 +678,13 @@ test('the idle interval for sitting does not give a standing companion another o
   await task;
 });
 
-for (const [mode, roll, gate] of [['ambient', 0, false], ['relaxed', .25, false], ['relaxed', .24, true]])
-test('the shrine shows its jewel in ' + mode + ' with roll ' + roll + (gate ? ' and a gate' : ' without a gate'), async t => {
+for (const mode of ['ambient', 'relaxed']) test('the shrine shows its jewel in ' + mode + ' and adds its gate only with room for a medium turn', async t => {
   const { w, rt, people: [me] } = await desk(t, ['kitsune'], { mode });
   const { default: shrine } = await import('../engine/abilities/inarishrine.js');
-  const random = t.mock.method(Math, 'random', () => roll);
   const task = during(startRun(me), { id: 'inarishrine', turn: true }, shrine.idle);
-  random.mock.restore();
   const has = kind => [...rt.props].some(p => p.owner === me && p.kind === kind);
-  assert.equal(has('torii'), gate);
-  assert.equal(doing(me).size, gate ? 'medium' : 'small');
+  assert.equal(has('torii'), mode === 'relaxed');
+  assert.equal(doing(me).size, mode === 'relaxed' ? 'medium' : 'small');
   await w.until(() => has('hoju'), 3000);
   await w.play(7000);
   await task;

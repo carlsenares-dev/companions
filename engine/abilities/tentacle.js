@@ -8,10 +8,10 @@
 //   ...
 //   props.delete(t);
 //
-// It bends in a soft curve that sways a little, unless it's to be still (bend: how far its middle bulges
-// out, as a share of its length; the sign says to which side), two of its pixels thick with suckers along
-// one side and thin at the tip, which curls up when it holds nothing (curl, 0..1). It's drawn in its
-// skin's colors (its main color, and the suckers' palette letter S), so a skin or a camouflage colors it
+// It bends in a soft curve that sways a little (bend: how far its middle bulges out, as a share of
+// its length; the sign says to which side), two of its pixels thick with suckers along one side and
+// thin at the tip, which curls up when it holds nothing (curl, 0..1). It's drawn in its skin's
+// colors (its main color, and the suckers' palette letter S), so a skin or a camouflage colors it
 // too; behind everyone, or in front (front: true) when it wraps around something.
 
 import { wait, animate, lerp, clamp } from '../core.js';
@@ -48,8 +48,8 @@ export function crownOf(me) {
 
 // The tentacle, from from() to to() (screen points, read every frame). front: drawn in front of
 // everyone (wrapped around a friend), else behind.
-export function tentacleProp(me, { from, to, bend = 0.3, curl = 0, front = false, still = false }) {
-  const t = { kind: 'tentacle', owner: me, from, to, bend, curl, still, reach: 0 };
+export function tentacleProp(me, { from, to, bend = 0.3, curl = 0, front = false }) {
+  const t = { kind: 'tentacle', owner: me, from, to, bend, curl, reach: 0 };
   t[front ? 'drawFront' : 'draw'] = now => drawTentacle(me, t, now);
   props.add(t);
   return t;
@@ -69,7 +69,7 @@ function drawTentacle(me, t, now) {
   if (len < 1) return;
   const flesh = '@main', sucker = me.design.body.palette?.S ? '@S' : '@+main';
   // A soft curve through a point off to one side of its middle, swaying a little.
-  const bend = t.bend + (t.still ? 0 : Math.sin(now / 190) * 0.05), side = Math.sign(bend) || 1;
+  const bend = t.bend + Math.sin(now / 190) * 0.05, side = Math.sign(bend) || 1;
   const cx = dx / 2 - dy * bend, cy = dy / 2 + dx * bend;           // (from m, in screen pixels)
   const at = u => { const v = 1 - u; return [(2 * u * v * cx + u * u * dx) / s, (2 * u * v * cy + u * u * dy) / s]; };
   const n = Math.ceil(len * 3), end = Math.min(1, t.reach), middle = new Map(), beside = new Map();

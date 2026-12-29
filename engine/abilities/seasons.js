@@ -21,15 +21,14 @@
 // Winter lies over the skin chosen, and so does the change while it's on (look-over.js): when that skin becomes another
 // one, it's in the same season, and the change goes on where it was. One that has only one season is in that.
 
-import { may, env, clamp, hash, wait, animate, rand, pick, chance, easeInOut } from '../core.js';
-import { standHere } from '../acts.js';
+import { hash, wait, animate, rand, pick, chance, easeInOut } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { chosenIn, lookFor } from '../skins.js';
 import { layOver, takeOff, withLayer } from '../look-over.js';
 import { baseOf } from '../travel.js';
-import { blendHex, opaque } from '../color.js';
+import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
-import { bloomOf, petalsOf, petals, ring, meadow, WITHERED } from './blossoms.js';
+import { bloomOf, petalsOf, petals, ring, WITHERED } from './blossoms.js';
 import { fitted } from './anybody.js';
 
 const EDGE = 0.16;                          // the shimmer along the change, a share of her height
@@ -93,19 +92,11 @@ function changing(me, down, glow) {
   const change = { k: 0, make: (spring, design) => (hasBoth(design, spring.key) ? halfway(change, spring, winterLook(spring, design), { down, glow, top, height }) : null) };
   return change;
 }
-function halfway(change, spring, winter, { down, glow, top, height, under }) {
-  const [from, to] = down ? [spring, winter] : [winter, spring], look = Object.assign(Object.create(under || to), { spring });
+function halfway(change, spring, winter, { down, glow, top, height }) {
+  const [from, to] = down ? [spring, winter] : [winter, spring], look = Object.assign(Object.create(to), { spring });
   look.color = (tag, c, r, now, ink) => {
     // 0 at the top of her head, 1 at her feet; her arms and legs (drawn from their joints) count as the bottom.
     const f = r < 0 ? (r - top) / height : 1 + r / height, along = down ? f : 1 - Math.min(1, f);
-    if (!glow) {
-      const k = clamp((change.k - along) / 0.2, 0, 1), a = from.color(tag, c, r, now, ink);
-      if (!k) return a;
-      const b = to.color(tag, c, r, now, ink);
-      if (k === 1 || a === b) return b;
-      const alpha = Math.round(opaque(a) * (1 - k) + opaque(b) * k);
-      return blendHex(invisible(a) ? b : a, invisible(b) ? a : b, k) + alpha.toString(16).padStart(2, '0');
-    }
     const past = change.k * (1 + 2 * EDGE) - along - EDGE * hash(c + 40, 6, 2);
     if (past < 0) return from.color(tag, c, r, now, ink);
     const col = to.color(tag, c, r, now, ink);
@@ -208,56 +199,10 @@ export async function stir(g) {
   } finally { blooms.end(); p.eyes = 'center'; }
 }
 
-// The other season creeps halfway across and recedes, or one flower rises and sinks.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor) return;
-  const { eyes } = p, { target } = me, down = seasonOf(me) === 'spring';
-  const height = me.shapes.normal.bh + me.shapes.normal.leg;
-  const change = { k: 0, make(under, design) {
-    const spring = springOf({ look: under });
-    if (!hasBoth(design, spring.key)) return null;
-    const look = halfway(change, spring, winterLook(spring, design), { down, top: -height, height, under });
-    look.moves = true;
-    return look;
-  } };
-  let bed, flower;
-  const show = t => {
-    if (flower) flower.shown = t;
-    else change.k = 0.64 * t;
-  };
-  try {
-    setShape(me, 'normal', 'front');
-    if (canTurn(me)) layOver(me, change);
-    else {
-      const colors = bloomOf(me), side = me.x < env.W / 2 ? 1 : -1;
-      colors.A = blendHex(colors.A, '#AC3561', 0.4);
-      colors.v = blendHex(colors.v, '#255635', 0.4);
-      bed = meadow(me, { front: true });
-      bed.where = () => ({ x: me.x + (side * 5 + 0.5) * me.s, y: me.y });
-      flower = bed.plant(me.x, me.y, { kind: 'cup', colors, life: Infinity, shown: 0 });
-    }
-    const way = flower || !down ? 'down' : 'up';
-    p.eyes = way;
-    await animate(3800, g, show);
-    p.eyes = flower ? 'closed' : 'center';
-    await wait(2100, g);
-    p.eyes = way;
-    await animate(3800, g, t => show(1 - t));
-  } finally {
-    bed?.end();
-    takeOff(me, change);
-    p.eyes = eyes;
-    me.target = target;
-  }
-}
-
 export default {
   label: 'New season',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;
     if (canTurn(me)) await turnTo(g, seasonOf(me) === 'winter' ? 'spring' : 'winter');

@@ -161,7 +161,7 @@ export function createWeather(host) {
     if (field) { setBottom(field, !!chosen.bottom); setOverFull(field, !!chosen.overFull); }
     if (on()) stoppedAt = 0;
     else {
-      blocked = false; shower = null; left = field !== null; if (!chosen.thaw) caps.clear(); helpings.stops(); below = null;
+      blocked = false; shower = null; left = field !== null; caps.clear(); helpings.stops(); below = null;
       men.endsAside(); company.stops();
       if (was) lost = wallNow();                           // (some of it goes from now on, also when it is on again before anybody saw that)
       if (quick) { quick = null; field.at = wallNow(); }   // (what hasn't settled by now never fell)
@@ -363,7 +363,7 @@ export function createWeather(host) {
       const sudden = shower.start === chosen.started && wall - answers < settling.lasts;
       if (sudden && flakes.on) spreadFlakes(flakes, field, (wall - answers) / settling.flakes);
       if (!flakes.on) {
-        startFlakes(flakes, shower.wind, whole = !chosen.gentle && (shower.start === chosen.started || wall - shower.start >= steps.gap), field, Math.floor(began / 1000), sudden ? settling.flakes : undefined);
+        startFlakes(flakes, shower.wind, whole = shower.start === chosen.started || wall - shower.start >= steps.gap, field, Math.floor(began / 1000), sudden ? settling.flakes : undefined);
         // (With less motion few flakes come, and slowly: some snow lies there from the start.)
         if (whole && flakes.kind === calmer && ahead !== began && wall - began < steps.gap) { ahead = began; grow(field, Math.max(chosen.ended || -Infinity, wall - kind.ahead), wall, null, 0, null, timesOf(chosen)); }
       }
@@ -393,7 +393,7 @@ export function createWeather(host) {
 
   // One that naps wakes up to see it: the first flakes of a snowfall wake it, if somebody is there. (Its nap takes the wish back when it ends.)
   function wake() {
-    if (chosen.show || idle() >= notices.there) return;
+    if (idle() >= notices.there) return;
     const asleep = cast().filter(me => me.napping && me.sleeping);
     if (asleep.length) {
       const choices = asleep.map(me => admit(me, 'firstFlakes', [], null)).filter(Boolean);
@@ -412,7 +412,7 @@ export function createWeather(host) {
   let checking, action, accepted;
   const accept = other => !!(accepted = admit(checking, action, other ? [other] : undefined));
   function notice(me) {
-    if (chosen.show || isCovered(me)) return null;
+    if (isCovered(me)) return null;
     if (field && on()) for (const what of noticesInOrder) {
       const { id } = what;
       if (id !== 'company' && !balls()) continue;
@@ -435,7 +435,7 @@ export function createWeather(host) {
 
   // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
   function things(me, draw) {
-    const share = chosen.show || isCovered(me) ? 0 : playful();
+    const share = isCovered(me) ? 0 : playful();
     if (!share) return [];
     let man = false;                                       // whether it could build a snowman just there
     const here = thingsInSnow(me, share, mayFight(), (...its) => { const script = builds(...its); man = !!script; return script; });
@@ -451,7 +451,7 @@ export function createWeather(host) {
   const playful = () => (shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started, chosen.ended).last !== null ? playing.lying : 0);
   // How many fights there were in this snowfall, whoever began them, and whether there may be another one: of the snow's, or (`his`) the Snowman's own, which he has without any snow, too.
   function fightsNow() { if (fights.in !== counted) Object.assign(fights, { in: counted, before: fightsBegun() }); return fightsBegun() - fights.before; }
-  const mayFight = () => fightsNow() < playing.fights && wall - began >= sooner(playing.first) && calmly(), mayHis = () => !chosen.show && (!playful() || fightsNow() < playing.fights) && calmly();
+  const mayFight = () => fightsNow() < playing.fights && wall - began >= sooner(playing.first) && calmly(), mayHis = () => (!playful() || fightsNow() < playing.fights) && calmly();
 
   const drawBehind = now => {
     if (!field) return;
@@ -463,7 +463,7 @@ export function createWeather(host) {
   };
   const drawFeet = () => {
     if (!field) return;
-    if (on() || chosen.thaw) caps.draw(cast(), wall, shower !== null && !unseen(), inside, chosen.thaw);
+    if (on()) caps.draw(cast(), wall, shower !== null && !unseen(), inside);
     drawFeetRow(field, cast(), deepIn);
   };
   function drawFront(now) {
@@ -474,7 +474,7 @@ export function createWeather(host) {
     pace.spent = clockNow() - pace.start;
   }
 
-  const over = () => !on() && !left && !falling() && !anyClumps(clumps) && !men.any() && !(chosen.thaw && cast().some(caps.has));
+  const over = () => !on() && !left && !falling() && !anyClumps(clumps) && !men.any();
   // Snow falls off a window or is about to, or all of it is being cleared away: active. Only flakes are in the air: drift, they need fewer
   // frames. (Everything here moves by the time that went by, however many frames that were.)
   function level() {

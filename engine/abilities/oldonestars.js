@@ -3,7 +3,7 @@
 // grows, and grows, and burns with its eyes ... and one star falls down and hits it on the head. In another eon, then.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent, may } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -17,27 +17,11 @@ const NIGHT = ['#1C1B4B', '#262461', '#14133A'], WIDE = 17, TALL = 7, APART = 6;
 const STAR = [[0, 0, 0], [-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1]];
 
 // The piece of night behind it, with five stars in it: each `y` off the row (its pixels), and `lit` how much they shine together.
-function nightProp(me, close = 0) {
+function nightProp(me) {
   const o = { kind: 'oldnight', owner: me, layer: -1, alpha: 1, open: 0, lit: 0, stars: [0, 3, 0, -3, 0].map((y, i) => ({ x: (i - 2) * APART, y, there: true, shown: 0 })) };
-  if (close) o.stars = [-4, 0, 4].map((x, i) => ({ x: x * close, y: i === 2 ? 2 : 0 }));
-  o.at = close
-    ? () => ({ x: Math.round(me.x), y: Math.round(me.y - (Math.max(15, -(me.rig?.hatTop ?? 0)) + 6) * me.s) })
-    : () => ({ x: clamp(me.x, (WIDE + 1) * me.s, env.W - (WIDE + 1) * me.s), y: Math.max(me.y - 25 * me.s, (TALL + 1) * me.s) });
-  o.star = i => { const q = o.at(), k = o.stars[i]; return { x: q.x + k.x * me.s, y: q.y + (close ? Math.round(k.y) : k.y) * me.s }; };
+  o.at = () => ({ x: clamp(me.x, (WIDE + 1) * me.s, env.W - (WIDE + 1) * me.s), y: Math.max(me.y - 25 * me.s, (TALL + 1) * me.s) });
+  o.star = i => { const q = o.at(), k = o.stars[i]; return { x: q.x + k.x * me.s, y: q.y + k.y * me.s }; };
   o.draw = now => {
-    if (close) {
-      const { ctx } = env, s = me.s, q = o.at();
-      for (let r = -2; r <= 4; r++) {
-        const w = r === -2 || r === 4 ? 4 : 5;
-        ctx.fillStyle = r === -2 || r === 4 ? NIGHT[2] : NIGHT[1];
-        ctx.fillRect(q.x - w * s, q.y + r * s, (2 * w + 1) * s, s);
-      }
-      for (let i = 0; i < o.stars.length; i++) {
-        const k = o.star(i);
-        starAt(k.x, k.y, s, now, false, true);
-      }
-      return;
-    }
     if (o.open <= 0.02) return;
     const { ctx } = env, s = me.s, q = o.at(), X = Math.round(q.x), Y = Math.round(q.y), W = WIDE * o.open, H = TALL * o.open;
     for (let r = -Math.floor(H); r <= H; r++) {
@@ -52,12 +36,11 @@ function nightProp(me, close = 0) {
   props.add(o);
   return o;
 }
-function starAt(x, y, s, now, lit, steady = false) {
-  const { ctx } = env, a = ctx.globalAlpha, dim = lit || steady ? 1 : 0.35 + 0.3 * Math.sin(now / 260);
+function starAt(x, y, s, now, lit) {
+  const { ctx } = env, a = ctx.globalAlpha, dim = lit ? 1 : 0.35 + 0.3 * Math.sin(now / 260);
   for (const [c, r, arm] of STAR) {
-    ctx.globalAlpha = a * (arm ? dim : 1); ctx.fillStyle = steady ? (arm ? '#ABA9F0' : '#DAD9FF') : arm ? (lit ? '#FFD24A' : '#B9C6FA') : '#FFFFFF';
-    const half = steady ? 0 : 0.5, u = steady ? s : Math.ceil(s);
-    ctx.fillRect(Math.round(x + (c - half) * s), Math.round(y + (r - half) * s), u, u);
+    ctx.globalAlpha = a * (arm ? dim : 1); ctx.fillStyle = arm ? (lit ? '#FFD24A' : '#B9C6FA') : '#FFFFFF';
+    ctx.fillRect(Math.round(x + (c - 0.5) * s), Math.round(y + (r - 0.5) * s), Math.ceil(s), Math.ceil(s));
   }
   ctx.globalAlpha = a;
 }
@@ -72,45 +55,10 @@ const push = (g, sky, i, ms = 420) => { const k = sky.stars[i], y = k.y; return 
 const slip = (g, sky, i, y) => animate(520, g, t => { sky.stars[i].y = y * (t < 0.75 ? (t / 0.75) ** 2 * 1.15 : 1.15 - 0.15 * (t - 0.75) / 0.25); });
 const click = q => fx.star(q.x, q.y, 380);
 
-// A feeler straightens one star, and the little patch of night fades without a sound.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target } = me, { eyes, blink, pace } = p;
-  const dir = me.x <= env.W / 2 ? 1 : -1;
-  let sky, feeler;
-  try {
-    setShape(me, 'normal', 'front');
-    Object.assign(p, { eyes: 'up', blink: false, pace: 0 });
-    sky = nightProp(me, dir);
-    sky.alpha = 0;
-    await animate(1300, g, t => { sky.alpha = easeInOut(t); });
-    await wait(1000, g);
-    feeler = tentacleProp(me, {
-      from: () => ({ x: me.x + dir * 5.5 * me.s, y: me.y - 7.5 * me.s }),
-      to: () => { const q = sky.star(2); return { x: q.x + 0.5 * me.s, y: q.y + 2.5 * me.s }; },
-      bend: dir * 0.28, still: true,
-    });
-    await animate(1450, g, t => { feeler.reach = easeInOut(t); });
-    await push(g, sky, 2, 1450);
-    await pullBack(g, feeler, 1100);
-    p.eyes = 'closed';
-    await wait(1450, g);
-    await animate(1300, g, t => { sky.alpha = 1 - easeInOut(t); });
-  } finally {
-    if (sky) props.delete(sky);
-    if (feeler) props.delete(feeler);
-    Object.assign(p, { eyes, blink, pace });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Moves stars',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

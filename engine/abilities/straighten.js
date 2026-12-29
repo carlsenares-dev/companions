@@ -11,20 +11,18 @@
 // of its whole drawing). straightened() is the meeting with both run tokens (Codi's first).
 
 import { clockNow } from '../clock.js';
-import { env, may, wait, animate, chance, isCurrent, easeOut, easeInOut } from '../core.js';
+import { env, wait, animate, chance, isCurrent, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, snapShape, pulse, pointOf } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
-import { blendHex } from '../color.js';
 import * as fx from '../particles.js';
 import { free, beside, sameSurface } from './company.js';
 import { sizeTo } from './glyphlooks.js';
 import { rearrange } from './lookalikes.js';
 import { CHECK } from './quickfix.js';
 import { footing } from './footing.js';
-import { endsOf } from './endsof.js';
 
 const AGAIN = 3 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far it goes for one (its pixels)
@@ -41,15 +39,15 @@ export function tip(o, a) {
 
 // The guide line: a thin dashed one standing at at() ({ x, y }), `high` of its pixels tall as far as k (0..1) says,
 // leaning by `lean`; green when what it's held to is straight.
-function guideProp(me, at, high, whole = false) {
+function guideProp(me, at, high) {
   const guide = { kind: 'guideline', owner: me, k: 0, lean: 0, ok: false, drawFront() {
-    const q = at(), s = me.s, u = whole ? s : Math.max(1, Math.round(s * 0.5)), ctx = env.ctx, n = Math.round(high * s * guide.k / u);
+    const q = at(), s = me.s, u = Math.max(1, Math.round(s * 0.5)), ctx = env.ctx, n = Math.round(high * s * guide.k / u);
     if (!q) return;
     ctx.save();
     ctx.translate(Math.round(q.x), Math.round(q.y));
     ctx.rotate(guide.lean);
-    ctx.fillStyle = whole ? blendHex(LINE, STRAIGHT, guide.ok) : guide.ok ? STRAIGHT : LINE;
-    for (let i = 0; i < n; i += 4) ctx.fillRect(whole ? 0 : -Math.floor(u / 2), -(i + Math.min(3, n - i)) * u, u, Math.min(3, n - i) * u);
+    ctx.fillStyle = guide.ok ? STRAIGHT : LINE;
+    for (let i = 0; i < n; i += 4) ctx.fillRect(-Math.floor(u / 2), -(i + Math.min(3, n - i)) * u, u, Math.min(3, n - i) * u);
     ctx.restore();
   } };
   props.add(guide);
@@ -214,41 +212,10 @@ async function tidied(g) {
   }
 }
 
-// It studies a guide line, nudges itself one pixel into line, and closes its eyes in satisfaction.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes;
-  if (!me.anchor) return;
-  const foot = footing(me), q = endsOf(me), { bw, bh, leg } = me.shapes.normal;
-  const dir = q && me.x - q.x1 > q.x2 - me.x ? -1 : 1;
-  const guide = guideProp(me, () => {
-    const { x, y } = foot.at();
-    return { x: x + dir * (Math.ceil(bw / 2) + 2) * me.s, y };
-  }, bh + leg, true);
-  guide.k = 1; guide.alpha = 0;
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = dir > 0 ? 'right' : 'left';
-    await animate(1100, g, t => { guide.alpha = easeInOut(t); });
-    await wait(1650, g);
-    await animate(1400, g, t => { guide.ok = easeInOut(t); foot.by(dir * me.s * guide.ok); });
-    p.eyes = 'closed';
-    await wait(2350, g);
-    await animate(1250, g, t => { guide.alpha = 1 - easeInOut(t); });
-    await animate(1100, g, t => foot.by(dir * me.s * (1 - easeInOut(t))));
-  } finally {
-    props.delete(guide);
-    foot.restore();
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Lines up friends',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

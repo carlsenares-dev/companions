@@ -9,7 +9,7 @@
 // tokens (the snail's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { may, rand, chance, pick, wait, animate, easeOut, easeInOut } from '../core.js';
+import { rand, chance, pick, wait, animate, easeOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -148,43 +148,10 @@ export async function rainyDay(gS, gD) {
   }
 }
 
-const SMALL_CLOUD = ['#E6ECF6', '#CDD7E7', '#B0BED4', '#93A4C0'];   // so close and so small it needs more of a color
-const FALLING = [-0.28, 0.16, -0.06, 0.3, -0.18, 0.06];             // where they fall, one after the other, shares of the cloud
-
-// A little cloud drizzles over it while it shuts its eyes and sways.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { rot, rotAround, steady, target } = me, { eyes, variant, pace } = p;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  let sky = null, fall = 0;
-  try {
-    p.eyes = 'up';
-    p.pace = 0;
-    me.steady = true;
-    await wait(650, g);
-    sky = cloud(me, { w: 13, h: 6, colors: SMALL_CLOUD, churn: 0.4, at: () => ({ x: me.x, y: (me.bbox?.t ?? me.y - (me.shape.bh + me.shape.leg) * me.s) - 4 * me.s }),
-      drizzle: () => FALLING.map((at, i) => ({ at, k: fall - 0.8 * i })) });
-    sky.alpha = 0;
-    await animate(1200, g, t => { sky.alpha = easeInOut(t); });
-    Object.assign(p, { variant: 'bliss', eyes: 'closed' });
-    me.rotAround = 'feet';
-    await animate(5600, g, t => {
-      fall = (0.8 * (FALLING.length - 1) + 1) * t;
-      me.rot = rot + 0.035 * Math.sin(t * 4 * Math.PI) * Math.sin(t * Math.PI);
-    });
-    await animate(1450, g, t => { sky.alpha = 1 - easeInOut(t); });
-  } finally {
-    if (sky) props.delete(sky);
-    Object.assign(p, { eyes, variant, pace });
-    Object.assign(me, { rot, rotAround, steady, target });
-  }
-}
-
 export default {
   label: 'Loves rain',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     // Nugget comes to keep it warm now and then (less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), whenever it's about.

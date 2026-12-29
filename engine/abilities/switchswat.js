@@ -6,6 +6,7 @@
 // It needs his switches among his items ("items": { "rute" } in design.json, see weapons.js).
 
 import { wait, animate, lerp, rand, easeOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
@@ -41,6 +42,7 @@ export default {
       // Up go the switches, and the pest comes on.
       await animate(320, g, t => swing(me, lerp(0.3, RAISED, easeOut(t))));
       await miteTo(g, mite, me.x + dir * HIT * s, 650);
+      flurry(g, mite, 280);
       for (let k = 0; k < 2 && mite.alive; k++) {
         // Drawn back... and down with a swish.
         await animate(150, g, t => swing(me, lerp(RAISED, WOUND, t)));

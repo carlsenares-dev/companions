@@ -4,7 +4,7 @@
 // and it ends in a white flash and a happy hop, its light back to green.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, rand, pick, may } from '../core.js';
+import { tick, wait, rand, pick } from '../core.js';
 import { pulse } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
@@ -16,33 +16,10 @@ import { glowProp, lightAs, lightOn, lightAt } from './usbparts.js';
 const COLORS = [['r', '#FF5A6E'], ['a', '#FFA94D'], ['y', '#FFE45C'], ['G', '#6CF29A'], ['A', '#5AD8FF'], ['V', '#B07CFF']];
 const SHOW = 3600;               // ms
 
-// Its little light takes a slow turn through the rainbow and comes back to green.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes;
-  if (!me.anchor) return;
-  const color = key => me.look.color('@' + key, 0, 0, clockNow());
-  const green = color('e'), glow = glowProp(me, green);
-  try {
-    p.eyes = 'right';
-    await animate(700, g, t => { glow.level = t; });
-    for (const key of [...COLORS.map(([key]) => key), 'e']) {
-      const from = glow.color, to = color(key);
-      await animate(1000, g, t => { glow.color = blendHex(from, to, t); });
-    }
-    await animate(700, g, t => { glow.level = 1 - t; });
-  } finally {
-    props.delete(glow);
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Light show',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const glow = glowProp(me, COLORS[0][1]);

@@ -6,7 +6,6 @@ const nothing = () => {}, yes = () => true;
 const record = (name, ordinary = nothing) => modesAvailable
   ? (...args) => (screenMode.mode && modeRecords?.[name] || ordinary)(...args)
   : ordinary;
-export const bystander = record('bystander', yes), canMakeRoom = record('canMakeRoom', yes);
 export const why = record('why', yes), effect = record('effect', yes), may = record('may', yes);
 export const refusal = record('refusal', () => null), doing = record('doing');
 export const cut = record('cut'), puppetOf = record('puppetOf'), open = record('open'), close = record('close'), handOn = record('handOn');

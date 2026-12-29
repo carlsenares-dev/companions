@@ -2,15 +2,13 @@
 // It spots it, holds up its purple shield (Firefox's tracking protection), and the cookie bonks
 // into it, bounces off and crumbles. Shield away, a proud little bounce.
 
-import { wait, animate, lerp, easeOut, may, env, easeInOut } from '../core.js';
-import { standHere, lookAround } from '../acts.js';
+import { wait, animate, lerp, easeOut } from '../core.js';
 import { setShape } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import { BANG } from '../props.js';
 import * as fx from '../particles.js';
-import { roomierSide, tight } from './endsof.js';
 
 // The shield, standing on its point at (0, 0) facing you, and a cookie around (0, 0).
 const SHIELD = sprite(`
@@ -32,57 +30,11 @@ CCcCC
 .CCC.
 `, { C: '#D9A05B', c: '#5A3418' }, -2, -2);
 const CRUMBS = ['#D9A05B', '#B9813F', '#5A3418'];
-const CHIPS = COOKIE.filter(([, , color]) => color === CRUMBS[2]).map(([c, r], i) => [c, r, CRUMBS[i % 2]]);
-
-// Firefox raises its shield between itself and a cookie, which fades to crumbs.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  if (tight(me, 13)) return lookAround(g);
-  const dir = roomierSide(me), key = dir > 0 ? 'armR' : 'armL', arm = p[key];
-  let seen = 0, crumbs = 0, raised = 0, shown = 0;
-  const cookie = { kind: 'cookie', owner: me, drawFront(now) {
-    const ctx = env.ctx, s = me.s, x = me.x + dir * 13 * s, y = me.y - 3 * s;
-    ctx.save(); ctx.globalAlpha *= seen;
-    blit(COOKIE, x, y, s, now, null);
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha *= crumbs;
-    blit(CHIPS, x, y, s, now, null);
-    ctx.restore();
-  } };
-  const shield = { kind: 'shield', owner: me, drawFront(now) {
-    const ctx = env.ctx, s = me.s;
-    ctx.save(); ctx.globalAlpha *= shown;
-    blit(SHIELD, me.x + dir * 8 * s, me.y - Math.round(raised) * s, s, now, null);
-    ctx.restore();
-  } };
-  props.add(cookie); props.add(shield);
-  try {
-    p.eyes = dir > 0 ? 'right' : 'left';
-    await animate(1000, g, t => { seen = t; });
-    await wait(750, g);
-    p[key] = 'hold';
-    await animate(1500, g, t => { raised = 3 * easeInOut(t); shown = t; });
-    await wait(2000, g);
-    await animate(1250, g, t => { seen = 1 - t; crumbs = t; });
-    await animate(850, g, t => { crumbs = 1 - t; });
-    p.eyes = 'closed';
-    await animate(1200, g, t => { raised = 3 * (1 - easeInOut(t)); shown = 1 - t; });
-  } finally {
-    props.delete(cookie); props.delete(shield);
-    p.eyes = eyes; p[key] = arm;
-  }
-}
-
 
 export default {
   label: 'Blocks trackers',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose;
     const base = me.anchor?.rest === 'stand' ? baseOf(me.anchor) : null, geo = base?.geom();
     if (!geo) return;

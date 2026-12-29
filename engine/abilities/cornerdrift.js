@@ -311,12 +311,12 @@ export default {
     const me = g.me;
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.driftedAt ?? -Infinity) > AGAIN * activityOf(me).rest, to = due ? wayOff(me) : null;
-    const company = to && !g.together && clockNow() - (me.companyAt ?? -Infinity) > WATCH_AGAIN * gatherings().wait && chance(0.5);
-    const friends = company ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, WATCHERS) : [];
-    if (friends.length && may(g, 'medium', friends) && hooks.playWith?.(me, friends, gs => watched(gs))) { me.driftedAt = me.companyAt = clockNow(); return; }
     // (Not again so soon, or nowhere to drift: only the little one on its face.)
     if (!to || !may(g, 'medium')) { if (can(me, 'tilesaver')) await during(g, 'tilesaver', () => tilesaver.idle(g)); return; }
     me.driftedAt = clockNow();
+    const company = !g.together && clockNow() - (me.companyAt ?? -Infinity) > WATCH_AGAIN * gatherings().wait && chance(0.5);
+    const friends = company ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, WATCHERS) : [];
+    if (friends.length && hooks.playWith?.(me, friends, gs => watched(gs))) { me.companyAt = clockNow(); return; }
     await drift(g, { to });
   },
 };

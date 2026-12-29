@@ -28,8 +28,6 @@ function smallProp(me, x, y, k) {
   return small;
 }
 
-const NEAR = 7;                   // its pixels
-
 export default {
   label: 'Hides in text',
   size: 'small',
@@ -38,15 +36,14 @@ export default {
     standHere(me);
     // The nearest line of text it can get to by walking and hopping (asked to, a Show me: any).
     const spot = can(me, 'text') ? chooseSpot(me, { only: 'text', reachable: !!me.idle, near: { x: me.x, y: me.y } }) : null;
-    const goes = !!spot && may(g, 'medium');
-    if (goes) await travelTo({ ...spot, rest: 'stand' }, g);
+    if (spot && may(g, 'medium')) await travelTo({ ...spot, rest: 'stand' }, g);
     if (!me.anchor) return;
     const base = baseOf(me.anchor), q = base.geom();
     if (!q) return;
     turn(me, 0);
     const s = me.s, k = Math.max(1, Math.round(s * 0.65));
-    // Right at the end of the line on text; where it is anywhere else, and where it hasn't gone there and stands further off.
-    const end = q.x1 + k, x = base.kind === 'text' && (goes || Math.abs(end - me.x) < NEAR * s) ? end : me.x - 1.5 * k;
+    // Right at the end of the line on text; beside itself anywhere else.
+    const x = base.kind === 'text' ? q.x1 + k : me.x - 1.5 * k;
     const small = smallProp(me, x, q.y, k);
     try {
       p.eyes = 'left';

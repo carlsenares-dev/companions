@@ -6,15 +6,14 @@
 // has. scene() is the one with a friend, with every run token, his own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, pick, easeOut, easeInOut, isCurrent, may, env } from '../core.js';
+import { wait, animate, pick, easeOut, easeInOut, isCurrent } from '../core.js';
 import { cast, pulse, setShape } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
-import { layOver, takeOff } from '../look-over.js';
-import { say, saying, bubbleOf } from '../speech.js';
+import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
 import { footing } from './footing.js';
@@ -185,42 +184,10 @@ async function alone(g) {
   }
 }
 
-// One little fib stretches his nose just far enough for him to notice.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target } = me, { eyes, legs, sit, swap } = p;
-  const dir = me.x < env.W / 2 ? 1 : -1, bubble = bubbleOf(me, SMALL[0]);
-  const squint = { make: own => Object.assign(Object.create(own), { eyes: { ...own.eyes, h: 2 } }) };
-  let nose;
-  try {
-    sideOn(me, dir);
-    await wait(700, g);
-    props.add(bubble);
-    await animate(750, g, t => { bubble.alpha = easeInOut(t); });
-    await wait(1200, g);
-    await animate(750, g, t => { bubble.alpha = 1 - easeInOut(t); });
-    props.delete(bubble);
-    nose = longNose(me);
-    await animate(1800, g, t => { nose.len = 4 * easeInOut(t); });
-    p.eyes = dir > 0 ? 'right' : 'left'; await wait(850, g);
-    layOver(me, squint); await wait(1000, g);
-    takeOff(me, squint);
-    p.eyes = dir > 0 ? 'left' : 'right'; await wait(900, g);
-    await animate(1900, g, t => { nose.len = 4 * (1 - easeInOut(t)); });
-  } finally {
-    props.delete(bubble);
-    takeOff(me, squint);
-    nose?.end();
-    Object.assign(p, { eyes, legs, sit, swap });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Tells lies',
-  size: ['small', 'big'],
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

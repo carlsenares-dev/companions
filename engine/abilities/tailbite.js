@@ -3,14 +3,14 @@
 // something in its way, and that's its own tail. It bites. It flickers three times, what it had grown falls off it, and
 // it's as short as it was. It looks at the ground for a while, and piles itself up again as if nothing had happened.
 
-import { wait, chance, may, animate, easeInOut } from '../core.js';
+import { wait, chance } from '../core.js';
 import { onScreen, setShape, snapShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { FLOOR, castleLeft } from '../world.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { placeOn } from './footing.js';
-import { asLine, turnedNow, corners, dotProp, eaten, headOver, into, outOf, spot } from './snakeline.js';
+import { asLine, corners, dotProp, eaten, headOver, into, outOf, spot } from './snakeline.js';
 
 const MS = 120;                  // a square
 const ON = 30;                   // how far that takes it (its pixels)
@@ -26,45 +26,10 @@ function roomSide(me, base) {
   return ok.length ? ok[ok.length > 1 && chance(0.5) ? 1 : 0] : 0;
 }
 
-// It bends its head into the hollow of the pile for one dot.
-async function quiet(g) {
-  standHere(g.me);
-  const { me } = g, { pose: p, target, tint } = me, { pace, eyes } = p;
-  const dir = turnedNow(me) ? 1 : -1;
-  let bend = 0, line, dot;
-  try {
-    setShape(me, 'normal', 'front');
-    p.pace = 0;
-    await wait(600, g);
-    dot = dotProp(me, () => [me.x + (0.5 + 3 * dir) * me.s, me.y - 5.5 * me.s], '@R', false);
-    dot.alpha = 0;
-    await animate(1000, g, t => { dot.alpha = easeInOut(t); });
-    p.eyes = dir > 0 ? 'right' : 'left'; await wait(1100, g);
-    p.eyes = 'down';
-    line = asLine(me, () => me);
-    const head = line.way[line.head];
-    line.way[line.head] = () => {
-      const [x, y] = head();
-      return [x + dir * 2 * bend * me.s, y + 4 * bend * me.s];
-    };
-    await animate(2000, g, t => { bend = easeInOut(t); });
-    props.delete(dot);
-    p.eyes = 'closed'; await wait(850, g);
-    await animate(2000, g, t => { bend = 1 - easeInOut(t); });
-    await wait(900, g);
-  } finally {
-    if (dot) props.delete(dot);
-    line?.done();
-    me.tint = tint; me.target = target;
-    Object.assign(p, { pace, eyes });
-  }
-}
-
 export default {
   label: 'Bites tail',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

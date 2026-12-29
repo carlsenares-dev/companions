@@ -58,6 +58,12 @@ ${rows.join('\n')}
 };
 `;
 if (!write) console.log(file);
-else if (!process.exitCode) writeFileSync(new URL('../../engine/fight-times.js', import.meta.url), file);   // (never one with something missing)
+else if (!process.exitCode) {   // (never write one with something missing)
+  writeFileSync(new URL('../../engine/fight-times.js', import.meta.url), file);
+  for (const [name, [first, all, how]] of Object.entries(times)) {
+    const [was, end, letters = ''] = TIMES[name] ?? [];
+    if (was !== first || end !== all || letters !== how) console.log('@time', name, first, all, how);
+  }
+}
 for (const n of notes) console.log('note:', n);
 console.log(Object.keys(times).length, 'attacks');

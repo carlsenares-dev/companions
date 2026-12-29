@@ -8,7 +8,6 @@ import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
 import { hatAside, hatHeight } from './outfits.js';
 import { isPlayName, playsFor } from './plays-here.js';
-import { modeOf } from './modes.js';
 import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
@@ -22,9 +21,7 @@ export function idleFitsRoom(me, id) {
   if (!q) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)
   // An animation of its own has no entry: its room is that of its pictures, with what its skin adds to them.
-  const whole = play ? plays.roomOf(play, me.look.design || me.design, edgesIn(me, play)) : (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
-  // In Ambient an animation with a calm way does that one, which mostly takes far less room.
-  const reach = (modeOf(me) === 'ambient' && whole?.small) || whole;
+  const reach = play ? plays.roomOf(play, me.look.design || me.design, edgesIn(me, play)) : (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
   // Where room is given or windows cover it, it has to stay where it is.
   const limited = q.room != null;
   if (!reach) return !limited && !hidden;

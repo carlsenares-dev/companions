@@ -1,5 +1,5 @@
 // The foot slides on a shelf. Between shelves one coin carries the whole figure.
-import { animate, clamp, doing, easeInOut, easeOut, lerp, wait } from '../core.js';
+import { animate, clamp, easeInOut, easeOut, lerp, wait } from '../core.js';
 import { onScreen, setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
 import { restingX } from './anybody.js';
@@ -15,8 +15,7 @@ export default {
     if (!q) return false;
     const from = me.x - q.x1;
     const [lo, hi] = onScreen(me, me.s, q.x1, q.x2);
-    const leaving = (toX < q.x1 || toX > q.x2) && doing(me)?.kind === 'crossing';
-    const end = (leaving ? toX : clamp(restingX(me, ledge, toX), lo, hi)) - q.x1;
+    const end = clamp(restingX(me, ledge, toX), lo, hi) - q.x1;
     const dir = Math.sign(end - from);
     if (!dir) return true;
     setShape(me, 'side', 'side', dir);
@@ -28,8 +27,7 @@ export default {
         const geo = ledge.geom();
         if (!geo) return;
         const [left, right] = onScreen(me, me.s, geo.x1, geo.x2);
-        const x = geo.x1 + lerp(from, end, easeInOut(t));
-        me.x = leaving ? x : clamp(x, left, right);
+        me.x = clamp(geo.x1 + lerp(from, end, easeInOut(t)), left, right);
         me.y = geo.y;
         paw(me, curl(0.55 * Math.sin(Math.PI * t)));
       });

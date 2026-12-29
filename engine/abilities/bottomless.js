@@ -3,7 +3,7 @@
 // either. Right down at the bottom it finds what it was after: a small old photo of a paper folder. That's Foldi,
 // when it was young. Then everything goes back in, much faster than it came out, and it takes two goes to shut.
 
-import { may, wait, animate, clockNow, clamp, easeOut, easeInOut, lerp, isCurrent } from '../core.js';
+import { wait, animate, clockNow, clamp, easeOut, isCurrent } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -31,38 +31,10 @@ const GIRAFFE = { up: 23, dx: -1 };
 const PHOTO = art(['WWWWWWWWWW', 'WaaaaaaaaW', 'WaTTaaaaaW', 'WaMMMMMMaW', 'WaMKMMKMaW', 'WaMMMMMMaW', 'WaaaaaaaaW', 'WWWWWWWWWW', '.wwwwwwwww'],
   { W: '#FFFDF6', w: '#CDBFA3', a: '#C9A878', T: '#A87B45', M: '#EFD9A7', K: '#4A3018' });
 
-// It opens up, peeks at its old photo and slips it back inside.
-async function quiet(g) {
-  const me = g.me, p = me.pose, { eyes, variant } = p, { target } = me;
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  let up = -9;
-  const inside = insideProp(me, at => at(PHOTO, 0, up));
-  try {
-    await wait(750, g);
-    openUp(me, false);
-    p.eyes = 'down';
-    await wait(1050, g);
-    await animate(1400, g, t => { up = lerp(-9, 1, easeInOut(t)); });
-    p.eyes = 'up';
-    await wait(1150, g);
-    p.eyes = 'closed';
-    await wait(1050, g);
-    await animate(1450, g, t => { up = lerp(1, -9, easeInOut(t)); });
-    shut(me, false);
-    await wait(450, g);
-  } finally {
-    props.delete(inside);
-    me.target = target;
-    Object.assign(p, { eyes, variant });
-  }
-}
-
 export default {
   label: 'Digs deep',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.dugAt ?? -Infinity) < AGAIN) return;
     standHere(me);

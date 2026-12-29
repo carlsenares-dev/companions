@@ -4,60 +4,22 @@
 // peeks back, then the other; they shuffle together, and all three huddle up close and glow into one
 // white pixel: made up, a heart floating up. Then they're three again, the best of friends.
 
-import { wait, animate, chance, may, easeInOut, lerp } from '../core.js';
+import { wait, animate, chance } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
-import { trio, hop, homeDx, huddleDx } from './rgbbars.js';
+import { trio, hop, homeDx } from './rgbbars.js';
 import { huddleUp } from './colormix.js';
 
 // A little red anger mark popping up over (x, y).
 const MARK = [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]].map(([c, r]) => [c, r, '#F0384A']);
 const anger = (x, y, s) => fx.emit({ kind: 'sprite', art: MARK, x, y, vx: 0, vy: -3 * s, life: 520, scale: Math.max(1, Math.round(s * 0.6)) });
 
-// The outer bars sulk, peek back, and close ranks while the middle one watches.
-async function quiet(g) {
-  const me = g.me;
-  standHere(me);
-  if (!me.anchor) return;
-  setShape(me, 'normal', 'front');
-  const t = trio(me), [a, c, b] = t.bars;
-  try {
-    a.eyes = 'right'; b.eyes = 'left';
-    await wait(850, g);
-    a.eyes = 'left'; b.eyes = 'right'; c.eyes = 'left';
-    await animate(1300, g, u => {
-      a.dx = homeDx(me, a.i) - Math.round(easeInOut(u));
-      b.dx = homeDx(me, b.i) + Math.round(easeInOut(u));
-    });
-    c.eyes = 'right';
-    await wait(1000, g);
-    a.eyes = 'right';
-    c.eyes = 'left';
-    await wait(950, g);
-    b.eyes = 'left';
-    await wait(800, g);
-    const from = t.bars.map(o => o.dx);
-    await animate(1400, g, u => {
-      for (const o of t.bars) o.dx = Math.round(lerp(from[o.i], huddleDx(me, o.i), easeInOut(u)));
-    });
-    for (const o of t.bars) o.eyes = 'shut';
-    await animate(1000, g, u => { for (const o of t.bars) o.glow = easeInOut(u); });
-    await wait(900, g);
-    await animate(1400, g, u => {
-      for (const o of t.bars) { o.glow = 1 - easeInOut(u); o.dx = Math.round(lerp(huddleDx(me, o.i), homeDx(me, o.i), easeInOut(u))); }
-    });
-  } finally {
-    t.end();
-  }
-}
-
 export default {
   label: 'Argues',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

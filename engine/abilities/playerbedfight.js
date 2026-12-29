@@ -12,7 +12,6 @@
 //
 // Not an ability itself: playerfight.js decides which duels are like this.
 
-import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
 import { Cancelled, env, clamp, hash, lerp, rand, animate, stoppable, tick, wait, easeOut } from '../core.js';
 import { resetPose, setShape, spotScale } from '../companion.js';
@@ -91,7 +90,7 @@ export function bedfight(D, without, asked) {
     while (here.size < 2) await tick(g);
     if (place === undefined) {
       place = (D.support?.step && placeFor(D, COVERED, asked)) || null;
-      if (place && asksAway(D, place) === false) place = null;
+      if (place) asksAway(D, place);
       t0 = clockNow(); by = t0 + 2600;
     }
     if (!place) { await without(g, foe, next); return; }
@@ -336,9 +335,7 @@ function begin(D, place, t0) {
       feet.guards(q, now, dt);
     }
     // (Whoever watches looks there for a moment, unless it has just been startled.)
-    if (eyed && now < eyed.until && D.live() && !over) for (const o of D.watchers) {
-      if (bystander(o, 'look') && o.pose.eyes !== 'wide') o.pose.eyes = eyed.x < o.x - 8 * o.s ? 'left' : eyed.x > o.x + 8 * o.s ? 'right' : 'center';
-    }
+    if (eyed && now < eyed.until && D.live() && !over) for (const { x, pose, s } of D.watchers) if (pose.eyes !== 'wide') pose.eyes = eyed.x < x - 8 * s ? 'left' : eyed.x > x + 8 * s ? 'right' : 'center';
     // (Kept out of the other one, it stands where it has been put by that, and that is on what it stands on.)
     for (const { me } of D.live() ? pair : []) {
       const o = !me.moving && !me.held && me.anchor?.dx !== undefined && me.anchor.ledge.geom();
@@ -367,7 +364,7 @@ function begin(D, place, t0) {
     if (decided()) { since ??= now; for (const { f, state } of pair) if (f.act && (state === 'out' || now - since > 3000)) f.act.cut = true; }
     // (What was put up for that bed goes when it's over.)
     for (const it of F.own) if (it.screen && it.until === Infinity && F.war?.wall !== it) it.until = now + 700;
-    if (now - asked > ASKS) { asked = now; if (inTheWay(D, place) && asksAway(D, place) === false) callsOff(); }
+    if (now - asked > ASKS) { asked = now; if (inTheWay(D, place)) asksAway(D, place); }
   }
   // (Nobody else chooses a place in there meanwhile: apart.js.)
   const eye = { kind: 'bedfight', owner: null, keeps(me) { const o = D.fighters.includes(me) ? null : boxOf(place); return o && { l: o.l, r: o.r, t: o.y - place.tall, b: o.y + 1 }; }, me: left.me, ledge: base, dx: 0, x: 0, y: 0, drawFront: frame };

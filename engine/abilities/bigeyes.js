@@ -6,7 +6,7 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has. looks() is the scene with both run
 // tokens, her own first.
 
-import { env, wait, animate, isCurrent, easeInOut, lerp, may } from '../core.js';
+import { wait, animate, isCurrent, easeInOut, lerp } from '../core.js';
 import { setShape, handPoint, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
@@ -16,7 +16,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { itemPx, EMPTY } from './weapons.js';
 import { sameSurface } from './company.js';
-import { canMeet, comeBeside } from './gatherflowers.js';
+import { comeBeside } from './gatherflowers.js';
 import { withFriend } from './monaparts.js';
 import { mouthOf as faceOf } from './anybody.js';
 import { footing, placeOn } from './footing.js';
@@ -24,13 +24,8 @@ import { wolf, comesUp, goesDown, sideFor, crumbs, wags } from './wolfparts.js';
 
 const FAR = 16, BASKET = 9, BEHIND = 19;      // where he comes up, the basket stands and he comes up behind that (her pixels from her)
 
-function cakeProp(me, at, side = 0) {
-  const px = itemPx(me, 'cake');
-  const piece = side ? px.map(([c, r, color]) => [c * side, r, color === '@Y' ? '@a' : color]) : px;
-  const o = { kind: 'cake', owner: me, alpha: 1, at, bites: 0, drawFront(now) {
-    const q = o.at(), shown = side ? piece.filter(([c]) => c * side >= o.bites - 1) : px;
-    blit(shown, Math.round(q.x), Math.round(q.y), me.s, now, me.look);
-  } };
+function cakeProp(me, at) {
+  const px = itemPx(me, 'cake'), o = { kind: 'cake', owner: me, alpha: 1, at, drawFront(now) { const q = o.at(); blit(px, Math.round(q.x), Math.round(q.y), me.s, now, me.look); } };
   props.add(o);
   return o;
 }
@@ -42,11 +37,6 @@ async function feeds(g, cake, to, ms = 380) {
   crumbs(g.me, to().x, to().y, 8);
 }
 
-function gap(me, friend) {
-  const far = (me.shapes.normal.bw * me.s + friend.shapes.normal.bw * friend.s) / 2 + 5 * Math.max(me.s, friend.s);
-  return Math.ceil(far / friend.s);
-}
-
 export async function looks([g, gF]) {
   const me = g.me, p = me.pose, { s } = me, F = gF?.me;
   standHere(me);
@@ -55,7 +45,8 @@ export async function looks([g, gF]) {
   let his = null, cake = null, basket = null, foot = null;
   try {
     // (How far off is counted in the friend's pixels, and either may be much bigger than the other.)
-    const side = await comeBeside(g, gF, gap(me, F));
+    const far = (me.shapes.normal.bw * s + F.shapes.normal.bw * F.s) / 2 + 5 * Math.max(s, F.s);
+    const side = await comeBeside(g, gF, Math.ceil(far / F.s));
     if (!side || !sameSurface(me, F)) return;
     const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', to = side > 0 ? 'left' : 'right', back = side > 0 ? 'right' : 'left';
     F.pose.eyes = back; p.eyes = to;
@@ -173,66 +164,8 @@ async function grandmother(g) {
   }
 }
 
-// She sets down her basket, looks both ways, and eats a piece of cake before picking it up.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target } = me, { eyes, holdArm, grip, armL, armR } = p;
-  const dir = me.x <= env.W / 2 ? 1 : -1, arm = dir > 0 ? 'armR' : 'armL', basketX = dir > 0 ? 1 : -3;
-  const px = itemPx(me, 'basket'), low = Math.max(0, ...px.map(([, r]) => r + 1));
-  const hand = () => {
-    const h = handPoint(me, 'L'), { s } = me;
-    return { x: Math.round((h.x - me.x) / s), y: Math.min(-low, Math.round((h.y - me.y) / s)) };
-  };
-  let basket, cake;
-  let lift = 0, x = basketX, y = -5;
-  const at = () => ({ x: me.x + Math.round(x) * me.s, y: me.y + Math.round(y) * me.s });
-  const slide = (toX, toY, reach, ms) => {
-    const a = x, b = y, angle = typeof p[arm] === 'number' ? p[arm] : 0;
-    return animate(ms, g, t => {
-      const k = easeInOut(t);
-      x = lerp(a, toX, k); y = lerp(b, toY, k);
-      p[arm] = lerp(angle, reach, k);
-    });
-  };
-  try {
-    setShape(me, 'normal', 'front');
-    p.eyes = 'down';
-    await wait(650, g);
-    basket = { kind: 'basket', owner: me, drawFront(now) {
-      const h = hand(), { s } = me;
-      blit(px, me.x + Math.round(lerp(h.x, basketX, lift)) * s, me.y + Math.round(lerp(h.y, -low, lift)) * s, s, now, me.look);
-    } };
-    props.add(basket);
-    Object.assign(p, { holdArm: 'L', grip: EMPTY });
-    await animate(1250, g, t => { lift = easeInOut(t); p.armL = 0.35 * Math.sin(Math.PI * lift); });
-    cake = cakeProp(me, at, dir);
-    cake.alpha = 0;
-    await animate(850, g, t => { cake.alpha = easeInOut(t); });
-    await slide(dir * 5, -6, 1.15, 1100);
-    p.eyes = 'left'; await wait(950, g);
-    p.eyes = 'right'; await wait(950, g);
-    for (let bite = 0; bite < 3; bite++) {
-      p.eyes = 'down';
-      await slide(dir * 2, -7, 2.4, 750);
-      p.eyes = 'closed';
-      cake.bites = bite + 1;
-      await slide(dir * 5, -6, 1.15, 750);
-    }
-    props.delete(cake);
-    p.eyes = 'down';
-    await animate(1150, g, t => { lift = 1 - easeInOut(t); p[arm] = 1.15 * lift; });
-  } finally {
-    if (cake) props.delete(cake);
-    if (basket) props.delete(basket);
-    Object.assign(p, { eyes, holdArm, grip, armL, armR });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'What big eyes',
-  size: ['small', 'medium'],
-  idle: g => may(g, 'medium') ? withFriend(g, looks, (me, friend) => canMeet(me, friend, gap(me, friend), false)) : quiet(g),
+  size: 'medium',
+  idle: g => withFriend(g, looks),
 };

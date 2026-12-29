@@ -8,8 +8,8 @@
 // way it speaks). music() is the scene with their run tokens, his own first.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, isCurrent, rand, easeInOut, lerp, may } from '../core.js';
-import { cast, setShape, pulse, groundLift } from '../companion.js';
+import { wait, animate, chance, isCurrent, rand } from '../core.js';
+import { cast, setShape, pulse } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say, saying } from '../speech.js';
@@ -24,9 +24,9 @@ const TINTS = ['#C9C7D6', '#9A95AC', '#E9E4F5'];
 const note = (x, y, s, k = 0) => fx.emit({ kind: 'sprite', art: NOTE.map(([c, r]) => [c, r, TINTS[k % 3]]), x, y, vx: rand(-3, 3) * s, vy: -6 * s, life: 1300, scale: Math.max(1, Math.round(s * 0.5)) });
 
 // Swaying to it, his eyes shut.
-async function sway(g, ms, tilt = t => 0.055 * Math.sin(t * ms / 260)) {
+async function sway(g, ms) {
   const me = g.me;
-  try { await animate(ms, g, t => { me.rot = tilt(t); }); } finally { me.rot = 0; }
+  try { await animate(ms, g, t => { me.rot = 0.055 * Math.sin(t * ms / 260); }); } finally { me.rot = 0; }
 }
 
 export async function music([g, gF]) {
@@ -88,32 +88,10 @@ export async function music([g, gF]) {
   }
 }
 
-// He closes his eyes, leans into the music and sways, then opens them again.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target, rot, rotAround, jump } = me, { eyes } = p;
-  const lean = angle => { me.jump = Math.max(0, groundLift(me, angle)) * me.s; return angle; };
-  try {
-    setShape(me, 'normal', 'front');
-    me.rotAround = 'center';
-    p.eyes = 'closed';
-    await animate(1100, g, t => { me.rot = lean(0.16 * easeInOut(t)); });
-    await sway(g, 4400, t => lean(lerp(0.16, -0.16, Math.sin(Math.PI * t) ** 2) * (1 - easeInOut(Math.max(0, 2 * t - 1)))));
-    p.eyes = 'center';
-    await wait(950, g);
-  } finally {
-    p.eyes = eyes;
-    Object.assign(me, { target, rot, rotAround, jump });
-  }
-}
-
 export default {
   label: 'Night music',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

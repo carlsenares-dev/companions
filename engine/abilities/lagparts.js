@@ -77,10 +77,10 @@ export function upToDate(me) {
 }
 
 // ---------- the copy that's on time ----------
-// Drawn while the prop is on stage: read(now) says where it is and how it looks,
+// Drawn behind everyone while the prop is on stage: read(now) says where it is and how it looks,
 // { x, y, s, alpha, view, face, shape, pose } (its own by default), or null for nothing.
-export function onTime(me, read, front = false) {
-  const prop = { kind: 'onTime', owner: me, [front ? 'drawFront' : 'draw'](now) {
+export function onTime(me, read) {
+  const prop = { kind: 'onTime', owner: me, draw(now) {
     const c = read(now);
     if (!c) return;
     const { view = me.view, face = me.face, alpha = FAINT, pose = {}, ...rest } = c;

@@ -32,23 +32,14 @@ const IN = 1100, OUT = 900;           // ms flying in and off
 const BEAT = 90;                      // ms per wingbeat frame
 
 // A bird's pixels in a look, facing dir, in its colors.
-const birdPx = (look, dir, colors, head = dir) => PX[look].map(([c, r, ch]) => [(r <= -3 ? head : dir) > 0 ? c : -c - 1, r, colors[ch]]);
+const birdPx = (look, dir, colors) => PX[look].map(([c, r, ch]) => [dir > 0 ? c : -c - 1, r, colors[ch]]);
 
 // A bird's visit to perch() (a point on screen, or null when there's nowhere to sit any more: it
 // flies off). from: the side it comes from (1 right, -1 left); stay: ms it sits there. The prop's
-// gone is true once it has flown off. With perched it just sits there, and its head can turn.
-export function birdVisit(me, perch, { delay = 0, stay = 4000, kind = pick(Object.keys(KINDS)), from = 1, perched = false, seed = perched ? 0 : Math.floor(Math.random() * 1e5) } = {}) {
+// gone is true once it has flown off.
+export function birdVisit(me, perch, { delay = 0, stay = 4000, kind = pick(Object.keys(KINDS)), from = 1, seed = Math.floor(Math.random() * 1e5) } = {}) {
   const colors = KINDS[kind], t0 = clockNow() + delay;
   const o = { kind: 'bird', owner: me, alpha: 1, gone: false, x: 0, y: 0, dir: -from, seg: -1, left: null };
-  if (perched) {
-    o.drawFront = now => {
-      const at = perch();
-      if (!at) return;
-      blit(birdPx('sit', o.dir, colors, o.head), at.x, at.y, me.s, now, null);
-    };
-    props.add(o);
-    return o;
-  }
   let start = null, leaveAt = null;
   o.drawFront = now => {
     const t = now - t0, s = me.s;

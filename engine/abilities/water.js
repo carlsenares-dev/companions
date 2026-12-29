@@ -136,13 +136,13 @@ const profile = u => (u < 0.14 ? 0.7 + 0.3 * Math.sin((u / 0.14) * Math.PI / 2) 
 // and `len` long; `curl` (0..1) throws its crest forward over its face in a lip of foam, the dark
 // hollow of its face under it. All live (a prop to raise, roll, curl and break). Drawn in front of
 // everyone.
-export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0, still = false } = {}) {
+export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0 } = {}) {
   const s = me.s;
   const prop = { kind: 'wave', owner: me, alpha: 1, x, y, dir, h, len, curl };
   // The top of its crest on screen.
   prop.crest = () => ({ x: prop.x - prop.dir * prop.len * 0.1 * s, y: prop.y - prop.h * s });
   prop.drawFront = now => {
-    const H = prop.h, L = Math.max(4, Math.round(prop.len)), d = prop.dir, flow = still ? 0 : now / 140;
+    const H = prop.h, L = Math.max(4, Math.round(prop.len)), d = prop.dir, flow = now / 140;
     if (H < 0.5) return;
     // Cells by how far ahead of its face they are (a: 0 is the first cell ahead, -1 the face) and
     // how high (z: 0 the bottom row).
@@ -185,10 +185,10 @@ export function wave(me, x, y, dir, water, { h = 0, len = 24, curl = 0, still = 
 // in one of these looks: 'calm' (light water, rings running out), 'dark' (deep water, a way in for
 // what comes up out of the deep), 'whirl' (a whirlpool: arms of foam spiralling in to a dark eye,
 // turning `spin` times a second). It sits in the ground, in front of what stands behind it.
-export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6, front = false } = {}) {
+export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6 } = {}) {
   const s = me.s, t0 = clockNow();
   const prop = { kind: 'pool', owner: me, alpha: 1, x, y, r, look, spin };
-  prop[front ? 'drawFront' : 'draw'] = now => {
+  prop.draw = now => {
     const R = prop.r;
     if (R < 0.6) return;
     const ry = Math.max(1, R * 0.28), list = [], turn = ((now - t0) / 1000) * prop.spin * Math.PI * 2;
@@ -202,8 +202,6 @@ export function pool(me, x, y, water, { r = 0, look = 'calm', spin = 0.6, front 
       } else if (prop.look === 'dark') {
         const ring = Math.sin(e * 10 - (now - t0) / 160);
         k = e > 0.86 ? 1 : e > 0.72 && ring > 0.7 ? 1.6 : lerp(4, 3, e);
-      } else if (prop.look === 'still') {
-        k = e > 0.85 ? 1 : 2;
       } else {
         k = e > 0.85 ? 0.6 : Math.sin(e * 9 - (now - t0) / 200) > 0.75 ? 1 : 2;
       }

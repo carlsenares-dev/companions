@@ -12,8 +12,6 @@
 //
 // lead() is the whole walk, with both run tokens (hers first), for the gallery.
 
-import { modeOf } from '../modes.js';
-import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, wait, animate, isCurrent, lerp, clamp, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse, pointOf, restOnScreen } from '../companion.js';
@@ -22,8 +20,6 @@ import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say, speak } from '../speech.js';
-import { blit } from '../pixels.js';
-import { NOTES } from '../props.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
@@ -52,9 +48,7 @@ function wayFrom(me, friend) {
   const away = friend ? -Math.sign(friend.x - me.x) || 1 : 0;
   const dir = away && room(away) >= LEAST ? away : room(1) > room(-1) ? 1 : -1;
   if (room(dir) < LEAST) return null;
-  const x = me.x + dir * Math.min(WAY, room(dir)) * s;
-  if (friend && !canMakeRoom([me, friend, { x, y: me.y }], 14 * s)) return null;
-  return { base, dir, x };
+  return { base, dir, x: me.x + dir * Math.min(WAY, room(dir)) * s };
 }
 const spotAt = (base, x) => ({ ledge: base, dx: x - base.geom().x1, rest: 'stand' });
 
@@ -161,7 +155,7 @@ export async function lead([g, f]) {
   const way = me.anchor && friend.anchor && wayFrom(me, friend);
   if (!way) return;
   const { base, dir } = way, half = friend.shapes.normal.bw / 2;
-  if (hooks.makeRoom?.([me, friend, { x: way.x, y: me.y }], 14 * s) === false) return;
+  hooks.makeRoom?.([me, friend, { x: way.x, y: me.y }], 14 * s);
   let nest = null, comb = null;
   try {
     // She calls, and it comes over.
@@ -311,61 +305,16 @@ async function tok(g, nest, dir) {
   await wait(70, g);
 }
 
-// She tilts her head, sings two notes in turn, then points with her wing.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  let note = null;
-  try {
-    setShape(me, 'normal', 'front');
-    await wait(700, g);
-    await animate(1000, g, t => {
-      me.rot = 0.14 * easeInOut(t);
-      me.jump = me.rot * 6 * me.s;
-    });
-    for (let k = 0; k < 2; k++) {
-      const art = NOTES[k].map(([c, r]) => [c, r, k ? '#9D5E19' : '#B46825']);
-      const n = { kind: 'sprite', owner: me, alpha: 0, up: 0, drawFront(now) {
-        blit(art, me.x + 5 * me.s, me.y - (16 + n.up) * me.s, me.s, now, null);
-      } };
-      note = n;
-      props.add(n);
-      p.variant = 'call';
-      await animate(3200, g, t => {
-        n.up = Math.round(4 * t);
-        n.alpha = Math.min(1, t * 3.5, (1 - t) * 3.5);
-      });
-      props.delete(n);
-      note = null;
-      p.variant = null;
-      await wait(450, g);
-    }
-    p.eyes = 'right';
-    await animate(1000, g, t => { p.armR = 1.65 * easeInOut(t); });
-    await wait(1300, g);
-    await animate(1300, g, t => {
-      const k = 1 - easeInOut(t);
-      p.armR = 1.65 * k;
-      me.rot = 0.14 * k;
-      me.jump = me.rot * 6 * me.s;
-    });
-  } finally {
-    if (note) props.delete(note);
-    Object.assign(me, { rot: 0, jump: 0 });
-    Object.assign(p, { variant: null, armR: 'side', eyes: 'center' });
-  }
-}
-
 export default {
   label: 'Leads to honey',
-  size: ['small', 'big'],
+  size: 'small',
   // Who it's best with (Show me brings the bee on screen when nobody's there: runtime/showme.js).
-  roomForPair: wayFrom,
   partners: ['bee'],
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    if (!may(g, 'big')) return quiet(g);
+    if (!may(g, 'big')) return beckon(g, 2);
     const roomy = await moreRoom(g, () => !!wayFrom(me, null));
     // A friend only now and then (less often, or never, as the screen's pace for getting together
     // says); asked to, whenever there is one. The bee first, when it's there.
@@ -373,7 +322,6 @@ export default {
     if (due && roomy && chance(me.idle ? 0.7 : 1)) {
       const near = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
       const friend = await friendNow(g, 'bee') || near.find(o => free(me, o));
-      if (friend && modeOf(me) && !wayFrom(me, friend)) return alone(g);
       if (friend && hooks.playWith?.(me, [friend], lead)) { me.ledAt = clockNow(); return; }   // together from here
     }
     await alone(g);

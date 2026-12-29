@@ -14,8 +14,8 @@ const RING = 5;                  // from one ring to the next, his pixels
 
 // His nose as a prop: len (how far it sticks out of his face, his pixels), angle (up from where he looks, radians), back
 // (how far it comes out at the back of his head). Its points on screen: root(), tip(), at(k) (k of his pixels from his
-// face, on top of it). shake(): it springs a little, still straight. With whole it grows in full pixels.
-export function longNose(me, len = 0, whole = false) {
+// face, on top of it). shake(): it springs a little, still straight.
+export function longNose(me, len = 0) {
   const o = { kind: 'longnose', owner: me, len, angle: 0, back: 0, sprung: -Infinity, by: 0 };
   const s = () => me.s, cell = me.design.body.side.nose;
   const tilt = now => { const t = (now - o.sprung) / 520; return o.angle + (t < 1 ? o.by * Math.sin(t * Math.PI * 6) * (1 - t) ** 2 : 0); };
@@ -41,17 +41,6 @@ export function longNose(me, len = 0, whole = false) {
   o.drawFront = now => {
     if (me.view !== 'side') return;
     const d = way(now), q = o.root();
-    if (whole) {
-      const n = Math.round(o.len), u = s(), dir = me.face, ctx = env.ctx;
-      if (n < 1) return;
-      const x = Math.round(q.x - u / 2), y = Math.round(q.y - u / 2);
-      ctx.fillStyle = me.look.color('@N', 0, 0, now);
-      ctx.fillRect(x + (dir < 0 ? -n * u : 0), y, (n + 1) * u, u);
-      ctx.fillStyle = me.look.color('@n', 0, 0, now);
-      ctx.fillRect(x + (dir < 0 ? -n * u : u), y + u, n * u, u);
-      for (let k = n; k > 0; k -= RING) ctx.fillRect(x + dir * k * u, y, u, u);
-      return;
-    }
     if (o.len > 0.05) stick(q, d, -0.5, o.len, now);
     if (o.back > 0.05) stick(bodyPoint(me, [1, cell[1]]), { x: -d.x, y: -d.y }, -0.5, o.back, now);
   };

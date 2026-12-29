@@ -10,7 +10,7 @@
 // a hop). impossible() is the scene; the friend's run token may be missing.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, chance, lerp, rand, easeInOut, isCurrent, may } from '../core.js';
+import { wait, animate, chance, lerp, rand, isCurrent } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -22,7 +22,6 @@ import { free, sameSurface } from './company.js';
 import { roomBeside } from './roombeside.js';
 import { piecesOf } from './toolpieces.js';
 import { collapse, jitter, wrongThenRight } from './fallapart.js';
-import { roomierSide } from './endsof.js';
 
 const AGAIN = 4 * 60000;         // with a friend at most once in this long (ms), at normal activity
 const NEAR = 90;                 // how far off a friend may stand (its pixels)
@@ -30,7 +29,6 @@ const RUNGS = 6, STEP = 5, WIDE = 14;
 const BREAD = { B: '#C07A3A', b: '#94572A', L: '#EBBE7C', c: '#D9934A' };
 // Two long loaves standing, a round one across: one rung of it.
 const RUNG = sprite(['cB........cB', 'LB........LB', 'cBcLcLLcLccB', 'LBBBBBBBBBLB', 'cb.bbbbbb.cb'].join('\n'), BREAD, -6, -STEP);
-const LOAF = RUNG.filter(([c, r]) => c >= -4 && c <= 3 && r >= -3);
 const CRUMBS = ['#EBBE7C', '#C07A3A', '#D9934A'], SMOKE = ['#6E6973', '#8D8790', '#B5B0B8'];
 
 const crumbs = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'square', x: x + rand(-6, 6) * s, y: y + rand(-3, 1) * s, vx: rand(-7, 7) * s, vy: -rand(1, 7) * s, g: 44 * s, life: rand(320, 560), size: rand(0.6, 1.2), color: CRUMBS[i % 3], fade: 1 }); };
@@ -133,58 +131,10 @@ export async function impossible([g, gF]) {
   }
 }
 
-// Two loaves come out of its bucket and stack at its feet, then go back one at a time.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target } = me, { armL, armR, eyes, variant } = p;
-  const side = 5 * roomierSide(me), arm = side > 0 ? 'armR' : 'armL';
-  const ladder = { kind: 'ladder', owner: me, rungs: [], drawFront(now) {
-    for (const q of ladder.rungs) blit(LOAF, me.x + Math.round(q.x) * me.s, me.y + Math.round(q.y) * me.s, me.s, now, null);
-  } };
-  const move = (q, x, y, reach, ms) => {
-    const from = { ...q }, angle = typeof p[arm] === 'number' ? p[arm] : 0;
-    return animate(ms, g, t => {
-      const k = easeInOut(t);
-      q.x = lerp(from.x, x, k); q.y = lerp(from.y, y, k);
-      p[arm] = lerp(angle, reach, k);
-    });
-  };
-  const loaves = [{ x: 0, y: -4 }, { x: 0, y: -4 }];
-  try {
-    setShape(me, 'normal', 'front');
-    props.add(ladder);
-    p.eyes = 'down';
-    await wait(650, g);
-    for (const [i, loaf] of loaves.entries()) {
-      ladder.rungs.push(loaf);
-      await move(loaf, side, -8, 1.25, 1000);
-      await wait(i ? 350 : 850, g);
-      await move(loaf, side, -3 * i, 0, 1000);
-      if (!i) await wait(550, g);
-    }
-    p.eyes = 'up'; p.variant = 'grin';
-    await wait(900, g);
-    p.eyes = 'down';
-    await wait(2400, g);
-    for (const loaf of loaves.reverse()) {
-      await move(loaf, side, -8, 1.25, 850);
-      await move(loaf, 0, -4, 0, 800);
-      ladder.rungs.pop();
-    }
-  } finally {
-    props.delete(ladder);
-    Object.assign(p, { armL, armR, eyes, variant });
-    me.target = target;
-  }
-}
-
 export default {
   label: 'Bread ladder',
-  size: ['small', 'medium'],
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

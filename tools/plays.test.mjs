@@ -12,7 +12,7 @@ const { abilityNames, ability, registerAbilities } = await import('../engine/abi
 const { lookFor } = await import('../engine/skins.js');
 const { fits, holdIdle, landsOn, makeCompanion, marginOn, reachOf, spotPoint } = await import('../engine/companion.js');
 const { travelTo, fallDown } = await import('../engine/travel.js');
-const { sleep, pestFight, findSpots, think } = await import('../engine/acts.js');
+const { sleep, pestFight, findSpots } = await import('../engine/acts.js');
 const { duel, duelOn, rangeOf } = await import('../engine/fights.js');
 const { actionsFor, can } = await import('../engine/catalog.js');
 const { idleFitsRoom } = await import('../engine/idle-room.js');
@@ -21,11 +21,6 @@ const { attackIn, flying, playNow, playOf, roomOf, walkIn, withPlays } = await i
 const { buildCompanion } = await import('../engine/rig.js');
 const { MADE_DEFAULTS } = await import('../engine/made-moves.js');
 const { importMoves } = await import('../engine/abilities.js');
-const { setMode } = await import('../engine/modes.js');
-const { sizeOf: actionSize, MODES } = await import('../engine/mode-rules.js');
-const { trips } = await import('../engine/mode-trips.js');
-const { admit, during, refusal } = await import('../engine/records.js');
-const { playsFor } = await import('../engine/plays-here.js');
 await importMoves(Object.values(MADE_DEFAULTS).map(moves => ({ moves: { ...moves, travel: ['fly', 'waft'] } })));
 
 // ---------- the bird ----------
@@ -589,98 +584,4 @@ test('in a duel an attack of pictures takes one hit at most', async () => {
     stage.done();
   }
   assert.ok(attacks > 5 && hits > 2 && pictures >= 4, `${hits} hits in ${attacks} attacks, ${pictures} of them in pictures`);
-});
-
-function modeScene(t, mode, design) {
-  const { stage, me } = scene(design, { fps: 25 });
-  setMode(mode, [me]);
-  t.after(() => { setMode(null); stage.done(); assert.deepEqual(stage.errors, []); });
-  return { stage, me };
-}
-
-for (const mode of ['ambient', 'relaxed', 'lively']) test(`drawn idle sizes in ${mode}`, async t => {
-  const { stage, me } = modeScene(t, mode, bird('legs', [
-    { as: 'idle', size: [8, 8] },
-    { as: 'idle', size: [30, 8] },
-    { as: 'idle', size: [8, 8], ms: [3000, 3500, 3500], back: true },
-    { as: 'fight', size: [8, 8] },
-  ]));
-  for (const [i, id] of me.design.moves.idle.entries()) {
-    const size = i ? 'medium' : 'small', blocked = i > 0 && mode === 'ambient';
-    assert.equal(actionSize(me, { id }), size);
-    assert.equal(refusal(me, id), blocked ? 'mode' : null);
-    const seen = new Set();
-    stage.run(me, g => during(g, id, ability(id).idle));
-    await stage.play(30000, () => { if (me.pose.variant) seen.add(me.pose.variant); return !me.busy; });
-    assert.ok(!me.busy);
-    assert.deepEqual([...seen], blocked ? [] : me.design.plays[i].steps.map(([look]) => look));
-  }
-  assert.equal(actionSize(me, { id: me.design.moves.fight[0] }), 'big');
-  assert.equal(actionSize(me, { id: 'basketball.throw' }), 'medium');
-});
-
-test('a skin can extend the same picture past the small limit', t => {
-  const badge = { label: 'Badge', extra: { front: [[6, 0, ['aaaaaaaaaaaa']]] } };
-  const design = bird('legs', [{ as: 'idle', size: [8, 8] }], { body: { head: { cols: [2, 4], top: 0 } }, skins: { badge } });
-  for (const [look] of design.plays[0].steps) design.body.variants[look].head = { cols: [5, 7], top: 0 };
-  const { me } = modeScene(t, 'ambient', design);
-  const [id] = me.design.moves.idle;
-  assert.equal(admit(me, id)?.size, 'small');
-  me.look = lookFor(me.design, 'badge');
-  assert.equal(actionSize(me, { id }), 'medium');
-  assert.equal(refusal(me, id), 'mode');
-  me.look = lookFor(me.design);
-  assert.equal(admit(me, id)?.size, 'small');
-});
-
-test('drawn travel checks the pictures and the length of the trip', async t => {
-  const { stage, me } = modeScene(t, 'ambient', bird('legs', [
-    { as: 'travel', size: [8, 8] }, { as: 'travel', size: [30, 8] },
-  ], { moves: { walk: 'none', travel: [], idle: [] } }));
-  const [close, wide] = me.design.moves.travel, from = me.anchor;
-  const near = { ...from, dx: from.dx + 80 }, far = { ...from, dx: from.dx + 150 };
-  const plan = (mode, how, spot, roll) => {
-    const row = MODES[mode], check = { me, how, row, limit: row.largest, life: true, far: roll };
-    return trips.plan(check, spot, from) ? [check.choice.size, check.choice.near] : null;
-  };
-  assert.deepEqual(plan('ambient', close, near), ['small', true]);
-  assert.equal(plan('ambient', wide, near), null);
-  assert.equal(plan('ambient', close, far), null);
-  assert.equal(plan('relaxed', wide, far, false), null);
-  assert.deepEqual(plan('relaxed', wide, far, true), ['medium', false]);
-  let answer;
-  stage.run(me, async g => { answer = await travelTo(near, g, close, false, 'life'); });
-  const seen = new Set();
-  await stage.play(5000, () => { if (me.pose.variant) seen.add(me.pose.variant); return !me.busy; });
-  assert.equal(answer, 'there');
-  assert.deepEqual([...seen], me.design.plays[0].steps.map(([look]) => look));
-  assert.equal(me.anchor.dx, near.dx);
-});
-
-test('thinking is a small habit in Ambient', async t => {
-  const { stage, me } = modeScene(t, 'ambient', bird('legs', []));
-  assert.equal(admit(me, 'think')?.size, 'small');
-  stage.run(me, g => during(g, 'think', think));
-  assert.ok(await stage.play(500, () => me.think));
-  assert.ok(await stage.play(3000, () => !me.busy));
-  assert.equal(me.think, false);
-  assert.equal(actionSize(me, { id: 'jetpackOld' }), 'medium');
-  assert.equal(actionSize(me, { id: 'game' }), 'big');
-});
-
-test('without a mode the drawn idle plays the same pictures without sizing or drawing lots', async t => {
-  const { stage, me } = modeScene(t, null, bird('legs', [{ as: 'idle', back: true, size: [30, 8], times: 1 }]));
-  const [id] = me.design.moves.idle, seen = [];
-  t.mock.method(playsFor(me.design), 'roundMs', () => assert.fail('asked for the size without a mode'));
-  stage.run(me, async g => {
-    const random = Math.random;
-    Math.random = () => assert.fail('unexpected draw');
-    try { await during(g, id, ability(id).idle); }
-    finally { Math.random = random; }
-  });
-  assert.ok(await stage.play(3000, () => {
-    if (me.pose.variant && seen.at(-1) !== me.pose.variant) seen.push(me.pose.variant);
-    return !me.busy;
-  }));
-  assert.deepEqual(seen, [0, 1, 2, 1].map(i => me.design.plays[0].steps[i][0]));
 });

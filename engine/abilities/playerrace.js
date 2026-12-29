@@ -212,7 +212,6 @@ export async function race([gA, gB], track) {
 
 export default {
   label: 'Bridge race',
-  size: [null, 'big'],
   partners: ['cat', 'clawd', 'bit', 'duck', 'fox'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;

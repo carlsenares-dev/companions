@@ -3,9 +3,9 @@
 // shakes his head, so it puts it back. Somebody's teapot. No! A golden cup. Hmm. No. Then a water lily, which
 // nobody is looking for, and that one is for him.
 
-import { may, wait, animate, rand, lerp, easeInOut } from '../core.js';
+import { wait, animate, rand } from '../core.js';
 import { pulse } from '../companion.js';
-import { standHere, lookAround } from '../acts.js';
+import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -14,7 +14,6 @@ import { pool, splash, ripple } from './water.js';
 import { shakeDry, LOOKS } from './pond.js';
 import { onFours } from './bluedye.js';
 import { tailHand, goes, waves, goesHome, crownOf } from './tailhand.js';
-import { nowhereToPut } from './endsof.js';
 
 const WATER = LOOKS.pond.water, R = 8;      // the pool: its colors and how far it reaches either side
 // Each thing upright, its lowest row where the fingers hold it.
@@ -27,55 +26,10 @@ const THINGS = {
 };
 const LILY = thing(['...P...', '.P.W.P.', 'PWPYPWP', '.PWWWP.', 'gGGGGGg'], { P: '#F7A6C8', W: '#FFF3F8', Y: '#F7D354', G: '#5FA84A', g: '#3F7E38' });
 
-// His tail fishes out a teapot, holds it up for a look and slips it back into the pool.
-async function oneDip(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  if (!me.anchor || nowhereToPut(me)) return lookAround(g);
-  const { target } = me, { eyes, variant, legs } = p;
-  onFours(me);
-  const water = pool(me, me.x, me.y, WATER.slice(1), { r: 3, look: 'still', front: true });
-  water.alpha = 0;
-  let hand;
-  const place = (up = 12) => {
-    const s = me.s;
-    water.x = me.x + 8.5 * s; water.y = me.y - 1.5 * s;
-    if (hand) {
-      hand.x = me.x + 8 * s;
-      hand.y = me.y - Math.round(up) * s;
-      hand.under = Math.round(me.y) - 2 * s;
-    }
-  };
-  const dip = t => place(lerp(12, -6, easeInOut(t)));
-  const show = t => place(lerp(-6, 6, easeInOut(t)));
-  try {
-    p.eyes = 'down';
-    await animate(1200, g, t => { place(); water.alpha = t; });
-    hand = tailHand(me, { front: true });
-    dip(0);
-    await animate(2600, g, dip);
-    hand.look = 'fist'; hand.held = THINGS.teapot;
-    await animate(2000, g, show);
-    p.eyes = 'right';
-    await animate(2600, g, () => show(1));
-    p.eyes = 'down';
-    await animate(2000, g, t => show(1 - t));
-    hand.held = null; hand.look = 'open';
-    await animate(2600, g, t => dip(1 - t));
-    hand.end(); hand = null;
-    await animate(1200, g, t => { place(); water.alpha = 1 - t; });
-  } finally {
-    hand?.end(); props.delete(water);
-    me.target = target;
-    Object.assign(p, { eyes, variant, legs });
-  }
-}
-
 export default {
   label: 'Goes fishing',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return oneDip(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

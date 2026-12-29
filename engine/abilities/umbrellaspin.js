@@ -3,12 +3,12 @@
 // it twirls and leans after it, now this way, now that. Then it folds up with a snap, the ball
 // flies up, comes down on the ground and bounces off, and it's very pleased with itself.
 
-import { env, animate, clamp, easeInOut, lerp, wait, may } from '../core.js';
+import { env, animate, clamp, easeInOut, lerp, wait } from '../core.js';
 import { clockNow } from '../clock.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
-import { blit, sprite } from '../pixels.js';
+import { sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { openUp, foldUp } from './umbrelladrift.js';
@@ -21,57 +21,10 @@ const ROLL = 4600;               // ms it rolls up there
 const DOME = [0.2, 1.1, 2, 2.3, 3.1, 4.2, 5.4];
 const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Math.floor(a); return lerp(DOME[i], DOME[i + 1], a - i); };
 
-// It opens under a ball, rolls it gently to each side and back, and folds up again.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target, rot, rotAround, jump } = me, { eyes, variant } = p;
-  const { normal, squash } = me.shapes;
-  let across = 0;
-  const ball = { kind: 'threadball', owner: me, alpha: 0, drawFront(now) {
-    const { s, shape } = me, c = Math.round(across), r = -shape.bh - shape.leg + Math.round(dome(c)) - 3;
-    const cos = Math.cos(me.rot), sin = Math.sin(me.rot);
-    const x = Math.round(c * cos - r * sin), y = Math.round(c * sin + r * cos - me.jump / s);
-    blit(BALL, me.x + x * s, me.y + y * s, s, now, null);
-  } };
-  const open = t => {
-    me.target.bw = Math.round(lerp(normal.bw, squash.bw, t));
-    me.target.bh = Math.round(lerp(normal.bh, squash.bh, t));
-  };
-  try {
-    setShape(me, 'normal', 'front');
-    p.variant = null;
-    p.eyes = 'up';
-    await wait(700, g);
-    me.rotAround = 'feet';
-    await animate(1500, g, t => open(easeInOut(t)));
-    props.add(ball);
-    await animate(1250, g, t => { ball.alpha = easeInOut(t); });
-    for (const to of [4, -4, 0]) {
-      const from = across;
-      p.eyes = to < 0 ? 'left' : to > 0 ? 'right' : 'up';
-      await animate(to === -4 ? 2500 : 1600, g, t => {
-        across = lerp(from, to, easeInOut(t));
-        me.rot = across * 0.021;
-        me.jump = 3 * Math.abs(Math.sin(me.rot)) * me.s;
-      });
-    }
-    await animate(1250, g, t => { ball.alpha = 1 - easeInOut(t); });
-    props.delete(ball);
-    await animate(1500, g, t => open(1 - easeInOut(t)));
-  } finally {
-    props.delete(ball);
-    Object.assign(p, { eyes, variant });
-    Object.assign(me, { target, rot, rotAround, jump });
-  }
-}
-
 export default {
   label: 'Spins ball',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

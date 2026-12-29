@@ -2,7 +2,7 @@
 // far back. It keeps quite still, for a while. Then the two come a little closer, and it sees them.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, easeOut, easeInOut, isCurrent, may } from '../core.js';
+import { env, wait, animate, lerp, easeOut, easeInOut, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -14,30 +14,15 @@ const GOLD = ['#FFE58A', '#E9B93C', '#B98420', '#8A5E14'], DARK = '#1F2536';
 
 // The picture in its frame: down (0: still above the screen, 1: in its place), rot (how crooked it hangs), near (how close the two
 // people at the back have come), look (they look round the edge of their hats).
-function picture(me, close = false) {
+function picture(me) {
   const o = { kind: 'framedpicture', owner: me, down: 0, rot: 0, near: 0, alpha: 1, out: 0 };
   // (The sky is its own prop elsewhere; here it's a part of the picture.)
-  const sky = close ? null : skyProp(me, { wide: W, tall: 14, at: () => ({ x: 0, y: -16 * me.s }), edge: false });
-  if (sky) { props.delete(sky); o.sky = sky; sky.big = 1; }
+  const sky = skyProp(me, { wide: W, tall: 14, at: () => ({ x: 0, y: -16 * me.s }), edge: false });
+  props.delete(sky);
+  o.sky = sky; sky.big = 1;
   const y0 = () => me.y - (1 - o.down) * (me.y + 8 * me.s);
   const placed = fn => { const { ctx } = env, s = me.s; ctx.save(); ctx.translate(Math.round(me.x), Math.round(y0())); if (o.rot) { ctx.translate(0, -TOP * s); ctx.rotate(o.rot); ctx.translate(0, TOP * s); } fn(ctx, s); ctx.restore(); };
   const box = (ctx, s, l, t, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(l * s, t * s, w * s, h * s); };
-  if (close) {
-    o.down = 1;
-    o.drawFront = () => placed((ctx, s) => {
-      const top = -Math.max(14, -(me.rig?.hatTop ?? 0)) - 3;
-      box(ctx, s, -8, top, 16, 1, GOLD[1]);
-      box(ctx, s, -7, top + 1, 14, 1, GOLD[3]);
-      for (const x of [-8, 6]) {
-        box(ctx, s, x, top + 1, 2, -top - 2, GOLD[2]);
-        box(ctx, s, x, top + 2, 1, -top - 4, GOLD[1]);
-      }
-      box(ctx, s, -8, -2, 16, 1, GOLD[1]);
-      box(ctx, s, -8, -1, 16, 1, GOLD[3]);
-    });
-    props.add(o);
-    return o;
-  }
   o.draw = now => placed((ctx, s) => {
     ctx.save();
     ctx.beginPath(); ctx.rect(-W * s, -TOP * s, 2 * W * s, (TOP - LOW) * s); ctx.clip();
@@ -70,37 +55,10 @@ function picture(me, close = false) {
   return o;
 }
 
-// A close gold frame fades in around the still figure, whose eyes glance aside and back.
-async function quiet(g) {
-  const { me } = g;
-  standHere(me);
-  if (!me.anchor) return;
-  const { pose: p, target, nextBlink } = me, { eyes, variant, pace, blink } = p;
-  let frame;
-  try {
-    setShape(me, 'normal', 'front');
-    me.nextBlink = Infinity;
-    Object.assign(p, { eyes: null, variant: 'calm', pace: 0, blink: false });
-    await wait(600, g);
-    frame = picture(me, true);
-    frame.alpha = 0;
-    await animate(1500, g, t => { frame.alpha = easeInOut(t); });
-    await wait(2100, g);
-    p.eyes = 'left'; await wait(1350, g);
-    p.eyes = null; await wait(1200, g);
-    await animate(1500, g, t => { frame.alpha = 1 - easeInOut(t); });
-  } finally {
-    if (frame) props.delete(frame);
-    Object.assign(p, { eyes, variant, pace, blink });
-    Object.assign(me, { target, nextBlink });
-  }
-}
-
 export default {
   label: 'Gold frame',
-  size: 'small',
+  size: 'big',
   async idle(g) {
-    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

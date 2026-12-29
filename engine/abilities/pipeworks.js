@@ -6,13 +6,13 @@
 // Where there's no room for a pipe beside it, the pipe goes over Termi instead. While it's there, Termi is drawn
 // here (piped), one half of it from before the pipe and one from behind it.
 
-import { may, wait, tick, animate, clockNow, isCurrent, lerp, rand, easeInOut } from '../core.js';
+import { wait, tick, animate, clockNow, isCurrent, lerp, rand } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { blit, colorOf } from '../pixels.js';
 import { buildCompanion } from '../rig.js';
-import { blendHex, lightness } from '../color.js';
+import { lightness } from '../color.js';
 import { evilLook } from '../skins.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
@@ -55,62 +55,30 @@ export const PIPES = {
 
 // Termi as the pipe leaves it. pipe: { x (its middle from the left end of what it's on, null: no pipe), k (0..1, how far it has grown) }; as:
 // what the line says (a key of PIPES, or null). What's to `side` of the pipe has been through it; without one, all of it.
-export function piped(me, side, local = false) {
+export function piped(me, side) {
   const set = { kind: 'piped', owner: me, as: null, x: null, k: 0, high: HIGH, base: null, drawFront(now) {
     set.hide();
-    const look = me.evil ? evilLook(me.design, me.look) : me.look, s = me.s, Y = me.y - me.jump + me.bob, q = set.base?.geom(), bar = local ? Math.round(me.x) + set.x * s : q && set.x !== null ? q.x1 + set.x : null;
+    const look = me.evil ? evilLook(me.design, me.look) : me.look, s = me.s, Y = me.y - me.jump + me.bob, q = set.base?.geom(), bar = q && set.x !== null ? q.x1 + set.x : null;
     const rig = buildCompanion(designOf(me), { ...me.pose, outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape }, now);
     const px = rig.layers?.length ? rig.layers.flatMap(l => l.px || []) : rig.px, X = Math.round(me.x);
     const through = c => bar === null || (X + (c + 0.5) * s - bar) * side > 0;
     blit(px.filter(q => !set.as || !through(q[0])), X, Y, s, now, look);
     if (set.as === 'CAT' && me.bbox && through(0)) me.bbox = { ...me.bbox, t: me.bbox.t - 2 * s };      // (what it says goes over its ears)
-    if (set.as) {
-      const body = local ? px.filter(q => q[2][0] === '@') : px;
-      blit(PIPES[set.as](body, look, now, rig).filter(q => through(q[0])), X, Y, s, now, look);
-      if (local) blit(px.filter(q => q[2][0] !== '@' && through(q[0])), X, Y, s, now, look);
-    }
+    if (set.as) blit(PIPES[set.as](px, look, now, rig).filter(q => through(q[0])), X, Y, s, now, look);
     // The pipe: a stroke as on a dark screen, up from the ground.
     if (bar !== null && set.k > 0) {
       const n = Math.round(set.high * set.k), rows = [];
-      const bright = local ? blendHex(look.color('@P', 0, 0, now), '#705B88', 0.6) : '@P';
-      for (let r = 1; r <= n; r++) for (let c = -1; c <= 1; c++) rows.push([c, -r, c || r === 1 || r === n ? '@D' : bright]);
-      blit(rows, local ? bar : Math.round(bar - s / 2), local ? me.y : q.y, s, now, look);
+      for (let r = 1; r <= n; r++) for (let c = -1; c <= 1; c++) rows.push([c, -r, c || r === 1 || r === n ? '@D' : '@P']);
+      blit(rows, Math.round(bar - s / 2), q.y, s, now, look);
     }
   } };
   return standIn(me, set);
 }
 
-// A short pipe sorts its pixels on the way across and puts them back on the return.
-async function quiet(g) {
-  const me = g.me, p = me.pose;
-  standHere(me);
-  const eyes = p.eyes, tint = me.tint;
-  if (!me.anchor) return;
-  const q = me.anchor.ledge.geom(), side = q && me.x - q.x1 > q.x2 - me.x ? -1 : 1;
-  const pipe = piped(me, side, true);
-  const sweep = (from, to) => animate(2800, g, t => { pipe.x = Math.round(lerp(from, to, easeInOut(t))); });
-  try {
-    setShape(me, 'normal', 'front');
-    pipe.x = 8 * side; pipe.high = 11; pipe.as = 'SORT';
-    p.eyes = side > 0 ? 'right' : 'left';
-    await animate(1250, g, t => { pipe.k = easeInOut(t); });
-    await sweep(8 * side, -9 * side);
-    p.eyes = 'down';
-    await wait(2150, g);
-    await sweep(-9 * side, 8 * side);
-    await animate(1250, g, t => { pipe.k = 1 - easeInOut(t); });
-  } finally {
-    pipe.done();
-    me.tint = tint;
-    p.eyes = eyes;
-  }
-}
-
 export default {
   label: 'Magic pipe',
-  size: 'small',
+  size: 'medium',
   async idle(g) {
-    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     if (me.idle && clockNow() - (me.pipedAt ?? -Infinity) < AGAIN) return;
     standHere(me);

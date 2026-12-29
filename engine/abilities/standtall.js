@@ -26,7 +26,6 @@ import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { free, sameSurface, beside } from './company.js';
-import { roomierSide } from './endsof.js';
 
 const AGAIN = 3 * 60000;         // a friend is threatened at most once in this long (ms), at normal activity
 const NEAR = 160;                // how far off a friend can startle it (its pixels)
@@ -118,15 +117,7 @@ RRRRRRR
 `, { R: '#E0532F', O: '#F59A3C', s: '#9A3A22' }, -3, -6);
 
 // A maple leaf fluttering down to `to()` (a point read as it's drawn) over ms, and lying there until it's told to go.
-function leafProp(me, to, ms, near = false) {
-  if (near) {
-    const leaf = { kind: 'mapleLeaf', owner: me, alpha: 0, drawFront(now) {
-      const at = to();
-      blit(LEAF, at.x, at.y, me.s, now, null);
-    } };
-    props.add(leaf);
-    return leaf;
-  }
+function leafProp(me, to, ms) {
   const t0 = clockNow(), from = rand(-10, 10), s = Math.max(1, Math.round(me.s * 0.6));
   const leaf = { kind: 'mapleLeaf', owner: me, alpha: 1, turn: 0.4, drawFront(now) {
     const t = Math.min(1, (now - t0) / ms), at = to(), swing = Math.sin(t * Math.PI * 5) * (1 - t * 0.6);
@@ -253,46 +244,9 @@ export async function meetFriend(g, gF) {
   } finally { onAllFours(me, arms); q.eyes = 'center'; }
 }
 
-// One leaf settles by her toes. She stretches up, paws high, and slowly comes down again.
-async function quiet(g) {
-  const me = g.me, p = me.pose, dir = roomierSide(me);
-  let high = 13, across = 0, arms = null;
-  const leaf = leafProp(me, () => ({ x: me.x + dir * (8 + across) * me.s, y: me.y - (1 + high) * me.s }), 0, true);
-  const reach = k => {
-    me.target.bh = me.shapes.normal.bh + Math.round(3 * k);
-    arms.l = arms.r = lerp(1.2, UP, k);
-  };
-  try {
-    p.eyes = 'up';
-    await animate(2900, g, t => {
-      leaf.alpha = Math.min(1, t * 3);
-      high = Math.round(13 * (1 - easeInOut(t)));
-      across = Math.round(2 * Math.sin(Math.PI * t));
-      if (t > 0.3) p.eyes = dir > 0 ? 'right' : 'left';
-    });
-    Object.assign(p, { variant: 'tall', armL: 'none', armR: 'none', eyes: 'center' });
-    arms = armsProp(me);
-    arms.alpha = 0;
-    await animate(850, g, t => { arms.alpha = t; arms.l = arms.r = 1 + 0.2 * t; });
-    await animate(2000, g, t => reach(easeInOut(t)));
-    await wait(1500, g);
-    p.eyes = 'down';
-    await wait(1500, g);
-    await animate(2000, g, t => reach(1 - easeInOut(t)));
-    await animate(850, g, t => { arms.alpha = 1 - t; arms.l = arms.r = 1.2 - 0.2 * t; });
-    onAllFours(me, arms);
-    arms = null;
-    await animate(900, g, t => { leaf.alpha = 1 - t; });
-  } finally {
-    props.delete(leaf);
-    onAllFours(me, arms);
-    me.shape = { ...me.shapes.normal };
-  }
-}
-
 export default {
   label: 'Stands tall',
-  size: ['small', 'medium'],
+  size: 'medium',
   partners: ['panda'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.scaredAt ?? -Infinity) > AGAIN * gatherings().wait;
@@ -300,12 +254,10 @@ export default {
     if (!me.anchor) return;
     const dist = o => Math.abs(o.x - me.x) - (o.design.id === 'panda' ? 1e4 : 0);          // Domino before anyone
     const friend = due && cast.filter(o => free(me, o) && sameSurface(me, o) && Math.abs(o.x - me.x) < NEAR * me.s).sort((a, b) => dist(a) - dist(b))[0];
-    if (friend && may(g, 'medium', [friend]) && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], ([gG, gF]) => meetFriend(gG, gF))) { me.scaredAt = clockNow(); return; }   // together from here
     setShape(me, 'normal', 'front');
     await wait(200, g);
-    if (chance(0.55) && may(g, 'big')) await aLeaf(g);
-    else if (may(g, 'medium')) await itsTail(g);
-    else return quiet(g);
+    await (chance(0.55) && may(g, 'big') ? aLeaf : itsTail)(g);
     await wait(200, g);
   },
 };
