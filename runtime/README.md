@@ -1095,6 +1095,13 @@ Only one pair can duel at a time, including preparation and a last resort shown 
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
 
+Set `options.mode` at startup to `ambient`, `relaxed`, `lively` or `wild`.
+`runtime.commands.setMode(mode)` switches modes and stops automatic actions the new mode
+excludes. Pass `{ gently: true }` as the second argument to let those actions finish.
+`runtime.inspect.mode` gives the current mode. On a change, the `mode` event carries the
+new name. Repeating the current mode returns `true` without an event. An unknown name
+returns `false`. A runtime started without a mode reports `null` and returns `false` from `setMode`.
+
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):

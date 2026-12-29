@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import * as real from '../engine/records.js';
 import * as page from '../web/records-later.js';
 import { buildWith } from './lib/build-with.mjs';
+import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { Canvas } from './recording/canvas.mjs';
 
 test('the website records module exports the same names as the engine', () => {
@@ -111,10 +112,10 @@ test('a built embed waits for mode records and starts normally if the file is un
   const api = globalThis.Companions, modules = () => globalThis[shared], cast = () => modules()['engine/companion.js'].cast;
   const mode = () => modules()['engine/modes.js'].screenMode.mode;
   const start = opts => api.start({ companions: ['bit'], settingsButton: false, language: 'en', ...opts });
-  async function drawn() {
+  async function drawn(count = 10) {
     let pictures = 0;
     const off = api.on('frame', () => pictures++);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < count; i++) {
       const callbacks = [...frames.values()]; frames.clear();
       for (const frame of callbacks) frame(time += 34);
       await setImmediate();
@@ -126,6 +127,29 @@ test('a built embed waits for mode records and starts normally if the file is un
     assert.deepEqual(errors, []);
   }
 
+  // Include startup and teardown. Compare call sites as well as values:
+  // two draws interchanged must fail even with a fixed generator.
+  t.mock.method(performance, 'now', () => time);
+  async function trace(opts) {
+    const random = Math.random, next = randomFrom(seedOf('ordinary page')), draws = [];
+    time = 100000;
+    Math.random = function draw() {
+      const holder = {}, value = next();
+      Error.captureStackTrace(holder, draw);
+      draws.push([time, holder.stack.split('\n').slice(1, 3), value]);
+      return value;
+    };
+    try {
+      await start(opts);
+      assert.equal(mode(), null);
+      assert.equal(api.setMode('lively'), false);
+      await drawn(300);
+      await api.destroy();
+      assert.ok(draws.length);
+      return draws;
+    } finally { Math.random = random; }
+  }
+  const ordinary = await trace({});
   const download = Promise.withResolvers();
   globalThis.modeDownload = download.promise;
   const starting = start({ mode: 'ambient' });
@@ -138,14 +162,17 @@ test('a built embed waits for mode records and starts normally if the file is un
   assert.equal(mode(), 'ambient');
   assert.equal(modules()['engine/core.js'].why(cast()[0], 'fight.evil'), false, 'the first run has real admission rules');
   await drawn();
+  const changes = [];
+  const off = api.on('mode', name => changes.push(name));
+  assert.equal(api.setMode('relaxed'), true);
+  assert.equal(mode(), 'relaxed');
+  assert.deepEqual(changes, ['relaxed']);
+  off();
   await api.destroy();
 
   network = 'missing';
-  await start({ mode: 'ambient' });
+  assert.deepEqual(await trace({ mode: 'ambient' }), ordinary);
   assert.equal(attempts, 2);
-  assert.equal(mode(), null, 'a failed download leaves normal pace');
-  await drawn();
-  await api.destroy();
 
   network = 'stalled';
   const late = Promise.withResolvers(), timer = new AbortController();
@@ -159,10 +186,12 @@ test('a built embed waits for mode records and starts normally if the file is un
     assert.equal(mode(), null, 'a stalled download leaves normal pace');
     await drawn();
   } finally { timer.abort(); late.resolve(); }
+  await setImmediate();
+  assert.equal(api.setMode('lively'), false);
+  assert.equal(mode(), null);
   await api.destroy();
 
-  await start({});
+  await setImmediate();
+  assert.deepEqual(await trace({}), ordinary);
   assert.equal(attempts, 3, 'an ordinary page never requests modes');
-  assert.equal(mode(), null);
-  await drawn();
 });

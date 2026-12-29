@@ -40,7 +40,7 @@ export const meanwhile = job => { job.catch(() => {}); return job; };
 export const cushion = (me, n, x, up, rot = 0) => ({ n, kind: kindOf(me), x, up, rot, dx: 0, dup: 0, turn: 0, flat: 0, t: null });
 // Where it is now, `k` times as big, its place counted from the point at() on screen: its middle there
 // (its pixels), its turn and size.
-export function whereIs(me, at, c, k = 1) {
+function whereIs(me, at, c, k = 1) {
   const s = me.s, o = at(), to = { x: (c.x + c.dx) * k, up: (c.up + c.dup) * k, rot: c.rot + c.turn, size: k };
   if (!(c.t < 1)) return to;
   const t = c.t, f = c.from;
@@ -71,7 +71,7 @@ export function tumble(me, at, list, k = 1) {
   work?.letGo();
 }
 // Fluff at (x, up) from there, flying to the side `d` (0: all around).
-export function fluff(me, at, x, up, n, { d = 0, fast = 1 } = {}) {
+function fluff(me, at, x, up, n, { d = 0, fast = 1 } = {}) {
   const s = me.s, o = at();
   for (let i = 0; i < n; i++) {
     const way = d || (i % 2 ? 1 : -1);
@@ -147,7 +147,7 @@ function boxProp(me, at, k) {
     props.delete(box);
     tumble(me, at, parts, k);
   };
-  props.add(box);
+  props.add(box, me);
   return box;
 }
 export const look = (me, d) => { me.pose.eyes = d < 0 ? 'left' : d > 0 ? 'right' : 'center'; };

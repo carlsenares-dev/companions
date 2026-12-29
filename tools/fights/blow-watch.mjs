@@ -23,8 +23,7 @@ export function watcher() {
           held: S.mode === 'held' || !!o.heldBy, was: S.connected ? 'hit' : S.missed ? 'missed' : '', foe: String(o.doing).replace(/^(quick|big|again): /, '').replace(/, \w*$/, ''), dodging: o.dodging, seen: foe.alpha >= 0.5, down: o.down, hits: D.hits };
         if (blow) { airs.push({ t: clockNow(), v: blow.air }); const some = airs.filter(q => clockNow() - q.t <= MOMENTS && q.v !== null).map(q => q.v); blow.near = some.length ? Math.min(...some) : null; }
         set.call(S, v);
-        // A second blow within 200 ms may make no sparks (D.hits). The stand-in still freezes on a miss.
-        if (blow) { const { hits, ...rest } = blow; one.blows.push({ ...rest, contact: !!S.connected && S.mode !== 'off', lands: !!(S.connected && !blow.was) || D.hits > hits }); }
+        if (blow) { const { hits, ...rest } = blow; one.blows.push({ ...rest, lands: !!(S.connected && !blow.was) || D.hits > hits }); }
       } });
     }
   }
