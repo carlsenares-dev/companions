@@ -5,13 +5,12 @@
 // where a companion lives. One film at a time.
 //
 //   await loadMoves(design)                         (a design that has the move: withMove in film-moves.js, and checked)
-//   await picture(design, { as, id, scale? }, { width, height, within, makeCanvas, settle, stopped })
+//   await picture(design, { as, id }, { width, height, within, makeCanvas, settle, stopped })
 //                                                   → { image, scale }, null when it was stopped or has nothing to show
 //   await moving(design, { as, id }, { ..., scale, wait, show })
 //                                                   plays it once at its own speed, show(image) gets every step
 //
 //   as, id   the place in its "moves" and the move: see film-moves.js
-//   scale    when given, keep the same size as the other pictures on the companion's page
 //   within   how much of the width is sure to be seen, in the middle: it's as large as fits there
 //   makeCanvas(width, height)   settle(): resolves once everything the last step set off has run
 //   stopped(): whether to give it up       wait(n): resolves when step n is due
@@ -31,11 +30,12 @@ import { clearOf, play as playWithPointer, pointerInput, resetPointer } from '..
 import { useClock } from '../engine/clock.js';
 import * as fx from '../engine/particles.js';
 import { ARROW, drawArrow } from './arrow.js';
-import { GENERAL, STAND, GROUND, groundAt, scaleFor } from './film-moves.js';
+import { GENERAL, STAND } from './film-moves.js';
 
 const STEP = 32, EVERY = 3;                                    // ms between two steps, and how many of them there are to a look
 const LONGEST = 9000, ASLEEP = 2000;                           // ms of a film, and of it asleep, at most
 const START = 100000, TEN_TEN = new Date(2026, 0, 1, 10, 10).getTime();   // the clock's time and the day's when it begins
+const GROUND = 'rgba(128, 134, 145, .42)';                     // shows on a light and on a dark page
 
 // The world: a floor with two windows over it for the ways to travel, in the companion's own pixels.
 const WIDE = 420, HIGH = 240, FLOOR_AT = 210;
@@ -78,6 +78,11 @@ function begin(seed) {
 const seedOf = text => [...text].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619), 2166136261);
 
 // ---------- playing it ----------
+// Its own pixels as large as fits with some room to move, in whole pixels.
+function scaleFor(me, width, height) {
+  const { bw, bh, leg } = me.shapes.normal;
+  return Math.max(1, Math.min(Math.floor(width / (Math.max(bw, me.shapes.side.bw) + 7)), Math.floor(height / (bh + leg + 8))));
+}
 // The pointer in a picture that is so high: how large each of its pixels is, and how high its tip is over the ground.
 function pointerFor(me, height) {
   const size = Math.max(1, Math.round(height * DOT));
@@ -117,7 +122,7 @@ async function film(canvas, design, { as, id }, { within, scale = 0, every = EVE
       pointer: g => playWithPointer(g, { shown: true }),
       idle: g => ability(id).idle(g),
     };
-    const ground = groundAt(S), room = height - ground, floor = FLOOR_AT * S;
+    const ground = Math.round(1.6 * S), room = height - ground, floor = FLOOR_AT * S;
     function draw() {
       const pest = as === 'attack' ? [...props].find(one => one.kind === 'pest') : null;
       // It stays in the middle. With a bug beside it, or the pointer, both of them do, as far as it is still all there.
@@ -215,12 +220,11 @@ export async function picture(design, move, { width, height, within = width, mak
     } });
     return looks;
   }
-  // Tiles on the companion page keep one scale across all its moves.
-  let looks = await looksAt(move.scale ?? 0);
+  let looks = await looksAt(0);
   if (stopped()) return null;
   let best = choose(looks, move.as);
   // The one that says most is cut off, or there was no room for the bug or the pointer: once more, smaller.
-  if (!move.scale && (cutOff(best, looks[0]) > 1 || (BESIDE.has(move.as) && !says(best, move.as))) && best.scale > 2) {
+  if ((cutOff(best, looks[0]) > 1 || (BESIDE.has(move.as) && !says(best, move.as))) && best.scale > 2) {
     looks = await looksAt(Math.max(2, Math.floor(best.scale * 0.7)));
     if (stopped()) return null;
     best = choose(looks, move.as);

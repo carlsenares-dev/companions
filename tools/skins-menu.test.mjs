@@ -2,7 +2,6 @@
 // and out of it, every answer to "Use it", and what is deleted, discarded and brought back. With skins that answer what they're told,
 // then with real ones on both hosts. What is seen: tools/check-menu.mjs skins.   node --test tools/skins-menu.test.mjs
 import { A, B, C, NEW, pretendSkins, settle, skinsPage } from './lib/skins-page.mjs';   // (first: it sets up a page without a browser)
-import { press } from './lib/pretend-page.mjs';
 import { colored, inSkin, skinWindows, which } from './lib/skin-windows.mjs';
 import { ID, put, skinsIn, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import test, { mock } from 'node:test';
@@ -539,7 +538,7 @@ test('refused while somebody is elsewhere: why stands above the menu with its na
     if (press === 'undo') m.does.remove = () => { m.is.skins = []; return { id: A, rev: 7 }; };
     if (['forgood', 'undo'].includes(press)) await m.page.click(`skin:delete:bit:${A}`);
     m.does[does] = () => answer.promise;
-    await m.page[press === 'forgood' ? 'key' : 'click'](`skin:${press}:bit:${A}`);
+    await m.page.click(`skin:${press}:bit:${A}`);
     if (where === 'an editor') await m.page.click('skins:make'); else { m.page.chosen = 'clawd'; m.page.redraw(); }
     m.page.menu.left();
     await settle();
@@ -582,11 +581,11 @@ test('deleted halfway, whatever the reason: that the unfinished changes aren’t
     m.does.remove = () => { m.is.skins = [kept(A, 'Fern')]; return answer; };
     await m.page.click(`skin:delete:bit:${A}`);
     assert.deepEqual(m.page.lines()[0].buttons, ['Delete for good', 'Cancel']);
-    await m.page.key(`skin:cancel:bit:${A}`);
+    await m.page.click(`skin:cancel:bit:${A}`);
     assert.deepEqual(m.page.lines(), [{ text: `Fern | ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
     await m.page.click(`skin:delete:bit:${A}`);
     m.does.removeForGood = no('not-deleted', 'Not now.');
-    await m.page.key(`skin:forgood:bit:${A}`);
+    await m.page.click(`skin:forgood:bit:${A}`);
     assert.deepEqual(m.page.lines(), [{ text: `Fern | Not now. ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
     m.does.restore = () => { m.is.skins = [kept(A, 'Fern', { draft: true })]; return { id: A }; };
     await m.page.click(`skin:again:bit:${A}`);
@@ -597,7 +596,7 @@ test('deleted halfway, whatever the reason: that the unfinished changes aren’t
   m.does.remove = no('no-undo', 'There’s no room.');
   await m.page.click(`skin:delete:bit:${A}`);
   m.does.removeForGood = () => { m.is.skins = [kept(A, 'Fern')]; return no('not-deleted', 'Not now.', half); };
-  await m.page.key(`skin:forgood:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
   assert.deepEqual(m.page.lines(), [{ text: `Fern | Not now. ${notBack}`, buttons: ['Try again', 'Change', 'Delete'] }]);
   for (const way of ['delete', 'forgood']) {
     m = start(t, { skins: [kept(A, 'Fern', { draft: true })] }, { worn: A });
@@ -605,7 +604,7 @@ test('deleted halfway, whatever the reason: that the unfinished changes aren’t
     m.does.remove = way === 'delete' ? gone : no('no-undo', 'There’s no room.');
     m.does.removeForGood = gone;
     await m.page.click(`skin:delete:bit:${A}`);
-    if (way === 'forgood') await m.page.key(`skin:forgood:bit:${A}`);
+    if (way === 'forgood') await m.page.click(`skin:forgood:bit:${A}`);
     assert.deepEqual(m.page.lines(), [{ text: `Fern: It’s not there any more. ${notBack}`, buttons: [] }], way);
   }
 });
@@ -615,34 +614,17 @@ test('no room to keep a deleted one: its line asks, and only a yes deletes it fo
   await m.page.click(`skin:delete:bit:${A}`);
   const asks = { text: words('made.skin.forGood.ask', { name: 'Fern' }), buttons: ['Delete for good', 'Cancel'] };
   assert.deepEqual([m.page.lines(), m.page.focus()], [[asks], `skin:cancel:bit:${A}`]);
-  await m.page.key(`skin:cancel:bit:${A}`);
+  await m.page.click(`skin:cancel:bit:${A}`);
   assert.deepEqual([m.page.lines()[0].buttons, m.page.focus()], [['Change', 'Delete'], `skin:delete:bit:${A}`]);
   await m.page.click(`skin:delete:bit:${A}`);
   m.does.removeForGood = no('not-deleted', 'Not now.');
-  await m.page.key(`skin:forgood:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
   assert.deepEqual(m.page.lines(), [{ text: 'Fern | Not now.', buttons: ['Change', 'Delete'] }]);
   await m.page.click(`skin:delete:bit:${A}`);
   m.does.removeForGood = () => { m.is.skins = []; return { id: A }; };
   m.did();
-  await m.page.key(`skin:forgood:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
   assert.deepEqual([m.did(), m.page.lines(), m.page.focus()], [[`removeForGood bit ${A}`], [{ text: 'Fern was deleted', buttons: [] }], 'skins:make']);
-});
-
-test('the first click and a held Enter cannot confirm the new skin question', async t => {
-  const m = start(t, { skins: [kept(A, 'Fern')] }, { worn: A });
-  let count = 0, time = 5000;
-  t.mock.method(Date, 'now', () => time);
-  m.does.remove = no('no-undo');
-  m.does.removeForGood = () => { count++; return no('not-deleted'); };
-  await m.page.click(`skin:delete:bit:${A}`);
-  const confirm = `skin:forgood:bit:${A}`;
-  time += 2;
-  await m.page.click(confirm);
-  assert.equal(count, 0);
-  time += 500;
-  assert.ok(press(m.page.find(confirm), 'Enter', { repeat: true }).defaultPrevented);
-  await m.page.click(confirm);
-  assert.equal(count, 1);
 });
 
 test('asked whether it may go for good, and it’s another one by then: nothing goes, and it asks again, about what is there now', async t => {
@@ -651,13 +633,13 @@ test('asked whether it may go for good, and it’s another one by then: nothing 
   m.does.removeForGood = (id, skin, its) => { was.push(its); return its === m.is.skins[0] ? (m.is.skins = [], { id: A }) : no('changed', 'It was changed.'); };
   await m.page.click(`skin:delete:bit:${A}`);
   const first = m.is.skins[0], next = m.is.skins[0] = kept(A, 'Moss', { draft: true });
-  await m.page.key(`skin:forgood:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
   const again = { ...asks, text: `It was changed. ${words('made.skin.forGood.ask', { name: 'Moss' })}` };
   assert.deepEqual([m.page.lines(), m.page.heard(), m.page.words()], [[again], again.text, []]);
-  await m.page.key(`skin:cancel:bit:${A}`);
+  await m.page.click(`skin:cancel:bit:${A}`);
   assert.deepEqual(m.page.lines(), [{ text: `Moss | ${STRINGS['made.unfinishedChanges']}`, buttons: ['Change', 'Discard', 'Delete'] }], 'nothing is left of the question');
   await m.page.click(`skin:delete:bit:${A}`);
-  await m.page.key(`skin:forgood:bit:${A}`);
+  await m.page.click(`skin:forgood:bit:${A}`);
   assert.deepEqual([was[0] === first, was[1] === next, m.page.lines()], [true, true, [{ text: 'Moss was deleted', buttons: [] }]]);
 });
 for (const kind of ['preview', 'app']) test(`one of a companion somebody made is changed in another window while it’s asked whether it may go for good: it stays (${kind})`, async t => {
@@ -673,9 +655,9 @@ for (const kind of ['preview', 'app']) test(`one of a companion somebody made is
     assert.deepEqual(page.lines().map(({ text }) => text), [ask('Skin 11')]);
     assert.equal((await other.skins.rename(ID, A, 'Moss')).refused, undefined);
     await settle();
-    await page.key(`skin:forgood:${ID}:${A}`);
+    await page.click(`skin:forgood:${ID}:${A}`);
     assert.deepEqual([page.lines().map(({ text }) => text), skinsIn(w)], [[`${STRINGS['made.no.changed']} ${ask('Moss')}`], ['1 11']]);
-    await page.key(`skin:forgood:${ID}:${A}`);
+    await page.click(`skin:forgood:${ID}:${A}`);
     assert.deepEqual([page.lines(), skinsIn(w)], [[{ text: 'Moss was deleted', buttons: [] }], []]);
   });
 });

@@ -3,8 +3,8 @@
 // on its number, a mushroom comes up on top of that, a flower opens. After a while it looks up at its garden, gets to its feet and shakes
 // it off.
 
-import { env, wait, animate, rand, isCurrent, clamp } from '../core.js';
-import { setShape } from '../companion.js';
+import { may, env, wait, animate, rand, isCurrent, clamp, easeInOut } from '../core.js';
+import { pointOf, setShape } from '../companion.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
@@ -21,7 +21,17 @@ const MUSHROOM = [[2, -1, FOOT], [2, -2, FOOT], ...[0, 1, 2, 3, 4].flatMap(c => 
 const FLOWER = [[1, -1, STEM], [1, -2, STEM], [2, -2, G], [1, -3, STEM], [1, -4, STEM], [1, -6, HEART], [0, -6, PETAL], [2, -6, PETAL], [1, -7, PETAL], [1, -5, PETAL]];
 
 // What has grown by t, as [column, row, color].
-function garden(t) {
+function garden(t, small = false) {
+  if (small) {
+    const px = MOSS.slice(0, 5).map(([at, c, r]) => [c, r, c % 3 ? G : D, easeInOut(clamp((t - at) / 0.2, 0, 1))]);
+    const up = 7 * easeInOut(clamp((t - 0.25) / 0.75, 0, 1));
+    for (const [c, r, color] of FLOWER) {
+      const row = 10 + r + 7 - up;
+      const h = clamp(10 - row, 0, 1);
+      if (h > 0) px.push([9 + c, row, color, 1, h]);
+    }
+    return px;
+  }
   const px = MOSS.filter(m => t >= m[0]).map(([, c, r]) => [c, r, c % 3 ? G : D]);
   for (const [at, c, r] of TUFTS) if (t >= at) px.push([c, r, G]);
   for (const [at, c, r] of DRIPS) if (t >= at) px.push([c, r, D]);
@@ -31,10 +41,37 @@ function garden(t) {
   return px;
 }
 
+// Moss and a flower grow on its case while it waits, then seep back into it.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes, variant } = p;
+  if (!me.anchor) return;
+  const grown = { kind: 'garden', owner: me, t: 0, drawFront() {
+    const ctx = env.ctx, s = me.s, q = pointOf(me, [0, 0]), back = me.view === 'side' && me.face < 0;
+    const alpha = ctx.globalAlpha;
+    for (const [c, r, color, a = 1, h = 1] of garden(grown.t, true)) {
+      ctx.globalAlpha = alpha * a;
+      ctx.fillStyle = color; ctx.fillRect(q.x + ((back ? -c : c) - 0.5) * s, q.y + (r - 0.5) * s, s, h * s);
+    }
+    ctx.globalAlpha = alpha;
+  } };
+  props.add(grown);
+  try {
+    await wait(1250, g);
+    await animate(3600, g, t => { grown.t = t; });
+    p.eyes = 'down'; p.variant = 'oh';
+    await wait(1400, g);
+    await animate(3200, g, t => { grown.t = 1 - t; });
+  } finally {
+    props.delete(grown);
+    Object.assign(p, { eyes, variant });
+  }
+}
+
 export default {
   label: 'Time left',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, q = { pct: 99, glint: 0 };
     standHere(me);
     if (!me.anchor) return;

@@ -61,8 +61,8 @@ export function createSkinsMenu(ctx) {
   const mine = visits.add({
     what: 'skin',
     open: (v, on) => ctx.open(v.el, { ...v.opensWith, check: ctx.check, ...on }),
-    keep: (v, ...step) => skins.keep(v.for, v.visit ?? v.id, ...step),
-    use: (v, about) => skins.use(v.for, v.visit ?? v.id, about),
+    keep: (v, ...step) => skins.keep(v.for, v.id, ...step),
+    use: (v, about) => skins.use(v.for, v.id, about),
     unsent: () => skins.unsent(),
     isAbout: (v, one) => v.for === one.for && v.id === one.id,
     nameOf,
@@ -96,7 +96,7 @@ export function createSkinsMenu(ctx) {
     const { editor, id } = found, its = { for: one.for, id }, whose = itsName(one.for);   // (from here on it's known, also when the companion goes)
     if (one.id) away.opened(its);
     forget(its);
-    mine.begin({ ...its, visit: found.visit, from: key, opensWith: editor, isWorn: false,
+    mine.begin({ ...its, from: key, opensWith: editor, isWorn: false,
       label: one.id ? t('made.coloring', { name: editor.name || t('made.mySkin') }) : t('editor.skin.title', { name: whose }) });
   }
   // A new one asks nothing: it begins with the design's own skin that is on, or with the plain colors.
@@ -150,7 +150,7 @@ export function createSkinsMenu(ctx) {
     if (!hasLine(one)) return false;
     const key = keyOf(one), was = skins.asItIs(one.for, one.id);
     failed.delete(key);
-    asked.set(key, { was, why, since: Date.now() });
+    asked.set(key, { was, why });
     undo.say(askedAbout(key, nameOf({ for: one.for, id: one.id })));
     redraw();
     ctx.focus(`skin:cancel:${key}`);
@@ -201,7 +201,7 @@ export function createSkinsMenu(ctx) {
   function lineAbout(me, one, isOff) {
     const key = keyOf(one), { name } = one, line = { key, name, says: [], buttons: [] };
     if (one.kind === 'gone') return { ...line, key: `gone ${key}`, from: one.from, text: one.text, buttons: one.back ? [{ ...one.back, text: t('undo'), sign: 'undo', kind: 'undo' }] : [] };
-    if (asked.has(key)) return { ...line, asks: true, since: asked.get(key).since, text: askedAbout(key, name), buttons: [button(one, 'forgood', 'made.skin.forGood.yes', null, () => removeForGood(one)), button(one, 'cancel', 'made.take.cancel', null, () => cancel(one), 'quiet')] };
+    if (asked.has(key)) return { ...line, asks: true, text: askedAbout(key, name), buttons: [button(one, 'forgood', 'made.skin.forGood.yes', null, () => removeForGood(one)), button(one, 'cancel', 'made.take.cancel', null, () => cancel(one), 'quiet')] };
     const isNew = one.kind === 'new', half = isNew ? null : away.half(one), says = [], does = [half ? button(one, 'again', 'tryAgain', null, () => draftBack(one)) : null];
     const no = [failed.get(key), half && (half.why ?? t('made.draft.notBack'))].filter(Boolean).join(' ');
     if (isNew) {
@@ -272,10 +272,10 @@ export function createSkinsMenu(ctx) {
     }, size));
   }
 
-  const off = skins.on((whose, answer, visit) => {
+  const off = skins.on((whose, answer) => {
     if (wearing.has(whose) && runtime.getCompanion(whose)?.skin !== wearing.get(whose).id) wearing.delete(whose);
     if (!answer && visits.isOpen) return;                      // (nothing behind an editor needs drawing)
-    if (!mine.heard({ ...answer, visit, for: whose })) redraw();
+    if (!mine.heard({ ...answer, for: whose })) redraw();
   });
   // Another page is open now, or another skin was clicked: what was said is over. (Unfinished changes that aren't back still aren't.)
   function left() {

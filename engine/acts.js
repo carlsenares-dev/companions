@@ -9,9 +9,9 @@ import { modeOf, modesAvailable } from './modes.js';
 import { losesRoll, quietOne, naps } from './mode-rules.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
-import { arrive, baseOf, roomIn, setShape, pulse, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
-import { freeBeside, closestIn, overSomebody, stays } from './apart.js';
-import { CHAIR_SEAT, BED, BANG } from './props.js';
+import { arrive, baseOf, roomIn, setShape, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
+import { freeBeside, closestIn, stays } from './apart.js';
+import { CHAIR_SEAT, BED } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, tripUnit, hopTo, fallDown, hopStop } from './travel.js';
 import { discoverLedges, discoverWalls, inHops, visibleOn, surfaceBelow, FLOOR, FLOOR_WEIGHT, floorY, castleLeft, castleDoorX, windowList, home, writing,
@@ -25,7 +25,7 @@ import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { killMite, miteTo } from './pests.js';
-import { spawnPest, pestAppears, pestsReady } from './pestkinds.js';
+import { meetPest, pestsReady } from './pestkinds.js';
 import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
 import { hiddenOn, unseen } from './cover.js';
 import { clear, goesFrom } from './keep-free.js';
@@ -497,27 +497,9 @@ async function getIntoBed(g) {
 // The top of a companion as last drawn (hat and all), so what appears over its head clears a
 // tall one too, not just the small ones.
 const topOf = me => (me.bbox ? me.bbox.t : me.y - (me.shape.bh + me.shape.leg) * me.s);
-const bangY = me => Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s);
 
-// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface. attack: this one, whatever it would do now.
-export async function pestFight(g, spot, type, attack = null) {
-  const me = g.me, s = me.s, p = me.pose;
-  const mite = spawnPest(g, spot, type);
-  if (!mite) return;
-  await pestAppears(g, mite);
-  // It notices.
-  const side = Math.sign(mite.x - me.x);
-  p.eyes = side > 0 ? 'right' : 'left';
-  fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: bangY(me), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
-  pulse(me, 'stretch');
-  await wait(380, g);
-  await (attack ?? attackOf(me))(g, mite);
-  p.eyes = 'center';
-  await wait(200, g);
-  // (Many an attack carries it to where the pest was, whoever rests there.)
-  const beside = overSomebody(me) && placeAside(me);
-  if (beside) await travelTo(beside, g);
-  await happyHop(g);
+export function pestFight(g, spot, type, attack = null) {
+  return meetPest(g, spot, type, attack, { attackOf, topOf, placeAside, happyHop });
 }
 
 // One as a thing it might do next (nextThings).
@@ -704,7 +686,7 @@ export async function spawnBabies(g) {
     c.x = clamp(me.x + (i % 2 ? 1 : -1) * 4 * s, lg.x1 + 4 * s, lg.x2 - 4 * s); c.y = lg.y;
     fx.puff(c.x, c.y - 2 * s, c.s);
     fx.heart(c.x, c.y - 6 * s, c.s);
-    me.babies.push({ c, ledge, dx: c.x - lg.x1, leaveAt: clockNow() + rand(24000, 38000) + i * 900 });
+    me.babies.push({ c, ledge, event: g.event, dx: c.x - lg.x1, leaveAt: clockNow() + rand(24000, 38000) + i * 900 });
     await wait(280, g);
   }
   Object.assign(me.pose, { armL: 'side', armR: 'side', eyes: 'center' });
@@ -776,8 +758,8 @@ export const SLEEP_AFTER_IN_SNOW = 5 * 60000;
 const sleepAfter = () => (hooks.weather?.falling() ? SLEEP_AFTER_IN_SNOW : SLEEP_AFTER);
 function tired(me, state) {
   const ordinary = sleepAfter();
-  const after = modesAvailable && modeOf(me) ? naps.after(me, ordinary) : ordinary;
-  return after !== Infinity && state.idleFor() >= after && can(me, 'nap') && (!me.napLater || clockNow() >= me.napLater);
+  const after = naps?.after(me, ordinary) ?? ordinary;
+  return after !== Infinity && state.idleFor() >= after && can(me, 'nap');
 }
 
 // Resting between things: now and then a little move (a look around, lounging, the cool lean,
@@ -786,8 +768,10 @@ function tired(me, state) {
 // aside: what is left then of `ms` is the answer.
 async function dwell(ms, g, state) {
   const me = g.me, start = clockNow();
+  if (me.restAgain) me.restAgain = false;
   while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !me.aside && !restless(me) && !tired(me, state) && !trips?.due(me)) {
     const r = Math.random(), a = me.anchor, level = activityOf(me), old = !modesAvailable || !modeOf(me);
+    const lastTick = me.ranAt;
     if (r < 0.25) await during(g, 'look', lookAround);
     else if ((r < 0.36 && a?.rest === 'sit' && a.ledge.kind !== 'text' && can(me, 'lounge')) || ((old || r >= 0.36) && r < 0.46 && a?.rest === 'lounge')) {
       during(g, 'lounge', () => { a.rest = a.rest === 'sit' ? 'lounge' : 'sit'; applyRest(me, a); });
@@ -797,6 +781,7 @@ async function dwell(ms, g, state) {
     // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
     // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end && !me.aside;) {
+      if (me.restAgain) return null;
       const noticed = hooks.weather?.notice(me);
       const decision = noticed?.decision ?? (noticed ? admit(me, { id: noticed.id, turn: true })
         : noticed !== false && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
@@ -808,13 +793,16 @@ async function dwell(ms, g, state) {
       }
       await tick(g);
     }
+    // Both the fidget and the invitation can finish without a frame.
+    if (!old && me.ranAt === lastTick) await tick(g);
   }
   return ms - (clockNow() - start) / activityOf(me).rest;
 }
 
 // One of its own things to do (an ability, like a capybara grazing), if it has any: first one that has something to
 // finish (`due(me)`: the armor a player skin has worn long enough), else any of them.
-const ownWays = me => ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
+export { pestsReady, aBug };
+export const ownWays = me => ownIdle(me.design).filter(id => can(me, id) && ability(id)?.idle && idleFitsRoom(me, id));
 async function somethingOfItsOwn(g, small = false) {
   const { me } = g, ways = ownWays(me);
   let decision;
@@ -849,6 +837,7 @@ export async function aliveLoop(g, state) {
     if (!import.meta.companionsEmbed && me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; const ms = rand(4000, 9000) * activityOf(me).rest; await during(g, 'hang', () => wait(ms, g)); await during(g, 'letGo', hooks.comeDown); continue; }
     me.idle = true; me.living = g.n;                 // (for the runtime: what it does now is of its own choice)
     left = await dwell(left ?? rand(4000, 9000) * after, g, state);
+    if (me.restAgain) { after = 1; left = null; continue; }
     if (trips?.due(me) && !me.lost && !restless(me)) {
       me.idle = false;
       await during(g, 'moveOn', trips.back);

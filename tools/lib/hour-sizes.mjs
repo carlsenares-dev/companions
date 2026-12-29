@@ -16,8 +16,8 @@ export const SIZES = {
   whet: 'small', polish: 'small', warcry: 'big', vulture: 'big?', descend: 'medium', chariot: 'big', warleap: 'big',
   // The cat: it pounces back and forth; it strolls over to somebody and rubs along them
   laserdot: 'medium', headbunt: ['small', 'medium'], meltdown: 'small', sitdown: 'small', pourdown: 'medium', nekoleap: 'medium',
-  // The duck goes over to the text to listen
-  debug: 'medium', bubble: 'medium',
+  // The duck goes over to the text to listen; its bath stays round it
+  debug: 'medium', bubble: 'medium', bathtime: 'small',
   // Byte: all its cells flash; with Bit it throws that one off in a high tumble
   bincount: 'medium', shiftwiggle: 'small', binaryhi: 'small', ninthbit: ['small', 'big'], bitcascade: 'medium', bitstream: 'medium',
   // Termi: hops until it drops; pounces; a pipe beside it; a friend hops and spins. Rails across the screen

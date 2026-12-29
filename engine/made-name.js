@@ -4,19 +4,10 @@
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-// Count objects and lists including the file itself, as in kept.rs.
-export const MAX_DEPTH = 64;
-
-// The same thing with the keys of every object in one order, or undefined if too deep.
-export function inOrder(value) {
-  function ordered(part, depth) {
-    if (!Array.isArray(part) && !isObject(part)) return part;
-    if (depth >= MAX_DEPTH) throw new RangeError();
-    const next = one => ordered(one, depth + 1);
-    return Array.isArray(part) ? part.map(next) : Object.fromEntries(Object.keys(part).sort().map(key => [key, next(part[key])]));
-  }
-  try { return ordered(value, 0); } catch { return undefined; }
-}
+// The same thing with the keys of every object in one order, so that the same thing always gives the same
+// text, however its objects were put together.
+export const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
+  : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, inOrder(value[key])])) : value);
 
 // The word of its own that a kind of file has: "skin" for "companion-skin". (Drafts and the names of files have just that word.)
 export const wordOf = kind => kind.replace(/^companion-/, '');

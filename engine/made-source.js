@@ -90,28 +90,8 @@ const isColor = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(val
 const listOf = (value, most) => (Array.isArray(value) ? value.slice(0, most) : []);
 
 // Whether two pieces of plain data are the same, in whatever order their fields are.
-// A later version's file can be locked before its depth is checked.
-export function same(a, b) {
-  if (a === b) return true;
-  const pending = [[a, b]];
-  while (pending.length) {
-    const [left, right] = pending.pop();
-    if (left === right) continue;
-    if (Array.isArray(left)) {
-      if (!Array.isArray(right) || left.length !== right.length) return false;
-      for (let i = 0; i < left.length; i++) pending.push([left[i], right[i]]);
-    } else {
-      if (!isObject(left) || !isObject(right)) return false;
-      const keys = Object.keys(left);
-      if (keys.length !== Object.keys(right).length) return false;
-      for (const key of keys) {
-        if (!Object.hasOwn(right, key)) return false;
-        pending.push([left[key], right[key]]);
-      }
-    }
-  }
-  return true;
-}
+export const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i])))
+  || (isObject(a) && isObject(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && same(a[key], b[key])));
 
 // A new source with everything known here that is right, or null when it can't be used: another plan or version,
 // no kind, or a drawing that isn't one. A part that isn't right is left out ("none"), and so is any other field.

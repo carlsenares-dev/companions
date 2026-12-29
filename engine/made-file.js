@@ -21,9 +21,9 @@
 // the paint somebody put over it (ink.js), for a drawing from what the engine can draw (design-check.js).
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
-import { cleanName, EVERYONE, inOrder, isMadeId, MAX_DEPTH, wordOf } from './made-name.js';
-import { cleanSource, MOST, picksOf as drawingPicks, same } from './made-source.js';
-import { LIMBS, followsOf as linksOf, namesOf, cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
+import { cleanName, EVERYONE, inOrder, isMadeId, wordOf } from './made-name.js';
+import { cleanSource, MOST, same } from './made-source.js';
+import { cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
 
@@ -82,19 +82,14 @@ const hasOnly = (value, needed, optional = []) => isObject(value) && needed.ever
 // in the file. Nothing is checked here: read the text back (readMade) before it's kept.
 // built: true when the design is what the build step gave of this source. For one that was kept, what readMade said of it.
 export function writeMade({ design, source = null, built }) {
-  const ordered = inOrder({ ...design, group: GROUP }), from = source && inOrder(source);
-  if (!ordered || (source && !from)) return '';
-  try {
-    const mark = built === true ? markBuilt(ordered, from) : built;
-    return JSON.stringify({ format: FORMAT, version: VERSION, design: ordered, ...(mark && { built: mark }), ...(from && { source: from }) });
-  } catch { return ''; }
+  const mark = built === true ? markBuilt(design, source) : built;
+  return JSON.stringify({ format: FORMAT, version: VERSION, design: inOrder({ ...design, group: GROUP }), ...(mark && { built: mark }), ...(source && { source: inOrder(source) }) });
 }
 // The mark of a design as it's in the file, always as long (maker/room.js counts bytes). Its id, its name and the names of its skins
 // say nothing about who made the rest, and a skin that its source doesn't have was never built.
 function markBuilt({ id, name, group, skins, ...design }, source) {
-  if (source?.skins != null && !Array.isArray(source.skins)) return null;
-  const had = new Set((source?.skins ?? []).map(one => one?.id)), its = Object.entries(skins ?? {}).filter(([key]) => had.has(key));
-  return markOf({ ...design, skins: Object.fromEntries(its.map(([key, skin]) => [key, isObject(skin) ? { ...skin, label: null } : skin])) })?.padStart(11, '0');
+  const had = new Set((source?.skins ?? []).map(one => one.id)), its = Object.entries(skins ?? {}).filter(([key]) => had.has(key));
+  return markOf({ ...design, skins: Object.fromEntries(its.map(([key, skin]) => [key, isObject(skin) ? { ...skin, label: null } : skin])) }).padStart(11, '0');
 }
 
 // ---------- reading ----------
@@ -102,37 +97,15 @@ function markBuilt({ id, name, group, skins, ...design }, source) {
 // Whether this is a version: a whole number from 1 on. One too high to count with (1e400) is one too.
 const wholeFromOne = version => typeof version === 'number' && version >= 1 && (Number.isInteger(version) || version === Infinity);
 
-// Count the containers in the text, including fields hidden by a later key.
-// Check the version first, as in kept.rs. Quoted brackets are ordinary letters.
-export function isTooDeep(text) {
-  let depth = 0;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '"') {
-      while (++i < text.length && text[i] !== '"') if (text[i] === '\\') i++;
-    } else if (ch === '{' || ch === '[') {
-      if (++depth > MAX_DEPTH) return true;
-    } else if (ch === '}' || ch === ']') depth--;
-  }
-  return false;
-}
-
-// The object in a text, or null for damage to the format, version, nesting or top-level keys.
-const laterSource = file => typeof file.source?.by === 'number' && file.source.by > SOURCE_BY;
-const fileIn = text => checkedIn(text)?.file;
-// Only the multi-kind store checks for repeated keys at the top level.
-// The companion reader uses the last value, just like JSON.parse.
-function checkedIn(text, distinct = true) {
+// The object in a text, or null for a damaged one: no JSON object, no `format` a kind can be called, no such version, or a
+// key at its top level that is there twice. Damaged is only that, for the desktop app too (`examine` in made.rs): what is
+// in a whole one, it doesn't look at.
+function fileIn(text) {
   let file;
   try { file = JSON.parse(text); } catch { return null; }
   if (!isObject(file) || typeof file.format !== 'string' || !/^[a-z-]{1,32}$/.test(file.format) || !wholeFromOne(file.version)) return null;
-  const known = Object.hasOwn(KINDS, file.format) && file.version <= KINDS[file.format].version;
-  if (distinct) {
-    const keys = membersOf(text).map(({ key }) => key);
-    if (new Set(keys).size !== keys.length) return null;
-  }
-  if (known && isTooDeep(text)) return laterSource(file) ? { file, newer: true } : null;
-  return { file, newer: !known };
+  const keys = membersOf(text).map(({ key }) => key);
+  return new Set(keys).size === keys.length ? file : null;
 }
 
 // The members of an object in a text that JSON.parse has read, in their order: [{ key, from, to }], the value being
@@ -157,17 +130,6 @@ function membersOf(text, at = text.indexOf('{')) {
 
 // The kind of file a text says it is, known here or not, or null when it says none: a damaged one, or one too long to be read.
 export const kindOf = text => (typeof text === 'string' && !isLonger(text) ? fileIn(text)?.format ?? null : null);
-// Only a label for a problem row. No part of this file becomes a design.
-export const problemName = text => problemLabel(text)?.name ?? null;
-export function problemLabel(text) {
-  if (typeof text !== 'string' || isTooLong(text)) return null;
-  try {
-    const file = JSON.parse(text), field = typeof file?.format === 'string' && Object.hasOwn(THING, file.format) ? THING[file.format] : null;
-    const animation = file?.format === DRAFT && file.source?.plan === 'animation' && file.source;
-    const name = (field && cleanName(file[field]?.name)) || cleanName(file?.name) || cleanName(animation?.play?.name) || cleanName(animation?.named) || null;
-    return { name, ...(isMadeId(animation?.for) && { companion: animation.for }) };
-  } catch { return null; }
-}
 // Whom a skin, an animation or a hat is for, and what it's called, as far as a file says so that can't be read: { for, name }, each null when it doesn't.
 export function saidIn(text) {
   const file = typeof text === 'string' && !isLonger(text) ? fileIn(text) : null, name = file?.[THING[file.format]]?.name;
@@ -199,10 +161,10 @@ export function readKept(text, options) {
 function readAny(text, { id, source = false } = {}) {
   if (typeof text !== 'string') return { problem: 'damaged' };
   if (isLonger(text)) return { problem: 'too-big' };
-  const { file, newer } = checkedIn(text) ?? {};
+  const file = fileIn(text);
   if (!file) return { problem: 'damaged' };
-  if (newer) return { problem: 'newer' };
-  const { format: kind } = file;
+  const { format: kind, version } = file;
+  if (!Object.hasOwn(KINDS, kind) || version > KINDS[kind].version) return { problem: 'newer' };
   const read = KINDS[kind].read(file, source);
   if (!read || (id !== undefined && read[THING[kind]].id !== id)) return { problem: 'refused' };
   const { left, ...parts } = read;
@@ -259,9 +221,10 @@ export function readMade(text, options) {
 }
 function read(text, { id, source: wanted = false } = {}) {
   if (typeof text !== 'string' || isLonger(text)) return { problem: 'damaged' };
-  const { file, newer } = checkedIn(text, false) ?? {};
-  if (!file || file.format !== FORMAT) return { problem: 'damaged' };
-  if (newer) return { problem: 'newer' };
+  let file;
+  try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
+  if (!isObject(file) || file.format !== FORMAT) return { problem: 'damaged' };
+  if (file.version !== VERSION) return { problem: wholeFromOne(file.version) && file.version > VERSION ? 'newer' : 'damaged' };
   if (!isObject(file.design)) return { problem: 'damaged' };
   const got = companionIn(file, wanted);
   if (!got || (id !== undefined && got.design.id !== id)) return { problem: 'refused' };
@@ -276,11 +239,7 @@ function companionIn(file, wanted) {
 }
 // (Compared with the design as it's in the file: another version's check can add something to it. A mark that can't be one
 // counts as none.)
-function builtIn({ design, built }, source) {
-  if (!isMark(built)) return null;
-  try { return { built: built === markBuilt(design, source) || built }; }
-  catch { return { built }; }
-}
+const builtIn = ({ design, built }, source) => isMark(built) && { built: built === markBuilt(design, source) || built };
 
 // Each gives { design, source, whole }, or null when the design is refused. whole: nothing of the two is lost.
 function readSkin(file) {
@@ -587,42 +546,29 @@ const DRAFT = 'companion-draft', DRAFT_VERSION = 1;
 export const MAX_FILE = 256 * 1024;
 export const isTooLong = text => text.length > MAX_FILE || (text.length > MAX_FILE / 3 && bytesIn(text) > MAX_FILE);
 
-// Version two protects a drawing's two marks and a separate animation's
-// record of a press. Version one keeps its original meaning and bytes.
 // The same drafts always give the same text. Nothing is checked here: a source that cleanSource gave comes back whole.
-export function writeDraft({ name = null, was = null, body, acts, touched = false, source, withCompanion = false, wentAlong = false, enablePointer = false, fromPicture = false }) {
+export function writeDraft({ name = null, was = null, source, withCompanion = false, wentAlong = false, enablePointer = false, fromPicture = false }) {
   if (withCompanion) source = { ...source, withCompanion: true };
   if (wentAlong) source = { ...source, wentAlong: true };
   if (enablePointer) source = { ...source, enablePointer: true };
   if (fromPicture) source = { ...source, fromPicture: true };
-  if (body) return JSON.stringify({ format: DRAFT, version: 2, name, ...(was && { was }), body, acts, touched, source: inOrder(source) });
-  const version = source?.plan === 'animation' && source.by === 2 ? 2 : DRAFT_VERSION;
-  return JSON.stringify({ format: DRAFT, version, name, was, source: inOrder(source) });
+  return JSON.stringify({ format: DRAFT, version: DRAFT_VERSION, name, was, source: inOrder(source) });
 }
 
 // text: the file's. Never throws. Returns { problem: 'damaged' } for what isn't a draft's file at all, else
 // { name, was, source }, for a skin with kind: 'skin' (an animation: 'animation', a hat: 'hat'). A drawing can also have
 // enablePointer or fromPicture set to true. With locked: true it says more than this version knows (a newer
 // version wrote it, or something in it would be lost by writing it again): source is then what can still be shown of it,
-// or null. A separate animation in an envelope the host accepts still has
-// an owner. Its whole text can travel with that companion or be discarded.
+// or null, and nothing may write over the file or take it away.
 export function readDraft(text) {
-  try { return draftIn(text); } catch { return { problem: 'damaged' }; }
-}
-function draftIn(text) {
   if (typeof text !== 'string') return { problem: 'damaged' };
   const closed = { name: null, was: null, source: null, locked: true };
   if (isTooLong(text)) return closed;
   let file;
   try { file = JSON.parse(text); } catch { return { problem: 'damaged' }; }
-  if (!isObject(file)) return { problem: 'damaged' };
-  const separate = file.version === 2 && file.source?.plan === 'animation' && file.source.by === 2;
-  const marked = file.version === 2 && file.source?.plan === 'free' && isMark(file.body) && isMark(file.acts) && typeof file.touched === 'boolean';
-  if (file.version !== DRAFT_VERSION && (file.format !== DRAFT || (!marked && !separate))) {
-    return wholeFromOne(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
-  }
-  if (file.format !== DRAFT || !isObject(file.source)) return { problem: 'damaged' };
-  if (isTooDeep(text)) return !separate && laterSource(file) ? closed : { problem: 'damaged' };
+  if (!isObject(file) || file.format !== DRAFT) return { problem: 'damaged' };
+  if (file.version !== DRAFT_VERSION) return Number.isInteger(file.version) && file.version > DRAFT_VERSION ? closed : { problem: 'damaged' };
+  if (!isObject(file.source)) return { problem: 'damaged' };
   // Only for the trip to Recently deleted. It isn't part of what somebody colored.
   const withCompanion = file.source.withCompanion === true;
   if (withCompanion) delete file.source.withCompanion;
@@ -634,30 +580,11 @@ function draftIn(text) {
   // Only the unfinished drawing needs to remember how it began.
   const fromPicture = !kind && file.source.fromPicture === true;
   if (fromPicture) delete file.source.fromPicture;
-  const { name = null, was = marked ? file.body : null } = file, source = separate ? drawingAnimation(file.source) : (its ? its.workIn : cleanSource)(file.source);
-  const record = marked && { body: file.body, acts: file.acts, touched: file.touched };
-  const whole = hasOnly(file, ['format', 'version', 'source'], marked ? ['name', 'was', 'body', 'acts', 'touched'] : ['name', 'was']) && same(source, file.source)
-    && (name === null || (name !== '' && cleanName(name) === name)) && ((!marked && was === null) || isMark(was));
-  if (!whole) {
-    const locked = { ...closed, ...kind, name: cleanName(name) || null, source };
-    if (separate && isMadeId(file.source.for) && hasOnly(file, ['format', 'version', 'source'], ['name', 'was'])
-        && [name, was].every(v => v === null || typeof v === 'string')) {
-      locked.owner = { plan, for: file.source.for, id: isMadeId(file.source.id) ? file.source.id : null };
-      if (withCompanion) locked.withCompanion = true;
-    }
-    return locked;
-  }
-  return { ...kind, ...record, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }), ...(fromPicture && { fromPicture }) };
+  const { name = null, was = null } = file, source = (its ? its.workIn : cleanSource)(file.source);
+  const whole = hasOnly(file, ['format', 'version', 'source'], ['name', 'was']) && same(source, file.source)
+    && (name === null || (name !== '' && cleanName(name) === name)) && (was === null || isMark(was));
+  return whole ? { ...kind, name, was, source, ...(withCompanion && { withCompanion }), ...(wentAlong && { wentAlong }), ...(enablePointer && { enablePointer }), ...(fromPicture && { fromPicture }) } : { ...closed, ...kind, name: cleanName(name) || null, source };
 }
-// In a locked animation's envelope only source can be an object. Put
-// the word first so taking it out leaves unknown values byte for byte.
-export function markLockedDraft(text, on) {
-  const next = on ? text.replace(/"source"\s*:\s*\{/, '$&"withCompanion":true,')
-    : text.replace(/("source"\s*:\s*\{)"withCompanion":true,/, '$1');
-  const file = readDraft(next);
-  return file.owner && !!file.withCompanion === on ? next : null;
-}
-
 // The source of a skin's draft with everything known here that is right, or null when it can't be used.
 const SKIN_WORK_BY = 1;
 function skinSource({ by, for: whose, id, skin }) {
@@ -675,33 +602,6 @@ function animationSource({ by, id, ...file }) {
   return got && got.play.id === id ? animationWork(got) : null;
 }
 export function animationWork({ for: whose, colors, follows, on, play }) { return { plan: 'animation', by: ANIMATION_WORK_BY, for: whose, id: play.id, colors, follows, on, play }; }
-// In a separate animation draft for a drawn companion a press describes the
-// actual letters and choices to check after the write, even after a restart.
-export function validAnimationPicture({ play, colors, names, follows, limbs }) {
-  const clean = solidsOf(colors, isPaint), checked = cleanPlay(play, clean);
-  return checked && !checked.left && same(clean, colors) && same(names, namesOf(names, ch => Object.hasOwn(clean, ch)) ?? {})
-    && same(follows, linksOf(follows, clean, { ...clean, ...Object.fromEntries(LIMBS.map(k => [k, true])) }))
-    && isObject(limbs) && Object.entries(limbs).every(([k, v]) => LIMBS.includes(k) && hasOnly(v, ['mark', 'how', 'color'])
-      && isMark(v.mark) && typeof v.how === 'string' && (v.color === null || isSolid(v.color)));
-}
-function drawingAnimation(source) {
-  const picture = ['play', 'colors', 'names', 'follows', 'limbs'];
-  const { id, start, choices, pointer, pending, body } = source;
-  if (!hasOnly(source, ['plan', 'by', 'for', 'id', 'start', 'choices', 'pointer', ...picture], ['pending', 'deleted', 'body', 'named'])
-      || (start === null ? source.named !== undefined : !source.named || cleanName(source.named) !== source.named)
-      || (body !== undefined && !isMark(body))
-      || (source.deleted !== undefined && (source.deleted !== true || start === null))
-      || !isMadeId(source.for) || !validAnimationPicture(source) || source.play.id !== id || !(start === null || isMark(start))
-      || !same(choices, drawingPicks(choices)) || typeof pointer !== 'boolean') return null;
-  if (pending !== undefined) {
-    if (!hasOnly(pending, ['press', 'input', 'result', 'slots', 'picks', 'pointer', 'enable'])
-        || !isMark(pending.input) || !isMadeId(pending.press) || !hasOnly(pending.result, picture) || !validAnimationPicture(pending.result)
-        || !Array.isArray(pending.slots) || !pending.slots.every(as => PICKED.includes(as) || SWITCHED.includes(as))
-        || !same(pending.picks, drawingPicks(pending.picks)) || !pending.slots.includes(pending.result.play.as)
-        || !(pending.pointer === null || typeof pending.pointer === 'boolean') || typeof pending.enable !== 'boolean') return null;
-  }
-  return source;
-}
 // And for a hat.
 const HAT_WORK_BY = 1;
 function hatSource({ by, for: whose, id, hat: json, over, start, mirror }) {
@@ -721,12 +621,8 @@ export const listOfWork = source => (source && WORKS.includes(source.plan) ? lis
 // A short mark of a source: the same one for the same source, in whatever order its fields come, today and after a
 // restart. (cyrb53: 53 bits. It tells changes apart, it isn't for anything secret.)
 export function markOf(source) {
-  const ordered = inOrder(source);
-  if (ordered === undefined) return null;
-  let bytes;
-  try { bytes = new TextEncoder().encode(JSON.stringify(ordered)); } catch { return null; }
   let a = 0xdeadbeef, b = 0x41c6ce57;
-  for (const byte of bytes) {
+  for (const byte of new TextEncoder().encode(JSON.stringify(inOrder(source)))) {
     a = Math.imul(a ^ byte, 2654435761);
     b = Math.imul(b ^ byte, 1597334677);
   }

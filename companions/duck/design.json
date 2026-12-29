@@ -169,7 +169,7 @@
     "no": ["lean"],
     "attack": "bathwave",
     "sleep": "headtuck",
-    "idle": ["debug"]
+    "idle": ["debug", "bathtime"]
   },
   "skins": {
     "black": { "colors": { "K": "#F3F0EA", "k": "#F3F0EA", "H": "#1C1A1A" } },

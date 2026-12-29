@@ -499,16 +499,16 @@ for (const [label, deep] of [['lists', deepLists(40_000)], ['objects', deepObjec
     return readKept(JSON.stringify(value).replace('"DEEP"', deep), { id: ID });
   };
 
-  test(`very deep ${label} in an unknown field are damaged`, () => {
-    assert.deepEqual(withDeep('note', false), { problem: 'damaged' });
-    assert.deepEqual(withDeep('note', true), { problem: 'damaged' });
+  test(`very deep ${label} in an unknown field only lock`, () => {
+    assert.deepEqual(withDeep('note', false), kept(file(), true));
+    assert.deepEqual(withDeep('note', true), kept(file(), true));
   });
 
   test(`very deep ${label} in a known field are answered like any wrong value`, () => {
     assert.deepEqual(['format', 'version'].map(key => withDeep(key, false)), Array(2).fill({ problem: 'damaged' }));
-    assert.deepEqual(['for', 'color'].map(key => withDeep(key, false)), Array(2).fill({ problem: 'damaged' }));
-    assert.deepEqual(['id', 'colors', 'moves', 'sparkle'].map(key => withDeep(key, true)), Array(4).fill({ problem: 'damaged' }));
-    assert.deepEqual(withDeep('name', true), { problem: 'damaged' });
+    assert.deepEqual(['for', 'color'].map(key => withDeep(key, false)), Array(2).fill({ problem: 'refused' }));
+    assert.deepEqual(['id', 'colors', 'moves', 'sparkle'].map(key => withDeep(key, true)), Array(4).fill({ problem: 'refused' }));
+    assert.deepEqual(withDeep('name', true), kept(file({ color: color({ name: PINK }) }), true));
   });
 }
 
@@ -755,8 +755,8 @@ const plainEnd = good.slice(0, -1);
 const colorEnd = good.slice(0, -2);
 
 for (const [label, build, expected] of [
-  ['very deep lists', () => full(`{"note":${deepLists(lists)},${good.slice(1)}`, ' ', ''), damaged],
-  ['very deep objects', () => full(`${colorEnd},"note":${deepObjects(objects)}}}`, ' ', ''), damaged],
+  ['very deep lists', () => full(`{"note":${deepLists(lists)},${good.slice(1)}`, ' ', ''), kept(file(), true)],
+  ['very deep objects', () => full(`${colorEnd},"note":${deepObjects(objects)}}}`, ' ', ''), kept(file(), true)],
   ['as many keys at the top as fit', () => full(plainEnd, i => `,"_${i.toString(36)}":0`, '}'), kept(file(), true)],
   ['as many escaped keys at the top as fit', () => full(plainEnd, i => `,"\\u005f${i.toString(36)}":0`, '}'), kept(file(), true)],
   ['as many keys inside the color as fit', () => full(colorEnd, i => `,"_${i.toString(36)}":0`, '}}'), kept(file(), true)],

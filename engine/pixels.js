@@ -15,9 +15,6 @@ export const colorOf = (tag, c, r, now, look, ink) => (isBodyTag(tag) ? look.col
 // One square, with its ink if it has one.
 export const square = (c, r, tag, ink) => (ink === undefined ? [c, r, tag] : [c, r, tag, ink]);
 
-// How big an eye is: [columns, rows] (drawEyes in rig.js draws them).
-export const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);
-
 // Parse ASCII art into pixels. '.' and ' ' are empty; legend maps characters to tags.
 // (ox, oy) is the art's top-left cell in body coordinates.
 export function sprite(art, legend, ox = 0, oy = 0) {

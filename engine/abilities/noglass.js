@@ -7,7 +7,7 @@
 // shave() is the scene with their run tokens, his own first; false when there's no room for the glass.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, chance, lerp, isCurrent, still, easeOut, easeInOut, rand } from '../core.js';
+import { env, wait, animate, chance, lerp, isCurrent, still, easeOut, easeInOut, rand, may } from '../core.js';
 import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -37,6 +37,7 @@ const STAND = [[0, 7, DARK], [0, 8, RIM], [-1, 8, DARK], [1, 8, DARK], ...[-3, -
 
 function glassProp(me, room) {
   const s = me.s, M = { kind: 'shavingglass', owner: me, layer: -1, up: 0, shine: -1, comb: null, guest: null, fly: null, draw(now) {
+    if (!room) return;
     const q = room.ledge.geom(), ctx = env.ctx, x = q ? q.x1 + room.dx : room.x, y = q ? q.y : me.y;
     const X = Math.round(x), Y = Math.round(y - HIGH * s + (1 - M.up) * 19 * s);
     M.at = { x, y: y - HIGH * s };
@@ -56,9 +57,11 @@ function glassProp(me, room) {
       const high = eyes.length ? F.y - F.jump + F.bob - pointOf(F, eyes[0]).y : (F.shape.leg + F.shape.bh / 2) * F.s;
       drawCopy(F, now, { x: X, y: Math.round(Y + high - F.jump), pose: { eyes: look }, shape: { ...F.shape, view: 'front', face: -F.face } });
     }
+    if (M.comb?.alpha != null) ctx.globalAlpha *= M.comb.alpha;
     if (M.comb) blit(combPx, X - M.comb.x * 0.6 * s, Y + (M.comb.y + HIGH - 1) * s, s, now, me.look);
     ctx.restore();
   }, drawFront(now) {
+    if (M.comb?.alpha != null) env.ctx.globalAlpha *= M.comb.alpha;
     if (M.comb) blit(combPx, me.x + M.comb.x * s, me.y - me.jump + M.comb.y * s, s, now, me.look);
   } };
   props.add(M);
@@ -141,10 +144,43 @@ export async function shave([g, gF]) {
   }
 }
 
+// He combs each side once and studies the comb alone in the glass.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target } = me, { eyes } = p;
+  const room = roomBeside(me, 14, { gap: 0, height: 16 }), dir = room?.side ?? 1;
+  const glass = glassProp(me, room), comb = { x: 0, y: -4, alpha: 0 };
+  const move = (x, y, alpha, ms) => {
+    const from = { ...comb };
+    return animate(ms, g, t => {
+      const k = easeInOut(t);
+      comb.x = lerp(from.x, x, k); comb.y = lerp(from.y, y, k); comb.alpha = lerp(from.alpha, alpha, k);
+    });
+  };
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = room ? dir > 0 ? 'right' : 'left' : 'down';
+    await animate(1500, g, t => { glass.up = easeInOut(t); });
+    glass.comb = comb;
+    await move(2 * dir - 1, -8, 1, 1000);
+    await move(3 * dir - 1, -6, 1, 1400);
+    await move(-2 * dir - 1, -8, 1, 1300);
+    await move(-3 * dir - 1, -6, 1, 1400);
+    await wait(1200, g);
+    p.eyes = 'closed';
+    await move(0, -4, 0, 1000);
+    await animate(1500, g, t => { glass.up = 1 - easeInOut(t); });
+  } finally {
+    props.delete(glass);
+    p.eyes = eyes; me.target = target;
+  }
+}
+
 export default {
   label: 'No reflection',
-  size: 'big',
+  size: ['small', 'big'],
   async idle(g) {
+    if (!may(g, 'big')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

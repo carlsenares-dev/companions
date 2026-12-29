@@ -5,7 +5,7 @@
 // blow() is for its other moves too (it wakes up with a snort of water).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, tick, rand, hash, easeOut, easeInOut } from '../core.js';
+import { may, env, wait, animate, tick, rand, hash, clamp, easeOut, easeInOut } from '../core.js';
 import { pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -31,10 +31,25 @@ function holeOf(me) {
 
 // The fountain as a prop behind it: a column `h` of its pixels high, flowing, wider at the top,
 // and the rainbow in the spray a little ahead of it, `bow` of the way in (0..1).
-function fountain(me) {
+function fountain(me, soft = false) {
   const f = { kind: 'spout', owner: me, h: 0, bow: 0 };
   f.draw = now => {
     const ctx = env.ctx, s = me.s, hole = holeOf(me), x0 = Math.round(hole.x - s), y0 = Math.round(hole.y);
+    if (soft) {
+      const x = hole.x - me.face * s / 4;
+      for (let r = 0; r < Math.round(f.h); r++) for (const c of [0, 1]) { ctx.fillStyle = WATER[c ? 3 : 2]; ctx.fillRect(Math.round(x + (c - 1) * s), Math.round(hole.y - (r + 1) * s), s, s); }
+      // What it threw up comes down on both sides of it, onto its back.
+      for (const [j, delay, high] of [[-3, 0.1, 5], [2.2, 0.16, 5.5], [-1.8, 0.26, 6], [3.2, 0.3, 4.6]]) {
+        const t = clamp((f.fall - delay) / 0.62, 0, 1);
+        if (t <= 0 || t >= 1) continue;
+        ctx.save();
+        ctx.globalAlpha *= Math.min(1, 4 * t, 4 * (1 - t));
+        ctx.fillStyle = WATER[3];
+        ctx.fillRect(Math.round(x + (j * t - 0.5) * s), Math.round(hole.y - high * Math.sin(Math.PI * t) * s), s, s);
+        ctx.restore();
+      }
+      return;
+    }
     if (f.bow > 0) {
       ctx.globalAlpha = 0.55 * f.bow;
       const bx = Math.round(hole.x + me.face * AHEAD * s);
@@ -97,10 +112,36 @@ export async function blow(g, { height = 11, ms = 1500, rainbow = true } = {}) {
   }
 }
 
+// Two soft breaths lift a little water and let it fall back onto the whale.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes } = p, { steady } = me;
+  if (!me.anchor) return;
+  const f = fountain(me, true);
+  f.fall = 0;
+  try {
+    me.steady = true;
+    p.eyes = 'closed';
+    await wait(950, g);
+    props.add(f);
+    for (let n = 0; n < 2; n++) {
+      await animate(2850, g, t => {
+        f.h = 4.4 * Math.sin(Math.PI * Math.min(1, 1.5 * t)) ** 2;
+        f.fall = t;
+      });
+      await wait(850, g);
+    }
+  } finally {
+    props.delete(f);
+    me.steady = steady;
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Sprays water',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     if (!me.anchor) return;
     await blow(g);

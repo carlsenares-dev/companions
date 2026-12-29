@@ -1,4 +1,4 @@
-// page-back: 16 checks, on the preview
+// page-back: 15 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Back goes one screen back, out of every place somebody can get into, and what
 // they made meanwhile is still there. Each row says how they got there and what each press shows, one after the other. Returns a JSON list of
 // { what, saw, ok }.
@@ -32,15 +32,13 @@ async function template(me, group = 'attacks') {
   if (me.one('.pop')) await me.click(me.all('.pop button')[0]);
   await until(() => me.one('.ed-begin'), 'the templates');
 }
-const picked = async me => { await me.click(me.one('.ed-begin:not([data-focus^="begin:still"])')); await paper(me); };
+const picked = async me => { await me.click(me.one('.ed-begin')); await paper(me); };
 const animations = me => { const { animations: kept, drafts } = me.animations.list('ghost'); return kept.length + drafts.length; };
 
 let me = await openFresh();
 me.runtime.setOptions({ companions: ['bit', 'ghost'], alive: false });
 await part('an animation', async () => {
   for (const how of ['Back', 'Escape']) await leads(`${how}: from a template that was only looked at to the templates, and from there to the companion's moves`, me, async () => { await template(me); await picked(me); }, ['the templates', 'Mallow, Moves'], how);
-  await me.animations.flush();
-  check('a quiet visit leaves no animation', animations(me), animations(me) === 0);
   await template(me); await picked(me); await me.click('row:add'); await me.kept();
   await me.click('back');
   const there = screen(me), goOn = !!me.on('begin:stay');

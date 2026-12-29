@@ -63,9 +63,34 @@ export function filled(g, read) {
 // screen pixels).
 const SIGN = '#23304A', RIM = '#8C97BC';
 const unitOf = me => Math.max(1, Math.round(readable(me.s) * 0.5));
-export function tagProp(me, text, { from = 1 } = {}) {
-  const tag = { kind: 'percentTag', owner: me, text, k: 1, turn: 0, drop: 0, drawFront() {
+export function tagProp(me, text, { from = 1, compact = false } = {}) {
+  const packed = str => {
+    let c = 0;
+    const cells = [...str].flatMap(ch => {
+      const x = c;
+      c += ch === '.' ? 0 : 4;
+      return glyph(ch).flatMap((line, r) => [...line].flatMap((bit, col) => bit === '#' ? [ch === '.' ? [x - 1, r + 1] : [x + col, r]] : []));
+    });
+    return { cells, width: c - 1 };
+  };
+  const tag = { kind: 'percentTag', owner: me, text, k: 1, turn: 0, drop: 0, alpha: 1, next: null, blend: 0, drawFront() {
     if (tag.k <= 0 || !me.bbox) return;
+    if (compact) {
+      const ctx = env.ctx, s = me.s, w = 21, x = Math.round(clamp(me.x - 10 * s, 0, Math.max(0, env.W - w * s))), y = Math.round(me.bbox.t - 9 * s);
+      ctx.save(); ctx.globalAlpha *= tag.alpha;
+      ctx.fillStyle = RIM; ctx.fillRect(x, y, w * s, 8 * s);
+      ctx.fillStyle = SIGN; ctx.fillRect(x + s, y + s, (w - 2) * s, 6 * s);
+      const ink = (str, alpha) => {
+        const { cells, width } = packed(str), left = x + Math.floor((w - width) / 2) * s;
+        ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = '#FFFFFF';
+        for (const [c, r] of cells) ctx.fillRect(left + c * s, y + (r + 1) * s, s, s);
+        ctx.restore();
+      };
+      ink(tag.text, 1 - tag.blend);
+      if (tag.next) ink(tag.next, tag.blend);
+      ctx.restore();
+      return;
+    }
     const ctx = env.ctx, u = unitOf(me), w = textWidth(tag.text) + 6, h = 11;
     const x = clamp(me.x + (from - me.shape.bw / 2) * me.s, 2, Math.max(2, env.W - (w + 1) * u)), y = me.bbox.t - 4 * u + tag.drop;
     const box = (c, r, cw, ch, color) => { ctx.fillStyle = color; ctx.fillRect(c * u, r * u, cw * u, ch * u); };

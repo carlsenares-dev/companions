@@ -22,6 +22,7 @@ import * as fx from '../../engine/particles.js';
 import * as fights from '../../engine/fights.js';
 import { findWay, getAway } from '../../engine/getaway.js';
 import { travelTo, arrive, fallDown, fallOn, generalWay, walkOn } from '../../engine/travel.js';
+import { setMode } from '../../engine/modes.js';
 import { drawWindow } from '../../engine/skywindows.js';
 import { catchFlake, playInSnow } from '../../engine/weather/moves.js';
 import { fighters } from '../../engine/abilities/snowballfight.js';
@@ -116,6 +117,13 @@ import { hug as cupidHug } from '../../engine/abilities/hugmother.js';
 import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
+import { setMode } from '../../engine/modes.js';
+import { bowToYou, contest } from '../../engine/abilities/playerbows.js';
+import { likeness } from '../../engine/abilities/playerlikeness.js';
+import { sortFew, findOne } from '../../engine/abilities/playerpockets.js';
+import { swap as swapBlocks } from '../../engine/abilities/playerswap.js';
+import armorIdle from '../../engine/abilities/playerarmor.js';
+import saveTrip from '../../engine/abilities/playersave.js';
 import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
 import * as playercake from '../../engine/abilities/playercake.js';
@@ -216,8 +224,8 @@ import { watching } from '../../engine/abilities/lookintoit.js';
 import { lookingFor } from '../../engine/abilities/findpip.js';
 import { saved } from '../../engine/abilities/savepoint.js';
 import { speakerPixels, standPixels } from '../../engine/party-props.js';
-import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, FILE, HEART, ZED, BANG, NOTES, PARTY_COLORS,
-  ROPE } from '../../engine/props.js';
+import { chairPixels, CHAIR_SEAT, bedBackPixels, blanketPixels, BED, castlePixels, thinkPixels, chutePixels, CHUTE_PATTERNS, ITEMS, HEART, ZED, BANG, NOTES, ROPE } from '../../engine/props.js';
+import { FILE, PARTY_COLORS } from '../../engine/game-art.js';
 import { HOOK_GUN, HOOK, wormholePixels } from '../../engine/way-art.js';
 import { makePest, spawnPest, pestAppears, BUG_LOOKS, GLITCH_SCHEMES } from '../../engine/pestkinds.js';
 import { wander } from '../../engine/wander.js';
@@ -1781,14 +1789,14 @@ let begins = 0;
 
 // Runs one recording from the start. onFrame(elapsed, draw) is called on every frame; draw(ctx)
 // paints the moment. A row can bring others along (row.with: [{ design, start }], put down at
-// their own starts): strip.run gets their run tokens too, run(g, world, others). Every frame is drawn (into a scratch canvas when nobody keeps it), because
+// their own starts): strip.run gets their run tokens too, run(g, world, others). strip.mode: the screen's mode while it plays (modes.js). Every frame is drawn (into a scratch canvas when nobody keeps it), because
 // drawing records where the companion's hands are, which some actions use.
 const scratch = document.createElement('canvas').getContext('2d');
 async function play(strip, row, onFrame) {
   clock.reset(START, seedOf(`${strip.id}:${row.label}`));
   resetPointer();                                    // each recording has its own pointer input
   fx.clear(); props.clear();
-  const world = makeWorld(strip, row.design);
+  const world = makeWorld({ ...strip, ...row.scene }, row.design);
   scratch.canvas.width = world.w; scratch.canvas.height = world.h;
   const me = makeCompanion(row.design, world.S);
   row.setup?.(me);
@@ -1797,10 +1805,11 @@ async function play(strip, row, onFrame) {
     arrive(c, { ledge, dx: at * world.S - ledge.geom().x1, rest: 'stand' });
     snapShape(c);
   };
-  putDown(me, strip.start);
+  putDown(me, row.scene?.start ?? strip.start);
   const others = (row.with || []).map(o => { const c = makeCompanion(o.design, world.S); putDown(c, o.start); return c; });
   const everyone = [...others, me];
   cast.splice(0, cast.length, ...everyone);           // they're the ones on screen (so they see each other)
+  setMode(strip.mode, cast);
   const g = startRun(me), t0 = clock.now();
   begins = 0;
   world.begins = () => { begins = clock.now() - t0; };
@@ -1842,7 +1851,7 @@ async function play(strip, row, onFrame) {
 // worlds of different sizes line up.
 async function recordRow(sheet, r, strip, row, n, per = n) {
   const total = strip.ms ?? await play(strip, row, () => false), from = begins;
-  const times = Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : from + (i * (total - from)) / (n - 1)));
+  const times = row.moments?.(total) ?? Array.from({ length: n }, (_, i) => (strip.ms ? (i * total) / n : from + (i * (total - from)) / (n - 1)));
   let k = 0;
   await play(strip, row, (elapsed, draw) => {
     if (k >= n || elapsed < times[k]) return false;
@@ -2051,7 +2060,49 @@ const bedNight = (g, ms, then = () => {}) => {
   let slept = 0;
   return acts.nap(g, { wakeUp: () => { if (!slept) { slept = clock.now(); then(); } return clock.now() - slept > ms; } }, { minMs: 0 });
 };
+// What they do of their own in a calm mode, where the same thing goes on more quietly (`may` in records.js): [the companion, its ability].
+const QUIET = [
+  ['apps', 'Quiet moments: apps', [['unread', 'deepbreath'], ['packet', 'pingpong'], ['almost', 'timeleft'], ['chrome', 'toomanytabs'], ['explorer', 'bottomless'], ['discord', 'ping'], ['firefox', 'nightside'],
+    ['mail', 'letters'], ['excel', 'excelsum'], ['docker', 'spout'], ['obsidian', 'twinkle']]],
+  ['animals', 'Quiet moments: animals', [['raccoon', 'foodwash'], ['otter', 'pebblejuggle'], ['red-panda', 'leafnibble'], ['frog', 'throatballoon'], ['bee', 'flowerdust'], ['pigeon', 'cooing'], ['duck', 'debug'],
+    ['white-rabbit', 'bylate'], ['snake', 'tailbite'], ['blue-jackal', 'touchup'], ['snail', 'rainshower'], ['jellyfish', 'twinkle']]],
+  ['figures', 'Quiet moments: figures', [['krampus', 'chainrattle'], ['jack-o-lantern', 'gutter'], ['pinocchio', 'fibs'], ['dracula', 'noglass'], ['red-hood', 'baddisguise'], ['cthulhu', 'oldonetap'],
+    ['scream', 'silentscream'], ['zeus', 'cloudthrone'], ['poseidon', 'fountain'], ['anansi', 'storybox'], ['kratt', 'stackwork'], ['matryoshka', 'findpip']]],
+  ['things', 'Quiet moments: things', [['spark', 'twinkle'], ['usb', 'plugin'], ['qubit', 'superposition'], ['rgb', 'colormix'], ['clock', 'windup'], ['cactus', 'rainshower'], ['kasa-obake', 'rainshower'],
+    ['yoyo', 'upanddown'], ['odd-sock', 'loosethread']]],
+  ['more', 'Quiet moments: more of them', [['glyph', 'moodletters'], ['glyph', 'hideintext'], ['corner', 'cornerdrift'], ['terminal', 'cursorloose'], ['pig', 'truffles'], ['hermit-crab', 'househunt'], ['axolotl', 'regrow'], ['baby-dragon', 'marshmallow'], ['zombie', 'loosearm'], ['spider', 'knit'], ['cassette', 'rewind'], ['recycle-bin', 'burp'], ['paint', 'paintover'], ['duo', 'nudge']]],
+  ['others', 'Quiet moments: and others', [['gopher', 'afteryou'], ['dino', 'dinogame'], ['hannah', 'leadtohoney'], ['nutcracker', 'mouseking'], ['mona-lisa', 'monamissing'], ['nota-bot', 'notagrid'], ['nota-bot', 'notaword'], ['hermes', 'cattletrick'], ['bastet', 'catcourt'], ['kitsune', 'inarishrine'], ['ratatoskr', 'worldtree'], ['heinzel', 'unseenwork']]],
+  ['second-apps', 'Quiet moments: a second one, apps and things',
+    [['lag', 'catchup'], ['loose-shadow', 'sundial'], ['clawd', 'noodling'], ['terminal', 'pipeworks'], ['coffee', 'aroma'],
+    ['floppy', 'clickclack'], ['clippy', 'bendwire'], ['recycle-bin', 'bringsback'], ['spotify', 'sharedbuds'], ['vscode', 'straighten'],
+    ['mine', 'fiftyfifty'], ['chicken-hut', 'witchbrew'], ['bit', 'colorcycle'], ['camelia', 'colorcycle'], ['lucky-cat', 'kobancall']]],
+  ['second-animals', 'Quiet moments: a second one, animals',
+    [['hamster', 'sharesnack'], ['hedgehog', 'sharesnack'], ['panda', 'topple'], ['pig', 'mudbath'], ['sheep', 'staticwool'],
+    ['chicken', 'proudegg'], ['tardigrade', 'shrugoff'], ['axolotl', 'growup'], ['baby-dragon', 'firesneeze'], ['easter-bunny', 'paintegg'],
+    ['dino', 'nightfall'], ['dino', 'dinogame'], ['kappa', 'bowback'], ['ahuizotl', 'pooldip'], ['baku', 'dreameat'], ['pegasus', 'stargaze']]],
+  ['second-figures', 'Quiet moments: a second one, figures',
+    [['elf', 'workshop'], ['snowman', 'snowfall'], ['gingerbread', 'catchme'], ['gopher', 'popup'], ['lisp-alien', 'flagwave'],
+    ['humpty-dumpty', 'greatfall'], ['sherlock', 'threepipes'], ['frankenstein', 'wrongstitch'], ['robin-hood', 'robinbush'], ['hades', 'wisp'],
+    ['artemis', 'moonrise'], ['cupid', 'hugmother'], ['jiangshi', 'paperslip'], ['ferris', 'crabrave'], ['hannah', 'leadtohoney']]],
+  ['third-apps', 'Quiet moments: apps and things, too',
+    [['unread', 'undertherug'], ['usb', 'lightshow'], ['packet', 'courier'], ['rgb', 'squabble'], ['almost', 'stuck99'], ['chrome', 'guessload'],
+    ['explorer', 'secondcopy'], ['discord', 'typesforages'], ['clock', 'tentoten'], ['firefox', 'trackers'], ['mail', 'postpile'],
+    ['excel', 'excelerror'], ['docker', 'boxinbox'], ['jack-o-lantern', 'carve'], ['qubit', 'entangle']]],
+  ['third-animals', 'Quiet moments: animals and more, too',
+    [['raccoon', 'binraid'], ['otter', 'shellcrack'], ['red-panda', 'standtall'], ['frog', 'flysnack'], ['bee', 'honeyfill'],
+    ['pigeon', 'nothingthere'], ['snake', 'framed'], ['blue-jackal', 'falseking'], ['white-rabbit', 'herald'], ['yoyo', 'cradle'],
+    ['odd-sock', 'sockmatch'], ['matryoshka', 'nestopen'], ['cactus', 'seasons'], ['persephone', 'seasons'], ['duck', 'bathtime']]],
+  ['third-figures', 'Quiet moments: figures, too',
+    [['krampus', 'rawr'], ['pinocchio', 'birdnose'], ['dracula', 'nightmusic'], ['red-hood', 'bigeyes'], ['cthulhu', 'oldonestars'],
+    ['scream', 'inthepainting'], ['zeus', 'juggle'], ['poseidon', 'conch'], ['anansi', 'threadswing'], ['kasa-obake', 'umbrellaspin'],
+    ['kratt', 'breadladder']]],
+];
+const quietStrips = QUIET.map(([id, title, list]) => ({ S: 4, w: 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
+  cast: [...new Set(list.map(([who]) => who))], about: 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.',
+  rows: ds => list.map(([who, thing]) => ({ design: ds[who], label: ds[who].name, setup: me => { me.stripMove = thing; } })), run: g => ability(g.me.stripMove).idle(g) }));
+
 const STRIPS = [
+  ...quietStrips,
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
     about: 'A red badge pops up on its corner and counts up, faster and faster, till it shakes it off. And it jiggles, as icons do while they are arranged, doesn\'t like the cross at all, and pokes it away.',
@@ -2194,6 +2245,36 @@ const STRIPS = [
     about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
     run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
+  { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
+    about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
+    rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>
+      ['gardener', 'keeper'].map((key, i) => {
+        const x = { Hello: 39, Swap: 43, Cake: 49 }[move];
+        return { design: testDesign(key), label: move + '\n' + key, setup: me => { me.demo = move; },
+          scene: { start: [0, x ? 14 : move === 'Bridge' ? 17 : move === 'Pool' ? 51 : 29],
+            blocks: move === 'Bridge' ? [[0, 25, 34], [47, 80, 34]] : [[0, 58, 34]] },
+          with: x ? [{ design: testDesign(i ? 'gardener' : 'keeper'), start: [0, x] }] : [] };
+      })),
+    run: async (g, w, [friend]) => {
+      const me = g.me, move = me.demo;
+      setMode('ambient', cast);
+      try {
+        if (move === 'Bow') return await bowToYou(g);
+        if (move === 'Hello') return await contest([g, friend]);
+        if (move === 'Figure') return await likeness(g);
+        if (move === 'Pocket') return await findOne(g, false);
+        if (move === 'Sort') return await sortFew(g, [-11, 11]);
+        if (move === 'Swap') return await swapBlocks([g, friend]);
+        if (move === 'Cake') return await playercake.two([g, friend], playercake.tableForTwo(me, friend.me, true), true);
+        if (move === 'Armor') return await armorIdle.idle(g);
+        const bridge = move === 'Bridge', spot = bridge ? blockSpot(1, 57, w) : floorSpot(69, w);
+        const from = me.anchor.ledge;
+        Object.assign(me, { anchor: null, moving: true, dest: spot });
+        if (bridge) await buildAcross(spot, g, from, { calm: true });
+        else await saveTrip.travel(spot, g, from);
+        arrive(me, spot);
+      } finally { setMode(null); }
+    } },
   // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
   { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
     about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',
@@ -4634,14 +4715,18 @@ async function kobanProof() {
   return sheet;
 }
 
-export async function buildPreviewSheets(ids, onProgress = () => {}) {
+export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
   const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
   for (const id of ids) if (shared[id]) await add(async () => shared[id](await loadDesigns()));
-  for (const strip of strips) await add(async () => stripSheet(strip, strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE))), `${strip.id}.png`));
+  for (const strip of strips) {
+    const ds = strip.cast ? await loadDesigns(strip.cast === 'all' ? null : strip.cast) : plain(await loadDesigns(Object.keys(REFERENCE)));
+    if (attacks && strip.id === 'duel-attacks') await add(() => selectedAttacks(strip, ds, attacks));
+    else await add(() => stripSheet(strip, ds, `${strip.id}.png`));
+  }
   for (const design of Object.values(designs)) {
     const one = { [design.id]: design };
     await add(() => portraitSheet(design));
@@ -4658,6 +4743,46 @@ export async function buildPreviewSheets(ids, onProgress = () => {}) {
     if (design.id === 'lucky-cat') await add(kobanProof);
   }
   return sheets;
+}
+
+// A close look at particular moves, even when their companion has several. For each pest, keep a digest
+// of the pixels of every frame in order, including the ones between the moments a strip would show.
+async function selectedAttacks(strip, ds, attacks) {
+  const rows = [];
+  for (const [name, id, move = 'own'] of attacks) {
+    const design = ds[id], style = attackStyle(design), label = `${id}\n${name}`;
+    const attack = move === 'own' ? acts.attackWith(style) : ability(style).moves.find(m => m.id === move).move.attack;
+    for (const type of ['bug', 'glitch']) {
+      const frames = [], digest = data => crypto.subtle.digest('SHA-256', data);
+      await play({ ...strip, id: type, run: g => acts.pestFight(g, g.me.anchor, type, attack) }, { design, label }, (_, draw) => {
+        const { width, height } = scratch.canvas;
+        scratch.clearRect(0, 0, width, height);
+        draw(scratch);
+        frames.push(digest(scratch.getImageData(0, 0, width, height).data));
+        return true;
+      });
+      const sum = await digest(await new Blob(await Promise.all(frames)).arrayBuffer());
+      console.log(`@pest ${name} ${type} ${frames.length} ${Array.from(new Uint8Array(sum), v => v.toString(16).padStart(2, '0')).join('')}`);
+    }
+    const other = [{ design: ds.clawd, start: ['floor', 18 + Math.ceil(sizeOf(design).w / 2) + 10] }];
+    for (const way of [null, 'back']) rows.push({ design, label: way ? 'back' : label, with: other,
+      setup: me => { me.stripMove = { move, way, fate: way ? 'out' : 'hit' }; } });
+    if (['patpat', 'toast', 'bident'].includes(name)) {
+      // Use the first pass to find the flurry. Keep the first eight pictures for the wind-up
+      // and the touches, the next eight for the tumble, victory and helping the other up.
+      let attack;
+      rows.push({ design, label: `${name}\nwins`, with: other,
+        setup: me => { me.stripMove = { move, final: true, began: ({ S }) => { attack = S; } }; },
+        moments(total) {
+          if (!attack.counted) throw new Error(`${name} never finished`);
+          const first = attack.firstAt - START, last = attack.lastBlow - START;
+          return [240, ...Array.from({ length: 7 }, (_, i) => first + (last - first) * i / 6),
+            ...[160, 340, 540, 780, 1080, 1300].map(t => last + t), (last + 1300 + total) / 2, total];
+        } });
+    }
+  }
+  return stripSheet({ ...strip, frames: 16, wrap: 8, S: 3, rows: () => rows,
+    run: (g, w, [foe]) => fights.attackOnce(g, foe, { ...g.me.stripMove, area: pictureOf(w), ledges: () => [FLOOR] }) }, ds, 'duel-attacks.png');
 }
 
 // ---------- all of it ----------

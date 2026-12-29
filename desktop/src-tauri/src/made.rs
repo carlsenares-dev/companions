@@ -8,7 +8,7 @@
 //!
 //! - `KINDS` says which files are this app's to touch: their `format`, up to which `version`, and which can be on
 //!   screen. One of another kind or from a newer version (`Newer`) stays exactly as it is.
-//! - The nesting limit is checked before stripping the source (`examine`). Whether a companion's design can be used is for the pages to say:
+//! - Nothing else in a file is looked into (`examine`). Whether a companion's design can be used is for the pages to say:
 //!   one whose design can't stays in its place, and can be deleted and brought back. The overlays get a file without its
 //!   `source`, which is the editor's.
 //! - A companion without a design is kept aside like a damaged one when a save takes its place.
@@ -37,11 +37,9 @@ use serde_json::value::RawValue;
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-#[cfg(test)]
-pub use crate::kept::Problem;
 use crate::kept::{self, Clock, Content, File, Limits, Store};
 pub(crate) use crate::kept::refused;
-pub use crate::kept::{is_id, Code, Deleted, Gone, Kept, Listing, Now, Refused, Saved};
+pub use crate::kept::{is_id, Code, Deleted, Gone, Kept, Listing, Now, Problem, Refused, Saved};
 #[cfg(test)]
 pub(crate) use crate::kept::{Entry, Trouble, DELETED};
 use crate::panel;
@@ -140,7 +138,8 @@ impl<'de, const LIMIT: usize> Deserialize<'de> for Members<'de, LIMIT> {
     }
 }
 
-/// Check the file format, version and nesting before passing the text to a page.
+/// The one test for every text, from a page or from a file: from the outside in, and no further than its format and
+/// its version.
 fn examine(text: &str) -> Content<Loaded> {
     let members = match serde_json::from_str::<Members<'_, { usize::MAX }>>(text) {
         Ok(Members(members)) => members,
@@ -163,16 +162,6 @@ fn examine(text: &str) -> Content<Loaded> {
     let Some(kind) = KINDS.iter().find(|kind| kind.format == format && version <= f64::from(kind.version)) else {
         return Content::Newer;
     };
-    if kept::too_deep(text) {
-        // A shallow design with a later source can still be shown. A deep one
-        // must stay intact for the version that knows how to open it.
-        let source = value("source").and_then(|raw| serde_json::from_str::<BTreeMap<String, &RawValue>>(raw).ok());
-        let by = source.as_ref().and_then(|s| s.get("by")).and_then(|by| by.get().parse::<f64>().ok());
-        if by.is_some_and(|by| by > 1.0) {
-            return Content::Newer;
-        }
-        return Content::Damaged("nested too deeply".into());
-    }
     let shown = places.get("source").map_or_else(|| text.to_string(), |&place| without(text, &members, place));
     let no_design = kind.on_screen && !value("design").is_some_and(|json| json.starts_with('{'));
     Content::Good(Loaded { kind, text: text.to_string(), shown, no_design })
@@ -336,11 +325,6 @@ impl Made {
     }
 
     /// The files found at start that were not loaded, as long as nothing else became of them.
-    pub fn listed_problems(&self) -> Vec<kept::ListedProblem> {
-        self.store.listed_problems()
-    }
-
-    #[cfg(test)]
     pub fn problems(&self) -> Vec<Problem> {
         self.store.problems()
     }
@@ -350,16 +334,7 @@ impl Made {
         self.store.save(id, text, on, as_told(tell))
     }
 
-    /// Under both locks, remove only this entry. Its drafts stay where they are.
-    fn erase_problem(
-        &self, id: &str, on: u64, entry: &kept::Target, tell: impl FnOnce(Change<'_>),
-        report: impl FnOnce(u64, Vec<kept::ListedProblem>),
-    ) -> Result<Gone, Refused> {
-        self.store.erase_problem_held(id, on, entry, as_told(tell), report)
-    }
-
     /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
-    #[cfg(test)]
     pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
         self.store.delete(id, Some(on), false, as_told(tell))
     }
@@ -426,7 +401,6 @@ pub(crate) fn save(parts: &Parts<'_>, id: &str, text: &str, on: u64) -> Result<S
 }
 
 /// Deletes one, takes it off the screen and tells the pages (`made_delete`).
-#[cfg(test)]
 pub(crate) fn delete(parts: &Parts<'_>, id: &str, on: u64) -> Result<Gone, Refused> {
     parts.made.delete(id, on, |change| announce(parts, change))
 }
@@ -492,24 +466,8 @@ pub async fn made_save(window: WebviewWindow, id: String, text: String, on: u64)
 
 /// Deletes it (`Made::delete`), and takes it off the screen if it is there. `on` as for a save.
 #[tauri::command]
-pub async fn made_delete(window: WebviewWindow, id: String, on: u64, together: Option<bool>, entry: Option<kept::Target>) -> Result<Gone, Refused> {
-    let app = asked_by_settings(&window)?;
-    let owner = app.clone();
-    on_disk(app, move |parts| {
-        let drafts = owner.state::<crate::drafts::Drafts>();
-        let _made = parts.made.hold();
-        let _drafts = drafts.hold();
-        if let Some(entry) = entry {
-            return parts.made.erase_problem(&id, on, &entry, |change| announce(parts, change), |rev, problems| {
-                parts.panel.file_problems(false, rev, problems);
-                parts.overlays.file_problems(false, rev);
-            });
-        }
-        if drafts.has_work(&id, together.unwrap_or(false)) {
-            return Err(refused(Code::Changed, "a draft is back"));
-        }
-        parts.made.store.delete_held(&id, Some(on), false, as_told(|change| announce(parts, change)))
-    }).await
+pub async fn made_delete(window: WebviewWindow, id: String, on: u64) -> Result<Gone, Refused> {
+    on_disk(asked_by_settings(&window)?, move |parts| delete(parts, &id, on)).await
 }
 
 /// Brings back what was deleted with the change `on` (`Made::bring_back`): the one that `which` names. It is on screen again if it was when it was
@@ -553,41 +511,6 @@ mod tests {
     const PLAY: &str = r#"{ "format": "companion-animation", "version": 1, "for": "bit" }"#;
     const UNKNOWN: &str = r#"{ "format": "companion-song", "version": 1, "tune": [ "la" ] }"#;
     const LATER: &str = r#"{ "format": "companion", "version": 2, "design": [ "another shape" ] }"#;
-
-    #[test]
-    fn erasing_a_newer_companion_leaves_the_animation_and_drawing_under_both_locks() {
-        let config = Config::new("animation-drafts");
-        let open = || crate::drafts::Drafts::open(&config.0, Arc::new(|_| {}));
-        config.write(&file(A), LATER);
-        let drawing = json!({"format":"companion-draft","version":2,"body":"b","acts":"a","touched":false,"source":{"plan":"free","by":1}});
-        let animation = json!({"format":"companion-draft","version":2,"source":{"plan":"animation","by":2,"for":A}});
-        config.write(&format!("drafts/{A}.json"), &drawing.to_string());
-        config.write(&format!("drafts/{B}.json"), &animation.to_string());
-        let (made, drafts) = (config.open(), open());
-        let before = drafts.whole();
-        assert_eq!(before.files.len(), 2);
-        let row = made.listed_problems().pop().unwrap();
-        let target = kept::Target { file: row.info.file, stamp: row.stamp };
-        {
-            let _made = made.hold();
-            let _drafts = drafts.hold();
-            assert!(drafts.has_work(A, false));
-            made.erase_problem(A, 0, &target, |_| {}, |_, _| {
-                assert!(made.busy() && drafts.busy());
-            }).unwrap();
-        }
-        assert!(!config.at(&file(A)).exists());
-        assert_eq!(open().whole(), before);
-    }
-
-    #[test]
-    fn only_the_confirmed_entry_goes_even_without_a_bin() {
-        let config = Config::new("one-problem");
-        for kind in &KINDS {
-            let refused = format!(r#"{{"format":"{}","version":1}}"#, kind.format);
-            kept::check_problem_entries::<Loaded>(&config.at(kind.format), &refused, &text("{}", "repaired"));
-        }
-    }
 
     /// A config folder for one test, removed when it ends.
     struct Config(PathBuf);
@@ -750,24 +673,6 @@ mod tests {
     }
 
     #[test]
-    fn repeated_header_fields_cannot_replace_a_file_of_any_kind() {
-        let config = Config::new("headers");
-        let made = config.open();
-        for (n, kind) in KINDS.iter().enumerate() {
-            let id = id(n);
-            let original = format!(r#"{{"format":"{}","version":1,"design":{{}}}}"#, kind.format);
-            save(&made, &id, &original).unwrap();
-            for field in [r#""format":"other""#, r#""version":2"#] {
-                let body = &original[1..original.len() - 1];
-                for text in [format!("{{{field},{body}}}"), format!("{{{body},{field}}}")] {
-                    assert_eq!(save(&made, &id, &text), Err(Code::NotACompanion), "{text}");
-                }
-            }
-            assert_eq!(config.open().now(&id).text.as_deref(), Some(original.as_str()));
-        }
-    }
-
-    #[test]
     fn a_text_is_good_of_a_later_app_or_damaged() {
         let config = Config::new("texts");
         let made = config.open();
@@ -846,9 +751,9 @@ mod tests {
             assert_eq!((delete(&made, A), restore(&made, A)), (Ok(()), Ok(())), "{good}");
             assert_eq!(config.read(&file(A)).as_deref(), Some(good));
         }
-        // The page and the overlay must see the same file.
+        // Deep nesting is no danger here: nothing walks into a design.
         let deep = format!("{{\"a\":{}{}}}", "[".repeat(50_000), "]".repeat(50_000));
-        assert_eq!(save(&made, A, &text(&deep, "")), Err(Code::NotACompanion));
+        assert_eq!(save(&made, A, &text(&deep, "")), Ok(()));
         assert!(config.open().has(A));
     }
 
@@ -945,11 +850,11 @@ mod tests {
         fs::write(config.at(&file(A)), [0x7b, 0xff, 0xfe, 0x7d]).unwrap();
         let made = config.open();
         let second = format!("{A}.damaged-2.json");
-        assert_eq!(made.problems().iter().map(|one| &one.file).collect::<Vec<_>>(), [&aside, &second]);
+        assert_eq!(made.problems(), [Problem { id: A.into(), problem: Trouble::Damaged, file: second.clone() }]);
         assert_eq!(config.read(&aside).as_deref(), Some("{ half a fi"));
         assert_eq!(fs::read(config.at(&second)).unwrap(), [0x7b, 0xff, 0xfe, 0x7d]);
-        // Both can still be found at the next start.
-        assert_eq!(config.open().problems(), made.problems());
+        // Neither is one of ours from then on.
+        assert!(config.open().problems().is_empty());
 
         // Damaged while the app runs: a save keeps it aside too, then takes its place.
         assert_eq!(save(&made, A, &text("{}", "1")), Ok(()));

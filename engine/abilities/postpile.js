@@ -6,14 +6,14 @@
 // The heap stays inside the ends of its surface.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, easeInOut, isCurrent, lerp, rand } from '../core.js';
+import { env, wait, animate, clamp, easeInOut, isCurrent, lerp, rand, may } from '../core.js';
 import { setShape, pulse } from '../companion.js';
-import { standHere } from '../acts.js';
+import { standHere, lookAround } from '../acts.js';
 import { props } from '../stage.js';
 import { blit, sprite } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawPill, popIn, unitOf } from './badge.js';
-import { endsOf } from './endsof.js';
+import { endsOf, roomierSide, tight } from './endsof.js';
 
 const AGAIN = 5 * 60000;         // on its own at most once in this long (ms)
 const PAPERS = [['#FFFFFF', '#DCE4EC', '#A9B7C6'], ['#FBF0D9', '#E6D3AC', '#BFA777'], ['#DCEBFB', '#B7D2EE', '#84A9D0'], ['#FBE1E6', '#EFBFC9', '#CF929F']];
@@ -35,10 +35,57 @@ eeeeeeeee
 const HEAP = [[-12, -6, 0, 6, 12], [-9, -3, 3, 9], [-10, -5, 0, 5, 10], [-7, -2, 3, 8], [-5, 0, 5], [-2, 3]];      // its rows from the ground up: how far from its middle each letter lies
 const COUNTS = [1, 2, 5, 11, 24, 48, 87, 140, 233, 377, 610, 999];
 
+// Two letters land on its head, and it takes down the one with the heart to hold.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, armL, armR } = p;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  if (tight(me, 11)) return lookAround(g);
+  const dir = roomierSide(me);
+  const darkEdge = art => {
+    const bottom = Math.max(...art.map(([, r]) => r));
+    return art.map(([c, r, color]) => [c, r, r === bottom ? '#657D98' : color]);
+  };
+  const plain = { art: darkEdge(ENVELOPES[2]), x: -2, up: 4, alpha: 0 };
+  const heart = { art: darkEdge(HEARTED), x: 2, up: 7, alpha: 0 };
+  let held = 0;
+  const letters = { kind: 'postheap', owner: me, drawFront(now) {
+    const ctx = env.ctx, s = me.s, top = me.bbox?.t ?? me.y - (me.shape.bh + me.shape.leg) * s;
+    for (const letter of [plain, heart]) {
+      ctx.save(); ctx.globalAlpha *= letter.alpha;
+      const y = top - Math.round(letter.up) * s;
+      blit(letter.art, me.x + dir * Math.round(letter.x) * s, letter === heart ? me.y + Math.round(lerp((y - me.y) / s, -4, held)) * s : y, s, now, null);
+      ctx.restore();
+    }
+  } };
+  props.add(letters);
+  try {
+    p.eyes = 'up';
+    await animate(1650, g, t => { plain.alpha = t; plain.up = 4 * (1 - easeInOut(t)); plain.x = -2 * (1 - easeInOut(t)); });
+    await wait(1250, g);
+    await animate(1700, g, t => { heart.alpha = t; heart.up = lerp(7, 5, easeInOut(t)); heart.x = lerp(2, 0, easeInOut(t)); });
+    await wait(1450, g);
+    p[dir > 0 ? 'armR' : 'armL'] = 'up';
+    await animate(1100, g, t => { heart.x = 9 * easeInOut(t); });
+    await animate(1300, g, t => { held = easeInOut(t); });
+    p.eyes = 'closed';
+    p.armL = p.armR = 'hold';
+    await animate(1050, g, t => { heart.x = 9 * (1 - easeInOut(t)); });
+    await wait(1500, g);
+    await animate(950, g, t => { plain.alpha = heart.alpha = 1 - t; });
+  } finally {
+    props.delete(letters);
+    Object.assign(p, { eyes, armL, armR });
+  }
+}
+
 export default {
   label: 'Too much mail',
-  size: 'big',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const ends = endsOf(me);

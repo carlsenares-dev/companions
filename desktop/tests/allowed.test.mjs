@@ -28,17 +28,6 @@ test('both pages can answer, and only overlays can report designs, drawings and 
   assert.ok(settings.includes('allow-settings-flush') && !overlay.includes('allow-settings-flush'));
 });
 
-test('only settings can confirm a particular file in either store', () => {
-  for (const [module, command] of [['made', 'made_delete'], ['drafts', 'draft_delete']]) {
-    const permission = 'allow-' + command.replace('_', '-');
-    assert.ok(permissions('settings.json').includes(permission) && !permissions('overlay.json').includes(permission));
-    const body = read(`src/${module}.rs`).split(`pub async fn ${command}(`)[1].split('\n}')[0];
-    assert.ok(body.includes('entry: Option<kept::Target>'));
-    const check = body.indexOf('asked_by_settings(&window)?');
-    assert.ok(check >= 0 && check < body.indexOf('.erase_problem('));
-  }
-});
-
 test('the settings window alone may hide everyone, and ask whether there is a newer version', () => {
   for (const [command, takes, gives] of [['set_hidden', ', on: bool', '\\(\\)'], ['check_for_updates', '', 'Found']]) {
     const permission = `allow-${command.replaceAll('_', '-')}`;

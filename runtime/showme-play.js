@@ -2,6 +2,7 @@
 // showme.js, which has this from showme-source.js and hands over the companions in one that is asked for once all it
 // needs is here. The website's script goes without this file until the first is asked for (web/build.mjs), so nobody else
 // imports it. A visitor is only ever there for one, so it leaves by this too.
+import { modeOf } from '../engine/modes.js';
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
 import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
@@ -354,15 +355,25 @@ export function createPlayer(rt) {
   const joinsInSnow = o => possible(o.design, 'weather') && !keepsStill(o) && !rt.visiting(o) && !o.evil;
   // One that is asked for, once everything it needs is here (showme.js): { me, partner (its id, or null), key, what (the
   // snow's), turn, puff, step, ended }. Answers as play() there does, or with a bare false when one of them isn't there any more.
-  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false }) {
+  async function play({ me, partner: partnerId, key, what = null, turn, puff = false, step = null, ended = () => false, pending }) {
     const { id } = me.design;
     if (key === 'weather') {
       snow ??= await rt.file(rt.weather());
       if (!rt.started()) return no('paused');
       if (!snow) return no('failed');
     }
-    const partner = partnerId ? rt.all[partnerId] : null;
+    const beds = modeOf(me) && key === 'fight.beds' && await rt.file(Promise.resolve(ability(attackStyle(me.design)).beds()).catch(() => null));
+    let partner = partnerId ? rt.all[partnerId] : null;
     if (rt.all[id] !== me || (partnerId && !partner)) return false;   // removed or replaced meanwhile
+    // A named friend already here would be stopped to wait for the show.
+    // Leave it alone and let the solo version play if the site is occupied.
+    if (modeOf(me) && partner?.anchor && me.anchor && rt.cast.includes(me) && rt.cast.includes(partner)) {
+      if (beds && !beds.fits(me, partner)) return no('room');
+      const snowRoom = key === 'weather' && what && acts.hooks.weather?.plays?.roomForPair;
+      if (snowRoom && !snowRoom(me, partner, what)) return no('room');
+      const room = ability(key)?.roomForPair;
+      if (room && !room(me, partner)) partner = null;
+    }
     // Something newer while it loaded counts: another Show me, or a person who picked one of them up or took it off. And nobody is taken out of a person's hand for it.
     const members = new Set([me, partner].filter(Boolean));
     if (ended() || [...members].some(m => m.held) || !rt.request([...members], turn)) return no('replaced');
@@ -385,7 +396,11 @@ export function createPlayer(rt) {
     rt.emit('showMe', { id, key, playing: true });
     session.snows = key === 'weather' ? rt.letItSnow() : null;
     let finished;
-    try { start(me, key, partner, step); finished = await frameUntil(over(session), LONGEST); } finally { session.snows?.over(); }
+    try {
+      const begin = () => start(me, key, partner, step);
+      if (pending) pending.start(begin); else begin();
+      finished = await frameUntil(over(session), LONGEST);
+    } finally { session.snows?.over(); }
     // Back to its own life (or a visitor leaves): those resting now, and one left alone by the
     // other; the others once they are.
     const alone = broken(session);

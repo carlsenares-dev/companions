@@ -567,19 +567,11 @@ who is on screen wasn't saved.
 `bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
 `kept(id)` (a companion's `{ rev, text, design, source, locked }`, with `built` when its file has it, or null), `all()` (the companions' ids; `all(kind)`: those
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
-the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, with their kind where the text says one.
-With id null and `unreadable` there was no list. A deleted skin's temporary file is left out, see `maker/skins-in-drawing.js`),
+the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
+removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
+not in it is the file that a deleted skin of a companion somebody made has for a moment, `maker/skins-in-drawing.js`),
 `settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
 it never rejects) and `stop()`.
-
-A host's `problems()` adds the entries left out of its list, including any damaged copies kept aside.
-`onProblems(fn)` tells when they change. For a refused, damaged, newer or oversized file,
-`problemEntry(row)` gives the exact name, a stamp and a `remove()` bound to that entry. Only the second press calls it.
-It checks the entry again under the lock and returns true only after removing it for good.
-There is no permanent delete for a file skipped for lack of room or one that could not be read this time.
-The desktop's ordinary changes protect newer and oversized files. The preview also protects newer drafts.
-Its ordinary deletion of a made file accepts a newer version within the size limit. Undo can bring it back
-by its number even when the file is omitted from the list of deleted ones.
 
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
@@ -598,19 +590,10 @@ nothing, and one that can't be used costs the others nothing. It puts nobody on 
 that, once `ready`. `preview/kept.js` is a host that keeps them in the browser's storage,
 `desktop/app/made-host.js` the one of the desktop app.
 
-Known limits of file storage
-
-- Another program can replace a desktop file between the last check and removal. The replacement can then be removed.
-- Without Web Locks a second tab can write between the preview's last comparison and removal, losing that write.
-- With a hand-written change number near the maximum, a reloaded tab can reuse a deletion number and an old Undo can restore a different drawing.
-- Near that same maximum, freeing space in another tab can cost the first tab its cached Undo even after space is available again.
-- A folder with a file's name can appear as an unreadable file and has to be moved out of the way outside the app.
-- If the `made` folder itself is a link, permanent deletion refuses the operation and the line stays.
-
 Known limits of the preview, when it is open in two tabs:
 - Both save who is on screen in the same place, so the list of the tab that changed it last counts at the next start.
 - When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
-- A notice about a damaged file can be old until the tab hears about a repair or checks the entry again.
+- A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
 
 Another one, in one tab too: it keeps one deleted file of an id. Of two drawings for the same companion that were discarded one after
 the other, only the last can come back. (What this tab took away itself, its own Undo brings back from the tab's copy, as long as
@@ -945,6 +928,8 @@ On surfaces without `room` these moves remain available in the middle half of th
 When a surface reports `room`, the whole measurement must also fit above the surface and
 between `x1` and `x2`, and the picker skips missing measurements. If none fits, `dwell()`
 continues its ordinary small fidgets. An ability can check its own room, as a balcony does.
+In Ambient an idle with a calm way does only that one, so it needs only that one's room: `small` in
+the table, measured by itself. Everywhere else either can come up, so the whole measurement counts.
 Explicit host and preview commands bypass the idle picker.
 
 ### Measuring idle reach
@@ -1113,6 +1098,26 @@ Only one pair can duel at a time, including preparation and a last resort shown 
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
 
+Set `options.mode` at startup to `ambient`, `relaxed`, `lively` or `wild`.
+`runtime.commands.setMode(mode)` switches modes and stops automatic actions the new mode
+excludes. Pass `{ gently: true }` as the second argument to let those actions finish.
+`runtime.inspect.mode` gives the current mode. On a change, the `mode` event carries the
+new name. Repeating the current mode returns `true` without an event. An unknown name
+returns `false`. A runtime started without a mode reports `null` and returns `false` from `setMode`.
+
+An automatic `think` is a small action. It checks the mode and action switches before
+the companion looks up or shows a thought bubble. A Show me request can still play it
+when automatic thinking is off.
+
+Pointer play in Ambient is off by default. A host that starts with a mode can use
+`runtime.setOptions({ pointer: { calm: 'on' } })` to allow small and medium pointer play in
+Ambient. Use `'off'` to switch it off or `''` to clear the choice. The runtime saves the string
+as `pointer.calm` in the host's storage and reads it at startup. The current choice is
+`runtime.getOptions().pointer.calm`. To relay a change from another screen or tab, call
+`runtime.readPointer({ calm: savedString })` with the stored string (or `''` for a removal).
+A relay applies the change without writing it back. The companion's own mode takes precedence
+over the screen mode. The everyone and companion Pointer play switches still apply.
+
 A host with one runtime per screen (the desktop app has one per monitor) moves companions between
 them with four more commands (`runtime/edges.js`); carrying settings along is the host's job
 (`getCompanion` there, `setCompanion` here):
@@ -1120,10 +1125,13 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 - `leave(id, side)`: a free companion goes off screen over `'left'`, `'right'`, `'top'` or
   `'bottom'` its own way (it walks, rolls or hops along the floor, flies up, hops down) and is
   then off this runtime. Resolves to the point it left from, or `null` when it stays (busy, in a
-  game or party, held, asleep, or interrupted on the way).
+  game or party, held, asleep, or interrupted on the way). With a mode the whole way out,
+  including any approach to the floor, must fit before the companion moves. Ambient always
+  stays, even when already out of sight. A change to Ambient before removal also returns null.
 - `enter(id, { side, at })`: it comes in over that side, `at` 0..1 along the top or bottom: along
   the floor from a side, falling (with its parachute) from above, jumping up from below.
-  With `{ spot }` instead it starts settled at that spot, ready to draw in the same frame.
+  Once it has left, the receiving mode never refuses it. Ambient and Relaxed choose a quiet
+  arrival from the first move. With `{ spot }` instead it starts settled at that spot, ready to draw in the same frame.
 - `hold(id, { x, y, pointerId })`: it is on screen held at that point by that pointer, as if
   picked up there, follows the pointer's `move` events and drops on `up` or `cancel`. Let go, it
   goes to what is nearest to its feet: up onto a surface across its body, between head and feet, or
@@ -1133,6 +1141,9 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 - `drop(id, { x, y })`: let go at that point, as if it had been held there until now (its release came before it could be shown).
 - `remove(id)`: off screen at once, without a puff (handed to another runtime). Both `remove`
   and a successful `leave` cancel an earlier request to put it on this screen that is still loading.
+
+The host supplies any individual mode through `options.looks[id].mode` when starting each runtime.
+A crossing carries no timers. Dragging uses the hand commands independently of automatic departures.
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`
 (on screen, idle, awake, not held or at home) for the panel, the preview tools and the website host.
@@ -1366,7 +1377,17 @@ Without `weather` there is none, and `runtime.hasWeather` is false. With it, the
 chooses weather while the runtime runs and has somebody on screen. So a page that never runs (the app's settings
 window) can bring it too and never loads it. `runtime/weather.js` does all of this.
 
-`setOptions({ weather: { kind, often, started, ended, more, piles, balls, bottom, overFull } })` changes any of these, and `getOptions().weather` gives them:
+With a screen mode, a host that supplies the module can give `options.snowByMode: true` at startup. In Ambient only
+`calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
+`often` means rarely. Timing, extra snow and the other switches are shared. Without that option or without a mode the
+ordinary choice holds. A website still requests its own snow.
+
+`runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
+More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,
+even through a pause or resize. Continuous snow begins gently again. A Show me keeps its own snow until it ends.
+
+`setOptions({ weather: { kind, calm, often, started, ended, more, piles, balls, bottom, overFull } })` changes the saved
+choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`, by chance; `'always'`, without a break; or own times, `'<every>/<lasts>'` in whole
   minutes (`'30/5'`: every 30 minutes for 5). The names are in `engine/weather-options.js`. One that this version doesn't know stays saved and counts as the default (`runtime.inspect.weatherChoice()` has it as it is saved,
@@ -1411,8 +1432,10 @@ window) can bring it too and never loads it. `runtime/weather.js` does all of th
   with `bottom`, no higher than in front of any window that reaches down to it (3 units). Companions play in it there, but none throws a ball at the pointer, and no hill there takes a press.
   Known limit: of two windows side by side neither covers the page, so nothing falls in front of those.
 
-They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull` and `weather`, in this order. A host with several pages passes on
-what another page saved, with the `started` that is stored, and every page has the same shower. `more` can come before its `started` or after it.
+They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` and `weather`, in this order.
+A host can relay what another page saved with `runtime.readWeather({ started, more, often, piles, balls, bottom, overFull, calm, kind })`.
+Pass the stored strings, including the paired time when there is one. An empty string clears a choice. Omitted fields
+stay as they are. This writes nothing back and never supplies a start of its own. `more` can arrive before its `started` or after it.
 
 The module exports `createWeather(host)`. There is one of it at a time in a runtime. `host` has `cast()` (who is on screen
 now), `idle()` (ms since the last input, the whole computer's if the host knows it), `resting()` (ms since the person last

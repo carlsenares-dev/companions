@@ -111,7 +111,7 @@ test('Thousands of pictures, very long rows and very deep things are answered at
     assert.ok(got.problem, about);
   }
   const kept = readKept(text(dance()).replace('"as":"dance"', `"as":"dance","more":${deep}`));
-  assert.deepEqual(kept, { problem: 'damaged' });
+  assert.deepEqual([kept.problem, kept.locked, kept.play], [undefined, true, dance()]);
   assert.equal(cleanPlay(dance([], { pictures: Array(500_000).fill({ art: ['A'], ms: 80 }) }), COLORS), null);
   const { user, system } = process.cpuUsage(started);
   assert.ok((user + system) / 1000 < 3000, `${(user + system) / 1000} ms`);

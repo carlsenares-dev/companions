@@ -4,8 +4,9 @@
 // way, and a pill pops up over it with how long that took, "pong 23 ms": the further the friend, the
 // longer. With nobody about it pings itself (localhost): out and straight back, "pong 1 ms".
 
+import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
-import { may, env, wait, animate, stoppable, lerp, rand, clamp } from '../core.js';
+import { may, env, wait, animate, stoppable, lerp, rand, clamp, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
 import { cast } from '../companion.js';
 import { standHere } from '../acts.js';
@@ -33,17 +34,51 @@ async function fly(g, tiny, a, b, ms, high) {
   });
 }
 
+// Its header brightens and a little packet peeks out, looks around and sinks back in.
+async function quiet(g) {
+  const me = g.me, p = me.pose, eyes = p.eyes;
+  if (!me.anchor) return;
+  let level = 0, rise = 0, look = 'center';
+  const { paint, restore } = lightUp(me, undefined, () => level);
+  const tiny = { kind: 'ping', owner: me, drawFront(now) {
+    if (!rise) return;
+    const at = overHead(me, 0), s = me.s, ctx = env.ctx, top = Math.max(6.5 * s, at.y);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, env.W, top); ctx.clip();
+    ctx.translate(at.x, top + (1 - rise) * 5 * s - rise * 2 * s);
+    ctx.scale(0.45, 0.45);
+    drawMini(me, 0, 0, s, now, { eyes: look });
+    ctx.restore();
+  } };
+  props.add(tiny);
+  const shine = k => { level = k; paint(clockNow()); };
+  try {
+    p.eyes = 'up';
+    await animate(1050, g, t => shine(easeInOut(t)));
+    await animate(1250, g, t => { rise = easeInOut(t); });
+    for (const eyes of ['left', 'right', 'center']) { look = eyes; await wait(700, g); }
+    await animate(1250, g, t => { rise = 1 - easeInOut(t); });
+    p.eyes = 'closed';
+    await animate(1150, g, t => shine(1 - easeInOut(t)));
+  } finally {
+    props.delete(tiny);
+    restore();
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Pings friends',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
-    const friend = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
+    const friend = cast.filter(o => standingBy(me, o) && bystander(o, 'look')).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))
       .find(o => may(g, 'medium', [o]));
     const present = friend && recipient(friend);
-    const trip = friend ? stoppable(g, () => !present()) : g;
+    const trip = friend ? stoppable(g, () => !present() || !bystander(friend, 'look')) : g;
     let restoreEyes;
     const ink = [me.look.color('@O', 0, 0, clockNow()), '#FFFFFF'];
     const tiny = { kind: 'ping', owner: me, x: 0, y: 0, on: false, drawFront(now) {

@@ -58,13 +58,19 @@ test('a companion with animations of its own brings what plays them, the script 
     return found;
   }
   for (const menuFirst of [false, true]) {
-    const live = await startLive({ designs: {}, catalog: ['bit', 'wren'].map(id => ({ id, name: id })), load, options: { companions: [], alive: false, gatherings: 'never', size: 4 } });
+    const mode = menuFirst ? 'ambient' : null;
+    const live = await startLive({ designs: {}, catalog: ['bit', 'wren'].map(id => ({ id, name: id })), load, options: { mode, companions: [], alive: false, gatherings: 'never', size: 4 } });
     try {
       const { runtime, all, until } = live;
       if (menuFirst) await runtime.ready(['wren'], { moves: false });
       await runtime.setOnScreen('wren', true);
       const me = all.wren;
       assert.ok(await until(() => me.idle));
+      if (mode) {
+        const { records } = await part('modes');
+        assert.equal(runtime.inspect.mode, 'ambient');
+        assert.equal(records.admit(me, `wren.${HOP}`)?.size, 'small');
+      }
       const seen = async done => { const looks = []; assert.ok(await until(() => { if (me.pose.variant !== looks.at(-1)) looks.push(me.pose.variant); return done(); })); return looks.filter(Boolean); };
       let answer = null;
       runtime.showMe.play('wren', `wren.${HOP}`).then(said => { answer = said; });

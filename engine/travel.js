@@ -2,7 +2,7 @@
 // Long trips use the general ways (see catalog.js): a jetpack, a grappling hook, a wormhole or, going
 // down, a parachute (generalways.js), or a row of sky windows (skywindows.js).
 
-import { open, close, admit } from './records.js';
+import { open, close, admit, doing } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
@@ -51,9 +51,9 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
 // Return the original promise directly everywhere else.
 export function travelTo(spot, g, how, ownHop = false, purpose) {
-  return trips?.quiet(g.me) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop);
+  return trips?.quiet(g.me, purpose) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
 }
-async function journey(spot, g, how, ownHop, checked) {
+async function journey(spot, g, how, ownHop, checked, purpose) {
   still(g);
   const me = g.me;
   if (spot) spot = checked ? trips.place(me, spot) : allowed(me, spot);
@@ -92,6 +92,7 @@ async function journey(spot, g, how, ownHop, checked) {
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
   trip.what.id = way.route ? 'route' : way;
   const record = open([g], trip);
+  trips?.note(record, way, spot, from, checked, purpose);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
@@ -110,15 +111,17 @@ async function journey(spot, g, how, ownHop, checked) {
     }
     else {
       if (record) record.id = 'hop';
+      trips?.note(record, 'hop', spot, from, checked, purpose);
       ok = await hopToSpot(spot, g, ownHop) !== false || !checked;
     }
+    if (!record?.trip) close(record, g);
+    if (!ok) { if (!checked) await fallDown(g); return; }
+    // A spot below its surface (inside the search bar) takes a last small hop down.
+    const pt = spotPoint(me, spot);
+    if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
+    if (checked) return trips.land(g, spot);
+    arrive(me, spot);
   } finally { close(record, g); }
-  if (!ok) { if (!checked) await fallDown(g); return; }
-  // A spot below its surface (inside the search bar) takes a last small hop down.
-  const pt = spotPoint(me, spot);
-  if (pt && Math.abs(pt.y - me.y) > tolerance && await hopToSpot(spot, g, ownHop) === false && checked) return;
-  if (checked) return trips.land(g, spot);
-  arrive(me, spot);
 }
 
 // The spot of one that flies off it for something up in the air and comes back later, as its `dest` meanwhile: it lands
@@ -405,7 +408,9 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
   const style = walkStyle(me.design);
-  const way = thrown ? 'thrown' : inLeap ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
+  // A window can vanish during entry. Any remaining descent stays quiet too.
+  const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
+  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
     : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it

@@ -14,8 +14,10 @@
 // cross() is the trip with a say in whether it slips, for the gallery, and in how calm it is: then it lays every
 // block crouched and with the same care, at one slow pace, and never slips.
 
+import { modeOf } from '../modes.js';
+import { doing } from '../records.js';
 import { clockNow } from '../clock.js';
-import { animate, wait, tick, clamp, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
+import { animate, wait, tick, stoppable, clamp, lerp, rand, chance, easeInOut, easeOut } from '../core.js';
 import { spotPoint, spotScale, setShape, pulse, fits } from '../companion.js';
 import { baseOf, groundFor } from '../travel.js';
 import { props } from '../stage.js';
@@ -41,7 +43,7 @@ const puffAt = (x, y, s, n = 3) => { for (let k = 0; k < n; k++) fx.emit({ kind:
 
 // ---------- getting along ----------
 // A jump to at() (a screen point, read live), `over` of its pixels high, side-on.
-async function leap(g, at, { over = 6, ms = 320, scale = g.me.s } = {}) {
+async function leap(g, at, { over = 6, ms = 320, scale = g.me.s, dust = true } = {}) {
   const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y;
   let end = at() || { x: x0, y: y0 };
   Object.assign(p, { legs: 'walk', stride: 1.1, armR: 0.9 });
@@ -54,7 +56,7 @@ async function leap(g, at, { over = 6, ms = 320, scale = g.me.s } = {}) {
   });
   me.jump = 0;
   Object.assign(p, { legs: 'stand', stride: 0, armR: 'side' });
-  puffAt(me.x, me.y, me.s);
+  if (dust) puffAt(me.x, me.y, me.s);
 }
 // Along a surface to x (screen) in long running jumps.
 async function bound(g, ledge, x) {
@@ -121,7 +123,7 @@ export function bendsAt(me, x, y, face, low, lean) {
 // careful: this many it lays bent over; slip: the one it fumbles; calm: all of them slowly, crouched; past: how far past the
 // end its feet are when it puts one of those under them; stood: called whenever it has been put where it stands. Returns
 // 'slipped' or 'over'.
-export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip = -1, calm = false, past = 2, stood = null, cleanup = () => true } = {}) {
+export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip = -1, calm = false, lookDown = false, past = 2, stood = null, cleanup = () => true } = {}) {
   const me = g.me, p = me.pose, s = me.s, more = () => room() - b.k * LONG >= LONG - 1;
   // Each block it steps onto gives, and it with it.
   const laid = [], first = b.k;
@@ -171,6 +173,11 @@ export async function layBridge(g, work, at, dir, b, room, { careful = 3, slip =
     me.bob = 0;
     const r0 = b.r, r1 = Math.max(b.r, b.k * LONG - 2.5);
     await animate(Math.max(60, (r1 - r0) * (calm ? SLOWLY : 22)), g, t => { b.r = lerp(r0, r1, t); p.stride = -b.r / 2.2; me.rot *= 0.85; stand(); });
+    if (lookDown) {
+      Object.assign(p, { legs: 'stand', stride: 0, eyes: 'down' });
+      await animate(540, g, stand);
+      p.eyes = 'center';
+    }
     if (calm) { Object.assign(p, { legs: 'stand', stride: 0 }); await animate(420, g, t => { low = 1 - easeInOut(t); stand(); }); }
     return 'over';
   } finally {
@@ -222,7 +229,13 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
   const start = straight ? me.x + dir * Math.max(0, Math.min(dir * (end.x - me.x), dir * (edge - me.x) - 2 * s)) : high ? me.x + dir * clamp(dir * (goal - me.x) - (NEAR * LONG + LONG / 2) * s, 0, Math.max(0, dir * (edge - me.x) - 5 * s)) : edge - dir * 3 * s;
   const stacks = [], bridges = [];
   let duck = null;                 // on its head, after a fall
-  const build = (at, list) => { const work = blockWork(me, at); list.push(work); return work; };
+  const build = (at, list) => {
+    const work = blockWork(me, at, { on: calm ? from : null });
+    list.push(work);
+    return work;
+  };
+  let landed = false;
+  if (calm) g = stoppable(g, () => !target.geom() || !landed && !from.geom());
   try {
     // Right over it or under it and only a hop away: no blocks for that.
     if (goal === me.x && !far && !high) return await over();
@@ -251,7 +264,7 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     const miss = blocks >= 7 ? Math.min(blocks - 2, 6 + Math.floor(Math.random() * 2)) : -1, under = miss < 0 ? null : groundUnder((miss + 0.5) * LONG);
     const slips = !calm && !!under && (slip ?? (!me.slipped && chance(SLIPS)));
     me.slipped = slips;
-    if (await layBridge(g, bridge, at, dir, b, room, { careful: high ? 1 : 2, slip: slips ? miss : -1, calm }) === 'slipped') {
+    if (await layBridge(g, bridge, at, dir, b, room, { careful: high ? 1 : 2, slip: slips ? miss : -1, calm, lookDown: calm && !high }) === 'slipped') {
       // Down, splash, and up again into the hole it left.
       const gap = b.k, hole = () => ({ x: at().x + dir * (gap + 0.5) * LONG * s, y: under.ledge.geom()?.y ?? under.y });
       duck = await plunge(g, hole);
@@ -272,7 +285,8 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     if (far) return await dropFrom();
     await over();
   } finally {
-    comesDown();
+    if (calm) for (const work of [...bridges, ...stacks]) work.clear();
+    else comesDown();
     if (duck && !duck.on) props.delete(duck);                  // (a friend who has it keeps it)
     Object.assign(me, { rot: 0, bob: 0, jump: 0 });
     Object.assign(p, { armL: 'side', armR: 'side', legs: 'stand', stride: 0, eyes: 'center' });
@@ -281,6 +295,12 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
 
   // Behind it, it all comes down: the bridge from where it began, the stacks from the top.
   function comesDown() {
+    if (calm) {
+      let until = 0;
+      for (const work of bridges) until = Math.max(until, work.letGo({ shrink: true, every: 110 }));
+      for (const work of stacks) until = Math.max(until, work.letGo({ shrink: true, backward: true }));
+      return until;
+    }
     for (const work of bridges) work.letGo({ every: 48, after: 60 });
     for (const work of stacks) work.letGo({ every: 38, after: 240, backward: true });
   }
@@ -298,12 +318,19 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     await wait(130, g);
     const to = () => { const l = live(), e = target.geom(); return short || !e ? l : { x: clamp(x0 + way * 8 * s, Math.min(e.x1 + 6 * s, l.x), Math.max(e.x2 - 6 * s, l.x)), y: e.y }; };
     const t = to(), d = Math.hypot(t.x - me.x, t.y - me.y) / s;
-    await leap(g, to, { over: 4 + d * 0.15, ms: 210 + d * 8, scale: spotScale(me, spot) });
-    comesDown();
+    await leap(g, to, { over: 4 + d * 0.15, ms: 210 + d * 8, scale: spotScale(me, spot), dust: !calm });
+    landed = true;
+    const gone = comesDown();
     if (!short) await bound(g, target, live().x);
     setShape(me, 'normal', 'front');
     pulse(me, 'squash');
-    await wait(260, g);
+    if (calm) {
+      const end = Math.max(gone, clockNow() + 260);
+      while (clockNow() < end && from.geom()) {
+        await tick(g);
+        Object.assign(me, live());
+      }
+    } else await wait(260, g);
   }
   // Far below: it turns to you, steps off and drops.
   async function dropFrom() {
@@ -311,13 +338,18 @@ export async function cross(spot, g, from, { slip = null, calm = false } = {}) {
     await wait(230, g);
     pulse(me, 'squash');
     await wait(110, g);
+    if (calm) comesDown();
     await duckOff(g, await plunge(g, live, { calm: true }));
   }
 }
 
+export const quietTrip = me => ['ambient', 'relaxed'].includes(modeOf(me)) && !doing(me)?.asked;
+
 export default {
   label: 'Builds bridge',
-  travel: (spot, g, from) => cross(spot, g, from),
+  size: 'big',
+  smallTrip: (me, dx, dy) => Math.abs(dx) <= 40 * me.s && Math.abs(dy) <= STEP * me.s,
+  travel: (spot, g, from) => cross(spot, g, from, { calm: quietTrip(g.me) }),
 };
 
 export { leap, bound, stackUp };   // (for its other ways up: playertree.js, playerfirework.js)

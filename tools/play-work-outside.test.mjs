@@ -86,17 +86,16 @@ function recolor(work, letter, to) {
 
 function floatPart(work) {
   work.tool('select');
-  work.down(place([5, 5]));
-  work.move([place([6, 5])]);
+  work.down(place([2, 0]));
+  work.move([place([3, 0])]);
   work.up();
   work.nudge([0, 2]);
 }
 
 function dragHat(work) {
   work.hold('head');
-  const { box: [c, r] } = work.marks()[0];
-  work.down(place([c, r]), 'move');
-  work.move([place([c, r + 1])]);
+  work.down(place([2, 1]), 'move');
+  work.move([place([2, 2])]);
   work.up();
 }
 
@@ -114,11 +113,6 @@ const freeze = value => {
 };
 const swap = (rows, c, r, ch) => rows.map((row, i) => i === r ? row.slice(0, c) + ch + row.slice(c + 1) : row);
 const rowsOf = work => work.row().pictures.map(picture => picture.art);
-const padded = art => [...Array(5).fill('.'.repeat(art[0].length + 6)), ...art.map(row => '...' + row + '...')];
-const crop = (paper, art) => {
-  const edge = (paper[0].length - art[0].length) / 2;
-  return paper.slice(paper.length - art.length).map(row => row.slice(edge, edge + art[0].length));
-};
 const saved = work => {
   const result = work.result();
   assert.ok(result.out, 'the animation can be kept (reason: ' + result.problem + ')');
@@ -164,13 +158,12 @@ function drawPictures(design, play, row, { face = 1, skin, palette = row.colors,
   for (const [i, picture] of row.pictures.entries()) {
     const [variant, ms] = record.steps[i];
     assert.equal(ms, picture.ms, 'picture ' + i + ' holds for ' + picture.ms + ' ms');
-    const art = crop(picture.art, play.pictures[i].art);
     const rig = buildCompanion(design, {
-      view: record.view, face, variant, bw: art[0].length, bh: art.length,
+      view: record.view, face, variant, bw: picture.art[0].length, bh: picture.art.length,
       leg, eyes: 'center', eyeColors: look.eyes, armL: 'side', armR: 'side', legs: 'stand', pace: 0,
       outfit: { head: 'none', body: 'none' },
     }, 0);
-    const rows = face === -1 ? art.map(row => [...row].reverse().join('')) : art;
+    const rows = face === -1 ? picture.art.map(row => [...row].reverse().join('')) : picture.art;
     samePixels(rig, look, rows, palette, 'picture ' + i);
   }
 }
@@ -191,7 +184,7 @@ function verify(work, base, { allowRefusal = false, laid = new Map(), floats } =
     assert.deepEqual(open.art, row.pictures[row.open].art);
     assert.deepEqual(open.colors, row.colors);
   }
-  assert.deepEqual(row.pictures.map(({ art, ms }, i) => ({ art: crop(art, play.pictures[i].art), ms })), play.pictures.map(({ art, ms }) => ({ art, ms })));
+  assert.deepEqual(row.pictures.map(({ art, ms }) => ({ art, ms })), play.pictures.map(({ art, ms }) => ({ art, ms })));
   const fingerprint = JSON.stringify([out, row.colors]);
   const identical = laid.get(fingerprint);
   if (identical) {
@@ -460,26 +453,25 @@ test('A repeat count outside the limits is the nearest one that is allowed, and 
 
 test('The previous picture is visible under the first one until the person turns it off.', () => {
   const other = swap(art, 0, 0, 'B'), work = opened([art, other], { as: 'sleep' });
-  assert.deepEqual(work.picture().before, padded(other));
+  assert.deepEqual(work.picture().before, other);
   noStep(work, () => work.before(false));
   assert.equal(work.picture().before, null);
   noStep(work, () => work.before(true));
   work.show(1);
-  assert.deepEqual(work.picture().before, padded(art));
+  assert.deepEqual(work.picture().before, art);
 });
 
 test('Widening and making the grid taller keeps the middle, ground and hat in place.', () => {
   const head = { cols: [1, 4], top: 1 }, work = opened([{ art, ms: 100, head }, art]);
-  const before = saved(work);
   oneStep(work, () => work.more('sides'), () => {
-    assert.deepEqual(work.size(), [14, 9]);
-    assert.deepEqual(rowsOf(work)[0], padded(art).map(row => '.' + row + '.'));
-    assert.deepEqual(saved(work), before);
+    assert.deepEqual(work.size(), [8, 4]);
+    assert.deepEqual(rowsOf(work)[0], art.map(row => '.' + row + '.'));
+    assert.deepEqual(saved(work).play.pictures[0].head, { cols: [2, 5], top: 1 });
   });
   oneStep(work, () => work.more('top'), () => {
-    assert.deepEqual(work.size(), [14, 10]);
-    assert.equal(rowsOf(work)[0][0], '.'.repeat(14));
-    assert.deepEqual(saved(work), before);
+    assert.deepEqual(work.size(), [8, 5]);
+    assert.equal(rowsOf(work)[0][0], '........');
+    assert.deepEqual(saved(work).play.pictures[0].head, { cols: [2, 5], top: 2 });
     verify(work, paper);
   });
 });
@@ -497,13 +489,13 @@ test('The grid stops growing at forty-eight squares and says why.', () => {
 test('Medusa’s last space can be filled and the picture copied again.', () => {
   const design = shipped('medusa'), work = begun(design);
   setMirror(work, false);
-  const room = work.pictureRoom(), [w] = work.size();
+  const room = work.room(), [w] = work.size();
   assert.equal(room, 9);
   for (let i = 0; i < room; i++) {
     work.add();
     stroke(work, [i % w, 0], newColor);
   }
-  assert.equal(work.pictureRoom(), 0);
+  assert.equal(work.room(), 0);
   work.add();
   const pictures = work.result().out.play.pictures;
   assert.equal(pictures.length, 11);
@@ -538,11 +530,11 @@ test('Painting a square changes only that square in only the open picture.', () 
   const work = opened([art, art], {}, { colors: paint });
   setMirror(work, false);
   const before = work.row();
-  oneStep(work, () => stroke(work, [4, 5], newColor), () => {
-    const row = work.row(), letter = row.pictures[0].art[5][4];
+  oneStep(work, () => stroke(work, [1, 0], newColor), () => {
+    const row = work.row(), letter = row.pictures[0].art[0][1];
     assert.equal(row.colors[letter], newColor);
-    assert.deepEqual(rowsOf(work), [padded(swap(art, 1, 0, letter)), padded(art)]);
-    assert.deepEqual(appearance(row.pictures[1].art, row.colors), appearance(padded(art), before.colors));
+    assert.deepEqual(rowsOf(work), [swap(art, 1, 0, letter), art]);
+    assert.deepEqual(appearance(row.pictures[1].art, row.colors), appearance(art, before.colors));
     verify(work, paper);
   });
 });
@@ -550,10 +542,10 @@ test('Painting a square changes only that square in only the open picture.', () 
 test('Painting forty-one new colors leaves the old squares in their original colors.', () => {
   const canvas = Array(8).fill('AAAAAA'), work = opened([canvas, canvas], {}, { colors: { A: colors.A } });
   setMirror(work, false);
-  for (let n = 0; n < 41; n++) stroke(work, [3 + n % 6, 5 + Math.floor(n / 6)], '#' + (0x123400 + n).toString(16));
+  for (let n = 0; n < 41; n++) stroke(work, [n % 6, Math.floor(n / 6)], '#' + (0x123400 + n).toString(16));
   const row = work.row();
-  assert.equal(new Set([...row.pictures[0].art.join('').replaceAll('.', '')]).size, 42);
-  assert.deepEqual(appearance(row.pictures[1].art, row.colors), appearance(padded(canvas), colors));
+  assert.equal(new Set([...row.pictures[0].art.join('')]).size, 42);
+  assert.deepEqual(appearance(row.pictures[1].art, row.colors), appearance(canvas, colors));
   verify(work, paper);
 });
 
@@ -568,7 +560,7 @@ test('Moving a selection keeps the two lookalike letters distinct.', () => {
   const before = rowsOf(work);
   floatPart(work);
   work.confirm();
-  assert.deepEqual(rowsOf(work), [padded(['.A..B.', 'AABBAA', 'AAABAA', 'AAAAAA']), before[1]]);
+  assert.deepEqual(rowsOf(work), [['.A..B.', 'AABBAA', 'AAABAA', 'AAAAAA'], before[1]]);
   work.undo();
   assert.deepEqual(rowsOf(work), before);
   verify(work, paper);
@@ -579,7 +571,7 @@ test('Changing the idle to a walk and back restores the single picture and its t
   const idle = saved(work), before = work.row();
   oneStep(work, () => work.moment('walk'), () => {
     assert.equal(work.state().view, 'front');
-    assert.deepEqual(rowsOf(work), [padded(art), padded(art)]);
+    assert.deepEqual(rowsOf(work), [art, art]);
     verify(work, paper);
   });
   oneStep(work, () => work.moment('idle'), () => {
@@ -682,8 +674,8 @@ test('An unused picture color goes out of the saved palette and comes back with 
   oneStep(work, () => recolor(work, 'B', otherColor), () => assert.equal(saved(work).colors.B, otherColor));
   oneStep(work, () => {
     setMirror(work, false);
-    startStroke(work, [6, 5], colors.A);
-    work.move([[7.5, 5.5], [6.5, 6.5], [5.5, 6.5]]);
+    startStroke(work, [3, 0], colors.A);
+    work.move([[4.5, 0.5], [3.5, 1.5], [2.5, 1.5]]);
     work.up();
   }, () => assert.ok(!Object.values(saved(work).colors).includes(otherColor)));
 });
@@ -693,7 +685,7 @@ test('A hat dragged into place stays there when its picture is painted and comes
   work.hat(true);
   oneStep(work, () => dragHat(work), () => assert.notDeepEqual(saved(work).play.pictures[0].head, head));
   const adjusted = saved(work).play.pictures[0].head;
-  oneStep(work, () => stroke(work, [3, 5], newColor), () => {
+  oneStep(work, () => stroke(work, [0, 0], newColor), () => {
     assert.deepEqual(saved(work).play.pictures[0].head, adjusted);
     verify(work, paper);
   });
@@ -809,7 +801,7 @@ test('An asymmetric picture begins with mirroring off, and a symmetric one can b
   setMirror(symmetric, true);
   stroke(symmetric, [0, 0], newColor);
   assert.equal(symmetric.colorAt([0, 0]), newColor);
-  assert.equal(symmetric.colorAt([symmetric.size()[0] - 1, 0]), newColor);
+  assert.equal(symmetric.colorAt([5, 0]), newColor);
   verify(symmetric, paper);
 });
 

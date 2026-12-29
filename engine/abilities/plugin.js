@@ -5,8 +5,9 @@
 // progress pill counts up to 100%. Then it ejects itself safely: out it pops, turns the right way
 // up in the air and lands, and the pill shows a little check. The port sinks away.
 
-import { env, wait, animate, lerp, clamp } from '../core.js';
+import { may, env, wait, animate, lerp, clamp, easeInOut, clockNow } from '../core.js';
 import { setShape, pulse } from '../companion.js';
+import { blendHex } from '../color.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -22,17 +23,21 @@ const PORT = ['ggkkkkkkgg', 'MMMMMMMMlM', 'MMMMMMMMMM', 'nnnnnnnnnn'];
 const PORT_COLORS = { M: '#D7DDE6', g: '#AEB8C6', k: '#2A2C33', n: '#8C97A6' };
 const LIT = '#6CF29A', UNLIT = '#7D8796';
 
-function portProp(me, x, y) {
+function portProp(me, x, y, quiet = false) {
   const port = { kind: 'usbport', owner: me, x, y, k: 0, lit: false };
-  const px = lit => PORT.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 5, r - PORT.length, ch === 'l' ? (lit ? LIT : UNLIT) : PORT_COLORS[ch]]])));
-  const looks = { on: px(true), off: px(false) };
+  const px = light => PORT.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 5, r - PORT.length, ch === 'l' ? light : PORT_COLORS[ch]]])));
+  const looks = { on: px(LIT), off: px(UNLIT) };
   // In front of it, so its plug goes in behind the port's front.
   port.drawFront = now => {
     if (port.k <= 0) return;
-    const ctx = env.ctx, s = me.s, h = Math.ceil(PORT.length * port.k);
+    const ctx = env.ctx, s = me.s, h = quiet ? PORT.length * port.k : Math.ceil(PORT.length * port.k);
+    if (quiet) { port.x = me.x; port.y = me.y; }
     ctx.save();
     ctx.beginPath(); ctx.rect(port.x - 6 * s, port.y - h * s, 12 * s, h * s); ctx.clip();   // it rises out of the surface
-    blit(port.lit ? looks.on : looks.off, port.x, port.y + (PORT.length - h) * s, s, now, null);
+    if (quiet) {
+      ctx.translate(Math.round(port.x), port.y + (PORT.length - h) * s);
+      blit(px(blendHex(UNLIT, LIT, port.lit)), 0, 0, s, now, null);
+    } else blit(port.lit ? looks.on : looks.off, port.x, port.y + (PORT.length - h) * s, s, now, null);
     ctx.restore();
   };
   props.add(port);
@@ -63,10 +68,42 @@ async function flip(g, back) {
   me.shape = { ...me.shapes.normal };
 }
 
+// It settles into the port, charges with a steady light and rises out again.
+async function quiet(g) {
+  const me = g.me, p = me.pose, eyes = p.eyes, { sink, target, tint } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const port = portProp(me, me.x, me.y, true);
+  const light = k => {
+    const now = clockNow(), on = me.look.color('@e', 0, 0, now), off = me.look.color('@o', 0, 0, now);
+    const lit = blendHex(off, on, k);
+    me.tint = c => {
+      const color = c === on ? lit : c;
+      return tint ? tint(color) : color;
+    };
+  };
+  try {
+    p.eyes = 'down';
+    await animate(950, g, t => { port.k = easeInOut(t); light(1 - port.k); });
+    await animate(1250, g, t => { me.sink = lerp(sink, 3 / me.shape.bh, easeInOut(t)); });
+    p.eyes = 'center';
+    await animate(900, g, t => { port.lit = easeInOut(t); light(port.lit); });
+    await wait(1850, g);
+    await animate(900, g, t => { port.lit = 1 - easeInOut(t); light(port.lit); });
+    await animate(1250, g, t => { me.sink = lerp(3 / me.shape.bh, sink, easeInOut(t)); });
+    await animate(950, g, t => { port.k = 1 - easeInOut(t); light(1 - port.k); });
+  } finally {
+    props.delete(port);
+    Object.assign(me, { sink, target, tint });
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Plugs in',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     if (!me.anchor) return;

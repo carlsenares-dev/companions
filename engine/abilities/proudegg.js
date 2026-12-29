@@ -5,8 +5,8 @@
 // just the same, and only has other words for it.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, rand, chance, easeOut } from '../core.js';
-import { pulse } from '../companion.js';
+import { may, wait, animate, lerp, rand, chance, easeOut } from '../core.js';
+import { pulse, setShape } from '../companion.js';
 import { standHere, lookAround } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -48,10 +48,57 @@ function settle(me, up = 0) {
   me.jump = up * me.s;
 }
 
+// Her legs while she stands over her egg, one on either side of it, `n` of her pixels long.
+const astride = n => [-5, 5].flatMap(c => [...Array.from({ length: n - 1 }, (_, k) => [c, k - n, '@O']), ...[-1, 0, 1].map(d => [c + d, -1, '@O'])]);
+
+// She fluffs up and dozes on her egg, gets up to have a look at it, then nestles down again.
+async function brood(g) {
+  const me = g.me, p = me.pose, shell = drawn({ ...PLAIN, C: '#DEA365', B: PLAIN.K }).whole;
+  standHere(me);
+  const { target, jump } = me, { eyes, variant, legs } = p;
+  const egg = { kind: 'egg', owner: me, alpha: 0, draw(now) {
+    const up = Math.round(me.jump / me.s);
+    if (up > 2) blit(astride(up), me.x, me.y, me.s, now, me.look);
+    blit(shell, me.x, me.y, me.s, now, null);
+  } };
+  props.add(egg);
+  try {
+    setShape(me, 'normal');
+    const sit = t => {
+      me.target.bw = me.shapes.normal.bw + Math.round(2 * t);
+      me.target.bh = me.shapes.normal.bh - Math.round(t);
+    };
+    await animate(1200, g, t => { egg.alpha = t; sit(t); });
+    settle(me, 2);
+    const width = me.target.bw;
+    const fluff = t => { me.target.bw = width + Math.round(2 * t); };
+    await animate(1400, g, fluff);
+    p.eyes = 'closed';
+    await wait(2600, g);
+    p.eyes = 'down';
+    const lift = t => { me.jump = (2 + Math.round(4 * t)) * me.s; };
+    await animate(1500, g, lift);
+    await wait(2300, g);
+    await animate(1500, g, t => lift(1 - t));
+    p.eyes = 'closed';
+    await animate(1400, g, t => fluff(1 - t));
+    await animate(1000, g, t => { egg.alpha = 1 - t; });
+    p.variant = null; p.legs = 'stand'; me.jump = 0;
+    me.target.leg = me.shapes.normal.leg;
+    me.shape.leg = me.target.leg;
+    await animate(1200, g, t => sit(1 - t));
+  } finally {
+    props.delete(egg);
+    Object.assign(me, { target, jump });
+    Object.assign(p, { eyes, variant, legs });
+  }
+}
+
 export default {
   label: 'Lays egg',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return brood(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     const base = me.anchor && baseOf(me.anchor), due = !me.idle || clockNow() - (me.eggAt ?? -Infinity) > AGAIN;

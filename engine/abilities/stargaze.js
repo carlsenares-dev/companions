@@ -6,7 +6,7 @@
 //
 // The stars and lines are Spark's (skyProp in constellation.js), in white and gold starlight.
 
-import { env, wait, animate, clamp, chance } from '../core.js';
+import { may, env, wait, animate, clamp, chance } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -22,10 +22,35 @@ const LIGHT = ['#FFFFFF', '#FFF6B0', '#FFE27A', '#C9D8FF'];   // its middle, glo
 const EACH = 380;                // ms between one star and the next
 const LINE = 240;                // ms a line takes to draw itself
 
+// Three stars light up along the neck of his constellation, then fade together.
+async function threeStars(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { target } = me, { eyes } = p;
+  setShape(me, 'normal');
+  const pic = { stars: [0, 1, 4].map(i => PEGASUS.stars[i]), lines: [[0, 1], [1, 2]] };
+  const at = () => ({ x: me.x - 5 * me.s, y: me.y + (Math.min(-15, me.rig?.seatTop ?? 0) - 6) * me.s });
+  const sky = skyProp(me, pic, at, ['#FFA72B', LIGHT[1], '#BC651A', '#5969B2'], true);
+  try {
+    p.eyes = 'up';
+    for (let i = 0; i < pic.stars.length; i++) {
+      sky.shown++; sky.grow = 0;
+      await animate(1500, g, t => { sky.grow = t; });
+    }
+    await wait(2500, g);
+    await animate(1800, g, t => { sky.alpha = 1 - t; });
+  } finally {
+    props.delete(sky);
+    me.target = target;
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Looks at stars',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return threeStars(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     setShape(me, 'normal', 'front');

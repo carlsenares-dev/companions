@@ -7,21 +7,67 @@
 // He needs block arms and the thunderbolt he carries (weapons.js) for that; somebody painted just sits there and looks
 // about, on a cloud as large as it takes.
 
-import { wait, animate, lerp, rand, pick, easeOut, easeInOut } from '../core.js';
-import { setShape, pulse } from '../companion.js';
+import { wait, animate, lerp, rand, pick, easeOut, easeInOut, may } from '../core.js';
+import { setShape, pulse, standHere } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { EMPTY, weaponOf, itemProp, onSurface } from './weapons.js';
+import { blit, sprite } from '../pixels.js';
 import { cloud, crackle, lightningOf, WHITE_CLOUD } from './lightning.js';
 import { fitted, painted } from './anybody.js';
 
 const HIGH = 5;                         // how high it sits, its pixels, for a body 19 to 23 high
 const STROKE = [-1.05, -1.45];          // its arm's turn, hand at its beard and drawn down it (radians)
 
+// A small cloud, a little bluer than the throne: its puffs show on both sides of him.
+const SEAT = sprite(`
+..LLL.........LLL..
+.LMMML..LLL..LMMML.
+LMMMMMLLMMMLLMMMMML
+MMMMMMMMMMMMMMMMMMM
+SMMMMSSMMMMMSSMMMMS
+.SUUSSSUUUUUSSSUUS.
+`, { L: '#FFFFFF', M: '#E8EEF9', S: '#CAD6EB', U: '#A8B8D6' });
+
+// A little cloud seats him just off the ground while he smooths his beard.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target, jump } = me, { sit, eyes, armL, armsFront } = p;
+  const { leg } = me.shapes.normal;
+  const seat = { kind: 'cloud', owner: me, alpha: 0, draw(now) {
+    blit(SEAT, me.x - 9.5 * me.s, me.y - 6 * me.s, me.s, now, null);
+  } };
+  const lift = k => {
+    seat.alpha = k;
+    me.jump = (leg + 3 * k) * me.s;
+  };
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'down';
+    await wait(800, g);
+    props.add(seat);
+    p.sit = true; lift(0);
+    await animate(1800, g, t => lift(easeInOut(t)));
+    p.armsFront = true;
+    await animate(1300, g, t => { p.armL = STROKE[1] * easeInOut(t); });
+    p.eyes = 'closed';
+    await animate(1800, g, t => { p.armL = lerp(STROKE[1], STROKE[0], easeInOut(t)); });
+    await wait(1200, g);
+    await animate(1200, g, t => { p.armL = STROKE[0] * (1 - easeInOut(t)); });
+    p.eyes = 'center';
+    await animate(1800, g, t => lift(1 - easeInOut(t)));
+  } finally {
+    props.delete(seat);
+    Object.assign(p, { sit, eyes, armL, armsFront });
+    me.jump = jump; me.target = target;
+  }
+}
+
 export default {
   label: 'Cloud throne',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose, colors = lightningOf(me), base = { x: me.x, y: me.y };
     setShape(me, 'normal', 'front');
     await wait(150, g);

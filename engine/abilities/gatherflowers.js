@@ -12,6 +12,8 @@
 // companion has (where it is, walking, a pose, its hands): it works whatever Hades carries.
 // comeBeside() is for her other meetings too (Cerberus: bellyrub.js).
 
+import { doing, canMakeRoom } from '../records.js';
+import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, rand, pick, chance, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, fits, handPoint, pointOf } from '../companion.js';
@@ -32,18 +34,32 @@ const AGAIN = 120000;            // on her own, at most one visit in this long (
 export const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing && o.idle !== false && !!baseOf(o.anchor).geom();
 const at = (ledge, x) => { const q = ledge.geom(); return q && { ledge, dx: x - q.x1, rest: 'stand' }; };
 
+// The same side and footprint before either run is taken over.
+export function canMeet(me, friend, gap, either = true) {
+  return !modeOf(me) || !!roomBeside(me, friend, gap) || (either && !!roomBeside(friend, me, gap, 0, me));
+}
+
+export function roomBeside(M, S, gap, prefer = 0, sender = M) {
+  const s = S.s;
+  const base = S.anchor && baseOf(S.anchor), q = base?.geom();
+  if (!q || !fits(M, base)) return null;
+  const from = prefer || Math.sign(M.x - S.x) || 1, room = k => S.x + k * gap * s > q.x1 + 8 * s && S.x + k * gap * s < q.x2 - 8 * s;
+  const side = [from, -from].find(room);
+  if (!side) return null;
+  const players = [sender, sender === M ? S : M, { x: S.x + side * gap * s, y: S.y }];
+  return canMakeRoom(players, 14 * s) ? { base, side, players } : null;
+}
+
 // `mover` (gM) comes over to stand `gap` of its pixels beside `stay` (gS) on its surface, on the side
 // it comes from if there's room (or `prefer`), and both face the front. Returns which side of
 // `stay` it stands on (1 right, -1 left), or 0 if there's no room for it there.
 export async function comeBeside(gM, gS, gap, prefer = 0) {
   const M = gM.me, S = gS.me, s = S.s;
   standHere(M); standHere(S);
-  const base = S.anchor && baseOf(S.anchor), q = base?.geom();
-  if (!q || !fits(M, base)) return 0;
-  const from = prefer || Math.sign(M.x - S.x) || 1, room = k => S.x + k * gap * s > q.x1 + 8 * s && S.x + k * gap * s < q.x2 - 8 * s;
-  const side = [from, -from].find(room);
-  if (!side) return 0;
-  hooks.makeRoom?.([M, S, { x: S.x + side * gap * s, y: S.y }], 14 * s);
+  const place = roomBeside(M, S, gap, prefer, doing(M)?.asker === S ? S : M);
+  if (!place) return 0;
+  const { base, side } = place;
+  if (hooks.makeRoom?.(place.players, 14 * s) === false) return 0;
   S.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo(at(base, S.x + side * gap * s), gM);
   if (!sameSurface(M, S) || baseOf(S.anchor).id !== base.id) return 0;   // (either may have lost its place meanwhile)
@@ -189,7 +205,7 @@ export default {
     if (!me.anchor || me.anchor.rest === 'lean') return;
     // (On her own, not too often; asked to, any time.)
     const due = !me.idle || clockNow() - (me.visitedAt ?? -Infinity) > AGAIN;
-    if (hades && due && hooks.playWith?.(me, [hades], ([gP, gH]) => visit(gP, gH))) { me.visitedAt = clockNow(); return; }   // together from here
+    if (hades && due && (!modeOf(me) || roomBeside(me, hades, GAP, -1)) && hooks.playWith?.(me, [hades], ([gP, gH]) => visit(gP, gH))) { me.visitedAt = clockNow(); return; }   // together from here
     standHere(me);
     await gather(g);
   },

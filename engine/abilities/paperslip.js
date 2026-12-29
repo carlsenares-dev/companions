@@ -11,12 +11,13 @@
 // sealslap.js too.
 
 import { clockNow } from '../clock.js';
-import { env, wait, tick, animate, lerp, clamp, rand } from '../core.js';
+import { may, env, wait, tick, animate, lerp, clamp, rand, easeInOut } from '../core.js';
 import { cast, setShape, pointOf } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { baseOf, travelTo } from '../travel.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
+import { blendHex } from '../color.js';
 import { blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
@@ -30,9 +31,17 @@ const SLIP = ['YYY', 'YqY', 'YYY', 'Yqy'].flatMap((row, r) => [...row].map((ch, 
 const BROW = [5, 4];                 // where its top is stuck on: the cell under the hat
 
 // The slip on its own, in front of everyone: its top middle at (x, y), turned by rot.
-export function slipProp(me) {
-  const slip = { kind: 'paperslip', owner: me, x: 0, y: 0, rot: 0, alpha: 1, drawFront(now) {
+export function slipProp(me, { pinned = false } = {}) {
+  const slip = { kind: 'paperslip', owner: me, lift: 0, x: 0, y: 0, rot: 0, alpha: 1, drawFront(now) {
     const ctx = env.ctx, s = me.s;
+    if (pinned) {
+      const at = pointOf(me, BROW), x = me.x + Math.round((at.x - me.x) / s) * s;
+      const y = me.y + Math.floor((at.y - me.y) / s) * s, bottom = 3 - slip.lift;
+      const art = SLIP.filter(([, r]) => r <= bottom).map(([c, r, tag]) =>
+        [c, r, r === bottom ? blendHex(me.look.color(tag, c, r, now), '#79513A', 0.55) : tag]);
+      blit(art, x, y, s, now, me.look);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha *= slip.alpha;
     ctx.translate(Math.round(slip.x), Math.round(slip.y)); ctx.rotate(slip.rot);
@@ -227,11 +236,37 @@ export async function calm([gJ, gM]) {
   await wait(200, gJ);
 }
 
+// He blows his pinned slip up twice, then looks at it and lets it be.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const slip = slipProp(me, { pinned: true });
+  try {
+    p.variant = 'bare';
+    p.eyes = 'up';
+    await wait(950, g);
+    for (let k = 0; k < 2; k++) {
+      await animate(1500, g, t => { slip.lift = Math.round(2 * easeInOut(t)); });
+      await wait(650, g);
+      await animate(1400, g, t => { slip.lift = Math.round(2 * (1 - easeInOut(t))); });
+      await wait(650, g);
+    }
+    p.eyes = 'down';
+    await wait(1150, g);
+  } finally {
+    props.delete(slip);
+    Object.assign(p, { variant: null, eyes: 'center' });
+  }
+}
+
 export default {
   label: 'Loses paper',
-  size: 'medium',
+  size: ['small', 'medium'],
   partners: ['sticky-note'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

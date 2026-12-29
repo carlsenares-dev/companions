@@ -26,15 +26,12 @@ export function scrolled(part) {
 }
 const staysIn = box => [...box.querySelectorAll('[data-stays]')].find(node => node.closest(SCROLLS) === box && getComputedStyle(node).position === 'sticky') ?? null;
 // Brings something into view in the list it's in, and moves nothing else: the menu can be part of a page that scrolls, too.
-// A move comes with all the words under its picture, and above where the list fades out (css/frame.js).
-const FADES = 28;
-export function reveal(control, box = control.closest(SCROLLS)) {
-  const node = control.closest('.movetile') ?? control;
+export function reveal(node, box = node.closest(SCROLLS)) {
   for (; box; box = around(box)) {
     const stays = staysIn(box), at = node.getBoundingClientRect(), { top: begins, bottom } = box.getBoundingClientRect();
     if (stays?.contains(node)) continue;
     const top = begins + (stays?.offsetHeight ?? 0);
-    if (at.top < top + GAP) box.scrollTop += at.top - top - GAP; else if (at.bottom > bottom - FADES) box.scrollTop += Math.min(at.bottom - bottom + FADES, at.top - top - GAP);
+    if (at.top < top + GAP) box.scrollTop += at.top - top - GAP; else if (at.bottom > bottom - GAP) box.scrollTop += Math.min(at.bottom - bottom + GAP, at.top - top - GAP);
   }
 }
 // The arrow keys along the side bar, along tabs and along choices beside each other (parts.js: beside), with Home and End. In the side

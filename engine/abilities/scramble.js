@@ -85,6 +85,7 @@ async function hangDrop(spot, g, from) {
 export default {
   label: 'Climbs walls',
   size: 'medium',
+  withoutWall: 'trashcan',
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
     if (!end) return false;

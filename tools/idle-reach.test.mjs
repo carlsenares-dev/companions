@@ -11,6 +11,7 @@ const { IDLE_REACH } = await import('../engine/idle-reach-data.js');
 const { env, wait } = await import('../engine/core.js');
 env.W = 1000;
 const { ability, registerAbilities } = await import('../engine/abilities.js');
+const { setMode } = await import('../engine/modes.js');
 const fx = await import('../engine/particles.js');
 const { makeCompanion, cast } = await import('../engine/companion.js');
 const { applyPlan, PLANS } = await import('../engine/plans.js');
@@ -213,12 +214,33 @@ test('high drifting particles do not enlarge the idle envelope', async () => {
   assert.ok(bounds[0] < 20, 'only the body should count, not the heart far above it');
 });
 
+test('in Ambient an idle needs only the room of its calm way, everywhere else that of the loud one', async () => {
+  const design = JSON.parse(await readFile(new URL('../companions/yoyo/design.json', import.meta.url))), entry = IDLE_REACH.yoyo.upanddown;
+  await loadAbilities({ yoyo: design });
+  const me = makeCompanion(design, 4), q = { x1: 500 - 30*4, x2: 500 + 30*4, y: 500, room: 40*4 };
+  assert.ok(entry.left > 100 && entry.small.left < 12, 'it rolls far along its string, and goes softly up and down in its calm way');
+  env.S = 4; me.x = 500; me.y = q.y;
+  me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  cast.splice(0, cast.length, me);
+  try {
+    for (const [mode, fits] of [[null, false], ['relaxed', false], ['ambient', true], ['lively', false]]) {
+      setMode(mode, cast);
+      assert.equal(idleFitsRoom(me, 'upanddown'), fits, String(mode));
+    }
+    setMode('ambient', cast);
+    q.room = (entry.small.up - 1)*4;
+    assert.equal(idleFitsRoom(me, 'upanddown'), false, 'too low for the calm way');
+  } finally { setMode(null, cast); cast.length = 0; }
+});
+
 // The table is measured at GitHub, long after a change. This much of it can be told at once, and by name.
 test('the table says of every idle what its code says today: whether it brings others in and looks for another place', async () => {
   const other = [];
   for (const [who, idles] of Object.entries(IDLE_REACH)) for (const [id, was] of Object.entries(idles)) {
     const now = await contexts(id);
     if (now.solo !== was.solo || now.local !== was.local) other.push(`${who}: ${id} is ${JSON.stringify(now)} now`);
+    const calm = /\bmay\(\w+, '/.test(await readFile(new URL(`../engine/abilities/${id}.js`, import.meta.url), 'utf8'));
+    if (calm !== !!was.small) other.push(`${who}: ${id} has ${calm ? 'a calm way (`may`), whose room isn\'t measured' : 'no calm way any more'}`);
   }
   assert.deepEqual(other, [], 'meant so? Then measure the table again; else find the helper that brought the word in');
 });

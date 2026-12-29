@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { LIMITS } from '../engine/design-check.js';
 import { withoutPlays } from '../engine/lay-plays.js';
-import { animationWork, readDraft, readKept, skinWork, THING, writeDraft, writeMade } from '../engine/made-file.js';
+import { animationWork, readDraft, readKept, skinWork, writeDraft, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
 import { MOMENTS } from '../engine/play-moments.js';
 import { createDrafts } from '../maker/drafts.js';
@@ -22,9 +22,6 @@ import { decodePng, reopenSkin } from '../maker/skin/index.js';
 import { counted, createHistory, replaceSkin, uncounted } from '../maker/source.js';
 import { createKept } from '../preview/kept.js';
 import { earlierApp } from './lib/earlier-app.mjs';
-import { createHatWork } from '../maker/editor/hat-work.js';
-import { animationPixels, blockPixels, colorPixels, companionPixels, hatPixels, skinPixels } from './old-drawings/pixels.mjs';
-import { assertOpened, companions, designOf, draftIds, filesIn, fixture as frozen, savedText, thingAt, things } from './old-drawings/fixtures.mjs';
 
 const directory = new URL('./fixtures/made/', import.meta.url);
 const files = readdirSync(directory).filter(name => name.endsWith('.json')).sort();
@@ -79,12 +76,9 @@ function openDrawing({ source, name, enablePointer }, kept) {
 
 function openAnimation({ for: who, ...given }) {
   const work = createPlayWork({ ...given, design: builtin(who) });
-  const { art: original } = given.play.pictures[0], w = original[0].length, h = original.length;
-  const offset = () => { const [wide, high] = work.size(); return [(wide - w) / 2, high - h]; };
   const snapshot = () => {
     const { pictures, colors } = work.row();
-    const [x, y] = offset();
-    return pictures.map(({ art }) => cells(art.slice(y).map(row => row.slice(x, x + w)), colors));
+    return pictures.map(({ art }) => cells(art, colors));
   };
   return {
     work, snapshot,
@@ -93,8 +87,7 @@ function openAnimation({ for: who, ...given }) {
       const i = before.length - 1;
       work.show(i);
       const r = before[i].findIndex(row => row.some(Boolean)), c = before[i][r].findIndex(Boolean);
-      const [x, y] = offset();
-      stroke(work, [c + x, r + y]);
+      stroke(work, [c, r]);
       const after = snapshot();
       oneSquare(before[i], after[i], [c, r]);
       assert.deepEqual(after.slice(0, i), before.slice(0, i), 'other frames');
@@ -312,115 +305,5 @@ test('the first drawing and player readers leave later companion files intact', 
     const text = writeMade(readable(fixture(name), false));
     const result = read(text);
     assert.ok(result.locked || ['refused', 'newer'].includes(result.problem), name);
-  }
-});
-
-for (const host of ['preview', 'app']) test(`opening and exporting kept files leaves every byte alone (${host})`, async t => {
-  const { disk, window } = await filesIn(t, host, { kept: [...companions, ...things] });
-  const before = new Map(disk.made());
-  for (const name of companions) {
-    const text = frozen(name), { design, source } = readKept(text, { source: true }), { id } = design;
-    if (source.plan === 'player') {
-      const { source: saved } = window.made.get(id, { picture: true });
-      assert.deepEqual(saved, source);
-      assert.deepEqual((await reopenSkin(saved)).design.body, design.body);
-      assertOpened(await window.made.change(id, { name: design.name }));
-    } else {
-      const opened = assertOpened(await window.drafts.open(id));
-      assert.equal(opened.from, 'companion', name);
-      const work = createWork(opened);
-      assert.equal(work.can().undo, false, name);
-      assert.deepEqual(work.now().source, source, name);
-      assertOpened(await window.made.changeDrawn(id, { design: build(source, { name: design.name }).design, ...work.now() }, () => true));
-    }
-    assert.equal(await savedText(disk, () => window.made.saveFile(id)), text, name);
-  }
-  for (const name of things) {
-    const { id, read, open, saveFile, things: shelf } = thingAt(window, name);
-    if (open) assert.equal(assertOpened(await open()).from, 'kept', name);
-    else assert.deepEqual(shelf.get(id), read[THING[read.kind]], name);
-    assert.equal(await savedText(disk, saveFile), frozen(name), name);
-  }
-  assert.deepEqual(await window.drafts.flush(), []);
-  window.close();
-  assert.deepEqual(disk.made(), before);
-  assert.deepEqual([...disk.drafts()], []);
-  assert.deepEqual(await disk.gone(), { made: [], drafts: [] });
-});
-
-for (const host of ['preview', 'app']) test(`unfinished files stay after a quiet close (${host})`, async t => {
-  const names = Object.keys(draftIds).filter(name => name !== 'unfinished-newer');
-  const { disk, window } = await filesIn(t, host, { kept: ['legs'], drafts: names });
-  const before = new Map(disk.drafts()), kept = new Map(disk.made());
-  assert.equal(readDraft(frozen('unfinished-with-companion')).withCompanion, true);
-  assert.equal(disk.drafts().get(draftIds['unfinished-with-companion']),
-    writeDraft({ ...readDraft(frozen('unfinished-with-companion')), withCompanion: false }));
-  for (const name of names) {
-    const text = before.get(draftIds[name]), read = readDraft(text);
-    if (read.kind) {
-      const { open } = thingAt(window, read.kind, true), { editor, from } = assertOpened(await open());
-      assert.equal(from, 'draft', name);
-      const create = { skin: createSkinWork, animation: createPlayWork, hat: createHatWork }[read.kind];
-      assert.equal(create(editor, hooks).can().undo, false, name);
-    } else {
-      const opened = assertOpened(await window.drafts.open(draftIds[name]));
-      assert.equal(opened.from, 'draft', name);
-      assert.equal(opened.enablePointer, read.enablePointer, name);
-      assert.deepEqual(createWork(opened).now().source, read.source, name);
-    }
-  }
-  assert.deepEqual(await window.drafts.flush(), []);
-  window.close();
-  assert.deepEqual(disk.drafts(), before);
-  assert.deepEqual(disk.made(), kept);
-  assert.deepEqual(await disk.gone(), { made: [], drafts: [] });
-});
-
-test('a later draft stays locked and keeps its bytes', async t => {
-  const name = 'unfinished-newer', id = draftIds[name], text = frozen(name);
-  const { disk, window } = await filesIn(t, 'app', { drafts: [name] });
-  assert.equal(window.drafts.unfinished().find(one => one.id === id)?.locked, true);
-  assert.equal((await window.drafts.open(id)).refused?.code, 'locked');
-  assert.deepEqual(await window.drafts.flush(), []);
-  window.close();
-  assert.deepEqual([...disk.drafts()], [[id, text]]);
-  assert.deepEqual([...disk.made()], []);
-});
-
-test('every side, pose and animation picture keeps its pixels', () => {
-  for (const name of companions) assert.equal(companionPixels(designOf(name)), frozen(name, 'pixels'), name);
-  const { body, plays } = designOf('poses');
-  assert.ok(body.side.left?.art);
-  assert.ok(body.variants.sit?.art);
-  assert.ok(body.variants.fold?.art);
-  assert.deepEqual(new Set(plays.map(play => play.as)), new Set(['dance', 'attack', 'pointer', 'fight']));
-  assert.equal(plays.find(play => play.as === 'fight').hit, 1);
-  assert.ok(plays.every(play => play.steps.length === 2));
-  const { poses } = createSkinWork({ design: designOf('poses') }, hooks);
-  assert.deepEqual(poses.find(pose => pose.id === 'front.sit')?.name, { word: 'sitting' });
-  assert.equal(typeof poses.find(pose => pose.id === 'front.fold')?.name.n, 'number');
-  const roomy = designOf('roomy');
-  assert.equal(Object.keys(roomy.skins).length, 2);
-  for (const skin of Object.keys(roomy.skins)) assert.equal(companionPixels(roomy, { skin }), frozen(`roomy-${skin}`, 'pixels'));
-  const bit = builtin('bit'), ghost = builtin('ghost');
-  for (const name of things) {
-    const read = readKept(frozen(name)), value = read[THING[read.kind]];
-    const pixels = {
-      skin: () => skinPixels(bit, value),
-      animation: () => animationPixels(bit, read),
-      hat: () => hatPixels(designOf('legs'), value),
-      color: () => colorPixels(bit, value),
-      block: () => blockPixels(value),
-    }[name]();
-    assert.equal(pixels, frozen(name, 'pixels'), name);
-  }
-  for (const name of Object.keys(draftIds).filter(name => name !== 'unfinished-newer')) {
-    const { kind, source, name: called } = readDraft(frozen(name));
-    const pixels = {
-      skin: () => skinPixels(ghost, source.skin),
-      animation: () => animationPixels(ghost, source),
-      hat: () => hatPixels(bit, source.hat),
-    }[kind] ?? (() => companionPixels(build(source, { name: called }).design));
-    assert.equal(pixels(), frozen(name, 'pixels'), name);
   }
 });

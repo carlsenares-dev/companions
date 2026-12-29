@@ -6,7 +6,7 @@
 // winds the key in its back, click, click, and the toy hops down and marches off along the edge, its
 // key turning, until it runs down and is gone in a twinkle. The bench folds away again.
 
-import { env, wait, animate, lerp, clamp, rand, pick, chance, easeOut } from '../core.js';
+import { may, easeInOut, env, wait, animate, lerp, clamp, rand, pick, chance, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -43,14 +43,15 @@ const KEY = [[[-1, -1, GOLD[1]], [1, -1, GOLD[1]], [-1, 0, GOLD[2]], [0, 0, GOLD
 
 // The bench as a prop on its surface (it stays there if the window moves), facing `dir`, rising
 // `up` (0..1) out of it.
-function benchProp(me, ledge, x, dir) {
-  const q = ledge.geom(), b = { kind: 'workbench', owner: me, ledge, dx: x - q.x1, x, y: q.y, up: 0, alpha: 1 };
+function benchProp(me, ledge, x, dir, { follows = false } = {}) {
+  const q = ledge?.geom(), b = { kind: 'workbench', owner: me, ledge, dx: x - (q?.x1 ?? 0), x, y: q?.y ?? me.y, up: 0, alpha: 1 };
   b.drawFront = now => {
-    const s = me.s, g = ledge.geom(), ctx = env.ctx;
-    if (g) { b.x = g.x1 + b.dx; b.y = g.y; }
+    const s = me.s, g = ledge?.geom(), ctx = env.ctx;
+    if (follows) { b.x = me.x; b.y = me.y; }
+    else if (g) { b.x = g.x1 + b.dx; b.y = g.y; }
     ctx.save();
     ctx.beginPath(); ctx.rect(-1e5, -1e5, 2e5, b.y + 1e5); ctx.clip();
-    blit(dir > 0 ? BENCH_PX : mirror(BENCH_PX), b.x - s / 2, b.y + (1 - b.up) * BENCH.length * s, s, now, null);
+    blit(dir > 0 ? BENCH_PX : mirror(BENCH_PX), b.x - (follows ? 0 : s / 2), b.y + (follows ? Math.round((1 - b.up) * BENCH.length) : (1 - b.up) * BENCH.length) * s, s, now, null);
     ctx.restore();
   };
   props.add(b);
@@ -203,8 +204,67 @@ export async function workshop(g, { windUp = chance(0.35) } = {}) {
   await wait(150, g);
 }
 
+// He taps a teddy together, lifts it for a look and puts it under the bench.
+async function quiet(g) {
+  const me = g.me, p = me.pose, dir = me.face;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'side', 'side', dir);
+  const bench = benchProp(me, null, me.x, dir, { follows: true });
+  let toy = null;
+  const place = (out, up) => {
+    toy.x = me.x + (dir * out + 0.5) * me.s;
+    toy.y = me.y - up * me.s;
+  };
+  try {
+    await animate(1250, g, t => { bench.up = easeInOut(t); });
+    p.grip = 'hammer';
+    p.eyes = dir > 0 ? 'right' : 'left';
+    toy = madeToyProp(me, 'teddy', me.x, me.y);
+    place(6, TOP);
+    await animate(800, g, t => { holdAt(me, (RAISE + 0.4) * easeInOut(t), -0.5); });
+    for (let k = 0; k < 3; k++) {
+      const touch = Math.atan2(5 - FIST[0], FIST[1] + TOP + toy.built + 1);
+      await animate(1400, g, t => {
+        const tap = Math.sin(Math.PI * t) ** 2;
+        holdAt(me, lerp(RAISE + 0.4, RAISE, tap), lerp(touch - 0.7, touch, tap));
+        toy.built = 2 * k + (t >= 0.5 ? 2 : 0);
+        place(6, TOP);
+      });
+    }
+    Object.assign(p, { grip: EMPTY, wrist: 0 });
+    await animate(1000, g, t => {
+      const k = easeInOut(t);
+      p.armR = lerp(RAISE + 0.4, 1.9, k);
+      place(6 + Math.round(2 * k), TOP + Math.round(3 * k));
+    });
+    p.eyes = 'up';
+    await animate(1550, g, t => {
+      me.rot = dir * 0.08 * Math.sin(Math.PI * t) ** 2;
+      me.jump = Math.abs(me.rot) * 5 * me.s;
+      place(8, TOP + 3);
+    });
+    p.eyes = 'down';
+    props.delete(bench);
+    props.add(bench);
+    await animate(1500, g, t => {
+      const k = easeInOut(t);
+      p.armR = lerp(1.9, 0, k);
+      place(8 - Math.round(2 * k), Math.round((TOP + 3) * (1 - k)));
+      toy.alpha = Math.min(1, 2 * (1 - t));
+    });
+    await animate(1100, g, t => { bench.up = 1 - easeInOut(t); });
+  } finally {
+    props.delete(bench);
+    if (toy) props.delete(toy);
+    Object.assign(me, { rot: 0, jump: 0 });
+    Object.assign(p, { grip: null, wrist: 0, armR: 'side', eyes: 'center' });
+    setShape(me, 'normal', 'front');
+  }
+}
+
 export default {
   label: 'Toy workshop',
-  size: 'big',
-  idle: g => workshop(g),
+  size: 'small',
+  idle: g => may(g, 'big') ? workshop(g) : quiet(g),
 };

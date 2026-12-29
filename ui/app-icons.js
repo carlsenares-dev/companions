@@ -15,7 +15,7 @@
 // comes; an icon that couldn't be read once says "No icon" until the page is opened again.
 import { language } from '../engine/i18n.js';
 import { t } from './strings.js';
-import { continuesPress, h } from './dom.js';
+import { h } from './dom.js';
 import { createAppList, drawn, letterOf } from './app-list.js';
 import { whenLost } from './lost.js';
 import { movingPictures } from './moving.js';
@@ -23,6 +23,7 @@ import { movingPictures } from './moving.js';
 const LARGE = 256;                             // pixels a side of the icon that companions are made of
 const PICTURE_WAITS = 10000;                   // ms for it to come (the reader has a limit of its own)
 const QUICK = 150;                             // ms: what is there sooner needs no word that it's coming
+const SETTLES = 400;                           // ms after a step came in which no click with the mouse counts: a double click's second one would press what came
 const LEAST = 64, MOST = 148, AROUND = 20, GAP = 10;   // css pixels: a companion's place, what is around it, and between two (menu/css/make.js)
 
 // ctx: { apps (menu/menu.js), read(picture, { name, category }, answer) → { close() } (maker/app-icon/reader.js), made, main: the element that
@@ -38,14 +39,14 @@ export function createIconsMenu(ctx) {
     at.list = createAppList({ apps: ctx.apps, main: ctx.main, say: ctx.say, goTo: ctx.goTo, usePicture: ctx.usePicture, back: () => ctx.back(), pick, isSeen: () => !!at && !at.picked });
     at.elements = [at.list.el, place];
     for (const el of at.elements) {
-      el.addEventListener('click', e => continuesPress(e, at.since), true);
+      el.addEventListener('click', e => { if (e.detail && Date.now() - at.since < SETTLES) { e.preventDefault(); e.stopPropagation(); } }, true);
       el.addEventListener('keydown', keys);
     }
   }
   // (A key that is held presses nothing again: Enter on a tile would go on to "Use it", and Escape past the list.)
   function keys(e) {
     if (e.isComposing) return;
-    if (continuesPress(e, at.since)) return;
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();

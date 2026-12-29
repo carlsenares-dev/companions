@@ -5,7 +5,7 @@
 //
 // Every shape is a look of its design ("heart", "swan", "bike", "wire", "zigzag", "spiral", "knot").
 
-import { env, wait, animate, easeOut, isCurrent } from '../core.js';
+import { env, may, wait, animate, easeInOut, easeOut, isCurrent, lerp } from '../core.js';
 import { setShape, snapShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 import { popIn } from './badge.js';
 import { raiseBrows } from './brows.js';
 import { sizeTo } from './glyphlooks.js';
-import { rearrange } from './lookalikes.js';
+import { lookalike, rearrange } from './lookalikes.js';
 import { tip } from './straighten.js';
 import { footing } from './footing.js';
 
@@ -69,10 +69,41 @@ function cardProp(me) {
   return card;
 }
 
+// It opens into a heart, holds it proudly, then folds back into a paperclip.
+async function quiet(g) {
+  const me = g.me, p = me.pose, heart = me.design.body.variants?.heart;
+  standHere(me);
+  if (!me.anchor || !heart) return;
+  const alpha = me.alpha, eyes = p.eyes, { bw, bh, leg } = me.shapes.normal;
+  const wide = heart.art[0].length, high = heart.art.length;
+  let k = 0;
+  const bent = lookalike(me, c => {
+    c.pose.variant = 'heart';
+    c.shape = { bw: Math.round(lerp(bw, wide, k)), bh: Math.round(lerp(bh, high, k)), leg };
+  });
+  bent.alpha = 0;
+  const bend = t => { k = easeInOut(t); bent.alpha = alpha * k; me.alpha = alpha * (1 - k); };
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'up';
+    await animate(1950, g, bend);
+    p.eyes = 'closed';
+    await wait(2600, g);
+    p.eyes = 'center';
+    await animate(1950, g, t => bend(1 - t));
+    await wait(450, g);
+  } finally {
+    props.delete(bent);
+    me.alpha = alpha;
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Makes shapes',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s, looks = me.design.body.variants || {};
     standHere(me);
     if (!me.anchor || !looks.wire) return;

@@ -1,7 +1,7 @@
 // The wolf comes up behind her. He is her grandmother. He is somebody else who is on the screen just now (cut out of cardboard, and he
 // behind it, all but his ears). He is a tree. She knows every time, and says hello to whoever he is. Trees like cake, too.
 
-import { env, wait, animate, pick, isCurrent } from '../core.js';
+import { env, wait, animate, pick, isCurrent, may, lerp, easeInOut } from '../core.js';
 import { cast, setShape, handPoint } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -62,10 +62,42 @@ const AS = {
   },
 };
 
+// Nobody there, so she takes the cake herself, in two bites.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target } = me, { armR, armsFront, eyes } = p;
+  const px = itemPx(me, 'cake');
+  const cake = { kind: 'cake', owner: me, alpha: 0, left: 1, drawFront(now) {
+    const h = handPoint(me, 'R'), s = me.s * cake.left;
+    if (s > 0) blit(px, h.x - s, h.y, s, now, me.look);
+  } };
+  try {
+    setShape(me, 'normal', 'front');
+    for (const look of ['left', 'right', 'down']) { p.eyes = look; await wait(950, g); }
+    p.armsFront = true;
+    props.add(cake);
+    await animate(1300, g, t => { cake.alpha = easeInOut(t); p.armR = -1.2 * cake.alpha; });
+    await wait(1100, g);
+    p.eyes = 'closed';
+    for (const left of [0.55, 0]) {
+      await animate(950, g, t => { p.armR = -1.2 - 1.3 * easeInOut(t); });
+      const from = cake.left;
+      await animate(800, g, t => { cake.left = lerp(from, left, easeInOut(t)); });
+      await animate(900, g, t => { p.armR = -2.5 + 1.3 * easeInOut(t); });
+    }
+    await animate(1000, g, t => { p.armR = -1.2 * (1 - easeInOut(t)); });
+  } finally {
+    props.delete(cake);
+    Object.assign(p, { armR, armsFront, eyes });
+    me.target = target;
+  }
+}
+
 export default {
   label: 'Bad disguises',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, { s } = me;
     standHere(me);
     if (!me.anchor) return;

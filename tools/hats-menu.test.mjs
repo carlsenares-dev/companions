@@ -52,7 +52,6 @@ both('a new one is made over the companion whose page it is, and is on that one 
   assert.deepEqual([given.design.id, given.for, given.isKept, given.hat, given.mirror], ['bit', EVERYONE, false, null, undefined]);
   assert.deepEqual(given.people().map(one => one.id), ['bit', 'ghost']);
   const hat = { ...STRAW, id: given.id, for: EVERYONE, over: 'bit', start: 'cap', mirror: false };
-  given.onMirror(false);                                      // (the editor says so with every step)
   page.editor.color(hat, 'Sunday');
   await page.editor.use();
   await settle();

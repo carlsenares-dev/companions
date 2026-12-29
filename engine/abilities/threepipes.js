@@ -2,7 +2,7 @@
 // blows soap bubbles out of his. In the first one is a question mark, and it bursts. In the second one, too. The third one
 // gets so large that he is in it himself, and up it goes with him, and when it bursts he has it.
 
-import { env, wait, animate, lerp, rand, pick, chance, easeOut, easeInOut, clamp, isCurrent } from '../core.js';
+import { may, env, wait, animate, lerp, rand, pick, chance, easeOut, easeInOut, clamp, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -19,18 +19,18 @@ const RISE = 11;                 // how high the last one takes him (his pixels)
 export const bowlOf = me => bodyPoint(me, me.view === 'side' ? [10.5, 6.5] : [0.5, 6.5]);
 
 // A soap bubble: at x, y (its middle), r of his pixels across to its rim, with `text` in it; its film shimmers.
-export function soap(me, text = '') {
+export function soap(me, text = '', { rim: steadyRim = null } = {}) {
   const o = { kind: 'soapbubble', owner: me, x: 0, y: 0, r: 0, text, alpha: 1, wide: 1 };
   o.drawFront = now => {
     if (o.r <= 0.4) return;
-    const s = me.s, ctx = env.ctx, n = Math.ceil(o.r) + 1, wobble = 0.06 * Math.sin(now / 160);
+    const s = me.s, ctx = env.ctx, n = Math.ceil(o.r) + 1, wobble = steadyRim ? 0 : 0.06 * Math.sin(now / 160);
     ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y));
     for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) {
       const u = (i + 0.5) * (1 + wobble) / o.wide, v = (j + 0.5) * (1 - wobble), d = Math.hypot(u, v);
       if (d > o.r) continue;
       const rim = d > o.r - 1;
       ctx.globalAlpha = o.alpha * (rim ? 0.95 : 0.16);
-      ctx.fillStyle = rim ? FILM[Math.floor((Math.atan2(v, u) / Math.PI + 1) * 4 + now / 420) % 4] : '#FFFFFF';
+      ctx.fillStyle = rim ? steadyRim ?? FILM[Math.floor((Math.atan2(v, u) / Math.PI + 1) * 4 + now / 420) % 4] : '#FFFFFF';
       ctx.fillRect(i * s, j * s, s, s);
     }
     ctx.globalAlpha = o.alpha;
@@ -48,10 +48,43 @@ export function burst(me, o) {
   props.delete(o);
 }
 
+// A single bubble lifts from his pipe while he watches and thinks.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  let o = null;
+  try {
+    setShape(me, 'side', 'side', me.face);
+    Object.assign(p, { variant: 'pipe', grip: EMPTY, eyes: 'center' });
+    await wait(850, g);
+    o = soap(me, '', { rim: '#537C9C' });
+    Object.assign(o, { r: 3, alpha: 0 });
+    const rise = (up, out, alpha) => {
+      const b = bowlOf(me), s = me.s;
+      o.x = me.x + (Math.round((b.x - me.x) / s) + me.face * out) * s;
+      o.y = me.y + (Math.round((b.y - me.y) / s) - 3 - up) * s;
+      o.alpha = alpha;
+    };
+    rise(0, 0, 0);
+    await animate(1000, g, t => { rise(0, 0, t); });
+    p.eyes = 'up';
+    await animate(2900, g, t => { rise(Math.round(6 * t), Math.round(2 * t), 1); });
+    await animate(1300, g, t => { rise(6, 2, 1 - t); });
+    p.eyes = 'down';
+    await wait(950, g);
+  } finally {
+    if (o) props.delete(o);
+    Object.assign(p, { variant: null, grip: null, eyes: 'center' });
+    setShape(me, 'normal', 'front');
+  }
+}
+
 export default {
   label: 'Blows bubbles',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

@@ -528,20 +528,11 @@ const PARTS = {
 
   // ---------- Make your own ----------
   async make([nova, zuzu]) {
-    // Files that can't be opened: one of a newer version, a damaged one whose name is known, and all of them at once.
-    const broken = [{ id: 'my-000000000041', problem: 'newer' }, { id: 'my-000000000042', problem: 'damaged', name: longest() }, { id: null, problem: 'unreadable' }];
+    config.madeProblems = [{ file: 'my-one.json', problem: 'newer' }, { file: 'my-two.json', problem: 'damaged' }, {}];
     await go('makeentry', () => focusOn('made:choose'));
     await fold('made:where');
-    await instead(made, { problems: () => broken, problemEntry: one => one.id && { file: `${one.id}.json`, stamp: 1, name: one.name, remove: async () => true } }, async () => {
-      await drawn();
-      await visit('Make your own');
-      for (const { id: which, problem } of broken.slice(0, 2)) {
-        const at = `problem:made:${which}.json:`;
-        await pressed(`${at}delete`, () => focusOn(`${at}first`), 'whether it goes for good');
-        await visit(`Make your own, whether a file goes for good: ${problem}`, page);
-        await pressed(`${at}no`, () => focusOn(`${at}delete`), 'the line as before');
-      }
-    });
+    await visit('Make your own');
+    config.madeProblems = [];
     await instead(drafts, { problems: () => [{ problem: 'damaged' }] }, async () => { await drawn(); await visit('Make your own, unfinished ones that can’t be read', page); });
     await fold('made:where', false);
     await go('make:companion', () => focusOn('make:copy'));
@@ -906,7 +897,7 @@ const PARTS = {
     one('[data-focus="when:change"]').click();
     await until(() => one('.ed-moments'), 'what it can be for');
     await visit('an animation, what it can be for');
-    one('.ed-begin:not([data-focus^="begin:still"])').click();
+    one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
     one('.ed-when [data-focus="when:change"]').click();

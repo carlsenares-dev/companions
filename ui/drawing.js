@@ -57,14 +57,14 @@ export function createDrawingMenu(ctx) {
       return editor;
     },
     keep: (v, source, name, wish) => drafts.keep(v.id, source, name, withStart(v, wish ?? undefined)),
-    use: (v, about) => { v.wasUsed = true; return drafts.use(v.id, withStart(v, about)); },
+    use: (v, about) => drafts.use(v.id, withStart(v, about)),
     unsent: () => drafts.unsent().filter(({ kind }) => !kind),
     isAbout: (v, { id }) => v.id === id,
     nameOf: ({ id }) => nameOf(id),
     companion: ({ id }) => id,
     // A ready shape that has a name is kept too: choosing it was no step. A copy of one of ours that was only looked at isn't, whatever
-    // its name: it's there again with one click. Nor is one that was used: "Use it" kept it first.
-    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && !v.wasUsed && source && name) drafts.keep(v.id, source, name, withStart(v)); },
+    // its name: it's there again with one click.
+    leaving(v, { source, name }) { if (v.canChoose && v.way !== 'companion' && !v.last && source && name) drafts.keep(v.id, source, name, withStart(v)); },
     // To where it was opened from; to its companion's page when it became one meanwhile, since that shows what isn't finished.
     back({ id, from, isOut, whenKept }) {
       if (isOut) ctx.show(id); else if (whenKept && find(id)) whenKept(); else redraw();
@@ -145,7 +145,7 @@ export function createDrawingMenu(ctx) {
     const { id } = one, its = { ...one, name: one.name ?? unnamed() };
     if (discarding.has(id)) return;
     discarding.add(id);
-    const discards = during(askForGood(one.animation ? drafts.discardAlone(one) : drafts.discard(id), its.name, !its.new)).finally(() => discarding.delete(id));
+    const discards = during(askForGood(drafts.discard(id), its.name, !its.new)).finally(() => discarding.delete(id));
     // (The menu's own Undo can bring it back, too, for as long as nobody else did or began a new one. There is no Redo of this: menu/history.js.)
     ctx.did?.(discards.then(answer => !answer.refused && !answer.cancelled && !answer.permanent && { name: t('made.discardOne', { name: its.name }), back: () => bringBack(its), untouched: () => gone.has(id) && !find(id) }));
     const { refused, cancelled, permanent } = await discards;
@@ -182,7 +182,7 @@ export function createDrawingMenu(ctx) {
     ctx.focus(`continue:${answer.id}`);
     return true;
   }
-  const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) && !(one.animation && drafts.animationsAlone().some(file => file.id === id)) ? { ...one, offered } : null; };
+  const goneOne = id => { const one = gone.get(id), offered = one && undo.offered(`discard:${id}`); return offered && !find(id) ? { ...one, offered } : null; };
 
   // ---------- what the list and the pages show ----------
   const go = (one, key, primary) => ({ focus: key, kind: primary ? 'primary' : '', label: t('made.continueWith', { name: one.name ?? unnamed() }), sign: 'change', text: t('made.continue'), does: () => open(one.id, key) });
@@ -216,13 +216,8 @@ export function createDrawingMenu(ctx) {
   function theirs() {
     const row = ({ id, ...one }) => ({ kind: 'companion', id, for: null, name: one.name ?? unnamed(), isNew: true, isUnfinished: true, locked: one.locked ? t('made.draft.no.locked') : null, focus: `continue:${id}`, look: null, picture: size => pictureOf(one, size), says: failed.get(id) ?? null,
       does: { open: key => open(id, key), ...(!one.locked && { discard: byKey => discard({ id, ...one }, byKey) }) } });
-    const animations = (drafts.animationsAlone?.() ?? []).map(one => ({
-      kind: 'animation', id: one.id, for: null, name: one.name, noPage: true,
-      isNew: true, isUnfinished: true, locked: t('made.no.companion'), focus: `continue:${one.id}`, says: failed.get(one.id) ?? t('made.no.companion'),
-      does: { discard: byKey => discard(one, byKey) },
-    }));
     const away = [...gone.keys()].map(goneOne).filter(Boolean).map(({ offered, ...one }) => ({ ...one, undo: offered.does ? { focus: offered.key, does: offered.does } : null }));
-    return { rows: [...all().filter(one => one.new).map(row), ...animations, ...away.filter(one => one.new).map(({ id, name, text, undo: back, animation }) => ({ kind: animation ? 'animation' : 'companion', id, for: null, name, gone: { text, undo: back } }))],
+    return { rows: [...all().filter(one => one.new).map(row), ...away.filter(one => one.new).map(({ id, name, text, undo: back }) => ({ kind: 'companion', id, for: null, name, gone: { text, undo: back } }))],
       lines: away.filter(one => !one.new).map(({ id, name, text, undo: back }) => ({ key: `away ${id}`, bold: name, text, buttons: back ? [{ ...back, text: t('undo'), sign: 'undo', kind: 'undo' }] : [] })) };
   }
   // The way into the editor for one that is kept, and what isn't finished of it: { isUnfinished, locked, says, open(key), discard(byKey) or null }. Null for one
@@ -270,7 +265,6 @@ export function createDrawingMenu(ctx) {
     takeFiles: (files, otherwise) => !!mine.open && tellStart(mine.open, 'dropped', { files, otherwise }),
     // Whether they would be taken for that, so that whoever holds one over the menu can be told what is asked for.
     takesPicture: () => !!mine.open?.el.querySelector('.ed-start:not(.ed-play-start, .ed-at-way), .ed-start .ed-way-picture'),
-    problemEntry: drafts.problemEntry,
     problems: () => drafts.problems().map(one => ({ ...one, isDraft: true })),
     destroy() { copying?.stop(); visits.leave({ destroying: true }); offDrafts(); },
   };

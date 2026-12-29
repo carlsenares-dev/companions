@@ -74,7 +74,7 @@ export const WINDOW = { id: 'window', kind: 'edge', x1: 100, x2: 1500, y: 500 };
 // world in the place of these here. `weather`: what a host brings for it. `storage`: its storage ({ get, set }), else none.
 // `layered`: its windows lie over each other, and over whoever is on them (engine/cover.js). `canvas`: another one, that keeps what is painted (PaintedCanvas in ../live-runtime.mjs).
 // `start`: what the clock begins with (later than the last world's end, where a move keeps the time of the whole page's last one).
-export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, storage = null, start = 100000, options = {}, host = {}, layered = false, canvas = new Canvas() } = {}) {
+export async function live(companionsHere, { surfaces = [WINDOW], occluders = [], floor = {}, home = null, width = 1600, height = 900, size = 4, alive = false, seed = 'live', weather = null, storage = null, start = 100000, options = {}, host = {}, layered = false, canvas = new Canvas(), restingPointer = false } = {}) {
   const real = { random: Math.random, error: console.error, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const errors = [], failed = e => { errors.push(e); }, reported = new WeakSet();
   let now = start, frames = new Map(), timers = new Map(), serial = 0, send = () => {};
@@ -134,8 +134,27 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
       globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout;
     },
   };
+  let reads = 0, stuck, nextMove = start + 1000, visit = 0;
+  function readClock() {
+    if (++reads > 150000) {
+      reads = 0;
+      stuck = new Error('Over 150000 clock reads in one frame at ' + now + ' ms');
+      throw stuck;
+    }
+    return now;
+  }
   async function frame(ms = FRAME) {
+    reads = 0;
+    stuck = null;
     now += ms;
+    // Alternate eight seconds beside a companion with eight away.
+    if (restingPointer && now >= nextMove) {
+      const { cast } = runtime.inspect;
+      const box = visit % 2 ? null : cast[visit / 2 % cast.length]?.bbox;
+      send(box ? { type: 'move', pointerId: 1, pointerType: 'mouse', x: box.r + 24, y: box.t + 4 } : { type: 'out' });
+      nextMove += 8000;
+      visit++;
+    }
     for (const [id, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) if (t.at <= now) { timers.delete(id); t.fn(); }
     const due = frames; frames = new Map();
     const before = duelOn();
@@ -148,13 +167,14 @@ export async function live(companionsHere, { surfaces = [WINDOW], occluders = []
     }
     for (const me of runtime?.inspect.cast ?? []) { freeze(me.rig); for (const { c } of me.babies) freeze(c.rig); }
     await setImmediate();                  // everything that was waiting for this frame has its turn
+    if (stuck) throw stuck;
   }
   try {
     runtime = await createRuntime({
-      canvas, designs: Object.fromEntries(companionsHere.map(id => [id, designs[id]])),
+      canvas, fights: host.fights, together: host.together, designs: Object.fromEntries(companionsHere.map(id => [id, designs[id]])),
       world: { snapshot: () => ({ viewport: { width: screen.width, height: screen.height, dpr: 1 }, surfaces: screen.surfaces, floor: { y: screen.height - 20, ...screen.floor }, home: screen.home, occluders: screen.occluders, ...(screen.over && { over: screen.over }), ...(screen.layered && { layered: true, attacksInFront: screen.attacksInFront }) }), ...host.world },
       input: host.input ?? { subscribe(fn) { send = fn; return () => { send = () => {}; }; } },
-      clock: { now: () => now, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
+      clock: { now: readClock, requestFrame: fn => { frames.set(++serial, fn); return serial; }, cancelFrame: id => { frames.delete(id); } },
       ...(weather && { weather }), ...(storage && { storage }),
       options: { size, alive, companions: companionsHere, language: 'en', ...options },
     });

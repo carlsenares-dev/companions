@@ -7,10 +7,10 @@
 // his own first.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, lerp, chance, easeInOut, easeOut, isCurrent, still } from '../core.js';
+import { may, env, wait, animate, clamp, lerp, chance, easeInOut, easeOut, isCurrent, still } from '../core.js';
 import { cast, setShape, pointOf, pulse } from '../companion.js';
 import { baseOf, travelTo } from '../travel.js';
-import { hooks, standHere, happyHop } from '../acts.js';
+import { hooks, standHere, happyHop, lookAround } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say } from '../speech.js';
 import { props } from '../stage.js';
@@ -23,6 +23,7 @@ import { footing, placeOn } from './footing.js';
 import { askew } from './skywaves.js';
 import { EMPTY, drawTurned } from './weapons.js';
 import { composed } from './lateparts.js';
+import { roomierSide, tight } from './endsof.js';
 
 const AGAIN = 7 * 60000;         // with a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far away it may be (his pixels)
@@ -73,18 +74,20 @@ async function fanfare(g, dir, { rise = 0.16, each = () => {} } = {}) {
 }
 
 // The parchment he reads from, in his hand on the side `dir`: `long` of it (his pixels) has rolled out, down to the ground and on along it, up to `room`.
-function parchment(me, dir, room) {
+function parchment(me, dir, room, small = false) {
+  const edge = small ? '#99643B' : EDGE, ink = small ? '#553831' : INK;
   const o = { kind: 'parchment', owner: me, long: 0, alpha: 1 }, W = 6;
-  o.top = () => ({ x: me.x + dir * 8 * me.s, y: me.y - me.jump - 8 * me.s });
+  o.top = () => ({ x: me.x + dir * (small ? 9 : 8) * me.s, y: me.y - me.jump - (8 + (o.lift || 0)) * me.s });
   o.drawFront = () => {
     const { s } = me, { ctx } = env, t = o.top(), down = Math.max(1, Math.round((me.y - t.y) / s) - 1), n = Math.round(o.long), x0 = Math.round(t.x - W / 2 * s);
     const sq = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w * s, h * s); };
-    for (let r = 1; r <= Math.min(n, down); r++) { sq(x0, t.y + r * s, W, 1, PAPER); sq(x0 + (W - 1) * s, t.y + r * s, 1, 1, EDGE); if (r % 2 === 0) sq(x0 + s, t.y + r * s, r % 4 ? 3 : 4, 1, INK); }
+    for (let r = 1; r <= Math.min(n, down); r++) { sq(x0, t.y + r * s, W, 1, PAPER); sq(x0 + (W - 1) * s, t.y + r * s, 1, 1, edge); if (r % 2 === 0) sq(x0 + s, t.y + r * s, r % 4 ? 3 : 4, 1, ink); }
     const flat = clamp(n - down, 0, room);
     for (let k = 0; k < flat; k++) sq(t.x + dir * (W / 2 + k + 0.5) * s - s / 2, me.y - s, 1, 1, k % 3 === 1 ? EDGE : PAPER);
     const end = n > down ? { x: t.x + dir * (W / 2 + flat + 1) * s, y: me.y - 3 * s } : { x: t.x, y: t.y + Math.min(n, down) * s };
-    if (n > down) { sq(end.x - 1.5 * s, end.y, 3, 3, EDGE); sq(end.x - 0.5 * s, end.y + s, 1, 1, INK); } else sq(x0 - s, end.y + s, W + 2, 1, EDGE);
-    sq(x0 - s, t.y, W + 2, 1, '#B8404E'); sq(x0 - 2 * s, t.y, 1, 1, '#D9992A'); sq(x0 + (W + 1) * s, t.y, 1, 1, '#D9992A');
+    if (n > down) { sq(end.x - 1.5 * s, end.y, 3, 3, EDGE); sq(end.x - 0.5 * s, end.y + s, 1, 1, INK); } else sq(x0 - s, end.y + s, W + 2, 1, edge);
+    const tip = small ? 1 : 2;
+    sq(x0 - s, t.y, W + 2, 1, '#B8404E'); sq(x0 - tip * s, t.y, 1, 1, '#D9992A'); sq(x0 + (W + tip - 1) * s, t.y, 1, 1, '#D9992A');
   };
   props.add(o);
   return o;
@@ -181,10 +184,48 @@ export async function trial([g, gF]) {
   }
 }
 
+// He reads down the roll, looks up at us, then checks the last line before rolling it up.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  if (tight(me, 10.5)) return lookAround(g);
+  const dir = roomierSide(me), arm = dir > 0 ? 'armR' : 'armL', way = dir > 0 ? 'right' : 'left';
+  const list = parchment(me, dir, 0, true);
+  list.alpha = 0;
+  const roll = k => { list.long = 6 * k; list.alpha = Math.min(1, 2 * k); p[arm] = 1.65 * k; };
+  try {
+    setShape(me, 'normal', 'front');
+    p.grip = EMPTY;
+    p.eyes = way;
+    await animate(2200, g, t => roll(easeInOut(t)));
+    await animate(2700, g, t => {
+      list.lift = Math.round(2 * t);
+      p[arm] = 1.65 + 0.7 * t;
+      p.eyes = t < 0.4 ? way : 'down';
+    });
+    p.eyes = 'center';
+    await wait(1550, g);
+    p.eyes = way;
+    await wait(650, g);
+    p.eyes = 'down';
+    await wait(1350, g);
+    await animate(950, g, t => {
+      list.lift = Math.round(2 * (1 - t));
+      p[arm] = 2.35 - 0.7 * t;
+    });
+    await animate(2200, g, t => roll(1 - easeInOut(t)));
+  } finally {
+    props.delete(list);
+    composed(me);
+  }
+}
+
 export default {
   label: 'Holds court',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

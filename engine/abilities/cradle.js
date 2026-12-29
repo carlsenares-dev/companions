@@ -3,9 +3,12 @@
 // shut, humming a lullaby to itself, slower and slower. Then the cradle comes undone with a snap,
 // the string winds in and it's wide awake again.
 
-import { animate, wait, lerp, easeInOut, easeOut } from '../core.js';
+import { may, animate, wait, lerp, easeInOut, easeOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
+import { footing } from './footing.js';
+import { opaque } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
 import { props } from '../stage.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
@@ -16,10 +19,67 @@ const TALL = 22, WIDE = 11;      // the triangle: how far its base is below the 
 const HANG = 4;                  // how far over the ground it hangs in it
 const SWINGS = 4, ROCK = 0.42;   // how often it swings, and how far to a side at first (radians)
 
+// The loop rises, the string opens into a cradle and rocks it to sleep before winding in.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  const { target, jump, moving, anchor } = me, { eyes } = p, { at } = footing(me);
+  const top = () => ({ x: at().x, y: me.y - 21 * me.s });
+  let open = 0, curl = 1;
+  const rim = { make: under => Object.assign(Object.create(under), { moves: true, color(tag, c, r, now, ink) {
+    const color = under.color(tag, c, r, now, ink);
+    if (tag !== '@S' && tag !== '@s') return color;
+    return color.slice(0, 7) + Math.round(opaque(color) * curl).toString(16).padStart(2, '0');
+  } }) };
+  const thread = () => me.look.laid?.layer === rim ? me.look.laid.under : me.look;
+  const str = stringProp(me, top, { grid: true, thread });
+  str.reach = 0;
+  const spread = k => { open = Math.round(9 * k); me.jump = Math.round(2 * k) * me.s; };
+  const wind = k => { str.reach = k; curl = Math.max(0, 1 - 2 * k); };
+  try {
+    setShape(me, 'normal', 'front');
+    layOver(me, rim);
+    p.eyes = 'up';
+    await animate(2200, g, t => wind(easeInOut(t)));
+    unwind(me);
+    str.through = () => {
+      const a = top(), corner = d => ({ x: a.x + d * open * me.s, y: a.y + 14 * me.s });
+      const l = corner(-1), r = corner(1);
+      return [[a, l], [l, r], [r, a]];
+    };
+    await animate(1500, g, t => spread(easeInOut(t)));
+    p.eyes = 'closed';
+    me.moving = true;
+    await animate(6000, g, t => {
+      if (me.anchor !== anchor) return;
+      const q = at(), a = 0.24 * Math.sin(4 * Math.PI * t) * Math.min(1, t * 8, (1 - t) * 8);
+      me.x = q.x + 13 * Math.sin(a) * me.s;
+      me.jump = (2 + 13 * (1 - Math.cos(a))) * me.s;
+      me.y = q.y;
+      me.rot = -a;
+    });
+    me.moving = moving;
+    p.eyes = 'center';
+    await animate(1500, g, t => spread(1 - easeInOut(t)));
+    str.through = null;
+    rewound(me);
+    await animate(2200, g, t => wind(1 - easeInOut(t)));
+  } finally {
+    if (me.moving && me.anchor === anchor) Object.assign(me, at());
+    props.delete(str);
+    takeOff(me, rim);
+    rewound(me);
+    Object.assign(me, { target, jump, moving });
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'String swing',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);
     if (!me.anchor) return;
