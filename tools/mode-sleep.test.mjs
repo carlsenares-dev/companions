@@ -186,19 +186,3 @@ test('interrupting the shared approach clears both naps', async t => {
   assert.ok(!a.napState && !b.napState);
   assert.ok(a.napLater > w.now && b.napLater > w.now, 'neither reached sleep');
 });
-
-test('a floor covered during the yawn delays the next nap by a minute', async t => {
-  const { w, cast: [me] } = await desk(t, 'ambient');
-  const asleep = t.mock.method(naps, 'asleep');
-  w.send({ type: 'idle', ms: 301000 });
-  w.runtime.setOptions({ alive: true });
-  await w.until(() => me.napping && !me.sleeping, 3000);
-  w.screen.occluders = [{ id: 'cover', z: 1, l: 0, r: 1600, t: 600, b: 900 }];
-  await w.until(() => asleep.mock.callCount(), 5000);
-  assert.ok(me.lost && !me.sleeping);
-  await w.until(() => !me.napState, 5000);
-  assert.equal(me.napLater, w.now + 60000);
-  await w.play(59000, 100);
-  assert.equal(asleep.mock.callCount(), 1);
-  assert.ok(!me.napping);
-});

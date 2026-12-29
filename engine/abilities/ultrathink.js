@@ -12,7 +12,6 @@
 // When everything happens is known as soon as it begins to rise (plan), and where everybody is follows from the time alone (placed). The
 // pictures of the little ones and of the burst are in ultraparts.js, the word over its head is the one it thinks with (noodling.js).
 
-import { doing } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, lerp, clamp, rand, readable, hash, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
@@ -340,7 +339,6 @@ async function ultrathink(g, targets, strike, slips = () => null) {
   const says = (text, unit, bigOne = false) => { word.unit = unit; word.big = bigOne; word.say(text); };
   props.add(S);
   layOver(me, layer);
-  doing(me)?.event?.layers.push([me, layer]);
   try {
     // It looks at it. It closes its eyes, and thinks.
     p.eyes = toward;

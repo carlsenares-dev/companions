@@ -10,7 +10,6 @@
 // If it gets nobody (the other god has got away, or somebody saves his foe), it opens again and sinks. shadowhand.js paints it in the colors of
 // his fire.
 
-import { doing } from '../records.js';
 import { clockNow, later } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
 import { baseOf, rigOf, spotPoint, setShape, pulse, handPoint } from '../companion.js';
@@ -59,7 +58,6 @@ function paled(o, shape, ms) {
     return look;
   } };
   layOver(o, layer);
-  doing(o)?.event?.layers.push([o, layer]);
   return { off: () => takeOff(o, layer), back() { t0.at = clockNow(); later(() => takeOff(o, layer), ms + 60); } };
 }
 

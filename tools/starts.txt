@@ -717,12 +717,18 @@ engine/abilities/playerbed.js bed admit( ec0786fa7714
 engine/abilities/playerbed.js playerarmor script 63966ccfdd11
 engine/abilities/playerbed.js giveBed during( e2f6aaf8f104
 engine/abilities/playerbed.js playerbed sleep.sleeping e79f84f11c6c
+engine/abilities/playerbedend.js playerbedend comesBack( a8d5aef632a7
+engine/abilities/playerbedfire.js playerbedfire later 590111114154
+engine/abilities/playerbedfire.js playerbedfire later 5d67ba0ceaf3
+engine/abilities/playerbedfire.js playerbedfire later 3cdf6bc9f064
 engine/abilities/playerbedgift.js playerbedgift o.napping f8cbe9259ccb
 engine/abilities/playerbedgift.js giveBed admit( 70009a45369f
 engine/abilities/playerbedgift.js playerbedgift o.sleeping 794bb1f3bbb6
 engine/abilities/playerbedgift.js playerbedgift o.sleeping 3d20fb6009ca
 engine/abilities/playerbedgift.js playerbedgift o.sleeping 2b628215ea5b
 engine/abilities/playerbedparts.js playerbedparts o.sleeping 08b85a18d863
+engine/abilities/playerbedroom.js playerbedroom o.sleeping 06e4445db0cc
+engine/abilities/playerbedroom.js playerbedroom makeRoom 2949d9955fe7
 engine/abilities/playerbedshare.js playerarmor import e82017838b98
 engine/abilities/playerbedshare.js playerbedshare o.napping 4e16e512146a
 engine/abilities/playerbedshare.js shareBed takeAlong 7e0da4bc8b99
@@ -750,7 +756,7 @@ engine/abilities/playerfight.js playerfight later 7ad4f9b529d8
 engine/abilities/playerfight.js playerfight later 46f222322531
 engine/abilities/playerfight.js playerfight later c894a7563791
 engine/abilities/playerfirework.js company import 7261bc6775b8
-engine/abilities/playerfirework.js playerfirework later ca9d53ecdade
+engine/abilities/playerfirework.js playerfirework later c49f86562d5d
 engine/abilities/playerfirework.js playerfirework later 54806b33a18c
 engine/abilities/playerfort.js playerfort o.sleeping d2b7b503f2a0
 engine/abilities/playergiant.js company import 7261bc6775b8
@@ -1072,7 +1078,6 @@ engine/acts.js bed during( 0b67378c0831
 engine/acts.js look during( a4911e5374d6
 engine/acts.js life life b21147303945
 engine/acts.js life life 22732b90ba4e
-engine/acts.js life life 8c220d475c17
 engine/acts.js life life e3e013901504
 engine/acts.js life life fe4feb9bacba
 engine/acts.js look during( 40410ae743cd
@@ -1082,7 +1087,6 @@ engine/acts.js life life d10b36aa74a5
 engine/acts.js sunglasses during( 6d6b365e5306
 engine/acts.js life life 838d53d94112
 engine/acts.js life life f5bd3e9802fb
-engine/acts.js life life d19f3a3a5149
 engine/acts.js life life d983b0c0181f
 engine/acts.js life admit( 839e15412f68
 engine/acts.js pointer admit( e10da1013d9a
@@ -1097,7 +1101,7 @@ engine/acts.js life life d10b36aa74a5
 engine/acts.js life life d10b36aa74a5
 engine/acts.js life life 132cfedbc9a5
 engine/acts.js life life d10b36aa74a5
-engine/acts.js life life 5cf9599abbea
+engine/acts.js life life ba9831b79dcd
 engine/acts.js life life 3bafbd7337f8
 engine/acts.js life life 3acc2a4a048c
 engine/acts.js life life e14d1a0f1893
@@ -1124,7 +1128,6 @@ engine/acts.js life life e7e0dbcf228d
 engine/acts.js hang during( ffe88e043d38
 engine/acts.js life life ac8e4da1301d
 engine/acts.js life life e297fb7159dc
-engine/acts.js life life 6d7af4672465
 engine/acts.js life life 960ac525fb58
 engine/acts.js life life 287d5490389b
 engine/acts.js moveOn during( 79adcf5c8a94
@@ -1244,7 +1247,7 @@ engine/fight-help.js scene runHelper 86a3eb4d1ee3
 engine/fights.js scene runHelper 75aa16777171
 engine/fights.js scene runHelper 82e2219659f4
 engine/fights.js scene canHelp ae9584a823be
-engine/fights.js scene runHelper a7a75455342b
+engine/fights.js scene runHelper bfa8da7cf5c5
 engine/fights.js scene later 28479a4bbcad
 engine/fights.js scene later b0c53f193159
 engine/fights.js scene .play( 7b81e590d9d5
@@ -1261,7 +1264,6 @@ engine/pointer.js scene .pointerIn( c27dfe1a623a
 engine/pointer.js scene .play( b274cc4d8086
 engine/records.js scene makeRoom fda613bc1bb8
 engine/records.js scene admit( d7ca5203bb24
-engine/records.js scene admit( 7b53074cc382
 engine/records.js scene why( c9a5c1a2ebb0
 engine/records.js scene may 424e3f6dafc7
 engine/records.js scene admit( 8fdb22e3dae7
@@ -1288,9 +1290,9 @@ engine/standing.js scene later 3481c33e09d0
 engine/standing.js scene later da4222e3afc7
 engine/together.js scene makeRoom d776fe7dbab9
 engine/travel.js travel travel 88110aa50410
-engine/travel.js travel travel f6a3df27fea1
+engine/travel.js travel travel c9a720c7a4e2
 engine/travel.js travel travel d10b36aa74a5
-engine/travel.js travel travel a66aa0b9c446
+engine/travel.js travel travel 55f7e5caf9db
 engine/travel.js travel travel cfe973918aac
 engine/travel.js travel travel cc165fb3ea9c
 engine/travel.js travel travel 671e13926b76
@@ -1324,7 +1326,6 @@ engine/travel.js travel travel 4a5a8383553c
 engine/travel.js travel travel b99d55a5903f
 engine/travel.js travel travel aa7b01e0b5d5
 engine/travel.js travel open f936eb24f6de
-engine/travel.js travel travel 1f659994906a
 engine/travel.js travel travel 5a3a13da2941
 engine/travel.js travel travel 03d9aba63511
 engine/travel.js travel travel f4ca7c1e2fdb
@@ -1343,16 +1344,14 @@ engine/travel.js travel travel 75648062e943
 engine/travel.js travel travel d10b36aa74a5
 engine/travel.js travel travel 45d645723aed
 engine/travel.js travel travel 0b1addd541f0
-engine/travel.js travel travel c33242ba2984
 engine/travel.js travel travel e08961044b55
 engine/travel.js travel travel d10b36aa74a5
-engine/travel.js travel travel 5682c0253b92
+engine/travel.js travel travel 1d64301c3453
 engine/travel.js travel travel e652c928906d
 engine/travel.js travel travel 4a7de1c2b60b
 engine/travel.js travel travel 542b82cc7a69
 engine/travel.js travel travel 9faf850e7a6a
 engine/travel.js travel travel db125fe18720
-engine/travel.js travel travel 1d64301c3453
 engine/travel.js travel travel d10b36aa74a5
 engine/travel.js travel travel ad8bc3b5bf15
 engine/travel.js travel travel 486918eda592
@@ -1523,7 +1522,6 @@ preview/gallery/sheets.js scene startRun( c27c2f9e216c
 preview/gallery/sheets.js scene wakeRequest = true a50e5bbe17ec
 preview/gallery/sheets.js scene startRun( 613b9f483eb0
 preview/gallery/sheets.js scene wakeRequest = true 0b4e8bc166ee
-preview/main.js setMode commands.setMode df5d41bb66c0
 preview/main.js setBusy commands.setBusy 7ba716d586d0
 preview/main.js setBusy commands.setBusy 6c0a1eb16282
 preview/main.js startShower commands.startShower 4c9903f49412
@@ -1551,19 +1549,18 @@ runtime/index.js scene run 8eb8e1811877
 runtime/index.js scene runPair 7469bf7ddd89
 runtime/index.js scene startParty e277b3cb61dd
 runtime/index.js scene join d271a2a8c00c
-runtime/index.js scene admit( 5138d70817f8
+runtime/index.js scene admit( 858ccec6a41e
 runtime/index.js scene effect( 7b3ff125dcb1
 runtime/index.js party.join join b8f6049ded54
 runtime/index.js party.host startParty c3512d0218bc
 runtime/index.js scene run 28a53f15cda0
-runtime/index.js party.join join 7277ef98f2ea
-runtime/index.js scene wakeRequest = true 268dd5c88802
+runtime/index.js party.join wakeRequest = true c4f8c6a29d07
 runtime/index.js scene runDuel 3057d61661ce
 runtime/index.js fight.duel runPair e766de598983
 runtime/index.js scene runDuel 4794d77a8dae
-runtime/index.js help admit( 5afe61301e6b
+runtime/index.js help admit( c35a7e84098c
 runtime/index.js scene run e1f4aeed7d4e
-runtime/index.js fight.evil run 53436d204047
+runtime/index.js fight.evil run f91dda7a680b
 runtime/index.js flee join efd08b4a3e05
 runtime/index.js makeRoom run 98649a931249
 runtime/index.js scene hideAway cf6d168f0209
@@ -1581,7 +1578,6 @@ runtime/index.js moveOn run b2f985f259a0
 runtime/index.js scene gameChoice feb01c910000
 runtime/index.js scene why( db2fe51b21ce
 runtime/index.js scene admit( b408a4adf480
-runtime/index.js scene run 0b4459fd75c2
 runtime/index.js party.host gameChoice 89cb810c8f16
 runtime/index.js basketball.throw gameChoice 0347f702491a
 runtime/index.js scene startParty 578c2ea15a09
@@ -1617,7 +1613,7 @@ runtime/index.js scene startRun( 37578e48a47c
 runtime/index.js scene run 5464ec7e4bde
 runtime/index.js scene runGroup 797bf15e4bca
 runtime/index.js scene runPair 10a826ba76d5
-runtime/index.js party.host startParty 22bacd7ef4fa
+runtime/index.js party.host startParty a8d524007d3c
 runtime/index.js scene leave 059a61a0bdb6
 runtime/index.js scene hideAway 12d98c184d9c
 runtime/keep-free.js hide goesAway b116846ec66d
@@ -1627,30 +1623,13 @@ runtime/keep-free.js return comesBack( 00b1a81c438c
 runtime/keep-free.js return appears( ff625656c11f
 runtime/keep-free.js return appears( 19de1e485055
 runtime/keep-free.js return appears( 3426403ad07d
-runtime/mode-change.js stop run c60e2a00fadb
-runtime/mode-change.js scene leave 81bee60cba33
-runtime/mode-change.js scene leave 2a442c8fb5ae
-runtime/mode-director.js scene run 0553433c20e8
-runtime/mode-director.js scene open 0a79716623ea
-runtime/mode-director.js scene open 75c25879f50c
-runtime/mode-director.js scene why( 7c4e65c5138f
-runtime/mode-director.js scene why( 671e0971ad00
-runtime/mode-director.js scene startParty 1e39c1220fe0
-runtime/mode-director.js scene runPair 22565cb474d5
-runtime/mode-director.js scene why( 90a561ae9d24
-runtime/mode-director.js bug why( 82d471305fdd
-runtime/mode-director.js scene run 7297712ab678
-runtime/mode-director.js hunt run 75aa7f95db54
-runtime/mode-director.js hunt why( 3412e201f5da
-runtime/mode-director.js flee why( 8bd915bb50ec
-runtime/mode-director.js keepAway run 0e355952323e
-runtime/mode-director.js watch join b6717e08835d
 runtime/shake.js scene run 82d1a3507f05
 runtime/shake.js scene run 368a373efb56
 runtime/showme-play.js scene run e0b13206d01b
 runtime/showme-play.js scene run b564f1052323
-runtime/showme-play.js scene runDuel bff5e1f13018
+runtime/showme-play.js scene runDuel 0ca0db28272f
 runtime/showme-play.js scene runDuel 0d6227dac1f6
+runtime/showme-play.js scene runDuel c4e5f1be12c7
 runtime/showme-play.js scene startParty a66566b8c06d
 runtime/showme-play.js scene runPair ccdc43643bb6
 runtime/showme-play.js scene runPair 763a8a2465d6
@@ -1727,7 +1706,6 @@ web/embed.js activate commands.activate e38e2f994d05
 web/embed.js run commands.run f1be7e016a9b
 web/embed.js play showMe.play 886767b35568
 web/embed.js run commands.run 436c32e6cde2
-web/embed.js setMode commands.setMode aa83a69056ce
 web/snow.js run commands.run 4f215872bedb
 web/snow.js run commands.run 7d3ba311fdda
 web/still.js run commands.run 57ad10a9e583

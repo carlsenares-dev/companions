@@ -6,7 +6,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, animate, easeOut, isCurrent } from '../core.js';
-import { handPoint, setShape, snapShape } from '../companion.js';
+import { handPoint, setShape, snapShape, sunkBy } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
@@ -65,9 +65,13 @@ export function inHand(g, draw) {
   const { me } = g, held = { kind: 'weapon', owner: me, x: me.x, y: me.y, tilt: 0, size: 0, shown: true, drawFront() {
     if (!isCurrent(g)) { props.delete(held); return; }
     if (!held.shown || me.alpha < 0.5) return;
-    const hand = handPoint(me, 'R');
-    draw(hand, pointing(me, held.tilt), me.s * held.size);
-    if (!held.stuck) fist(me, hand);
+    const hand = handPoint(me, 'R'), sunk = sunkBy(me), { ctx } = env;
+    // (As long as it comes up out of something, that is as deep in there as its hand, and no more to be seen than that.)
+    if (sunk) { ctx.save(); ctx.beginPath(); ctx.rect(me.x - 60 * me.s, me.y - 90 * me.s, 120 * me.s, 90 * me.s); ctx.clip(); ctx.translate(0, sunk); }
+    try {
+      draw(hand, pointing(me, held.tilt), me.s * held.size);
+      if (!held.stuck) fist(me, hand);
+    } finally { if (sunk) ctx.restore(); }
   } };
   props.add(held);
   return held;
@@ -168,7 +172,7 @@ export function gust(me, x, y, power = 1) {
     }
     ctx.globalAlpha = 1;
   } };
-  props.add(prop, me);
+  props.add(prop);
 }
 // Wind going round its feet, faster and faster (t from 0 to 1).
 export function swirl(me, t) {
