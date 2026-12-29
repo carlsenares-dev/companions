@@ -50,8 +50,8 @@ const SYSTEMS = {
 const appRow = app => `apps/window:com.example.${app}`, PAGES = `${appRow('fox')}/pages:com.example.fox`;
 const APP_ROWS = ['apps', appRow('notes'), appRow('fox'), PAGES, appRow('chat')];
 const ROWS = {
-  macOS: { computer: ['start', 'bigAttacks'], walk: ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
-  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'place:byHand'], size: [], about: ['version', 'licenses'] },
+  macOS: { computer: ['start', 'bigAttacks'], walk: ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'keepFree', 'accessibility', 'pictures'], size: ['extraSharp'], about: ['version', 'licenses'] },
+  Windows: { computer: ['start', 'bigAttacks'], walk: ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', ...APP_ROWS, 'keepFree'], size: [], about: ['version', 'licenses'] },
   Linux: { computer: ['start'], walk: [], size: [], about: ['version', 'licenses'] },
 };
 
@@ -123,7 +123,7 @@ for (const system of Object.keys(SYSTEMS)) {
 const LISTS = [APPS_PAGES, APPS_PAGES_OFF], CHOICES = ['everywhere', 'windows', 'never'];
 const SAVES = {
   'computer/start': ['start'], 'walk/fullscreen': [KEYS.overFullScreen], 'computer/bigAttacks': [KEYS.bigAttacksOver], 'size/extraSharp': [KEYS.extraSharp],
-  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:windows': [PLACES.windows], 'walk/place:apps': [PLACES.apps], 'walk/place:byHand': [PLACES.byHand],
+  'walk/place:icons': [PLACES.icons], 'walk/place:taskbar': [PLACES.taskbar], 'walk/place:windows': [PLACES.windows], 'walk/place:apps': [PLACES.apps], 'walk/keepFree': [KEYS.keepFree],
   ...Object.fromEntries(['notes', 'fox'].map(app => [`walk/${appRow(app)}`, [WINDOWS_OFF, APPS_OFF]])),
   [`walk/${appRow('chat')}`]: [WINDOWS_OFF, APPS_OFF, ...LISTS], [`walk/${PAGES}`]: LISTS,
 };
@@ -154,14 +154,14 @@ for (const system of Object.keys(SYSTEMS)) {
 
 test('what was saved the other way round is what the rows say when the page opens', { timeout: 60000 }, async t => {
   const store = {
-    [KEYS.overFullScreen]: 'false', [KEYS.bigAttacksOver]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [PLACES.byHand]: 'false',
+    [KEYS.overFullScreen]: 'false', [KEYS.bigAttacksOver]: 'false', [KEYS.extraSharp]: 'true', [PLACES.icons]: 'false', [PLACES.taskbar]: 'false', [KEYS.keepFree]: 'true',
     [APPS_OFF]: '["com.example.notes"]', [APPS_PAGES_OFF]: '["com.example.chat","com.example.fox"]',
   };
   const page = await open(t, 'macOS', { store, starts: true });
   assert.deepEqual(states(await page.rows()), {
     'computer/start': true, 'walk/fullscreen': false, 'computer/bigAttacks': false, 'walk/place:icons': false, 'walk/place:taskbar': false, 'walk/place:apps': true,
     'walk/place:windows': true, [`walk/${appRow('notes')}`]: 'windows', [`walk/${appRow('fox')}`]: 'everywhere', [`walk/${PAGES}`]: false, [`walk/${appRow('chat')}`]: 'windows',
-    'walk/place:byHand': false, 'size/extraSharp': true,
+    'walk/keepFree': true, 'size/extraSharp': true,
   });
   assert.deepEqual(page.asked('store_set'), [], 'and looking at them saves nothing');
 });
@@ -170,7 +170,7 @@ test('what another page saves is what a row says when it is asked for the next t
   const page = await open(t, 'macOS');
   for (const [path, key, value, on] of [
     ['walk/fullscreen', KEYS.overFullScreen, 'false', false], ['computer/bigAttacks', KEYS.bigAttacksOver, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'false', false], ['walk/place:taskbar', PLACES.taskbar, 'true', true],
-    ['walk/place:windows', PLACES.windows, 'false', false], ['walk/place:windows', PLACES.windows, 'true', true],
+    ['walk/place:windows', PLACES.windows, 'false', false], ['walk/place:windows', PLACES.windows, 'true', true], ['walk/keepFree', KEYS.keepFree, 'true', true], ['walk/keepFree', KEYS.keepFree, 'false', false],
     [`walk/${appRow('fox')}`, WINDOWS_OFF, '["com.example.fox"]', 'never'],
     [`walk/${appRow('notes')}`, APPS_OFF, '["com.example.notes"]', 'windows'], [`walk/${appRow('chat')}`, APPS_PAGES_OFF, '["com.example.chat"]', 'windows'], ['size/extraSharp', KEYS.extraSharp, 'true', true],
   ]) {
@@ -258,7 +258,7 @@ test('macOS: with the permission taken away the icons, windows and permission st
   await page.evaluate(`__companions.panel.openApp('places') && 0`);
   page.app.config.accessibility = false;
   await until(async () => (await keysOf(page, 'walk')).length < all.length, 'the page hears of it');
-  assert.deepEqual(await keysOf(page, 'walk'), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility']);
+  assert.deepEqual(await keysOf(page, 'walk'), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'keepFree', 'accessibility']);
   page.app.config.accessibility = true;
   await until(async () => (await keysOf(page, 'walk')).length === all.length, 'and that it is given again');
   assert.deepEqual(await keysOf(page, 'walk'), all);

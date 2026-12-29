@@ -725,6 +725,8 @@ destroyed. Engine state is still shared at module scope. Await destruction befor
   // Optional, on an occluder: walkable: false (nobody may use that window: none of its surfaces are told, its sides and its
   // underside are no places either, and it only hides what is behind it)
   // Optional: byHand: true (a person may put somebody where it covers something)
+  // Optional: keepFree: true (nobody stays over anything the world tells of, put there or not: below), and with it
+  // icons: [{ id: 'desktop:icon1:top', l: 900, t: 60, r: 964, b: 124 }] (what is on the desktop itself, behind every window)
   // Optional: over: [{ l: 300, t: 240, r: 480, b: 330 }] (what lies above the windows and below us)
   // Optional preview-style home: home: { x: 850, doorX: 910, scale: 5 }
 }
@@ -967,6 +969,28 @@ too asks about the box it is drawn in (`restBox`; the website gives its clicks u
 is what to look under before a companion is there: its body where it is going, and under the edge where
 it may sit down, so that it walks on or stays standing instead of settling and leaving. Where such a
 point is known right under an edge, one only stands on that edge, for as long as it is known.
+
+With `keepFree: true` on the snapshot nobody stays over text, controls or pictures (`engine/occupied.js` and `engine/keep-free.js`; the desktop app's switch
+Keep text free). `busyIn` in `engine/world.js` asks for that beside the points above, so it holds for the same box and everywhere the
+points do: for a place somebody looks for, the end of a walk, a bed or a chair, open air, hanging by the feet, a party on the floor,
+and for whoever comes to rest somewhere without having looked (dropped, fallen, come in from a side, there at the start).
+
+- **Occupied** is all of a window that shows (`occluders`, also one with `walkable: false`), whatever lies in front of all windows
+  (`over`) and what is on the desktop: `icons`, and the occluders at `z: 0` (widgets). An occluder with `cuts: false` isn't. The floor
+  counts as in front of what its `z` says, or of nothing.
+- **Free** in a window is only the `room` above a surface in it, from its `x1` to its `x2`, for whoever is on that surface (and three of its
+  pixels below, where its legs hang, unless it says `sit: false`), but not where something of `over` lies on it; a pill is free as a whole. A surface without `room`
+  has none, and neither has one with `byHand: true`, which a host also says of a place that it isn't sure of any more. The icon or widget
+  it is on is no obstacle to a companion: an icon with the `id` of that surface, an occluder at `z: 0` with its `ownerId`.
+- **One that covers something** goes to the nearest free place, on the same surface or another one, once that has been so for half a
+  second and no window has moved for as long (three seconds on a `byHand` place, ten while windows never stand still). A nap, a duel, a
+  Show me and what it does with others end first. One that only its legs make cover something stands up instead.
+- **With no free place at all** it fades out where it is, once, and is out of sight (`runtime/keep-free.js`): as one at home, so nobody
+  picks it for anything, but still in the cast and in `getOptions().companions`, and a Show me brings it out for as long as that takes. It looks again when the
+  world, its size or where the others are has changed, and fades in at the free place nearest to where it was. One that is put on screen
+  with nowhere to stay is out of sight from the start. `leave` answers at once for one that is out of sight, and `enter` lets it come in where there is no place either.
+
+Without `keepFree`, `icons` changes nothing, and none of this is worked out. The website's script has none of the code (`web/build.mjs`).
 
 A world can also offer undersides, where a companion hangs by its feet (a bat roosting):
 `undersides: [{ id, ownerId, x1, x2, y, room, scale }]`, such as a window's bottom edge or under a
