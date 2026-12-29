@@ -1,13 +1,11 @@
 // A run can live through many actions. Derived tokens use the same companion and generation.
 import { clockNow } from './clock.js';
-import { louder, screenMode, unpaced } from './modes.js';
-import { modeRefusal, sizeWith, takesTurn } from './mode-rules.js';
+import { screenMode } from './modes.js';
+import { louder, modeRefusal, sizeWith, takesTurn, naps } from './mode-rules.js';
+import { number } from './record-settling.js';
+export { cleans, settling } from './record-settling.js';
 
-// Cleanup is safe until the replacement has actually begun settling.
-const settled = new WeakMap();
-export function settling(g) { settled.set(g.me, g.n); }
-const number = g => g.began ?? g.n;
-export const cleans = g => !(settled.get(g.me) > number(g));
+const unpaced = new Set(['nap', 'bed', 'down', 'shuffle', 'near', 'far', 'travel', 'leave']);
 
 const active = new WeakMap(), makers = new WeakMap();
 export function puppetOf(me, g) { makers.set(me, g); }
@@ -23,7 +21,7 @@ export function doing(me) {
 export function apart(gs, begin) {
   const meeting = doing(gs[0].me);
   if (meeting) for (const { me } of gs) active.delete(me);
-  try { for (const { me } of gs) begin(me, me.wakeRequest); }
+  try { for (const { me } of gs) { naps.carry(me); begin(me, me.wakeRequest); } }
   finally { if (meeting) finish(meeting); }
 }
 
@@ -51,7 +49,11 @@ export function refusal(me, what, others = nobody, outer = doing(me)) {
 export const why = (me, what, others, outer) => !refusal(me, what, others, outer);
 
 export function admit(me, what, others = nobody, outer = doing(me)) {
-  if (what.members) return what;        // already decided, before the first change
+  if (what.members) {
+    const { owner } = what;
+    if (owner?.event && (owner.event.over || owner.over)) return null;
+    return what;
+  }
   what = asAction(what);
   const by = what.by ?? outer?.by ?? me, asked = what.asked ?? outer?.asked ?? false;
   if (!why(me, { ...what, by, asked }, others, outer)) return null;
@@ -88,7 +90,10 @@ export function effect(me, what, others) {
 function finish(r, cutShort = false) {
   if (r.over) return;
   r.over = true;
-  if (r.turn?.owner === r) r.turn.owner = null;
+  if (r.turn?.owner === r) {
+    r.event?.releaseTurn(r);
+    r.turn.owner = null;
+  }
   for (const me of r.runs.keys()) {
     const current = active.get(me);
     if (current !== r) {
@@ -111,6 +116,7 @@ function finish(r, cutShort = false) {
 }
 
 export function cut(me) {
+  naps.cut(me);
   let r = active.get(me);
   active.delete(me);
   for (; r; r = r.outer) {
@@ -142,8 +148,10 @@ export function open(gs, decision, continued) {
     id: what.id, kind: what.kind, wake: what.wake, by, asked, since: clockNow(), size,
     runs: new Map(), asker: me, outer, turn: outer?.turn, over: false,
   };
+  if (screenMode.mode && decision.owner?.event) r.turn = decision.owner.turn;
   if (!r.turn && decision.turn) r.turn = { owner: r };
   if (screenMode.mode) {
+    if (!continued) screenMode.events?.opened(r, gs, decision);
     r.snow = what.snow;
     raise(r, size);
     raise(r.turn?.owner, size);
@@ -165,10 +173,11 @@ export function close(r, g) {
 
 // Observe settlement without interposing another promise between script and caller.
 export function during(g, what, script, others) {
+  if (screenMode.mode && g.n !== g.me.gen) return;
   const decision = admit(g.me, what, others);
   if (!decision) return;
   const r = open([g], decision);
-  if (!r) return script(g);
+  if (!r) return screenMode.mode ? undefined : script(g);
   const end = () => close(r, g);
   try {
     const result = script(g);

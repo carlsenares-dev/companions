@@ -13,7 +13,7 @@ import { can } from '../catalog.js';
 import { gatherings } from '../activity.js';
 import { modeOf } from '../modes.js';
 import { chooseSpot, findSpots, goNear, lookAround, standHere } from '../acts.js';
-import { baseOf, travelTo } from '../travel.js';
+import { baseOf, travelTo, quietTrips } from '../travel.js';
 import { busyIn, discoverLedges } from '../world.js';
 import { eyesOn, pointerAt } from '../pointer.js';
 import { sameSurface } from '../abilities/company.js';
@@ -178,7 +178,11 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
     const spot = site?.[0] || (had(me) ? null : placeFor(me));
     if (!spot) { await lookAround(g); return; }
     await onTheWay(g, async () => {
-      await goesTo(g, spot);
+      if (quietTrips(me)) {
+        const trip = admit(me, site ? 'snowman' : 'snowball');
+        if (!trip) return;
+        await during(g, trip, () => goesTo(g, spot));
+      } else await goesTo(g, spot);
       if (!standsInIt(me)) return;
       const decision = admit(me, site ? 'snowman' : 'snowball');
       if (!decision) return;
@@ -211,7 +215,8 @@ export function createGoingUp({ kind, lies, due, places, isParent, builds, build
         const spots = its([me, friend]);
         if (!spots) continue;
         found = true;
-        if (hooks.playWith?.(me, [friend], whileAllSeen(gs => onTheWay(gs[0], () => meet(gs, spots, man))))) return true;
+        const options = quietTrips(me) ? { what: { id: man ? 'snowman' : 'snowFight', turn: true } } : undefined;
+        if (hooks.playWith?.(me, [friend], whileAllSeen(gs => onTheWay(gs[0], () => meet(gs, spots, man))), options)) return true;
       }
       if (!found && man) noSite();
       return false;

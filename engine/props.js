@@ -1,7 +1,6 @@
 // Things the crab pulls out or puts into the world. All drawn here as pixel art, no game files.
 // Coordinates follow the crab's: x = 0 at the anchor, rows above it negative.
 
-import { hash } from './core.js';
 import { linePx, sprite } from './pixels.js';
 import { mixHex } from './color.js';
 
@@ -79,13 +78,6 @@ export function blanketPixels(breathIn) {
   return px;
 }
 
-// ---------- a file to throw (for file basketball) ----------
-export const FILE = [[0, -2, '#FFFFFF'], [1, -2, '#FFFFFF'], [2, -2, '#C9D3E0'], [0, -1, '#FFFFFF'], [1, -1, '#9AA7B8'], [2, -1, '#FFFFFF'],
-  [0, 0, '#FFFFFF'], [1, 0, '#9AA7B8'], [2, 0, '#FFFFFF'], [0, 1, '#FFFFFF'], [1, 1, '#FFFFFF'], [2, 1, '#FFFFFF']];
-
-// The colors the party lights cycle through (party-props.js), also for a few moves.
-export const PARTY_COLORS = ['#FF3EA5', '#3EC9FF', '#7CFF4F', '#FFD23F', '#B45CFF', '#FF7A3E'];
-
 // Music notes that float up from the speaker, in two shapes. The color is filled in per note.
 export const NOTES = [sprite(`
 ..x.
@@ -157,65 +149,7 @@ export function itemAt(name, hand, facing) {
   return art.map(([c, r, t]) => [hand[0] + (facing < 0 ? -c : c), hand[1] + r, t]);
 }
 
-// ---------- the grappling hook ----------
-// A little black gun pointing right, its grip in the hand at (0, 0). The rope comes out of the
-// muzzle, where the tip of the loaded hook shows. The hook points right with its tip at (0, 0),
-// and the rope is tied on at its ring, two shades of hemp along its length.
-export const HOOK_GUN = {
-  art: sprite(`
-.hhhh.
-KKKKKM
-.Kg...
-.K....
-`, { h: '#4A4A56', K: '#1E1E24', M: '#6B6B78', g: '#E9B115' }, -1, -2),
-  muzzle: [5, -1], loaded: '#D7DCE3',
-};
-export const HOOK = {
-  art: sprite(`
-...h.
-....h
-osssH
-....h
-...h.
-`, { h: '#A7B0BA', s: '#6B737C', H: '#E3E8EE', o: '#4A5058' }, -4, -2),
-  ring: [-4, 0],
-};
 export const ROPE = ['#C9A66B', '#8A6A44'];
-
-// ---------- the wormhole ----------
-// A swirling oval w x h pixels, standing on the surface with its middle at x = 0: two spiral
-// arms turning around a bright core, a twinkling rim, a soft glow around it and specks drifting
-// in. open (0..1, a bit more while it springs open) grows it up out of a flat disc.
-export const WORMHOLE_COLORS = ['#8BE9FA', '#FFFFFF', '#3C95EE', '#B6F7FF'];   // its sparkles
-const WORM = { core: '#F2FDFF', inner: ['#9BEAFB', '#3460DA'], outer: ['#4FB3F2', '#232C96'], rim: '#8BE9FA', glow: '#8BE9FA4D' };   // [arm, between arms]
-export function wormholePixels(w, h, open, now, seed) {
-  const k = Math.min(1, open), W = Math.max(1, Math.round((3 + (w - 3) * k) * Math.max(1, open))), H = Math.max(1, Math.round(h * open));
-  const left = -Math.floor(W / 2), top = -H, px = [];
-  const turn = now / 1400 + seed, twinkle = Math.floor(now / 110);
-  for (let r = -1; r < H; r++) for (let c = -1; c <= W; c++) {      // (no glow under the surface)
-    const nx = ((c + 0.5) / W) * 2 - 1, ny = ((r + 0.5) / H) * 2 - 1, d = Math.hypot(nx, ny);
-    let color;
-    if (d > 1) {                                       // the glow, a pixel around it
-      if (Math.hypot((nx * W) / (W + 2), (ny * H) / (H + 2)) > 1) continue;
-      color = WORM.glow;
-    } else {
-      const a = Math.atan2(ny * H, nx * W) / (2 * Math.PI);
-      const arm = (((2 * a + 2.4 * (1 - d) - turn) % 1) + 1) % 1 < 0.5 ? 0 : 1;   // two arms, curling in
-      color = d > 0.8 ? (hash(c, r, twinkle + seed * 31) < 0.14 ? '#FFFFFF' : WORM.rim)
-        : d > 0.48 ? WORM.outer[arm] : d > 0.2 ? WORM.inner[arm] : WORM.core;
-    }
-    px.push([left + c, top + r, color]);
-  }
-  if (open >= 0.95) for (let i = 0; i < 6; i++) {      // specks drifting in, lost in the swirl at its rim
-    const f = (now / 1100 + i / 6 + seed) % 1, ang = i * 2.4 + f * 2.4, rf = 1.5 - 1.3 * f;
-    if (rf < 0.9) continue;
-    px.push([Math.round(left + W / 2 - 0.5 + (Math.cos(ang) * rf * W) / 2), Math.round(top + H / 2 - 0.5 + (Math.sin(ang) * rf * H) / 2), i % 2 ? '#FFFFFF' : '#B6F7FF']);
-  }
-  return px;
-}
-// The disc in flight, spinning: face on, then edge on.
-export const discPixels = now => (Math.floor(now / 70) % 2 ? [[0, -1, '#5FD8F5'], [0, 0, '#FFFFFF'], [0, 1, '#2E86E8']]
-  : ITEMS.disc.map(([c, r, t]) => [c - 1, r, t]));
 
 // ---------- little sprites for particles ----------
 export const HEART = sprite(`

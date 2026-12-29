@@ -30,7 +30,7 @@ function entries(path, text) {
     const line = raw.split('//')[0].trim();
     if (!line) continue;
     if (path === 'engine/acts.js' && /^async function dwell/.test(raw)) region = 'life';
-    if (path === 'engine/travel.js' && /^export async function travelTo/.test(raw)) region = 'travel';
+    if (path === 'engine/travel.js' && /^export (?:async )?function travelTo/.test(raw)) region = 'travel';
     if (path === 'engine/travel.js' && /^async function movingOn/.test(raw)) region = '';
     if (path === 'engine/weather/index.js' && /^  const plays =/.test(raw)) region = 'weather';
     if (path === 'engine/weather/index.js' && /^  const playful =/.test(raw)) region = '';
