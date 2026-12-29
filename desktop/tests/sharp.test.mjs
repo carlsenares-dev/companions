@@ -45,9 +45,12 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
   // (More of it is asked for, until a real layer lies there: the first trace is drawn in one moment and too thin for that in the next, whatever the canvas does.)
   for (let n = 0; n < 2; n++) assert.equal(await settings.evaluate('__companions.runtime.commands.moreSnow()'), true);
   await fine.evaluate(`Promise.all(['hooks', 'world'].map(name => import('/engine/' + name + '.js'))).then(([{ hooks }, { discoverLedges }]) => {
-    window.deep = () => { const ledge = discoverLedges().find(l => l.id === 'win:1:top'); return !!ledge && [800, 900, 1000].every(x => hooks.weather?.depthAt(ledge, x) >= 1); };
+    // (Somewhere on the window: it lies in hills, and between two of them there may be next to nothing.)
+    window.depths = () => { const ledge = discoverLedges().find(l => l.id === 'win:1:top'); return ledge ? Array.from({ length: 38 }, (_, i) => hooks.weather?.depthAt(ledge, 715 + 10 * i) ?? 0) : []; };
   }) && 0`);
-  await fine.until(`window.deep?.() && (n => n?.flakes > 20 && n.heaps > 0)(__companions.runtime.inspect.weatherCounts())`, 'it snows', 40000);
+  try {
+    await fine.until(`window.depths?.().some(d => d >= 1.5) && (n => n?.flakes > 20 && n.heaps > 0)(__companions.runtime.inspect.weatherCounts())`, 'it snows', 40000);
+  } catch (e) { console.log(`GONE {} never deep: ${(await fine.evaluate('window.depths()')).map(d => d.toFixed(1)).join(' ')} counts ${JSON.stringify(await fine.evaluate('__companions.runtime.inspect.weatherCounts()'))}`); throw e; }
   // Every frame from here on: where it is, what it does and the snow, and whether a canvas that was given a size was drawn on by the time anybody can see it.
   await fine.evaluate(`(() => {
     const { runtime } = __companions, me = runtime.inspect.all.bit, canvas = document.getElementById('stage'), size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
@@ -80,7 +83,7 @@ test('the switch changes the screen it is for, at once, and nobody jumps, stops 
   for (let i = 1; i < all.length; i++) if (all[i].wide !== all[i - 1].wide) assert.ok(pace(i) <= Math.max(0.3, 2 * Math.max(...paces.filter((_, k) => all[k + 1].wide === all[k].wide))), `a jump: ${JSON.stringify(all.slice(i - 1, i + 1))}`);
   // (How many flakes there are goes up and down a little by itself, whatever the canvas does.)
   const least = { flakes: Math.min(...all.map(e => e.flakes)), heaps: Math.min(...all.map(e => e.heaps)) };
-  console.log(`${least.heaps > 0 ? 'fine' : 'GONE'} ${JSON.stringify(least)} deep ${await fine.evaluate('window.deep()')}`);
+  console.log(`${least.heaps > 0 ? 'fine' : 'GONE'} {} ${JSON.stringify(least)} depths ${(await fine.evaluate('window.depths()')).map(d => d.toFixed(1)).join(' ')} counts ${JSON.stringify(await fine.evaluate('__companions.runtime.inspect.weatherCounts()'))}`);
   assert.ok(least.flakes > 10 && least.heaps > 0, `it snows on: at the least ${JSON.stringify(least)}`);
   assert.deepEqual(app.errors, []);
 });
