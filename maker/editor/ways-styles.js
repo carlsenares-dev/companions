@@ -128,16 +128,21 @@ const rules = String.raw`
   & .ed-slide { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
   & .ed-slide input { grid-area: 2 / 1 / 3 / 3; }
 }
-/* the first question in a low window: smaller, and the templates in one row where there is room for that */
-@container editor (max-height: 640px) {
+/* the first question in a lower window: smaller */
+@container editor (max-height: 730px) {
   & .ed-start .card:not(.ed-way) { gap: 12px; padding: 14px 18px 18px; }
   & .ed-empty .ed-shape { padding-top: 10px; gap: 6px; }
   & .ed-empty .ed-shape-pic { height: 64px; } & .ed-blank { width: 64px; height: 64px; }
 }
-@container editor (min-width: 700px) and (max-height: 640px) {
-  & .ed-start .card:not(.ed-way) { width: min(820px, 100%); }
-  & .ed-shapes { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
-  & .ed-shape .ed-shape-pic { height: 60px; } & .ed-empty .ed-shape-pic { height: 64px; }
+@container editor (min-width: 700px) and (max-height: 730px) { & .ed-shapes .ed-shape-pic { height: 60px; } }
+/* and in a low one: the empty square with its words and sizes beside it, then the button for the templates */
+@container editor (min-width: 700px) and (max-height: 610px) {
+  & .ed-start .card:not(.ed-way) { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); }
+  & .card:not(.ed-way) > * { grid-column: 1 / -1; }
+  & .card > .ed-empty { grid-column: 2; width: auto; grid-auto-flow: column; align-items: center; padding: 2px 14px 4px 6px; }
+  & .card > .ed-templates { grid-column: 3; align-self: center; }
+  & .ed-empty .ed-shape { width: auto; grid-auto-flow: column; align-items: center; gap: 12px; padding: 6px 8px; }
+  & .ed-empty .ed-shape-pic { width: auto; min-width: 0; }
 }
 @container editor (min-width: 700px) and (max-height: 455px) {
   & .ed-start .card:not(.ed-way) { padding: 8px 14px 10px; gap: 8px; }

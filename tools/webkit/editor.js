@@ -8,7 +8,6 @@ import { createScreen } from '/maker/editor/screen.js';
 import { emptySource, paint } from '/maker/source.js';
 import { ownParts } from './own-moves.js';
 import { playParts } from './play-editor.js';
-import { hatParts } from './hat-editor.js';
 import { skinParts } from './skin-editor.js';
 
 const results = [], place = document.getElementById('place');
@@ -461,6 +460,8 @@ const PARTS = {
       const PARTS = ['eyes', 'mouth', 'arms', 'legs', 'hanging'].filter(part => want.front[part]), boxesOf = part => (part === 'mouth' ? [want.front.mouth] : want.front[part].boxes);
       for (const part of PARTS) if (me.one(`[data-focus="known:${part}"]`)) {
         await press(`known:${part}`);
+        // (Legs are found by themselves, with nobody asking for them before.)
+        if (part === 'legs' && String(me.now().source.front.legs.boxes) !== String(boxesOf(part))) bad.push(`legs found: ${JSON.stringify(me.now().source.front.legs)}`);
         if (want.front[part].how === 'none') { await press(`known:${part}:none`); continue; }
         await press(`known:${part}:frame`);
         // (Whatever was found by itself is taken away first, so that it's all said by hand.)
@@ -470,7 +471,9 @@ const PARTS = {
       }
       const got = me.now().source;
       if (colorsOf(got) !== colorsOf(want)) bad.push(`squares: ${got.front.art.join('/')}`);
-      for (const part of PARTS) if (JSON.stringify(got.front[part]) !== JSON.stringify(want.front[part])) bad.push(`${part}: ${JSON.stringify(got.front[part])}`);
+      // (An empty grid begins as one with legs, where they're looked for. When it's to have none, nothing found is the same as "none".)
+      const partOf = ({ kind, front }, part) => (part === 'legs' && kind !== 'legs' && front.legs.how === 'auto' && !front.legs.boxes.length ? { how: 'none' } : front[part]);
+      for (const part of PARTS) if (JSON.stringify(partOf(got, part)) !== JSON.stringify(partOf(want, part))) bad.push(`${part}: ${JSON.stringify(got.front[part])}`);
       for (const key of ['kind', 'faces', 'side', 'height']) if (JSON.stringify(got[key]) !== JSON.stringify(want[key])) bad.push(`${key}: ${JSON.stringify(got[key])}`);
       check(`${name} from an empty grid${keys ? ', with the keyboard alone' : ''}: the same squares and the same parts, and it moves`, !bad.length && await ready(me), { bad });
       me.close();
@@ -1771,7 +1774,7 @@ export default async function all() {
   const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)
   window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: false, addEventListener() {}, removeEventListener() {} } : media(query));
-  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...hatParts(kit), ...playParts(kit), ...ownParts(kit) })) {
+  for (const [name, part] of Object.entries({ ...PARTS, ...skinParts(kit), ...playParts(kit), ...ownParts(kit) })) {
     if (parts.length && !parts.includes(name)) continue;
     at(name);
     try { await part(); } catch (e) { check(`${name}: it stopped`, false, { error: String(e?.stack ?? e).slice(0, 600) }); place.replaceChildren(); }

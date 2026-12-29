@@ -5,6 +5,11 @@ export default `
 /* (a button stays where it is, however much the answer under the name says, and however long its words are) */
 & .line:has(> .name > [role="status"]) > .btn { align-self: flex-start; margin-top: calc((var(--line-high) - var(--control-low)) / 2); }
 & .line > .name > [role="status"] { overflow-wrap: anywhere; }
+/* (one of two lines has room in the row as it is, so nothing under it moves. In a smaller window it can take more of them) */
+@container menu (width >= 900px) {
+  & .line > .name:has(> span + [role="status"]) { padding-block: 0; }
+  & .line > .name > span + [role="status"] { line-height: 1.05; }
+}
 /* (what belongs to a row that belongs to another one) */
 & .line.inner.deep { margin-inline-start: calc(2 * var(--indent)); }
 & .line.inner.deeper { margin-inline-start: calc(3 * var(--indent)); }

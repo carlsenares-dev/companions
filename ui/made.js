@@ -1,9 +1,8 @@
 // A person's own companions in the menu (menu/menu.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
-import { newMadeId, wordOf } from '../engine/made-name.js';
+import { newMadeId } from '../engine/made-name.js';
 import { t } from './strings.js';
-import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
 import { bytesOf } from './files.js';
@@ -23,8 +22,8 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id, 'made') opens a companion's page, at its card, showMake() the
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
-//   menu's, hold(on) keeps the page from being drawn, partFor(kind) gives the part for things of that kind ("companion-skin": skins-menu.js,
-//   "companion-animation": menu/own-moves.js), or null,
+//   menu's, hold(on) keeps the page from being drawn, skins() gives the part for skins a person makes (skins-menu.js), or null, moves() the one for
+//   animations (menu/own-moves.js), or null,
 //   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, "make", or
 //   "bin" for where what was deleted lately stands, seesCard(id) the same for the card of one of them, on its page,
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
@@ -166,7 +165,7 @@ export function createMadeMenu(ctx) {
       const { id, rev, name, stays } = a.replaced;
       return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
     }
-    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: made.nameOf(a.id) });
+    if (!isCompanion(a)) return t(a.same ? 'made.take.here' : a.kind === 'companion-skin' ? 'made.take.keptSkin' : 'made.take.keptAnimation', { name: made.nameOf(a.id) });
     if (a.same) return t('made.take.here', { name: nameOf(a.id) });
     return t(!isOn(a.id) ? 'made.addedOff' : state.offScreen.has(a.id) ? 'made.addedUnsaved' : 'made.added', { name: nameOf(a.id) });
   }
@@ -387,8 +386,9 @@ export function createMadeMenu(ctx) {
     const from = visit, held = ctx.held?.();
     return () => visit === from && held?.() !== false;
   }
-  const itsSkins = () => ctx.partFor?.('companion-skin') ?? null, partOf = row => ctx.partFor?.(row.kind) ?? null;
-  const bin = createDeleted({ made, runtime, redraw, during, stillHere, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, partFor: ctx.partFor,
+  const itsSkins = () => ctx.skins?.() ?? null, itsMoves = () => ctx.moves?.() ?? null;
+  const partOf = row => row.kind === 'companion-skin' ? itsSkins() : itsMoves();
+  const bin = createDeleted({ made, runtime, redraw, during, stillHere, focus: ctx.focus, say: undo.say, tell: ctx.tell, sees: ctx.sees, skins: itsSkins, moves: itsMoves,
     isBack(row, back, isHere) {
       if (row.kind) {
         if (state.deleted.get(row.id)?.file) {
@@ -512,6 +512,7 @@ export function createMadeMenu(ctx) {
   const goesWithout = (id, coloring) => !!coloring?.list().changed.has(id) || !!itsSkins()?.hasUnfinished(id);
   // Whether to offer its file: not of a player skin that nobody changed (whoever has it has that file).
   const offersFile = id => !!made.canSave?.(id) && !made.isOnlySkin?.(id);
+  const fileKind = file => file.kind === 'companion-skin' ? 'skin' : 'animation';
   const save = (id, file) => say => saveFile(id, ({ refused }, text) => { if (refused) tellOf(id, refused.text, file?.name); else say(text); }, file);
   // Even without a page the file can be saved as it came, and deleted.
   function withoutPage() {
@@ -519,7 +520,7 @@ export function createMadeMenu(ctx) {
       const { id, name } = file, part = partOf(file);
       if (part?.canShow(file)) return [];
       const why = t(part && !all[file.for] ? 'made.no.companion' : 'made.no.editor');
-      return [{ kind: wordOf(file.kind), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
+      return [{ kind: fileKind(file), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
         does: { save: save(id, file), remove: byKey => remove(id, byKey, true, file) } }];
     });
   }
@@ -527,7 +528,7 @@ export function createMadeMenu(ctx) {
     return [...state.deleted.values()].flatMap(({ id, name, failed, isHere, file }) => {
       if (!isHere || (file ? made.nameOf(id) : all[id])) return [];
       const offer = undo.offered(`deleted:${id}`);
-      return offer ? [{ kind: file ? wordOf(file.kind) : 'companion', id, for: file ? null : id, name, gone: { text: failed ?? t('made.deleted', { name }), undo: offer.does ? { focus: offer.key, does: offer.does } : null } }] : [];
+      return offer ? [{ kind: file ? fileKind(file) : 'companion', id, for: file ? null : id, name, gone: { text: failed ?? t('made.deleted', { name }), undo: offer.does ? { focus: offer.key, does: offer.does } : null } }] : [];
     });
   }
   function theirs(coloring) {

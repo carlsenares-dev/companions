@@ -36,27 +36,6 @@ test('clothes, a hat and a skin are on at once, and nobody moves or changes size
   assert.deepEqual([me('bit').look.id, me('bit').outfit.head], ['original', 'none'], 'what was only tried on is off again');
 });
 
-test('a hat that somebody made is on as soon as it is there, in its newest drawing, with the room it takes, and only on whom it is for', async t => {
-  const { put, shows, show, step, me } = await open(t), own = (rows, whose = 'everyone') => ({ id: 'my-strawhat0001', name: 'Straw', for: whose, colors: { a: '#e9c46a' }, rows }), on = { outfit: { head: 'my-strawhat0001', body: 'none' } };
-  show.hats([own(['aaaa'])]);
-  put(design('bit'));
-  await shows('close', [['bit', on]]); await step(2);
-  const low = me('bit').s, first = me('bit').outfit.head;
-  assert.match(first, /^my-strawhat0001:/, 'also when it came before the first companion');
-  show.hats([own(Array(12).fill('aaaa'))]); await step(2);
-  assert.ok(me('bit').outfit.head !== first && me('bit').s < low, 'a high one takes its room');
-  show.wear('bit', { outfit: { head: 'crown', body: 'none' } }); show.hats([]); await step(2);
-  assert.equal(me('bit').outfit.head, 'crown');
-  show.hats([own(['aaaa'])]); show.wear('bit', on); await step(2);
-  assert.match(me('bit').outfit.head, /^my-strawhat0001:/);
-  show.hats([]); show.wear('bit', {}); await step(2);
-  assert.equal(me('bit').outfit.head, 'none', 'another choice takes it off');
-  show.wear('bit', on); show.hats([own(['aaaa'], 'fox')]); await step(2);
-  assert.equal(me('bit').outfit.head, 'none');
-  show.hats([{ ...own(['aaaa']), rows: ['a', 'bb'] }, null, 'no']); await step(2);
-  assert.equal(me('bit').outfit.head, 'none', 'and what is no hat is left out');
-});
-
 test('under its parachute it hangs over the floor for as long as it is shown, in the colors that are tried on', async t => {
   const { put, shows, show, step, me, space } = await open(t);
   put(design('bit'));

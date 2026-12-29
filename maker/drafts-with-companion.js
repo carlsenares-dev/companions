@@ -1,7 +1,7 @@
 // A drawing and the skins still being colored for it share one Delete. The companion goes last
 // and comes back first. While it's here, any marked drafts in Recently deleted belong back here,
 // too. That holds after a stop between writes, including while putting them back.
-import { listOfWork, readDraft, writeDraft } from '../engine/made-file.js';
+import { readDraft, writeDraft } from '../engine/made-file.js';
 import { refuse } from './companions.js';
 
 export function withCompanion({ host, made, ask, live }) {
@@ -20,7 +20,7 @@ export function withCompanion({ host, made, ask, live }) {
         for (const one of list.all) {
           const file = readDraft(one?.text);
           if (!file.withCompanion) continue;
-          const { id, rev, which } = one, whose = file.kind ? listOfWork(file.source) : id;
+          const { id, rev, which } = one, whose = file.kind ? file.source.for : id;
           if ((owner && owner !== whose) || !made.isMade(whose) || tried.has(id)) continue;
           tried.add(id);
           try {
@@ -31,7 +31,7 @@ export function withCompanion({ host, made, ask, live }) {
         if (!more || !progress) break;
       }
       for (const file of live()) if (file.withCompanion) {
-        const whose = file.kind ? listOfWork(file.source) : file.id;
+        const whose = file.kind ? file.source.for : file.id;
         if ((!owner || owner === whose) && made.isMade(whose)) await mark(file, false);
       }
     } catch { failed = true; }

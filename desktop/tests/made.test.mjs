@@ -589,6 +589,10 @@ test('saved as a file: to the letter, and nothing waits while the system asks wh
   const { settings } = app;
   await click(settings, `roster:${id}`);
   await settings.until(`!!${node('kind:made')}`, 'its page');
+  // (One that nobody changed has no file to save.)
+  await click(settings, 'made:arms:slim');
+  await settings.until(`!!${node('made:save')}`, 'a file to save');
+  assert.equal(JSON.parse(app.kept.files.get(id)).source.arms, 'slim');
   await click(settings, 'made:save');
   await settings.until(`document.body.textContent.includes(${JSON.stringify(STRINGS['made.fileSaved'])})`, 'it says so');
   assert.deepEqual(app.savedAs, [app.kept.files.get(id)]);
