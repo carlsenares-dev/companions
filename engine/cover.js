@@ -16,27 +16,14 @@
 // Without `layered` nobody is ever behind anything, and the website's script has nothing of this file (web/build.mjs).
 import { env, clamp } from './core.js';
 import { clockNow } from './clock.js';
+import { around, grown, meet, without } from './boxes.js';
 import { baseOf, bodyAt, bodyHere, cast, spotPoint, spotScale } from './companion.js';
 import { bigAttack } from './duel.js';
 import { hooks } from './hooks.js';
 import { FLOOR, attacksInFront, ceiling, layered, standing, viewport, windowList, windowOf, zOfLedge } from './world.js';
 
+export { without };                                        // (what snow lies behind is cut with it: weather/hidden.js)
 const NONE = [];
-
-// ---------- rectangles: { l, t, r, b } ----------
-const meet = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
-const around = (a, b) => ({ l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) });
-const grown = ({ l, t, r, b }, by) => ({ l: l - by, t: t - by, r: r + by, b: b + by });
-// What is left of a box without what lies in these, however they overlap: boxes beside each other, none over another.
-export function without(box, holes) {
-  let left = [box];
-  for (const h of holes) left = left.flatMap(q => (meet(q, h) ? beside(q, h) : [q]));
-  return left;
-}
-function beside({ l, t, r, b }, h) {
-  const top = Math.max(t, h.t), bottom = Math.min(b, h.b);
-  return [{ l, t, r, b: top }, { l, t: bottom, r, b }, { l, t: top, r: h.l, b: bottom }, { l: h.r, t: top, r, b: bottom }].filter(q => q.l < q.r && q.t < q.b);
-}
 
 // ---------- who is behind which windows ----------
 // A companion's way: the surface it is on (null: on its way), the one it came from, and the windows from there that it hasn't been clear of yet.

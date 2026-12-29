@@ -188,7 +188,6 @@ export default function helpers({
     const s = spotScale(me, { ledge }), wide = half(me) * s / me.s;
     const x = god.x + side * (half(god) + wide + ASIDE * S), y = sp.g.y;
     const spot = { ledge, dx: x - sp.g.x1, rest: 'stand' };
-    globalThis.SAY?.('way in', x, sp.lo, sp.hi, visibleOn(ledge, x, y, s), showsWholeAt(me, spot));
     if (x < sp.lo || x > sp.hi || x < wide || x > env.W - wide ||
         !visibleOn(ledge, x, y, s) || !showsWholeAt(me, spot)) return null;
     const route = pathTo(D, me, { spot, x, y, s, wide }, god);
@@ -205,7 +204,7 @@ export default function helpers({
     for (const o of cast) {
       if (o === me || o.alpha < .5 || Math.abs(o.y - y) >= Math.max(height(me), height(o))) continue;
       const room = half(o) + wide;
-      if (o !== beside && Math.abs(o.x - x) < room + (D.fighters.includes(o) ? ASIDE : 2) * S) return globalThis.SAY?.('close', o.design.id, Math.abs(o.x - x), room + ASIDE * S), null;
+      if (o !== beside && Math.abs(o.x - x) < room + (D.fighters.includes(o) ? ASIDE : 2) * S) return null;
       if ((o.x - from.x) * (o.x - x) < 0) {
         // On the same surface the low ends of the arc, where it first and last
         // passes over a body, need room too.
@@ -218,12 +217,12 @@ export default function helpers({
     // Ask only within running distance. If the fighters have shifted since
     // the call, a leap over them can still reach the new spot in time
     // (bound takes at most 1050 ms, including takeoff and landing).
-    if (ms > 1500 && !(D.help && leap)) return globalThis.SAY?.('far', ms, leap), null;
+    if (ms > 1500 && !(D.help && leap)) return null;
     const high = leap ? arcHeight(y - from.y, Math.max(clearance, clamp(far * .16, 10 * S, 24 * S))) : 0;
     const windows = windowList();
     for (let t = .05; t < 1; t += .05) {
       const feet = lerp(from.y, y, t) - 4 * high * t * (1 - t);
-      if (feet < height(me) || !visibleOn(ledge, lerp(from.x, x, t), feet, s, windows)) return globalThis.SAY?.('hidden', t, feet, high, clearance), null;
+      if (feet < height(me) || !visibleOn(ledge, lerp(from.x, x, t), feet, s, windows)) return null;
     }
     return { spot, leap, ms, clearance };
   }
@@ -252,7 +251,6 @@ export default function helpers({
       const route = wayIn(D, me, god);
       if (route) options.push({ me, friend, distance: apart(me, other), room: route.room });
     }
-    globalThis.SAY?.('ask', options.length, cast.filter(me => !D.fighters.includes(me)).map(me => `${me.design.id} ${available(D, me)} at ${Math.round(me.x)} ${me.anchor?.ledge.id}`).join(), 'god', god.x, god.y, groundOf(god)?.id, 'other', other.x);
     const h = options.sort((a, b) => b.friend - a.friend || a.distance - b.distance)[0];
     if (!h) return false;
     const { me } = h;
@@ -614,11 +612,9 @@ export default function helpers({
 
   function approach(D, h, winner, loser) {
     const route = wayIn(D, h.me, loser), ledge = route?.spot.ledge;
-    globalThis.SAY?.('approach', !!route, ledge?.id, groundOf(winner)?.id);
     if (!route || groundOf(winner)?.id !== ledge.id) return null;
     const first = spotPoint(h.me, route.spot);
     const next = h.move.stand === 'beside' ? besideMark(D, h, winner, loser, ledge) : first;
-    globalThis.SAY?.('approach to', next?.x, first?.x, winner.x, loser.x, next && !!marks(D, h, winner, loser, ledge, next.x));
     if (!next || !marks(D, h, winner, loser, ledge, next.x)) return null;
     if (next !== first && !pathTo(D, h.me, next, null, { ...first, anchor: route.spot })) return null;
     return route;
@@ -628,7 +624,6 @@ export default function helpers({
     const h = D.help, ledge = baseUnder(winner);
     const next = ledge && besideMark(D, h, winner, loser, ledge);
     const route = next && pathTo(D, h.me, next);
-    globalThis.SAY?.('beside', next?.x, !!route, h.me.x, h.me.y, winner.x, loser.x, next && !!marks(D, h, winner, loser, ledge, next.x));
     if (!route || !marks(D, h, winner, loser, ledge, next.x)) { h.closed = true; return; }
     await bound(g, route.spot, route.clearance);
   }
@@ -667,7 +662,6 @@ export default function helpers({
 
   async function finishTogether(D, winner, loser, prepared = false) {
     const h = D.help, f = fighterOf(D, loser), g = fighterOf(D, winner).g;
-    globalThis.SAY?.('finish', winner.design.id, !!h.hit, h.move?.stand, h.me.x, winner.x, loser.x);
     if (!prepared && winner !== D.favor.god && !h.hit) return false;
     if (!prepared && h.move.stand === 'beside') await withHelper(D, gF => moveBeside(D, gF, winner, loser));
     const ledge = baseUnder(winner);

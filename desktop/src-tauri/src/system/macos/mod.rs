@@ -77,7 +77,7 @@ use objc2_app_kit::NSWorkspace;
 use objc2_core_graphics::{kCGDesktopIconWindowLevel, kCGDockWindowLevel};
 use objc2_foundation::{NSString, NSURL};
 
-use super::{AppWindow, Desktop, Edge, InParts, Monitor, Rect, Seen, Snapshot, Taskbar, Widget};
+use super::{AppWindow, Desktop, Edge, FullScreenOwner, InParts, Monitor, Rect, Seen, Snapshot, Taskbar, Widget};
 use display::{Display, DockPrefs};
 use list::Listed;
 
@@ -182,12 +182,10 @@ fn build(
     let mut fullscreen = Vec::new();
     let mut fullscreen_owners = Vec::new();
     for m in &mut monitors {
-        let owner = full_screen(m, &windows, listed, held);
-        if let Some(id) = owner {
-            fullscreen_owners.push((m.id.clone(), id));
-        }
-        if owner.is_some() || game_over_screen(m, listed, front_pid) {
+        let window = full_screen(m, &windows, listed, held).map(|w| (w.id, w.pid));
+        if let Some((window, pid)) = window.or_else(|| game_over_screen(m, listed, front_pid).map(|w| (u64::from(w.id), w.pid))) {
             fullscreen.push(m.id.clone());
+            fullscreen_owners.push(FullScreenOwner { monitor: m.id.clone(), window, pid });
             // A Dock that stays up isn't there over a full-screen app, whatever the visible frame
             // says: the floor is the screen's bottom edge, all along it.
             m.work = Rect::new(m.bounds.left, m.work.top, m.bounds.right, m.bounds.bottom);
@@ -304,12 +302,13 @@ fn menu_bar(m: &Monitor) -> Option<Rect> {
     (!bar.is_empty()).then_some(bar)
 }
 
+/// The game that fills a monitor above the ordinary windows, if any.
 /// Games can draw above layer zero. So can screen-sized helpers, including our overlays.
 /// Require a window of the active app at full opacity matching exactly one display. It
 /// doesn't become a window to stand on, and nothing is remembered when focus moves on.
-fn game_over_screen(m: &Monitor, listed: &[Listed], front_pid: Option<u32>) -> bool {
-    let Some(pid) = front_pid.filter(|&pid| pid != std::process::id()) else { return false };
-    listed.iter().any(|w| {
+fn game_over_screen<'a>(m: &Monitor, listed: &'a [Listed], front_pid: Option<u32>) -> Option<&'a Listed> {
+    let pid = front_pid.filter(|&pid| pid != std::process::id())?;
+    listed.iter().find(|w| {
         w.pid == pid && w.layer > NORMAL_LAYER && w.alpha == 1.0 && w.bounds == m.bounds
             && !w.exe.is_empty() && w.exe != ICONS_HOST && !SYSTEM_UI.contains(&w.exe.as_str())
     })
@@ -320,13 +319,13 @@ fn game_over_screen(m: &Monitor, listed: &[Listed], front_pid: Option<u32>) -> b
 /// screen has a Space of its own, so only that app's windows are on that monitor then; a video,
 /// a game or a slide show in a borderless window covers the whole monitor anyway. A zoomed window with the
 /// Dock and the menu bar both set to hide covers the whole monitor and counts.
-fn full_screen(m: &Monitor, windows: &[AppWindow], listed: &[Listed], held: &mut Held) -> Option<u64> {
+fn full_screen<'a>(m: &Monitor, windows: &'a [AppWindow], listed: &[Listed], held: &mut Held) -> Option<&'a AppWindow> {
     let screen = area(&m.bounds);
     for w in windows {
         let Some(seen) = w.bounds.intersect(&m.bounds) else { continue };
         match covers(w, m) {
-            Cover::Whole => return Some(w.id),
-            Cover::BelowMenuBar if held.has_space_of_its_own(w, m, listed) => return Some(w.id),
+            Cover::Whole => return Some(w),
+            Cover::BelowMenuBar if held.has_space_of_its_own(w, m, listed) => return Some(w),
             Cover::BelowMenuBar | Cover::No => {}
         }
         if area(&seen) * 2 >= screen {

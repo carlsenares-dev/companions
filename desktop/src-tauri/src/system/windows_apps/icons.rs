@@ -6,11 +6,14 @@ use ::windows::Win32::Foundation::HWND;
 use ::windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, IsWindowVisible};
 
 use super::super::spots::{MIN_SPAN, WEIGHT_ICONS};
-use super::super::{Hold, Monitor, On, Rect, Spot, SpotKind, DEFAULT_SIZE};
+use super::super::{Hold, Monitor, On, OnDesktop, Rect, Spot, SpotKind, DEFAULT_SIZE};
 use super::uia::{pid_of, rect, runtime_id, wide, Programs, Uia};
 
-/// Every icon's spot: (the cells that show, the program that draws them).
-pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, monitors: &[Monitor]) -> Option<Vec<Spot>> {
+/// The desktop's icons as they show: the cell of each (runtime id, cell), with its name in it.
+pub(super) type Cells = Vec<(u64, Rect)>;
+
+/// The icons' cells, and the spots on them.
+pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, monitors: &[Monitor]) -> Option<(Cells, Vec<Spot>)> {
     let list = desktop_list()?;
     let root = uia.automation.ElementFromHandleBuildCache(list, &uia.icons).ok()?;
     let items = root.GetCachedChildren().ok()?;
@@ -25,7 +28,18 @@ pub(super) unsafe fn icon_spots(uia: &Uia, programs: &mut Programs, monitors: &[
     }
     let explorer = programs.of_pid(pid_of(list));
     let unit = |x, y| monitors.iter().find(|m| m.bounds.contains_point(x, y)).map_or(DEFAULT_SIZE, |m| DEFAULT_SIZE * m.scale);
-    Some(spots_of(&cells, unit, (&explorer.exe, &explorer.name)))
+    let spots = spots_of(&cells, unit, (&explorer.exe, &explorer.name));
+    Some((cells, spots))
+}
+
+/// What the spot on an icon is called.
+fn spot_id(icon: u64) -> String {
+    format!("icon{icon}")
+}
+
+/// What is to be kept free of them.
+pub(super) fn occupied(cells: &[(u64, Rect)]) -> Vec<OnDesktop> {
+    cells.iter().filter(|(id, c)| *id != 0 && !c.is_empty()).map(|(id, c)| OnDesktop::icon(&spot_id(*id), *c)).collect()
 }
 
 /// Spots for icon cells (runtime id, cell), including those behind windows,
@@ -41,7 +55,7 @@ pub(super) fn spots_of(cells: &[(u64, Rect)], unit_at: impl Fn(i32, i32) -> f64,
             // The picture starts a few pixels below its cell's top (measured at 100 %).
             let y = cell.top + (4.0 * s / DEFAULT_SIZE).round() as i32;
             (cell.width() as f64 >= MIN_SPAN * s).then(|| Spot {
-                id: format!("icon{i}"),
+                id: spot_id(i),
                 on: On::Desktop,
                 kind: SpotKind::Edge,
                 x1: cell.left,
@@ -100,7 +114,10 @@ mod tests {
         assert_eq!(spots[0].weight, 1.2);
         let all = spots_of(&cells, |_, _| 6.25, ("explorer.exe", "Windows Explorer"));
         assert_eq!(all[1].y, 310);
-        // A cell narrower than a companion needs: no spot.
-        assert!(spots_of(&[(1, Rect::new(0, 0, 80, 70))], |_, _| 5.0, ("e", "E")).is_empty());
+        // A cell narrower than a companion needs: no spot. It is still there to be kept free, and is called as its spot would be.
+        let small = [(1, Rect::new(0, 0, 80, 70)), (0, Rect::new(0, 100, 80, 170)), (2, Rect::new(0, 0, 0, 0))];
+        assert!(spots_of(&small, |_, _| 5.0, ("e", "E")).is_empty());
+        assert_eq!(occupied(&small), [OnDesktop { key: "desktop:icon1".into(), bounds: small[0].1 }]);
+        assert_eq!(occupied(&cells)[2].key, format!("desktop:{}", spots[2].id));
     }
 }
