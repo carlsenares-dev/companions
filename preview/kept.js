@@ -290,8 +290,13 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     if (active) {
       const { text } = read(raw);
       if (text === null || (rev != null && text !== now(id).text)) return null;
-      const seen = wrongIn ? wrongIn(text) : readKept(text, { id, source: true }).problem;
-      if (!seen || seen !== problem) return null;
+      // A draft beyond the size limit also appears as locked ("newer") on the page.
+      if (problem === 'too-big') {
+        if (!isTooLong(text)) return null;
+      } else {
+        const seen = wrongIn ? wrongIn(text) : readKept(text, { id, source: true }).problem;
+        if (!seen || seen !== problem) return null;
+      }
     }
     const name = problemName(active ? read(raw).text : raw);
     return { file, name, stamp: raw, remove: () => locked(() => {

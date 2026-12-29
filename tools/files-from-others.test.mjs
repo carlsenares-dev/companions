@@ -49,9 +49,20 @@ test('a failed mark does not make a readable design ours or unlock it', t => {
   assert.equal(result.design.id, id(1));
 });
 
+test('two copies of a locked draft agree even inside a deeply nested source', () => {
+  const kind = '{"x":'.repeat(3000) + '0' + '}'.repeat(3000);
+  const text = `{"format":"companion-draft","version":9007199254740993,"source":{"kind":${kind}}}`;
+  assert.equal(readDraft(text).locked, true);
+  const first = JSON.parse(text), second = JSON.parse(text);
+  assert.equal(same(first, second), true);
+  assert.equal(same(first.source, second.source), true);
+  assert.equal(same(first, JSON.parse(text.replace(':0}', ':1}'))), false);
+});
+
 test('a deep value cannot break a comparison, a mark or a write', () => {
   const extra = JSON.parse(deep(60000)), design = { ...drawn.design, extra };
-  assert.equal(same(extra, JSON.parse(deep(60000))), false);
+  assert.equal(same(extra, JSON.parse(deep(60000))), true);
+  assert.equal(same(extra, JSON.parse(deep(59999))), false);
   assert.equal(inOrder(design), undefined);
   assert.equal(markOf(design), null);
   assert.equal(writeMade({ design, built: true }), '');

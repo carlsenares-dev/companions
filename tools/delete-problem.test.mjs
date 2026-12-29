@@ -96,6 +96,27 @@ test('ordinary browser changes keep their rules for made files of every kind', a
   assert.equal((await host.save(id, 'shorter', 7)).text, 'shorter');
 });
 
+test('an oversized draft can be deleted by size or by its locked row without parsing it', async t => {
+  const key = 'draft.' + id, text = 'x'.repeat(6_000_000);
+  const values = new Map([[key, '7 ' + text]]);
+  const { parse } = JSON;
+  let reads = 0;
+  t.mock.method(JSON, 'parse', (raw, ...rest) => {
+    if (raw === text) reads++;
+    return parse(raw, ...rest);
+  });
+  const { host, drafts } = await browser(values).open();
+  const locked = drafts.problemEntry(drafts.problems()[0]);
+  const large = host.drafts.problemEntry({ id, rev: 7, problem: 'too-big' });
+  assert.ok(locked && large);
+  assert.equal(await large.remove(), true);
+  await assert.rejects(locked.remove(), changed);
+  assert.equal(values.has(key), false);
+  assert.equal(reads, 0);
+  const shorter = await browser(new Map([[key, '7 {"format":"companion-draft","version":2}']])).open();
+  assert.equal(shorter.host.drafts.problemEntry({ id, rev: 7, problem: 'too-big' }), null);
+});
+
 test('a number alone cannot select a whole file for permanent deletion', async () => {
   const place = 'made.' + id, whole = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url)));
   whole.design.id = id;

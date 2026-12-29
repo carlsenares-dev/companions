@@ -704,6 +704,24 @@ mod tests {
     }
 
     #[test]
+    fn repeated_header_fields_cannot_replace_a_file_of_any_kind() {
+        let config = Config::new("headers");
+        let made = config.open();
+        for (n, kind) in KINDS.iter().enumerate() {
+            let id = id(n);
+            let original = format!(r#"{{"format":"{}","version":1,"design":{{}}}}"#, kind.format);
+            save(&made, &id, &original).unwrap();
+            for field in [r#""format":"other""#, r#""version":2"#] {
+                let body = &original[1..original.len() - 1];
+                for text in [format!("{{{field},{body}}}"), format!("{{{body},{field}}}")] {
+                    assert_eq!(save(&made, &id, &text), Err(Code::NotACompanion), "{text}");
+                }
+            }
+            assert_eq!(config.open().now(&id).text.as_deref(), Some(original.as_str()));
+        }
+    }
+
+    #[test]
     fn a_text_is_good_of_a_later_app_or_damaged() {
         let config = Config::new("texts");
         let made = config.open();

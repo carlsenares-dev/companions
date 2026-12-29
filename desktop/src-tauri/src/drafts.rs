@@ -469,6 +469,21 @@ mod tests {
     }
 
     #[test]
+    fn the_last_format_and_version_of_a_draft_count_at_save_and_restart() {
+        let config = Config::new("headers");
+        let (drafts, panel) = (config.open(), Panel::default());
+        let original = r#"{"format":"other","version":2,"format":"companion-draft","version":1,"source":{}}"#;
+        save(&drafts, &panel, A, original, 0).unwrap();
+        let other = r#"{"format":"companion-draft","format":"other","version":1,"source":{}}"#;
+        let later = r#"{"format":"companion-draft","version":1,"version":2,"source":{}}"#;
+        assert_eq!(code(save(&drafts, &panel, A, other, 1)), Err(Code::NotADraft));
+        assert_eq!(code(save(&drafts, &panel, A, later, 1)), Err(Code::Newer));
+        let next = config.open();
+        assert_eq!(next.whole().files[0].text, original);
+        assert!(next.listed_problems().is_empty());
+    }
+
+    #[test]
     fn a_draft_is_there_at_the_next_start_and_its_companion_knows_nothing_of_it() {
         let config = Config::new("round-trip");
         let (drafts, made, panel) = (config.open(), config.made(), Panel::default());

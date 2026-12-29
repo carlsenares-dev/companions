@@ -1,7 +1,7 @@
 // "Delete" on a line under "Couldn't be opened", asked from outside: exactly that file goes, for good, and nothing else does,
 // whatever happened to it between the two presses. In the browser's storage, with several tabs.
 //   node --test tools/delete-outside.test.mjs
-import { broken, browser, deletes, DRAFT_KINDS, DRAFT_STATES, entryFor, entryOf, everything, EVERY, good, idOf, isDraft, keyOf, KINDS, settled, STATES, troubleIn, windowOf } from './lib/broken-files.mjs';   // (first: it brings what the engine needs of a page)
+import { bringBack, broken, browser, deletes, DRAFT_KINDS, DRAFT_STATES, entryFor, entryOf, everything, EVERY, good, idOf, isDraft, keyOf, KINDS, nameOn, settled, STATES, throwAway, troubleIn, windowOf } from './lib/broken-files.mjs';   // (first: it brings what the engine needs of a page)
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -10,7 +10,6 @@ const put = (b, kind, id, text, rev) => b.write(keyOf(kind, id), `${rev} ${text}
 const storeOf = (tab, kind) => (isDraft(kind) ? tab.kept.drafts : tab.kept);
 const theLine = async (tab, id, kind) => { const found = (await troubleIn(tab.kept)).filter(one => one.id === id && one.key.startsWith(isDraft(kind) ? 'draft.' : 'made.')); assert.equal(found.length, 1, `${kind}: one line for ${id}`); return found[0]; };
 const entry = async (tab, id, kind) => entryFor(await theLine(tab, id, kind));
-const refusedWith = async (ask, code) => assert.equal(await ask.then(() => 'done', error => error.code), code);
 const holds = (b, mark) => [...b.values.values()].some(text => text.includes(mark));
 // Without the entry of this file, what is in the storage by its text.
 const without = (b, ...keys) => new Map([...b.texts()].filter(([key]) => !keys.includes(key)));
@@ -206,12 +205,14 @@ test('after it is gone every tab goes on: a file with that id is taken in, chang
     assert.deepEqual([taken.refused, taken.ask, typeof id], [undefined, undefined, 'string'], `${what}: ${JSON.stringify(taken)}`);
     await settled();
     assert.equal((await one.made.takeIn(text)).same, true, `${what}: the first tab has it, too`);
-    const third = await windowOf(t, b.tab()), gone = await third.made.remove(id);
+    const third = await windowOf(t, b.tab()), gone = await throwAway(third, id);
     assert.equal(gone.id, id, `${what}: ${JSON.stringify(gone)}`);
-    assert.equal((await third.made.restore(id, gone.rev)).id, id, what);
+    await settled();
+    assert.deepEqual([one, other, third].map(window => nameOn(window, id) ?? null), [null, null, null], `${what}: deleted`);
+    assert.equal((await bringBack(third, id)).id, id, what);
     await settled();
     assert.deepEqual((await everything(b)).made, [[id, text]], what);
-    assert.deepEqual([one, other, third].map(window => [window.made.problems(), window.made.nameOf(id)]), Array(3).fill([[], NEW]), what);
+    assert.deepEqual([one, other, third].map(window => [window.made.problems(), nameOn(window, id)]), Array(3).fill([[], NEW]), what);
   }
 });
 
@@ -286,19 +287,49 @@ test('a drawing that can’t be opened, and the companion with the same id: that
 });
 
 // ---------- the other ways ----------
-test('a usual save, delete and undo of what a newer version made or what is too long are refused as ever, and change nothing', async () => {
-  for (const kind of [...KINDS, ...DRAFT_KINDS]) for (const state of isDraft(kind) ? ['newer', 'long'] : ['newer', 'long', 'other kind']) {
-    const b = browser(), id = idOf(1), text = broken(state, kind, id, 'Mark 1');
-    put(b, kind, id, text, 5);
-    const store = storeOf(b.tab(), kind), what = `${state} ${kind}`, before = new Map(b.values);
-    await store.list();
-    await refusedWith(store.save(id, good(kind, id, NEW), 5), 'newer');
-    await refusedWith(store.remove(id, 5), 'newer');
-    if (isDraft(kind)) { await refusedWith(store.remove(id), 'newer'); await refusedWith(store.remove(id, 5, true), 'newer'); }
-    assert.deepEqual(b.values, before, what);
-    b.write(keyOf(kind, id), `-6 1000 ${text}`);
-    await refusedWith(store.restore(id, 6), 'newer');
-    assert.equal(b.values.get(keyOf(kind, id)), `-6 1000 ${text}`, what);
+// What the usual ways say of a file that can't be opened, each with the number it has: saving over it, deleting it, and bringing a deleted one back.
+// The files themselves have always gone through, the drawings of a newer version never. (Only what is nested too deeply is new: it doesn't come back.)
+const USUAL = {
+  made: { damaged: ['done', 'done', 'done'], newer: ['done', 'done', 'done'], 'other kind': ['done', 'done', 'done'], refused: ['done', 'done', 'done'], nested: ['done', 'done', 'damaged'], long: ['done', 'newer', 'done'] },
+  // (A damaged drawing is put aside when somebody asks for it, and its number isn't there any more.)
+  draft: { damaged: ['changed', 'changed', 'done'], nested: ['changed', 'changed', 'damaged'], newer: ['newer', 'newer', 'done'], long: ['newer', 'newer', 'done'] },
+};
+test('the usual save, delete and undo do with a file that can’t be opened what they always did, and never lose one they say no to', async () => {
+  const says = ask => ask.then(() => 'done', error => error.code);
+  for (const [state, kind] of EVERY) {
+    const id = idOf(1), key = keyOf(kind, id), text = broken(state, kind, id, 'Mark 1'), next = good(kind, id, NEW), what = `${state} ${kind}`;
+    const [save, remove, restore] = USUAL[isDraft(kind) ? 'draft' : 'made'][state];
+    const start = async entry => { const b = browser(); b.write(key, entry); const store = storeOf(b.tab(), kind); await store.list(); return { b, store }; };
+    const isThere = (b, where) => assert.ok([...b.values].some(([one, entry]) => one.startsWith(key) && entryOf(entry).text === text && !entryOf(entry).isDeleted), `${what}: it is still there ${where}`);
+    {
+      const { b, store } = await start(`5 ${text}`);
+      assert.equal(await says(store.save(id, next, 5)), save, `${what}: saved over it`);
+      if (save === 'done') assert.deepEqual([entryOf(b.values.get(key)).text, entryOf(b.values.get(key)).isDeleted], [next, false], what);
+      else isThere(b, 'after a save');
+    }
+    {
+      const { b, store } = await start(`5 ${text}`);
+      assert.equal(await says(store.remove(id, 5)), remove, `${what}: deleted as usual`);
+      if (remove === 'done') {
+        const gone = entryOf(b.values.get(key));
+        assert.deepEqual([gone.text, gone.isDeleted], [text, true], `${what}: it can still be undone`);
+        assert.equal(await says(storeOf(b.tab(), kind).restore(id, gone.rev)), restore, `${what}: Undo`);
+        if (restore === 'done') isThere(b, 'after Undo');
+      } else isThere(b, 'after a delete');
+    }
+    for (const ask of [store => store.save(id, next, 4), store => store.remove(id, 4)]) {
+      const { b, store } = await start(`5 ${text}`);
+      assert.equal(await says(ask(store)), save === 'newer' ? 'newer' : 'changed', `${what}: on a number from before`);
+      isThere(b, 'on a number from before');
+    }
+    if (isDraft(kind) && remove === 'newer') for (const more of [[], [5, true]]) {
+      const { b, store } = await start(`5 ${text}`);
+      assert.equal(await says(store.remove(id, ...more)), 'newer', `${what}: thrown away`);
+      isThere(b, 'after it was thrown away');
+    }
+    const { b, store } = await start(`-6 1000 ${text}`);
+    assert.equal(await says(store.restore(id, 6)), restore, `${what}: brought back`);
+    assert.deepEqual([entryOf(b.values.get(key)).text, entryOf(b.values.get(key)).isDeleted], [text, restore !== 'done'], `${what}: its text`);
   }
 });
 

@@ -49,7 +49,7 @@ async function plays(seed, { near, isTight, unlocked }) {
     if (who === 'a new page') assert.deepEqual(lines, all, `${who}: its lines`);
     else assert.deepEqual([lines.filter(mark => !all.includes(mark)), bad.filter(mark => !lines.includes(mark))], [[], []], `${who}: its lines`);
     const bin = [...(await tab.kept.deleted()).all.map(({ id, text }) => [`made.${id}`, text]), ...(await tab.kept.drafts.deleted()).all.map(({ id, text }) => [`draft.${id}`, text])];
-    assert.deepEqual(new Map(bin.filter(([, text]) => who === 'a new page' || !former.has(text)).sort()), new Map([...places].filter(([, file]) => file.isGone && !['damaged', 'nested'].includes(file.state)).map(([key, { text }]) => [key, text]).sort()), `${who}: what can be brought back`);   // (a damaged one stands in no list)
+    assert.deepEqual(new Map(bin.filter(([, text]) => who === 'a new page' || !former.has(text)).sort()), new Map([...places].filter(([, file]) => file.isGone && (!file.state || file.state === 'refused')).map(([key, { text }]) => [key, text]).sort()), `${who}: what can be brought back`);   // (one that can't be read at all stands in no list)
     return trouble;
   }
   const open = () => b.tab({ unlocked }), tabs = [open(), open()], pressed = [];
@@ -75,7 +75,8 @@ async function plays(seed, { near, isTight, unlocked }) {
       // (It has no number for a deleted one until it's told.)
       if (code?.code === 'changed' && code.now?.text === null) code = await store.save(id, text, code.now.rev).then(() => null, error => error);
       say(`saved: ${kind} at ${key} on ${rev}, ${mark}: ${code?.code ?? 'kept'}`);
-      const mayNot = there && !there.isGone && ['newer', 'long', 'other kind'].includes(there.state);
+      // (Over a file it goes whatever that says, as ever; only a drawing of a newer version is kept from it.)
+      const mayNot = there && !there.isGone && isDraft(kind) && ['newer', 'long'].includes(there.state);
       if (mayNot) assert.equal(code?.code, 'newer', 'a usual save doesn’t go over it');
       else if (!isFull) assert.equal(code, null);
       if (!code) { drop(key); places.set(key, { mark, text, kind, state: null }); }
@@ -88,7 +89,7 @@ async function plays(seed, { near, isTight, unlocked }) {
       if (!places.has(key)) return;
       const code = await store.remove(id, rev).then(() => null, ({ code }) => code);
       say(`deleted as usual: ${file.state ?? 'whole'} ${key} on ${rev}: ${code ?? 'gone'}`);
-      if (['newer', 'long', 'other kind'].includes(file.state)) assert.equal(code, 'newer', 'a usual delete doesn’t take it');
+      if (file.state === 'long' || isDraft(file.kind) && file.state === 'newer') assert.equal(code, 'newer', 'a usual delete doesn’t take it');
       else if (!isFull) assert.equal(code, null);
       if (!code) places.set(key, { ...file, isGone: true });
     },
@@ -103,12 +104,13 @@ async function plays(seed, { near, isTight, unlocked }) {
     async lines() {                                            // somebody presses Delete on some lines, and thinks about it
       const tab = of(tabs), trouble = await troubleIn(tab.kept);
       look();
-      for (const line of trouble) if (pick(2)) pressed.push({ entry: entryFor(line), key: line.key, was: b.values.get(line.key), mark: b.values.get(line.key)?.match(/Mark \d+-\d+\./)?.[0] });
+      for (const line of trouble) if (pick(2)) pressed.push({ entry: entryFor(line), key: line.key, rev: line.rev, was: b.values.get(line.key), mark: b.values.get(line.key)?.match(/Mark \d+-\d+\./)?.[0] });
       say(`asked for ${trouble.length} lines, ${pressed.length} are open`);
     },
     async press() {
       if (!pressed.length) return;
-      const { entry, key, was, mark } = pressed.splice(pick(pressed.length), 1)[0], now = b.values.get(key), isIt = now === was, before = marksIn();
+      const { entry, key, rev, was, mark } = pressed.splice(pick(pressed.length), 1)[0], now = b.values.get(key), before = marksIn();
+      const isIt = now === was && (rev === undefined || entryOf(now).rev === rev);
       const went = await deletes(entry);
       say(`deleted for good: ${key}, ${mark}: ${went}`);
       if (isIt) assert.equal(went, true, 'it was as it was listed');
@@ -136,9 +138,20 @@ async function plays(seed, { near, isTight, unlocked }) {
     // At the end every line that is left can be deleted, and all that can be opened is still there.
     b.empty(); isFull = false;
     const tab = open();
-    for (const line of await finds(tab, 'a new page')) {
-      const mark = b.values.get(line.key).match(/Mark \d+-\d+\./)[0];
-      assert.equal(await deletes(entryFor(line)), true, `at the end: ${line.key}`);
+    for (const { key } of await finds(tab, 'a new page')) {
+      const { text } = entryOf(b.values.get(key)), mark = text.match(/Mark \d+-\d+\./)[0];
+      let went = false;
+      // (Another tab that remembers a higher number for this place can give it a new one right after it was listed. Then it's asked for once more.)
+      for (let n = 0; n < 2 && !went; n++) {
+        const line = (await troubleIn(tab.kept)).find(one => one.key === key), entry = line && entryFor(line);
+        assert.ok(entry, `at the end: ${key} has a line and a Delete`);
+        went = await deletes(entry);
+        if (went) break;
+        const now = entryOf(b.values.get(key));
+        assert.equal(now.text, text, `at the end: ${key} is the same file`);
+        assert.ok(line.rev !== undefined && now.rev !== line.rev, `at the end: ${key} stays, and nobody changed it`);
+      }
+      assert.equal(went, true, `at the end: ${key}, asked once more`);
       for (const [one, file] of places) if (file.mark === mark) places.delete(one);
       for (const file of aside) if (file.mark === mark) aside.delete(file);
     }

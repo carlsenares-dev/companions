@@ -539,7 +539,7 @@ test('refused while somebody is elsewhere: why stands above the menu with its na
     if (press === 'undo') m.does.remove = () => { m.is.skins = []; return { id: A, rev: 7 }; };
     if (['forgood', 'undo'].includes(press)) await m.page.click(`skin:delete:bit:${A}`);
     m.does[does] = () => answer.promise;
-    await m.page.click(`skin:${press}:bit:${A}`);
+    await m.page[press === 'forgood' ? 'key' : 'click'](`skin:${press}:bit:${A}`);
     if (where === 'an editor') await m.page.click('skins:make'); else { m.page.chosen = 'clawd'; m.page.redraw(); }
     m.page.menu.left();
     await settle();

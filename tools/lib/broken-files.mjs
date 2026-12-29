@@ -147,6 +147,16 @@ export async function windowOf(t, tab, host = tab.kept) {
 }
 export const settled = async (turns = 8) => { while (turns--) await new Promise(done => setImmediate(done)); };
 
+// A file of ours of any kind on such a page: the row that stands for one that isn't a companion, its name, and somebody who deletes it as usual
+// or brings it back from the list of the deleted ones.
+export const rowOf = ({ made }, id) => made.otherFiles().find(one => one.id === id);
+export const nameOn = (window, id) => window.made.nameOf(id) ?? rowOf(window, id)?.name;
+export const throwAway = (window, id) => { const row = rowOf(window, id); return row ? window.made.removeFile(row) : window.made.remove(id); };
+export async function bringBack(window, id) {
+  const row = (await window.made.deleted()).rows.find(one => one.id === id);
+  return row ? window.made.restoreDeleted(row) : { refused: { code: 'not in the list' } };
+}
+
 // An error that says which of many tries it was, and what was done until then.
 export const failedAt = (what, error, done = '') => new Error(`${what}: ${String(error?.message ?? error).slice(0, 2500)}${done}`, { cause: error?.stack?.split('\n').filter(line => /^ +at /.test(line)).slice(0, 4).join('\n') });
 
