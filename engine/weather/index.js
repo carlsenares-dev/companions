@@ -3,7 +3,7 @@
 // the snowball for the person (ball.js, offers.js, and the ones they make themselves, press.js and rub.js; only where the host has `things` that can be grabbed) with what it does to whom it hits (hits.js), who may throw
 // one back (throwback.js), what they throw at the pointer (teasing.js) and at each other (throws.js), and tells the companions of it through `hooks.weather`. What costs is frames: snow that only lies asks for none, and shows what changed on
 // the ones that come anyway.
-import { easeInOut, env, hash, isCurrent, lerp, pick } from '../core.js';
+import { easeInOut, env, hash, isCurrent, lerp, pick, why } from '../core.js';
 import { can } from '../catalog.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
@@ -176,7 +176,7 @@ export function createWeather(host) {
     const next = showerAt(wall, chosen.often, chosen.started, chosen.ended), before = field?.at ?? 0;
     // (One that was asked for can have begun a while ago: this page only hears of it now.)
     const less = lost !== null && (!shower || wall - lost < clearing.heaps), late = next && (less || (anew && next.start === chosen.started)) && (!shower || began - next.start >= steps.gap);
-    if (next && (!shower || next.start > shower.end || late)) began = next.start;
+    if (next && (!shower || next.start > shower.end || late) && why(null, 'shower')) began = next.start;
     const { started } = chosen, missed = anew && isAsked() && wall >= started + kind.showers.asked;
     shower = next; changed = anew = false;
     // All that fell in it until now comes on top of what lies here.
@@ -376,31 +376,29 @@ export function createWeather(host) {
   function wake() {
     if (idle() >= notices.there) return;
     const asleep = cast().filter(me => me.napping && me.sleeping);
-    if (asleep.length) pick(asleep).wakeRequest = true;
+    if (asleep.length) {
+      const me = pick(asleep);
+      if (why(me, 'firstFlakes')) me.wakeRequest = true;
+    }
   }
   // A snowball for the person, one at their pointer or at somebody else, or once in a snowfall a flake for itself: a script for this companion (for its run token); else null.
   // (Nothing for one that windows cover, and over as soon as they do: hidden.js.)
+  // Ask in priority order, before a notice can consume its clock.
+  const plays = { offer: offers, stack: stacks, company, tease: teasing, throw: throws };
   function notice(me) {
-    const script = isCovered(me) ? null : noticed(me);
-    return script && whileSeen(script);
-  }
-  function noticed(me) {
-    const offer = balls() && field && offers.notice(me);
-    if (offer) return offer;
-    const gift = balls() && field && stacks.notice(me);
-    if (gift) return gift;
-    const visits = on() && field && company.notice(me);
-    if (visits) return visits;
-    const teases = balls() && field && teasing.notice(me, counted, playful);
-    if (teases) return teases;
-    const at = balls() && field && throws.notice(me, began);
-    if (at) return at;
+    if (isCovered(me)) return null;
+    if (field && on()) for (const id in plays) {
+      if ((id === 'company' || balls()) && why(me, id)) {
+        const play = plays[id].notice(me, id === 'throw' ? began : counted, playful);
+        if (play) return Object.assign(whileSeen(play), { id });
+      }
+    }
     if (!shower || !seen() || caught.get(me) === counted || !can(me, 'weather')) return null;
     const into = wall - since;
     if (into < hash(numberOf(me), Math.floor(counted / 1000), 4) * notices.within || into >= notices.until) return null;
+    if (!why(me, 'flake')) return null;
     caught.set(me, counted);
-    const catches = g => catchFlake(g, report);
-    return catches;
+    return Object.assign(whileSeen(g => catchFlake(g, report)), { id: 'flake' });
   }
 
   // What this one could do in the snow next: while it snows, by the clock, whether flakes are made or not, and for a while after.
@@ -410,7 +408,12 @@ export function createWeather(host) {
     let man = false;                                       // whether it could build a snowman just there
     const here = thingsInSnow(me, share, mayFight(), (...its) => { const script = builds(...its); man = !!script; return script; });
     // (2: what somebody else is there for, too.)
-    return [...here, ...goingUp.things(me, share, { friend: here.some(([, , , after]) => after === 2), man })].map(([id, likely, script, after]) => [id, likely, whileSeen(script), after]);
+    here.push(...goingUp.things(me, share, { friend: here.some(([, , , after]) => after === 2), man }));
+    for (const play of here) {
+      play[2] = whileSeen(play[2]);
+      play[4] ??= 'up';
+    }
+    return here;
   }
   // How likely anybody plays in it now, of about 100 for all the rest.
   const playful = () => (shower ? playing.falling : on() && snowedBetween(wall - playing.after, wall, chosen.often, chosen.started, chosen.ended).last !== null ? playing.lying : 0);

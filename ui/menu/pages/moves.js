@@ -2,8 +2,8 @@
 // whether it does it by itself. Two ways to show them, as somebody likes it better (`moves` in ui/theme.js): each move a tile with a
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
 import { keepsStill } from '../../../engine/activity.js';
-import { asChosen } from '../../../engine/settings.js';
-import { LEVELS, levelForAll, levelName } from '../../content.js';
+import { asChosen, wornOf } from '../../../engine/settings.js';
+import { LEVELS, levelForAll, levelName, skinName } from '../../content.js';
 import { radioKeys } from '../../dom.js';
 import { t } from '../../strings.js';
 import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
@@ -49,6 +49,10 @@ async function play({ place, does }, row) {
   why.delete(moveOf(row));
   const answer = await does.play(id, key, how, its?.design);
   if (answer.played || answer.reason === 'replaced') return;
+  if (answer.reason === 'skin') {
+    const me = does.runtime.inspect.all[id];
+    if (me) { does.say(t('moves.own.notIn', { skin: skinName(me.design, wornOf(me).skin) })); return; }
+  }
   const [says, stays] = whyNot(answer);
   if (stays) why.set(moveOf(row), stays);
   does.say(says);

@@ -38,7 +38,7 @@ export function createPlayDraft({ source: start, name, id, tell }) {
   }
 
   const refused = () => Promise.reject(Object.assign(new Error(problem), { problem }));
-  // Why one that was to be picked isn't. (Only for now and then, and to dance, others can have all the places.)
+  // Why one that was to be picked isn't. (All twelve places for the moment can be taken.)
   const saysOf = got => (got.picked || got.problem ? null : 'twelve');
   function used(out = null) {
     // The check can have been for an earlier step.

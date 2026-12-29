@@ -32,8 +32,8 @@
 import { tr } from '../engine/i18n.js';
 import { attackStyle, sleepStyle, walkStyle } from '../engine/catalog.js';
 import { ability } from '../engine/abilities.js';
-import { SKINS, lookFor } from '../engine/skins.js';
-import { OUTFITS } from '../engine/outfits.js';
+import { recipe, lookFor } from '../engine/skins.js';
+import { OUTFITS, wardrobe } from '../engine/outfits.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { SIZES } from '../engine/companion.js';
 import { ACTIVITY, OWN_LEVELS, STILL } from '../engine/activity.js';
@@ -71,12 +71,19 @@ export const attackMoveName = ({ id, label }) => tr(id, label);
 export const sleepName = design => styleName('sleep', sleepStyle(design), SLEEPS);
 export function skinName(design, key) {
   const label = lookFor(design, key).label;
-  if (key.startsWith('my-')) return label;                   // (a person's own: its name as they wrote it)
-  return SKINS[key] ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
+  const skin = recipe(key);
+  if (key.startsWith('my-') || skin?.hex) return label;      // (a person's own: the name in its file)
+  return skin ? tr(`skin.${key}`, label) : tr(`skin.${design.id}.${key}`, label);
+}
+// The same for whoever can't see it: two colors of somebody's own can both be called "Blue".
+export function skinNameHeard(design, key) {
+  const name = skinName(design, key), { hex } = recipe(key) ?? {};
+  return hex && name !== hex ? `${name} ${hex}` : name;
 }
 // Those that only it has, as they are called here and in English: somebody looks for "Husky" or "Neptune" (ui/search.js).
 export const ownSkinNames = design => Object.entries(design.skins ?? {}).filter(([, skin]) => skin?.label).map(([key, { label }]) => [key.startsWith('my-') ? label : tr(`skin.${design.id}.${key}`, label), label]);
-export const hatName = key => tr(`hat.${key}`, OUTFITS.head[key] ?? key);
+// (One that a person made has the name they gave it. It's among those that this design can wear.)
+export const hatName = (key, design = null) => (Object.hasOwn(OUTFITS.head, key) || !design ? tr(`hat.${key}`, OUTFITS.head[key] ?? key) : wardrobe(design, 'head')[key] ?? key);
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);

@@ -32,6 +32,29 @@ test('only the parts that are asked for run', async () => {
   assert.deepEqual([...new Set(results.map(r => r.part))], ['start']);
 });
 
+// ---------- creations in the settings window ----------
+const makingOwn = wrong => run(wrong, { only: ['own'] });
+test('creations survive the three starts and can all be removed in settings', async () => {
+  const r = await makingOwn([]);
+  only(r.failed); only(r.open);
+  assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 3);
+  assert.equal(r.one('leaves the folder empty').status, 'pass');
+});
+
+for (const [wrong, check, detail] of [
+  ["Bit doesn't wear the saved hat", 'a hat is saved', /the overlay does not show Bit wearing hat/],
+  ['the own color is lost on restart', 'the files and their choices survive', /the companion-color file .* is missing after restart/],
+  ['the used hat keeps its draft', 'a hat is saved', /the used hat has no draft: .* 1 draft remains after use/],
+  ['the picture companion stays off the screen', 'a companion from a picture is saved', /the picture companion appears as it was saved: .* it is not on this screen/],
+  ['the unfinished hat is lost on restart', 'the half-done hat survives', /the half-done hat draft is missing or changed after restart \(0 drafts\)/],
+]) {
+  test(wrong, async () => {
+    const r = await makingOwn([wrong]);
+    only(r.failed, check); only(r.open);
+    assert.match(r.failed[0].detail, detail);
+  });
+}
+
 // ---------- full screen ----------
 test('full screen that never came about is not tested, and one the app misses fails', async () => {
   const refused = await run(['full screen refused'], { only: ['screen'] });

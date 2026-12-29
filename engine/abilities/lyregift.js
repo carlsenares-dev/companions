@@ -10,7 +10,7 @@
 // is Hermes's own item ("lyre" in his design); the playing is kithara.js's.
 
 import { clockNow } from '../clock.js';
-import { wait } from '../core.js';
+import { during, wait } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, lookAround } from '../acts.js';
@@ -46,7 +46,7 @@ export async function lyreForCattle(gA, gH) {
     await wait(800, gH);
     H.pose.grip = null; H.pose.armR = 'side';
     // Apollo plays it, delighted.
-    await playLyre(gA, itemPx(H, 'lyre'), { phrases: 1, look: H.look });
+    await during(gA, 'kithara', () => playLyre(gA, itemPx(H, 'lyre'), { phrases: 1, look: H.look }));
     look(A, H);
     await say(gA, 'Keep the cattle!', 1200);
     // Hermes hops for joy.

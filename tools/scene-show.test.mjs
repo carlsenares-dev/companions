@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { open } from './lib/open-scene.mjs';
+import { animated, MY } from './lib/animated.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { props } from '../engine/stage.js';
 import { WITH_A_FRIEND, friendOf } from '../maker/scene-moves.js';
@@ -34,6 +35,41 @@ test('clothes, a hat and a skin are on at once, and nobody moves or changes size
   assert.deepEqual([me('bit').look.id, me('bit').outfit.head, me('bit').x, me('bit').y, me('bit').s], ['gold', 'crown', x, y, s]);
   show.wear('bit', {}); await step(2);
   assert.deepEqual([me('bit').look.id, me('bit').outfit.head], ['original', 'none'], 'what was only tried on is off again');
+});
+
+test('the picture checks both colors and replaces them in place', async t => {
+  const { put, shows, show, step, me } = await open(t);
+  const id = 'my-000000000001', chute = 'my-000000000002', settings = { skin: 'color:' + id, parachute: { color: 'color:' + chute } };
+  show.colors([{ id, colors: ['#ABCDEF'] }, { id: chute, colors: ['#345678'] }]);
+  put(design('bit'));
+  await shows('close', [['bit', settings]]); await step(2);
+  const bit = me('bit');
+  assert.deepEqual([bit.look.skinColor, bit.parachute.color], ['#ABCDEF', settings.parachute.color]);
+  show.colors([{ id, colors: ['#121212'] }]);
+  assert.deepEqual([bit.look.skinColor, bit.parachute.color], ['#121212', 'match']);
+  show.colors([null, { id, colors: ['#AAA'] }]);
+  assert.equal(bit.look.key, 'original');
+});
+
+test('a hat that somebody made is on as soon as it is there, in its newest drawing, with the room it takes, and only on whom it is for', async t => {
+  const { put, shows, show, step, me } = await open(t), own = (rows, whose = 'everyone') => ({ id: 'my-strawhat0001', name: 'Straw', for: whose, colors: { a: '#e9c46a' }, rows }), on = { outfit: { head: 'my-strawhat0001', body: 'none' } };
+  show.hats([own(['aaaa'])]);
+  put(design('bit'));
+  await shows('close', [['bit', on]]); await step(2);
+  const low = me('bit').s, first = me('bit').outfit.head;
+  assert.match(first, /^my-strawhat0001:/, 'also when it came before the first companion');
+  show.hats([own(Array(12).fill('aaaa'))]); await step(2);
+  assert.ok(me('bit').outfit.head !== first && me('bit').s < low, 'a high one takes its room');
+  show.wear('bit', { outfit: { head: 'crown', body: 'none' } }); show.hats([]); await step(2);
+  assert.equal(me('bit').outfit.head, 'crown');
+  show.hats([own(['aaaa'])]); show.wear('bit', on); await step(2);
+  assert.match(me('bit').outfit.head, /^my-strawhat0001:/);
+  show.hats([]); show.wear('bit', {}); await step(2);
+  assert.equal(me('bit').outfit.head, 'none', 'another choice takes it off');
+  show.wear('bit', on); show.hats([own(['aaaa'], 'fox')]); await step(2);
+  assert.equal(me('bit').outfit.head, 'none');
+  show.hats([{ ...own(['aaaa']), rows: ['a', 'bb'] }, null, 'no']); await step(2);
+  assert.equal(me('bit').outfit.head, 'none', 'and what is no hat is left out');
 });
 
 test('under its parachute it hangs over the floor for as long as it is shown, in the colors that are tried on', async t => {
@@ -123,6 +159,19 @@ test('another design for one that is there stands in the same place, gray if it 
   put(next);
   assert.ok(await until(() => me('fox').design.name === 'Fox two')); await step(5);
   assert.deepEqual([feet(me('fox')), typeof me('fox').tint], [at, 'function']);
+});
+
+test('a fight animation in the menu plays on a visitor, who leaves again', async t => {
+  const { put, shows, me, cast, step, play } = await open(t);
+  put(animated(design('bit'), 'fight'));
+  await shows('wide', ['bit']); await step(20);
+  let paired = false;
+  const answer = await play('bit', 'bit.' + MY, { own: MY }, () => {
+    if (cast().includes('chrome') && me('bit').pose.variant?.startsWith(MY)) paired = true;
+  });
+  assert.ok(answer.played && paired);
+  await step(5);
+  assert.deepEqual(cast(), ['bit']);
 });
 
 // One of each kind. (Every move of everybody is tried in the browsers: check-scene.mjs.)
@@ -640,4 +689,23 @@ test('asked for after a long look at the page, a move with a friend plays, and s
 test('the friends that come along are there, and so are the moves they come for', () => {
   for (const id of WITH_A_FRIEND) assert.ok(existsSync(new URL(`../engine/abilities/${id}.js`, import.meta.url)), id);
   assert.deepEqual([friendOf('bit'), friendOf('fox')], ['chrome', 'bit']);
+});
+
+test('the frame takes a checked set of blocks before the first move and replaces it live', async t => {
+  const { block } = JSON.parse((await import('node:fs')).readFileSync(new URL('./blocks/stripe.json', import.meta.url)));
+  const { kindOf } = await import('../engine/abilities/playerblocks.js');
+  const { put, shows, show, me } = await open(t);
+  const builder = testDesign('gardener'), choice = 'block:' + block.id;
+  const give = blocks => show.blocks(blocks);
+  give([block]);
+  put(builder);
+  await shows('close', [[builder.id, { block: choice }]]);
+  const kind = () => kindOf(me(builder.id));
+  assert.deepEqual(kind(), block);
+  give([null, { ...block, rows: block.rows.slice(1) }]);
+  assert.equal(kind(), 'own');
+  give([block]);
+  assert.deepEqual(kind(), block);
+  give([]);
+  assert.equal(kind(), 'own');
 });
