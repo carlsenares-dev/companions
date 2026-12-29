@@ -34,9 +34,12 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     // The picture on the grid, as the row has it.
     const picture = () => { const { out } = me.editor.now(), i = me.cards().findIndex(el => el.getAttribute('aria-pressed') === 'true'); return { colors: out.colors, art: out.play.pictures[i].art }; };
     // The paper has room around a picture: how far in that is, its middle over the middle and its feet at the bottom.
-    const around = rows => { const [wide, high] = me.one('[data-focus="grid"]').getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number); return [Math.floor(wide / 2) - Math.floor(rows[0].length / 2), high - rows.length]; };
+    const size = () => me.one('[data-focus="grid"]').getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number);
+    const around = rows => { const [wide, high] = size(); return [Math.floor(wide / 2) - Math.floor(rows[0].length / 2), high - rows.length]; };
     return Object.assign(me, {
       design, companion, laid,
+      // The rows of a picture with the room there is around it on the paper.
+      onPaper(rows) { const [wide, high] = size(), [dc, dr] = around(rows), empty = '.'.repeat(wide); return [...Array(dr).fill(empty), ...rows.map(row => ('.'.repeat(dc) + row).padEnd(wide, '.'))].slice(0, high); },
       cards: () => me.all('.ed-picture'), canvas: el => el.querySelector('canvas'), at: me.at,
       opened: () => me.cards().findIndex(el => el.getAttribute('aria-pressed') === 'true') + 1,
       begins: () => !!me.one('.ed-play-start'),
@@ -182,8 +185,8 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const first = arts(me), key = el => el.dataset.focus;
       await me.click(me.cards()[2]);
       check('a click opens a picture, with the outline of the one before over it', me.opened() === 3 && text(me, '.ed-row-line .ed-label') === 'Picture 3 of 6' && me.one('[data-focus="do:before"]').getAttribute('aria-pressed') === 'true');
-      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / first[2].split(',')[0].length; return canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
-      const [was, now] = [1, 2].map(i => first[i].split(',')), low = was.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && now[r][c] === '.' ? [[c, r]] : [])))[0];
+      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / was[0].length; return canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
+      const [was, now] = [1, 2].map(i => me.onPaper(first[i].split(','))), low = was.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && now[r][c] === '.' ? [[c, r]] : [])))[0];
       const outline = () => { const el = me.one('.ed-outline'); return el.hasAttribute('hidden') ? '' : el.lastChild.getAttribute('d'); }, there = outline(); await me.click('[data-focus="do:before"]'); const none = outline(); await me.click('[data-focus="do:before"]');
       check('only the outline, nothing in the square itself, and none when that is switched off', there === wayRound(was) && alpha(low) === 0 && none === '' && outline() === there, { there, none });
       const keys = me.cards().map(key); await me.click('[data-focus="row:add"]');

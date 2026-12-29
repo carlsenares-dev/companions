@@ -53,10 +53,14 @@ const viewOf = (source, view) => { const one = source[view], own = Object.fromEn
 const restOf = ({ front, side, colors, names, ...rest }) => json(rest);
 
 // ---------- a person with the editor ----------
-async function open(t, source, { view = 'side' } = {}) {
+// Where the first column and the first row are that something is on.
+const beginOf = rows => { const on = rows.flatMap((row, r) => row.flatMap((color, c) => (color === '.' ? [] : [[c, r]]))); return on.length ? [0, 1].map(i => Math.min(...on.map(at => at[i]))) : [0, 0]; };
+// Squares are counted from where the companion's picture begins, both the ones that are pressed and what is seen: the paper may have more room
+// around it. isAll: from the paper's own corner, with all that is on it.
+async function open(t, source, { view = 'side', isAll = false } = {}) {
   const page = openPage(), place = page.body, told = [];
   const editor = createEditor(place, { source, name: 'Pebble', check: checkDesign, onBack() {}, onDone: async () => {}, onChange: async next => { told.push(next); return true; } });
-  let gone = false;
+  let gone = false, begins = [0, 0];
   const close = () => { if (!gone) { gone = true; editor.destroy(); } };
   t.after(close);
   const isSeen = el => { for (let up = el; up?.nodeType === 1; up = up.parentNode) if (up.hidden || up.style.display === 'none') return false; return true; };
@@ -77,7 +81,7 @@ async function open(t, source, { view = 'side' } = {}) {
     size: () => find('grid').getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number),
     pointer(kind, [c, r], more = {}) {
       const grid = find('grid'), box = grid.getBoundingClientRect(), sq = parseFloat(grid.style['--sq']);
-      return send(grid, `pointer${kind}`, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: kind === 'move' ? -1 : 0, buttons: kind === 'up' ? 0 : 1, clientX: box.left + (c + 0.5) * sq, clientY: box.top + (r + 0.5) * sq, ...more });
+      return send(grid, `pointer${kind}`, { pointerId: 1, pointerType: 'mouse', isPrimary: true, button: kind === 'move' ? -1 : 0, buttons: kind === 'up' ? 0 : 1, clientX: box.left + (begins[0] + c + 0.5) * sq, clientY: box.top + (begins[1] + r + 0.5) * sq, ...more });
     },
     color(hex) { const { colors } = editor.now().source, letter = Object.keys(colors).find(ch => colors[ch].toLowerCase() === hex && find(`color:${ch}`)); me.click(find(`color:${hex}`) || !letter ? `color:${hex}` : `color:${letter}`); },
     down(squares, more) { me.pointer('down', squares[0], more); for (const one of squares.slice(1)) me.pointer('move', one, more); },
@@ -86,11 +90,13 @@ async function open(t, source, { view = 'side' } = {}) {
     // The frame that is dragged from one square to another.
     select([c0, r0, c1, r1]) { me.click('tool:select'); me.stroke([[c0, r0], [c1, r1]]); },
     // What is on the grid, square by square: its color, or "." where nothing is.
-    async sees() {
+    // whole: all of the paper, from its own corner.
+    async sees(whole = false) {
       await pause();
+      const [left, top] = whole ? [0, 0] : begins;
       const [w, h] = me.size(), canvas = find('grid').querySelector('.ed-squares'), { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
-      return Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => {
-        const k = (Math.floor((r + 0.5) * height / h) * width + Math.floor((c + 0.5) * width / w)) * 4;
+      return Array.from({ length: h - top }, (_, r) => Array.from({ length: w - left }, (_, c) => {
+        const k = (Math.floor((top + r + 0.5) * height / h) * width + Math.floor((left + c + 0.5) * width / w)) * 4;
         return data[k + 3] < 200 ? '.' : `#${[0, 1, 2].map(i => data[k + i].toString(16).padStart(2, '0')).join('')}`;
       }));
     },
@@ -100,10 +106,14 @@ async function open(t, source, { view = 'side' } = {}) {
     now: () => editor.now().source,
   };
   await until(() => find('grid')?.style['--sq'], 'the grid is never laid out');
+  // (Its side lies on the same paper as its front, and may be narrower.)
+  if (!isAll) { const paper = beginOf(await me.sees()), picture = beginOf(source.front.art.map(row => [...row])); begins = [0, 1].map(i => paper[i] - picture[i]); }
   if (view === 'side') { me.click('view:side'); await pause(); }
   return me;
 }
 const said = seen => seen.map(row => row.map(color => (color === '.' ? '.'.repeat(7) : color)).join(' ')).join('\n');
+// What is colored, counted from where the picture begins.
+const onIt = seen => { const [c0, r0] = beginOf(seen); return seen.flatMap((row, r) => row.flatMap((color, c) => (color === '.' ? [] : [`${c - c0},${r - r0} ${color}`]))); };
 const isOn = (seen, [c, r]) => (seen[r]?.[c] ?? '.') !== '.';
 const differ = (one, other) => one.flatMap((row, r) => row.map((color, c) => [c, r]).filter(([c]) => other[r]?.[c] !== one[r][c]));
 const put = (seen, cells) => { const next = seen.map(row => [...row]); for (const [c, r, color] of cells) if (next[r]?.[c] !== undefined) next[r][c] = color; return next; };
@@ -157,15 +167,16 @@ const seenSide = source => viewOf(source, 'side');
 
 for (const [what, { does, after, steps = 1 }] of Object.entries(CHANGES)) test(`${what}: from then on the side is one’s own, in one step, and Undo and Redo have both`, async t => {
   for (const from of ['front', 'plain']) {
-    const start = walker({ side: { from } }), me = await open(t, start), before = await me.sees();
+    const start = walker({ side: { from } }), me = await open(t, start), before = await me.sees(), paper = await me.sees(true);
     assert.ok(me.isSuggestion(), 'it’s shown as a suggestion');
     await does(me);
-    const last = await me.heard(steps - 1, what), seen = await me.sees(), wanted = after?.(before);
+    const last = await me.heard(steps - 1, what), seen = await me.sees(), changed = differ(paper, await me.sees(true)), wanted = after?.(before);
     assert.equal(me.told.length, steps, `${from}: the host hears of one step`);
     assert.equal(last.side.from, 'drawn', from);
     assert.deepEqual(me.now(), last);
     if (wanted) assert.equal(said(seen), said(wanted), `${from}: what is on the grid`);
-    assert.notEqual(said(seen), said(before), `${from}: something is different`);
+    assert.ok(changed.length, `${from}: something is different`);
+    if (!what.startsWith('everything') && wanted) assert.equal(changed.length, differ(before, seen).length, `${from}: nothing is different around the picture`);
     assert.deepEqual([viewOf(last, 'front'), restOf(last)], [viewOf(start, 'front'), restOf(start)], `${from}: the front, and all else, is as it was`);
     assert.equal(me.isSuggestion(), false, 'and not as a suggestion any more');
     const hand = await byHand(t, start, async one => { await does(one); if (steps > 1) await one.heard(steps, what); });
@@ -277,7 +288,7 @@ test('something else is done, or the window closes, in the middle of the first s
     end(me);
     const last = await me.heard(0, what);
     assert.equal(last.side.from, 'drawn', what);
-    assert.deepEqual(viewOf(last, 'side').art, put(before, [[4, 3, RED], [5, 3, RED]]).map(row => row.join(' ')), what);
+    assert.deepEqual(onIt(viewOf(last, 'side').art.map(row => row.split(' '))), onIt(put(before, [[4, 3, RED], [5, 3, RED]])), what);
     me.close();
   }
 });
@@ -327,7 +338,7 @@ test('eyes and arms that were chosen, not colored, are seen on the suggestion as
     const source = make();
     if (!source || source.faces || !['copy of byte', 'copy of dog', 'copy of cow', 'copy of ghost', 'copy of tardigrade'].some(one => name.endsWith(one))) continue;
     for (const from of ['front', 'plain']) {
-      const me = await open(t, allNamed({ ...source, side: { from } })), before = await me.sees(), at = inBox([0, 0, before[0].length - 1, before.length - 1]).find(one => !isOn(before, one));
+      const me = await open(t, allNamed({ ...source, side: { from } }), { isAll: true }), before = await me.sees(), at = inBox([0, 0, before[0].length - 1, before.length - 1]).find(one => !isOn(before, one));
       me.color(RED); me.stroke([at]);
       await me.heard(0, 'the first stroke');
       const others = differ(put(before, [[...at, RED]]), await me.sees());
@@ -427,7 +438,7 @@ async function anyRun(t, run, did, met, ours) {
   const start = allNamed({ ...source, side: { from: chance(0.75) ? 'front' : 'plain' } });
   did.push(`${who}, side from ${start.side.from}`);
   const isReady = PARTS.some(part => start.front[part]?.how === 'added');
-  const me = await open(t, start), before = await me.sees(), [w, h] = me.size(), colors = me.keys().filter(key => key.startsWith('color:') && key !== 'color:+').map(key => (start.colors[key.slice(6)] ?? key.slice(6)).toLowerCase());
+  const me = await open(t, start, { isAll: true }), before = await me.sees(), [w, h] = me.size(), colors = me.keys().filter(key => key.startsWith('color:') && key !== 'color:+').map(key => (start.colors[key.slice(6)] ?? key.slice(6)).toLowerCase());
   const any = () => [whole(0, w - 1), whole(0, h - 1)], drawn = inBox([0, 0, w - 1, h - 1]).filter(at => isOn(before, at)), place = () => (drawn.length && chance(0.7) ? one(drawn) : any());
   const box = () => { const [c, r] = place(); return [c, r, Math.min(w - 1, c + whole(0, 5)), Math.min(h - 1, r + whole(0, 5))]; };
   if (!me.says().includes(words('sideSuggestion'))) {
@@ -472,7 +483,7 @@ async function anyRun(t, run, did, met, ours) {
   }
   if (squares) {
     // (What of its ready parts is seen only on a side of one's own has the test above.)
-    const own = isReady ? (await byHand(t, start, () => {}, { quiet: true })).seen : before;
+    const own = isReady ? (await byHand(t, start, () => {}, { quiet: true, isAll: true })).seen : before;
     const others = differ(before, seen).filter(([c, r]) => own[r][c] === before[r][c] && !squares.some(q => q[0] === c && q[1] === r));
     assert.deepEqual(others, [], `no other square is different\n${said(before)}\nbecame\n${said(seen)}`);
   }
@@ -488,7 +499,7 @@ async function anyRun(t, run, did, met, ours) {
   } else assert.deepEqual([last, me.off('undo')], [start, true]);
   me.close();
   if (isOwn) {
-    const hand = await byHand(t, start, does);
+    const hand = await byHand(t, start, does, { isAll: true });
     assert.deepEqual(seenSide(last), seenSide(hand.source), 'the same as with “Color it myself” first');
   }
 }
