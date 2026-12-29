@@ -62,11 +62,12 @@ struct Kind {
 
 /// All of them. It is part of the program, so it is there before the first file is opened. The pages have the same
 /// table (`KINDS` in engine/made-file.js; desktop/tests/kinds.test.mjs compares them).
-static KINDS: [Kind; 4] = [
+static KINDS: [Kind; 5] = [
     Kind { format: "companion", version: 1, on_screen: true },
     Kind { format: "companion-skin", version: 1, on_screen: false },
     Kind { format: "companion-animation", version: 1, on_screen: false },
     Kind { format: "companion-hat", version: 1, on_screen: false },
+    Kind { format: "companion-color", version: 1, on_screen: false },
 ];
 
 /// The limits, in bytes of UTF-8: of a file, how many files there may be, and of all together. The files in `made/`

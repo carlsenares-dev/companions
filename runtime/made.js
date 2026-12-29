@@ -5,7 +5,7 @@
 //   const made = bindMade(runtime, host);
 //   await made.ready;                      // what was kept is here (nobody is put on screen: that's the host's)
 //   made.of('bit')                         // the person's skins and animations for it: { skins, animations }
-//   made.of(EVERYONE)                      // what is in one list for everybody: { hats }
+//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors }
 //
 // host, the same functions in every app (the contract: runtime/README.md). A change is { id, rev, text }: text null
 // when it's gone, rev higher than that of every change before it, for all companions together.
@@ -125,9 +125,12 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     starting.set(id, read.then(() => Promise.all([id, ...ids].map(settled))));   // (a hat's file goes to the runtime in a turn of its own)
   }
 
-  // Gives the runtime that companion's skins and animations, or everybody's hats, as they are by its turn. (Many changes one after the other, like
+  // Gives the runtime that companion's skins and animations, or everybody's hats and colors, as they are by its turn. (Many changes one after the other, like
   // the list at the start, are given once.)
-  let reading = false, fitting = Promise.resolve();
+  let reading = false, fitting = Promise.resolve(), shared = NOTHING_SHARED;
+  // A new runtime can share the engine of the last one. Clear both lists before the first companion joins.
+  runtime.setColors?.([]);
+  runtime.setHats?.([], placeOf);
   function giveOwn(id) {
     if (!giving.has(id)) giving.set(id, inTurn(id, async () => {
       if (readingFirst.has(id)) await readingFirst.get(id).read;
@@ -139,9 +142,12 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       }
       giving.delete(id);
       if (stopped) return;
-      const { skins, animations, hats } = made.of(id);
-      if (hats) await runtime.setHats(hats.map(({ for: whose, hat }) => ({ ...hat, for: whose })), placeOf);
-      else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
+      const { skins, animations, hats, colors } = made.of(id);
+      if (id === EVERYONE) {
+        if (colors !== shared.colors) await runtime.setColors?.(colors.map(({ color }) => color));
+        if (hats !== shared.hats) await runtime.setHats?.(hats.map(({ for: whose, hat }) => ({ ...hat, for: whose })), placeOf);
+        shared = { colors, hats };
+      } else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
     }).catch(error => console.error(error)));
     return giving.get(id);
   }
@@ -175,7 +181,12 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       for (const [id, ids] of [...first].sort((a, b) => a[1].size - b[1].size)) {
         const batch = [];
         for (const one of ids) if (rest.has(one)) { batch.push(rest.get(one)); rest.delete(one); }
-        await read(batch);
+        // A made design can join the cast as soon as addDesign runs. Supply its shared looks first.
+        if (isMadeId(id)) {
+          await read(batch.filter(file => file.id !== id));
+          await settled(EVERYONE);
+          await read(batch.filter(file => file.id === id));
+        } else await read(batch);
         finish(id);
       }
       list = [...rest.values()];

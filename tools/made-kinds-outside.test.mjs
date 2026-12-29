@@ -37,6 +37,7 @@ test('the kinds table and byte limits are available before any file is read', ()
     'companion-skin': { version: 1, onScreen: false },
     'companion-animation': { version: 1, onScreen: false },
     'companion-hat': { version: 1, onScreen: false },
+    'companion-color': { version: 1, onScreen: false },
   });
   assert.deepEqual(madeFile.LIMITS, { file: FILE, count: COUNT, together: TOTAL });
   assert.equal(madeFile.bytesIn('é界🦊'), 9);

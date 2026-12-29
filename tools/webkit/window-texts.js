@@ -573,7 +573,7 @@ const PARTS = {
     // Every question about a file from this app, what became of Replace, and what can't be used.
     const name = longest(), was = { kind: 'companion', name }, ask = { ask: 'replace', id: nova, kind: 'companion', name, was };
     const given = { version: ask, named: { ...ask, name: `${name.slice(0, -1)}M` }, other: { ...ask, kind: 'companion-skin' }, both: { ...ask, ask: 'both', kind: 'companion-skin', was: { ...was, kind: 'companion-skin' } }, closed: { ...ask, ask: 'newer' }, newer: { ...ask, ask: 'newer', was: null },
-      skin: { id: 'my-skin', kind: 'companion-skin' }, animation: { id: 'my-animation', kind: 'companion-animation' }, hat: { id: 'my-hat', kind: 'companion-hat' }, same: { id: 'my-skin', kind: 'companion-skin', same: true }, ...Object.fromEntries(keysOf('made.take.no.').map(key => [key, refused(key)])) };
+      skin: { id: 'my-skin', kind: 'companion-skin' }, animation: { id: 'my-animation', kind: 'companion-animation' }, hat: { id: 'my-hat', kind: 'companion-hat' }, color: { id: 'my-000000000001', kind: 'companion-color' }, same: { id: 'my-skin', kind: 'companion-skin', same: true }, ...Object.fromEntries(keysOf('made.take.no.').map(key => [key, refused(key)])) };
     const button = (row, at) => row.querySelector(`[data-focus$=":${at}"]`), give = async names => {
       panel.takeFiles(names.map(one => new File([one], `${one}.json`)));
       await until(() => !shows(t('made.opening')) && all('.answer-file').some(file => file.textContent === `${names.at(-1)}.json`), 'the answers');

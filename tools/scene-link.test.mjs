@@ -49,6 +49,21 @@ const one = (design, settings = {}) => ({ id: design.id, design, settings });
 const close = (design, settings) => ({ scene: 'close', cast: [one(design, settings)] });
 const line = (...cast) => ({ scene: 'line', cast: cast.map(design => one(design)), size: 5 });
 
+test('colors cross before wear, are replaced, cleared and sent again after a reload', async t => {
+  const { scene, types, got, settle, begin, lost, say, shown } = open(t);
+  const id = 'my-000000000001', skin = 'color:' + id;
+  const wants = hex => ({ ...close(BIT, hex ? { skin } : {}), colors: hex ? [{ id, colors: [hex] }] : [] });
+  await begin(wants(null));
+  scene.show(wants('#111111')); await settle();
+  scene.show(wants('#222222')); await settle();
+  assert.deepEqual(types().filter(type => ['colors', 'wear'].includes(type)), ['colors', 'wear', 'colors']);
+  assert.deepEqual(got('colors').at(-1).colors, wants('#222222').colors);
+  await lost(); await say('ready'); await shown();
+  assert.deepEqual(types().filter(type => type !== 'rest'), ['design', 'colors', 'show']);
+  scene.show(wants(null)); await settle();
+  assert.deepEqual(got('colors').at(-1).colors, []);
+});
+
 test('the hats somebody made go out before whoever has them on, only when they are others, and again to another frame', async t => {
   const { scene, types, got, settle, begin, lost, say, shown } = open(t), hat = { id: 'my-1', for: 'everyone', name: 'One', colors: { a: '#112233' }, rows: ['a'] }, on = { outfit: { head: 'my-1' } };
   const wants = (settings, hats) => ({ ...close(BIT, settings), hats });

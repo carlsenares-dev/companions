@@ -38,7 +38,7 @@
 // What can be switched for everyone (EVENTS there) is off for this one alone also where it is anyway: while it's on for
 // everyone, that keeps this one out.
 
-import { lookFor, skinsFor } from './skins.js';
+import { colorId, lookFor, skinsFor } from './skins.js';
 import { hatHere, outfitHere } from './outfits.js';
 import { CHUTE_PATTERNS } from './props.js';
 import { ability } from './abilities.js';
@@ -181,7 +181,7 @@ export function wearChosen(me) {
 }
 
 export function applySettings(me, s = {}) {
-  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key);
+  const design = me.design, skins = skinsFor(design), known = key => skins.includes(key) || isOwnSkin(key) || (!import.meta.companionsEmbed && colorId(key));
   const color = s.parachute?.color, pattern = s.parachute?.pattern, inSlot = slot => (design.outfits?.includes(slot) && isName(s.outfit?.[slot]) ? s.outfit[slot] : 'none');
   me.chosen = { skin: known(s.skin) ? s.skin : 'original', chute: known(color) ? color : 'match', outfit: { body: inSlot('body'), head: inSlot('head') }, pattern: isName(pattern) ? pattern : 'plain' };
   me.paint = checkPaint(s.paint);

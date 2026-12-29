@@ -5,6 +5,28 @@ import { CONTROLS } from './controls.js';
 
 // Four whole quarters: a repeating gradient can give triangles in Firefox.
 export const checks = (a, b) => `conic-gradient(${a} 0deg 90deg, ${b} 90deg 180deg, ${a} 180deg 270deg, ${b} 270deg 360deg)`;
+const chooser = String.raw`
+/* choosing a color, in the panel's place */
+& .ed-chooser { flex: 0 1 430px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 0; overflow: hidden; }
+& .ed-chooser-head { flex: none; display: flex; align-items: center; gap: 6px; }
+& .ed-chooser-head > div { flex: 1; min-width: 0; padding-inline-start: 4px; }
+& .ed-chooser-head .hint { font-size: var(--text-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+& .ed-now { flex: none; width: 26px; height: 26px; }
+& .ed-shades { position: relative; flex: 1 1 60px; min-height: 60px; cursor: crosshair; touch-action: none; direction: ltr;
+  background: linear-gradient(to top, var(--shade-end), transparent), linear-gradient(to right, var(--tint-end), transparent), var(--hue); box-shadow: inset 0 0 0 2px var(--dot-edge); }
+& .ed-chooser-row { flex: none; display: flex; align-items: center; gap: 12px; }
+& .ed-chooser > :last-child { padding-bottom: 12px; }
+& .ed-hues { position: relative; flex: 1; min-width: 0; height: 24px; margin-block: -3px; cursor: pointer; touch-action: none; direction: ltr;
+  background: var(--spectrum) center / 100% 18px no-repeat; }
+& .ed-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 2px solid var(--tint-end); box-shadow: 0 0 0 2px var(--shade-end); pointer-events: none; }
+& .ed-hues .ed-dot { top: 50%; }
+& .ed-code { width: 86px; flex: none; height: var(--ctl); font-variant-numeric: tabular-nums; }
+`;
+export const CHOOSER_CSS = `.own-color { ${EDITOR_VALUES} --ctl: var(--control-high); display: flex; flex-direction: column; height: 254px; }
+.own-color .ed-small { width: var(--ctl); height: var(--ctl); display: grid; place-items: center; }
+.own-color h2 { font-size: var(--text-bar); margin: 0; }
+${chooser.replaceAll('&', '.own-color')}`;
+
 const rules = String.raw`
 ${CONTROLS}
 & { --ctl: var(--control-high); --beside: 340px; container: editor / size; position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; outline: 0;
@@ -311,21 +333,7 @@ ${CONTROLS}
 & .ed-choice i { flex: none; width: 14px; height: 14px; }
 & .ed-choice.on i { --line: var(--set); --middle: var(--set); }
 
-/* choosing a color, in the panel's place */
-& .ed-chooser { flex: 0 1 430px; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 0; overflow: hidden; }
-& .ed-chooser-head { flex: none; display: flex; align-items: center; gap: 6px; }
-& .ed-chooser-head > div { flex: 1; min-width: 0; padding-inline-start: 4px; }
-& .ed-chooser-head .hint { font-size: var(--text-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-& .ed-now { flex: none; width: 26px; height: 26px; }
-& .ed-shades { position: relative; flex: 1 1 60px; min-height: 60px; cursor: crosshair; touch-action: none; direction: ltr;
-  background: linear-gradient(to top, var(--shade-end), transparent), linear-gradient(to right, var(--tint-end), transparent), var(--hue); box-shadow: inset 0 0 0 2px var(--dot-edge); }
-& .ed-chooser-row { flex: none; display: flex; align-items: center; gap: 12px; }
-& .ed-chooser > :last-child { padding-bottom: 12px; }
-& .ed-hues { position: relative; flex: 1; min-width: 0; height: 24px; margin-block: -3px; cursor: pointer; touch-action: none; direction: ltr;
-  background: var(--spectrum) center / 100% 18px no-repeat; }
-& .ed-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 2px solid var(--tint-end); box-shadow: 0 0 0 2px var(--shade-end); pointer-events: none; }
-& .ed-hues .ed-dot { top: 50%; }
-& .ed-code { width: 86px; flex: none; height: var(--ctl); font-variant-numeric: tabular-nums; }
+${chooser}
 /* the colors at hand, by whose they are */
 & .ed-hand { flex: 0 1 auto; min-height: 60px; max-height: calc(6 * var(--ctl) + 18px); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; margin: 0 -14px; padding: 6px 14px 0; border-top: 1px solid var(--rule); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--rule-on-ground) transparent; }
 & .ed-hand-of { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px; }

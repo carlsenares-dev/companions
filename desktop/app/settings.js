@@ -32,6 +32,7 @@ import { choicesOf } from '../maker/choices.js';
 import { createMade } from '../maker/companions.js';
 import { createDrafts } from '../maker/drafts.js';
 import { createAnimations } from '../maker/own-animations.js';
+import { createColors } from '../maker/own-colors.js';
 import { createHats } from '../maker/own-hats.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
@@ -47,6 +48,8 @@ import { languages } from './languages.js';
 import { createIconsMenu } from '../ui/app-icons.js';
 import { createDrawingMenu } from '../ui/drawing.js';
 import { createOwnMoves } from '../ui/menu/own-moves.js';
+import { chooseColor } from '../maker/editor/chooser.js';
+import { createColorsMenu } from '../ui/colors-menu.js';
 import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { versionRow } from '../ui/menu/host-rows.js';
@@ -149,7 +152,7 @@ const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (makin
 const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
 const choices = choicesOf(runtime);        // (the ones they use, both)
 const its = (things, kind) => tracked(things, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, words);
-const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat');
+const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat'), colors = its(createColors(own), 'companion-color');
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -305,11 +308,11 @@ function screensChanged(on) {
 }
 const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
   openSource: () => { invoke('open_source').catch(report); },
-  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor }, hats: { menu: createHatsMenu, hats: hats.calls, open: createHatEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
+  made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor }, colors: { menu: createColorsMenu, colors: colors.calls, open: chooseColor }, hats: { menu: createHatsMenu, hats: hats.calls, open: createHatEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: menuNotices });
 followLook({ root: document.documentElement, grounds: groundsOf, tell: look => invoke('settings_look', look), report });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });

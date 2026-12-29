@@ -2,6 +2,7 @@
   { "kind": "companion", "name": "Nova", "file": "Nova.companion.json" },
   { "kind": "companion-skin", "name": "Sunset", "file": "Sunset.skin.json" },
   { "kind": "companion-animation", "name": "Big wave", "file": "Big wave.animation.json" },
+  { "kind": "companion-color", "name": "Pink", "file": "Pink.color.json" },
   { "kind": "companion-hat", "name": "Straw hat", "file": "Straw hat.hat.json" },
   { "kind": "companion", "name": "Čapek & Söhne 2.0", "file": "Čapek & Söhne 2.0.companion.json" },
   { "kind": "companion", "name": "ねこ", "file": "ねこ.companion.json" },

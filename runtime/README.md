@@ -325,7 +325,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   only for a Show me, or left again; who is on screen didn't change), `failed` (`{ id, text }`, after its
   last failure with `last: true`: an error took it off the screen for now; When one fails, below), `designs` (`{ id, how }`:
   `added`, `replaced` or `removed`; Companions that come and go, below), `own` (`{ id, again, gone, rests }`:
-  Skins and animations somebody made, below) or `hats` (Hats somebody made, below) changes. `showMe` supplies
+  Skins and animations somebody made, below) or `hats` or `colors` (shared hats and colors, below) changes. `showMe` supplies
   `{ id, key, playing }` when a Show me starts (`playing: true`) and when it's over. `hitRegions` supplies
   `{ id, x, y, width, height, parts }[]` in logical canvas pixels after drawing: `parts` are the
   rectangles (`{ x, y, width, height }`) that take clicks, the rest is the box around them, usually up to
@@ -408,6 +408,13 @@ animations in its design it takes none here.
 keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
 has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
 
+### Colors somebody made
+
+`setColors(colors)` replaces the whole list, including when it is empty. Each has an id, a name and a list of colors.
+The first color is worn as a plain skin. The saved choice for the skin or parachute is `color:my-…`, even when the file
+has gone. A missing skin shows the companion as itself and a missing parachute color follows the skin. Replacing the list
+updates the look underneath a temporary coat or pose. A `colors` change follows.
+
 ### Hats somebody made
 
 `setHats(hats, placeOf)` gives the runtime all the hats a person made, in the place of those before: `hatOf`'s (`engine/own-file.js`), each with
@@ -417,7 +424,7 @@ somebody else; `change` `{ type: 'hats' }` follows, after which a menu asks agai
 What is chosen, saved and compared is always the plain id, `my-…`. What a companion has on (`outfit.head` of the runtime's own companion) is that id
 with a number for each time the hat has changed, `my-…:3`, so that whatever is kept by a hat's name is drawn and measured anew; `hatHere(design, id)` gives it.
 `placeOf` is `engine/hat-place.js`'s: where each sits on each head (without it, in the middle).
-Like `setOwn` it isn't in the website's script. `runtime/made.js` calls it at the start and after each change; before there is a hat it isn't asked for.
+Like `setOwn` it isn't in the website's script. `runtime/made.js` calls it at the start with an empty list and after each change.
 
 `baseOf(id)` is that design as it was loaded or replaced last, with nothing of this laid in (`null` when it isn't here; not to
 be changed). Whoever compares a design with a file, or fits something into it, asks for this one: `inspect.all[id].design`
@@ -541,7 +548,7 @@ animations are kept at hand, by the companion they are for. All skins and animat
 `setOwn` together, at the start and after each change; before there is one of them the runtime isn't asked for that. All hats go to
 `setHats` together. A file can change its kind: what was there goes then. `LIMITS`, beside `KINDS`, says how long a file may be,
 how many a host keeps and how long all of them may be together, in bytes of UTF-8. The menu adds up to 50 companions,
-100 skins, 50 animations and 100 hats (`MOST_OF`).
+100 skins, 50 animations, 50 colors and 100 hats (`MOST_OF`).
 
 The codes: `changed`, `bad-id`, `too-big`, `too-many`, `too-much` (together), `not-a-companion`, `newer`,
 `write-failed`, `not-found`, `not-allowed`, and `list-not-saved` from `restore`: it's back, and only the list of
@@ -559,7 +566,7 @@ it never rejects) and `stop()`.
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same. The hats lie under `EVERYONE`, whomever each is for: `of(EVERYONE)` is `{ hats }`.
+lies under that one's id all the same. The hats and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors }`. Both lists are given before drawing begins. Colors have no drafts and can only be made or deleted.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also

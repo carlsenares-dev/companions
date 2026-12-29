@@ -40,6 +40,7 @@ export default `
 & .marks > .dot:first-child { margin-inline-start: calc(-1 * var(--space-2)); }
 & .choice.dot { display: grid; place-items: center; width: 36px; height: 40px; }
 & .dot i { width: var(--dot); height: var(--dot); box-shadow: 0 -2px 0 var(--dot-edge), 0 2px 0 var(--dot-edge), -2px 0 0 var(--dot-edge), 2px 0 0 var(--dot-edge); }
+& .own-colors { flex-basis: 100%; min-width: 0; }
 & .colors { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
 & .some { min-width: 0; }
 & .some.large { flex: 1 0 100%; }
@@ -61,8 +62,8 @@ export default `
 & .draft + .draft { border-top: 1px solid var(--rule); }
 /* (under the hats' lines there are more hats to choose from. So the place of the first line is always as high as any of them needs: in a smaller window
    its buttons can take a second row) */
-& .hat > .drafts > :first-child { min-height: var(--line-high); align-content: center; }
-@container menu (width < 900px) { & .hat > .drafts > :first-child { min-height: calc(var(--line-high) + var(--control-high)); } }
+& :is(.hat, .own-colors) > .drafts > :first-child { min-height: var(--line-high); align-content: center; }
+@container menu (width < 900px) { & :is(.hat, .own-colors) > .drafts > :first-child { min-height: calc(var(--line-high) + var(--control-high)); } }
 & .draft-pic { flex: none; display: grid; place-items: end center; width: 48px; }
 & .draft-name { min-width: 0; overflow-wrap: anywhere; }
 & .draft-name b { font-weight: var(--bold); }

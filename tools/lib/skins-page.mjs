@@ -13,6 +13,7 @@ import { applySettings } from '../../engine/settings.js';
 import { effective } from '../../runtime/own.js';
 import { createDrawingMenu } from '../../ui/drawing.js';
 import { looks as tab } from '../../ui/menu/pages/looks.js';
+import { createColorsMenu } from '../../ui/colors-menu.js';
 import { createHatsMenu } from '../../ui/hats-menu.js';
 import { createSkinsMenu } from '../../ui/skins-menu.js';
 import { draw } from '../../ui/menu/tree.js';
@@ -34,7 +35,7 @@ function editorOf(el, given, log, what = 'skin') {
   };
 }
 
-export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 'bit', looks: kind = 'skin' } = {}) {
+export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 'bit', looks: kind = 'skin', colors, choose, dots = 'dots' } = {}) {
   const { body } = openPage(), log = [], history = createHistory(), container = document.createElement('div'), row = document.createElement('div');
   let instead = [], isLost = false, queued = false, isOver = false;
   body.append(container); container.append(row);
@@ -60,7 +61,8 @@ export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 
   function section(ownSkins, ownHats = null) {
     const place = createPlace();
     place.go('one', { id: its.chosen, looks: kind });
-    return [tab(place, { runtime: seen, around: { ownSkins, ownHats }, has: {}, look: { dots: 'dots' }, room: () => Infinity, isWide: () => true,
+    return [tab(place, { runtime: seen, around: { ownSkins, ownHats, ownColors: colorsMenu }, has: {}, look: { dots },
+      tryColor() { its.trial = colorsMenu.trying(its.chosen); }, goTo(key) { isLost = true; goTo(key); }, room: () => Infinity, isWide: () => true,
       isPlaying: () => false, along() {}, tryOn() {}, canUndoOf: () => false, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
   }
   function render() {
@@ -71,6 +73,7 @@ export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 
     if (next) next.focus();
     isLost = had && !next;
     instead = [];
+    colorsMenu?.mount();
   }
   const goTo = (...keys) => { instead = keys; queue(); }, show = id => { log.push(`page of ${id}`); its.chosen = id; queue(); };
   const shared = { made, runtime: seen, undo, redraw: queue, did: history.add, focus: goTo, show, sees: id => its.chosen === id && !visits.isOpen, settled: () => its.settled, tellScreen() {}, isOurs: () => true, deletedChanged: () => log.push('deleted ones') };
@@ -79,12 +82,13 @@ export function skinsPage(t, { runtime, made, drafts, skins, hats }, { chosen = 
     closed(el, hadFocus) { el.remove(); isLost ||= hadFocus || document.activeElement === document.body; log.push('closed'); } });
   const { visits } = drawing;
   const menu = createSkinsMenu({ ...shared, skins, visits, check() {}, open(el, given) { if (its.broken) throw new Error('no editor'); its.place = el; return (its.editor = editorOf(el, given, log)); } });
+  const colorsMenu = colors ? createColorsMenu({ ...shared, colors, visits, open: choose, sees: () => !visits.isOpen, download: text => log.push(text) }) : null;
   const hatsMenu = hats ? createHatsMenu({ ...shared, hats, visits, check() {}, sees: () => !visits.isOpen, open(el, given) { its.place = el; return (its.editor = editorOf(el, given, log, 'hat')); } }) : null;
   render();
-  t.after(() => { isOver = true; drawing.destroy(); menu.destroy(); hatsMenu?.destroy(); undo.destroy(); });
+  t.after(() => { isOver = true; drawing.destroy(); menu.destroy(); hatsMenu?.destroy(); colorsMenu?.destroy(); undo.destroy(); });
   const say = one => one.textContent.trim();
   return Object.assign(its, {
-    menu, hats: hatsMenu, drawing, visits, undo, all, find, row, without() { const el = document.createElement('div'); draw(el, section(null)); return el; }, container, redraw: queue, settle, isOpen: () => visits.isOpen,
+    menu, hats: hatsMenu, colors: colorsMenu, drawing, visits, undo, all, find, row, without() { const el = document.createElement('div'); draw(el, section(null)); return el; }, container, redraw: queue, settle, isOpen: () => visits.isOpen,
     label: () => row.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')?.split(':')[0] ?? 'Original',
     words: () => visits.notices().map(({ text }) => text), heard: () => container.querySelector('.said').textContent, focus: () => document.activeElement.dataset?.focus ?? null,
     tiles: () => row.querySelectorAll(kind === 'hat' ? '[data-focus^="hat:my-"]' : '[data-focus^="own:my-"]').map(one => `${say(one)}${one.querySelector('.stillmark') ? ' (unfinished)' : ''}${one.getAttribute('aria-pressed') === 'true' ? ' (on)' : ''}`),

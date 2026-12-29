@@ -48,7 +48,7 @@ const ASKED = 1000;                                            // ms until a que
 const inOrder = cast => String(cast.map(({ id }) => id));
 // Another size or the like is only a change, not another scene.
 const isSameScene = (a, b) => a.scene === b.scene && inOrder(a.cast) === inOrder(b.cast);
-const rest = ({ cast, hats, ...others }) => JSON.stringify(others);
+const rest = ({ cast, hats, colors, ...others }) => JSON.stringify(others);
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 // More skins can fit a companion than the preview takes. Of somebody's own it needs only what is worn or tried on.
@@ -68,7 +68,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   let calls = 0, halts = 0;
   const sent = new Map(), numbers = new Map();                 // id -> the text of the design the frame has; id -> how many went out
   const kept = new Map(), waiting = new Map();                 // type -> what holds until it's changed; call -> who waits for its answer
-  let hatsThere = '[]';                                        // the hats the frame has, as text
+  let colorsThere = '[]', hatsThere = '[]';                                        // the hats the frame has, as text
   const texts = new WeakMap();                                 // a design -> the last choice of skins and a promise of the checked text, or null
   const turnedDown = new Set();                                // ids whose design the frame has refused
   let arriving = 0;                                            // the call of the newest scene the frame was told to put up
@@ -92,7 +92,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   // ---------- the frame ----------
   function load() {
     moving = null; there = null; missing = []; refused = [];
-    sent.clear(); turnedDown.clear(); hatsThere = '[]';
+    sent.clear(); turnedDown.clear(); colorsThere = hatsThere = '[]';
     link.load();
     for (const { answer, none } of [...waiting.values()]) answer(none);
     onOver({ id: null, box: null });
@@ -131,14 +131,23 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
   function show(wants) {
     if (gone) return;
     wanted = wants && { scene: wants.scene, cast: wants.cast.map(({ id, design, settings }) => ({ id, design, settings: structuredClone(settings ?? {}) })),
-      front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden, hats: structuredClone(wants.hats ?? []) };
+      front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden, hats: structuredClone(wants.hats ?? []), colors: structuredClone(wants.colors ?? []) };
     if (wanted) next = wanted;
+    // A changed file changes the layer under a move straight away. A different choice waits until the move ends.
+    if (moving !== null && wanted && there && isSameScene(there, wanted) && wanted.cast.every(({ settings }, i) => {
+      const was = there.cast[i].settings;
+      return settings.skin === was.skin && settings.parachute?.color === was.parachute?.color;
+    })) giveColors(wanted.colors);
     // (Whoever is in the one that is on its way can take long, where each companion's moves are a file that has to come first. Another
     // scene doesn't wait for them.)
     if (wanted && there && !isSameScene(there, wanted)) waiting.get(arriving)?.answer(null);
     if (wanted && !link.there) load();
     if (wanted && there && said === 'shown' && !isSameScene(there, wanted)) state('changing');   // (at once: it is out of sight before anything of the next page is seen)
     link.rest(covered || !wanted);                             // (which passes it on, too)
+  }
+  function giveColors(colors) {
+    const text = JSON.stringify(colors);
+    if (text !== colorsThere) { colorsThere = text; link.put('colors', { colors }); }
   }
   function textOf({ design, settings }) {
     if (typeof design !== 'object' || design === null) return null;   // (none: it is missing)
@@ -183,6 +192,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
       if (missing.includes(id)) isBack = true;
       link.put('design', { id, n: numbers.get(id), text: all[i] });
     });
+    giveColors(wants.colors);
     if (JSON.stringify(wants.hats) !== hatsThere) { hatsThere = JSON.stringify(wants.hats); link.put('hats', { hats: wants.hats }); }
     there = wants;
     if (!isOther && !isBack && rest(before) === rest(wants) && String(wrong) === String(refused)) {
@@ -191,7 +201,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     }
     refused = wrong;
     const cast = wants.cast.filter(({ id }) => !wrong.includes(id)).map(({ id, settings }) => ({ id, settings }));
-    const shown = await ask('show', { ...wants, cast, hats: undefined }, null);
+    const shown = await ask('show', { ...wants, cast, hats: undefined, colors: undefined }, null);
     if (!shown) { if (there === wants) there = null; next ??= wanted; return; }   // (that frame is lost, or a rest came between)
     const were = String(missing);
     missing = [...new Set([...wrong, ...shown.missing ?? []])];

@@ -6,12 +6,11 @@ import { click, on, openPage, press, type, until } from './lib/pretend-page.mjs'
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 class Watcher { observe() {} unobserve() {} disconnect() {} }
 Object.assign(globalThis, { devicePixelRatio: 2, IntersectionObserver: Watcher, ResizeObserver: Watcher, location: { origin: 'https://app.test' }, getComputedStyle: () => ({ colorScheme: 'light' }),
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} });
-globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')) });
+globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(readFileSync(url, 'utf8')) });
 const { createHatEditor } = await import('../maker/editor/hat-editor.js'), { checkDesign } = await import('../maker/stage-check.js'), { withPlays } = await import('../engine/plays.js');
 const { animated, MY, MY_OTHER } = await import('./lib/animated.mjs');
 

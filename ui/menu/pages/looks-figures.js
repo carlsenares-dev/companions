@@ -7,7 +7,7 @@ import { hatHere } from '../../../engine/outfits.js';
 import { colorOf } from '../../../engine/pixels.js';
 import { chutePixels } from '../../../engine/props.js';
 import { settingsOf, wornOf } from '../../../engine/settings.js';
-import { lookFor } from '../../../engine/skins.js';
+import { lookFor, recipe } from '../../../engine/skins.js';
 import { blockPicture } from '../../blocks.js';
 import { fitScale, picture, sprites } from '../../portrait.js';
 import { beside, icon } from '../parts.js';
@@ -28,6 +28,7 @@ function sizeOf(them, { w, h: high, over = 0 }) {
 // here are more beside each other: without this each of them would be another one at every drawing.)
 const painted = new WeakMap();
 function lookOf(design, key, paint) {
+  if (recipe(key)?.hex) return lookFor(design, key, paint);
   const choice = JSON.stringify(paint);
   if (painted.get(design)?.choice !== choice) painted.set(design, { choice, looks: new Map() });
   const { looks } = painted.get(design);

@@ -12,7 +12,7 @@ import { firstFiles, restoreCast } from '../runtime/first-files.js';
 import { leaningOf, paintedOf } from './lib/our-plays.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
 import { LIMITS, MOST_MADE, readKept, withId } from '../engine/made-file.js';
-import { writeAnimation, writeSkin } from '../engine/own-file.js';
+import { writeAnimation, writeColor, writeSkin } from '../engine/own-file.js';
 import { bindMade, MOST_OF } from '../runtime/made.js';
 
 const saved = readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8').trim();
@@ -47,7 +47,7 @@ test('a list with every kind: companions are shown, the others lie at hand, in t
   assert.deepEqual([made.all(), made.all('companion-skin').sort(), made.all('companion-animation')], [[idOf(1)], [2, 4, 5].map(idOf), [idOf(3)]]);
   // (One for a companion somebody drew themselves can't be used yet.)
   assert.deepEqual([made.problems(), told.sort()], [[{ id: idOf(6), rev: made.rev(idOf(6)), problem: 'refused', kind: 'companion-animation' }], ['bit', 'bit', 'bit', 'ghost']]);
-  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50, 'companion-hat': 100 }]);
+  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50, 'companion-hat': 100, 'companion-color': 50 }]);
 });
 
 test('each file with its parts, its text and its number', async () => {
@@ -206,6 +206,28 @@ test('one that starts, is deleted before its file is read and then brought back 
   await runtime.addDesign(own);
   await runtime.setOnScreen(id, true);
   assert.deepEqual([JSON.parse(saved.get('onScreen')), errors], [['bit', id], []]);
+});
+
+test('a made companion already has both shared colors the moment its design arrives', async () => {
+  const who = idOf(1), runtime = pretendRuntime(), events = [];
+  const files = [companion(1), ...[2, 3].map(n => writeColor({ color: { id: idOf(n), colors: ['#ABC00' + n] } }))].map((text, i) => ({ id: idOf(i + 1), rev: i + 1, text }));
+  runtime.setPreference('companion.' + who, JSON.stringify({ skin: 'color:' + idOf(2), parachute: { color: 'color:' + idOf(3) } }));
+  const add = runtime.addDesign;
+  runtime.addDesign = d => { events.push('design'); return add(d); };
+  const loaded = Promise.withResolvers(), started = Promise.withResolvers();
+  runtime.setColors = async list => {
+    if (list.length) { started.resolve(); await loaded.promise; }
+    events.push(list.map(color => color.id));
+  };
+  const first = firstFiles([who], files, { get: runtime.getPreference });
+  const made = bindMade(runtime, { subscribe() {}, list: () => ({ files, rev: 3 }) }, { first });
+  await started.promise;
+  await new Promise(done => setImmediate(done));
+  assert.deepEqual(events, [[]], 'the design waits until its colors are available');
+  loaded.resolve();
+  await made.ready;
+  assert.deepEqual(events, [[], [idOf(2), idOf(3)], 'design']);
+  made.stop();
 });
 
 test('the overlay shows the starting cast without waiting for the whole catalog', async t => {

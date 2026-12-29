@@ -23,7 +23,7 @@
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
 import { cleanName, EVERYONE, inOrder, isMadeId, wordOf } from './made-name.js';
 import { cleanSource, MOST, same } from './made-source.js';
-import { cleanAnimation, cleanOwnSkin, cleanPlay, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
+import { cleanAnimation, cleanOwnSkin, cleanPlay, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
 import { PICKED, SWITCHED } from './play-moments.js';
 
@@ -39,6 +39,7 @@ export const MOST_MADE = 50;
 //   thing      the key of what it is about: its id and its name stand in there, and nowhere else (THING)
 //   most       how many of them a person can have
 //   list       the name of the list they are in (`of` in runtime/made.js): that of the companion they are for. A companion itself is in none
+//   immutable  only made or deleted, with no draft. sameAs gives the identity of a plain one across files.
 //   isShared   there is one list, everybody's, whomever each of them is for (listOf)
 //   read(file, source)      its parts and `left`, or null when it can't be used (readKept)
 //   work(parts), workIn(source), bare(source)      for its drafts: what one has for a source, that source read again (null: it can't be used),
@@ -52,6 +53,8 @@ export const KINDS = {
   // (Whom it's for is something of the hat itself: another one is another hat. Over whose head it was drawn is none of it.)
   'companion-hat': { version: 1, onScreen: false, thing: 'hat', most: 100, list: 'hats', isShared: true, read: hatParts,
     work: hatWork, workIn: hatSource, bare: ({ for: whose, hat: { colors, rows } }) => ({ for: whose, colors, rows }) },
+  'companion-color': { version: 1, onScreen: false, thing: 'color', most: 50, list: 'colors', isShared: true, read: colorParts,
+    immutable: true, sameAs: file => !file.locked && file.color.colors[0].toUpperCase() },
 };
 // Whose list something of this kind is in: the companion's it's for, or everybody's. null when it says none.
 export const listOf = (kind, whose) => (KINDS[kind]?.isShared ? EVERYONE : whose ?? null);
@@ -139,6 +142,7 @@ export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 //   { kind: "companion", design, source, locked }
 //   { kind: "companion-skin", for, skin, locked }
 //   { kind: "companion-animation", for, colors, follows, on, play, locked }
+//   { kind: "companion-color", for, color, locked }
 //   { kind: "companion-hat", for, hat, locked }
 //   "too-big"  it's longer than a file may be, and wasn't read
 //   "damaged"  it isn't such a file at all (fileIn)

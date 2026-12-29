@@ -40,7 +40,7 @@ export const takeCare = care => { ({ ${CARE_USES.join(', ')} } = care); };`;
 // keeps any: the script for websites has this instead. (Once one of them does, it goes there. Fitting them to a design takes 5 kB.)
 export const WITHOUT_OWN = `import { playsFor } from '../engine/plays-here.js';
 export const followOwn = ({ all }) => ({ lay: (id, design) => ({ design }), keep() {}, tell() {}, forget() {},
-  chosen(id) { const me = all[id]; playsFor(me.design)?.settingsChanged(me); }, fault() {}, setIn: () => false,
+  chosen(id) { const me = all[id]; playsFor(me.design)?.settingsChanged(me); }, fault() {}, colors() {}, setIn: () => false,
   base: id => all[id]?.design ?? null, state: () => ({ again: {}, gone: [], rests: [] }),
   set() { throw new Error("setOwn isn't in the website's script (web/build.mjs)."); } });`;
 // A window that a person drags too quickly shakes off whoever is on it (runtime/shake.js), but only where the host tells how it goes (`look` in

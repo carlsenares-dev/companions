@@ -10,7 +10,7 @@ import { madeId, moved } from './lib/play-windows.mjs';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
 import { tracked } from '../desktop/app/tracked.js';
 import { EVERYONE, KINDS, LIMITS, THING, WORKS, bareWork, inOrder, kindOf, readDraft, readKept, saidIn, withId, wordOf, writeDraft, writeMade } from '../engine/made-file.js';
-import { writeAnimation, writeHat, writeSkin } from '../engine/own-file.js';
+import { writeAnimation, writeColor, writeHat, writeSkin } from '../engine/own-file.js';
 import { fileNameFor } from '../maker/file-name.js';
 import { MOST_OF, bindMade } from '../runtime/made.js';
 import { wordsFor } from '../ui/made-words.js';
@@ -22,7 +22,7 @@ const A = madeId(1), DRAWN = JSON.parse(readFileSync(new URL('./maker/saved-free
 // list(): the ids it lists. isIn(id): whether it's among those that can be saved as files. whose: in whose list they are.
 const things = (window, its, kind, whose = 'bit') => ({
   list: () => its.list('bit')[KINDS[kind].list].map(({ id }) => id),
-  rename: (id, name) => its.rename(whose, id, name),
+  rename: its.rename && ((id, name) => its.rename(whose, id, name)),
   remove: id => its.remove(whose, id),
   isIn: id => window.made.otherFiles().some(one => one.id === id && one.kind === kind && one.for === whose),
 });
@@ -43,6 +43,10 @@ const SAMPLES = {
     text: (id, name) => writeHat({ for: EVERYONE, hat: { id, name, colors: { a: '#E9C46A', b: '#2A9D8F' }, rows: ['aaaaaaaa', '..bbbb..'] } }),
     keeper: window => things(window, window.hats, 'companion-hat', EVERYONE),
   },
+  'companion-color': {
+    text: (id, name) => writeColor({ color: { id, name, colors: ['#ff6Fa8'] } }),
+    keeper: window => things(window, window.colors, 'companion-color', EVERYONE),
+  },
 };
 const same = (a, b) => assert.deepEqual(inOrder(JSON.parse(a)), inOrder(JSON.parse(b)));
 
@@ -55,8 +59,9 @@ test('the table has all of each kind, and everything that names the kinds goes b
     for (const key of [called, none, tooMany, ...(isThing ? [kept] : []), ...(isThing && !isShared ? [whose] : [])]) assert.ok(Object.hasOwn(STRINGS, key), `${kind}: ${key}`);
     assert.deepEqual([THING[kind], MOST_OF[kind]], [its.thing, its.most]);
     assert.equal(isThing, !its.onScreen);
-    assert.equal(isThing, WORKS.includes(wordOf(kind)));
-    if (isThing) assert.ok(its.list && [its.work, its.workIn, its.bare].every(one => typeof one === 'function'), kind);
+    assert.equal(isThing && !its.immutable, WORKS.includes(wordOf(kind)));
+    if (its.immutable) assert.ok(!its.work && !its.workIn && !its.bare && its.list);
+    else if (isThing) assert.ok(its.list && [its.work, its.workIn, its.bare].every(one => typeof one === 'function'), kind);
     assert.equal(fileNameFor(kind, 'Nova'), `Nova.${wordOf(kind)}.json`);
     together += its.most;
   }
@@ -64,7 +69,7 @@ test('the table has all of each kind, and everything that names the kinds goes b
 });
 
 for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
-  const { thing } = KINDS[kind], text = textOf(A, 'Nova');
+  const { thing, immutable } = KINDS[kind], text = textOf(A, 'Nova');
 
   test(`${kind}: its file is read, under its id only, and is the same under another one`, () => {
     const read = readKept(text, { id: A, source: true });
@@ -96,14 +101,16 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       assert.deepEqual([its.list(), its.isIn(A)], [[A], true]);
       assert.deepEqual((({ id, same }) => [id, same])(await made.takeIn(text)), [A, true]);
 
-      await its.rename(A, 'Nova Two');
+      const finalName = immutable ? 'Nova' : 'Nova Two';
+      if (immutable) assert.equal(its.rename, undefined);
+      else await its.rename(A, finalName);
       const changed = w.made().get(A);
-      assert.equal(readKept(changed)[thing].name, 'Nova Two');
-      same(changed, textOf(A, 'Nova Two'));
+      assert.equal(readKept(changed)[thing].name, finalName);
+      same(changed, textOf(A, finalName));
 
       // As a file: to the letter, or by the app itself.
       const row = made.otherFiles().find(one => one.id === A), out = await made.saveFile(A, row);
-      if (w.app) assert.deepEqual([out.saved, w.app.savedAs], [true, [changed]]); else assert.deepEqual(out, { id: A, text: changed, file: `Nova Two.${wordOf(kind)}.json` });
+      if (w.app) assert.deepEqual([out.saved, w.app.savedAs], [true, [changed]]); else assert.deepEqual(out, { id: A, text: changed, file: `${finalName}.${wordOf(kind)}.json` });
 
       // Something calls for it while the window closes: it counts under its name.
       if (its.list && kind !== 'companion') {
@@ -117,7 +124,7 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       await settle();
       assert.deepEqual([w.made().has(A), its.list(), files.all(kind)], [false, [], []]);
       const next = await w.restart(), then = keeper(next), { rows } = await next.drafts.deleted(), [gone] = rows;
-      assert.deepEqual([rows.length, gone.id, gone.kind ?? 'companion', gone.name], [1, A, kind, 'Nova Two']);
+      assert.deepEqual([rows.length, gone.id, gone.kind ?? 'companion', gone.name], [1, A, kind, finalName]);
       if (KINDS[kind].work) assert.deepEqual(inOrder(gone.source), inOrder(KINDS[kind].work(readKept(changed))));
       const back = await next.drafts.restoreDeleted(gone);
       assert.deepEqual([back.id, back.refused], [A, undefined]);
@@ -127,6 +134,10 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       // Beside it, under an id of its own.
       const twin = await next.made.takeIn(text, { how: 'both' });
       assert.equal(twin.refused, undefined);
+      if (immutable) {
+        assert.deepEqual([twin.same, twin.id, then.list()], [true, A, [A]]);
+        return;
+      }
       assert.notEqual(twin.id, A);
       same(withId(w.made().get(twin.id), A), text);
       assert.deepEqual(then.list().sort(), [A, twin.id].sort());

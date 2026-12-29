@@ -11,9 +11,10 @@ export function pretendRuntime() {
   const later = new Map();                                    // a companion's id -> its design, for one that is listed and not loaded yet
   const own = new Map(), moves = new Map();                    // a companion's id -> the skins, and the animations, somebody made that it was given last
   const wishes = new Map();                                    // preferences: key -> what was set
-  let hats = [], place = null;                                 // those it was given last, and what says where they sit
+  let colors = [], hats = [], place = null;                                 // those it was given last, and what says where they sit
   const keep = (kept, id, list) => { if (list?.length) kept.set(id, list); else if (list) kept.delete(id); };
   return {
+    get colors() { return colors; }, setColors(list) { colors = list; },
     own, moves, setOwn(id, { skins, animations }) { keep(own, id, skins); keep(moves, id, animations); }, get hats() { return hats; }, get placeOf() { return place; }, setHats(all, placeOf) { hats = all; place = placeOf; },
     getCompanion: settingsOf, setCompanion: (id, next) => { settings.set(id, { ...settingsOf(id), ...next }); },
     isSaved: async () => true,
