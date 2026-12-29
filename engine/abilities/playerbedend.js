@@ -178,13 +178,16 @@ export function makeEnds(F) {
     }
     F.lookAt(at().x, at().y - 8 * s, 1500);
     for (let i = 0; i < 26; i++) { const a = -rand(0.06, 0.94) * Math.PI, v = rand(40, 85) * s, { x, y } = at(); fx.emit({ kind: 'square', x, y: y - 4 * s, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 38 * s, g: 95 * s, life: rand(700, 1400), size: rand(0.9, 1.7), color: i % 3 ? DOWN[i % 2] : o.cloth, wobble: true, fade: 1 }); }
+    const bright = blendHex(o.cloth, '#FFFFFF', 0.5);
     const it = { kind: 'bedbreaks', owner: null, me: o.me, ledge: F.base, dx: o.at, x: at().x, y: at().y, drawFront(t1) {
       const t = (t1 - now) / BREAKS, q = F.base.geom();
       if (t >= 1 || !q) { props.delete(it); return; }
       const { x, y } = at(), { ctx } = env, far = (q.x2 - q.x1) * easeOut(Math.min(1, t * 1.6)), l = Math.max(q.x1, x - far), r = Math.min(q.x2, x + far);
       ctx.save();
       ctx.globalAlpha = (1 - t) * 0.85; ctx.fillStyle = o.cloth; ctx.fillRect(l, y - 1.5 * s, r - l, 1.5 * s);
-      ctx.globalAlpha = (1 - t) * 0.28; ctx.fillRect(Math.max(l, x - far * 0.4), y - 9 * s, Math.min(r, x + far * 0.4) - Math.max(l, x - far * 0.4), 7.5 * s);
+      // Light over it, lower and fainter towards its ends (and light in color: over a dark bed's own it would be a gray box).
+      ctx.globalAlpha = (1 - t) * 0.1; ctx.fillStyle = bright;
+      for (let i = 1; i <= 4; i++) { const w = far * 0.11 * i, l1 = Math.max(l, x - w), high = (10.5 - 1.5 * i) * s; ctx.fillRect(l1, y - 1.5 * s - high, Math.min(r, x + w) - l1, high); }
       ctx.restore();
       drawBedBreaks(o.me, x, y, s, { dir: o.dir, cloth: o.cloth, t });
     } };

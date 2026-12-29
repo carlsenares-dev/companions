@@ -9,6 +9,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
@@ -40,7 +41,7 @@ use super::super::two_tabs::{COUNTS, LINES, NONE};
 use super::super::windows::{class_name, watch, DpiScope, Watcher};
 use super::super::{AppParts, AppWindow, AppsPace, On, Rect, Snapshot, Spot, SpotRules, WatchOptions};
 use super::controls::Web;
-use super::live::{comes_forward, kind, stroke, through_browsers, title, Shown};
+use super::live::{comes_forward, installed_browsers, kind, stroke, through_browsers, title, Shown, STEP};
 use super::page::{Pages, Read, Sizes};
 use super::uia::{el_of, pid_of, El, Program, Uia};
 use super::{page, take_stats, AppsControl, Cadence, Heard, Looker, Seen, UNASKED};
@@ -605,8 +606,7 @@ fn costs(what: &str, times: usize, mut each: impl FnMut(u64)) {
 }
 
 /// One browser through all of it, telling of each step as it begins. What isn't as it should be.
-fn through_tabs(browser: &str, tell: &mpsc::Sender<String>) -> Vec<String> {
-    let program = browser.rsplit('/').next().unwrap_or_default();
+fn through_tabs(browser: &Path, program: &str, tell: &mpsc::Sender<String>) -> Vec<String> {
     let begins = |step: &str| tell.send(format!("{program}: {step}")).unwrap();
     let mut wrong = Vec::new();
     println!("\n==== {program}");
@@ -701,5 +701,5 @@ fn live_another_tab_in_front() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    through_browsers(through_tabs);
+    through_browsers(installed_browsers, STEP, through_tabs);
 }

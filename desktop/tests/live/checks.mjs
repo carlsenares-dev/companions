@@ -32,10 +32,33 @@ const PAGE_ENDS = 30000;   // the longest the page process of a settings window 
 const GIVEN_BACK = 120000;   // the longest a page that is shared may keep what closed settings windows took (ms)
 const SETTLES = 60000;   // how long that is waited for after the first one, to know what stays (ms)
 const AGAIN = 5, LEAVES = 5;   // so many settings windows more are opened and closed then, and each may leave so many MB at most
+// The settled samples differed by 0 to 25 MB in completed runs with these timings. An extra
+// 5 MB per close can still pass at the low end; a larger uniform increase on those samples
+// would fail. The readings between closings are too variable to resolve 4 MB per close.
 // A window that somebody has by its title bar goes there and back so many times: so far (desktop units), in so many ms each time.
-const DRAGGED = { far: 360, ms: 900, ways: 3 }, JERKED = { far: 360, ms: 120, ways: 7 };
+// FOLLOWED is slow, so that a few frames between the window and the log are little of its way.
+const FOLLOWED = { far: 360, ms: 2000, ways: 2 }, DRAGGED = { far: 360, ms: 900, ways: 3 }, JERKED = { far: 360, ms: 120, ways: 7 };
 const SCALES = [0, 1, 2, 3];   // the steps from the scale Windows recommends: 100, 125, 150 and 175 %
 const LARGER = 1.25;   // one scale so large has to be among those that were measured
+
+// Use only new companion reports during observed native movement. Leave room at the ends
+// for catching up and for the few frames that can lie between the window, drawing and log.
+export function dragMotion(samples, far) {
+  let moving = 0, together = 0;
+  for (const [i, seen] of samples.entries()) {
+    const before = samples[i - 1];
+    if (!before || seen.way !== before.way || seen.at - before.at > 150 || seen.window === before.window) continue;
+    if (seen.window < far / 5 || seen.window > far * 4 / 5 || seen.companion === null) continue;
+    moving++;
+    if (Math.abs(seen.companion - seen.window) <= far / 10) together++;
+  }
+  return { moving, together };
+}
+
+export function stableTaskbarTop(tops, bottom) {
+  const top = tops.at(-1);
+  return tops.length >= 3 && top != null && top < bottom - 10 && tops.slice(-3).every(y => y === top) ? top : null;
+}
 
 // env:
 //   system        'macOS' or 'Windows'
@@ -274,7 +297,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   // Somebody takes the window by its title bar, a little away from whoever stands on it, and it goes there and back. (By the clock and not
   // by steps: on a slow computer there are fewer of them, and the hand is as quick.) Answers from which line of the log on. `there()`: what is
   // looked at while the hand rests after the first way, with the window still in it.
-  async function swing(w, { far, ms, ways }, there = null) {
+  async function swing(w, { far, ms, ways }, { there, samples, was } = {}) {
     // How far along the window is, once it has caught up with the pointer: Windows moves it a moment later, and what is asked of the
     // app then is where the window came to rest.
     const cameAlong = async way => {
@@ -297,10 +320,19 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     try {
       await windows.pointer();               // (Windows waits a moment for whether it becomes a drag, and the window's program with it.)
       for (let way = 0; way < ways; way++) {
+        let nextLook = now(), read = app.log.read();
         for (const began = now(); ;) {
           const part = Math.min(1, (now() - began) / ms);
           await windows.point({ x: at.x + u(far * (way % 2 ? 1 - part : part)), y: at.y });
           if (part === 1) break;
+          if (samples && now() >= nextLook && now() - began < ms - 100) {
+            const frame = await windows.frame(w), seenAt = now(), end = app.log.read();
+            const line = app.log.last('where', e => e.overlay === label(), read);
+            const c = companionIn(line, ONE);
+            samples.push({ way, at: seenAt, window: frame.x - x, companion: c ? (c.x - was.x) * unit : null });
+            nextLook = seenAt + 40;
+            read = end;
+          }
           await sleep(5);
         }
         // (Asking takes a moment, so only where the hand has time.)
@@ -1302,10 +1334,18 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await check('an ordinary drag by the title bar takes whoever stands on it along, and throws nobody off', async () => {
         if (!stood) throw new NotTested('nobody got onto the window');
         if (notOn(here(ONE), w.key)) await go(ONE, w.key);
-        const was = here(ONE), old = w.frame, along = () => leftBehind(w, old, was);
-        const from = await swing(w, DRAGGED, () => until(`${ONE} goes along while the window is in the hand`, along, 3000)), off = offIt(from, w.key);
-        if (off) throw new Error(`${ONE} went off it, to ${off.on ?? 'the air'}`);
-        await until(`${ONE} is where the window was let go`, along, 3000);
+        const was = here(ONE), old = w.frame, along = () => leftBehind(w, old, was), samples = [];
+        const drag = async (how, looks) => {
+          const from = await swing(w, how, looks), off = offIt(from, w.key);
+          if (off) throw new Error(`${ONE} went off it, to ${off.on ?? 'the air'}`);
+          await until(`${ONE} is where the window was let go`, along, 3000);
+        };
+        await drag(FOLLOWED, { samples, was });
+        await drag(DRAGGED, { there: () => until(`${ONE} goes along while the window is in the hand`, along, 3000) });
+        const { moving, together } = dragMotion(samples, FOLLOWED.far);
+        if (!moving) throw new NotTested('no fresh companion positions while Windows was moving the window');
+        if (!together) throw new Error(`${ONE} did not go along in any of ${moving} samples while the window was moving`);
+        return `${together} of ${moving} samples went along while the window was moving`;
       });
       await check('a window that is jerked to and fro by its title bar throws off whoever stands on it', async () => {
         if (!stood) throw new NotTested('nobody got onto the window');
@@ -1390,7 +1430,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         for (const from = now(); is > enough && now() - from < ms;) { await sleep(5000); is = Math.min(is, u(used() - at)); }
         return is;
       }
-      // (What the first one leaves behind may be there once and for all. From then on nothing may add up.)
+      // The first closing establishes what stays. Compare the next five with that settled baseline.
       await openAndClose();
       if (its < 5) throw new NotTested(`the open window can't be told by the app's memory (${u(its)} MB more)`);
       const once = await least(SETTLES);
@@ -1644,6 +1684,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     // How many rows are between ONE's feet and the edge of `what` at y `edge`. (It may just be hopping, so up to three pictures.)
     async function under(what, edge, as) {
       for (let times = 1; ; times++) {
+        app.log.read();
         const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
         const { rows, why } = underFeet({ id: ONE, edge, as, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } });
         const close = rows <= 1 && rows >= -2;
@@ -1687,6 +1728,19 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     await check('a taskbar that hides itself takes the floor down to the bottom of the screen, and carries whoever is there while it shows', async () => {
       const mid = u(screen.width / 2), its = () => world()?.surfaces.find(s => s.id.startsWith('taskbar:') && s.kind === 'bar');
       const rests = on => () => notResting(here(ONE), where()) ?? (on(here(ONE)) ? null : `it is on ${here(ONE).on}, at y ${here(ONE).y}`), low = c => c.on === 'floor' && c.y >= screen.height - 2;
+      async function revealed(ms) {
+        const tops = [], end = now() + ms;
+        for (;;) {
+          tops.push(await windows.taskbar());
+          const top = stableTaskbarTop(tops, screen.height);
+          if (top !== null) return top;
+          if (now() >= end) {
+            if (tops.some(y => y !== null && y < screen.height - 10)) throw new NotTested(`Windows did not keep the revealed taskbar still (last top: ${tops.at(-1)})`);
+            throw new NotTested(`the taskbar does not come out for the pointer: its top is at ${tops.at(-1)}`);
+          }
+          await sleep(100);
+        }
+      }
       before ??= await windows.pointer();
       await point({ x: mid, y: u(screen.height / 2) });
       await home(ONE);
@@ -1697,15 +1751,14 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         const down = await under('the bottom of the screen', screen.height, 'hidden');
         await point({ x: mid, y: screen.height - 40 });
         await sleep(200);
-        const hidden = await windows.taskbar(), isOut = y => y !== null && y < screen.height - 10;
+        const hidden = await windows.taskbar();
         await windows.point({ x: mid, y: screen.height - 2, moves: true });
-        // (Out, and no longer on its way.)
-        let top = null, was = null;
-        for (const end = now() + 5000; now() < end && !(isOut(top) && top === was);) { await sleep(100); was = top; top = await windows.taskbar(); }
-        if (!isOut(top)) throw new NotTested(`the taskbar does not come out for the pointer: its top is at ${top}`);
+        await revealed(5000);
         await until('the taskbar that comes out is a place', () => (its() ? null : 'the world has none'), 10000);
         await until(`${ONE} goes up with it`, rests(c => c.on?.startsWith('taskbar:')), 10000);
+        const top = await revealed(4000);
         const up = await under('the taskbar', top, 'shown');   // (where Windows has it, whatever the app takes for its place)
+        if (await windows.taskbar() !== top) throw new NotTested('Windows moved the taskbar while its edge was being pictured');
         await point({ x: mid, y: u(screen.height / 2) });
         await until(`${ONE} goes down with it`, rests(low), 15000);
         const said = `${down.text}, ${up.text}; the taskbar's top is at ${hidden} while it hides and at ${top} while it shows`;
