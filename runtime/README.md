@@ -801,10 +801,10 @@ text). `inside: true` keeps a companion's whole body between `x1` and `x2`, not 
 that end rather than a stretch to walk along: a companion sits right there (with `inside`, its body
 starting at `x1`), lands there when it falls onto it, and doesn't stroll along it.
 
-At either side of the viewport, a resting place leaves room for the standing drawing at its
-size there, including its skin and outfit. A stretch too narrow for the drawing keeps its
-usual choices so it can still offer a place. An idle isn't held to that: a prop may come in from
-outside the screen on purpose.
+At either side of the viewport, a resting place leaves room to stand, sit and lounge at the
+size there, including the skin and outfit. A stretch too narrow for the drawing keeps its
+usual choices so it can still offer a place. Changing clothes leaves the feet where they are.
+The next choice of place uses the new width.
 
 `byHand: true` on a surface says that a companion covers something there (a bar of an app with text right above
 it). Nobody goes there on its own, walks over it, lands on it in a fall or gets snow on it: `discoverLedges()`
@@ -921,13 +921,14 @@ website while a modal dialog is open). Up there a companion can rest on a spot o
 one-point ledge of kind `'air'` with no owner; a host that places companions itself treats it as
 it would furniture (the website's Still puts it on the page's own spots).
 
-Reported `room` also limits autonomous idle abilities. The picker in `engine/acts.js` calls
-`idleFitsRoom` (`engine/idle-room.js`): its generated envelope must fit above the surface and
-between `x1` and `x2`. It includes the raised/moving body and props. Missing measurements are
-skipped. If none fits, `dwell()` continues its ordinary small fidgets. With null/absent room,
-the old picker behavior and random choices are preserved. The floor has no room restriction.
-Desktop inside-app surfaces can report room too; any desktop spot with absent room keeps its
-behavior. Explicit host/preview commands bypass the idle picker.
+The idle picker in `engine/acts.js` calls `idleFitsRoom` (`engine/idle-room.js`) to check a
+measured idle against both sides of the viewport, even on the floor. The measurement includes
+the moving body and props. Some props travel farther than the largest possible body box.
+On surfaces without `room` these moves remain available in the middle half of the viewport.
+When a surface reports `room`, the whole measurement must also fit above the surface and
+between `x1` and `x2`, and the picker skips missing measurements. If none fits, `dwell()`
+continues its ordinary small fidgets. An ability can check its own room, as a balcony does.
+Explicit host and preview commands bypass the idle picker.
 
 ### Measuring idle reach
 
