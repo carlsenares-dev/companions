@@ -97,7 +97,6 @@ async function type(g, ed, from, to, ms) {
 
 export default {
   label: 'Writes code',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

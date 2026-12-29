@@ -7,7 +7,6 @@ import { stir } from './seasons.js';
 
 export default {
   label: 'Flower ring',
-  size: 'medium',
   async idle(g) {
     standHere(g.me);
     if (g.me.anchor) await during(g, 'seasons', () => stir(g));

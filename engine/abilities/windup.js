@@ -25,7 +25,6 @@ const KEY = [ROUND, FLAT, EDGE, FLAT];
 
 export default {
   label: 'Winds up',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.idle && clockNow() - (me.woundAt ?? -Infinity) < AGAIN) return;

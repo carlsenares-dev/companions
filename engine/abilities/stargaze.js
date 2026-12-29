@@ -24,7 +24,6 @@ const LINE = 240;                // ms a line takes to draw itself
 
 export default {
   label: 'Looks at stars',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

@@ -142,7 +142,6 @@ export async function fall([g, ...gs]) {
 
 export default {
   label: 'Never falls',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

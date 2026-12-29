@@ -26,7 +26,6 @@ const tailOf = me => pointOf(me, [1, Math.floor(me.design.body.art.length * 0.45
 
 export default {
   label: 'Swims in air',
-  size: 'medium',
   async travel(spot, g) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

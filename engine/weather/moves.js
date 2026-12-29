@@ -14,10 +14,9 @@
 
 import { ability } from '../abilities.js';
 import { clockNow } from '../clock.js';
-import { during, env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
+import { env, pick, tick, wait, animate, clamp, rand, chance, Cancelled } from '../core.js';
 import { cast, handPoint, setShape, pulse, standHere } from '../companion.js';
 import { keepsStill } from '../activity.js';
-import { modeOf } from '../modes.js';
 import { armOf, armsKind, armsSeen, soleArm } from '../arms.js';
 import { props } from '../stage.js';
 import { hooks, findSpots, happyHop, lookAround, spots } from '../acts.js';
@@ -188,27 +187,15 @@ export const onItsOwn = me => !cast.some(o => o !== me && !o.evil && !o.atHome &
 // What only this one does in the snow: whether it has done it. (It says false where there is no room for it.)
 const OFTEN = 2 / 3;                                                     // how often, of the times it plays there by itself
 const hasOwnWay = ({ design }) => (design.moves?.weather ?? []).some(name => ability(name)?.snow);
-const ownWay = ({ design }) => { const names = (design.moves?.weather ?? []).filter(name => ability(name)?.snow); return names.length ? pick(names) : null; };
+const ownWay = ({ design }) => { const names = (design.moves?.weather ?? []).filter(name => ability(name)?.snow); return names.length ? ability(pick(names)) : null; };
 async function itsOwn(g, way) {
   try { return await way.snow(g) !== false; } finally { hooks.weather?.wades?.(g, 0); }
 }
-// Draw the wait in its usual place, even when two play separately.
-// With a mode the chosen way can be refused, so wait for an actual play.
-export function soloPlay(me) {
-  if (!modeOf(me)) { enough(me); return alone; }
-  const until = clockNow() + rand(...SNOW_WEATHER.playing.again);
-  return g => alone(g, false, () => again.set(me, until));
-}
 // By itself: that, or a ball thrown up, where there is snow for one. For some never the ball (`always`: true, or whether it is so for this one now): it would spoil the joke. (`asked`: for a Show me, with snow or without.)
-export async function alone(g, asked = false, began) {
-  const id = ownWay(g.me), way = ability(id), always = typeof way?.always === 'function' ? way.always(g.me) : way?.always;
-  if (way && (always || chance(OFTEN)) && await during(g, { id, snow: true }, () => itsOwn(g, way))) {
-    began?.();
-    return;
-  }
-  if (always || !(asked || snowFor(g.me))) { await lookAround(g); return; }
-  began?.();
-  await practise(g, { there: x => !!g.me.anchor && showsAt(baseOf(g.me.anchor), x), must: asked });
+export async function alone(g, asked = false) {
+  const way = ownWay(g.me), always = typeof way?.always === 'function' ? way.always(g.me) : way?.always;
+  if (way && (always || chance(OFTEN)) && await itsOwn(g, way)) return;
+  await (always || !(asked || snowFor(g.me)) ? lookAround(g) : practise(g, { there: x => !!g.me.anchor && showsAt(baseOf(g.me.anchor), x), must: asked }));
 }
 
 // What it could do next where it stands in the snow, for nextThings (engine/acts.js), all of it together as likely as `share`, and one as likely as the other. `fights`: whether
@@ -217,20 +204,19 @@ export function thingsInSnow(me, share, fights, builds = () => null) {
   const sole = onItsOwn(me);
   if (!standsInIt(me) || (had(me) && !sole)) return [];
   const friend = friendFor(me), rival = fights && fightsAgain() && friend && bothHaveSnow(me, friend) && friend, snowman = builds(me, friend), itself = !had(me) && (snowFor(me) || hasOwnWay(me)), part = share / (!!itself + !!rival + !!snowman);
-  const byItself = g => soloPlay(me)(g);
-  const instead = g => during(g, 'snowball', byItself);
+  const byItself = g => { enough(me); return alone(g); };
   // (It may begin while the person types, like any meeting: all it waits for is the time since the last one, gatherings().)
   const hasFight = g => {
-    if (hooks.weather.thrower?.() || !bothHaveSnow(me, rival) || !fight(me, rival, { game: snowFight })) return instead(g);      // (one throw at a time)
+    if (hooks.weather.thrower?.() || !bothHaveSnow(me, rival) || !fight(me, rival, { game: snowFight })) return byItself(g);      // (one throw at a time)
     for (const one of [me, rival]) enough(one, SNOW_WEATHER.playing.rematch);
   };
   const plays = [];
   if (itself) plays.push(['weather', part, byItself, 1.3, 'snowball']);
-  if (rival) plays.push(['weather', part, hasFight, 2, 'snowFight', [rival]]);
+  if (rival) plays.push(['weather', part, hasFight, 2, 'snowFight']);
   if (snowman) plays.push(['weather', part * (sole ? SNOW_WEATHER.up.eager : 1), async g => {
-    if (!await snowman(g)) return instead(g);
+    if (!await snowman(g)) return byItself(g);
     enough(me); if (friend) enough(friend);
-  }, 2, 'snowman', snowman.others]);
+  }, 2, 'snowman']);
   return plays;
 }
 
@@ -280,7 +266,7 @@ export async function playInSnow(g, falls = () => {}, { friend: named = null, wh
   // (Switched on for this alone, the weather is there in a moment; one that was melting away hears of it then.)
   for (const t0 = clockNow(); (!hooks.weather?.mayCome || hooks.weather.on?.() === false) && clockNow() - t0 < comes;) await tick(g);
   if (what) { await hooks.weather?.plays?.(g, what, named, { falls, tells }); return; }
-  const way = ability(ownWay(me));
+  const way = ownWay(me);
   if (!way && named && await withFriend(g, named, falls, tells)) return;      // (they look for a place for that themselves)
   for (let again = true; again;) {
     const place = placeInSnow(me) ?? (aloft(me) ? spots.near(me) || spots.far(me) : null);   // (from up in the air down onto something first)

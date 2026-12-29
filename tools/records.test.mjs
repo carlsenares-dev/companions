@@ -2,11 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live } from './lib/live.mjs';
 import { Cancelled, startRun, puppetRun, paced, stoppable } from '../engine/core.js';
-import { doing, admit, open as start, close, during, handOn, apart, cleans, settling } from '../engine/records.js';
-
-function open(gs, what, continued) {
-  return start(gs, admit(gs[0].me, what, gs.slice(1).map(g => g.me)), continued);
-}
+import { doing, open, close, during, handOn, apart, cleans, settling } from '../engine/records.js';
 
 test('nested actions restore their parent and leave no turn behind', async () => {
   const me = {}, g = startRun(me), child = { gen: 1 };

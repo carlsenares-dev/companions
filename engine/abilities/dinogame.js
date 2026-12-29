@@ -19,7 +19,7 @@
 // tokens, Dino's first), for the gallery to show.
 
 import { clockNow } from '../clock.js';
-import { may, tick, wait, animate, rand, chance, isCurrent } from '../core.js';
+import { tick, wait, animate, rand, chance, isCurrent } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -281,11 +281,9 @@ async function gameOver(g, sc, texts, { gC, key }) {
 
 export default {
   label: 'Dino game',
-  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
-    if (!may(g, 'big')) return spriteJump(g, { x: me.x, y: me.y }, { over: 12 });
     const base = me.anchor && baseOf(me.anchor);
     // With a friend about now and then (asked to, by Show me, it always tries): the nearest one.
     const due = !me.idle || clockNow() - (me.dinoGameAt ?? -Infinity) > AGAIN * gatherings().wait;

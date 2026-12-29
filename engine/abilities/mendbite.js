@@ -26,7 +26,6 @@ function crumbs(me, n = 10) {
 
 export default {
   label: 'Fixes head',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

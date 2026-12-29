@@ -56,7 +56,6 @@ function wagonsProp(me, places) {
 
 export default {
   label: 'Roller coaster',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s, a = { x: me.x, y: me.y - LOW * s }, water = waterOf(me);
     let end = spotPoint(me, spot);

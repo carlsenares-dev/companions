@@ -133,7 +133,6 @@ async function blowKiss(g) {
 
 export default {
   label: 'Hugs mother',
-  size: ['medium', 'big'],
   // Who it does this with (Show me brings her on screen when she isn't: runtime/showme.js).
   partners: ['aphrodite'],
   async idle(g) {

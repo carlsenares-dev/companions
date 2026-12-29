@@ -42,7 +42,6 @@ function heartTrail(me) {
 
 export default {
   label: 'Follows arrow',
-  size: 'big',
   goes: (me, spot) => tripLength(me, spot) >= NEAR,
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;

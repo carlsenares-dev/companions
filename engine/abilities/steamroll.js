@@ -7,7 +7,6 @@ import { crank, exhaust } from './steamparts.js';
 
 export default {
   label: 'Steam roll',
-  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let next = 0;

@@ -67,7 +67,6 @@ async function shineAt(me, g, at, size = 5, ms = 520) {
 
 export default {
   label: 'Twinkles',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     try {

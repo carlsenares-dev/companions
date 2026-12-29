@@ -38,7 +38,6 @@ function carrotProp(me, px) {
 
 export default {
   label: 'Loses nose',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, carrot = carrotOf(me);
     if (!carrot || !designOf(me).body.variants?.nonose) return;

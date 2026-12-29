@@ -139,7 +139,6 @@ function chariotProp(me, x, y, dir) {
 
 export default {
   label: 'Deer chariot',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

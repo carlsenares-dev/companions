@@ -32,7 +32,6 @@ const home = me => ({ x: me.x + HOME[0] * me.s, y: me.y - me.jump + HOME[1] * me
 
 export default {
   label: "Click, clack",
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

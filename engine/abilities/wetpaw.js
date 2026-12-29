@@ -15,7 +15,6 @@ const DROPS = ['#FFFFFF', '#E6EFFA', '#BFE6FA'];
 
 export default {
   label: 'Cold paw',
-  snowSize: 'medium',
   async snow(g) {
     const { me } = g, { s, pose: p } = me, snow = snowUnder(g), face = me.face || 1;
     const dir = snow && [face, -face].find(d => snow.room(d, STEP * s) >= STEP * s);

@@ -59,6 +59,5 @@ export async function shareWalnut([g, guest]) {
 
 export default {
   label: 'Cracks a nut',
-  size: ['small', 'medium'],
   idle: g => withFriend(g, shareWalnut),
 };

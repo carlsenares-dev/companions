@@ -15,7 +15,6 @@ const SHUFFLE = 2;               // how far it shuffles to each side (its pixels
 
 export default {
   label: 'Crab dance',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, a = me.anchor;
     if (a?.rest !== 'stand' || a.dx === undefined) return;

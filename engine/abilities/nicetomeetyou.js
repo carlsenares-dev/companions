@@ -90,7 +90,6 @@ export async function hello([g, gF]) {
 
 export default {
   label: 'Hello again',
-  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);

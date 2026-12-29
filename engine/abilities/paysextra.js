@@ -161,7 +161,6 @@ export async function lesson([g, gF], [word, meaning] = pick(MEANINGS)) {
 
 export default {
   label: 'Pays words extra',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

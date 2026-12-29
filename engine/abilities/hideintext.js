@@ -4,7 +4,7 @@
 // back out, "!", pleased with itself. With no text about (or sitting on text switched off), it makes
 // itself small like that right where it is.
 
-import { may, env, wait, animate, rand, chance } from '../core.js';
+import { env, wait, animate, rand, chance } from '../core.js';
 import { pulse } from '../companion.js';
 import { can } from '../catalog.js';
 import { chooseSpot, standHere } from '../acts.js';
@@ -30,13 +30,12 @@ function smallProp(me, x, y, k) {
 
 export default {
   label: 'Hides in text',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
     // The nearest line of text it can get to by walking and hopping (asked to, a Show me: any).
     const spot = can(me, 'text') ? chooseSpot(me, { only: 'text', reachable: !!me.idle, near: { x: me.x, y: me.y } }) : null;
-    if (spot && may(g, 'medium')) await travelTo({ ...spot, rest: 'stand' }, g);
+    if (spot) await travelTo({ ...spot, rest: 'stand' }, g);
     if (!me.anchor) return;
     const base = baseOf(me.anchor), q = base.geom();
     if (!q) return;

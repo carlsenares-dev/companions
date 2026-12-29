@@ -6,7 +6,7 @@
 // its eyes, the jewel tings, and gate, jewel and lights fade away. Without room beside it for the
 // gate, it keeps the jewel alone.
 
-import { may, env, wait, animate } from '../core.js';
+import { env, wait, animate } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -52,14 +52,13 @@ function paint(rows, colors, x, y, s, alpha, now, mid = false) {
 
 export default {
   label: 'Little shrine',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;
     standHere(me);
     setShape(me, 'normal', 'front');
     const room = roomBeside(me, TORII[0].length, { gap: 6 });
-    const gate = room && may(g, 'medium') && { kind: 'torii', owner: me, x: room.x, alpha: 0, draw(now) { paint(TORII, TORII_COLORS, gate.x, me.y, me.s, gate.alpha, now); } };
+    const gate = room && { kind: 'torii', owner: me, x: room.x, alpha: 0, draw(now) { paint(TORII, TORII_COLORS, gate.x, me.y, me.s, gate.alpha, now); } };
     const jewel = { kind: 'hoju', owner: me, x: me.x, y: me.y, alpha: 0, drawFront(now) { paint(JEWEL, JEWEL_COLORS, jewel.x, jewel.y, me.s, jewel.alpha, now, true); } };
     const lights = foxfireProp(me);
     try {

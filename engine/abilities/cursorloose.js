@@ -3,7 +3,7 @@
 // along until it knows when, pounces while it's off and lands as it comes on, and puts it back where it
 // belongs. Where there's no room beside it, the cursor hops onto its head, and Termi looks everywhere but there.
 
-import { may, wait, tick, animate, lerp, clockNow, isCurrent } from '../core.js';
+import { wait, tick, animate, lerp, clockNow, isCurrent } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -30,13 +30,12 @@ async function until(g, on, ms = 0) {
 
 export default {
   label: 'Chases cursor',
-  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);
     if (!me.anchor) return;
     setShape(me, 'normal', 'front');
-    const base = baseOf(me.anchor), room = may(g, 'medium') ? roomBeside(me, 16, { gap: 0 }) : null, dx0 = me.x - base.geom().x1;
+    const base = baseOf(me.anchor), room = roomBeside(me, 16, { gap: 0 }), dx0 = me.x - base.geom().x1;
     // Where the loose cursor is: at() gives it on screen. It's only seen while it's on, or held tight.
     const loose = { kind: 'looseCursor', owner: me, at: null, held: false, drawn: false, drawFront(now) {
       const q = loose.at?.();

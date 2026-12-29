@@ -204,7 +204,6 @@ export async function weigh(g, gF = null) {
 
 export default {
   label: 'Weighs heart',
-  size: 'medium',
   async idle(g) {
     const me = g.me, now = clockNow(), s = me.s;
     if (!me.anchor || me.anchor.rest === 'lean') return;

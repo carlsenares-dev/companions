@@ -17,7 +17,6 @@ const JITTER = 70;               // ms each pixel of a row may leave later than 
 
 export default {
   label: 'Pixel cloud',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

@@ -16,7 +16,6 @@ const PUFFS = [[-4, 0, 2.6], [0, -1, 3.4], [4, 0, 2.6], [-1.5, 1, 2.4], [2, 1, 2
 
 export default {
   label: 'Small storm',
-  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me);
     setShape(me, 'normal', 'front');

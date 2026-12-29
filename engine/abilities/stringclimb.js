@@ -15,7 +15,6 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 export default {
   label: 'String climb',
-  size: 'big',
   async travel(spot, g) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot), str = null;

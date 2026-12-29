@@ -6,7 +6,7 @@
 //
 // Where there's no room for a row, all the lids go up and Pip jumps up in the middle, has a look, and drops back.
 
-import { may, wait, isCurrent } from '../core.js';
+import { wait, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
@@ -45,7 +45,6 @@ async function onTheSpot(g, set) {
 
 export default {
   label: 'Opens up',
-  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);
@@ -55,7 +54,7 @@ export default {
     const set = dollsOf(me), [big, one, two, pip] = set.list;
     try {
       await knocked(g, set);
-      if (!side || !may(g, 'big')) { await onTheSpot(g, set); await wait(200, g); return; }
+      if (!side) { await onTheSpot(g, set); await wait(200, g); return; }
       big.eyes = away;
       await score(g, set.allOut(side));
       await wait(260, g);

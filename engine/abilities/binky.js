@@ -39,6 +39,5 @@ export async function binky(g, times = chance(0.35) ? 2 : 1) {
 
 export default {
   label: 'Happy jumps',
-  size: 'small',
   idle: g => { standHere(g.me); return binky(g); },
 };

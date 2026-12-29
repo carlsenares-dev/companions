@@ -57,7 +57,6 @@ const hop = (g, one, x1, y1, high, ms) => { const x0 = one.x, y0 = one.y; return
 
 export default {
   label: 'Hides worries',
-  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;
