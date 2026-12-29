@@ -196,8 +196,18 @@ test('more colors than a drawing can have are refused in words, and nothing floa
   assert.deepEqual([work.isOpen(), work.state().message.key, work.now().source === full], [false, 'tooManyPasted', true]);
 });
 
-test('a side that is made from the front takes no paste', () => {
-  const { work } = open(drawing(FRONT, { colors: { R: RED, B: BLUE } }));
+test('a pasted piece floats over a suggested side and makes it a side of its own when placed', () => {
+  const { work, steps } = open(drawing(FRONT, { colors: { R: RED, B: BLUE } })), before = work.now().source;
   select(work, at(1, 1), at(2, 2)); work.copy(); work.look('side'); work.paste();
-  assert.deepEqual([work.isOpen(), work.state().message.at], [false, 'locked']);
+  work.nudge([4, 0]);
+  assert.ok(work.open('float'));
+  assert.equal(work.picture().source.side.from, 'drawn');
+  assert.equal(work.now().source, before);
+  assert.equal(work.takeBack(), true);
+  assert.deepEqual(steps, []);
+  work.paste(); work.nudge([4, 0]); work.end();
+  assert.equal(work.now().source.side.from, 'drawn');
+  assert.equal(steps.length, 1);
+  work.undo();
+  assert.equal(work.now().source, before);
 });

@@ -95,6 +95,33 @@ await part('a file dropped before the page was ready', async () => {
     window.early.before && window.early.stopped && title() === 'Make your own' && one('.answer').textContent === `early.txt${STRINGS['made.take.no.damaged']}`);
 });
 
+await part('one unopened file goes for good', async () => {
+  const id = 'my-000000000001', place = 'draft.' + id, aside = place + '.damaged';
+  const at = part => focusOn(`problem:draft:${place}:${part}`);
+  const later = '7 {"format":"companion-draft","version":2}';
+  if (localStorage.getItem(place) !== null || localStorage.getItem(aside) !== null) throw new Error('test draft already present');
+  localStorage.setItem(place, later);
+  localStorage.setItem(aside, 'broken');
+  window.dispatchEvent(new StorageEvent('storage', { key: place, storageArea: localStorage }));
+  await until(() => at('delete'), 'the draft');
+  at('delete').click();
+  await frames();
+  check('asks in the line about a newer version', document.activeElement.dataset.focus,
+    document.activeElement === at('first') && its.row(at('first')).textContent.includes(STRINGS['made.problemNewer']));
+  key(at('first'), 'Escape');
+  await frames();
+  check('Escape leaves the file alone', document.activeElement.dataset.focus, document.activeElement === at('delete') && localStorage.getItem(place) === later);
+  at('delete').click();
+  await frames();
+  at('first').click();
+  await until(() => !at('delete') && !at('first'), 'the line to go');
+  check('only the confirmed draft went', localStorage.getItem(place), localStorage.getItem(place) === null && localStorage.getItem(aside) === 'broken');
+  focusOn(`problem:draft:${aside}:delete`).click();
+  await frames();
+  focusOn(`problem:draft:${aside}:first`).click();
+  await until(() => localStorage.getItem(aside) === null, 'the recovery copy to go');
+});
+
 await part('a skin is dropped on the page', async () => {
   const event = drag('dragover', one('#browser .page'), [await skin('gardener', 'Nova.png')]);
   check('a file over the page: the menu and the desktop show where it goes', `${one('.drop-here b').textContent}, ${getComputedStyle(one('#scene'), '::before').content}`,

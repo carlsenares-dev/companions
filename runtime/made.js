@@ -70,7 +70,7 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
   // written over what is kept. (A damaged file is made whole again by the next save.)
   const files = new Map();
   const sets = new Map();                                      // a companion's id, or EVERYONE -> the files in its lists (`of`)
-  const listeners = new Set();
+  const listeners = new Set(), problems = new Set();
   const unshown = new Map();                                   // id -> why the runtime doesn't show what is known (an error, or undefined)
   const turns = new Map();                                     // id -> the last thing asked of the runtime for it
   const giving = new Map();                                    // the same -> the promise that what is in those lists by then reaches the runtime
@@ -205,6 +205,7 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
   const store = follow(host, ({ id, rev, text }) => {
     const was = files.get(id) ?? null, read = text === null ? {} : readOne(id, text), { problem = null } = read;
     const kind = read.kind ?? (problem === 'refused' || problem === 'newer' ? kindOf(text) : null);
+    const problemBefore = newest.get(id)?.problem;
     newest.set(id, { rev, text, kind, problem });
     let is = null;
     if (read.kind) is = { rev, text, ...read };
@@ -213,6 +214,7 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       is = locked === was.locked ? was : { ...was, locked };
     }
     if (is) files.set(id, is); else files.delete(id);
+    if (problem || problemBefore) for (const fn of [...problems]) try { fn(id); } catch (error) { console.error(error); }
     if (is === was && was) return;
     // (Nobody else's design is touched. No skin, animation or hat was ever one of the runtime's designs.)
     if (isMadeId(id) && !(is && problem) && !(LISTS[was?.kind] && !kept(id))) inTurn(id, () => show(id));
@@ -253,9 +255,14 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     of: id => sets.get(id) ?? nothingOf(id),
     // fn(id) hears whose skins or animations have changed, with EVERYONE the shared lists. Returns a function that ends it.
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    onProblems(fn) {
+      problems.add(fn);
+      const off = host.onProblems?.(fn);
+      return () => { problems.delete(fn); off?.(); };
+    },
     // The ones left out, [{ id, rev, problem, kind, error }]: "damaged", "newer", "refused" or "too-big" (readKept),
     // "not-shown" (its design can't be loaded), and with id null "unreadable": there was no list. kind: where it's known.
-    // Their files are there: remove and restore work for them too, but no host deletes one that is too long to be read. (A skin
+    // Only the separate confirmation can delete one that is too long to be read. (A skin
     // of a companion somebody made that is just being deleted has a file for a moment, and is none of them.)
     problems: () => [...noList ? [noList] : [], ...[...newest].flatMap(([id, { rev, text, kind, problem }]) => {
       if (problem && kind === 'companion-skin' && readTaken(text)) return [];

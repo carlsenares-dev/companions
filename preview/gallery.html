@@ -92,7 +92,7 @@ async function opened(blob, file) {
 const empty = canvas => { canvas.width = canvas.height = 0; };
 
 try {
-  const sheets = only ? await buildPreviewSheets(only, show, JSON.parse(query.get('attacks'))) : await buildSheets(show);
+  const sheets = only ? await buildPreviewSheets(only, show) : await buildSheets(show);
   // The list of pictures and whether each changed; the pictures themselves are fetched one at a time with png(i), since
   // all of them together are too big for one message.
   window.galleryDone({ list: () => sheets.map(({ file, group, title, about, status, renderingNoise }) => ({ file, group, title, about, status, renderingNoise })),

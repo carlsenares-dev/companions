@@ -6,7 +6,7 @@
 import { BIT, JELLY, drawn, fileOf, idFor, inFile, scenario } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { CLAWD, HOSTS, hostWorld, insideOf, kindOf as kindIn, madeFile, madeSource, settle, skinFile } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
-import { kindOf } from '../engine/made-file.js';
+import { isMadeId, kindOf } from '../engine/made-file.js';
 import { openColoring } from '../maker/coloring.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 
@@ -23,8 +23,8 @@ function agree(window, when) {
     assert.equal(new Set(whose).size, whose.length, `${about}, one of them twice`);
     // (A companion taken in a second time, with other things in it, is there under an id of its own.)
     for (const id of new Set([...ALL, ...whose])) {
-      const list = window[what].list(id);
-      assert.equal(whose.includes(id), somethingIn(list) > 0, `${about}, and list('${id}') ${JSON.stringify(list)}`);
+      const list = window[what].list(id), isOnItsPage = what === 'animations' && isMadeId(id);   // (those of a companion somebody made are said by its own page alone)
+      assert.equal(whose.includes(id), !isOnItsPage && somethingIn(list) > 0, `${about}, and list('${id}') ${JSON.stringify(list)}`);
     }
   }
 }
@@ -117,7 +117,9 @@ async function play(seed, kind, { finish, observed }) {
     await finish(first.made.takeIn(madeFile(PEBBLE, 'Pebble', { skins: [{ id: idFor(103), n: 21 }], animations: [{ id: idFor(104), n: 22 }] })));
     await finish(Promise.all([first.drafts.keep(MOSS, madeSource({ skins: [{ id: idFor(105), n: 23 }] }), 'Moss'), first.drafts.flush()]));
     for (let i = 0; i < STEPS; i++) {
-      const window = one(random, w.windows), step = one(random, chance(0.8) ? OFTEN : RARE), what = one(random, KINDS), companion = one(random, ALL);
+      const window = one(random, w.windows), step = one(random, chance(0.8) ? OFTEN : RARE), what = one(random, KINDS), any = one(random, ALL);
+      // (A made companion's animations are in its own file, and what is done to them has tests of its own.)
+      const companion = what === 'animations' && isMadeId(any) ? BIT : any;
       trail.push(`${step} ${what} ${companion}`);
       const does = DOES[step](window, what, companion), state = observed(does);
       if (!state.done && !window.closed) agree(window, `in the middle of step ${trail.length}, ${trail.at(-1)}`);

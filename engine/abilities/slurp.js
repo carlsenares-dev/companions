@@ -40,7 +40,7 @@ export default {
       if (home) suckedIn(mite, home(), m, dir, from.s, t);
       else if (caught) { mite.x = from.x + (m.x - from.x) * k; mite.y = from.y + (m.y + 2 * s - from.y) * k; mite.alpha = clamp((1 - t) * 4, 0, 1); }
       if (Math.random() < 0.8) {                     // a rush of water drops with it
-        const far = (mite.missed && mite.way === 'back' ? rand(1, 4) : rand(4, 12)) * s;
+        const far = rand(4, 12) * s;
         fx.emit({ kind: 'square', x: m.x + dir * far, y: m.y + rand(-4, 4) * s, vx: -dir * far * 4, vy: 0, life: 220, size: rand(0.4, 0.8), color: pick(WATER), fade: 0.9 });
       }
     });

@@ -181,21 +181,21 @@ test('in a low window the whole side bar scrolls, not only the rows in it, and t
   assert.match(bare(PARTS.frame), /& \.list \{[^}]*overflow: hidden auto;/);
 });
 
-test('the paper stays neutral for judging paint in any color of the window', () => {
-  for (const { name, mode, values } of LISTS) for (const key of ['squares', 'checks']) {
-    assert.equal(values[key], COLORS.sky[mode][key], name);
-    const channels = values[key].slice(1).match(/../g).map(part => parseInt(part, 16));
-    assert.ok(Math.max(...channels) - Math.min(...channels) <= 8, name);
+test('the paper is the companions’ sky, the same in any color of the window, and the dots of its empty squares can be seen', () => {
+  for (const { name, mode, values } of LISTS) for (const key of ['stage', 'stage-ink']) assert.equal(values[key], COLORS.sky[mode][key], name);
+  const [, share] = editor.match(/\.ed-paper \{[^}]*color-mix\(in srgb, var\(--stage-ink\) (\d+)%, var\(--stage\)\)[^}]*var\(--stage\); \}/);
+  for (const { name, values } of LISTS) {
+    const parts = key => values[key].slice(1).match(/../g).map(part => parseInt(part, 16)), sky = parts('stage'), dot = parts('stage-ink').map((part, i) => Math.round(sky[i] + (part - sky[i]) * share / 100));
+    assert.ok(apart(`#${dot.map(part => part.toString(16).padStart(2, '0')).join('')}`, values.stage) >= 1.7, name);
   }
-  assert.match(editor, /\.ed-paper \{[^}]*var\(--checks\)[^}]*var\(--squares\)/);
   assert.match(stage, /--back: var\(--preview-light\)/);
 });
 
 test('the lines on the drawing carry both a light and a dark color', () => {
   // Ink and sheet, and set and set-ink, are checked against each other in READ above.
   for (const [css, selector, one, other] of [
-    ...['ed-middle', 'ed-hover', 'ed-frame', 'ed-cursor'].map(name => [editor, name, 'ink', 'sheet']),
-    [editor, 'ed-mark:is(.auto', 'set', 'set-ink'], [WAYS_CSS, 'ed-frame-part', 'set', 'set-ink'],
+    ...['ed-hover', 'ed-frame', 'ed-cursor'].map(name => [editor, name, 'ink', 'sheet']),
+    [editor, 'ed-middle', 'set', 'set-ink'], [editor, 'ed-mark:is(.auto', 'set', 'set-ink'], [WAYS_CSS, 'ed-frame-part', 'set', 'set-ink'],
   ]) {
     const rule = css.split('\n').find(line => line.startsWith(`.companion-editor .${selector}`) && line.includes(`var(--${one})`));
     assert.ok(rule?.includes(`var(--${other})`), selector);

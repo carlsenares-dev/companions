@@ -302,22 +302,9 @@ fn deep_nesting_answers_without_leaving_a_partial_draft() {
         "]".repeat(4096),
     );
 
-    let mut announced = false;
-    match save(&made, FIRST, &text, |_| announced = true) {
-        Ok(_) => {
-            assert!(announced);
-            let mut expected = before;
-            expected.insert(active(FIRST).into(), Item::Bytes(text.as_bytes().to_vec()));
-            assert_eq!(folder.snapshot(), expected);
-            assert_whole(&folder.open(), FIRST, &text);
-        }
-        Err(error) => {
-            refused::<Saved>(Err(error), "not-a-companion");
-            assert!(!announced);
-            assert_eq!(folder.snapshot(), before);
-            assert_whole(&folder.open(), FIRST, ORIGINAL);
-        }
-    }
+    refused(save(&made, FIRST, &text, no_change), "not-a-companion");
+    assert_eq!(folder.snapshot(), before);
+    assert_whole(&folder.open(), FIRST, ORIGINAL);
 }
 
 #[test]
@@ -633,7 +620,7 @@ fn a_second_damaged_draft_does_not_overwrite_the_first_recovery_copy() {
 
     assert_eq!(
         made.problems(),
-        [problem(FIRST, Trouble::Damaged, &second_name)]
+        [problem(FIRST, Trouble::Damaged, &first_name), problem(FIRST, Trouble::Damaged, &second_name)]
     );
     assert!(made.whole().files.is_empty());
     assert_absent(&folder, &active(FIRST));

@@ -3,6 +3,17 @@
 // element's style set from code is fine.
 import { svgFrom } from './svg.js';
 
+// A button that just appeared must not take the second click of a double
+// click, or a repeated Enter. A fresh keyboard press works immediately.
+export function continuesPress(event, since) {
+  if (event.type === 'keydown' ? event.key === 'Enter' && event.repeat : event.detail && Date.now() - since < 400) {
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
+  return false;
+}
+
 // An element: h('button', { class: 'show', onclick, 'aria-label': … }, child, …). `text` sets its
 // text, `style` an object of style properties; other keys are attributes (true/false add or omit).
 export function h(tag, props = {}, ...children) {
@@ -80,11 +91,13 @@ function arrowStep(row, key) {
 // Only the choices take part, even where each has other buttons beside it.
 export function radioKeys(event) {
   const group = event.currentTarget;
-  if (!event.target.matches('[role="radio"]') || event.metaKey || event.ctrlKey || event.altKey) return;
+  const selector = event.target.dataset?.choice ? '[data-choice]' : '[role="radio"]';
+  if (!event.target.matches(selector) || event.metaKey || event.ctrlKey || event.altKey) return;
   const step = arrowStep(group, event.key);
   if (!step) return;
   event.preventDefault();
-  const buttons = [...group.querySelectorAll('[role="radio"]')], at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
+  const buttons = [...group.querySelectorAll(selector)].filter(button => button.dataset?.choice === event.target.dataset?.choice), at = buttons.indexOf(event.target), next = buttons[(at + step + buttons.length) % buttons.length];
+  if (next === event.target) return;
   next.focus();
   next.click();
 }

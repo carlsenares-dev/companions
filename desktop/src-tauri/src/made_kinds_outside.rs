@@ -369,6 +369,8 @@ impl Model {
                 if draft.days > 30 && (draft.kind.good() || draft.kind == Kind::Damaged) {
                     self.disk.remove(&name);
                 }
+            } else if let Some((id, _)) = name.split_once(".damaged") {
+                problems.push((id.to_owned(), "damaged".to_owned(), name.clone()));
             } else if let Some(id) = name.strip_suffix(".json").filter(|id| id.len() == 15) {
                 if draft.kind.good() {
                     self.known.insert(
@@ -406,9 +408,10 @@ impl Model {
         assert_eq!(actual, expected);
         assert_eq!(listed.rev, expected.len() as u64);
         let mut actual = made
-            .problems()
+            .listed_problems()
             .into_iter()
-            .map(|problem| {
+            .map(|row| {
+                let problem = row.info;
                 let word = json!(problem.problem);
                 (problem.id, word.as_str().unwrap().to_owned(), problem.file)
             })
@@ -936,7 +939,7 @@ fn envelope_forms_keep_or_quarantine_the_original_bytes() {
         ("1", "damaged"),
         ("\"text\"", "damaged"),
         ("", "damaged"),
-        (&deep, ""),
+        (&deep, "damaged"),
     ];
     cases.extend(
         envelopes

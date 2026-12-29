@@ -3,7 +3,6 @@
 // far too many to bear. Fluff flies, the pest gives up, and the spider pulls up its socks.
 
 import { wait, animate, clamp, rand, pick } from '../core.js';
-import { flurry } from './knockback.js';
 import { setShape } from '../companion.js';
 import { killMite } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -31,14 +30,12 @@ export default {
     }
     await wiggle(g, dir, 420);
     // Onto it from above (where it is as it lands: it may have run).
-    const front = mite.foe ? me.shapes.side.bw * s / 2 + 2 * mite.s : 2 * s;
     me.moving = true;
-    try { await leapTo(g, () => ({ x: onSurface(me, mite.x - dir * front), y: me.y }), { over: 13, ms: 420 }); } finally { me.moving = false; }
+    try { await leapTo(g, () => ({ x: onSurface(me, mite.x - dir * 2 * s), y: me.y }), { over: 13, ms: 420 }); } finally { me.moving = false; }
     const q = me.anchor && baseOf(me.anchor).geom();
     if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };
     // Eight socks, one after the other.
     const colors = allColors(me), y = groundOf(mite);
-    flurry(g, mite, 140, 0.65);
     p.legs = 'walk';
     for (let k = 0; k < TAPS; k++) {
       p.stride = k * Math.PI;

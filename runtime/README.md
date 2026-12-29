@@ -567,11 +567,19 @@ who is on screen wasn't saved.
 `bindMade` returns `ready` (a promise: what was kept is here, also what was told while the list was read),
 `kept(id)` (a companion's `{ rev, text, design, source, locked }`, with `built` when its file has it, or null), `all()` (the companions' ids; `all(kind)`: those
 of another kind), `shown(id)` (whether the runtime shows what is kept), `problems()` (`[{ id, rev, problem, kind, error }]`:
-the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, which are there all the same and can be
-removed and restored (but no host deletes one that is `too-big`: it refuses with `newer`), with their kind where the text says one; with id null and `unreadable` there was no list;
-not in it is the file that a deleted skin of a companion somebody made has for a moment, `maker/skins-in-drawing.js`),
+the files left out, `damaged`, `newer`, `refused`, `too-big` or `not-shown`, with their kind where the text says one.
+With id null and `unreadable` there was no list. A deleted skin's temporary file is left out, see `maker/skins-in-drawing.js`),
 `settled(id)` (a promise: all that was heard of that one so far has reached the runtime, for a skin: its companion has it;
 it never rejects) and `stop()`.
+
+A host's `problems()` adds the entries left out of its list, including any damaged copies kept aside.
+`onProblems(fn)` tells when they change. For a refused, damaged, newer or oversized file,
+`problemEntry(row)` gives the exact name, a stamp and a `remove()` bound to that entry. Only the second press calls it.
+It checks the entry again under the lock and returns true only after removing it for good.
+There is no permanent delete for a file skipped for lack of room or one that could not be read this time.
+The desktop's ordinary changes protect newer and oversized files. The preview also protects newer drafts.
+Its ordinary deletion of a made file accepts a newer version within the size limit. Undo can bring it back
+by its number even when the file is omitted from the list of deleted ones.
 
 For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
@@ -590,10 +598,19 @@ nothing, and one that can't be used costs the others nothing. It puts nobody on 
 that, once `ready`. `preview/kept.js` is a host that keeps them in the browser's storage,
 `desktop/app/made-host.js` the one of the desktop app.
 
+Known limits of file storage
+
+- Another program can replace a desktop file between the last check and removal. The replacement can then be removed.
+- Without Web Locks a second tab can write between the preview's last comparison and removal, losing that write.
+- With a hand-written change number near the maximum, a reloaded tab can reuse a deletion number and an old Undo can restore a different drawing.
+- Near that same maximum, freeing space in another tab can cost the first tab its cached Undo even after space is available again.
+- A folder with a file's name can appear as an unreadable file and has to be moved out of the way outside the app.
+- If the `made` folder itself is a link, permanent deletion refuses the operation and the line stays.
+
 Known limits of the preview, when it is open in two tabs:
 - Both save who is on screen in the same place, so the list of the tab that changed it last counts at the next start.
 - When both delete the same companion, only the first can bring it back: Undo in the other one says that it's gone.
-- A notice about a damaged file can be old: a tab doesn't look again when the other one has made the file whole.
+- A notice about a damaged file can be old until the tab hears about a repair or checks the entry again.
 
 Another one, in one tab too: it keeps one deleted file of an id. Of two drawings for the same companion that were discarded one after
 the other, only the last can come back. (What this tab took away itself, its own Undo brings back from the tab's copy, as long as
