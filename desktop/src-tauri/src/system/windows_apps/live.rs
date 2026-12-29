@@ -4,15 +4,19 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::io::Write;
+use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ::windows::core::{w, Result};
-use ::windows::Win32::Foundation::HWND;
+use ::windows::core::{w, HSTRING, PCWSTR, Result};
+use ::windows::Win32::Foundation::{ERROR_SUCCESS, HWND};
 use ::windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
+use ::windows::Win32::System::Registry::{
+    RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_ROUTINE_FLAGS, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6432KEY, RRF_SUBKEY_WOW6464KEY,
+};
 use ::windows::Win32::UI::Accessibility::{
     UIA_ButtonControlTypeId, UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_GroupControlTypeId, UIA_ImageControlTypeId, UIA_PaneControlTypeId, UIA_WindowControlTypeId,
 };
@@ -20,7 +24,7 @@ use ::windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_A, VK_ESCAPE, VK_F11, VK_LWIN, VK_MENU, VK_N, VK_S, VK_TAB, VK_W, VK_Z,
 };
 use ::windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowExW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_MAXIMIZE, SW_RESTORE,
+    FindWindowExW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, SetForegroundWindow, ShowWindow, SW_MAXIMIZE, SW_RESTORE,
 };
 
 use super::super::f11::{self, Sight};
@@ -36,15 +40,62 @@ thread_local! {
     pub(super) static ANSWERS: RefCell<Vec<(i32, i32, i32, Rect, Result<Option<usize>>)>> = const { RefCell::new(Vec::new()) };
 }
 
-const CHROME: &str = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-const EDGE: &str = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+struct Browser {
+    name: &'static str,
+    exe: &'static str,
+    fallback: &'static str,
+}
 
-fn installed(browser: &&str) -> bool {
-    std::path::Path::new(browser).exists()
+const BROWSERS: [Browser; 2] = [
+    Browser { name: "Chrome", exe: "chrome.exe", fallback: "C:/Program Files/Google/Chrome/Application/chrome.exe" },
+    Browser { name: "Edge", exe: "msedge.exe", fallback: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" },
+];
+
+fn app_path(exe: &str, hive: HKEY, view: REG_ROUTINE_FLAGS) -> Option<PathBuf> {
+    let key = HSTRING::from(format!(r"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}"));
+    let flags = RRF_RT_REG_SZ | view;
+    let mut bytes = 0;
+    // SAFETY: the terminated subkey and size outlive these calls. The second buffer has the size passed to Windows.
+    unsafe {
+        if RegGetValueW(hive, &key, PCWSTR::null(), flags, None, None, Some(&mut bytes)) != ERROR_SUCCESS {
+            return None;
+        }
+        if bytes < 2 { return None; }
+        let mut text = vec![0u16; (bytes as usize).div_ceil(2)];
+        if RegGetValueW(hive, &key, PCWSTR::null(), flags, None, Some(text.as_mut_ptr().cast()), Some(&mut bytes)) != ERROR_SUCCESS {
+            return None;
+        }
+        let end = text.iter().position(|&c| c == 0)?;
+        (end > 0).then(|| std::ffi::OsString::from_wide(&text[..end]).into())
+    }
+}
+
+fn browser_path(browser: &Browser, registered: impl Fn(&str, HKEY, REG_ROUTINE_FLAGS) -> Option<PathBuf>, is_file: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    [
+        (HKEY_CURRENT_USER, Default::default()),
+        (HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6464KEY),
+        (HKEY_LOCAL_MACHINE, RRF_SUBKEY_WOW6432KEY),
+    ]
+        .into_iter()
+        .filter_map(|(hive, view)| registered(browser.exe, hive, view))
+        .chain(std::iter::once(PathBuf::from(browser.fallback)))
+        .map(|path| if path.extension().is_none() { path.with_extension("exe") } else { path })
+        .find(|path| path.is_absolute() && is_file(path))
+}
+
+fn browser_paths(
+    registered: impl Fn(&str, HKEY, REG_ROUTINE_FLAGS) -> Option<PathBuf>,
+    is_file: impl Fn(&Path) -> bool,
+) -> [Option<PathBuf>; BROWSERS.len()] {
+    BROWSERS.each_ref().map(|browser| browser_path(browser, &registered, &is_file))
+}
+
+pub(super) fn installed_browsers() -> [Option<PathBuf>; BROWSERS.len()] {
+    browser_paths(app_path, Path::is_file)
 }
 
 /// That browser with a profile of its own in this folder, not started yet.
-fn with_profile(browser: &str, folder: &Path) -> Command {
+fn with_profile(browser: &Path, folder: &Path) -> Command {
     let mut start = Command::new(browser);
     start
         .args(["--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-audio-output", "--force-device-scale-factor=1", "--window-position=20,20", "--window-size=900,700"])
@@ -61,7 +112,7 @@ fn written(folder: &Path, name: &str, html: &str) -> String {
 
 /// A browser that shows one page. It ends with it.
 pub(super) struct Shown {
-    browser: String,
+    browser: PathBuf,
     child: Child,
     folder: PathBuf,
 }
@@ -69,11 +120,11 @@ pub(super) struct Shown {
 impl Shown {
     /// In a window without a toolbar.
     pub(super) fn page(name: &str, html: &str) -> Shown {
-        Shown::open([CHROME, EDGE].into_iter().find(installed).expect("a browser"), name, html, "--app=")
+        Shown::open(&installed_browsers().into_iter().flatten().next().expect("a browser"), name, html, "--app=")
     }
 
     /// `before`: what the page's address begins with.
-    pub(super) fn open(browser: &str, name: &str, html: &str, before: &str) -> Shown {
+    pub(super) fn open(browser: &Path, name: &str, html: &str, before: &str) -> Shown {
         let folder = std::env::temp_dir().join(format!("companions-live-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let page = written(&folder, "page.html", html);
@@ -348,23 +399,41 @@ fn live_what_windows_opens_over_the_screen() {
 }
 
 /// So long a step may take, whatever it waits for: the browser that opens (a minute, `comes_forward`), or a thread that has to end.
-const STEP: Duration = Duration::from_secs(90);
+pub(super) const STEP: Duration = Duration::from_secs(90);
 
 /// Every browser that is installed goes through this, at least one; it tells of each of its steps as that begins, and gives what is wrong.
-pub(super) fn through_browsers(tried: impl Fn(&str, &mpsc::Sender<String>) -> Vec<String>) {
-    let (there, not): (Vec<&str>, Vec<&str>) = [CHROME, EDGE].into_iter().partition(installed);
-    println!("installed: {there:?}, not here: {not:?}");
-    assert!(!there.is_empty(), "no browser is installed here");
+pub(super) fn through_browsers(
+    discover: impl FnOnce() -> [Option<PathBuf>; BROWSERS.len()],
+    limit: Duration,
+    tried: impl Fn(&Path, &str, &mpsc::Sender<String>) -> Vec<String>,
+) {
     let (tell, steps) = mpsc::channel();
     // (A call that never comes back can't be ended, only the whole test. Past what the test harness keeps to itself.)
-    thread::spawn(move || {
-        if let Some(step) = f11::stuck(&steps, STEP) {
-            let _ = writeln!(std::io::stderr(), "{step}: not over after {} s", STEP.as_secs());
+    let watchdog = thread::spawn(move || {
+        if let Some(step) = f11::stuck(&steps, limit) {
+            let _ = writeln!(std::io::stderr(), "{step}: not over after {} s", limit.as_secs());
             std::process::exit(101);
         }
     });
-    let wrong: Vec<String> = there.into_iter().flat_map(|browser| tried(browser, &tell)).collect();
+    tell.send("finding browsers".into()).unwrap();
+    let paths = discover();
+    for (browser, path) in BROWSERS.iter().zip(&paths) {
+        match path {
+            Some(path) => println!("{}: {}", browser.name, path.display()),
+            None => println!("{}: not installed", browser.name),
+        }
+    }
+    assert!(paths.iter().any(Option::is_some), "no browser is installed here");
+    let wrong: Vec<String> = BROWSERS.iter().zip(paths).filter_map(|(browser, path)| Some((browser, path?)))
+        .flat_map(|(browser, path)| tried(&path, browser.exe, &tell)).collect();
+    drop(tell);
+    watchdog.join().unwrap();
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+fn close_browser_step<T>(tell: &mpsc::Sender<String>, program: &str, resources: T) {
+    tell.send(format!("{program} closing")).unwrap();
+    drop(resources);
 }
 
 /// A browser's window as it opens, maximized, in full screen (F11) and out of it again, looked at as the app does: its page has places
@@ -378,12 +447,11 @@ fn live_a_browser_in_full_screen_and_out_of_it() {
     let html = "<!doctype html><meta charset=utf-8><title>Places</title><style>body{margin:60px;font:18px sans-serif}p{margin:0 0 60px;width:300px}</style>\
         <h1>Lines</h1><p>One line<p>Another line<p>A third line<p>A fourth line<p><button>A button</button><p><input placeholder=\"A field\">\
         <script>const say = () => { document.title = `h${innerHeight} Places`; }; onresize = say; say();</script>";
-    through_browsers(|browser, tell| through_full_screen(browser, html, tell));
+    through_browsers(installed_browsers, STEP, |path, program, tell| through_full_screen(path, program, html, tell));
 }
 
 /// That for one browser, telling of each step as it begins. What is wrong.
-fn through_full_screen(browser: &str, html: &str, tell: &mpsc::Sender<String>) -> Vec<String> {
-    let program = browser.rsplit('/').next().unwrap_or_default();
+fn through_full_screen(browser: &Path, program: &str, html: &str, tell: &mpsc::Sender<String>) -> Vec<String> {
     let begins = |step: &str| tell.send(format!("{program} {step}")).unwrap();
     begins("opening");
     let shown = Shown::open(browser, &format!("full-screen-{program}"), html, "");
@@ -400,24 +468,28 @@ fn through_full_screen(browser: &str, html: &str, tell: &mpsc::Sender<String>) -
         let high: i32 = title(window).strip_prefix('h').and_then(|t| t.split(' ').next()?.parse().ok()).unwrap_or(0);
         let places: Vec<i32> = snap.spots.iter().filter(|s| s.on == On::Window(id) && s.free()).map(|s| s.y).collect();
         let page = places.iter().filter(|&&y| y > its.bottom - high).count();
-        (Sight { own: f11::monitor_of(&its, &snap.monitors), full: snap.fullscreen, bars: places.len() - page, page }, its)
+        // SAFETY: a query to the browser's window. Windows returns false for a handle that is gone.
+        let maximized = unsafe { IsZoomed(window) }.as_bool();
+        (Sight { own: f11::monitor_of(&its, &snap.monitors), full: snap.fullscreen, bars: places.len() - page, page, maximized }, its)
     };
     let mut wrong = Vec::new();
-    let steps: [(&str, bool, &dyn Fn()); 6] = [
-        ("as it opens", false, &|| {}),
-        // SAFETY: requests to a window; one that is gone does nothing.
-        ("maximized", false, &|| unsafe { let _ = ShowWindow(window, SW_MAXIMIZE); }),
-        ("in full screen", true, &|| press(&[VK_F11])),
-        ("out of it", false, &|| press(&[VK_F11])),
-        ("in full screen from a smaller window", true, &|| {
+    // SAFETY: requests to, or queries of, a window. A handle that is gone does nothing.
+    let steps: [(&str, bool, Option<bool>, &dyn Fn()); 6] = [
+        ("as it opens", false, Some(false), &|| unsafe {
+            if IsZoomed(window).as_bool() { let _ = ShowWindow(window, SW_RESTORE); }
+        }),
+        ("maximized", false, Some(true), &|| unsafe { let _ = ShowWindow(window, SW_MAXIMIZE); }),
+        ("in full screen", true, None, &|| press(&[VK_F11])),
+        ("out of it", false, None, &|| press(&[VK_F11])),
+        ("in full screen from a smaller window", true, None, &|| {
             // SAFETY: as above.
             let _ = unsafe { ShowWindow(window, SW_RESTORE) };
             thread::sleep(Duration::from_secs(1));
             press(&[VK_F11]);
         }),
-        ("out of that", false, &|| press(&[VK_F11])),
+        ("out of that", false, None, &|| press(&[VK_F11])),
     ];
-    for (name, full, act) in steps {
+    for (name, full, maximized, act) in steps {
         begins(name);
         act();
         thread::sleep(Duration::from_millis(300));
@@ -425,21 +497,107 @@ fn through_full_screen(browser: &str, html: &str, tell: &mpsc::Sender<String>) -
         loop {
             let seen = look();
             let why = f11::wrong(&seen.0, full);
+            let zoom = maximized.and_then(|wanted| f11::wrong_maximize(&seen.0, wanted));
             // (A few seconds more for what comes later.)
-            let over = started.elapsed() > Duration::from_secs(if why.is_none() { 5 } else { 20 });
+            let over = started.elapsed() > Duration::from_secs(if why.is_some() { 20 } else if zoom.is_some() { 9 } else { 5 });
             if last.as_ref() != Some(&seen) {
-                let (Sight { full, own, bars, page }, at) = &seen;
-                println!("{program} {name}, after {} ms: {} by {} at {}, {} on {own:?}, in full screen {full:?}, {bars} places on its bars, {page} in the page", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top);
+                let (Sight { full, own, bars, page, maximized }, at) = &seen;
+                println!("{program} {name}, after {} ms: {} by {} at {}, {} on {own:?}, maximized: {maximized}, in full screen {full:?}, {bars} places on its bars, {page} in the page", started.elapsed().as_millis(), at.width(), at.height(), at.left, at.top);
                 last = Some(seen);
             }
             if over {
-                wrong.extend(why.map(|why| format!("{program} {name}: {why}")));
+                wrong.extend(why.as_deref().into_iter().chain(zoom).map(|why| format!("{program} {name}: {why}")));
                 break;
             }
             thread::sleep(Duration::from_millis(100));
         }
     }
-    begins("closing");
-    drop(watcher);
+    close_browser_step(tell, program, (watcher, shown));
     wrong
+}
+
+#[test]
+fn a_registered_browser_elsewhere_runs_alongside_one_at_its_fallback() {
+    let chrome = Path::new("D:/User Apps/Chrome/chrome.exe");
+    let edge = Path::new(BROWSERS[1].fallback);
+    let lookup = |exe: &str, hive, _| (exe == "chrome.exe" && hive == HKEY_CURRENT_USER).then(|| chrome.to_path_buf());
+    let ran = RefCell::new(Vec::new());
+    through_browsers(
+        || browser_paths(lookup, |path| path == chrome || path == edge),
+        STEP,
+        |path, program, _| {
+            ran.borrow_mut().push((program.to_owned(), path.to_path_buf()));
+            Vec::new()
+        },
+    );
+    assert_eq!(ran.into_inner(), [("chrome.exe".to_owned(), chrome.to_path_buf()), ("msedge.exe".to_owned(), edge.to_path_buf())]);
+}
+
+#[test]
+fn a_stale_user_path_falls_through_to_the_machine_and_edge_can_be_absent() {
+    let machine = Path::new("D:/Browsers/chrome.exe");
+    for machine_view in [RRF_SUBKEY_WOW6464KEY, RRF_SUBKEY_WOW6432KEY] {
+        let paths = browser_paths(|exe, hive, view| {
+            if exe != "chrome.exe" { return None; }
+            if hive == HKEY_CURRENT_USER { return Some(PathBuf::from("D:/Gone/chrome.exe")); }
+            (hive == HKEY_LOCAL_MACHINE && view == machine_view).then(|| machine.with_extension(""))
+        }, |path| path == machine);
+        assert_eq!(paths, [Some(machine.to_path_buf()), None]);
+    }
+}
+
+#[test]
+fn browser_watchdog_child() {
+    let Ok(hang) = std::env::var("COMPANIONS_TEST_BROWSER_WATCHDOG") else { return };
+    struct NeverCloses;
+    impl Drop for NeverCloses {
+        fn drop(&mut self) {
+            loop { thread::park(); }
+        }
+    }
+    through_browsers(
+        || [Some(PathBuf::from(BROWSERS[0].fallback)), None],
+        Duration::from_secs(3),
+        |_, program, tell| {
+            tell.send(format!("{program} opening")).unwrap();
+            if hang == "closing" {
+                close_browser_step(tell, program, NeverCloses);
+            } else {
+                loop { thread::park(); }
+            }
+            Vec::new()
+        },
+    );
+}
+
+fn watchdog_exits_at(step: &str) {
+    let module = module_path!().split_once("::").unwrap().1;
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", &format!("{module}::browser_watchdog_child"), "--nocapture"])
+        .env("COMPANIONS_TEST_BROWSER_WATCHDOG", step)
+        .stderr(std::process::Stdio::piped())
+        .spawn().unwrap();
+    let start = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() >= Duration::from_secs(15) {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("browser test hung during {step} without a watchdog exit");
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    let stopped = child.wait_with_output().unwrap();
+    let error = String::from_utf8_lossy(&stopped.stderr);
+    assert_eq!(stopped.status.code(), Some(101), "{error}");
+    assert!(error.contains(&format!("chrome.exe {step}: not over after")), "{error}");
+}
+
+#[test]
+fn browser_watchdog_ends_the_run_during_a_step() {
+    watchdog_exits_at("opening");
+}
+
+#[test]
+fn browser_watchdog_ends_the_run_during_teardown() {
+    watchdog_exits_at("closing");
 }

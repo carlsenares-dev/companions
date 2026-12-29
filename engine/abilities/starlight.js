@@ -34,12 +34,12 @@ export function mote(me, x, y, colors = starlightOf(me)) {
 // A star of light, drawn in front of everyone: a bright middle with four long rays, `size` of her
 // pixels from the middle to a ray's tip, and four short ones between them, twinkling. Move it
 // with x and y, grow it with size, fade it with alpha.
-export function starProp(me, { x = 0, y = 0, size = 3 } = {}) {
+export function starProp(me, { x = 0, y = 0, size = 3, shimmer = 0.15 } = {}) {
   const colors = starlightOf(me);
   const prop = { kind: 'star', owner: me, x, y, size, alpha: 1 };
   prop.drawFront = now => {
     const ctx = env.ctx, s = me.s, X = Math.round(prop.x), Y = Math.round(prop.y);
-    const n = Math.max(1, Math.round(prop.size * (1 + 0.15 * Math.sin(now / 60))));
+    const n = Math.max(1, Math.round(prop.size * (1 + shimmer * Math.sin(now / 60))));
     const dot = (c, r, col) => { ctx.fillStyle = col; ctx.fillRect(X + Math.round((c - 0.5) * s), Y + Math.round((r - 0.5) * s), s, s); };
     // Its long rays, fading out toward their tips, then the short ones.
     for (let k = n; k >= 1; k--) {

@@ -20,7 +20,7 @@
 
 import { clockNow } from '../clock.js';
 import { may, tick, wait, animate, rand, chance, isCurrent } from '../core.js';
-import { cast, setShape, fits } from '../companion.js';
+import { cast, setShape, fits, groundLift } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -279,13 +279,39 @@ async function gameOver(g, sc, texts, { gC, key }) {
   await wait(250, g);
 }
 
+// Two low hops, then it leans forward to see where the cactus went.
+async function lowHops(g) {
+  const me = g.me, p = me.pose;
+  const { target, view, face, rot, rotAround, jump } = me, { eyes } = p, shape = { ...me.shape };
+  setShape(me, 'side', 'side');
+  try {
+    await wait(600, g);
+    for (const height of [3, 5]) {
+      await animate(1500, g, t => { me.jump = height * me.s * Math.sin(Math.PI * t) ** 2; });
+      me.jump = 0;
+      await wait(900, g);
+    }
+    me.rotAround = 'center';
+    p.eyes = 'down';
+    await animate(3000, g, t => {
+      me.rot = me.face * 0.24 * Math.sin(Math.PI * t);
+      me.jump = groundLift(me, me.rot) * me.s;
+    });
+    me.target = target;
+    await wait(400, g);
+  } finally {
+    Object.assign(me, { target, view, face, rot, rotAround, jump, shape });
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Dino game',
   size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me);
-    if (!may(g, 'big')) return spriteJump(g, { x: me.x, y: me.y }, { over: 12 });
+    if (!may(g, 'big')) return lowHops(g);
     const base = me.anchor && baseOf(me.anchor);
     // With a friend about now and then (asked to, by Show me, it always tries): the nearest one.
     const due = !me.idle || clockNow() - (me.dinoGameAt ?? -Infinity) > AGAIN * gatherings().wait;

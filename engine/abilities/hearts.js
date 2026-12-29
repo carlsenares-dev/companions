@@ -69,11 +69,11 @@ export function heartBurst(me, x, y, n = 6, speed = 12) {
 // A heart as a prop, drawn in front of everyone: its middle at (x, y), `size` 0..3, in her colors;
 // beating (beat: ms a beat, 0 for none) by a size up now and then. Move it, change its size, fade
 // it with alpha (the stage draws it so).
-export function heartProp(me, { x = me.x, y = me.y, size = 1, beat = 0, colors = heartColors(me) } = {}) {
+export function heartProp(me, { x = me.x, y = me.y, size = 1, beat = 0, colors = heartColors(me), pixel = 0.8 } = {}) {
   const prop = { kind: 'heart', owner: me, x, y, size, beat, alpha: 1, colors };
   prop.drawFront = now => {
     const up = prop.beat && (now % prop.beat) < prop.beat * 0.22 ? 1 : 0;
-    blit(heartPx(Math.round(prop.size) + up, prop.colors), prop.x, prop.y, Math.max(1, Math.round(me.s * 0.8)), now, null);
+    blit(heartPx(Math.round(prop.size) + up, prop.colors), prop.x, prop.y, Math.max(1, Math.round(me.s * pixel)), now, null);
   };
   props.add(prop);
   return prop;

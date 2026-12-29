@@ -4,9 +4,12 @@
 // a hut again.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, rand, pick } from '../core.js';
+import { may, animate, clamp, easeInOut, tick, wait, rand, pick } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
+import { blendHex } from '../color.js';
+import { layOver, takeOff } from '../look-over.js';
+import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { chimneyOf, puff, patterFeet } from './hutparts.js';
 import { smokeRing } from './smokering.js';
@@ -18,10 +21,50 @@ const BREWS = [
   { light: { G: 'c', g: 'C', H: 'c' }, smoke: ['#9BE0FF', '#4FA3E8', '#D3F2FF', '#74C3F5'] },
 ];
 
+// Three small puffs drift up as the window glows pink and warms back to gold.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes, variant } = p;
+  standHere(me);
+  if (!me.anchor) return;
+  const { light, smoke } = BREWS[1], colors = [blendHex(smoke[1], '#765764', 0.35), '#86556F'];
+  let glow = 0;
+  const window = { make(under, design) {
+    const own = under.design || design;
+    return Object.assign(Object.create(under), {
+      design: { ...own, body: { ...own.body, flicker: null } },
+      moves: true,
+      color(tag, c, r, now, ink) {
+        const from = under.color(tag, c, r, now, ink), to = light[tag.slice(1)];
+        return to ? blendHex(from, under.color('@' + to, c, r, now), glow) : from;
+      },
+    });
+  } };
+  const puffs = [-1, 1, -1].map(drift => puff(me, { drift, colors }));
+  try {
+    setShape(me, 'normal', 'front');
+    p.variant = null; p.eyes = 'up';
+    layOver(me, window);
+    await animate(9100, g, t => {
+      const ms = t * 9100;
+      glow = easeInOut(clamp(Math.min(ms / 2300, (9100 - ms) / 2350), 0, 1));
+      puffs.forEach((smoke, i) => {
+        const age = ms - 300 - i * 2250;
+        smoke.up = 5 * clamp(age / 3900, 0, 1);
+        smoke.alpha = 0.95 * easeInOut(clamp(Math.min(age / 900, (3900 - age) / 950), 0, 1));
+      });
+    });
+  } finally {
+    for (const smoke of puffs) props.delete(smoke);
+    takeOff(me, window);
+    Object.assign(p, { eyes, variant });
+  }
+}
+
 export default {
   label: 'Magic cooking',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose;
     standHere(me);
     setShape(me, 'normal', 'front');

@@ -12,7 +12,7 @@
 // particular, dashes off a little way and back, and giggles.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, tick, clamp, rand, chance, pick } from '../core.js';
+import { may, env, wait, animate, tick, clamp, rand, chance, pick } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo, hopTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -191,10 +191,35 @@ async function alone(g) {
   Object.assign(p, { variant: null, eyes: 'center' });
 }
 
+// He wiggles his shoulders, sticks out his tongue and checks both sides.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  try {
+    await animate(2000, g, t => {
+      me.rot = 0.1 * Math.sin(2 * Math.PI * t);
+      me.jump = Math.abs(me.rot) * 5 * me.s;
+    });
+    p.variant = 'tongue';
+    p.eyes = 'left';
+    await wait(1400, g);
+    p.eyes = 'right';
+    await wait(1400, g);
+    p.eyes = 'center';
+    await wait(750, g);
+  } finally {
+    Object.assign(me, { rot: 0, jump: 0 });
+    Object.assign(p, { variant: null, eyes: 'center' });
+  }
+}
+
 export default {
   label: 'Catch me!',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     // With a friend standing about, now and then (less often, or never, as the screen's pace for
     // getting together says); asked to (the preview's test button), whenever one is free.
     const me = g.me, due = !me.idle || clockNow() - (me.chasedAt ?? -Infinity) > AGAIN * gatherings().wait;

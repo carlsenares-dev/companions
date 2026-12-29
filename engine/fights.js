@@ -278,7 +278,7 @@ function standIn(D, A, B) {
     if ((mode === 'on' && there()) || mode === 'held') landed(D, A, B, S, fresh);
     else { const was = S.connected; freeze(); if (fresh && !was) { S.missed = true; S.misses++; whoosh(at.x, at.y, B.s, dir()); } return; }
     // Finished off without a blow of its own (no killMite): it's been taken away for a moment.
-    if (final) queueMicrotask(() => { if (S.struck || D.cancelled) return; if (mode === 'on') grab(); B.alpha = 0; fx.puff(B.x, B.y - height(B) / 2, B.s); });
+    if (final) queueMicrotask(() => { if (S.struck) return; if (mode === 'on') grab(); B.alpha = 0; fx.puff(B.x, B.y - height(B) / 2, B.s); });
   };
   const S = {
     kind: 'standIn', misses: 0, close: rangeOf(A) === 'near', get foe() { return mode === 'off' ? ghost : B; }, from: A, type: 'companion', ...BUG_SIZE, colors, home: B.anchor ? { ...B.anchor } : null, t0: now,
@@ -404,22 +404,12 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
     over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   // Cut short, a fighter falls from where it was last seen, whatever its move has put back by then: up in the air, or carried off.
   // (Picked up, it waits there for the hand, which has it by its top from then on: dragged in acts.js.)
-  if (gA.event) gA.event.duel = D;
   D.release = me => {
     const f = D.f.get(me);
     if (!f || f.feet === Infinity || (me.held && me.rotAround === 'top') || me.atHome || me.fall || me.alpha < 0.5 || putSince(D.raw.get(me))) return;
     if (f.feet < me.y - 2 || Math.abs(f.x - me.x) > 4 * me.s) Object.assign(me, { x: f.x, y: f.feet, jump: 0, bob: 0, anchor: null, dest: null, along: null, moving: true });
   };
   D.live = () => !D.over && isCurrent(gA) && isCurrent(gB);
-  D.inFront = () => {
-    if (D.beds?.sides) return D.fighters;
-    const U = D.ultra;
-    return U ? [U.by, ...(U.friendRun && isCurrent(U.friendRun) ? [U.friend] : []), ...U.targets.filter(me => !U.runs.has(me) || isCurrent(U.runs.get(me)))] : null;
-  };
-  D.beforeDraw = now => {
-    // Keep the first fault available even if the next frame succeeds.
-    try { D.apart(now); } catch (error) { D.apartError ??= error ?? new Error('Duel frame failed'); }
-  };
   const apart = keeper(gA.me, gB.me, { free: () => inHand(D, gA.me, gB.me) || !isCurrent(gA) || !isCurrent(gB) || [...D.f.values()].some(f => f.heldBy), weigh: weightOf, room: (me, way) => (baseUnder(me) ? roomToward(me, way, D) : Infinity) });
   // (In every frame, right before they're drawn. Keep where the fighters were last seen if an attack is interrupted.)
   D.apart = now => {
@@ -466,21 +456,6 @@ const fighting = D => D.live() && !D.stop && !D.favor?.lastHit && !D.gods?.due &
 // 0 as it begins, 1 when it has gone on for long: they tire, and get out of the way less often.
 const worn = D => clamp((clockNow() - D.start - 5000) / 9000, 0, 1);
 
-// All gods share one count. Another screen may have finished a fight since this one began.
-export function godScore(store) {
-  function wins() {
-    const value = store.get('gods.wins');
-    return typeof value === 'string' && /^(0|[1-9][0-9]?)$/.test(value) ? Number(value) : 0;
-  }
-  return {
-    wins: wins(),
-    onGodResult(won) {
-      const before = wins();
-      store.set('gods.wins', String(won ? Math.min(99, before + 1) : 0));
-    },
-  };
-}
-
 // The duel itself, with both fighters' run tokens (runGroup in runtime/index.js). Options for the
 // gallery: hits ([a, b]: how many each can take), area ({ x1, x2 }: stay inside the picture),
 // ledges (what to stand on). beds: two player skins with their beds (true) or without; else that is drawn. Such a duel (abilities/playerbedfight.js)
@@ -514,7 +489,7 @@ async function fightOut(D) {
     } catch (e) {
       if (!(e instanceof Cancelled)) { D.over = true; D.result = { off: true }; throw e; }
     } finally { D.undo?.(); }
-    if (!D.cancelled) await finish(D);
+    await finish(D);
   } finally { D.over = true; duelEnds(D); }
 }
 
@@ -1816,7 +1791,6 @@ async function finish(D) {
       settled = false;
     }
   }
-  if (D.cancelled) return;
   const here = D.fighters.filter(me => isCurrent(D.raw.get(me)));
   if (here.length < 2 || !settled) {
     D.result = { off: true };
@@ -2155,7 +2129,7 @@ export async function turnEvil(g, ms = rand(55000, 85000)) {
     });
   } finally { me.rot = 0; }
   if (!isCurrent(g)) return;
-  me.evil = { event: g.event, until: clockNow() + ms, chased: new Set(), calmDown };
+  me.evil = { until: clockNow() + ms, chased: new Set(), calmDown };
   p.eyes = 'center';
   fx.burst(me.x, me.y - height(me) * 0.7, s, ['#FF2A2A', '#FF8A8A', '#8E1B2C'], 14, 9, 0, 500);
   pulse(me, 'stretch');

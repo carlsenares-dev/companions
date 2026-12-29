@@ -20,6 +20,8 @@ import { FLOOR, castleLeft } from '../world.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { say, speak } from '../speech.js';
+import { blit } from '../pixels.js';
+import { NOTES } from '../props.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { free, sameSurface } from './company.js';
@@ -304,16 +306,60 @@ async function tok(g, nest, dir) {
   await wait(70, g);
 }
 
+// She tilts her head, sings two notes in turn, then points with her wing.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  let note = null;
+  try {
+    setShape(me, 'normal', 'front');
+    await wait(700, g);
+    await animate(1000, g, t => {
+      me.rot = 0.14 * easeInOut(t);
+      me.jump = me.rot * 6 * me.s;
+    });
+    for (let k = 0; k < 2; k++) {
+      const art = NOTES[k].map(([c, r]) => [c, r, k ? '#9D5E19' : '#B46825']);
+      const n = { kind: 'sprite', owner: me, alpha: 0, up: 0, drawFront(now) {
+        blit(art, me.x + 5 * me.s, me.y - (16 + n.up) * me.s, me.s, now, null);
+      } };
+      note = n;
+      props.add(n);
+      p.variant = 'call';
+      await animate(3200, g, t => {
+        n.up = Math.round(4 * t);
+        n.alpha = Math.min(1, t * 3.5, (1 - t) * 3.5);
+      });
+      props.delete(n);
+      note = null;
+      p.variant = null;
+      await wait(450, g);
+    }
+    p.eyes = 'right';
+    await animate(1000, g, t => { p.armR = 1.65 * easeInOut(t); });
+    await wait(1300, g);
+    await animate(1300, g, t => {
+      const k = 1 - easeInOut(t);
+      p.armR = 1.65 * k;
+      me.rot = 0.14 * k;
+      me.jump = me.rot * 6 * me.s;
+    });
+  } finally {
+    if (note) props.delete(note);
+    Object.assign(me, { rot: 0, jump: 0 });
+    Object.assign(p, { variant: null, armR: 'side', eyes: 'center' });
+  }
+}
+
 export default {
   label: 'Leads to honey',
-  size: 'small',
+  size: ['small', 'big'],
   // Who it's best with (Show me brings the bee on screen when nobody's there: runtime/showme.js).
   partners: ['bee'],
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
-    if (!may(g, 'big')) return beckon(g, 2);
+    if (!may(g, 'big')) return quiet(g);
     const roomy = await moreRoom(g, () => !!wayFrom(me, null));
     // A friend only now and then (less often, or never, as the screen's pace for getting together
     // says); asked to, whenever there is one. The bee first, when it's there.

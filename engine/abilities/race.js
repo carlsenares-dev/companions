@@ -16,8 +16,7 @@ import { cast } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, happyHop } from '../acts.js';
-import { PARTY_COLORS } from '../game-art.js';
-import { BANG } from '../props.js';
+import { PARTY_COLORS, BANG } from '../props.js';
 import * as fx from '../particles.js';
 
 const RIVAL = 'clawd';

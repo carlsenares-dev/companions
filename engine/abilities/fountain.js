@@ -5,9 +5,10 @@
 //
 // The water is its outfit's sea (water.js).
 
-import { env, wait, animate, rand, easeOut, easeInOut } from '../core.js';
-import { setShape, pulse } from '../companion.js';
+import { env, wait, animate, rand, easeOut, easeInOut, may } from '../core.js';
+import { setShape, pulse, standHere } from '../companion.js';
 import { props } from '../stage.js';
+import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { onSurface } from './weapons.js';
 import { waterOf, pool, column, stream, splash, drops, bezier } from './water.js';
@@ -35,10 +36,50 @@ function rainbow(me, x, y, r) {
   return prop;
 }
 
+// His free hand leads one low jet to and fro over a little pool.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target } = me, { eyes, armL } = p, water = waterOf(me);
+  const basin = pool(me, me.x, me.y, water, { r: 4, look: 'still', front: true });
+  const jet = { kind: 'fountain', owner: me, alpha: 0, h: 0, lean: 0, drawFront(now) {
+    const n = Math.round(jet.h), flow = Math.floor(now / 180), list = [], at = r => Math.round(jet.lean * (r / 6) ** 2);
+    if (n < 1) return;
+    for (let r = 0; r < n; r++) list.push([at(r), -1 - r, water[(r + 60 - flow % 60) % 3 ? 2 : 1]]);
+    // And over at the top, to both sides and back into the pool.
+    if (n > 3) for (const side of [-1, 1]) for (const [c, r] of [[1, 0], [2, 1], [2, 2], [3, 3], [3, 4]]) if (r < n - 1) list.push([at(n) + side * c, r - n, water[(r + flow) % 3 ? 1 : 2]]);
+    blit(list, jet.x - me.s / 2, jet.y, me.s, now, null);
+  } };
+  props.add(jet);
+  const flow = (shown, up, sway = 0) => {
+    basin.x = jet.x = me.x - 9 * me.s;
+    basin.y = jet.y = me.y - 1.5 * me.s;
+    basin.alpha = shown;
+    jet.h = 8 * up; jet.alpha = Math.min(1, 3 * up); jet.lean = -0.5 * sway;
+    p.armL = up * (1.3 + 0.6 * sway);
+  };
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'down';
+    flow(0, 0);
+    await animate(1300, g, t => flow(easeInOut(t), 0));
+    p.eyes = 'left';
+    await animate(1900, g, t => flow(1, easeInOut(t)));
+    await animate(4600, g, t => flow(1, 1, Math.sin(2 * Math.PI * t)));
+    await animate(1900, g, t => flow(1, 1 - easeInOut(t)));
+    p.eyes = 'down';
+    await animate(1300, g, t => flow(1 - easeInOut(t), 0));
+  } finally {
+    props.delete(jet); props.delete(basin);
+    Object.assign(p, { eyes, armL });
+    me.target = target;
+  }
+}
+
 export default {
   label: 'Fountain',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose, water = waterOf(me), side = Math.random() < 0.5 ? 1 : -1, half = me.shapes.normal.bw / 2;
     setShape(me, 'normal', 'front');
     await wait(150, g);

@@ -40,11 +40,11 @@ function moundPx(w, rows, crater) {
 
 // The mound as a prop in front of it: m = { x, y (where it stands on screen), w, rows, crater },
 // drawn in its pixels.
-export function moundOf(me) {
+export function moundOf(me, { follows = false } = {}) {
   const m = { kind: 'mound', redraw: 'still', owner: me, x: me.x, y: me.y, w: 0, rows: 3, crater: false };
   m.drawFront = now => {
     const w = Math.round(m.w);
-    if (w >= 2) blit(moundPx(w, m.rows, m.crater), m.x - (w % 2 ? me.s / 2 : 0), m.y, me.s, now, null);
+    if (w >= 2) blit(moundPx(w, m.rows, m.crater), follows ? me.x : m.x - (w % 2 ? me.s / 2 : 0), follows ? me.y : m.y, me.s, now, null);
   };
   props.add(m);
   return m;

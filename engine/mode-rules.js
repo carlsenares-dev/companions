@@ -70,10 +70,9 @@ export const naps = {
   },
   after(me, ordinary) {
     const row = MODES[modeOf(me)];
-    if (row && me.napLater && clockNow() < me.napLater) return Infinity;
     return !row ? ordinary : row.tired == null ? Infinity : Math.max(ordinary, row.tired * 60000);
   },
-  asleep(me) { if (me.napState && !me.lost) me.napState.slept = true; },
+  asleep(me) { if (me.napState) me.napState.slept = true; },
   cut(me) { if (!carrying.delete(me)) finish(me); },
   end(g, nap) { if (nap && g.n === g.me.gen && g.me.napState === nap) finish(g.me); },
   awake(me, nap) { return me.wakeRequest || nap.wakeAt != null && clockNow() >= nap.wakeAt; },
@@ -133,13 +132,13 @@ export function sizeOf(me, what, count = 1) {
   return count > 1 ? value[1] : value[0] ?? value[1];
 }
 
-// Roll at the draw or when a small move asks to grow. Meetings use the friends' clock.
+// Only the two life draws roll. A meeting uses the friends' clock,
+// including a script whose only way is with a friend.
 export function losesRoll(decision, paired = false) {
   if (decision.size !== 'medium' || decision.asked || paired || decision.members.length !== 1) return false;
   const [me] = decision.members;
-  const share = MODES[modeOf(me)]?.medium ?? 1;
-  if (share >= 1 || ability(decision.what.id)?.size?.[0] === null) return false;
-  return Math.random() >= share;
+  if (modeOf(me) !== 'relaxed' || ability(decision.what.id)?.size?.[0] === null) return false;
+  return Math.random() >= MODES.relaxed.medium;
 }
 
 export function quietOne(me, ways, admit) {
@@ -170,7 +169,6 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   if (!size || louder(size, row.largest) || id === 'pointer' && !row.pointer ||
       ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil) return 'mode';
   const owner = outer?.turn?.owner;
-  if (size === 'big' && screenMode.events?.waiting && !owner?.event && !events.has(id)) return 'turn';
   if (!takesTurn(what) && !owner) return null;
   if (mode === 'ambient' && !what.raise && outer?.id !== id && clockNow() - last.get(me)?.get(id) < 600000) return 'mode';
   if (row.turn && !louder(row.turn, size)) {

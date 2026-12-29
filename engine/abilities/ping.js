@@ -6,9 +6,9 @@
 // with each one, until it reads them all and the badge goes away.
 
 import { clockNow } from '../clock.js';
-import { may, wait, tick, lerp, rand, chance, easeInOut } from '../core.js';
+import { may, wait, tick, animate, lerp, rand, chance, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
-import { cast, pointOf } from '../companion.js';
+import { cast, pointOf, setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
@@ -44,10 +44,13 @@ function ripple(x, y, s) {
 
 // The badges on screen, drawn in front of everyone on every frame: layer.items, each { n, x, y }
 // (the count, and where its middle is).
-function badgeLayer(me) {
+function badgeLayer(me, scale = null) {
   const layer = { kind: 'badges', owner: me, items: [], drawFront(now) {
-    const k = Math.max(1, Math.round(me.s * 0.7));
-    for (const b of layer.items) blit(badgeArt(b.n), b.x - k / 2, b.y - k / 2, k, now, null);
+    const k = scale === null ? Math.max(1, Math.round(me.s * 0.7)) : scale * me.s;
+    for (const b of layer.items) {
+      const { x, y } = b.at ? b.at() : b;
+      blit(badgeArt(b.n), x - k / 2, y - k / 2, k, now, null);
+    }
   } };
   props.add(layer);
   return layer;
@@ -134,10 +137,33 @@ async function pingMe(g) {
   }
 }
 
+// A single badge fades in at its corner, is read, and fades out.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes } = p, { target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const layer = badgeLayer(me, 0.6), width = me.design.body.art[0].length;
+  layer.alpha = 0;
+  layer.items = [{ n: 1, at: () => pointOf(me, [width - 2, 0]) }];
+  try {
+    await wait(600, g);
+    await animate(1400, g, t => { layer.alpha = easeInOut(t); });
+    p.eyes = 'right';
+    await wait(2300, g);
+    p.eyes = 'closed';
+    await animate(1500, g, t => { layer.alpha = 1 - easeInOut(t); });
+  } finally {
+    props.delete(layer);
+    p.eyes = eyes;
+    me.target = target;
+  }
+}
+
 export default {
   label: 'Pings friends',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     if (!me.anchor) return;
     const friends = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));

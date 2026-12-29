@@ -32,10 +32,18 @@ export function onBody(me, [x, y]) {
   return { x: me.x + (x * cos - y * sin) * s, y: me.y - me.jump + me.bob + (x * sin + y * cos) * s };
 }
 // A limb of his by itself: it lies at x, y (screen pixels from his feet, so that it goes along with him), turned by angle, or it's sewn on at `on` ([x, y] of his body).
-export function limbProp(me, what) {
+export function limbProp(me, what, { flex = false } = {}) {
   const { w } = LIMBS[what], px = pieceOf(me, what), L = { kind: 'limb', owner: me, what, on: [...LIMBS[what].at], x: 0, y: 0, angle: 0, alpha: 1, drawFront(now) {
     const s = me.s, at = L.on ? onBody(me, L.on) : { x: me.x + L.x, y: me.y + L.y }, a = L.angle + (L.on ? me.rot : 0);
-    drawTurned(px, at.x - ((w - 1) / 2) * s * Math.cos(a), at.y - ((w - 1) / 2) * s * Math.sin(a), s, a, lookOf(me), now);
+    const x = at.x - ((w - 1) / 2) * s * Math.cos(a), y = at.y - ((w - 1) / 2) * s * Math.sin(a);
+    if (!flex || !L.bend) {
+      drawTurned(px, x, y, s, a, lookOf(me), now);
+      return;
+    }
+    const wrist = LIMBS[what].long - 1, cuff = px.filter(([, r]) => r < wrist);
+    const hand = px.filter(([, r]) => r >= wrist).map(([c, r, ...ink]) => [c, r - wrist, ...ink]);
+    drawTurned(cuff, x, y, s, a, lookOf(me), now);
+    drawTurned(hand, x - Math.sin(a) * wrist * s, y + Math.cos(a) * wrist * s, s, a + L.bend, lookOf(me), now);
   } };
   props.add(L);
   return L;
@@ -44,15 +52,16 @@ export function limbProp(me, what) {
 // ---------- needle and thread ----------
 // Its squares, pointing up from its eye.
 const NEEDLE = [[0, 0, STEEL], [0, -1, STEEL], [0, -2, STEEL], [0, -3, BRIGHT], [0, -4, BRIGHT]];
-export const drawNeedle = (me, x, y, angle, now) => drawTurned(NEEDLE, x, y, me.s, angle, lookOf(me), now);
+export const drawNeedle = (me, x, y, angle, now, shade = null) =>
+  drawTurned(shade ? NEEDLE.map(([c, r, color]) => [c, r, color === BRIGHT ? STEEL : shade]) : NEEDLE, x, y, me.s, angle, lookOf(me), now);
 
 // The thread from a to b (screen), hanging through by `slack` of his pixels.
-export function drawThread(me, a, b, now, slack = 0) {
-  const u = Math.max(1, Math.round(me.s / 2)), n = slack ? 8 : 1, look = lookOf(me);
+export function drawThread(me, a, b, now, slack = 0, { unit = Math.max(1, Math.round(me.s / 2)), color = THREAD } = {}) {
+  const u = unit, n = slack ? 8 : 1, look = lookOf(me);
   let from = a;
   for (let k = 1; k <= n; k++) {
     const t = k / n, to = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + 4 * t * (1 - t) * slack * me.s };
-    blit(linePx(0, 0, Math.round((to.x - from.x) / u), Math.round((to.y - from.y) / u), THREAD), Math.round(from.x), Math.round(from.y), u, now, look);
+    blit(linePx(0, 0, Math.round((to.x - from.x) / u), Math.round((to.y - from.y) / u), color), Math.round(from.x), Math.round(from.y), u, now, look);
     from = to;
   }
 }

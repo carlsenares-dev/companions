@@ -116,10 +116,10 @@ test('alone in Relaxed it goes up for a ball without the snowman weight', async 
   assert.ok(had(walker));
 });
 
-test('six in Relaxed with snow on two edges climb only alone, two set out without a mode', async t => {
+test('six in Relaxed with snow on two edges climb only alone, two set out without a mode', async () => {
   const ids = ['bit', 'cat', 'clawd', 'fox', 'clock', 'baku'];
-  async function watch(mode, seed) {
-    await page(ids, { options: { mode }, seed });
+  for (const mode of [null, 'relaxed']) {
+    await page(ids, { options: { mode }, seed: 'x2' });
     await desk.play(101 * SECOND);
     assert.ok(desk.snow(200, 760, 0) && desk.snow(820, 1400, 1));
     const people = ids.map(desk.me);
@@ -136,15 +136,11 @@ test('six in Relaxed with snow on two edges climb only alone, two set out withou
     }
     assert.deepEqual(desk.errors, []);
     if (!mode) assert.ok(pairs.size > 0, 'two set out together');
-    else assert.equal(pairs.size, 0, 'no pair sets out for a forbidden play on ' + seed);
-    return solos.size;
+    else {
+      assert.equal(pairs.size, 0, 'no pair sets out for a forbidden play');
+      assert.ok(solos.size > 0, 'someone reached the snow alone');
+    }
   }
-  await watch(null, 'x2');
-  // Only one in four solo medium draws goes ahead in Relaxed.
-  const reached = [];
-  for (const seed of ['x1', 'x2', 'x3', 'x4']) reached.push(await watch('relaxed', seed));
-  t.diagnostic('Solo arrivals in three minutes per seed: ' + reached.join(', '));
-  assert.ok(reached.some(n => n > 0), 'someone reached the snow alone');
 });
 
 test('one that stands where no snow lies goes up into it and plays there', async () => {

@@ -7,7 +7,7 @@
 // same tiny step.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, rand, chance, isCurrent, easeInOut, easeOut } from '../core.js';
+import { env, may, wait, animate, clamp, rand, chance, isCurrent, easeInOut, easeOut } from '../core.js';
 import { setShape, reachOf } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -33,11 +33,26 @@ const SPARK = ['...../...../..#../...../.....', '...../..#../.###./..#../.....',
 // The word over its head on a dark strip: the spark turns, and a light runs along the letters. Set its
 // `word` to change it (it pops again), `stopped` to hold the spark open wide, `big` for all colors, `unit` for another size
 // (screen pixels a square of it has).
-export function wordOver(me, word) {
+export function wordOver(me, word, bare = false) {
   const born = clockNow();
   const prop = { kind: 'thinkingWord', owner: me, word, since: born, stopped: false, big: false, alpha: 1, drawFront(now) {
     const b = me.bbox;
     if (!b || me.alpha <= 0) return;
+    if (bare) {
+      const ctx = env.ctx, s = me.s, alpha = ctx.globalAlpha, frame = prop.frame ?? 0;
+      const k = frame % 1, i = Math.floor(frame) % 4;
+      const from = SPARK[i + 1], to = SPARK[(i + 1) % 4 + 1];
+      const x = Math.round(me.x) - 2 * s, y = Math.round(b.t) - 5 * s;
+      ctx.fillStyle = '#B45D47';
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
+        const a = from.some(q => q[0] === c && q[1] === r), b = to.some(q => q[0] === c && q[1] === r);
+        if (!a && !b) continue;
+        ctx.globalAlpha = alpha * (a && b ? 1 : a ? 1 - k : k);
+        ctx.fillRect(x + c * s, y + r * s, s, s);
+      }
+      ctx.globalAlpha = alpha;
+      return;
+    }
     const ctx = env.ctx, u = prop.unit ?? inkUnit(), text = spoken(prop.word).toUpperCase(), wide = textWidth(text);
     const w = (prop.word ? wide + 4 : 0) + 9, h = 9, k = popIn(clamp((now - prop.since) / 180, 0, 1));
     const hop = Math.round((k - 1) * 2 * u);
@@ -227,8 +242,34 @@ export async function thinking(g, { words = [...WORDS].sort(() => Math.random() 
   }
 }
 
+// It settles into a thinking pose, watches a turning spark, and nods.
+async function quiet(g) {
+  const me = g.me, p = me.pose, eyes = p.eyes;
+  standHere(me);
+  if (!me.anchor) return;
+  const spark = wordOver(me, '', true);
+  spark.alpha = 0;
+  try {
+    setShape(me, 'normal', 'front');
+    p.eyes = 'up';
+    sized(me, 13, 3, 1);
+    await animate(900, g, t => { spark.alpha = easeInOut(t); });
+    await animate(4800, g, t => { spark.frame = 5 * t; });
+    await animate(900, g, t => { spark.alpha = 1 - easeInOut(t); });
+    p.eyes = 'closed';
+    sized(me, 13, 2, 1);
+    await wait(650, g);
+    setShape(me, 'normal', 'front');
+    await wait(700, g);
+  } finally {
+    props.delete(spark);
+    p.eyes = eyes;
+    setShape(me, 'normal', 'front');
+  }
+}
+
 export default {
   label: 'Thinks hard',
-  size: 'medium',
-  idle: g => thinking(g),
+  size: 'small',
+  idle: g => may(g, 'medium') ? thinking(g) : quiet(g),
 };

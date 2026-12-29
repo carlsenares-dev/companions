@@ -8,7 +8,7 @@
 // has (where it is, walking, turning, a squash), so either friend can start it.
 
 import { clockNow } from '../clock.js';
-import { rand, chance, wait, animate } from '../core.js';
+import { may, rand, chance, wait, animate } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -17,7 +17,8 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { snackProp, appear, crumbs, APPLE } from './snack.js';
 import { turnTo } from './jump.js';
-import { shove } from './weapons.js';
+import { shift } from '../pixels.js';
+import { drawTurned, shove } from './weapons.js';
 
 const FRIEND = { hamster: 'hedgehog', hedgehog: 'hamster' };
 const EVERY = 120000;            // ms between snacks at the most
@@ -25,12 +26,50 @@ const EVERY = 120000;            // ms between snacks at the most
 // Free to play: on screen, standing somewhere, not busy.
 const free = (me, o) => o !== me && o.alpha > 0.5 && o.anchor && !o.moving && !o.held && !o.sleeping && !o.atHome && !o.dancing;
 
+// It turns an apple between its paws and chews it down to the last bite.
+async function ownApple(g) {
+  const me = g.me, p = me.pose, hamster = me.design.id === 'hamster';
+  standHere(me);
+  const { target } = me, { eyes, variant } = p, shape = { ...me.shape };
+  setShape(me, 'normal');
+  const bites = APPLE.map(px => shift(px, 0, 3));
+  const apple = { kind: 'snack', owner: me, alpha: 0, bites: 0, turn: -1, up: 0, drawFront(now) {
+    const s = me.s, x = Math.round(2 * apple.turn), y = hamster ? Math.round(apple.up) : 0;
+    drawTurned(bites[apple.bites], me.x + (x + 0.5) * s, me.y - (3.5 + y) * s, s, apple.turn * 0.45, null, now);
+  } };
+  props.add(apple);
+  try {
+    await animate(900, g, t => { apple.alpha = t; });
+    await animate(1800, g, t => { apple.turn = -Math.cos(Math.PI * t); });
+    for (let k = 0; k < APPLE.length; k++) {
+      const side = k % 2 ? -1 : 1;
+      await animate(800, g, t => { apple.up = t; apple.turn = side * (1 - t); });
+      p.eyes = 'closed';
+      if (hamster) p.variant = k % 2 ? 'stuffed' : 'cheek';
+      else setShape(me, 'squash');
+      if (k + 1 < APPLE.length) apple.bites++;
+      await animate(900, g, t => {
+        if (k + 1 === APPLE.length) apple.alpha = 1 - t;
+        else { apple.up = 1 - t; apple.turn = -side * t; }
+      });
+      p.eyes = 'center'; p.variant = null;
+      setShape(me, 'normal');
+      await wait(450, g);
+    }
+  } finally {
+    props.delete(apple);
+    Object.assign(me, { target, shape });
+    Object.assign(p, { eyes, variant });
+  }
+}
+
 export default {
   label: 'Shares snack',
-  size: [null, 'medium'],
+  size: ['small', 'medium'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
   partners: ['hamster', 'hedgehog'],
   async idle(g) {
+    if (!may(g, 'medium')) return ownApple(g);
     const me = g.me, friend = cast.find(o => o.design.id === FRIEND[me.design.id] && free(me, o));
     const due = !me.idle || clockNow() - (me.snackedAt ?? -Infinity) > EVERY;   // (asked to, a Show me: always)
     if (friend && due && hooks.playWith?.(me, [friend], ([gA, gB]) => share(gA, gB))) { me.snackedAt = friend.snackedAt = clockNow(); return; }   // together from here
