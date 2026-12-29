@@ -20,7 +20,7 @@ import { seedOf } from '../preview/gallery/random.js';
 
 const { env, startRun, tick, Cancelled } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, setShape, resetPose, snapShape, spotPoint, standingReach, groundLift, cast } = await import('../engine/companion.js');
+const { makeCompanion, drawCompanion, morph, setShape, resetPose, snapShape, spotPoint, reachOf, groundLift, cast } = await import('../engine/companion.js');
 const { initWorld, discoverLedges, FLOOR } = await import('../engine/world.js');
 const { arrive, travelTo, fallDown } = await import('../engine/travel.js');
 const { props, drawStage, drawStageFront, clearProps } = await import('../engine/stage.js');
@@ -89,7 +89,9 @@ function drawing(kind, size, has, { letters = {}, ownSize = [] } = {}) {
 
 // ---------- what a move asks for ----------
 const run = { lacks: new Set(), asked: new Set(), drawing: false, film: null };   // film: a number for everything drawn so far, its colors too
-const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing) run.lacks.add(what); };
+// (How wide it is with what it wears is the engine's own question, also when a move puts a nightcap on it.)
+const measured = () => new Error().stack.includes('at standingReach ');
+const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing && !measured()) run.lacks.add(what); };
 const BODY = { neck: 'marks', tail: 'marks', horn: 'marks', stem: 'marks', hat: 'marks' };
 // What any drawing may have or not and every move copes with: not one move's business.
 const PLAIN = new Set(['art', 'fit', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'faces', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'ink', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);
@@ -248,7 +250,7 @@ async function play(design, list, id, { seed = 0, trip = 'along', at = null, fil
     const apart = (me.shape.bw + other.shape.bw) / 2 + (rangeOf(me) === 'far' ? 30 : 3);
     arrive(other, spot('floor', SPOTS.floor + apart)); snapShape(other); other.look = lookFor(foe); cast.push(other);
   }
-  standingReach(me);                                                // (how wide it is, with its clothes too: measured once, from its drawing)
+  reachOf(me);                                                      // (measured once, from its drawing)
   env.ctx = new BoundsCanvas().getContext('2d');
   const draw = () => {
     run.drawing = true;
