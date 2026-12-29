@@ -23,7 +23,6 @@ import { cast, fits, spotPoint } from '../engine/companion.js';
 const SETTLE = 350;           // ms without scrolling before companions that lost their spot come back
 const RETRY = 1000;           // ms between tries while there's no free spot
 const FADE = 120;             // ms of the fade in
-const FAINT = 0.01;           // how much of it shows as that begins: nothing one would see, but it is there (at 0 it is out of sight, and a scene asked for now is refused)
 
 export function createStill({ on, ride = false }) {
   let runtime = null;         // set by attach(); newcomers are placed while the runtime is being made
@@ -61,11 +60,11 @@ export function createStill({ on, ride = false }) {
     arrive(me, spot);
     me.inLeap = null;
     if (!runtime) return;
-    if (fade) me.alpha = FAINT;
+    if (fade) me.alpha = 0;
     runtime.commands.run(me, async g => {
       if (!fade) return;
-      me.alpha = FAINT;
-      await animate(FADE, g, t => { me.alpha = Math.max(FAINT, t); });
+      me.alpha = 0;
+      await animate(FADE, g, t => { me.alpha = t; });
     });
   }
   // Each of `list` at the free spot nearest to where it is (or was); the others count as standing
