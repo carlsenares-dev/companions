@@ -2,6 +2,8 @@
 // companion, at the touch: it says whether the ball flies on ('through'), goes on over that one, which costs it some of its speed ('over'), stays there with that one stuck in it ('holds'), or bursts there
 // ('stop'), leaves snow on the one it hit and starts what that does about it (reactions.js, ride.js and stuck.js, through the runtime's `strike`). The burst is the ball's.
 // Snow that falls on somebody (bury.js) goes by the same rules. A ball that a companion threw (`from`: throws.js) hits only whoever is free just then, and no matter how often: the person's balls go by their own hits alone, and only those catch anybody.
+import { modeOf } from '../modes.js';
+import { bystander } from '../records.js';
 import { env, chance, rand } from '../core.js';
 import { clockNow } from '../clock.js';
 import { props } from '../stage.js';
@@ -36,7 +38,10 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   const lately = new WeakMap();      // a companion -> when another one's ball last hit it: nothing of that counts for the person's
 
   // Whether something can hit it now, at that place ({ x, y }) if it is said (`from`: a ball of that companion's; nobody throws at one who is in a ball, until it stands there again): 'no', 'busy' (it goes on with what it does with others) or 'yes'.
-  const open = (me, { from = null, at } = {}) => { const mark = marks.get(me), now = clockNow(); return (mark && (mark.ducks || mark.rides || now - mark.at < again)) || (from && (mark?.sits || now - lately.get(me) < again)) ? 'no' : hittable(me, at); };
+  const open = (me, { from = null, at } = {}) => {
+    if (from && !bystander(me, me.sleeping ? 'wake' : 'pose')) return 'no';
+    const mark = marks.get(me), now = clockNow(); return (mark && (mark.ducks || mark.rides || now - mark.at < again)) || (from && (mark?.sits || now - lately.get(me) < again)) ? 'no' : hittable(me, at);
+  };
   // A visit ends at contact, before the reaction is chosen.
   function contact(me, ball) {
     const how = open(me, { from: ball.from, at: ball });
@@ -120,7 +125,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   }
   // What it does about it: the first line that fits. Whether it was bowled over.
   function takes(me, mark, dir, hard, ball) {
-    if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest = true; return false; }     // (as a click does)
+    if (me.sleeping && !hard) { if (chance(wakes)) me.wakeRequest ||= ball.from && modeOf(me) ? 'noise' : true; return false; }     // (as a click does)
     if (flies(me) && !hard) return false;
     const loose = me.sleeping || hangs(me) || flies(me);                                  // (these fall whether they are at Still or not)
     const reaction = hard && (loose || !keepsStill(me)) ? bowled : hangs(me) ? swings : flinches;

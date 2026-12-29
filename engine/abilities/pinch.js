@@ -50,7 +50,7 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left';
       me.target = { ...me.shapes.normal, leg: aim.leg, view: 'front', face: me.face };   // a little crouch
       await wait(160, g);
-      let x0 = me.x;
+      const x0 = me.x;
       for (let k = 0; k < 2 && mite.alive; k++) {
         // The claw comes down on it in an arc, fast, as it leans in.
         await animate(130, g, t => { p[key] = rest + (aim.angle - rest) * t * t; me.x = x0 + dir * LUNGE * s * t; });
@@ -66,27 +66,11 @@ export default {
         // And back up.
         await animate(190, g, t => { p[key] = aim.angle + (rest - aim.angle) * t; me.x = x0 + dir * LUNGE * s * (1 - t); });
         p[key] = 'side';
-        if (k === 0 && mite.alive) {
-          if (mite.foe) {
-            // A pest comes back. Ferris has to scuttle after a fighter, on the same ledge and only a short way.
-            const q = base?.geom(), distance = dir * (mite.x - me.x) - reach;
-            if (!q || !mite.connected || !mite.foe.anchor || baseOf(mite.foe.anchor).id !== base.id || distance > 32 * s) break;
-            if (distance > 0) {
-              me.hurry = true;
-              try { await walkOn(base, clamp(me.x + dir * distance, q.x1 + reach, q.x2 - reach), g); }
-              finally { me.hurry = false; }
-            }
-            if (!mite.nearby || dir * (mite.x - me.x) <= 0) break;
-            x0 = me.x;
-            p.eyes = dir > 0 ? 'right' : 'left';
-            mite.follow = true;                              // keep checking until the claw comes down
-          } else { await wait(150, g); await miteTo(g, mite, x0 + dir * reach, 260); }
-        }
+        if (k === 0 && mite.alive) { await wait(150, g); await miteTo(g, mite, x0 + dir * reach, 260); }
       }
     } finally {
       me.moving = false;
       p[key] = 'side';
-      if (mite.foe) { p.legs = 'stand'; me.bob = 0; }
       const q = base?.geom();
       if (q && me.anchor) me.anchor = { ...me.anchor, dx: me.x - q.x1 };   // it stays where it fought
     }

@@ -7,6 +7,7 @@
 // up for the moment out of a ring of her flowers and goes back down the same way (a puppet:
 // cerberuscall.js). Only what every companion has (where it is, walking, turning, its legs).
 
+import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { cast, setShape, pulse, scaleOf } from '../companion.js';
@@ -17,7 +18,7 @@ import * as fx from '../particles.js';
 import { EMPTY } from './weapons.js';
 import { puppet } from './cerberuscall.js';
 import { ring, petals } from './blossoms.js';
-import { comeBeside, free } from './gatherflowers.js';
+import { comeBeside, free, roomBeside } from './gatherflowers.js';
 
 const BESIDE = 19;               // where the hound lies, its middle this far from hers (her pixels)
 const AGAIN = 120000;            // on her own, at most one meeting in this long (ms)
@@ -103,7 +104,7 @@ async function calledUp(g) {
   if (!design || !q) return;
   const side = me.x + (BESIDE + 12) * s < q.x2 ? 1 : me.x - (BESIDE + 12) * s > q.x1 ? -1 : 0;
   if (!side) return;
-  hooks.makeRoom?.([me, { x: me.x + side * BESIDE * s, y: me.y }], 16 * s);
+  if (hooks.makeRoom?.([me, { x: me.x + side * BESIDE * s, y: me.y }], 16 * s) === false) return;
   const x = me.x + side * BESIDE * s, pup = puppet(g, design, Math.min(scaleOf(me), s)), C = pup.c;
   let blooms = null;
   try {
@@ -144,7 +145,7 @@ export default {
     const me = g.me, hound = cast.find(o => o.design.id === 'cerberus' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;
     const due = !me.idle || clockNow() - (me.scratchedAt ?? -Infinity) > AGAIN;
-    if (hound && due && hooks.playWith?.(me, [hound], ([gP, gC]) => withCerberus(gP, gC))) { me.scratchedAt = clockNow(); return; }   // together from here
+    if (hound && due && (!modeOf(me) || roomBeside(hound, me, BESIDE, 0, me)) && hooks.playWith?.(me, [hound], ([gP, gC]) => withCerberus(gP, gC))) { me.scratchedAt = clockNow(); return; }   // together from here
     if (cast.some(o => o.design.id === 'cerberus' && o.alpha > 0.5)) return;     // (it's here, but busy: no second one)
     standHere(me);
     setShape(me, 'normal', 'front');

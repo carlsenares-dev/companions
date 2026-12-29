@@ -16,7 +16,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { itemPx, EMPTY } from './weapons.js';
 import { sameSurface } from './company.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { withFriend } from './monaparts.js';
 import { mouthOf as faceOf } from './anybody.js';
 import { footing, placeOn } from './footing.js';
@@ -37,6 +37,11 @@ async function feeds(g, cake, to, ms = 380) {
   crumbs(g.me, to().x, to().y, 8);
 }
 
+function gap(me, friend) {
+  const far = (me.shapes.normal.bw * me.s + friend.shapes.normal.bw * friend.s) / 2 + 5 * Math.max(me.s, friend.s);
+  return Math.ceil(far / friend.s);
+}
+
 export async function looks([g, gF]) {
   const me = g.me, p = me.pose, { s } = me, F = gF?.me;
   standHere(me);
@@ -45,8 +50,7 @@ export async function looks([g, gF]) {
   let his = null, cake = null, basket = null, foot = null;
   try {
     // (How far off is counted in the friend's pixels, and either may be much bigger than the other.)
-    const far = (me.shapes.normal.bw * s + F.shapes.normal.bw * F.s) / 2 + 5 * Math.max(s, F.s);
-    const side = await comeBeside(g, gF, Math.ceil(far / F.s));
+    const side = await comeBeside(g, gF, gap(me, F));
     if (!side || !sameSurface(me, F)) return;
     const arm = side > 0 ? 'armL' : 'armR', hand = side > 0 ? 'L' : 'R', to = side > 0 ? 'left' : 'right', back = side > 0 ? 'right' : 'left';
     F.pose.eyes = back; p.eyes = to;
@@ -167,5 +171,5 @@ async function grandmother(g) {
 export default {
   label: 'What big eyes',
   size: 'medium',
-  idle: g => withFriend(g, looks),
+  idle: g => withFriend(g, looks, (me, friend) => canMeet(me, friend, gap(me, friend), false)),
 };
