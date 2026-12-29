@@ -70,7 +70,6 @@ const inCanvas = at => (Array.isArray(at) ? { x: at[0] * unit, y: at[1] * unit }
 const DOES = {
   design: ({ id, n, text }) => show.design(String(id), n, text),
   show: ({ scene, cast, front, size, hidden, call }) => show.show({ scene, cast, front, size, hidden, call }),
-  hats: ({ hats }) => show.hats(hats),
   wear: ({ id, settings }) => show.wear(String(id), settings),
   play: ({ id, key, how, call }) => show.play(id === null ? null : String(id), String(key), how, call),
   halt: () => show.halt(),

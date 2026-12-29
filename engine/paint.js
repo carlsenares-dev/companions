@@ -9,8 +9,7 @@
 // arms with "arms", and both hands with "hands" (arms.js). Only the import of player skins hands its letters out anew each time
 // (other eyes, other arms), so there it's the part and the color: "head", "top" (the body and the arms) or "legs",
 // and "top-skin" or "legs-skin" for what the import takes for bare skin there (clothes can have the same color).
-// Found from the drawing, and nothing in it. Eyes have none: they never take the color. Single squares are chosen under a name of
-// their own, "squares": paint-squares.js.
+// Found from the drawing, and nothing in it. Eyes have none: they never take the color.
 //
 // A choice says something about every color the drawing had. One that isn't in it is new, the drawing is another
 // one by now: it does what the nearest one of its part does (the import blends close shades a little
@@ -20,8 +19,6 @@
 // script has web/paint-later.js in its place, with what skins.js and runtime/paint.js take from here.
 import { armDrawings, RIGHT_COLORS } from './arms.js';
 import { ALIKE, apart, farApart, lightness, toLab } from './color.js';
-
-export { inSquares } from './paint-squares.js';
 
 // Whether it's here: a stand-in says no.
 export const HERE = true;
@@ -133,10 +130,10 @@ function addedToo({ added, colors, main, keep }, choice) {
 // The choice (paint) after these names were all switched on or off. usual: the letters that stay with nothing chosen,
 // a Set for each of the shared skins (skins.js: usualIn). What was clicked holds in all of them, so it is only null,
 // "as its design says", where that is the same in every one. It says something about every color there is; {} when all
-// of them are as usual. (What was said of single squares stays.)
-export function choose(names, { squares, ...paint }, usual, changed, on) {
+// of them are as usual.
+export function choose(names, paint, usual, changed, on) {
   const says = saysOf(paint), next = [...names].map(([ch, name]) => [name, !changed.has(name) ? says(name) : usual.every(stays => stays.has(ch) === !on) ? null : on]);
-  return { ...(next.every(([, its]) => its === null) ? {} : Object.fromEntries(next)), ...(squares && { squares }) };
+  return next.every(([, its]) => its === null) ? {} : Object.fromEntries(next);
 }
 
 // What its shades are placed around when its main color stays: [[letter in the middle, letters around it], …].

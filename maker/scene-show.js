@@ -13,8 +13,6 @@ import { heightOf, holdIdle, snapShape, spotPoint } from '../engine/companion.js
 import { clamp, env, tick } from '../engine/core.js';
 import { loadDesigns } from '../engine/designs.js';
 import { withPlays } from '../engine/plays.js';
-import { placeOf } from '../engine/hat-place.js';
-import { hatOf, isForSome } from '../engine/own-file.js';
 import { outfitHere } from '../engine/outfits.js';
 import { settingsOf } from '../engine/settings.js';
 import { ownLook } from '../engine/look-over.js';
@@ -55,7 +53,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   let turn = 0;                                                // counts whatever ends a move
   let resting = false, needsFit = false, calm = false, playing = false, gone = false;
   let round = 0;                                               // whose turn it is in a line
-  let shade = '#A9B4C2', made = [];                            // made: the hats of hats()
+  let shade = '#A9B4C2';
   const slots = new Map();                                     // id -> where it belongs: { at: 0..1 along the floor or its shelf, row: 0 (the floor), 1, … }
   const coming = new Map(), wrong = new Set();                 // id -> its newest design being looked at, a promise; those that can't be shown
 
@@ -112,15 +110,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     runtime.on('frame', drawn);
     runtime.on('hitRegions', regions => { boxes = regions; });
     if (snowing) runtime.setOptions({ weather: snowing });
-    if (made.length) runtime.setHats(made, placeOf);
     hold(); run();
-  }
-  // The hats that people made, for whoever has one of them on: in the place of those before. One that isn't a hat is left out.
-  function hats(given) {
-    made = (Array.isArray(given) ? given : []).flatMap(one => { const hat = isForSome(one?.for) && hatOf(one); return hat ? [{ ...hat, for: one.for }] : []; });
-    if (!runtime) return;
-    runtime.setHats(made, placeOf);
-    if (now && !playing) fit();
   }
   // Another design took its place where it was, without what this page did to it.
   function refresh(id) {
@@ -498,7 +488,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   function hold() { const on = calm && !playing; holdIdle(on); holdSkins(on); }
 
   const scene = {
-    design, show, hats, wear, play, halt,
+    design, show, wear, play, halt,
     // The picture has another size. (While a move plays nobody is put back in place: that would end it.)
     refit() {
       if (!runtime || !now?.cast.length) return;

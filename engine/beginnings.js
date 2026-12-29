@@ -66,7 +66,7 @@ const WAYS = {                                                 // (as: the first
   breathe: { as: ['idle', 'dance', 'sleep', 'fly', 'travel'], make: breathe },
   wave: { as: ['idle', 'dance', 'pointer', 'win'], make: wave },
   step: { as: ['walk'], make: step },
-  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose'], make: still },
+  still: { as: ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], make: still },
 };
 export function hasMoment(as, design, floats) {
   if (as === 'walk') return !floats && walks(design);
@@ -74,7 +74,7 @@ export function hasMoment(as, design, floats) {
   if (as === 'hop') return !floats && walks(design) && walkStyle(design) !== 'fly';
   if (as === 'travel') return !floats;
   if (as === 'pointer') return possible(design, 'pointer');
-  if (as === 'win' || as === 'lose') return possible(design, 'fight.duel');
+  if (['win', 'lose', 'fight'].includes(as)) return possible(design, 'fight.duel');
   return true;
 }
 
@@ -379,7 +379,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 function numberOf(as, pictures, back) {
   if (as === 'idle') return { times: clamp(Math.round(FILLS / roundMs(pictures, back)), 1, 20) };
   if (as === 'walk') return { stride: clamp(Math.round(1.5 * (pictures.length + (back ? Math.max(0, pictures.length - 2) : 0))), 2, FURTHEST) };
-  return as === 'attack' ? { hit: pictures.length - 1 } : {};
+  return as === 'attack' || as === 'fight' ? { hit: pictures.length - 1 } : {};
 }
 
 // as: another moment it's for now (without it, the one it has). set: which of its numbers a person chose ("times",

@@ -123,8 +123,9 @@ save writes it anew.
 (`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
 At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
 no more than the format and the version: whether a design can be used is for the pages to say.
-- There are four kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin`,
-  `companion-animation` and `companion-hat`, which are kept, changed, deleted and brought back like companions but are never on screen.
+- There are three kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin` and
+  `companion-animation`, which are kept, changed, deleted and brought back like companions but are never on screen.
+  No page reads those two yet.
 - A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
   not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
 - Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
@@ -238,8 +239,8 @@ Known limits of what is kept:
   set the menu gets as plain data and draws itself (`app/menu-rows.js`;
   `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings, above) and
   `settings`, the rows of This computer ("Start with Windows" or "Open
-  at login", and "Big attacks over windows"), of Where companions go (What companions stand on, below; on macOS with "Also in full screen"
-  and the row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
+  at login", on macOS "Show over full-screen apps", and "Big attacks over windows"), of Where they walk (What companions stand on, below; on macOS with the
+  row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
   and only on macOS: Points, below) and of About, the app's version with
   "Check for updates" and Licenses (which shows `LICENSES.txt` in the window). Each row says what is so when it's asked for, and one
   that has no use then isn't there. A Show me plays on the overlay that has the companion (`show_me`). Made when opened
@@ -555,7 +556,7 @@ Known limits of what is kept:
   the cursor crosses onto another monitor the companion is handed over held, and the cursor is fed
   to that page until it is dropped (What is in the hand has one number, above).
 - **Pausing on its own.** Full screen on a monitor hides and pauses its overlay (on macOS only
-  with "Also in full screen" switched off, or for an app at Never, below). Locking, switching users or disconnecting,
+  with "Show over full-screen apps" switched off, below). Locking, switching users or disconnecting,
   sleep and display-off each pause everyone independently. Coming back waits for a complete watcher pass
   with the usual places and widget rules. Hide everyone also hides the native windows.
   Windows presentation mode clears every monitor, even for windowed slides. A small window
@@ -618,39 +619,33 @@ Known limits of what is kept:
   Spotlight, the menu bar, menus and Control Center stay above them, and notification banners
   (the same level) come in front when they appear. On every Space; hidden while Mission Control
   shows. Each overlay covers its whole screen, the menu bar's rows included.
-- **Also in full screen.** The first switch under Where companions go in Settings, on until switched off (saved
+- **Show over full-screen apps.** A switch in the settings window, on until switched off (saved
   as `desktop.overFullScreen`): many people work in full-screen apps on a Mac. On, the overlays
   join full-screen apps' Spaces and a monitor with an app in full screen keeps its companions
   (along the bottom edge of the screen and at places inside the app; its top has no room for them:
   Always in sight, below). Off, full screen hides and pauses them, as on Windows. A change applies at once. On, full screen also doesn't hold back
-  an update's quiet moment (the companions are on screen anyway). Windows has no such switch.
-  An app at Never (Choose apps, below) that fills a monitor hides and pauses that monitor's companions all the same, and holds back an
-  update; the other monitors keep theirs. The watcher names whose window fills each monitor (`fullscreen_owners` in `system/mod.rs`) and
-  `keeps_out` in `overlay/mod.rs` compares its app with the choice, at each look and whenever a choice changes, so that counts at once.
-  While no program is known for that window the switch alone decides. Known limits: a monitor sliding into the Space of such an app shows
-  the companions until the watcher sees it in full screen. A game that draws above the ordinary windows fills its monitor only while its app
-  is the active one (Pausing on its own, above), so with the focus on another monitor companions come over it, at Never too; and with an
-  app in ordinary full screen behind it, that app's choice counts.
+  an update's quiet moment (the companions are on screen anyway). Windows has no such switch yet.
   Snow falls in front of such an app, and of a zoomed window, only with the weather's own switch, "Snow over full-screen windows"
   (`overFull` in `runtime/README.md`, Weather).
 - **Icons and text** (`macos/accessibility.rs`, `app/access.js`, `app/offer.js`). Desktop icons,
   the Dock's icons and spots inside apps need macOS's Accessibility permission (System Settings >
   Privacy & Security > Accessibility); window tops, widgets and the Dock itself need nothing. The app works
   without it and never asks at start; saying no changes nothing. Until it is given, Where
-  companions go in Settings shows the switch for desktop icons and widgets, Windows, its app choices and a row "Icons and text" that says
-  "Not allowed" and "Companions can sit on them and only see where things are, never what they say." Its
+  they walk in Settings shows the switch for desktop icons and widgets, Windows, its app choices and a row "Icons and text": "macOS asks you to allow
+  this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they
+  ask you first." Its
   Allow… asks macOS, which shows its own dialog (Open System Settings or Deny); when macOS
   doesn't show it (on macOS 26 it comes once per run of the app), System Settings opens at the
   Accessibility list instead, where Companions is listed. After a press the row
   says where to switch it on and its button opens System Settings there. Once allowed, the
   section also shows the choices for the Dock and app contents (What companions stand on, below), and the row under them
-  says "Allowed" with a check mark and nothing more, beside a button to change it in System Settings. It follows the permission within a second
+  says On, with a link to change it in System Settings. It follows the permission within a second
   or two, no restart.
 - **A permission that is lost.** macOS ties the permission to how the app was signed when it was given. Of a copy signed
   in another way the list goes on showing Companions as switched on, though it isn't trusted, and macOS shows no dialog,
   since there is an entry. So where the permission was given before (`desktop.axGiven`), and after a press that brought no
-  dialog, the row says: "Switch on Companions under Accessibility, or if it’s on already, remove it with − and add it again
-  with +." The app can't tell an entry that is switched off from
+  dialog, the row says: "In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on
+  there already, take it off the list with − and add it again with +." The app can't tell an entry that is switched off from
   one that doesn't count (that would take reading macOS's own files), so the text holds for both. In that state the
   first press still asks macOS, which shows its dialog and lists Companions again where the entry is gone.
 - **Pictures on the desktop** (`macos/desktop_pictures.rs`, `app/pictures.js`; what is read: What companions stand on, below).
@@ -660,8 +655,7 @@ Known limits of what is kept:
   public call that says whether it would. So the app touches nothing in there before somebody pressed "Allow…" in the row
   "Pictures on the desktop", in Where companions go under the row above. The row shows only while the Accessibility permission is
   given and the switch for icons and widgets is on. The press opens the folder and one picture in it, on a thread of its own, since
-  macOS answers when the person does; meanwhile the row says that macOS is asking. Before the press it says that macOS asks if
-  Companions may see all files on the desktop, and that nothing leaves the Mac. Allowed, it looks like the row above it then.
+  macOS answers when the person does; meanwhile the row says that macOS is asking. Allowed, it says On, with a link to change it.
   Refused, its button opens System Settings (Privacy & Security > Files & Folders): macOS asks once and keeps the answer. What is
   changed there is followed while the app runs: within a second or two while the row shows, else at the next look at the desktop.
   Kept is only that macOS allowed it, with the app's designated requirement (`desktop.picturesAllowed`): by that macOS tells one app
@@ -683,7 +677,7 @@ Known limits of what is kept:
   was given in between. Not in the run in which Allow… was pressed. A setting saved by a version up to 0.1.5 doesn't tell
   whether Allow… was pressed or a companion only offered it: then it is said once, too.
 - **Trying it without the permission.** A copy started from a terminal has the terminal's
-  permission (the row says "Allowed"), so build a bundle with an identifier of its own (`npx tauri build
+  permission (the row says On), so build a bundle with an identifier of its own (`npx tauri build
   --debug --bundles app --no-sign --config '{"identifier":"io.github.ares-empire.companions.dev"}'`)
   and start it with `open` (debug switches with `open --env NAME=value`). Afterwards `tccutil
   reset Accessibility io.github.ares-empire.companions.dev` takes it off the list again.
@@ -1121,35 +1115,18 @@ window goes along with it all the same, also under the notch, where it moves on 
 and out over the side of the screen, until its place isn't on the screen any more (`from` and `edge` in
 `runtime/README.md`, World provider).
 
-**Where companions go** in Settings has, on a Mac, **Also in full screen** (On macOS, above), and everywhere **Desktop icons** (on a Mac **Desktop icons and widgets**),
+**Where they walk** in Settings has **Desktop icons** (on a Mac **Desktop icons and widgets**),
 **The taskbar's search box** (on a Mac **The Dock's icons**), **Windows**, **Inside apps** and **Wherever
-you put them** (the lines by hand, above). All start on. Windows off hides Inside apps
-and keeps its choice. Inside apps off leaves the windows available.
+you put them** (the lines by hand, above). All start on. Windows off hides Inside apps and Choose apps
+and keeps their choices. Inside apps off leaves the windows available.
 
-**Choose apps** lists each app with a window, or that fills a monitor without an ordinary one, by name and icon, most recent first, each with one choice:
-
-| | what it saves |
-|---|---|
-| **Everywhere** | the app is in neither `desktop.apps.windowsOff` nor `desktop.apps.off`; for an app that is only its page, the page is switched on, too |
-| **Only its windows** | in `desktop.apps.off`, not in `desktop.apps.windowsOff` |
-| **Never** | in `desktop.apps.windowsOff`; on macOS nobody is over it in full screen either |
-
-`windowsOff` is read first, so an app that is in both is at Never. An app that is only its page, with that page off, is at Only its
-windows. A choice changes nothing else that is saved: what was chosen for a browser's pages waits while it is not at Everywhere, where
-its row stands under it. While nobody goes inside any app (Inside apps or Windows off, or no permission on a Mac) an app is at
-**Its windows** or **Never**, and what was chosen for its inside waits. Warp always has only those two: it says of nothing in its window
-where it is (`NO_INSIDE` in `places.rs`, which the page gets as `noInside`). The closed list says for how many apps something else is
-chosen than they have until somebody chooses.
-One choice can change more than one of the lists. They are saved one after the other, first what keeps companions out of something, then
-what lets them in (`sendLists` in `app/store.js`), so what is saved in between never lets them further than before the choice or after it.
-If one of them can't be saved, those before it are put back, and the row says what is saved. Undo works the same way and puts back what each list said of the
-app. Known limit: once the Accessibility permission was taken away, the rows that need it are gone. Undo passes over what was changed in
-them, for good, and takes back what was changed before.
-The list remembers apps after they close, so an app can be switched off before it opens
+**Choose apps** lists each app with a window by name and icon, most recent first, even if it has no
+places inside. Its check allows the window. Under each checked app, when Inside apps is on, a second
+check allows its contents. A browser can also have a check for its pages. Each choice is remembered
+when the one above it is off. The closed list says which apps are left out: those whose windows are off and, while
+Inside apps is on, those whose contents are. The list remembers apps after they close, so an app can be switched off before it opens
 again; it keeps the 24 most recent apps that are on (older ones drop off), every app switched off (its inside or its windows)
-and every app whose page somebody switched on or off. (Known limit: 120 in all. An app that drops off with a choice made for it is listed by its
-program, and a browser then as an app that is only its page.) An app somebody has seen in the open settings stays there as long as that window is open,
-whatever is seen since. An app is told by its program (`notepad.exe`, without case;
+and every app whose page somebody switched on or off. An app is told by its program (`notepad.exe`, without case;
 on a Mac its bundle id, `com.apple.TextEdit`, and its icon is the app bundle's), so all its windows
 go together; the ends of lines of text have no switch of their own (the apps that have them, Notepad
 and Word, are mostly text). What is switched off is not read at all: an app's windows are passed
@@ -1162,7 +1139,7 @@ before the Accessibility permission is given. The choices for the Dock, contents
 appear when it is given (On macOS, Icons and text, above).
 
 **Whole windows** have rules of their own beside those for their inside: `desktop.places.windows` for all of them (on unless it is
-exactly `false`) and `desktop.apps.windowsOff` for the apps at Never (empty by default). A window that is off by either still hides what is behind it, but
+exactly `false`) and `desktop.apps.windowsOff` for individual apps (empty by default). A window that is off by either still hides what is behind it, but
 nothing about it is a place: its top and every spot in it, those by hand too, are left out of the world, and its occluder says
 `walkable: false` (`runtime/README.md`, World provider). The desktop's icons and widgets, the taskbar and the Dock aren't windows here
 and follow their own switches. The settings window itself stays available. A lost place has the same
@@ -1174,11 +1151,12 @@ window's title plays no part in it. A process is asked once, for as long as it h
 again after 5 seconds, then more and more rarely (every 2 minutes at most), and while any app's windows are off its own aren't used either, as it may
 be that app. A changed rule has the watcher look again at once, also when nothing on the screen moves.
 
-**Pages, app by app.** The page of an app that shows web content is, from when its window was looked into,
-**on until switched off** (`Engine::pages_on`; what somebody chose for an app stays, on or off). For an app that is only its page
-(Discord, Teams) Everywhere means its page too, and beside that choice stands "More memory and power until the app restarts, a lot if its
-page is huge". A browser at Everywhere has a switch of its own under it, "Its pages", which says what they cost (its address bar works
-as before with its pages off). The first call into a page makes the app build its accessibility tree, which it keeps
+**Pages, app by app.** An app that shows web content has, from when its window was looked into, also
+a switch for its page, **on until switched off** (`Engine::pages_on`; what somebody
+chose for an app stays, on or off), and the line "Reading its page makes it use more memory and processor time until you restart it: a little,
+or a lot if the page is huge." An app that is only its page (Discord, Teams) has one check for its contents. A browser keeps its own
+switch for its toolbar (its address bar works as before with its pages off) and gets a second one,
+"Its pages". The first call into a page makes the app build its accessibility tree, which it keeps
 until it quits; that is the cost the line states (What a page costs, below). With the switch off
 nothing goes into the page: the window is passed over as before (a browser's toolbar alone), so the
 app's accessibility stays off. While it is on, the page is read only while its window is the one in
@@ -1520,7 +1498,7 @@ location, Apple events to other apps).
   version in the background and checks its signature against the public key in
   `tauri.conf.json`: an installer that isn't signed with the release key, or was signed for
   another version, is refused. It installs at a quiet moment (nobody has used the computer for
-  five minutes, nothing is full screen unless "Also in full screen" keeps the companions
+  five minutes, nothing is full screen unless "Show over full-screen apps" keeps the companions
   there, the settings window is closed, nobody has hidden everyone, not locked), at Quit (the app
   then stays closed), or from the tray's "Install update", shown while one waits.
   At a quiet moment the update waits while settings can't be saved, a change is pending (including
