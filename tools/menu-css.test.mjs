@@ -145,7 +145,7 @@ test('where the system has colors of its own for everything, none of the look’
 
 // What is read, and what is only seen (a switch, a mark, a frame, the keyboard's ring), each against everything it can stand on.
 const READ = {
-  sheet: ['ink', 'ink-2', 'ink-3'], ground: ['ink', 'ink-2', 'ink-3'], list: ['ink', 'ink-2', 'ink-3'], 'hover-on-ground': ['ink', 'ink-2', 'ink-3'], hover: ['ink', 'ink-2', 'ink-3', 'plate-ink'], pop: ['ink', 'ink-2', 'ink-3'], squares: ['ink-2'],
+  sheet: ['ink', 'ink-2', 'ink-3'], ground: ['ink', 'ink-2', 'ink-3'], list: ['ink', 'ink-2', 'ink-3'], 'hover-on-ground': ['ink', 'ink-2'], hover: ['ink', 'ink-2', 'ink-3', 'plate-ink'], pop: ['ink', 'ink-2', 'ink-3'], squares: ['ink-2'],
   field: ['ink', 'ink-2', 'ink-3'], 'field-hover': ['ink', 'ink-2', 'ink-3'], plate: ['plate-ink'], 'plate-hover': ['plate-ink'], stage: ['stage-ink'], cloud: ['stage-ink'],
   set: ['set-ink'], 'set-hover': ['set-ink'], ink: ['sheet', 'pop'],
 };

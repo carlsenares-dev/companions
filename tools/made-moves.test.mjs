@@ -89,9 +89,7 @@ function drawing(kind, size, has, { letters = {}, ownSize = [] } = {}) {
 
 // ---------- what a move asks for ----------
 const run = { lacks: new Set(), asked: new Set(), drawing: false, film: null };   // film: a number for everything drawn so far, its colors too
-// (How wide it is with what it wears is the engine's own question, also when a move puts a nightcap on it.)
-const measured = () => new Error().stack.includes('at standingReach ');
-const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing && !measured()) run.lacks.add(what); };
+const ask = (what, there) => { run.asked.add(what); if (!there && !run.drawing) run.lacks.add(what); };
 const BODY = { neck: 'marks', tail: 'marks', horn: 'marks', stem: 'marks', hat: 'marks' };
 // What any drawing may have or not and every move copes with: not one move's business.
 const PLAIN = new Set(['art', 'fit', 'kind', 'eyes', 'legs', 'arms', 'main', 'palette', 'variants', 'sized', 'side', 'head', 'faces', 'bob', 'gap', 'aura', 'cycle', 'opacity', 'ink', 'paint', 'keep', 'tones', 'colors', 'toJSON', 'then']);

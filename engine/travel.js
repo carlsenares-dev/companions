@@ -6,7 +6,7 @@ import { open, close, admit } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
-import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, onScreen, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, windowList, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -28,17 +28,11 @@ export { parachuteTo, wormholeEnds } from './generalways.js';
 // and nobody goes where it doesn't fit (`room`). A trip there that an ability chose itself is pinned
 // to the seat, or doesn't happen when the seat is someone else's or too low: it stays where it is.
 export function allowed(me, spot, current) {
-  const l = spot.ledge, g = spot.rest !== 'lean' && l.geom?.();
+  const l = spot.ledge, g = spot.rest !== 'lean' && l !== FLOOR && l.geom?.();
   if (!g) return spot;
-  if (l !== FLOOR && !fits(me, l)) return null;
-  const s = spotScale(me, spot), x = seatX(me, g, s);
-  if (x == null) {
-    // An ability can give a point of its own. Adjust the destination before
-    // setting out, so the walk and the anchor at its end agree.
-    if (!['stand', 'sit', 'lounge'].includes(spot.rest) || !spotPoint(me, spot)) return spot;
-    const dx = standsAt(me, s, g, g.x1 + spot.dx);
-    return Math.abs(dx - spot.dx) < 0.01 ? spot : { ...spot, dx };
-  }
+  if (!fits(me, l)) return null;
+  const x = seatX(me, g, spotScale(me, { ledge: l }));
+  if (x == null) return spot;
   const taken = a => a && baseOf(current ? current(a) : a) === l;
   const mine = o => taken(o.anchor) || taken(o.dest);
   if (cast.some(o => o !== me && takesPlace(o) && mine(o))) return null;
@@ -258,12 +252,7 @@ async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
     me.rot = 0; me.jump = 0; me.rotAround = 'feet'; p.armL = p.armR = 'side';
   }
   p.legs = 'stand'; p.stride = 0; me.bob = 0; p.eyes = 'center';
-  if (profile && !stayTurned) {
-    setShape(me, 'normal', 'front');
-    await wait(160, g);
-    // A long profile may still be turning, especially at a low frame rate.
-    while (Math.min(me.x, env.W - me.x) <= me.shapes.side.bw * me.s && me.view === 'side' && me.target.view === 'front') await tick(g);
-  }
+  if (profile && !stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }
   return true;
 }
 
@@ -371,7 +360,7 @@ async function followRoute(route, spot, g, ownHop) {
 // it that keeps its margin from the ends (the middle of a floor too short for that); a seat's one place.
 export function spotUnder(me, { ledge, g }, rest = 'stand', x = me.x) {
   const s = spotScale(me, { ledge }), half = Math.min(marginOn(me, g, s), (g.x2 - g.x1) / 2);
-  return { ledge, dx: (seatX(me, g, s) ?? clamp(x, ...restOnScreen(me, s, g.x1 + half, g.x2 - half, half))) - g.x1, rest };
+  return { ledge, dx: (seatX(me, g, s) ?? clamp(x, ...onScreen(me, s, g.x1 + half, g.x2 - half))) - g.x1, rest };
 }
 
 // How it comes to rest on what it falls onto (one that floats hovers there).
