@@ -285,8 +285,8 @@
   "menu.placeWindows": "ウィンドウ",
   "menu.placeApps": "アプリの中",
   "menu.windowAppsNone": "アプリを開くと、ここに表示されます。",
-  "menu.keepFree": "文字を隠さない",
-  "menu.keepFreeIs": "文字やボタン、画像の上にはとどまりません",
+  "menu.placeByHand": "あなたが置いた場所ならどこでも",
+  "menu.placeByHandIs": "何かを隠してしまう場所にも",
   "menu.chooseApps": "アプリを選ぶ",
   "menu.chooseAppsChanged": {
     "other": "{n}個を変更"

@@ -291,8 +291,8 @@
   "menu.placeWindows": "Fenster",
   "menu.placeApps": "In Apps",
   "menu.windowAppsNone": "Öffne eine App, dann erscheint sie hier.",
-  "menu.keepFree": "Text frei lassen",
-  "menu.keepFreeIs": "Niemand bleibt über Text, Knöpfen oder Bildern",
+  "menu.placeByHand": "Überall, wo du sie hinsetzt",
+  "menu.placeByHandIs": "Auch dort, wo sie etwas verdecken",
   "menu.chooseApps": "Apps auswählen",
   "menu.chooseAppsChanged": {
     "one": "{n} angepasst",
