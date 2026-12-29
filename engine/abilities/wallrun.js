@@ -65,6 +65,7 @@ async function runUp(spot, g, from) {
 
 export default {
   label: 'Runs up walls',
+  size: 'medium',
   goes(me, spot, from) { const end = spotPoint(me, spot); return !!end && end.y < me.y - 6 * me.s && !!sideUp(me, spot, from); },
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);

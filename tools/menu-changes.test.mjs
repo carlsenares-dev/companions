@@ -2,11 +2,13 @@
 // and nothing beside it.
 //   node --test tools/menu-changes.test.mjs
 import { live } from './lib/live.mjs';
+import { testDesign } from './skin/test-design.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { createStore, KEYS } from '../desktop/app/store.js';
-const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js');
+const { actionsFor, canByDefault, hasSwitch } = await import('../engine/catalog.js'), { snowsAlways } = await import('../engine/weather-options.js');
 const { createChanges } = await import('../ui/menu/changes.js'), { createHistory } = await import('../ui/menu/history.js'), { readLook } = await import('../ui/theme.js');
 
 async function begin(t, { everyone = null, weather = null, store = null, changed } = {}) {
@@ -256,6 +258,23 @@ test('clothes that have gone since are not put back', async t => {
   assert.deepEqual([of('clawd').outfit.body, said.at(-1)], ['cape', 'Nothing to undo']);
 });
 
+test('a block that has gone since is not put back, one that is here is', async t => {
+  const { does, runtime, of, said } = await begin(t), builder = testDesign('gardener'), { block } = JSON.parse(readFileSync(new URL('./blocks/stripe.json', import.meta.url), 'utf8'));
+  await runtime.addDesign(builder);
+  runtime.setBlocks([block]);
+  const set = (choice, name) => does.set(builder.id, { block: choice }, name), chosen = () => of(builder.id).block;
+  set(`block:${block.id}`, 'Stripe'); set('linen', 'Linen'); set('own', 'Its own');
+  await does.undo();
+  assert.equal(chosen(), 'linen');
+  await does.undo();
+  assert.equal(chosen(), `block:${block.id}`);
+  await does.redo();
+  runtime.setBlocks([]);
+  await does.undo();
+  assert.notEqual(chosen(), `block:${block.id}`);
+  assert.notEqual(said.at(-1), 'Undone: Gardener: Linen');
+});
+
 test('a press that comes when its companion is gone changes nothing, and nothing breaks', async t => {
   const { does, said, on } = await begin(t);
   does.set('my-000000000001', { skin: 'gold' }, 'Gold');
@@ -283,6 +302,26 @@ test('of the weather only what was changed goes back', async t => {
   assert.equal(now()[key], !before[key]);
   await does.undo();
   assert.deepEqual(now(), before);
+});
+
+for (const order of [['stop', 'rarely'], ['rarely', 'stop']]) test(`snow without a break is back after Undo of another choice, and still stopped where somebody stopped it (always, ${order.join(', ')})`, async t => {
+  const { does, runtime } = await begin(t, { weather: () => import('../engine/weather/index.js') }), now = () => runtime.getOptions().weather;
+  const choose = often => does.setAll({ weather: { kind: 'snow', often } }, 'Snow');
+  choose('always');
+  assert.equal(snowsAlways(now()), true);
+  const { started } = now();
+  for (const step of order) if (step === 'stop') assert.equal(runtime.commands.stopSnow(), true); else choose(step);
+  for (const turn of ['Undo', 'Undo once more, after Redo']) {
+    await does.undo();
+    assert.deepEqual([now().often, now().started, snowsAlways(now())], ['always', started, false], turn);
+    await does.redo();
+    assert.equal(now().often, 'rarely');
+  }
+  // What wasn't stopped snows again.
+  choose('always');
+  choose('often');
+  await does.undo();
+  assert.deepEqual([now().often, snowsAlways(now())], ['always', true]);
 });
 
 test('how the menu looks goes back, too', async t => {

@@ -19,13 +19,12 @@
 //             "fly", what this kind of body doesn't do. Else null
 import { limbColors } from '../../engine/arms.js';
 import { cleanName } from '../../engine/made-name.js';
-import { PLAYED } from '../../engine/made-source.js';
 import { isSwitched } from '../../engine/play-moments.js';
 import { MOST, followsNow, pickedOf, pickPlay } from '../source.js';
 import { keyOf, placesOf } from './moves.js';
 
 export function ownMoves(source, made) {
-  const { plays = [], kind } = source, places = placesOf(kind, made?.design).filter(as => PLAYED.includes(as)), picked = new Set(pickedOf(source));
+  const { plays = [], kind } = source, places = placesOf(kind, made?.design), picked = new Set(pickedOf(source));
   const inDesign = made?.design ? new Set(made.design.plays?.map(({ id }) => id)) : null, notes = new Map(made?.plays?.map(({ id, why }) => [id, why]));
   const one = play => {
     const { id, as } = play;

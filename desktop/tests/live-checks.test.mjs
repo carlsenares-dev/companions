@@ -32,6 +32,30 @@ test('only the parts that are asked for run', async () => {
   assert.deepEqual([...new Set(results.map(r => r.part))], ['start']);
 });
 
+// ---------- creations in the settings window ----------
+const makingOwn = wrong => run(wrong, { only: ['own'] });
+test('creations survive the three starts and can all be removed in settings', async () => {
+  const r = await makingOwn([]);
+  only(r.failed); only(r.open);
+  assert.equal(r.results.filter(x => x.name.startsWith('the app starts')).length, 3);
+  assert.equal(r.one('leaves the folder empty').status, 'pass');
+});
+
+for (const [wrong, check, detail] of [
+  ["Bit doesn't wear the saved hat", 'a hat is saved', /the overlay does not show Bit wearing hat/],
+  ['another color is not taken', 'a hat is saved', /the hat has 10 red squares, expected 11/],
+  ['the own color is lost on restart', 'the files and their choices survive', /the companion-color file .* is missing after restart/],
+  ['the used hat keeps its draft', 'a hat is saved', /the used hat has no draft: .* 1 draft remains after use/],
+  ['the picture companion stays off the screen', 'a companion from a picture is saved', /the picture companion appears as it was saved: .* it is not on this screen/],
+  ['the unfinished hat is lost on restart', 'the half-done hat survives', /the half-done hat draft is missing or changed after restart \(0 drafts\)/],
+]) {
+  test(wrong, async () => {
+    const r = await makingOwn([wrong]);
+    only(r.failed, check); only(r.open);
+    assert.match(r.failed[0].detail, detail);
+  });
+}
+
 // ---------- full screen ----------
 test('full screen that never came about is not tested, and one the app misses fails', async () => {
   const refused = await run(['full screen refused'], { only: ['screen'] });
@@ -431,6 +455,12 @@ test('animations without their pictures fail, and nothing else', async () => {
   only(none.open);
 });
 
+test('an editor that no Back leads out of fails, and says what is in the way', async () => {
+  const stuck = await making('the editor is never left');
+  assert.match(stuck.failed[0].name, /have their pictures$/);
+  assert.match(stuck.failed[0].detail, /makeentry is out of reach, behind div\.ed-start/);
+});
+
 test('a picked animation that is lost on its way to the screen fails, says where, and nothing later is blamed', async () => {
   const good = await making([]);
   assert.match(good.one('"Use it"').detail, /^tailchase, 5400 ms$/);
@@ -568,6 +598,12 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
   }
 });
 
+test('a skin whose arms are chosen and not kept has no file to save, and fails before anything is saved', async () => {
+  const lost = await filing('what is chosen of a skin is not kept');
+  only(lost.failed, 'to be saved as a file');
+  assert.match(lost.failed[0].detail, /its arms are kept: after 10 s the app saved nothing/);
+});
+
 test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {
   for (const [wrong, why, ...failed] of [
     ['the window for saving opens behind', /the settings window is in front of it$/, OPENS],
@@ -686,6 +722,32 @@ test("a window for saving may outlive the settings window, and macOS may ask abo
 });
 
 // ---------- where clicks go ----------
+// ---------- text kept free ----------
+const free = (wrong, system) => run([].concat(wrong), { only: ['free'], system });
+
+test('text kept free: they leave a window, go out of sight where there is no place, and come back', async () => {
+  for (const system of ['macOS', 'Windows']) {
+    const r = await free([], system);
+    assert.deepEqual([names(r.failed), names(r.open)], [[], []]);
+    assert.match(r.one('opens behind somebody').detail, /^bit on floor at \d+, robot on floor at \d+$/);
+  }
+});
+
+test('whoever stays over a window, or has no reason to go out of sight, fails, and what needs the first is not tested', async () => {
+  for (const wrong of ['they stay over a window', 'they find no room where there is some']) {
+    const r = await free(wrong);
+    assert.ok(r.failed.some(one => one.name.includes('opens behind somebody')), wrong);
+    assert.ok(r.open.length >= 2, wrong);
+  }
+});
+
+test('with no place left: staying, coming and going, being gone and never coming back fail', async () => {
+  only((await free('the last ones stay all the same')).failed, 'there is no place');
+  only((await free('they come and go')).failed, 'there is no place');
+  only((await free('nobody comes back')).failed, 'they are back by themselves');
+  assert.ok((await free('one without a place is taken off the screen')).failed.some(one => one.name.includes('there is no place')));
+});
+
 const clicking = (wrong, system) => run([].concat(wrong), { only: ['clicks'], system });
 const STILL = 'under a still pointer', ONE_PLACE = 'goes to whoever is there by the log', GAP = 'a click in any gap', BODY = 'a click on each part that can be seen', DRAG = 'a drag that starts there';
 test('where clicks go: every check says the place, what is there by the log, and who got it', async () => {

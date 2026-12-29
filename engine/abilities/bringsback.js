@@ -20,6 +20,7 @@ import { asLongAs, unmoved } from './footing.js';
 
 export default {
   label: 'Finds dodo',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor || !itsTurn(me, 'bringsback', 4, 9)) return;

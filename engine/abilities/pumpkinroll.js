@@ -37,6 +37,7 @@ export function unroll(me) {
 
 export default {
   label: 'Rolls',
+  size: 'medium',
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
     if (!end) return;

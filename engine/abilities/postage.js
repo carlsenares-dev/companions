@@ -60,6 +60,7 @@ async function stick(g, k, ms) {
 
 export default {
   label: 'Goes by mail',
+  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

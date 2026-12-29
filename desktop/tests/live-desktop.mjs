@@ -6,11 +6,17 @@
 // snows when that is switched on, for as long as in the app, and `begins` is the wall clock's time at the start.
 // `versions`: { its name: what is different in that version of the app }, for a run with two (`work`: it takes so many times
 // the usual; `older`: its page doesn't note everything yet; `wrong`: more that only it does).
+import { readFileSync } from 'node:fs';
+import { hatWork, readKept, withId, writeDraft } from '../../engine/made-file.js';
+import { blockChoice, EVERYONE } from '../../engine/made-name.js';
+import { writeColor, writeHat } from '../../engine/own-file.js';
 import { shaken } from '../../engine/shake.js';
+import { colorChoice } from '../../engine/skins.js';
 import { showerAt } from '../../engine/weather/showers.js';
+import { STARTS } from '../../maker/editor/hat-starts.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
-import { appOf, CORNERS, RIBBONS } from './live/cast.mjs';
+import { appOf, CORNERS, looks, RIBBONS, STRIPE } from './live/cast.mjs';
 import { Log } from './live/log.mjs';
 import { NOTHING_OF_IT } from './live/windows.mjs';
 
@@ -30,6 +36,17 @@ const IN_SNOW = { bit: 300, robot: 800 }, R = 12;
 const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MADE = 'my-000000000001';
 // One made in the editor, by what it does now and then: that is part of its looks.
 const THIRD = 'my-000000000003', SECOND = 'my-000000000002', DRAWING = 'the second one, unfinished', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
+const OWN_PLAYER = 'my-000000000004', OWN_PICTURE = 'my-000000000005', HAT = 'my-000000000006', COLOR = 'my-000000000007',
+  HALF = 'my-000000000008', PICTURE = '/made-up/Fig.png';
+const stripeText = readFileSync(STRIPE, 'utf8'), stripe = readKept(stripeText).block.id;
+function ownCompanion(file, id, name) {
+  const text = withId(readFileSync(new URL(`../../tools/fixtures/made/${file}.json`, import.meta.url), 'utf8'), id);
+  return { text, name, looks: looks(readKept(text).design) };
+}
+const ownPlayer = ownCompanion('player-skin-with-paint', OWN_PLAYER, SKIN.name), ownPicture = ownCompanion('picture-front', OWN_PICTURE, 'Fig');
+// The cap to begin with, with the square in the middle of the grid in red.
+const START = STARTS.find(({ key }) => key === 'cap'), cap = id => ({ id, name: 'Cap', colors: START.colors, rows: START.art.map((row, y) => (y === 2 ? `${row.slice(0, 6)}b${row.slice(7)}` : row)) });
+const capDraft = id => writeDraft({ source: hatWork({ for: EVERYONE, hat: cap(id), start: 'cap', over: 'bit' }) });
 
 export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 0, versions = {} } = {}) {
   let version = {};                                               // (of the app that runs)
@@ -274,6 +291,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
     if (start > 1 && is('looks different after a restart')) for (const c of disk.made.values()) c.looks = 'bad';
     if (start === 4 && is('back after a restart')) { disk.made.set(MADE, { name: 'Ada', looks: SKIN.looks }); disk.cast = ['bit', MADE]; }
+    if (part === 'own' && start === 2 && is('the own color is lost on restart')) disk.made.delete(COLOR);
+    if (part === 'own' && start === 3 && is('the unfinished hat is lost on restart')) disk.drafts.delete(HALF);
+    const savedChoice = id => JSON.parse(disk.values[`companion.${id}`] ?? '{}');
     const t0 = time, log = new Log(null);
     log.read = () => log.entries.length;
     const label = 'overlay-0', FLOOR = { id: 'floor', ownerId: null, kind: 'edge', x1: 0, x2: W, y: 780 };
@@ -378,6 +398,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     the.refuseCompanions = on => { refuses = on; };
     the.refuseDrafts = on => { refusesDrafts = on; };
     the.drafts = () => [...disk.drafts].map(([id, text]) => ({ id, text }));
+    the.keptFiles = () => [...disk.made].map(([id, { text }]) => ({ id, text }));
 
     const surface = id => (id === 'floor' ? FLOOR : world.surfaces.find(s => s.id === id));
     function where() {
@@ -385,8 +406,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       say({ kind: 'where', width: W, height: H, paused, companions: cast.map(c => {
         const s = c.on && surface(c.on), { half, tall } = SHAPES[c.id] ?? { half: 20, tall: TALL }, body = { l: c.x - half, t: c.y - tall, r: c.x + half, b: c.y };
         return { id: c.id, x: c.x, y: c.y, size: 3, body, outside: Math.max(0, -body.t), on: c.on, owner: c.on?.startsWith('win:') ? c.on.replace(':top', '') : null,
-          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on, to: c.to ?? null, idle: Boolean(c.on), shown: true, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
-          ...(c.looks && { looks: c.looks }) };
+          rest: 'stand', edge: s ? { x1: s.x1, x2: s.x2, y: s.y } : null, moving: !c.on && !c.away, to: c.to ?? null, idle: Boolean(c.on), shown: !c.away, held: Boolean(c.held), asleep: rests, ...(c.thrown && { thrown: true }),
+          ...(c.looks && { looks: c.looks }), ...(part === 'own' && ownLooks(c.id)) };
       }) });
     }
     // It sets off, is in the air half-way, and lands (a newer trip or a fall ends it).
@@ -405,9 +426,28 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
             c.dx = spot(c.id) ?? 100 + 37 * (++asks % 5) + (c.id === 'bit' ? 0 : 60);
             Object.assign(c, { on: s.id, to: null, x: s.x1 + c.dx, y: s.y });
             where();
+            keepsFree();
           }
           then();
         });
+      });
+    }
+    // Text kept free: a moment after something changed, whoever is over a window goes to the nearest place on the floor that is over none.
+    // Without one it is out of sight until there is.
+    function keepsFree() {
+      if (settings?.['desktop.places.keepFree'] !== 'true') return;
+      const isOver = x => world.occluders.some(o => Math.min(x + 20, o.r) > Math.max(x - 20, o.l) && o.b > FLOOR.y - TALL + 3 && o.t < FLOOR.y - 3);
+      at(600, () => {
+        for (const c of cast) {
+          const lies = c.on ? c.on === 'floor' && isOver(c.x) : Boolean(c.away);
+          if (!lies || c.held || (c.on && is('they stay over a window'))) continue;
+          const free = is('they find no room where there is some') ? [] : Array.from({ length: W / 20 - 3 }, (_, i) => 40 + 20 * i).filter(x => !isOver(x)).sort((a, b) => Math.abs(a - c.x) - Math.abs(b - c.x));
+          if (!free.length && is('the last ones stay all the same')) continue;
+          if (!free.length) { if (is('one without a place is taken off the screen')) cast.splice(cast.indexOf(c), 1); else Object.assign(c, { on: null, to: null, away: true, trip: c.trip + 1 }); where(); if (is('they come and go')) at(2000, () => { Object.assign(c, { on: 'floor', away: false }); where(); }); continue; }
+          if (c.away && is('nobody comes back')) continue;
+          Object.assign(c, { on: 'floor', to: null, away: false, x: free[0], dx: free[0], y: FLOOR.y, trip: c.trip + 1 });
+          where();
+        }
       });
     }
     // The lines of a text at whose end there is room (every fourth is longer than the others): new names after each scroll.
@@ -440,6 +480,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (s) { if (!is('left behind') && !(grabbed && is('they come along only once the window is let go'))) { c.x = s.x1 + c.dx; c.y = s.y; } } else if (c.on && !is('stays in the air')) trip(c, FLOOR, { up: 0, sideways: 0 });
       }
       where();
+      keepsFree();
       dark = Boolean(own) && (dark || (is('never drawn again') && !inView()));
       if (inView() && !dark) for (const fn of pictures.splice(0)) at(16, fn);
     };
@@ -587,7 +628,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       if (!(is('some moves are not heard') && pointer.x % 3 === 0)) heard('pointer', [pointer.x, pointer.y]);
       const c = cast.find(o => o.id === inHand.id);
       if (c && !c.held && Math.hypot(pointer.x - inHand.from.x, pointer.y - inHand.from.y) > 5 && !is('a drag leaves it behind')) Object.assign(c, { held: true, on: null, to: null, trip: c.trip + 1 });
-      if (c?.held) { Object.assign(c, { x: pointer.x, y: pointer.y + SHAPES[c.id].tall }); where(); }
+      if (c?.held) { Object.assign(c, { x: pointer.x, y: pointer.y + (SHAPES[c.id]?.tall ?? TALL) }); where(); }
       decide();
     };
     // Whether the overlay gets it: true, false, or 'both'.
@@ -753,8 +794,81 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       at(300, () => savers.push(one));
     }
     const comes = (id, as = null) => { disk.cast.push(id); cast.push({ ...placed(id, cast.length), ...as }); where(); };
+    function ownLooks(id) {
+      const { outfit, skin, block } = savedChoice(id);
+      return {
+        ...(disk.made.has(outfit?.head) && !is("Bit doesn't wear the saved hat") && { hat: outfit.head }),
+        ...(skin === colorChoice(COLOR) && disk.made.has(COLOR) && { skinColor: JSON.parse(disk.made.get(COLOR).text).color.colors[0] }),
+        ...(block === blockChoice(stripe) && disk.made.has(stripe) && { block: stripe }),
+      };
+    }
+    const saveChoice = (id, change) => { disk.values[`companion.${id}`] = JSON.stringify({ ...savedChoice(id), ...change }); };
+    function ownDrop(file) {
+      if (file === STRIPE) {
+        keep(stripe, { text: stripeText });
+        at(80, () => { shown.view = 'make'; });
+      } else if (file === PICTURE && shown.editor === 'picture') {
+        shown.pictureReady = time + 300;
+      } else if (file === SKIN.file) {
+        keep(OWN_PLAYER, ownPlayer);
+        at(80, () => { Object.assign(shown, { view: 'one', id: OWN_PLAYER }); comes(OWN_PLAYER); });
+      } else throw new Error('the drop did not reach its editor');
+    }
+    function ownPress(on, missing) {
+      if (on === 'hats:make') {
+        if (shown.id !== 'bit' || shown.looks !== 'hat') missing();
+        Object.assign(shown, { editor: 'hat', hat: start === 1 ? HAT : HALF, starter: true, resumed: false });
+      } else if (on === 'start:cap' && shown.editor === 'hat' && shown.starter) {
+        Object.assign(shown, { starter: false, pencil: 'a' });
+      } else if (on === 'color:#e5484d' && shown.editor === 'hat' && !shown.starter) {
+        if (!is('another color is not taken')) shown.pencil = 'b';
+      } else if (on === 'grid' && shown.editor === 'hat' && !shown.starter) {
+        if (shown.pencil === 'b') disk.drafts.set(shown.hat, capDraft(shown.hat));   // (in blue nothing is different)
+      } else if (on === 'use' && shown.editor === 'hat' && !shown.starter) {
+        const its = cap(shown.hat);
+        keep(shown.hat, { text: writeHat({ for: EVERYONE, hat: disk.drafts.has(shown.hat) ? its : { ...its, rows: START.art } }) });
+        at(80, () => {
+          if (!is('the used hat keeps its draft')) disk.drafts.delete(shown.hat);
+          saveChoice('bit', { outfit: { head: shown.hat } });
+          shown.editor = null;
+        });
+      } else if (on === `hats:continue:${HALF}` && shown.looks === 'hat' && disk.drafts.has(HALF)) {
+        at(60, () => Object.assign(shown, { editor: 'hat', hat: HALF, starter: false, resumed: true }));
+      } else if (on === 'back' && shown.editor === 'hat') {
+        if (shown.starter || shown.resumed) shown.editor = null;
+        else shown.starter = true;
+      } else if (on === `hats:discard:${HALF}` && shown.looks === 'hat' && disk.drafts.has(HALF)) {
+        disk.drafts.delete(HALF);
+      } else if (on === 'colors:make' && shown.id === 'bit' && shown.looks === 'skin') {
+        shown.color = '';
+      } else if (on === 'chooser:done' && shown.color) {
+        keep(COLOR, { text: writeColor({ color: { id: COLOR, name: shown.color, colors: [shown.color] } }) });
+        at(80, () => { saveChoice('bit', { skin: colorChoice(COLOR) }); shown.color = null; });
+      } else if (on === blockChoice(stripe) && shown.id === OWN_PLAYER && shown.looks === 'blocks' && disk.made.has(stripe)) {
+        saveChoice(OWN_PLAYER, { block: blockChoice(stripe) });
+      } else if (on === 'made:picture' && shown.view === 'new') {
+        shown.editor = 'picture';
+      } else if (on === 'picture:go' && shown.editor === 'picture') {
+        if (shown.pictureReady == null || time < shown.pictureReady) throw new Error('picture:go is switched off');
+        shown.editor = 'drawing';
+      } else if (on === 'use' && shown.editor === 'drawing') {
+        keep(OWN_PICTURE, ownPicture);
+        at(80, () => {
+          shown.editor = null;
+          if (!is('the picture companion stays off the screen')) comes(OWN_PICTURE);
+        });
+      } else {
+        const [type, action, id] = on.split(':');
+        const tabs = { hats: 'hat', colors: 'skin', blocks: 'blocks' };
+        if (action === 'delete' && tabs[type] === shown.looks && disk.made.has(id)) disk.made.delete(id);
+        else if (shown.editor || /^(hats|colors|blocks|chooser|block|picture):/.test(on) || ['made:picture', 'grid', 'use'].includes(on)) missing();
+        else return false;
+      }
+      return true;
+    }
     const hands = {
       drop({ file }) {
+        if (part === 'own') return ownDrop(file);
         const name = file.split(/[\\/]/).at(-1);
         if (/\.(app|lnk)$/.test(name)) {
           if (!is('a dropped app is not known')) Object.assign(shown, { row: is('nothing is made of an icon') ? { ways: 0, line: STRINGS['apps.no.empty'] } : { ways: 3, line: '' }, dropped: name.replace(/\.\w+$/, '') });
@@ -767,6 +881,13 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       },
       press({ on }) {
         const [what, which] = on.split(':'), missing = () => { throw new Error(`there is no ${on}`); };
+        if (part === 'own' && ownPress(on, missing)) return;
+        // (Back out of a drawing leads over the pages with the questions it began with, which lie over the menu until the last is left.)
+        if (shown.asks) {
+          if (on !== 'back') throw new Error(`${on} is out of reach, behind div.ed-start`);
+          if (!is('the editor is never left')) shown.asks--;
+          return;
+        }
         if (what === 'roster') {
           // (Whoever leaves the page has typed the name.)
           if (shown.typed && which !== shown.id) {
@@ -776,7 +897,9 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
         if (what === 'kind') shown.looks = which;
-        if (['made:save', 'made:delete'].includes(on) && shown.looks !== 'made') missing();
+        if (['made:save', 'made:delete', 'made:arms'].includes(`${what}:${which}`) && shown.looks !== 'made') missing();
+        if (on === 'made:arms:wide' && !is('what is chosen of a skin is not kept')) keep(shown.id, { ...disk.made.get(shown.id), arms: 'wide' });
+        if (on === 'made:save' && !disk.made.get(shown.id)?.arms) missing();          // (a skin nobody changed: its file is there already)
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (['everyone', 'add'].includes(on)) shown.view = on;
@@ -806,12 +929,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           at(80, () => { Object.assign(shown, { view: 'one', id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
-        if (what === 'start') shown.idle = BY_ITSELF;
+        if (what === 'start') Object.assign(shown, { idle: BY_ITSELF, draws: true });
         if (what === 'move') {
           Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
           if (!is('a drawing is not kept while it is unfinished')) at(800, () => disk.drafts.set(DRAWING, JSON.stringify({ name: null, source: { id: SECOND, idle: shown.idle } })));
         }
-        if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
+        if (on === 'back') { if (shown.draws) Object.assign(shown, { draws: false, asks: 2 }); shown.row = null; if (shown.skin) keepSkin(); }
         // A skin somebody colors, with what is colored of it and not kept yet.
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
@@ -823,6 +946,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (which === 'discard') disk.drafts.delete(file); else shown.skin = { file, id, name, color: 'red', text: colored };
         }
         if (on === 'use') {
+          shown.draws = false;
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
@@ -871,8 +995,14 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (!is('a change is lost on Quit')) (the.last ??= []).push(() => { disk.values['companion.bit'] = JSON.stringify({ skin: which }); });
         }
       },
-      type({ into, text }) { if (into === 'name') { shown.skin.name = text; return; } if (shown.looks !== 'made') throw new Error(`there is no ${into}`); shown.typed = text; },
-      look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : STRINGS.everyone, notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
+      type({ into, text }) {
+        if (into === 'code' && shown.color != null) { shown.color = text; return; }
+        if (into === 'name') { shown.skin.name = text; return; }
+        if (shown.looks !== 'made') throw new Error(`there is no ${into}`);
+        shown.typed = text;
+      },
+      look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : part === 'own' && shown.view === 'make' ? STRINGS['made.entry'] : STRINGS.everyone,
+        ...(shown.editor && { editor: true }), notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {
       if (isHeld(false)) return;
@@ -1081,6 +1211,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, pictureFile: PICTURE, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up', underFeet };
 }

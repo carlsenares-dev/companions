@@ -98,7 +98,7 @@ function personAt(page, place, editor, told) {
     // The same once it can be pressed: the bar is brought up to date with the next frame.
     async press(key) { await until(() => !me.off(key), `${key} can be pressed`); me.click(key); },
     async undoAll() { for (await pause(); !me.off('undo'); await pause()) me.click('undo'); },
-    pictures: () => !!find('row:add'), making: () => !!find('when:sleep') || !!find('row:add'),
+    pictures: () => !!find('row:add'), making: () => me.keys().some(key => key.startsWith('begin:')) || !!find('row:add'),
     // What stands on the screen that is seen.
     says: () => { const screen = place.querySelectorAll('.companion-editor').find(isSeen), out = []; (function read(el) { if (!isSeen(el)) return; for (const one of el.childNodes) { if (one.nodeType === 3) out.push(one.textContent); else read(one); } for (const key of ['title', 'aria-label']) if (el.getAttribute(key)) out.push(el.getAttribute(key)); if (el.title) out.push(el.title); })(screen); return out.join('\n'); },
     size: () => find('grid').getAttribute('aria-label').match(/\d+/g).slice(-2).map(Number),
@@ -117,16 +117,16 @@ function personAt(page, place, editor, told) {
     // Begins a new one, for this moment, in this way.
     async make(as, way, from = 'own:make') {
       me.click(from);
-      await until(() => find('when:sleep'), 'its first question');
-      if (as) me.click(`when:${as}`);
       await until(() => me.keys().some(key => key.startsWith('begin:')), 'ways to begin');
+      if (as) { if (!find('when:sleep')) me.click('when:change'); me.click(`when:${as}`); }
       const [first] = me.keys().filter(key => key.startsWith('begin:'));
       await me.step(() => me.click(way ? `begin:${way}` : first), `begun ${way ?? first}`);
       await me.laid();
       return me.last().plays.at(-1).id;
     },
     async change(id) { me.click(`own:change:${id}`); await until(me.pictures, 'its pictures'); await me.laid(); },
-    async home() { await until(() => !me.making() && find('tab:moves'), 'the companion again'); },
+    // (Out of one that was begun in there the way back leads over what it could begin with.)
+    async home(back = () => me.click('back')) { await pause(); if (me.keys().some(key => key.startsWith('begin:'))) back(); await until(() => !me.making() && find('tab:moves'), 'the companion again'); },
   };
   return me;
 }
@@ -174,7 +174,7 @@ const escape = me => press(me.find('grid') ? on() : me.place, 'Escape');
 const WAYS = {
   'Use it': async me => { await until(() => !me.off('use'), '“Use it” can be pressed'); me.click('use'); await me.home(); },
   Back: async me => { me.click('back'); await me.home(); },
-  'the key Escape': async me => { escape(me); await me.home(); },
+  'the key Escape': async me => { escape(me); await me.home(() => escape(me)); },
   'the window that closes': async me => { me.editor.now(); await me.editor.using(); me.close(); },
   'an end without a word': async me => me.close(),
   'a page that is hidden': async () => hide(),
@@ -219,8 +219,9 @@ test('nobody has begun: every way back leads to what opened it, and nothing was 
     const start = withOne('sleep'), me = await open(t, start);
     await me.tab(); await me.row('sleep');
     me.click(from);
-    await until(() => me.find('when:sleep'), 'its first question');
-    if (from !== 'own:make') assert.equal(me.find('when:sleep').getAttribute('aria-pressed') ?? me.find('when:sleep').getAttribute('aria-checked'), 'true', 'the moment of the row is chosen');
+    await until(() => me.making(), 'its first question');
+    assert.deepEqual([!!me.find('when:sleep'), !!me.find('when:change')], from === 'own:make' ? [true, false] : [false, true], 'the moments to choose from, or the one of the row');
+    if (from !== 'own:make') { me.click('when:change'); assert.equal(me.find('when:sleep').getAttribute('aria-checked'), 'true', 'the moment of the row is chosen'); }
     assert.equal(me.now(), start);
     me.click('use');                                         // (at once, and once more when it says that it can't)
     await until(() => me.off('use'), 'there is nothing to use yet');
@@ -441,7 +442,7 @@ test('no room, and the window closes: what is there goes to the host, the last s
 });
 
 test('room to keep but not to play: it’s kept and not picked, and its row says so', async t => {
-  const start = nearlyFull(1500), me = await open(t, start);
+  const start = nearlyFull(1800), me = await open(t, start);
   await me.tab();
   const id = await me.make('idle', 'still');
   for (let i = 0; i < 5; i++) await me.step(() => me.click('row:add'));
@@ -525,7 +526,12 @@ for (const [what, then] of Object.entries(FEWER)) test(`too many colors from the
     if (!isTight(me)) { assert.equal(playsOf(me.last()).length, 3, `${left} left`); me.close(); continue; }
     met++;
     assert.ok(alike(me.last() ?? start, start), `${left} left: the host has nothing half done`);
-    for (const key of ['back', 'use']) if (!me.off(key)) { me.click(key); await pause(60); assert.ok(me.pictures() && isTight(me), `${left} left: ${key} waits, and it still says why`); }
+    for (const key of ['back', 'use']) if (!me.off(key)) {
+      me.click(key); await pause(60);
+      // (Back leads to its beginnings first, and from there nobody gets away either.)
+      if (me.find('begin:stay')) { me.click(key); await pause(60); assert.ok(me.find('begin:stay'), `${left} left: ${key} waits at the beginnings, too`); me.click('begin:stay'); await pause(60); }
+      assert.ok(me.pictures() && isTight(me), `${left} left: ${key} waits, and it still says why`);
+    }
     await then(me, start).catch(e => wrong.push(`with ${left} left: ${e.message}`));
     me.close();
   }
@@ -612,6 +618,7 @@ test('for another moment than before: it plays there if it was on, and is nowher
   for (const way of ['Use it', 'Back', 'an end without a word']) for (const picked of [true, false]) for (const [from, to] of [['idle', 'sleep'], ['sleep', 'idle'], ['attack', 'idle']]) {
     const start = withOne(from, { picked }), id = playId(1), what = `${from} to ${to}, ${way}, ${picked ? 'on' : 'off'}`, me = await open(t, start);
     await me.tab(); await me.row(from); await me.change(id);
+    me.click('when:change');
     if (me.off(`when:${to}`)) throw new Error(`${what}: that can’t be chosen`);
     await me.step(() => me.click(`when:${to}`));
     await WAYS[way](me);
@@ -689,7 +696,7 @@ test('names: each new one has its own, and one somebody types is there however t
 test('while there is nothing to animate the button says why', async t => {
   for (const start of [emptySource('legs', 12, 12), null]) {
     const me = await open(t, start, { name: 'Pebble' });
-    if (!start) { me.click('start:noLegs'); me.click('start:empty'); await until(() => me.find('grid'), 'the grid'); }
+    if (!start) { me.click('start:empty'); await until(() => me.find('grid'), 'the grid'); }
     await me.tab(); await pause(60);
     assert.ok(me.off('own:make'));
     const { title, textContent } = me.find('own:make'), near = `${title} ${me.find('own:make').getAttribute('title')} ${textContent} ${me.find('own:make').parentNode.textContent}`.replaceAll(words('own.make'), '').replace(/null|undefined/g, '').trim();
@@ -859,7 +866,7 @@ test('the window closes on the first question: nothing was begun, and nothing is
 test('a ready shape nobody has changed yet, and an animation for it: from then on there is something to keep', async t => {
   for (const way of ['Back', 'an end without a word']) {
     const me = await open(t, null, { name: '' });
-    me.click('start:noLegs');
+    me.click('start:templates');
     const shapes = () => me.keys().filter(key => key.startsWith('start:shape:'));
     await until(() => shapes().length, 'shapes');
     const [shape] = shapes();
@@ -956,13 +963,13 @@ test('one whose moment is gone gets another: each can be reached with the keyboa
   me.click('tab:body'); await until(() => me.find('kind:floats'), 'the kinds of body');
   await me.step(() => me.click('kind:floats'));
   await me.tab(); await me.change(id);
-  const moments = () => me.keys().filter(key => key.startsWith('when:'));
+  const moments = () => me.keys().filter(key => key.startsWith('when:') && key !== 'when:change');
   assert.ok(moments().length >= 3);
   assert.ok(moments().some(key => me.find(key).tabIndex >= 0), 'the Tab key comes to them');
   const reached = new Set();
   me.find(moments().find(key => me.find(key).tabIndex >= 0)).focus();
   // (Going along them chooses, as everywhere: what can't be chosen for these pictures is passed or says why.)
-  for (let i = 0; i < 8; i++) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
+  for (let i = moments().length; i > 0; i--) { reached.add(me.page.focus()); press(on(), 'ArrowRight'); await pause(); }
   assert.deepEqual(moments().filter(key => !reached.has(key) && !me.off(key)), [], `the arrows reach all of them, not only ${[...reached]}`);
   me.color(RED); me.stroke([0, 0]);
   await me.step(() => me.click('when:idle'));
@@ -1260,7 +1267,7 @@ test('in a browser: colored with the mouse, played by the companion, and still t
   const drafts = async () => (await run(`import('/engine/made-file.js').then(({ readDraft }) => window.__companion.drafts.all().length && Object.values(localStorage).map(text => text.slice(text.indexOf('{'))).map(text => { try { return readDraft(text); } catch { return null; } }).filter(one => one?.source).map(one => one.source))`)) || [];
   await page.send('Page.navigate', { url: `${server.base}/preview/index.html?lang=en` });
   await opened();
-  for (const one of ['makeentry', 'make:companion', 'made:color', 'start:noLegs', 'start:empty']) await clicks(one);
+  for (const one of ['makeentry', 'make:companion', 'made:color', 'start:empty', 'kind:noLegs']) await clicks(one);
   await is('grid'); await clicks(`color:${GREEN}`);
   for (let r = 5; r < 10; r++) await stroke([4, r], [5, r], [6, r], [7, r], [8, r]);
   await clicks('tab:moves'); await is('own:make');

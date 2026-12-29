@@ -6,16 +6,16 @@
 // moment (thicker), and what there is no more room for slides away.
 import { clamp, easeInOut } from '../core.js';
 import { COUNTED } from '../weather-options.js';
-import { beganAt } from './showers.js';
+import { beganAt, snowsUntil } from './showers.js';
 import { snowMore } from './field.js';
 
-export function createHelpings({ more: { helping, joins, flurry }, settling: { lasts }, showers: { asked }, melting: { replay } }) {
+export function createHelpings({ more: { helping, joins, flurry }, settling: { lasts }, showers: { asked }, melting: { lies, melts } }) {
   // How many a field has, those that still settle too: { of: the shower's `started`, edges, bottom }. (At the bottom of the screen they come again when snow may lie there again.)
   const laid = new WeakMap();
   // Those that settle just now, for each field, on its edges or at the bottom: { field, bottom, started, often, seen, parts: [{ ms: how much snow, done: how much of that lies there, since }] }.
   let comes = [], stepped = -Infinity;                     // (stepped: when some of it came last)
   let from = -Infinity, last = -Infinity;                  // since when it snows thicker for them, and when somebody saw the last one begin to settle
-  const isOf = ({ started, ended = 0 }, wall) => started > ended && started <= wall && wall - started < replay;      // (none of an older one can still lie there)
+  const isOf = ({ often, started, ended = 0 }, wall) => started > ended && started <= wall && wall - snowsUntil(started, often, started, ended) < lies + melts;      // (else none of them can still lie there, since it stopped snowing so long ago)
   const over = (wall, { since }) => !(wall - since >= 0 && wall - since < lasts);      // (that part has settled)
   const all = ({ more }) => clamp(Math.floor(more) || 0, 0, COUNTED);
   function rises(field, { started, often, ended }, bottom, n, since, seen) {

@@ -132,6 +132,7 @@ function friendsFor(me) {
 
 export default {
   label: 'Spells words',
+  size: ['medium', null],
   async idle(g) {
     const me = g.me;
     standHere(me);

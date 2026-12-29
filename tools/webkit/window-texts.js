@@ -4,14 +4,14 @@
 // files of this window can say, and that each of them was looked at.
 // Returns a JSON list of { what, saw, ok }.
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
-const { LANGUAGES, language: spoken } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
-const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { newMadeId } = await import('/engine/made-file.js');
-const { colorGroups } = await import('/ui/colorgroups.js'), { skinName } = await import('/ui/content.js');
+const { LANGUAGES } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
+const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { EVERYONE, newMadeId } = await import('/engine/made-file.js');
+const { colorGroups } = await import('/ui/colorgroups.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
-const { WAYS, area, check, createTexts, expectRefusal, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
+const { WAYS, area, check, createTexts, expectRefusal, key, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { menuRows } = await import('/app/menu-rows.js'), { versionRow } = await import('/ui/menu/host-rows.js');
-const { config, made, drafts, skins, animations, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
+const { config, made, drafts, skins, animations, hats, blocks, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
 
 // ---------- where things are ----------
 const wordyApp = 'Amber Barrow Professional Edition 2026';
@@ -23,8 +23,9 @@ const areWide = pen.measureText('Same as computer').width > 114;
 const layout = { menu: '.companions-menu', panes: '.scroll, .them, .ed-about, .ed-colors', wide: '.page, .page > .body, .notes, .notices, .list, .them, .tabs, .above', sideways: '.ed-colors, .ed-pictures',
   apart: { 'frame.newOnes': '[data-focus="kind:new"]', 'looks.newSkin': '[data-focus="skins:make"]' },
   leaveOut: '.told, .pop, .drop-here, .little', mayBeCut: '.grouprow > .what, .fold > small', inCorner: '.check, .dots, .goes-on, .more', onto: '.play-tile, .tile-pick',
-  lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, .tabs [role="tab"], .of-looks b, .of-looks small > span, .kinds button, .btn:not(.copy, .line > .btn), .value:not(.line > .value), .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.line > :is(.btn, .value)', areWide ? 2 : 1], ['.item:not(:has(> small)), .access-row button, .app-head h1', 2], ['.item:has(> small)', 3], ['.stage h1, .btn.copy', 3],
-    ['.companion-maker button:not(.ed-kind, .ed-from)', 2], ['.ed-kind, .ed-from', 4]], names: ['Mail', 'Maps', 'Music', wordyApp] };
+  lines: [['.page h1:not(.app-head h1, .stage h1), .page h2, .page h3, .list h2, .tabs [role="tab"], .of-looks b, .of-looks small > span, .kinds button, .btn:not(.copy, .line > .btn, .ed-hat-maker .ed-use .btn), .value:not(.line > .value), .link, .pop b, .access-title > span, .drop-here b, .ctitle, .seg button', 1], ['.line > :is(.btn, .value)', areWide ? 2 : 1], ['.item:not(:has(> small)), .access-row button, .app-head h1', 2], ['.item:has(> small)', 3], ['.stage h1, .btn.copy', 3],
+    // (A hat's button at the end says on whom it's put, whatever that one is called.)
+    ['.companion-maker button:not(.ed-hat-maker .ed-use .btn)', 2], ['.ed-hat-maker .ed-use .btn', 3]], names: ['Mail', 'Maps', 'Music', wordyApp] };
 const texts = createTexts(layout);
 const { language, visit, longest } = texts;
 const menu = () => one('.companions-menu'), page = () => one('.page'), side = () => one('.list'), pop = () => one('.pop'), told = () => one('.told'), dialog = () => one('dialog header'), above = () => all('.notices').at(-1);
@@ -67,6 +68,8 @@ async function use(said) {
   await pressed('use', () => !one('.companion-maker'));
   await saysSo(said);
 }
+// Out of an editor: it can have more than one screen.
+async function leaveEditor() { for (let i = 0; one('.companion-maker') && i < 3; i++) { key('back')?.click(); await frames(); } }
 const type = (key, text) => { const field = focusOn(key); field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); };
 // The small menu of one button. (Whatever scrolls closes it.)
 async function small(key, where) {
@@ -137,31 +140,43 @@ const PARTS = {
     opens.all(true); await drawn();
     await visit('Settings on a Mac');
     await fold('apps');
-    await until2('app:notes');
+    await until2('window:notes');
     await visit('Settings, the apps', page);
-    await pressed('place:apps', () => !focusOn('app:notes'));
+    const reads = (key, app = 'notes') => () => focusOn(`window:${app}`)?.textContent === t(key);
+    await small('window:chat', 'Settings, the choice for an app, and what its page costs');
+    store.setAppOn('notes', false); await drawn(); await until(reads('appWindows'), 'only its windows');
+    await visit('Settings, only the windows of an app', page);
+    store.setAppOn('notes', true);
+    await pressed('place:apps', reads('appItsWindows'));
     await visit('Settings, only windows', page);
-    await pressed('place:apps', () => focusOn('app:notes'));
+    await small('window:notes', 'Settings, the choice for an app while they go inside none');
+    store.setWindowOn('notes', false); await drawn(); await until(reads('appNever'), 'never');
+    store.setWindowOn('notes', true); await drawn();
+    await pressed('place:apps', reads('appEverywhere'));
     await fold('apps', false);
     store.setWindowOn('notes', false); await drawn();
-    await visit('Settings, all apps but one', page);
+    await visit('Settings, something else chosen for one app', page);
     const others = ['mail', 'maps', 'music'], had = store.apps();
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(['Notes', 'Mail', 'Maps', 'Music', 'Firefox'].map(name => ({ app: name.toLowerCase(), name }))) });
     for (const name of others) store.setWindowOn(name, false);
     await drawn();
-    await visit('Settings, one app of five', page);
+    await visit('Settings, something else chosen for four apps', page);
     for (const name of ['notes', ...others]) store.setWindowOn(name, true);        // (one that is off is in the list, whether it was seen or not)
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: '[]' });
-    await until(() => focusOn('apps')?.getAttribute('aria-disabled') === 'true', 'no apps');
-    await visit('Settings, no apps yet', page);
+    // (This window keeps those it has shown. One that opens then has none.)
+    await instead(settings, { walk: menuRows({ text: t, store, dock: true, overFullScreen: true, places: true, access: null, pictures: null }).walk }, async () => {
+      await drawn();
+      await until(() => focusOn('apps')?.getAttribute('aria-disabled') === 'true', 'no apps');
+      await visit('Settings, no apps yet', page);
+    });
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(had.map(({ app: its, name, web }) => ({ app: its, name, ...(web && { web }) }))) });
-    for (const [is, key] of [['unasked', 'pictures.ask'], ['asking', 'pictures.asking'], ['allowed', 'pictures.given'], ['refused', 'pictures.refused']]) {
+    for (const [is, key] of [['unasked', 'pictures.ask'], ['asking', 'pictures.asking'], ['allowed', 'access.on'], ['refused', 'pictures.refused']]) {
       app.pictures = is;
-      await hears(says1(key), key);
+      await hears(() => one('[data-section="pictures"]')?.textContent.includes(t(key)), key);
       await visit(`Settings, the pictures on the desktop: ${is}`, page);
     }
     app.pictures = 'unasked';
-    for (const key of ['language', 'look:theme', 'look:color', 'look:moves', 'look:dots']) await small(key, `Settings, the choice ${key}`);
+    for (const key of ['language', 'look:theme', 'look:color']) await small(key, `Settings, the choice ${key}`);
     // The version's button and its answers.
     const row = () => focusOn('version').closest('.line');
     for (const [found, key] of [['newest', 'settings.newest'], ['newer', 'settings.newer'], ['system', 'settings.newerSystem'], ['computer', 'settings.newerComputer'], ['unknown', 'settings.unknown']]) {
@@ -187,7 +202,7 @@ const PARTS = {
     await until(() => !one('dialog'), 'its end');
     // On Windows some of it has other words, and there is no permission.
     let isBlocked = false;
-    const { computer, walk } = menuRows({ text: t, language: spoken, store, dock: false, start: { on: () => !isBlocked, blocked: () => isBlocked, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
+    const { computer, walk } = menuRows({ text: t, store, dock: false, start: { on: () => !isBlocked, blocked: () => isBlocked, set() {} }, overFullScreen: true, places: true, isFine: () => false, access: null, pictures: null,
       icon: (_, name) => Object.assign(document.createElement('span'), { className: 'appicon letter', textContent: name[0] }), version: () => versionRow({ version: '0.9.0', look: () => 'newest' }), licenses() {} });
     await instead(settings, { computer, walk }, async () => {
       panel.openApp(); await drawn();
@@ -231,10 +246,13 @@ const PARTS = {
     runtime.setOptions({ gatherings: 'normal', weather: { kind: 'snow' } });
     await fold('weather.fold');
     await visit('Everyone, the weather', page);
+    runtime.setOptions({ weather: { often: '30/5' } });
+    for (const key of ['weather.every', 'weather.lasts']) await small(key, `Everyone, the choice ${key}`);
+    await visit('Everyone, snow at own times', page);
+    runtime.setOptions({ weather: { often: 'sometimes' } });
     runtime.setOptions({ weather: { started: 1, ended: Date.now() } });   // (nothing lies any more either, whatever fell by itself in the last half hour)
     await until(says1('everyone.snowNow'), 'the button for snow now');
     await visit('Everyone, no snow for the moment', page);
-    await small('weather.piles', 'Everyone, how high the snow gets');
     await pressed('weather.now', says1('weather.more'), 'more snow');
     await visit('Everyone, it snows', page);
     await onScreen([]);
@@ -364,18 +382,21 @@ const PARTS = {
     await openPage(nova);
     await eachKind('a companion of a player skin, Looks');
     await kind('skin');
-    await go('recolor', () => one('.recolor .hint'));
+    await go('recolor', () => one('.recolor-pick'));
     await visit('a companion of a player skin, Looks', page);
     runtime.setCompanion(nova, { skin: 'gold' });
     await until(() => one('.recolor-pick'), 'its pictures');
     await every(nova, 'what takes the color');
     const { design } = companions[nova], { names, keep } = choicesOf(design);
     runtime.setCompanion(nova, { paint: Object.fromEntries(colorGroups(design).groups.flatMap(g => g.letters.map((letter, i) => [names.get(letter), i % 2 ? !keep.has(g.letters[0]) : keep.has(g.letters[0])]))) });
-    await until2('recolor:back', 'its choice');
+    await until2('recolor:reset', 'its choice');
     await every(nova, 'some of it changed');
     await visit('some of it changed', row);
-    await pressed('recolor:back', () => focusOn('undo'));
-    await visit('as it was, with an Undo', row);
+    await pressed('recolor:by:pixels', () => one('.recolor-pick.pixels'));
+    await visit('square by square', row);
+    await pressed('recolor:by:areas', () => !one('.recolor-pick.pixels'));
+    await pressed('recolor:reset', () => !focusOn('recolor:reset'));
+    await visit('reset, with an Undo', row);
     runtime.setCompanion(nova, { skin: 'original', paint: {} });
     // One of ours has no names for its parts, and one that its design colors in part.
     const inPart = Object.keys(companions).find(id => { const { design } = companions[id], { keep } = choicesOf(design); return !design.plan && colorGroups(design).groups.some(g => new Set(g.letters.map(letter => keep.has(letter))).size === 2); });
@@ -449,12 +470,17 @@ const PARTS = {
         await does();
       });
     }
+    // In the skin that Bit has on meanwhile the dance has no picture.
+    const { byItself } = animations, bit = companions.bit.design, skinWas = runtime.getCompanion('bit').skin;
+    const inPart = { ...bit, plays: [{ id: id(4), as: 'dance', steps: [['my-000000000000.0', 100]] }] };
+    const asOne = (whose, its) => (its === id(4) ? { design: inPart, why: null } : byItself(whose, its));
+    runtime.setCompanion('bit', { skin: 'gold' });
     for (const way of ['tiles', 'groups']) {
       runtime.setPreference('panel.moves', way);
-      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true, notIn: [skinName(companions.bit.design, runtime.getCompanion('bit').skin)] }), own(5, 'attack', { on: true }),
+      const each = { animations: [own(1, 'walk', { on: true }), own(2, 'idle', { on: true, draft: true }), own(3, 'idle', { locked: true }), own(4, 'dance', { on: true }), own(5, 'attack', { on: true }),
         ...['hop', 'travel', 'pointer', 'win', 'lose'].map((as, i) => own(10 + i, as, { on: true }))],
         drafts: [own(6, 'idle'), own(7, 'sleep', { locked: true })], missing: [{ id: id(8), name, moment: 'walk', why: 'gone' }, { id: id(9), name, moment: 'sleep', why: 'moment' }] };
-      await tour(`somebody’s own animations as ${way}`, each, { more: { unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
+      await tour(`somebody’s own animations as ${way}`, each, { more: { byItself: asOne, unreadable: () => [{ id: id(20), name, problem: 'newer' }, { id: id(21), name, problem: 'damaged' }] }, async does() {
         for (const group of ['walk', 'attacks', 'travel', 'free']) {
           if (way === 'groups') { await fold(`moves:${group}`); await visit(`somebody’s own animations in ${group}`, page); }
           if (group !== 'travel') await small(`moves:new:${group}`, `a new animation in ${group}`);
@@ -479,6 +505,7 @@ const PARTS = {
       } });
     }
     runtime.setPreference('panel.moves', 'tiles');
+    runtime.setCompanion('bit', { skin: skinWas });
     for (const [as, ...reasons] of [['idle', 'redrawn', 'size', 'empty', 'room', 'wrong'], ['walk', 'kind'], ['fly', 'kind']]) for (const rests of reasons) await tour(`one that can’t play: ${rests}`, { animations: [own(1, as, { on: true, rests })] });
     await tour('a trip for one that floats', { animations: [own(1, 'travel', { on: true, rests: 'kind' })] }, { who: 'jellyfish' });
     // No more than there are, one deleted, and one that takes the room of others.
@@ -518,6 +545,9 @@ const PARTS = {
     await go('back', () => focusOn('make:animation'));
     await go('make:animation', () => focusOn('who:bit'));
     await visit('for whom an animation is', page);
+    await go('back', () => focusOn('make:hat'));
+    await go('make:hat', () => focusOn('who:bit'));
+    await visit('for whom a hat is', page);
     // The files' names say what comes of each, ten at once at most.
     await onScreen(['bit', nova]);
     const no = key => key.slice('made.no.'.length), refusals = keysOf('made.no.').map(no);
@@ -543,7 +573,7 @@ const PARTS = {
     // Every question about a file from this app, what became of Replace, and what can't be used.
     const name = longest(), was = { kind: 'companion', name }, ask = { ask: 'replace', id: nova, kind: 'companion', name, was };
     const given = { version: ask, named: { ...ask, name: `${name.slice(0, -1)}M` }, other: { ...ask, kind: 'companion-skin' }, both: { ...ask, ask: 'both', kind: 'companion-skin', was: { ...was, kind: 'companion-skin' } }, closed: { ...ask, ask: 'newer' }, newer: { ...ask, ask: 'newer', was: null },
-      skin: { id: 'my-skin', kind: 'companion-skin' }, animation: { id: 'my-animation', kind: 'companion-animation' }, same: { id: 'my-skin', kind: 'companion-skin', same: true }, ...Object.fromEntries(keysOf('made.take.no.').map(key => [key, refused(key)])) };
+      skin: { id: 'my-skin', kind: 'companion-skin' }, animation: { id: 'my-animation', kind: 'companion-animation' }, hat: { id: 'my-hat', kind: 'companion-hat' }, color: { id: 'my-000000000001', kind: 'companion-color' }, block: { id: 'my-000000000002', kind: 'companion-block' }, same: { id: 'my-skin', kind: 'companion-skin', same: true }, ...Object.fromEntries(keysOf('made.take.no.').map(key => [key, refused(key)])) };
     const button = (row, at) => row.querySelector(`[data-focus$=":${at}"]`), give = async names => {
       panel.takeFiles(names.map(one => new File([one], `${one}.json`)));
       await until(() => !shows(t('made.opening')) && all('.answer-file').some(file => file.textContent === `${names.at(-1)}.json`), 'the answers');
@@ -576,10 +606,10 @@ const PARTS = {
     await visit('an app among the files', page);
     await go('makeentry');
   },
-  // What was deleted lately: every age, an unfinished one, a skin and an animation, the longest name, and why one can't come back.
+  // What was deleted lately: every age, an unfinished one, a skin, an animation and a hat, the longest name, and why one can't come back.
   async bin([nova]) {
     const { design } = companions[nova], day = 864e5, now = Date.now(), whole = { name: longest(), design, source: null, draft: null }, row = (n, at, more) => ({ id: `my-00000000000${n}`, rev: n, at, ...whole, ...more });
-    let rows = [row(1, now), row(2, now - day), row(3, now - 25 * day), row(4, now - 300 * day, { rev: null, design: null }), row(5, now - 301 * day), row(6, now, { kind: 'companion-skin', for: 'bit', design: null, skin: null }), row(7, now, { kind: 'companion-animation', for: 'bit', design: null }), row(8, now, { kind: 'companion-skin', for: 'bit', name: null, design: null, skin: null }), row(9, now, { kind: 'companion-animation', for: 'bit', name: null, design: null })];
+    let rows = [row(1, now), row(2, now - day), row(3, now - 25 * day), row(4, now - 300 * day, { rev: null, design: null }), row(5, now - 301 * day), row(6, now, { kind: 'companion-skin', for: 'bit', design: null, skin: null }), row(7, now, { kind: 'companion-animation', for: 'bit', design: null }), row(8, now, { kind: 'companion-skin', for: 'bit', name: null, design: null, skin: null }), row(9, now, { kind: 'companion-animation', for: 'bit', name: null, design: null }), row(10, now, { id: 'my-000000000010', kind: 'companion-hat', for: EVERYONE, name: null, design: null }), row(11, now, { id: 'my-000000000011', kind: 'companion-block', for: EVERYONE, name: null, design: null })];
     await instead(made, { deleted: async () => ({ rows, more: true, days: 30 }) }, async () => {
       await openPage(nova);
       await go('makeentry', () => focusOn('made:bin'));
@@ -599,8 +629,10 @@ const PARTS = {
   async made([nova, zuzu]) {
     await onScreen(['bit', nova]);
     await openPage(zuzu);
-    await kind('made');
+    await kind('skin');
     await until(() => one('.eyes-face'), 'the eyes, which are not clear');
+    await visit('eyes not clear', page);
+    await kind('made');
     await instead(made, { change: async () => refused('made.no.no-picture'), useFile: async () => ({ unsure: true }) }, async () => {
       await pressed('made:arms:wide', says1('made.no.no-picture'));
       focusOn('made:other').click();
@@ -610,22 +642,25 @@ const PARTS = {
       other.dispatchEvent(new Event('change', { bubbles: true }));
       await until2('made:yes', 'the question');
     });
-    await visit('eyes not clear, a change refused, another file asked about', page);
+    await visit('a change refused, another file asked about', page);
     await openPage(nova);
-    await kind('made');
+    await kind('skin');
     if (!one('.eyes-face')) await pressed('made:eyes', () => one('.eyes-face') !== null);
     await until(() => all('.eye-frame').some(frame => !frame.hidden), 'its eyes');
     await visit('one of somebody’s own, its eyes clear', page);
     for (const key of ['ArrowRight', 'ArrowLeft']) one('.eyes-face').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-    await saysSo('made.eyesAt');
+    await saysSo('made.eyeLeft');
+    for (const key of [' ', 'ArrowRight', 'ArrowLeft']) one('.eyes-face').dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await saysSo('made.eyeRight');
     await pressed('made:eyes:none', () => one('.eyes-face').getAttribute('aria-label') === t('made.eyesNone'), 'a face without eyes');
     await visit('one of somebody’s own, without eyes', page);
     await pressed('made:eyes:auto', () => one('.eyes-face').getAttribute('aria-label') === t('made.eyesFace'), 'its eyes again');
+    await kind('made');
     const { get } = made;
     await instead(made, { get: id => ({ ...get(id), locked: true }) }, async () => { await drawn(); await until(() => !focusOn('made:name'), 'a page that can’t be changed'); await visit('one from a newer version', page); });
     await instead(made, { canSave: () => false, isFromIcon: () => true }, async () => { await drawn(); await until(says1('made.saveIcon'), 'one that was made from an app’s icon'); await visit('one that was made from an app’s icon', page); });
     await drawn();
-    for (const key of keysOf('made.save.no.')) await instead(made, { saveFile: async () => refused(key, { name: longest() }) }, async () => {
+    for (const key of keysOf('made.save.no.')) await instead(made, { isOnlySkin: () => false, saveFile: async () => refused(key, { name: longest() }) }, async () => {
       await go('made:save', () => shows(t(key, { name: longest() })));
       await visit(`not saved as a file: ${key}`, page);
     });
@@ -747,6 +782,107 @@ const PARTS = {
       runtime.setCompanion('bit', { skin: 'original' });
     }
   },
+  async blocks([nova, zuzu]) {
+    const { blockOf } = await import('/engine/own-file.js');
+    const id = 'my-000000000001', block = blockOf({ id, name: longest(), rows: Array(7).fill('aaaaaaaaaa'), colors: { a: '#94CBE9' } });
+    const was = runtime.getCompanion(nova).block, users = () => new Map([[id, [nova, zuzu]]]);
+    await instead(blocks, { users, all: () => [block], get: () => block, list: () => ({ blocks: [block] }) }, async () => {
+      try {
+        runtime.setCompanion(nova, { block: 'block:' + id });
+        await openPage(nova);
+        await kind('blocks');
+        await until2('blocks:save:' + id);
+        await visit('a block chosen by two player skins', page);
+        await instead(blocks, { home: () => null }, async () => {
+          await go('makeentry', () => focusOn('make:yours'));
+          await go('make:yours', () => focusOn('yours:' + id));
+          await visit('blocks without a player skin', page);
+        });
+      } finally { runtime.setCompanion(nova, { block: was }); }
+    });
+  },
+  // Somebody's own hats: every kind of line on a companion's page, among all that they made, and in the editor.
+  async hats([nova]) {
+    const had = { ...hats }, wear = (id, head) => runtime.setCompanion(id, { outfit: { head } }), heads = ['bit', nova].map(id => [id, runtime.getCompanion(id).outfit.head]);
+    const straw = { name: longest(), for: EVERYONE, colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] }, id = n => `my-00000000ht0${n}`, button = (does, which) => `hats:${does}:${which}`;
+    const hat = (which, more) => ({ id: which, name: longest(), for: EVERYONE, draft: false, locked: false, ...more }), draft = (n, more) => ({ id: id(n), name: longest(), for: EVERYONE, locked: false, hat: { ...straw, id: id(n) }, ...more });
+    const shown = given => { hats.list = () => ({ hats: [], drafts: [], missing: null, ...given }); return drawn(); }, wornBy = (which, ...them) => { hats.wearers = () => new Map([[which, them]]); }, twelve = Array(12).fill('clawd');
+    async function make(whose) {
+      const { id: its } = await had.open('bit');
+      await had.use(EVERYONE, its, { hat: { ...straw, id: its, for: whose, over: 'bit' }, name: longest() });
+      return its;
+    }
+    try {
+      const worn = await make(EVERYONE), forBit = await make('bit'), old = await make(EVERYONE);
+      wear('bit', worn);
+      await openPage('bit');
+      await kind('hat');
+      await until2(button('change', worn), 'the line of the hat that is on');
+      wornBy(worn, 'bit', ...twelve);
+      await shown({ hats: [hat(worn, { draft: true }), hat(forBit, { for: 'bit' }), hat(old, { locked: true })], drafts: [draft(1), draft(2, { name: null, locked: true, hat: null })] });
+      await until2(button('continue', id(1)), 'the lines');
+      await visit('a companion with hats of one’s own, unfinished and old ones', page);
+      hats.noMore = () => ({ code: 'too-many', text: t('made.take.no.too-many-hats') });
+      await shown({ hats: [hat(worn, { locked: true })] });
+      await visit('a hat from a newer version is on, and no more hats of one’s own', page);
+      // What doesn't work is said in the line.
+      await shown({ hats: [hat(worn)] });
+      for (const key of keysOf('made.hat.no.')) {
+        hats.remove = async () => refused(key, { name: longest() });
+        await pressed(button('delete', worn), () => shows(t(key, { name: longest() })), 'why it isn’t deleted');
+        await visit(`a hat that isn’t deleted: ${key}`, () => focusOn(button('delete', worn)).closest('.draft'), { quick: true });
+      }
+      Object.assign(hats, had);
+      // One that isn't there keeps its place until the page is left, also when one of ours is put on.
+      wear('bit', id(3)); await drawn();
+      await until(says1('looks.notHere'), 'that the hat isn’t there');
+      wear('bit', 'crown'); await drawn();
+      await until2(button('copy', 'crown'), 'the way to one’s own from it');
+      await visit('one of our hats is on, and one was that isn’t there', page);
+      wear('bit', worn); await drawn();
+      await go(button('delete', worn), () => focusOn(button('undo', worn)));
+      await visit('a hat that was deleted', page);
+      await go(button('undo', worn), () => focusOn(button('delete', worn)));
+
+      // A new one, for one alone, with the longest names there can be.
+      await openPage(nova);
+      await kind('hat');
+      await go('hats:make', () => one('.ed-first'));
+      await visit('a hat, what to begin with');
+      await pressed('start:bow', () => !one('.ed-first'));
+      await pressed('all', () => one('.ed-only'));
+      type('name', longest());
+      key('name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await until(() => one('.ed-state').textContent.includes(t('editor.kept')), '“Draft kept”');
+      await visit('a hat in its editor, for one alone');
+      await use('made.skin.wears');
+
+      wornBy(worn, ...twelve);
+      await go('makeentry', () => focusOn('make:yours'));
+      await go('make:yours', () => focusOn(`more:hat ${EVERYONE} ${worn}`));
+      await visit('one’s own hats among everything somebody made', page);
+      await small(`more:hat ${EVERYONE} ${worn}`, 'what can be done with a hat');
+      Object.assign(hats, had);
+
+      // Changed, and it's another one by now.
+      await openPage('bit');
+      await kind('hat');
+      for (const key of ['made.hat.usedAsNew', 'made.hat.apart']) {
+        await go(button('change', worn), () => one('.ed-paper'));
+        await instead(hats, { use: async (...its) => ({ ...await had.use(...its), became: 'as-new', text: t(key) }) }, () => use('made.skin.saved'));
+        await until(() => above()?.textContent.includes(t(key)), 'what became of it');
+        await visit(`a hat that is another one by now: ${key}`, above, { quick: true });
+        await pressed('notice:0', () => !one('.notice'), 'the end of the message');
+      }
+    } finally {
+      Object.assign(hats, had);
+      await leaveEditor();
+      for (const [which, head] of heads) wear(which, head);
+      const { hats: kept, drafts: begun } = had.list(EVERYONE);
+      for (const { id: its } of kept) await had.remove(EVERYONE, its);
+      for (const { id: its } of begun) await had.discard(EVERYONE, its);
+    }
+  },
   // An animation in its editor, at its beginning and with its pictures.
   async animation() {
     await openPage('bit');
@@ -755,9 +891,15 @@ const PARTS = {
     pop().querySelector('button').click();
     await until(() => one('.ed-begin'), 'how to begin');
     await visit('an animation, how to begin');
+    one('[data-focus="when:change"]').click();
+    await until(() => one('.ed-moments'), 'what it can be for');
+    await visit('an animation, what it can be for');
     one('.ed-begin').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
+    one('.ed-when [data-focus="when:change"]').click();
+    await until(() => one('.ed-when .ed-moments'), 'what it can be for, beside its pictures');
+    await visit('an animation in its editor, what it can be for');
     await use('moves.own.plays');
     for (const { id } of animations.list('bit').animations) await animations.remove('bit', id);
   },
@@ -873,7 +1015,7 @@ const PARTS = {
     const name = longest(), what = t('frame.of', { name, what: t('looks.colors') });
     await go('everyone');
     await saidBelow('said for a moment', ...['frame.undone', 'frame.redone'].map(key => t(key, { what })), ...['frame.nothingToUndo', 'frame.nothingToRedo', 'reason.room', 'reason.paused', 'showFailed', 'moves.onScreen', 'moves.needsOther', 'moves.keepOne', 'moves.offForAll', 'everyone.ownOff', 'everyone.nobodyCan', 'weather.nobody',
-      'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins', 'appsNone'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
+      'made.no.failed', 'made.no.newer', 'made.draft.no.locked', 'made.saveIcon', 'made.fileSaved', 'made.fileSent', 'made.take.no.no-room', 'made.take.no.too-many-skins'].map(key => t(key)), t('made.skin.no.too-many', { name, n: 12 }), t('frame.delete', { name }));
     await until(() => !told()?.textContent, 'the last words to go before the next language');
   },
 };
@@ -895,10 +1037,13 @@ async function trouble() {
   document.body.append(lines);
   try {
     await language('en');
-    lines.append(...[t('editor.pose.n', { n: 2 }), t('settings.version', { version: '0.9.0' }), wordyApp, t('frame.delete', { name: 'Nova' })].map(text => Object.assign(document.createElement('p'), { textContent: text })));
+    lines.append(...[t('editor.pose.n', { n: 2 }), t('settings.version', { version: '0.9.0' }), wordyApp, t('frame.delete', { name: 'Nova' }), '30 min'].map(text => Object.assign(document.createElement('p'), { textContent: text })));
     still();
     await language('de');
-    check('a text that is the same in both languages is no English one, whatever is filled in', still().join(', '), still().join() === 'Delete Nova');
+    check('a text that is the same in both languages is no English one, whatever is filled in', still().join(', '), still().join() === 'Delete Nova,30 min');
+    await language('fr');
+    check('a time that is written as in English is none either, where that language writes it so', still().join(', '), !still().includes('30 min'));
+    await language('de');
   } finally { lines.remove(); for (const text of [...texts.looked]) if (!had.has(text)) texts.looked.delete(text); }
   // What stops before its end is said of its own language, and what comes after it finds the menu as it should be.
   ended.set('a try', []);
@@ -955,11 +1100,12 @@ async function saidByFiles() {
 const NOT_HERE = {
   'the language list on the website': ['languageSystem', 'languageSystemPlain'],
   'a page on the web that has its own language': ['languagePage'],
+  'the block editor is absent in this window': ['made.block.new'],
   'a host that can’t look for the apps on the computer': ['made.dropNowSub'],
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
 // Heard only, by whoever listens to a screen reader: what the last change did, or what a picture shows.
-const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyesAt', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.nth', 'undoReady', 'undone'];
+const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyeLeft', 'made.eyeRight', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.nth', 'undoReady', 'undone'];
 
 // ---------- all of it ----------
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map(codes.map(code => [code, []]));     // code -> what was found before the Mac was asked
@@ -973,7 +1119,7 @@ async function part(code, name, does) {
     for (const comes of [...waits]) comes();
     if (one('dialog')) one('dialog button').click();
     if (pop()) panel.choose('bit');
-    if (one('.companion-maker')) focusOn('back')?.click();
+    await leaveEditor();
     for (let i = 0; focusOn('notice:0') && i < 20; i++) { focusOn('notice:0').click(); await frames(); }
     await frames();
     return false;

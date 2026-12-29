@@ -73,5 +73,6 @@ export async function waftTo(g, spot, { solid = 1 } = {}) {
 
 export default {
   label: 'Through windows',
+  size: 'medium',
   travel: (spot, g) => waftTo(g, spot),
 };

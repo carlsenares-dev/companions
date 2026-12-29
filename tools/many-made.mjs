@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { design, startLive } from './live-runtime.mjs';
 import { startCast } from '../desktop/app/made-host.js';
 import { firstFiles } from '../runtime/first-files.js';
-import { LIMITS, bytesIn, writeMade } from '../engine/made-file.js';
-import { writeAnimation, writeSkin } from '../engine/own-file.js';
+import { EVERYONE, LIMITS, bytesIn, writeMade } from '../engine/made-file.js';
+import { HAT, writeAnimation, writeBlock, writeColor, writeHat, writeSkin } from '../engine/own-file.js';
 import { randomFrom } from '../preview/gallery/random.js';
 import { bindMade, MOST_OF } from '../runtime/made.js';
 import { checkInEngines } from './lib/in-engines.mjs';
@@ -16,8 +16,15 @@ import { leaningOf, madeId, paintedOf } from './lib/our-plays.mjs';
 import { build } from '../maker/plans/free.js';
 
 const bit = design('bit'), now = () => performance.now(), rounds = 3;
-const counts = Object.values(MOST_OF), total = counts.reduce((a, b) => a + b);
-const each = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+// As many of each kind as a person can have. They come in turns, so each part of them has as much of everything.
+const total = Object.values(MOST_OF).reduce((a, b) => a + b), { companion: turns, 'companion-skin': skins, 'companion-animation': animations, 'companion-hat': hats, 'companion-color': colors, 'companion-block': blocks } = MOST_OF;
+const each = (n, make) => Array.from({ length: n }, (_, i) => make(i)), isCompanion = ({ text }) => JSON.parse(text).format === 'companion';
+// A hat for everybody, like those the editor begins with, or as large as one can be with every color.
+function hatOf(n, isLarge) {
+  const [wide, high, many] = isLarge ? [HAT.wide, HAT.high, HAT.colors] : [10, 5, 3], letters = [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].slice(0, many);
+  const colors = Object.fromEntries(letters.map((letter, i) => [letter, '#' + (n * 4096 + i * 7).toString(16).padStart(6, '0')]));
+  return { id: madeId(n), name: `Hat ${n}`, colors, rows: each(high, r => each(wide, c => letters[(r + c) % many]).join('')) };
+}
 // The largest saved collection shares 16 MiB. At 256 KiB apiece the files fit separately only.
 // Use real pictures, then JSON whitespace for the last bytes (animations stop at 24 pictures).
 function collection(size) {
@@ -28,22 +35,29 @@ function collection(size) {
     files.push({ id: madeId(rev), rev, text: text + ' '.repeat(bytes - bytesIn(text)) });
   }
   const source = large ? heaviest().source : crowded(14, 14), name = 'Pebble', base = build(source, { name }).design;
-  const per = Math.floor(LIMITS.together / counts[0]), skinBytes = 12000;
-  for (let i = 0; i < counts[0]; i++) {
+  const per = Math.floor(LIMITS.together / turns), skinBytes = 12000, hatBytes = 1200, colorBytes = 200, blockBytes = 1024, [ownSkins, ownHats] = [skins, hats].map(n => n / turns);
+  assert.deepEqual([animations, colors, blocks, ownSkins % 1, ownHats % 1], [turns, turns, turns, 0, 0], 'they can come in turns');
+  for (let i = 0; i < turns; i++) {
     const n = files.length + 1, id = madeId(n);
     add(writeMade({ design: { ...base, id, name }, source }), large ? LIMITS.file : undefined);
-    for (let j = 0; j < counts[1] / counts[0]; j++) {
+    for (let j = 0; j < ownSkins; j++) {
       const color = '#' + Math.floor(rand() * 0x1000000).toString(16).padStart(6, '0');
       const skin = paintedOf(bit, n + j + 1, { color });
       if (full) for (let k = 0; k < 40; k++) skin.drawings['front.look' + k] = { on: Array(48).fill('B'.repeat(48)), ink: Array(48).fill('a'.repeat(48)) };
       add(writeSkin({ for: bit.id, skin }), full ? LIMITS.file : large ? skinBytes : undefined);
     }
-    const file = leaningOf(bit, 'idle', { n: n + 3 });
+    const file = leaningOf(bit, 'idle', { n: files.length + 1 });
     if (large) {
       const side = full ? 48 : 40;
       file.play.pictures = each(24, i => ({ ms: 150, art: Array(side).fill(Object.keys(file.colors)[i % 3].repeat(side)) }));
     }
-    add(writeAnimation({ for: bit.id, ...file }), full ? LIMITS.file : large ? per - LIMITS.file - 2 * skinBytes : undefined);
+    add(writeAnimation({ for: bit.id, ...file }), full ? LIMITS.file : large ? per - LIMITS.file - ownSkins * skinBytes - ownHats * hatBytes - colorBytes - blockBytes : undefined);
+    add(writeColor({ color: { id: madeId(files.length + 1), colors: ['#AA' + String(i).padStart(4, '0')] } }), full ? LIMITS.file : large ? colorBytes : undefined);
+    const letters = 'abcdefghijklmnopqrstuvwxyzABCDEF'.slice(0, large ? 32 : 2);
+    const block = { id: madeId(files.length + 1), name: `Block ${i}`, colors: Object.fromEntries([...letters].map((ch, n) => [ch, '#' + (i * 32 + n).toString(16).padStart(6, '0')])),
+      rows: each(7, r => each(10, c => letters[(10 * r + c) % letters.length]).join('')) };
+    add(writeBlock({ block }), full ? LIMITS.file : large ? blockBytes : undefined);
+    for (let j = 0; j < ownHats; j++) add(writeHat({ for: EVERYONE, hat: hatOf(files.length + 1, large) }), full ? LIMITS.file : large ? hatBytes : undefined);
   }
   assert.equal(files.length, total);
   return files;
@@ -76,7 +90,7 @@ async function measure(files) {
     await made.ready;
     const ready = now();
     assert.deepEqual(made.problems(), []);
-    assert.equal(made.all().length, files.length / 4);
+    assert.equal(made.all().length, files.filter(isCompanion).length);
     for (const { id } of files) assert.equal(made.file(id).locked, false, id);
     let write = 0;
     if (files.length) {

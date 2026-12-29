@@ -32,6 +32,7 @@ const LEAN = [0, 1, 0, -1, 0];             // how crooked it stacks
 
 export default {
   label: 'Stacks things',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);

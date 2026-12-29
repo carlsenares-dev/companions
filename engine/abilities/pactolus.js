@@ -26,6 +26,7 @@ const turning = (pool, k) => { pool.water = CLEAR.map((c, i) => blendHex(c, GOLD
 
 export default {
   label: 'Washes hands',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s, p = me.pose;
     standHere(me);

@@ -8,6 +8,7 @@ import { pageProp, openPage, closePage, ALL, BLUE } from './wordpage.js';
 
 export default {
   label: 'Bold and italic',
+  size: 'medium',
   async idle(g) {
     const me = g.me, s = me.s;
     standHere(me); setShape(me, 'normal', 'front');

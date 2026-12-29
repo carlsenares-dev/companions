@@ -6,8 +6,8 @@
 // windows do, and the sky gets no denser by them. How many of them can be seen does change, from place to place and from one moment to the next
 // (thickAt). No objects are made while they fall, and their numbers are made from the snowfall's own. They move by single pixels of the page, not by whole units: at 15 frames
 // a second that is even, while by units they would stop for a frame now and then and jump aside.
-import { env, density, hash } from '../core.js';
-import { bring, comesDownAt, fineAt, lotsOf, tallAt, tell, thickAt } from './field.js';
+import { clamp, env, density, hash } from '../core.js';
+import { comesDownAt, fineAt, lotsOf, tallAt, tell, thickAt } from './field.js';
 import { box } from './heaps.js';
 
 const OUT = 0, SEEN = 1, BEHIND = 2, DOWN = 3;             // not falling at all; in the air; behind a window; come down (or not to be seen this time), and falling on unseen
@@ -20,8 +20,8 @@ const LOOKS = { dust: { wide: 0.33 }, grain: { wide: 0.6, lies: 1, plain: true }
 const WAVE = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 2048 * Math.PI));
 
 // They are kept in the order of the kind's `sizes`, from the back to the front: `ends` says where each of those ends, `near` where the near ones begin.
-// `lots`: how many of the field's lots in a second these are to tell of. `band`: so many (`n`) fall in one place only, from x `from` on and so `wide`; of those each brings snow
-// itself, `units` of it, on top of what the clock says (above.js).
+// `lots`: how many of the field's lots in a second these are to tell of. `band`: so many (`n`) fall in one place only, from x `from` on and so `wide`, and a little beside it; of those each that comes
+// down on a heap says so itself, down(heap, x), on top of what the clock says (above.js).
 export function createFlakes(kind, S, W, H, lots = lotsOf(kind, S, W), band = null) {
   const { per, most, sizes, pace: [least, much], tells } = kind.flakes, n = band ? band.n : Math.min(most, Math.round(W * H / (S * S) / per)), ends = [];
   let sum = 0, near = 0, brings = 0;
@@ -63,7 +63,7 @@ const EVEN = 0.7548776662, EVENER = 0.5698402910;
 function begin(flakes, i, field, up = null) {
   const { kind, S, W, H, y, speed: speeds, swing, beat, state, near, lain, turn, told, band } = flakes, { sizes, pace: [least, most], onto, loose } = kind.flakes;
   turn[i]++; told[i] = 0; lain[i] = null;
-  put(flakes, i, band ? band.from + number(flakes, i, 1) * band.wide : (i * EVEN + turn[i] * EVENER + number(flakes, i, 1) * loose) % 1 * W); swing[i] = number(flakes, i, 2) * WAVE.length; beat[i] = 0.75 + number(flakes, i, 3) * 0.6;
+  put(flakes, i, band ? clamp(band.from + (number(flakes, i, 1) + 0.3 * number(flakes, i, 10) - 0.15) * band.wide, 0, W - S) : (i * EVEN + turn[i] * EVENER + number(flakes, i, 1) * loose) % 1 * W); swing[i] = number(flakes, i, 2) * WAVE.length; beat[i] = 0.75 + number(flakes, i, 3) * 0.6;
   speeds[i] = sizes[flakes.size[i]].speed * S * (least + number(flakes, i, 4) * (most - least));
   const misses = onto > 0 && i >= near && field !== null && number(flakes, i, 5) < onto && !lands(flakes, field, flakes.x[i]);
   if (up !== null) y[i] = (i * EVENER + number(flakes, i, 7) * loose) % 1 * H - up;
@@ -156,7 +156,7 @@ function comesDown(flakes, field, heap, i, x, now) {
 function ends(flakes, field, i, heap, x) {
   if (flakes.told[i]) return;
   flakes.told[i] = 1;
-  if (flakes.band) { if (heap) bring(field, heap, x, flakes.band.units); return; }
+  if (flakes.band) { if (heap) flakes.band.down(heap, x); return; }
   const { leaves } = flakes.kind.flakes.sizes[flakes.size[i]], n = Math.floor(leaves * flakes.gives * flakes.share + number(flakes, i, 9));
   for (let k = 0; k < n; k++) tell(field, heap, x + (k - (n - 1) / 2) * field.S);
 }

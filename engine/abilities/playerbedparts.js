@@ -19,7 +19,6 @@
 // - With a tall hat on, the first jump into it can touch a line or a window low above it.
 // - A shared bed that has no room any more, as its maker is made bigger near the end of a window, is gone, and both are up.
 // - Its window gets so narrow that there's no room on either side to get out, and somebody else stands right under it: it hops down there, and they make room by themselves.
-// - The blanket of the first of two (clothsFor) that is white all over has a stripe nobody sees.
 // - Somebody made bigger in the moment before it gets out can land a little in the bed next to it; it makes room by itself.
 
 import { clockNow } from '../clock.js';
@@ -36,10 +35,10 @@ import { drawingOf } from '../drawings.js';
 import { inkAt } from '../ink.js';
 import { keeps } from '../lost.js';
 import { evilLook } from '../skins.js';
-import { apart, mixHex } from '../color.js';
 import * as fx from '../particles.js';
+import { blockKey } from '../building.js';
 import { HIGH, LONG, drawBlock, burst, ownColor } from './playerblocks.js';
-import { cushion, drawCushion, whereIs, toss, tumble, fluff, dust } from './playerbox.js';
+import { cushion, drawCushion, toss, tumble, fluff, dust } from './playerbox.js';
 import { designOf } from './weapons.js';
 
 const STROLL = 60;               // it goes this far at most to where there's room
@@ -97,11 +96,14 @@ export function sole(me, i, x, y, turn, size = 1) {
   ctx.restore();
 }
 
-// Whether a window ends before all of something does that stands on `ledge` at x, from l to r of its pixels. Where only the screen ends, or something lies
-// in front, the window goes on: from, to and alongEdge in edges.js.
-function endsUnder({ ledge, x, s }, { l, r }) {
+// Whether the ground is gone from under something that stands on `ledge` at x: no surface under its x any more, or a window that ends before all of it does,
+// from l to r of its pixels (without: only its x). Where only the screen ends, or a notch is, the window goes on: from, to and alongEdge in edges.js.
+function groundGone({ ledge, x, s }, reach) {
+  const q = ledge.geom();
+  if (!q || x < q.x1 || x > q.x2) return true;
+  if (!reach) return false;
   const edge = alongEdge(ledge).geom();
-  return x + (l + 1) * s < (edge.from ?? edge.x1) || x + (r - 1) * s > (edge.to ?? edge.x2);       // (a pixel over the end is none)
+  return x + (reach.l + 1) * s < (edge.from ?? edge.x1) || x + (reach.r - 1) * s > (edge.to ?? edge.x2);       // (a pixel over the end is none)
 }
 
 // ---------- the bed's sizes ----------
@@ -141,30 +143,12 @@ export const sitsIn = ({ body, alike }) => ({ high: OWN.high, up: Math.max(1, Ma
 // The room it takes for roomFor: [left, right, tall]; and in a wall (wallPlaces) `thick` cushions thick.
 export const roomOf = ({ l, r }, thick = 0, tall = thick ? WALL : STANDS) => [1 - l + thick * LONG, 1 + r + thick * LONG, thick ? rowsFor(tall) * HIGH + thick * HIGH : tall];
 
-// ---------- what its blanket is sewn from ----------
-// `of`: one of its maker's main colors (ownColor), or one of DYED. stripe: one along its turned-down edge, which is of the same cloth then; null: that edge is plain linen.
-const OWN_CLOTH = { of: 'bright', stripe: null }, SHADE = 'rgba(40, 20, 20, 0.22)', SHINE = 'rgba(255, 255, 255, 0.22)';
-const DYED = { white: HEM, dark: '#474C63' };
-const clothColor = (me, of) => DYED[of] ?? ownColor(me, of);
-// For two who have a bed each, where one has to see from afar whose is whose: [a's, b's]. In the main color of each; where those are alike b's is another
-// one, the first that clearly differs from a's, or else the one that differs most. Colors that move could come past each other at any time: two of those have dyed ones.
-const DIFFER = 0.2;              // (OKLab)
-const CLOTHS = [{ of: 'main', stripe: 'bright' }, { of: 'bright', stripe: 'main' }, { of: 'white', stripe: 'main' }, { of: 'dark', stripe: 'main' }];
-export function clothsFor(a, b) {
-  const moves = me => !!(me.look?.fx || me.look?.moves);
-  if (moves(a) && moves(b)) return [{ of: 'white', stripe: 'main' }, { of: 'dark', stripe: 'main' }];
-  const seen = (me, of) => { const c = clothColor(me, of); return c[0] === '#' ? c : mixHex(ownColor(me, 'main'), 1.42); };       // (a veil makes it that much lighter)
-  const far = ({ of }) => apart(seen(a, 'main'), seen(b, of));
-  return [CLOTHS[0], CLOTHS.find(q => far(q) >= DIFFER) ?? CLOTHS.reduce((best, q) => (far(q) > far(best) ? q : best))];
-}
-
 // ---------- the bed ----------
 const WOOD = ['#D2A878', '#B98A5C', '#8F6641'];
 const TINY = 0.24;               // as it comes out of a pocket
 const PACKS = 280, FLIES = 240;  // ms in which it gets small again, and is in the pocket
 
 // On `ledge` with its `x` at x on screen, made by me: nothing of it is there yet, but there's room taken for it (takes).
-// `cloth`: another blanket than its own ({ of, stripe }, clothsFor).
 // `plan`: bedOfOne, bedOfTwo or bedUnder; `hangs`: how far the blanket hangs down over the edge somebody sits on.
 //   size                   0..1: how much of it is there (`tiny`: as it comes out of a pocket); one that is held stands on the point held() on screen
 //   s                      its scale: its maker's, whatever that is just now, until staysSo(): from then on it keeps the one it has
@@ -180,10 +164,10 @@ const PACKS = 280, FLIES = 240;  // ms in which it gets small again, and is in t
 //   packs({ to })          it gets small, and goes into the pocket of who made it (to() is a point on screen) or, without, it's gone
 //   breaks()               it's gone at once
 //   each(now)              asked in every frame, before it's drawn
-export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH } = {}) {
+export function makeBed(me, { ledge, x }, plan = bedOfOne()) {
   const q0 = ledge.geom(), asleep = nextChange(now => breathing(bed, now));
   let its = null;
-  const bed = { kind: 'playerbed', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, tiny: TINY, cloth, size: 0, squash: 0, held: null, under: [], calm: false, each: null, going: null,
+  const bed = { kind: 'playerbed', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, tiny: TINY, size: 0, squash: 0, held: null, under: [], calm: false, each: null, going: null,
     get s() { return its ?? me.s; },
     redraw: now => bed.calm && (asleep(now) - now > 130 ? 'calm' : 'drift') };
   bed.staysSo = () => { its ??= me.s; };
@@ -268,14 +252,12 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH
   const over = (q, c) => q.high - Math.max(0, Math.ceil(Math.abs(c - q.c) - q.half - 0.5));
   const topAt = (c, breath) => bed.under.reduce((top, q) => Math.max(top, lerp(flat(), over(q, c) + breath, q.k)), flat());
   function blanket(now) {
-    const { from, to } = bed.blanket, low = bed.bare ? -bed.hangs : RAIL[1] - 1, breath = bed.calm ? breathing(bed, now) : 0, { of, stripe } = bed.cloth;
-    const main = ownColor(me, 'main'), cloth = clothColor(me, of), line = stripe && clothColor(me, stripe);       // (all in one color, another one is only a veil over it)
+    const { from, to } = bed.blanket, low = bed.bare ? -bed.hangs : RAIL[1] - 1, breath = bed.calm ? breathing(bed, now) : 0, main = ownColor(me, 'main'), bright = ownColor(me, 'bright');       // (all in one color, the bright one is only a veil over it)
     // Turned down along its upper edge.
     const strip = (a, b, top) => {
-      paint(main, a, low, b - a, top - low); paint(cloth, a, low, b - a, top - low);
-      paint(SHADE, a, low, b - a, 1);
-      if (line) { paint(main, a, top - 3, b - a, 1); paint(line, a, top - 3, b - a, 1); paint(SHINE, a, top - 1, b - a, 1); }
-      else { paint(HEM_DARK, a, top - 3, b - a, 1); paint(HEM, a, top - 2, b - a, 2); }
+      paint(main, a, low, b - a, top - low); paint(bright, a, low, b - a, top - low);
+      paint('rgba(40, 20, 20, 0.22)', a, low, b - a, 1);
+      paint(HEM_DARK, a, top - 3, b - a, 1); paint(HEM, a, top - 2, b - a, 2);
     };
     // One strip for as long as it's as high.
     for (let a = from; a < to - 0.01;) {
@@ -294,13 +276,8 @@ export function makeBed(me, { ledge, x }, plan = bedOfOne(), { cloth = OWN_CLOTH
   }
   const inHand = () => !!bed.held || bed.size < 0.5;       // (small, it's in front of who holds it)
   const place = () => { const q = bed.held?.() ?? middle(); bed.base = { x: q.x, y: q.y, m: (bed.l + bed.r) / 2 }; };
-  // Whether its ground is gone from under it: no surface under its x any more, or none under all of it. (A pillow and a blanket alone lie as well as whoever has them.)
-  function lost() {
-    const q = bed.ledge.geom(), { x } = at();
-    return !q || x < q.x1 || x > q.x2 || (!bed.bare && endsUnder(bed, bed));
-  }
   bed.draw = now => {
-    if (lost()) { bed.breaks(); return; }
+    if (groundGone(at(), bed.bare ? null : bed)) { bed.breaks(); return; }        // (a pillow and a blanket alone lie as well as whoever has them)
     bed.each?.(now);
     if (bed.going) leaves(now);
     if (!props.has(bed) || !bed.size || inHand()) return;
@@ -351,15 +328,15 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   const wall = { kind: 'playerwall', owner: null, by: me, ledge, dx: x - q0.x1, x, y: q0.y, going: null, get s() { return me.s; } };
   const at = () => { const q = wall.ledge.geom(); if (q) { wall.x = q.x1 + wall.dx; wall.y = q.y; } return wall; };
   wall.at = at;
-  wall.blocks = places.map((p, n) => ({ ...cushion(me, n, p.x, p.up), ...p, left: hits, since: -Infinity, get there() { return this.t !== null && this.left > 0 && props.has(wall); } }));       // (one that is still flying as the wall goes flies on, but not into any wall)
-  const all = () => (wall.going ? [] : wall.blocks.filter(b => b.there));             // (what is on its way into the pocket is no wall any more)
+  wall.blocks = places.map((p, n) => ({ ...cushion(me, n, p.x, p.up), ...p, left: hits, since: -Infinity, get there() { return this.t !== null && this.left > 0; } }));
+  const all = () => wall.blocks.filter(b => b.there);
   const box = b => { const o = at(), s = me.s; return { l: o.x + (b.x - LONG / 2) * s, r: o.x + (b.x + LONG / 2) * s, t: o.y - (b.up + HIGH / 2) * s, b: o.y - (b.up - HIGH / 2) * s }; };
   wall.boxOf = box;
   wall.put = (g, b, from, how) => toss(g, b, from, how);
   wall.stands = () => { for (const b of wall.blocks) b.t = 1; };
   wall.takes = () => { const list = wall.blocks.map(box); return { l: Math.min(...list.map(q => q.l)), r: Math.max(...list.map(q => q.r)), t: Math.min(...list.map(q => q.t)), b: at().y }; };
   wall.hit = (b, n = 1) => {
-    if (!b.there || wall.going) return false;
+    if (!b.there) return false;
     b.left = Math.max(0, b.left - n); b.since = clockNow();
     if (b.left) { fluff(me, at, b.x, b.up, 2); return false; }
     const o = at();
@@ -373,24 +350,13 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   };
   wall.packs = ({ to = null } = {}) => {
     if (wall.going || !props.has(wall)) return;
-    // (One that is still on its way to its place goes from where it is.)
-    for (const b of all()) if (b.t < 1) { const q = whereIs(me, at, b); Object.assign(b, { dx: q.x - b.x, dup: q.up - b.up, turn: q.rot - b.rot }); }
     wall.going = { t0: clockNow(), to, list: all().reverse() };
-  };
-  // On its way into the pocket: how far each of those is that are still out ([it, 0..1]), and where.
-  const packing = now => wall.going.list.map((b, i) => [b, clamp((now - wall.going.t0 - i * AFTER) / MS, 0, 1)]).filter(([b, k]) => b.there && k < 1);
-  const onItsWay = (b, k) => {
-    const s = me.s, h = wall.going.to?.(), e = easeInOut(k), x = wall.x + (b.x + b.dx) * s, y = wall.y - (b.up + b.dup - HIGH / 2) * s;
-    return { x: h ? lerp(x, h.x, e) : x, y: h ? lerp(y, h.y, e) : y, size: 1 - 0.75 * e, rot: b.turn * (1 - e) + (h ? k * 4 : 0), flat: Math.round(h ? 0 : 4 * e) };
   };
   wall.breaks = () => {
     if (!props.has(wall)) return;
-    at();
-    const left = wall.going ? packing(clockNow()) : all().map(b => [b, 0]);
-    // (Each from where it is just now; one that has got smaller on its way bursts there.)
-    if (wall.going) for (const [b, k, q] of left.map(([b, k]) => [b, k, onItsWay(b, k)])) Object.assign(b, { t: 1, dx: (q.x - wall.x) / me.s - b.x, dup: (wall.y - q.y) / me.s + (HIGH - q.flat) / 2 * q.size - b.up, flat: k ? 2 : 0 });
     props.delete(wall);
-    tumble(me, at, left.map(([b]) => b));
+    const { t0, list } = wall.going ?? {};
+    tumble(me, at, list ? list.filter((b, i) => clockNow() - t0 - i * AFTER < MS) : all());       // (those in the pocket already stay there)
   };
 
   // How one lies there: hit, it gives and shakes for a moment, and it's the flatter the less it takes.
@@ -404,7 +370,7 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
   // All that just lie there are one picture, painted again when one of them is another. A moving skin has none that stays: it's drawn as it is.
   let sheet = null, painted = '';
   function picture(rest, now) {
-    const s = me.s, dpr = density(), key = [era, s, dpr, lookOf(me).key, me.evil ? 1 : 0, ...rest.map(b => `${b.n}:${b.left}${b.kind}`)].join(), pad = 2;
+    const s = me.s, dpr = density(), key = [era, s, dpr, lookOf(me).key, me.evil ? 1 : 0, ...rest.map(b => `${b.n}:${b.left}:${blockKey(b.kind)}`)].join(), pad = 2;
     const l = Math.min(...wall.blocks.map(b => b.x)) - LONG / 2 - pad, r = Math.max(...wall.blocks.map(b => b.x)) + LONG / 2 + pad, top = Math.max(...wall.blocks.map(b => b.up)) + HIGH / 2 + pad;
     if (key !== painted) {
       sheet ??= document.createElement('canvas');
@@ -416,21 +382,23 @@ export function makeWall(me, { ledge, x }, places, { hits = 1 } = {}) {
     }
     env.ctx.drawImage(sheet, Math.round(wall.x) - -Math.round(l * s), Math.round(wall.y) - Math.round(top * s), sheet.width / dpr, sheet.height / dpr);
   }
-  // Its ground has to reach under those that are there (as long as there are none: under all of their places). What is gone needs none, nor what is on its way
-  // into the pocket.
-  function lost() {
-    if (!wall.ledge.geom()) return true;
-    const some = all(), xs = (some.length ? some : wall.blocks).map(b => b.x);
-    return !wall.going && endsUnder(at(), { l: Math.min(...xs) - LONG / 2, r: Math.max(...xs) + LONG / 2 });
-  }
-  wall.draw = () => { if (lost()) wall.breaks(); };
+  // How far those reach that are there: what is gone needs no ground.
+  const reach = () => { const xs = all().map(b => b.x); return xs.length ? { l: Math.min(...xs) - LONG / 2, r: Math.max(...xs) + LONG / 2 } : null; };
+  wall.draw = () => { if (groundGone(at(), reach())) wall.breaks(); };
   wall.drawFront = now => {
     if (!props.has(wall)) return;
     at();
     if (wall.going) {
-      const left = packing(now);
-      for (const [b, k] of left) { const q = onItsWay(b, k); drawBlock(me, q.x, q.y, { size: q.size, rot: q.rot, flat: q.flat, n: b.n, kind: b.kind }); }
-      if (!left.length) props.delete(wall);
+      const { t0, to, list } = wall.going;
+      let left = false;
+      for (const [i, b] of list.entries()) {
+        const k = clamp((now - t0 - i * AFTER) / MS, 0, 1), e = easeInOut(k), h = to?.();
+        if (k >= 1) continue;
+        left = true;
+        const x = h ? lerp(wall.x + b.x * me.s, h.x, e) : wall.x + b.x * me.s, y = h ? lerp(wall.y - (b.up - HIGH / 2) * me.s, h.y, e) : wall.y - (b.up - HIGH / 2) * me.s;
+        drawBlock(me, x, y, { size: 1 - 0.75 * e, rot: h ? k * 4 : 0, flat: Math.round(h ? 0 : 4 * e), n: b.n, kind: b.kind });
+      }
+      if (!left) props.delete(wall);
       return;
     }
     const moves = !!(me.look?.fx || me.look?.moves), loose = b => moves || b.t < 1 || now - b.since < 320, there = all(), rest = there.filter(b => !loose(b));

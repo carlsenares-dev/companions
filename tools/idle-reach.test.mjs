@@ -162,6 +162,29 @@ test('solo recordings cannot authorize group branches on measured spots', () => 
   delete q.room; assert.equal(idleFitsRoom(me, 'rainshower'), true);
 });
 
+test('every measured solo idle needs an empty surface even with ample room', () => {
+  const me = makeCompanion(designs.snail, 4), other = makeCompanion(designs.hamster, 4);
+  const q = { x1: -100000, x2: 100000, y: 500, room: 100000 };
+  me.anchor = { ledge: { geom: () => q }, rest: 'stand' };
+  me.x = 500; other.x = 600;
+  cast.splice(0, cast.length, me, other);
+  let checked = 0;
+  try {
+    for (const [who, moves] of Object.entries(IDLE_REACH)) {
+      me.design = { ...designs.snail, id: who, plan: undefined };
+      for (const [id, reach] of Object.entries(moves)) {
+        if (!reach.local || !reach.solo || ability(id)?.room) continue;
+        other.atHome = true;
+        assert.equal(idleFitsRoom(me, id), true, who + '/' + id);
+        other.atHome = false;
+        assert.equal(idleFitsRoom(me, id), false, who + '/' + id);
+        checked++;
+      }
+    }
+    assert.ok(checked > 0);
+  } finally { cast.length = 0; }
+});
+
 test('real drawings include runaway wheel, cloud and jumping body; recordings repeat', async () => {
   const normal = await recordIdle(designs.hamster, 'hamsterwheel', { seed: 0 });
   const runaway = await recordIdle(designs.hamster, 'hamsterwheel', { seed: 2 });

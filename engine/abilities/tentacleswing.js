@@ -223,6 +223,7 @@ export async function swingAcross(g, target, toScale = g.me.s) {
 
 export default {
   label: 'Swings along',
+  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, s = me.s;
     let end = spotPoint(me, spot);

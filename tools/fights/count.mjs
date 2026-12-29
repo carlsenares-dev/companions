@@ -6,9 +6,7 @@
 //   node tools/fights/count.mjs --gods 6 --among 20 --part 2 --of 5   only a part of them, where all would take too long
 //   node tools/fights/count.mjs --skins 2                             how often a companion made from a player skin wins (the test skins, against the same 40), so many times each
 //   node tools/fights/count.mjs --skins 2 --weapon mace               ... with that one of its weapons only, or none (--weapon none)
-//   node tools/fights/count.mjs --beds 200                            two player skins with their beds: beds.mjs beside this
 //   node tools/fights/count.mjs --skins 2 --extra charm               ... with that beside its weapons every time: armor, quick, high, unseen, charm, or none
-//   node tools/fights/count.mjs --skins 10 --among-skins              two of the test skins against each other instead, without their beds, so many times each pair
 //   node tools/fights/count.mjs --equals 20                           two gods who end it with a big attack, so many times each pair: who wins, and how often the other's goes past first
 //   node tools/fights/count.mjs --tell a.log b.log                    what several of these found, together
 //   node tools/fights/count.mjs --who                                 which plain blows each companion has (engine/blows.js)
@@ -270,8 +268,7 @@ async function who({ live, ids }, _, { plains, rangeOf }) {
   console.log(JSON.stringify(many), `${sets.size} different sets, the one most have: ${Math.max(...sets.values())}`);
 }
 
-if (option('beds', 0)) await (await import('./beds.mjs')).default({ option, arg });
-else if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
+if (args[0] === '--tell') tell(args.slice(1).flatMap(f => readFileSync(f, 'utf8').split('\n').filter(l => l.startsWith('@fight ')).map(l => JSON.parse(l.slice(7)))));
 else {
   const tools = await Promise.all(['../lib/live.mjs', '../../engine/duel.js', '../../engine/fights.js', '../../preview/gallery/random.js', './squares.mjs', '../../engine/abilities.js', '../../engine/catalog.js'].map(f => import(f)));
   if (WHO) { await who(...tools); process.exit(0); }
@@ -316,11 +313,6 @@ else {
     const by = randomFrom(seedOf('others')), others = ids.filter(id => !GODS.includes(id)).map(id => [by(), id]).sort(([p], [q]) => p - q).map(([, id]) => id).slice(0, 40);
     const only = arg('weapon'), { MOVES } = await import('../../engine/abilities/playerfight.js'), does = only && Object.fromEntries(MOVES.filter(m => m.later && m.id !== only).map(m => [`attack.playerfight.${m.id}`, false]));
     for (let k = 0; k < option('skins', 0); k++) for (const id of others) for (const { id: skin } of skins) all.push([...(k % 2 ? [id, skin] : [skin, id]), 5000 + from + k, { brief: true, ...(only && { off: { [skin]: does } }) }, { skin }]);
-    if (args.includes('--among-skins')) {
-      (await import('../../engine/abilities/playerfight.js')).DRAWN.beds = false;
-      all.length = 0;
-      for (let k = 0; k < option('skins', 0); k++) skins.forEach(({ id: a }, i) => skins.slice(i + 1).forEach(({ id: b }) => all.push([...(k % 2 ? [b, a] : [a, b]), 6000 + from + k])));
-    }
     jobs.push(...all.filter((_, i) => i % option('of', 1) === option('part', 1) - 1));
   }
   if (option('equals', 0)) {

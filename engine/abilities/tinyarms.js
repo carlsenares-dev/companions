@@ -39,6 +39,7 @@ function itchProp(me) {
 
 export default {
   label: 'Tiny arms',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

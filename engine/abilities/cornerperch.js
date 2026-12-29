@@ -97,6 +97,7 @@ export async function perch([g, gO]) {
 
 export default {
   label: 'Sits on friend',
+  size: [null, 'medium'],
   partners: ['clawd', 'mail', 'bit'],
   async idle(g) {
     const me = g.me;

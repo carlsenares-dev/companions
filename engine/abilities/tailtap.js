@@ -123,6 +123,7 @@ async function shy(g) {
 
 export default {
   label: 'Shoulder tap',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - (me.tappedAt ?? -Infinity) > AGAIN * gatherings().wait;
     // Now and then (less often, or never, as the screen's pace for getting together says); asked to, always.

@@ -182,6 +182,7 @@ async function tryOut(g) {
 
 export default {
   label: 'Saves friends',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -47,9 +47,9 @@ use ::windows::Win32::UI::WindowsAndMessaging::{
     SW_SHOWNORMAL, WM_USER, WS_CAPTION, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
 };
 
-use super::shell::{full_screen, in_front, whose, Focus, Notification, Whose};
+use super::shell::{full_screen, in_front, whose, Focus, FullScreen, Notification, Whose};
 use super::windows_apps::{Apps, Heard};
-use super::{programs, AppWindow, AppsControl, AppsPace, Edge, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
+use super::{programs, AppWindow, AppsControl, AppsPace, Edge, FullScreenOwner, Monitor, Power, Rect, Seen, Snapshot, Taskbar, WatchOptions};
 
 /// A frame smaller than this (physical pixels) is a helper or a leftover, not a window.
 const MIN_WIDTH: i32 = 40;
@@ -111,11 +111,15 @@ pub fn snapshot() -> Snapshot {
             _ => Notification::Other,
         };
         let focus = focused_monitor(fg, own_pid, &monitors);
-        let fullscreen = monitors
-            .iter()
-            .filter(|(_, m)| full_screen(m, notification, focus.as_ref(), &windows, &captioned, &taskbars))
-            .map(|(_, m)| m.id.clone())
-            .collect();
+        let (mut fullscreen, mut fullscreen_owners) = (Vec::new(), Vec::new());
+        for (_, m) in &monitors {
+            match full_screen(m, notification, focus.as_ref(), &windows, &captioned, &taskbars) {
+                FullScreen::No => continue,
+                FullScreen::Presentation => {}
+                FullScreen::By { window, pid } => fullscreen_owners.push(FullScreenOwner { monitor: m.id.clone(), window, pid }),
+            }
+            fullscreen.push(m.id.clone());
+        }
         let active = (!fg.0.is_null()).then(|| key(fg));
         Snapshot {
             monitors: monitors.into_iter().map(|(_, m)| m).collect(),
@@ -124,6 +128,7 @@ pub fn snapshot() -> Snapshot {
             foreground,
             active,
             fullscreen,
+            fullscreen_owners,
             seen,
             // (The watcher adds the spots. Windows over the others lie above our overlays here, and no widgets lie on the desktop.)
             ..Snapshot::default()
@@ -303,7 +308,8 @@ unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor
     if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() || is_cloaked(fg) {
         return None;
     }
-    if whose(&class_name(fg)) != Whose::App || pid_of(fg) == own_pid {
+    let pid = pid_of(fg);
+    if whose(&class_name(fg)) != Whose::App || pid == own_pid {
         return None;
     }
     if has(GetWindowLongPtrW(fg, GWL_EXSTYLE) as u32, WS_EX_TRANSPARENT.0) {
@@ -312,7 +318,7 @@ unsafe fn focused_monitor(fg: HWND, own_pid: u32, monitors: &[(HMONITOR, Monitor
     let captioned = GetWindowLongPtrW(fg, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0;
     let handle = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
     let (_, m) = monitors.iter().find(|(h, _)| *h == handle)?;
-    Some(Focus { monitor: &m.id, bounds: frame_bounds(fg), captioned })
+    Some(Focus { window: key(fg), pid, monitor: &m.id, bounds: frame_bounds(fg), captioned })
 }
 
 /// Which side of its monitor a taskbar is on, from where it is.
@@ -700,7 +706,8 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
                     apps.see(&snap);
                     snap.spots = apps.place(&snap);
                     snap.web = apps.web(&snap);
-                    snap.by_hand = options.control.rules().by_hand;
+                    snap.icons = apps.icons();
+                    snap.by_hand = options.control.rules().by_hand();
                     let wanted = whose_titles(&snap, &options.control);
                     if titles.as_ref().map(|(of, _)| *of) != wanted {
                         titles = wanted.map(|(window, pid)| ((window, pid), Hooks::titles(pid)));

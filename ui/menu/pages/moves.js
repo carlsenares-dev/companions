@@ -2,8 +2,8 @@
 // whether it does it by itself. Two ways to show them, as somebody likes it better (`moves` in ui/theme.js): each move a tile with a
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
 import { keepsStill } from '../../../engine/activity.js';
-import { asChosen } from '../../../engine/settings.js';
-import { LEVELS, levelForAll, levelName } from '../../content.js';
+import { asChosen, wornOf } from '../../../engine/settings.js';
+import { LEVELS, levelForAll, levelName, skinName } from '../../content.js';
 import { radioKeys } from '../../dom.js';
 import { t } from '../../strings.js';
 import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
@@ -49,6 +49,10 @@ async function play({ place, does }, row) {
   why.delete(moveOf(row));
   const answer = await does.play(id, key, how, its?.design);
   if (answer.played || answer.reason === 'replaced') return;
+  if (answer.reason === 'skin') {
+    const me = does.runtime.inspect.all[id];
+    if (me) { does.say(t('moves.own.notIn', { skin: skinName(me.design, wornOf(me).skin) })); return; }
+  }
   const [says, stays] = whyNot(answer);
   if (stays) why.set(moveOf(row), stays);
   does.say(says);
@@ -82,7 +86,7 @@ const cls = (...names) => names.filter(Boolean).join(' ');
 function asTiles(at, groups) {
   const { place, does } = at, stills = stillsOf(place.id, does.redraw);
   const headed = row => h('p', { key: row.id, class: 'yours' }, row.heading);
-  const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row, !stills));
+  const goneTile = row => h('div', { key: row.id, class: 'movetile was' }, h('p', { key: 'text', title: row.gone.text }, row.gone.text), undoOf(row));
   function film(row) {
     if (row.own) {
       const canvas = row.still();
@@ -110,9 +114,10 @@ function asTiles(at, groups) {
 
 // ---------- as groups ----------
 const keyOf = ({ key }) => `moves:${key}`;
-// What opens and closes a group, and says what is on in it while it's closed. alone: the others are closed when it opens.
+// What opens and closes a group, and says what is on in it while it's closed (not the basics: that is nearly everything there is).
+// alone: the others are closed when it opens.
 function head({ place, does }, group, { kind, alone = [] }) {
-  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.rows.filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
+  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : group.rows.filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
   const onclick = event => { const section = event.currentTarget.closest('section'); for (const other of alone) if (other !== group) place.fold(keyOf(other), false); does.fold(focus); does.reveal(section); };
   return { ...row, props: { ...row.props, onclick } };
 }

@@ -23,6 +23,7 @@ function maneSparkles(me, n) {
 
 export default {
   label: 'Shakes mane',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose;
     standHere(me);

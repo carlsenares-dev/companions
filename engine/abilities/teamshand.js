@@ -8,6 +8,7 @@ import { mark, HAND, above } from './teamsui.js';
 
 export default {
   label: 'Raises hand',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     standHere(me); setShape(me, 'normal', 'front');

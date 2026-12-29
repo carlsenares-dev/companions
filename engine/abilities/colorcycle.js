@@ -14,6 +14,7 @@ const SPARKLE = ['#FF5B5B', '#4CD964', '#4DA3FF', '#FFFFFF'];
 
 export default {
   label: 'Changes color',
+  size: 'medium',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s, back = () => { if (color) takeOff(me, color); };
     let color = null;                                        // the one it has on

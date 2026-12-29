@@ -7,7 +7,7 @@
 // Where there's no room to look around it ducks into its home and comes up in another.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, chance, lerp, rand, pick, easeOut, easeInOut, readable } from '../core.js';
+import { may, env, wait, animate, chance, lerp, rand, pick, easeOut, easeInOut, readable } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
@@ -283,7 +283,7 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
   const room = roomOf(me);
   if (!room) return;
   const dir = room.hi - me.x > me.x - room.lo ? 1 : -1, end = dir > 0 ? room.hi : room.lo;
-  if (Math.abs(end - me.x) < 2 * APART * s) { await swapInside(g, next); me.movedAt = clockNow(); return; }
+  if (Math.abs(end - me.x) < 2 * APART * s || !may(g, 'big')) { await swapInside(g, next); me.movedAt = clockNow(); return; }
   let left = null, sign = null, find = null;
   try {
     // It looks its old home up and down, and out it climbs. Don't look!
@@ -331,6 +331,7 @@ export async function hunt(g, { next = nextHome(g.me), first = somethingElse() }
 
 export default {
   label: 'Tries houses',
+  size: 'small',
   async idle(g) {
     const me = g.me;
     me.movedAt ??= clockNow() - KEEPS * 0.6;

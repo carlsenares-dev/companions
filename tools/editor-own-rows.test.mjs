@@ -8,7 +8,7 @@ import { look } from '../engine/lost.js';
 import { textsWith } from '../maker/editor/kit.js';
 
 Object.assign(globalThis, { devicePixelRatio: 2, matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} disconnect() {} } });
-const { createOwnRows } = await import('../maker/editor/own-rows.js'), { momentChoice } = await import('../maker/editor/play-start.js');
+const { createOwnRows } = await import('../maker/editor/own-rows.js'), { createMoments } = await import('../maker/editor/play-start.js');
 
 const t = textsWith(), COLORS = { A: '#3db4f5', B: '#1b2a40' }, id = n => `my-${String(n).padStart(12, '0')}`, at = name => `[data-focus="${name}"]`;
 const one = (n, { as = 'sleep', on: isOn = false, why = null, arts = [['AA', 'AA'], ['AB', 'AA'], ['AA', 'BA']] } = {}) => ({ id: id(n), play: { id: id(n), name: `Mine ${n}`, as, pictures: arts.map(art => ({ art, ms: 200 })) }, on: isOn, plays: isOn && !why, why });
@@ -28,7 +28,7 @@ test('without any there are the two ways to one: over all rows, and in the one t
   assert.deepEqual(asked, [['make', null, 'own:make'], ['make', 'sleep', 'own:make:sleep']]);
 });
 
-for (const as of ['hop', 'travel', 'pointer', 'win', 'lose']) test(`${as} has a named New button and keyboard choices`, () => {
+for (const as of ['hop', 'travel', 'pointer', 'fight', 'win', 'lose']) test(`${as} has a named New button and keyboard choices`, () => {
   const page = rows([one(1, { as }), one(2, { as })], { as });
   const button = page.find(at('own:make:' + as));
   assert.equal(button.getAttribute('aria-label'), 'New animation: ' + t('when.' + as));
@@ -144,7 +144,7 @@ test('with one deleted the keyboard goes to the one that has its place, never to
 });
 
 test('where none of the moments is the one it was made for, the first is where the keyboard comes in', () => {
-  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(momentChoice(t, { moments, as }, () => {})); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
+  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(); createMoments(page.body, t, { asks: true, pick() {} }).show({ moments, as }); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
   assert.deepEqual(stops('walk'), ['0,false', '-1,false', '-1,false']);
   assert.deepEqual(stops('attack'), ['-1,false', '0,true', '-1,false']);
 });

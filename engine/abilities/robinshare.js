@@ -276,6 +276,7 @@ function whoms(me) {
 
 export default {
   label: 'Takes and gives',
+  size: ['small', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);
