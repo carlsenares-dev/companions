@@ -282,7 +282,7 @@ function install() {
         alive: motion === 'moving', startOn: 'surfaces', place: still.place },
     });
     const orders = createOrders(runtime);
-    undo.push(() => runtime.destroy(), orders.stop, () => { gone = true; sheet?.destroy(); });
+    undo.push(() => runtime.destroy(), () => { gone = true; sheet?.destroy(); });
     const { all, cast, free } = runtime.inspect;
     // The snow is the page's (Companions.snow): no menu offers any, nor what they do in it.
     const { list: showsOf } = runtime.showMe;
@@ -540,13 +540,15 @@ function install() {
     const was = starting, instance = current;
     starting = current = null;
     startup.abort();
-    instance?.builds.stop();
-    destroying = (async () => {
+    const going = destroying = (async () => {
       try { await was; } catch { return; }           // it never started
       await instance.destroy();
       emit('destroy');
     })();
-    return destroying;
+    // (Now: the page hears of what ends with them, and may start them again right then. That waits for `destroying`.)
+    instance?.builds.stop();
+    instance?.orders.stop();
+    return going;
   }
 
   function openSettings(opener) {
@@ -584,8 +586,9 @@ function install() {
     // With { place: { on, x, rest } } it is put at that very point, or not at all: a promise of whether it is (directed.js).
     setOnScreen(id, on, { place } = {}) {
       const page = need(), order = page.orders.next(id);
-      return on && place ? directed('putAt', id, place, () => page === current && order.newest(), order)
-        : page.runtime.setOnScreen(id, on);
+      if (on && place) return request(page, loadDirected, 'putAt', id, place, order);
+      // (The end of the order before can have called the page, and that asked for something newer.)
+      if (!order.aborted) return page.runtime.setOnScreen(id, on);
     },
     // Everybody dances, for { ms } or until party(false). A promise of the ids of all who did, once the last has stopped.
     party: options => directed('party', options),

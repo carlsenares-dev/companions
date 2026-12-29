@@ -145,8 +145,10 @@ export function createShowMe(rt, source) {
     const coming = new Map(), bring = part => { if (part && !part.code && !coming.has(part)) coming.set(part, part.bring()); };
     bring(plays);
     bring(partFor(key));
+    // (With `wake` a runtime that stands still would be woken for it, so that is no reason then: whatever couldn't be had is.)
+    const isPaused = () => rt.destroyed() || (!wake && !rt.started());
     const loaded = await ready(id);                            // its design and moves (a host that brings them later)
-    if (rt.destroyed() || (!wake && !rt.started())) return no('paused');
+    if (isPaused()) return no('paused');
     if (!loaded) return no('failed');
     const me = rt.all[id];
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
@@ -159,11 +161,12 @@ export function createShowMe(rt, source) {
     // Record the request now. Answer once the load settles, when we also know if the runtime stopped.
     rt.request(partner && rt.all[partner] ? [me, rt.all[partner]] : [me], turn);
     bring(partFor(key, me));
-    if (partner && !await ready(partner)) return no(rt.started() ? 'failed' : 'paused');
+    if (partner && !await ready(partner)) return no(isPaused() ? 'paused' : 'failed');
     const here = (await file(Promise.all(coming.values())))?.every(Boolean);
-    if (here && !rt.destroyed()) wake?.();
-    if (!rt.started()) return no('paused');
+    if (isPaused()) return no('paused');
     if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had
+    wake?.();
+    if (!rt.started()) return no('paused');
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
     return player.play({ me, partner, key, what, turn, puff, step, ended });
   }

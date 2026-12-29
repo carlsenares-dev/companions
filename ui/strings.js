@@ -34,8 +34,10 @@ export const STRINGS = {
   skin: 'Skin',
   // which parts of it take that color
   'recolor.open': 'Choose what changes color',
-  'recolor.pickFirst': 'Pick a color above first. Then click here what should take it.',
-  'recolor.how': 'Click what should take the color, and click it again if it should stay as it is.',
+  // two ways to choose, side by side: a click takes a whole area of its colors, or a single square of the drawing
+  'recolor.by': 'Choose by',
+  'recolor.areas': 'Areas',
+  'recolor.pixels': 'Pixels',
   'recolor.keys': 'Arrow keys go from one to the next, the space bar switches it.',
   'recolor.its': 'Its colors',
   'recolor.nth': 'Color {n} of {all}',
@@ -48,7 +50,7 @@ export const STRINGS = {
   'recolor.takes': 'Takes the color',
   'recolor.partly': 'Takes the color in part',
   'recolor.stays': 'Stays as it is',
-  'recolor.back': 'As it was',
+  'recolor.reset': 'Reset',
   hat: 'Hat',
   clothes: 'Clothes',
   blocks: 'Blocks',   // (what a player skin builds with; its choices: block.<key>, content.js)
@@ -72,7 +74,7 @@ export const STRINGS = {
   'made.edit': 'Edit',
   'made.editTitle': 'Change its colors and squares',
   'made.continue': 'Continue',
-  'made.continueWith': 'Continue with {name}',
+  'made.continueWith': 'Continue {name}',
   'made.copyThis': 'Make your own from this one',
   'made.copying': 'Copying {name}…',
   'made.noCopy': '{name} can’t be copied.',
@@ -80,15 +82,16 @@ export const STRINGS = {
   'made.discardOne': 'Discard {name}',
   'made.discarded': '{name} was discarded',
   'made.changesDiscarded': 'The unfinished changes were discarded.',
-  'made.sinceOn': 'It’s on your screen. You’ve changed it since.',
-  'made.sinceOff': 'It’s saved, but not on your screen. You’ve changed it since.',
+  'made.sinceOn': 'On your screen, without your latest changes.',
+  'made.sinceOff': 'Saved, without your latest changes, and not on your screen.',
   'made.opening': 'Opening…',
-  'made.worksWith': 'Works with Minecraft skin files (PNG). Not an official Minecraft product.',
+  'made.worksWith': 'For your Minecraft skin file (PNG).',
   'made.stays': 'The file stays on this computer.',
   'made.where': 'Where is my skin file?',
-  'made.whereSaved': 'It’s the small PNG picture you gave the game so that your character looks the way it does, with all its sides laid out flat.',
-  'made.whereLook': 'If you downloaded it, it’s probably in your Downloads folder. If you painted it yourself, it’s where your skin editor saved it.',
-  'made.whereAgain': 'If it’s gone, download or save the skin again where you got it.',
+  'made.whereSaved': 'It’s the PNG picture of your Minecraft skin, 64 x 64 pixels.',
+  'made.whereLook': 'Usually in your Downloads folder, or where your skin editor saved it.',
+  'made.whereAgain': 'Gone? Download it again where you got it.',
+  'made.notOfficial': 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.',
   'made.problems': 'Couldn’t be opened',
   'made.problemNewer': 'Made with a newer version of this app. Update the app to use it.',
   'made.problemRead': 'It couldn’t be read. The file is still in its folder.',
@@ -98,7 +101,7 @@ export const STRINGS = {
   'made.dropNowSub': 'A player skin (PNG), or a companion somebody gave you.',
   'made.dropNowSubApps': 'A player skin (PNG), an app, or a companion somebody gave you.',
   'made.ask': 'Is this a player skin?',
-  'made.askWhy': 'It doesn’t quite look like one. If it’s an ordinary picture, the companion will look odd.',
+  'made.askWhy': 'It doesn’t quite look like one. An ordinary picture makes an odd companion.',
   'made.yes': 'Yes, use it',
   'made.notOne': 'No',
   'made.added': '{name} is on screen',
@@ -109,28 +112,28 @@ export const STRINGS = {
   'made.tooManyFiles': 'Up to {n} files at once: the others weren’t opened.',
   'made.mySkin': 'My skin',   // the name of one whose file has no name to use
   'made.myAnimation': 'My animation',   // the same for an animation
+  'made.myHat': 'My hat',   // … and for a hat
   'made.myDrawing': 'My companion',   // the name of one somebody colored without giving it one
   // … and the part of its page that changes it
-  'made.change': 'Change it',
   'made.name': 'Name',
   'made.arms': 'Arms',
   'made.armsAuto': 'As in the file',
   'made.armsWide': 'Wide',
   'made.armsSlim': 'Slim',
-  'made.eyes': 'Eyes look wrong?',
-  'made.eyesUnsure': 'It’s not clear where its eyes are. If the frames are wrong, click one of its eyes.',
-  'made.eyesHint': 'Click one of its eyes, or drag across it. Then it can blink and look around.',
-  'made.eyesKeys': 'Arrow keys move the frame, with Shift they change its size.',
+  'made.eyes': 'Choose its eyes',
+  'made.eyesUnsure': 'Are these its eyes? If not, click them.',
+  'made.eyesHint': 'Click its eyes.',
+  'made.eyesKeys': 'Arrow keys move the frame, with Shift they change its size. The space bar goes to the other eye.',
   'made.eyesFace': 'Its face, with a frame around each eye',
   'made.eyesNone': 'Its face, without eyes',
-  'made.eyesAt': 'Left eye: column {c}, row {r}, {w} wide, {h} high. The other one mirrors it.',
+  'made.eyeLeft': 'Left eye: column {c}, row {r}, {w} wide, {h} high.',
+  'made.eyeRight': 'Right eye: column {c}, row {r}, {w} wide, {h} high.',
   'made.noEyes': 'It has no eyes',
   'made.findEyes': 'Find them for me',
   'made.otherFile': 'Use another skin file',
   'made.saveFile': 'Save as a file',
-  'made.saveSkin': 'The file has its skin in it.',
-  'made.saveHolds': 'The file has all your work on it, also what you don’t use right now.',   // about the file of a companion, a skin or an animation
-  'made.saveWithout': 'Without what you haven’t finished yet.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
+  'made.saveHolds': 'To give away or keep.',   // about the file of a companion, a skin or an animation
+  'made.saveWithout': 'Without unfinished changes.',   // about the file: an unfinished change isn't in it, nor one of a skin that belongs to it
   'made.saveIcon': 'Made from an app’s icon, so it can’t be saved as a file.',   // where 'made.saveFile' stands on the others
   'made.fileSaved': 'Saved as a file',
   'made.fileSent': 'The download has started',
@@ -179,18 +182,20 @@ export const STRINGS = {
   'made.bin.older': 'There are older ones, too.',
   'made.bin.no.not-shown': 'It’s back, but this version of the app can’t show it.',
   'made.isBack': '{name} is back',
-  // A file with a companion, a skin or an animation from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
-  'made.take.no.too-big': 'This file is too big to be a companion, a skin or an animation. Choose another file.',
-  'made.take.no.damaged': 'This isn’t a skin (PNG), nor a companion, a skin or an animation from this app, or the file is damaged. Ask for it again, or choose another file.',
+  // A file with a companion, a skin, an animation or a hat from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
+  'made.take.no.too-big': 'This file is too big. Choose another one.',
+  'made.take.no.damaged': 'This isn’t a skin (PNG) or a file from this app, or it’s damaged. Choose another one, or ask for it again.',
   'made.take.no.refused': 'Something in this file can’t be used, so nothing was added. Choose another file.',
   'made.take.no.not-shown': 'This companion couldn’t be brought on screen. Choose another file.',
   'made.take.no.too-many-skins': 'You have 100 skins of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.too-many-animations': 'You have 50 animations of your own, and that’s the most. Delete one, then try again.',
+  'made.take.no.too-many-hats': 'You have 100 hats of your own, and that’s the most. Delete one, then try again.',
   'made.take.no.no-room': 'There’s no more room for what you made. Delete something you don’t need, then try again.',
   // What became of it, or the question what to do when something is there already. {was}: the one that is there, {name}: the one in the file.
   'made.take.here': '{name} is here already.',
   'made.take.keptSkin': 'The skin {name} is kept.',
   'made.take.keptAnimation': 'The animation {name} is kept.',
+  'made.take.keptHat': 'The hat {name} is kept.',
   'made.take.ask': 'You have {was} already. This file is another version of it.',
   'made.take.askName': 'In the file it’s called {name}.',
   'made.take.askOther': 'You have {was} already. This file has something else, {name}, that wants the same place.',
@@ -244,6 +249,15 @@ export const STRINGS = {
   'made.skin.forGood.ask': 'Delete {name} for good? There’s no room to keep it under “Recently deleted”, so it can’t be brought back.',
   'made.skin.forGood.yes': 'Delete for good',
   'made.skin.no.not-replaced': 'The new one is here, but it couldn’t be put on, so {name} is still here, too.',   // name: of the old skin
+  // A hat somebody makes (maker/own-hats.js). {name}: of the hat.
+  'made.hat.copyOne': 'Copy “{name}”',
+  'made.hat.others': { one: 'Worn by one other', other: 'Worn by {n} others' },                    // beside Change and Delete: they see the same change
+  'made.hat.wornBy': { one: 'Worn by one', other: 'Worn by {n}' },   // … in the list of everything somebody made
+  'made.hat.only': 'Only for {name}',           // name: of the companion
+  'made.hat.usedAsNew': 'It was changed or deleted meanwhile, so yours is a new hat now.',
+  'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
+  'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
+  'made.hat.no.unfinished': 'Finish {name} first.',
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.usedAsNew': 'It was changed or deleted meanwhile, so what you made is an animation of its own now.',
@@ -258,17 +272,17 @@ export const STRINGS = {
   // … and the way from one of the apps on this computer: its icon becomes a companion
   'apps.back': 'Back',
   'apps.which': 'Which app?',
-  'apps.about': 'Its icon becomes a companion: you see a few and choose one.',
+  'apps.about': 'Its icon becomes a companion.',
   'apps.find': 'Find an app',
   'apps.findNone': 'No app found for “{q}”',
   'apps.yours': 'Your apps',
   'apps.count': { one: '{n} app', other: '{n} apps' },
   'apps.looking': 'Looking for your apps…',
-  'apps.failed': 'The apps on this computer couldn’t be listed.',   // (also when there is none: the computer may just not have told)
-  'apps.ownPicture': 'A picture works too: of an app’s icon, or any other.',   // under it, with a button to choose one
+  'apps.failed': 'Your apps couldn’t be listed.',   // (also when there is none: the computer may just not have told)
+  'apps.ownPicture': 'A picture works too.',   // under it, with a button to choose one
   'apps.choosePicture': 'Choose a picture',
   'apps.noIcon': 'No icon',
-  'apps.making': 'Making companions of its icon…',
+  'apps.making': 'Making companions…',
   'apps.whichOne': 'Which one?',
   'apps.onlyOne': 'This is what its icon becomes.',   // instead of “Which one?”, when there is only one
   'apps.came': { one: 'One companion, and it’s chosen', other: '{n} companions, and the first one is chosen' },
@@ -284,7 +298,6 @@ export const STRINGS = {
   'apps.pickThis': 'Pick this app',
 
   // its actions
-  countOn: '{n} of {m} on',
   allOn: 'All on',
   allOff: 'All off',
   playsBasketball: 'Plays file basketball',
@@ -313,16 +326,18 @@ export const STRINGS = {
   placeDock: 'The Dock’s icons',
   placeWindows: 'Windows',
   placeApps: 'Inside apps',
-  insideApp: 'Inside {name}',
   windowAppsNone: 'Open an app to see it here.',
   placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
   placeByHandIs: 'Also where they cover something',
-  chooseApps: 'Choose apps',                             // the apps companions go into: opens the list, each with a switch
-  chooseAppsNot: 'Not in {names}',                       // names: of the few apps they don't go into
-  appsNone: 'Apps show up here once companions have been in them.',
+  chooseApps: 'Choose apps',                             // where companions go with each app: opens the list, each with one of the next four
+  chooseAppsChanged: { one: '{n} changed', other: '{n} changed' },   // so many apps have another choice than they had by themselves
+  appEverywhere: 'Everywhere',                           // on the app's windows and inside them
+  appWindows: 'Only its windows',                        // on them, never inside
+  appItsWindows: 'Its windows',                          // the same where there is no Everywhere to choose
+  appNever: 'Never',                                     // nor over the app while it's in full screen
   itsPages: 'Its pages',
-  costPage: 'Makes that app use more memory and power until it’s restarted: a little, or a lot if its page is huge.',
-  costBrowser: 'Makes the browser use more memory and power until it’s restarted: a little, or a lot with many huge pages open.',
+  costPage: 'More memory and power until the app restarts, a lot if its page is huge',   // beside “Everywhere”, for an app that shows a web page
+  costBrowser: 'More memory and power until the browser restarts, a lot with many huge pages',
   extraSharp: 'Extra sharp',
   extraSharpCosts: 'Finer edges, for about 50 MB more memory, or more on a large screen.',
   startWindows: 'Start with Windows',
@@ -340,50 +355,53 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
-  overFullScreen: 'Show over full-screen apps',
+  overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
-  'weather.about': 'Snow falls for a few minutes and settles on your windows and on companions that keep still. After a while it melts.',
+  'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',
   'weather.rarely': 'Rarely',
   'weather.sometimes': 'Sometimes',
   'weather.often': 'Often',
   'weather.rarelyIs': 'About every 6 hours',
   'weather.sometimesIs': 'About every 2 hours',
   'weather.oftenIs': 'About every hour',
+  'weather.always': 'Always',
+  'weather.own': 'Custom',                                  // how often it snows: at times one chooses, in the two rows under it
+  'weather.every': 'Every',                                 // a name with a time beside it, “Every   30 min”: from one snowfall to the next
+  'weather.lasts': 'For',                                   // ... and “For   5 min”: how long each lasts
   'weather.piles': 'Snow piles up',
   'weather.slowly': 'Slowly',
   'weather.fast': 'Fast',
   'weather.slowlyIs': 'Deep snow after about two minutes',
   'weather.fastIs': 'Deep snow within about a minute',
-  'weather.more': 'More snow now',
-  'weather.moreAbout': 'More snow now: as much as falls in two minutes, all at once.',
+  'weather.more': 'More snow',
+  'weather.moreAbout': 'As much as falls in two minutes, all at once.',
   'weather.stop': 'Stop snow',
   'weather.stopAbout': 'It clears away now. The next snow comes as before.',
-  'weather.rub': 'For a snowball out of thin snow, rub the pointer to and fro through it, without pressing.',
+  'weather.rub': 'In thin snow, move the pointer back and forth instead, without clicking.',
   'weather.power': 'While snow is falling, the app uses a little more power.',
   'weather.nobody': 'It snows once a companion is on screen.',
   'weather.bottom': 'Snow at the bottom of the screen, too',
   'weather.bottomAbout': 'Without it, snow only settles on windows and companions.',
   'weather.overFull': 'Snow over full-screen windows',
   'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
-  'weather.balls': 'Snowballs to throw',
-  'weather.ballsAbout': 'Press into deep snow and drag to roll a snowball, or take the one a companion holds out beside your pointer. Throw it, or set it on another one: two make a snowman.',
+  'weather.balls': 'Snowballs',
+  'weather.ballsAbout': 'Click and drag in deep snow to make a snowball, then throw it. One on top of another makes a snowman. Sometimes a companion offers you one.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   sourceCode: 'Source code',
   'access.title': 'Icons and text',
-  'access.on': 'On',
-  'access.ask': 'macOS asks you to allow this once. With it, Companions only look at where things are on screen, never at what they say. For anything more they ask you first.',
-  'access.asked': 'In System Settings, switch on Companions under Privacy & Security > Accessibility.',
-  'access.again': 'In System Settings, switch on Companions under Privacy & Security > Accessibility. If it is on there already, take it off the list with − and add it again with +.',
-  'access.given': 'Companions sit on icons, boxes and the ends of lines. They look at where things are on screen, never at what they say. Which files are on your desktop they ask only if you allow that too.',
+  'access.on': 'Allowed',
+  'access.off': 'Not allowed',
+  'access.ask': 'Companions can sit on them and only see where things are, never what they say.',   // them: icons and text
+  'access.asked': 'Switch on Companions under Accessibility.',                                      // (the button beside it opens System Settings there)
+  'access.again': 'Switch on Companions under Accessibility, or if it’s on already, remove it with − and add it again with +.',
   'access.allow': 'Allow…',
   'access.open': 'Open System Settings…',
-  'access.change': 'Change in System Settings…',
+  'access.change': 'Change…',                                                                       // opens System Settings, too
   'pictures.title': 'Pictures on the desktop',
-  'pictures.ask': 'So that companions stand right on them, not just above. macOS asks you to allow all files on your desktop. The app only looks at how wide and high the pictures are, and nothing leaves your Mac.',
+  'pictures.ask': 'Companions can stand right on them. For that, macOS asks if Companions may see all files on your desktop. Nothing leaves your Mac.',
   'pictures.asking': 'macOS is asking you now.',
-  'pictures.given': 'Companions stand right on them. macOS allows the app all files on your desktop, but it only looks at how wide and high the pictures are, and nothing leaves your Mac.',
-  'pictures.refused': 'macOS keeps the app away from the files on your desktop, so companions may stand just above a picture. You can allow it in System Settings, under Privacy & Security > Files & Folders.',
+  'pictures.refused': 'Switch it on for Companions under Files & Folders.',                         // (the same)
 
   // what the desktop app writes itself, without a page (desktop/src-tauri/src/texts.rs; its keys are in
   // texts/keys.rs): the tray's menu, and on a Mac the messages about moving to Applications and the app's own menu
@@ -453,13 +471,11 @@ export const STRINGS = {
   'editor.legs': 'Has legs',
   'editor.noLegs': 'No legs',
   'editor.floats': 'Floats',
-  'editor.legsSub': 'It walks',
-  'editor.noLegsSub': 'It hops and slides',
-  'editor.floatsSub': 'It flies',
   'editor.howBig': 'How many squares?',
   'editor.sizeOf': '{w} × {h}',
   'editor.sizeTitle': '{w} squares wide, {h} high',
   'editor.startWith': 'Start with',
+  'editor.templates': 'Templates',   // simple shapes in one color to begin with
   'editor.shape.empty': 'Empty',
   'editor.shape.block': 'Block',
   'editor.shape.round': 'Round',
@@ -536,6 +552,7 @@ export const STRINGS = {
   'editor.picture.no.part': 'There’s nothing to see in this part. Make the frame larger.',
   'editor.picture.no.part-narrow': 'This part is too long and thin. Change the frame.',
   'editor.back': 'Back',
+  'editor.goOn': 'Continue',               // back at the first question with something colored: to that again
   'editor.name': 'Name',
   'editor.nameIt': 'Give it a name',
   'editor.undo': 'Undo',
@@ -784,9 +801,7 @@ export const STRINGS = {
   'editor.tint.arms': 'Color of its arms',
   'editor.tint.legs': 'Color of its legs',
   'editor.cantBlink': 'It can’t blink yet.',
-  'editor.clickEyes': 'Click its eyes',
-  'editor.noEyes': 'It has none',
-  'editor.how.eye': 'Click one of its eyes.',
+  'editor.how.eye': 'Click its eyes.',
   'editor.how.eyes': 'Drag a frame around each of its eyes.',
   'editor.how.mouth': 'Drag a frame around its mouth.',
   'editor.how.arms': 'Drag a frame around each of its arms.',
@@ -794,10 +809,6 @@ export const STRINGS = {
   'editor.how.hanging': 'Drag a frame around each thing that hangs down.',
   'editor.noEye': 'That isn’t an eye.',
   'editor.noEyeYet': 'Color its eyes first, or add some below.',   // (nothing there could be one)
-  'editor.isEye': 'Is this its eye?',
-  'editor.areEyes': 'Are these its eyes?',
-  'editor.yes': 'Yes',
-  'editor.no': 'No',
   'editor.noMouthRoom': 'There’s no room for this mouth.',
   'editor.nothingThere': 'There’s nothing colored there.',
   'editor.enough.eyes': { one: 'It can have {n} eye at most.', other: 'It can have {n} eyes at most.' },
@@ -879,13 +890,24 @@ export const STRINGS = {
   'editor.skin.lost': { one: '{name} looks different now. {n} pose to look at.', other: '{name} looks different now. {n} poses to look at.' },
   'editor.skin.lostHere': '{name} looks different now, so some of your pixels have no place any more.',
   'editor.skin.another': '{name} is another character now, so this is a new skin. The old one stays.',
+
+  // a hat's editor
+  'editor.hat.title': 'New hat',
+  'editor.hat.wear': 'Put on {name}',                    // instead of “Use it”: it's on that companion then
+  'editor.hat.save': 'Save',                             // the same for one that was there: who wears it stays as it is
+  'editor.hat.others': 'Others',                         // small pictures of other companions with it on. A click on one draws it there
+  'editor.hat.all': 'For everyone',                      // everybody can wear it, not only this one
+  'editor.hat.down': 'Onto the head',                    // moves one down that is above it
+  'editor.hat.cap': 'Cap',
+  'editor.hat.bow': 'Bow',
+  'editor.hat.wizard': 'Wizard hat',
+  'editor.hat.duck': 'Duck',
+
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
   'editor.play.begins': 'What it can do',
-  'editor.play.beginHow': 'Click one. Then change what you like, picture by picture.',
-  'editor.play.beginIdle': 'It does this by itself now and then. Click one, then change it picture by picture.',
-  'editor.play.beginDance': 'It does this at parties, to the beat. Click one, then change it picture by picture.',
+  'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },

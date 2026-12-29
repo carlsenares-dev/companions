@@ -408,7 +408,10 @@ const registry = [
   })();`,
   // (What a file brings along for the script: `care`, engine/careful.js, `flight`, engine/wander.js, `ways`, engine/generalways.js, and
   // `reach`, lines for the table of reaches.)
-  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name], SRC).href); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
+  // Safari, and Chrome until late in 2026, keep an address that failed once as failed until the page is loaded again. So the next try has
+  // another one. (Only after a failure, and the same for all who asked before it: what did come is never run twice.)
+  'const tried = {};',
+  `async function part(name) { if (!SRC) throw new Error('Companions: can\\'t tell where companions.min.js was loaded from.'); share(); const n = tried[name] ?? 0, m = await import(new URL(${JSON.stringify(PARTS + '/')} + FILES[name] + (n ? '?again=' + n : ''), SRC).href).catch(e => { if (n === (tried[name] ?? 0)) tried[name] = n + 1; throw e; }); if (m.care) takeCare(m.care); if (m.flight) takeFlight(m.flight); if (m.ways) takeWays(m.ways); Object.assign(IDLE_REACH, m.reach); return m; }`,
   'export const catalog = async () => CATALOG.map(c => ({ ...c }));',
   'export const loadPart = async name => (FILES[name] ? part(name) : null);',
   'export async function load(ids, { moves = false } = {}) {',

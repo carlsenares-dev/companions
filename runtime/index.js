@@ -1,7 +1,7 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
 import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
-import { wardrobe } from '../engine/outfits.js';
+import { bringHats, wardrobe } from '../engine/outfits.js';
 import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, gatherings, activity, keepsStill } from '../engine/activity.js';
@@ -19,7 +19,7 @@ import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
 import { importMoves, loadWanted, registerDesigns, forgetDesign } from '../engine/abilities.js';
 import { loadApart } from '../engine/load-apart.js';
 import { inOpenAir } from '../engine/wander.js';
-import { applySettings, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wearChosen, wornOf } from '../engine/settings.js';
+import { applySettings, dress, eventsToSave, goBy, isOwnSkin, newSwitches, settingsOf, settingsToSave, wearChosen, wornOf } from '../engine/settings.js';
 import { choice, screenSize } from '../engine/setting-values.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
@@ -1425,6 +1425,17 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       checkLive();
       return ownFiles.set(id, own);
     }
+    // The hats somebody made, all of them, for everybody: hatOf's (engine/own-file.js), each with `for`; in the place of those before. Whoever has
+    // chosen one of them wears it from here on as it is now, and does without one that isn't there any more or can't be worn by it. placeOf:
+    // engine/hat-place.js's, from whoever has hats to give, so that a script without any doesn't bring it.
+    function setHats(hats, placeOf) {
+      checkLive();
+      if (!import.meta.companionsEmbed) {
+        bringHats(hats, placeOf);
+        for (const me of Object.values(all)) dress(me);
+        emit('change', { type: 'hats' });
+      }
+    }
     // Other skins for one whose design has them in it (somebody made it), all of them, by their ids. What it does goes on, in
     // the new look. Answers whether that was done: not for one that isn't here, that has failed, or whose design is just being
     // changed. Those need a whole design (replaceDesign).
@@ -1774,7 +1785,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
     }
     // "Let it snow now": a shower begins, if weather is on. `ago`: as if it had begun so many ms ago, and here what fell since then is seen settling in a moment.
-    function startShower({ ago = 0 } = {}) { if (weather.on()) setOptions({ weather: { started: weather.begins(ago) } }); }
+    function startShower({ ago = 0 } = {}) { const started = weather.on() ? weather.begins(ago) : null; if (started !== null) setOptions({ weather: { started } }); }
     // "More snow now": as much more as two minutes of it, on every page, as often as somebody asks. Whether weather is on.
     function moreSnow() { const next = weather.adds(); if (next) setOptions({ weather: next }); return next !== null; }
     // "Stop snow": clear this snowfall on every page, leaving the choice to snow again as it is.
@@ -1783,7 +1794,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api,
       // A description the host's catalog left out comes with the design, once that's here.
-      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, companionText, readCompanion, readEvents }),
+      ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, companionText, readCompanion, readEvents }),
       getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
       isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
@@ -1802,9 +1813,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         }),
       },
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
-      // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null).
+      // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
-      inspect: { all, cast, state, clocks, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(),
+      inspect: { all, cast, state, clocks, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

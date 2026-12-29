@@ -84,7 +84,7 @@ const ANIMATION = {
     return { design, ...(its ? { ...its, play } : { ...(as && { as }) }), id, name };
   },
 };
-const FILES = { format: ANIMATION.format, idOf: ANIMATION.idOf, thingIn, write: (companion, its) => writeAnimation({ for: companion, ...its }), tooMany: 'made.take.no.too-many-animations' };
+const FILES = { format: ANIMATION.format, idOf: ANIMATION.idOf, thingIn, write: (companion, its) => writeAnimation({ for: companion, ...its }) };
 
 const known = new WeakMap();                                   // runtime -> { host, animations }: asked again, the same one
 

@@ -66,46 +66,48 @@ test('a host that has nothing to set: the app and where its code is, no empty gr
   for (const rows of [{}, { app: () => [], computer: () => [], walk: () => [], about: () => [] }]) {
     const { groups, keys } = begin({ rows, opens: null });
     assert.deepEqual(groups(), ['App', 'About']);
-    assert.deepEqual(keys(), ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'source']);
+    assert.deepEqual(keys(), ['language', 'look:theme', 'look:color', 'look:density', 'look:moves:tiles', 'look:moves:groups', 'look:dots:dots', 'look:dots:pictures', 'source']);
   }
   assert.equal(wrong.mock.callCount(), 0, 'and nothing went wrong there');
 });
 
-test('the preview remembers each level of Choose apps through Undo', async () => {
+test('a host’s row with a choice says what is chosen, offers the rest, and each one chosen is an Undo step', async () => {
   const { menuHost } = await import('../preview/menu-host.js');
-  const { on, press, does, row } = begin({ rows: menuHost({}).settings });
-  assert.ok(on('windows'));
+  const { on, press, does, row, choose, menu } = begin({ rows: menuHost({}).settings }), says = () => on('window:Browser')['aria-label'];
   press('apps');
-  const levels = ['pages', 'app:Browser', 'window:Browser', 'inside', 'windows'];
-  assert.equal(textOf(row('app:Browser')), 'Inside Browser');
-  for (const name of levels) {
-    await press(name);
-    await settled();
-    assert.equal(on(name)['aria-checked'], 'false', name);
+  assert.deepEqual([says(), textOf(row('window:Browser')), on('pages')['aria-checked']], ['Browser: Everywhere', 'Browser Everywhere', 'true']);
+  assert.deepEqual(menu('window:Browser').map(item => [textOf(item.children[1]), item.props['aria-checked']]), [['Everywhere', 'true'], ['Only its windows', 'false'], ['Never', 'false']]);
+  assert.equal(textOf(menu('window:Notes')[0]), `Everywhere ${STRINGS.costPage}`, 'what it costs stands beside it');
+  for (const name of ['Only its windows', 'Never']) {
+    choose('window:Browser', name); await settled();
+    assert.deepEqual([says(), on('pages')], [`Browser: ${name}`, undefined]);
   }
-  assert.equal(on('apps'), undefined);
-  for (const name of levels.reverse()) {
-    await does.undo();
-    assert.equal(on(name)['aria-checked'], 'true', name);
+  for (const [name, item] of [['inside', 'Never'], ['windows', 'Never']]) {
+    press(name); await settled();
+    assert.deepEqual([on(name)['aria-checked'], says(), menu('window:Browser').length], ['false', `Browser: ${item}`, 2], 'less to choose, the same choice');
   }
+  for (const name of ['windows', 'inside']) { await does.undo(); assert.equal(on(name)['aria-checked'], 'true', name); }
+  for (const name of ['Only its windows', 'Everywhere']) { await does.undo(); assert.equal(says(), `Browser: ${name}`); }
+  assert.equal(on('pages')['aria-checked'], 'true');
+  for (const name of ['Only its windows', 'Never']) { await does.redo(); assert.equal(says(), `Browser: ${name}`); }
 });
 
-test('the preview’s closed line names each app whose windows are off or, while they go inside apps, what is in them', async () => {
-  const { menuHost } = await import('../preview/menu-host.js'), { press, row } = begin({ rows: menuHost({}).settings });
-  async function off(name) {                                   // what the line says once this is switched off in it, too
-    press('apps'); await press(name); await settled(); press('apps');
+test('the preview’s closed line says for how many apps something else is chosen', async () => {
+  const { menuHost } = await import('../preview/menu-host.js'), { press, row, choose } = begin({ rows: menuHost({}).settings });
+  async function pick(name, what) {                            // what the line says once this is chosen in it, too
+    press('apps'); choose(`window:${name}`, what); await settled(); press('apps');
     return textOf(row('apps'));
   }
-  assert.equal(textOf(row('apps')), 'Choose apps Not in Mail');
-  assert.equal(await off('app:Browser'), 'Choose apps Not in Browser and Mail');
-  assert.equal(await off('window:Browser'), 'Choose apps Not in Browser and Mail');
-  await press('inside'); await settled();
-  assert.equal(textOf(row('apps')), 'Choose apps Not in Browser');
+  assert.equal(textOf(row('apps')), 'Choose apps 1 changed');
+  assert.equal(await pick('Browser', 'Only its windows'), 'Choose apps 2 changed');
+  assert.equal(await pick('Browser', 'Never'), 'Choose apps 2 changed');
+  press('inside'); await settled();
+  assert.equal(textOf(row('apps')), 'Choose apps 1 changed');
 });
 
 test('every group and every row can be found by its key, and a row in a list also by the line that opens it', () => {
   const list = key => () => [{ key, label: key, on: true, set() {} }], { row, press } = begin({ rows: { app: list('a'), computer: list('b'), walk: () => [{ key: 'apps', label: 'Apps', rows: list('c') }], about: list('d') } });
-  for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where they walk'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
+  for (const [key, title] of [['app', 'App'], ['system', 'This computer'], ['places', 'Where companions go'], ['about', 'About']]) assert.equal(row(key).props['data-part'], title);
   press('apps');
   assert.deepEqual(['a', 'b', 'c', 'd', 'apps'].map(key => row(key).props['data-in'] ?? null), [null, null, 'apps', null, null]);
 });
@@ -133,21 +135,21 @@ test('no row or group of the settings is called nearly the same as the tab with 
   assert.deepEqual(Object.entries(STRINGS).filter(([key, text]) => key.startsWith('settings.') && typeof text === 'string' && near(text) === its), []);
 });
 
-test('the color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
+test('the accent color: five names with a little of each beside them; what is picked is kept, and Undo and Redo go through it', async () => {
   const { menu, choose, on, store, does, at } = begin({ saved: { 'panel.theme': 'dark' } }), items = menu('look:color'), patches = items.map(item => item.children[2].children[0].props);
-  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Sky', 'Lilac', 'Mint', 'Rose', 'Peach']);
+  assert.deepEqual(items.map(item => textOf(item.children[1])), ['Blue', 'Lilac', 'Mint', 'Rose', 'Peach']);
   assert.deepEqual(patches.map(props => props['data-color']), LOOK.color);
   assert.ok(patches.every(props => props.class.split(' ').includes('companions-look') && props['data-theme'] === 'dark'), 'each has its own look, as light or dark as the menu');
-  assert.equal(on('look:color')['aria-label'], 'Color: Sky');
-  choose('look:color', 'Sky');
+  assert.equal(on('look:color')['aria-label'], 'Accent color: Blue');
+  choose('look:color', 'Blue');
   assert.equal(store.has('panel.color'), false, 'nothing is written for whoever has only looked');
   choose('look:color', 'Mint');
-  assert.deepEqual([store.get('panel.color'), does.look.color, on('look:color')['aria-label']], ['mint', 'mint', 'Color: Mint']);
+  assert.deepEqual([store.get('panel.color'), does.look.color, on('look:color')['aria-label']], ['mint', 'mint', 'Accent color: Mint']);
   choose('look:color', 'Rose');
   await does.undo();
-  assert.deepEqual([does.look.color, at.said.at(-1)], ['mint', 'Undone: Color']);
+  assert.deepEqual([does.look.color, at.said.at(-1)], ['mint', 'Undone: Accent color']);
   await does.redo();
-  assert.deepEqual([does.look.color, store.get('panel.color'), at.said.at(-1)], ['rose', 'rose', 'Redone: Color']);
+  assert.deepEqual([does.look.color, store.get('panel.color'), at.said.at(-1)], ['rose', 'rose', 'Redone: Accent color']);
   await does.undo(); await does.undo();
   assert.deepEqual([does.look.color, does.look.theme], ['sky', 'dark'], 'and the look beside it stays');
 });
@@ -156,16 +158,17 @@ test('a color that is saved is there again; one that doesn’t exist is the firs
   for (const color of LOOK.color) assert.equal(begin({ saved: { 'panel.color': color } }).does.look.color, color);
   for (const saved of ['stone', 'Mint', '', 'constructor', '["mint"]']) {
     const { does, on, store, menu } = begin({ saved: { 'panel.color': saved } });
-    assert.deepEqual([does.look.color, on('look:color')['aria-label'], menu('look:color').length, store.get('panel.color')], ['sky', 'Color: Sky', 5, saved]);
+    assert.deepEqual([does.look.color, on('look:color')['aria-label'], menu('look:color').length, store.get('panel.color')], ['sky', 'Accent color: Blue', 5, saved]);
   }
 });
 
 test('how the menu shows things: each is saved, and goes back alone', async () => {
-  const { press, choose, does, on } = begin(), look = () => { const { density, moves, dots } = does.look; return [density, moves, dots]; };
+  const { press, does, on } = begin(), look = () => { const { density, moves, dots } = does.look; return [density, moves, dots]; };
   assert.deepEqual(look(), ['comfortable', 'tiles', 'dots']);
   press('look:density');
-  choose('look:moves', 'Groups');
-  choose('look:dots', 'Pictures');
+  for (const [key, all] of [['moves', ['tiles', 'groups']], ['dots', ['dots', 'pictures']]]) assert.deepEqual(all.map(one => on(`look:${key}:${one}`)['aria-checked']), ['true', 'false'], 'two choices need no menu: both stand there');
+  press('look:moves:groups');
+  press('look:dots:pictures');
   assert.deepEqual([look(), on('look:density')['aria-checked']], [['compact', 'groups', 'pictures'], 'true']);
   await does.undo();
   await does.undo();

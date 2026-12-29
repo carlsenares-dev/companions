@@ -22,7 +22,7 @@ const EDITED: &str = r#"{ "format": "companion", "version": 1, "design": {"color
 const NEWER: &str =
     r#"{ "format": "companion", "version": 2, "design": {}, "source":{"notes":"keep me"} }"#;
 const SIZE_LIMIT: usize = 256 * 1024;
-const FILE_LIMIT: usize = 200;
+const FILE_LIMIT: usize = 2000;
 
 struct Folder(PathBuf);
 
