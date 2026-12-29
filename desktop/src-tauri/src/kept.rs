@@ -261,6 +261,8 @@ pub struct ListedProblem {
     pub stamp: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub companion: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -281,9 +283,9 @@ fn stamp(path: &Path) -> Option<String> {
     Some(tag)
 }
 
-// Only a possible name goes to the menu, where cleanName applies the same
+// Only a possible name and owner go to the menu. cleanName applies the same
 // character and length limits as for any other name. Leave the other values raw.
-fn problem_name(path: &Path) -> Option<String> {
+fn problem_label(path: &Path) -> Option<(Option<String>, Option<String>)> {
     use serde_json::value::RawValue;
     type Fields<'a> = BTreeMap<String, &'a RawValue>;
     if !fs::symlink_metadata(path).ok()?.is_file() {
@@ -291,7 +293,21 @@ fn problem_name(path: &Path) -> Option<String> {
     }
     let text = read_bounded(path, MAX_FILE as u64).ok()?;
     let fields = serde_json::from_str::<Fields>(&text).ok()?;
-    let format = fields.get("format").and_then(|raw| serde_json::from_str::<String>(raw.get()).ok());
+    let string = |map: &Fields, key: &str| serde_json::from_str::<String>(map.get(key)?.get()).ok();
+    let name = |map: &Fields| string(map, "name").filter(|s| !s.trim().is_empty()).map(|s| s.chars().take(384).collect::<String>());
+    let format = string(&fields, "format");
+    if format.as_deref() == Some("companion-draft") {
+        let own = name(&fields);
+        if let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) {
+            if string(&source, "plan").as_deref() == Some("animation") {
+                let play = source.get("play").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok());
+                let label = own.or_else(|| play.as_ref().and_then(name))
+                    .or_else(|| string(&source, "named").map(|s| s.chars().take(384).collect()));
+                return Some((label, string(&source, "for").filter(|id| is_id(id))));
+            }
+        }
+        return Some((own, None));
+    }
     let part = match format.as_deref() {
         Some("companion") => "design",
         Some("companion-animation") => "play",
@@ -302,20 +318,19 @@ fn problem_name(path: &Path) -> Option<String> {
         _ => "",
     };
     let inner = fields.get(part).and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok());
-    let name = inner.as_ref().and_then(|one| one.get("name")).or_else(|| fields.get("name"))?;
-    Some(serde_json::from_str::<String>(name.get()).ok()?.chars().take(384).collect())
+    Some((inner.as_ref().and_then(name).or_else(|| name(&fields)), None))
 }
 
 fn listed_at(dir: &Path, info: Problem, tag: Option<String>) -> ListedProblem {
     let path = dir.join(&info.file);
-    let name = if matches!(info.problem, Trouble::Newer | Trouble::Damaged) && tag.is_some() && stamp(&path) == tag {
-        problem_name(&path)
+    let (name, companion) = if matches!(info.problem, Trouble::Newer | Trouble::Damaged) && tag.is_some() && stamp(&path) == tag {
+        problem_label(&path).unwrap_or_default()
     } else {
-        None
+        (None, None)
     };
     // If metadata was unavailable, the first confirmation can only refresh the row.
     let stamp = (!info.file.is_empty()).then(|| tag.unwrap_or_default());
-    ListedProblem { info, stamp, name }
+    ListedProblem { info, stamp, name, companion }
 }
 
 fn listed(dir: &Path, info: Problem) -> ListedProblem {
@@ -954,8 +969,15 @@ impl<F: File> Store<F> {
         &self, id: &str, on: u64, target: &Target, tell: impl FnOnce(Change<'_, F>),
         report: impl FnOnce(u64, Vec<ListedProblem>),
     ) -> Result<Gone, Refused> {
-        let id = Id::of(id)?;
         let _order = self.hold();
+        self.erase_problem_held(id, on, target, tell, report)
+    }
+
+    pub(crate) fn erase_problem_held(
+        &self, id: &str, on: u64, target: &Target, tell: impl FnOnce(Change<'_, F>),
+        report: impl FnOnce(u64, Vec<ListedProblem>),
+    ) -> Result<Gone, Refused> {
+        let id = Id::of(id)?;
         let result = self.erase_entry(&id, on, target, tell);
         let rev = self.next_rev();
         report(rev, self.listed_problems());
@@ -1175,8 +1197,13 @@ impl<F: File> Store<F> {
     /// one that wasn't loaded because there was no room for it has 0. Ok once that is done and `tell` has been called;
     /// refused, it is still there.
     pub fn delete(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
-        let id = Id::of(id)?;
         let _order = self.hold();
+        self.delete_held(id, on, used, tell)
+    }
+
+    /// The caller already holds this store, then the drafts, in that order.
+    pub(crate) fn delete_held(&self, id: &str, on: Option<u64>, used: bool, tell: impl FnOnce(Change<'_, F>)) -> Result<Gone, Refused> {
+        let id = Id::of(id)?;
         let there = match self.look_again(&id) {
             Found::Good(other) if !self.is_known(&id, &other) && !self.files().had_no_room(&id) => return Err(self.take_in(&id, other, tell)),
             there => there,

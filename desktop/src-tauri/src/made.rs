@@ -350,7 +350,16 @@ impl Made {
         self.store.save(id, text, on, as_told(tell))
     }
 
+    /// Under both locks, remove only this entry. Its drafts stay where they are.
+    fn erase_problem(
+        &self, id: &str, on: u64, entry: &kept::Target, tell: impl FnOnce(Change<'_>),
+        report: impl FnOnce(u64, Vec<kept::ListedProblem>),
+    ) -> Result<Gone, Refused> {
+        self.store.erase_problem_held(id, on, entry, as_told(tell), report)
+    }
+
     /// Moves the file of `id` to `made/deleted/` (`Store::delete`).
+    #[cfg(test)]
     pub fn delete(&self, id: &str, on: u64, tell: impl FnOnce(Change<'_>)) -> Result<Gone, Refused> {
         self.store.delete(id, Some(on), false, as_told(tell))
     }
@@ -417,6 +426,7 @@ pub(crate) fn save(parts: &Parts<'_>, id: &str, text: &str, on: u64) -> Result<S
 }
 
 /// Deletes one, takes it off the screen and tells the pages (`made_delete`).
+#[cfg(test)]
 pub(crate) fn delete(parts: &Parts<'_>, id: &str, on: u64) -> Result<Gone, Refused> {
     parts.made.delete(id, on, |change| announce(parts, change))
 }
@@ -482,13 +492,23 @@ pub async fn made_save(window: WebviewWindow, id: String, text: String, on: u64)
 
 /// Deletes it (`Made::delete`), and takes it off the screen if it is there. `on` as for a save.
 #[tauri::command]
-pub async fn made_delete(window: WebviewWindow, id: String, on: u64, entry: Option<kept::Target>) -> Result<Gone, Refused> {
-    on_disk(asked_by_settings(&window)?, move |parts| match entry {
-        None => delete(parts, &id, on),
-        Some(entry) => parts.made.store.erase_problem(&id, on, &entry, as_told(|change| announce(parts, change)), |rev, problems| {
-            parts.panel.file_problems(false, rev, problems);
-            parts.overlays.file_problems(false, rev);
-        }),
+pub async fn made_delete(window: WebviewWindow, id: String, on: u64, together: Option<bool>, entry: Option<kept::Target>) -> Result<Gone, Refused> {
+    let app = asked_by_settings(&window)?;
+    let owner = app.clone();
+    on_disk(app, move |parts| {
+        let drafts = owner.state::<crate::drafts::Drafts>();
+        let _made = parts.made.hold();
+        let _drafts = drafts.hold();
+        if let Some(entry) = entry {
+            return parts.made.erase_problem(&id, on, &entry, |change| announce(parts, change), |rev, problems| {
+                parts.panel.file_problems(false, rev, problems);
+                parts.overlays.file_problems(false, rev);
+            });
+        }
+        if drafts.has_work(&id, together.unwrap_or(false)) {
+            return Err(refused(Code::Changed, "a draft is back"));
+        }
+        parts.made.store.delete_held(&id, Some(on), false, as_told(|change| announce(parts, change)))
     }).await
 }
 
@@ -533,6 +553,32 @@ mod tests {
     const PLAY: &str = r#"{ "format": "companion-animation", "version": 1, "for": "bit" }"#;
     const UNKNOWN: &str = r#"{ "format": "companion-song", "version": 1, "tune": [ "la" ] }"#;
     const LATER: &str = r#"{ "format": "companion", "version": 2, "design": [ "another shape" ] }"#;
+
+    #[test]
+    fn erasing_a_newer_companion_leaves_the_animation_and_drawing_under_both_locks() {
+        let config = Config::new("animation-drafts");
+        let open = || crate::drafts::Drafts::open(&config.0, Arc::new(|_| {}));
+        config.write(&file(A), LATER);
+        let drawing = json!({"format":"companion-draft","version":2,"body":"b","acts":"a","touched":false,"source":{"plan":"free","by":1}});
+        let animation = json!({"format":"companion-draft","version":2,"source":{"plan":"animation","by":2,"for":A}});
+        config.write(&format!("drafts/{A}.json"), &drawing.to_string());
+        config.write(&format!("drafts/{B}.json"), &animation.to_string());
+        let (made, drafts) = (config.open(), open());
+        let before = drafts.whole();
+        assert_eq!(before.files.len(), 2);
+        let row = made.listed_problems().pop().unwrap();
+        let target = kept::Target { file: row.info.file, stamp: row.stamp };
+        {
+            let _made = made.hold();
+            let _drafts = drafts.hold();
+            assert!(drafts.has_work(A, false));
+            made.erase_problem(A, 0, &target, |_| {}, |_, _| {
+                assert!(made.busy() && drafts.busy());
+            }).unwrap();
+        }
+        assert!(!config.at(&file(A)).exists());
+        assert_eq!(open().whole(), before);
+    }
 
     #[test]
     fn only_the_confirmed_entry_goes_even_without_a_bin() {

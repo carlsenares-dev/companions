@@ -10,7 +10,8 @@ export function problemRows(list, ctx) {
     const newer = NEWER.has(problem), text = t(!file ? (isDraft ? 'made.problemDrafts' : 'made.problemList') : newer ? 'made.problemNewer' : 'made.problemRead');
     const active = id && (file === `${id}.json` || file === `made.${id}`);
     const visible = !isDraft && active && ctx.name?.(id);
-    const name = cleanName(visible) || cleanName(one.name) || cleanName(entry?.name);
+    const companion = isDraft && (one.companion ?? entry?.companion);
+    const name = cleanName(visible) || cleanName(one.name) || cleanName(entry?.name) || (companion && cleanName(ctx.name?.(companion)));
     const row = { key, file: name || file || null, text, buttons: [] };
     if (!entry) return row;
     const asked = ctx.asking, same = asked?.key === key && asked.entry.stamp === entry.stamp;

@@ -5,6 +5,7 @@ import { env } from '../engine/core.js';
 import { plays, shapeIn } from '../engine/play-pictures.js';
 import { lookFor } from '../engine/skins.js';
 import { lazyPicture } from '../ui/portrait.js';
+import { GROUND, groundAt, scaleFor } from './film-moves.js';
 import { measure } from './stage-world.js';
 
 // The size and ground of tools/stills/film.js, measured on the companion as it came.
@@ -15,6 +16,19 @@ function scaleOf(base) {
     scales.set(base, up <= 20 && side <= 13 ? 4 : up <= 27 && side <= 18 ? 3 : 2);
   }
   return scales.get(base);
+}
+
+// Match the canvas and visible width used by editor/films.js. Every
+// tile on the page takes its scale from the same unanimated body.
+const frames = new WeakMap();
+export function tileFrame(base) {
+  const dots = Math.min(3, globalThis.devicePixelRatio || 1), w = Math.round(128 * dots), h = Math.round(64 * dots);
+  const old = frames.get(base);
+  if (old?.w !== w || old.h !== h) {
+    const scale = scaleFor(makeCompanion(base, 1), Math.round(w * 88 / 128), h);
+    frames.set(base, { w, h, scale });
+  }
+  return frames.get(base);
 }
 
 export function mostChanged(me, play) {
@@ -41,24 +55,24 @@ export function mostChanged(me, play) {
   return best;
 }
 
-export function animationStill(base, alone, skin, paint) {
+export function animationStill(base, alone, skin, paint, size = SIZE) {
   return lazyPicture(() => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: SIZE.w, height: SIZE.h }), picture = { canvas, ...SIZE };
+    const canvas = Object.assign(document.createElement('canvas'), { width: size.w, height: size.h }), picture = { canvas, ...size };
     const { design, why } = alone(), play = design?.plays?.[0];
     if (why || !play) return picture;
-    const me = makeCompanion(design, scaleOf(base));
+    const me = makeCompanion(design, size.scale ?? scaleOf(base));
     me.look = lookFor(design, skin, paint);
     if (!plays(me, play)) return picture;
     const best = mostChanged(me, play);
     if (!best) return picture;
     me.pose.variant = best.variant;
     me.shape = best.shape;
-    me.x = SIZE.w / 2; me.y = SIZE.h - 3 * me.s;
+    me.x = Math.round(size.w / 2); me.y = size.h - (size.scale ? groundAt(me.s) : 3 * me.s);
     const ctx = canvas.getContext('2d'), before = env.ctx;
-    ctx.fillStyle = 'rgba(138,138,138,.42)';
-    ctx.fillRect(0, me.y, SIZE.w, SIZE.h);
+    ctx.fillStyle = size.scale ? GROUND : 'rgba(138,138,138,.42)';
+    ctx.fillRect(0, me.y, size.w, size.h);
     env.ctx = ctx;
     try { drawCompanion(me, 0); } finally { env.ctx = before; }
     return picture;
-  }, SIZE);
+  }, size);
 }

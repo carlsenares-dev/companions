@@ -19,6 +19,7 @@ import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
 import { roomBeside } from './roombeside.js';
 import { shove } from './weapons.js';
+import { restingX } from './anybody.js';
 import { turnTo } from './jump.js';
 import { jarProp, drips, JAR_W, JAR_H } from './honeyjar.js';
 
@@ -68,7 +69,7 @@ export async function heist(gR, gB) {
     // ...and tiptoes off with it.
     R.pose.eyes = toward > 0 ? 'right' : 'left';
     for (let n = 0; n < 3; n++) {
-      await shove(gR, R.x + toward * 4 * s, 260, easeInOut, t => { R.jump = Math.sin(Math.PI * t) * s; });
+      await shove(gR, restingX(R, base, R.x + toward * 4 * s), 260, easeInOut, t => { R.jump = Math.sin(Math.PI * t) * s; });
       R.jump = 0;
       await wait(120, gR);
     }

@@ -4,7 +4,7 @@
 import { clamp } from '../core.js';
 import { armsKind } from '../arms.js';
 import { placesOn } from '../block-shape.js';
-import { aboveHead, hoverBob, pointOf, reachOf } from '../companion.js';
+import { aboveHead, hoverBob, pointOf, reachOf, restOnScreen } from '../companion.js';
 import { clockNow } from '../clock.js';
 import { walkOn } from '../travel.js';
 import { walkStyle } from '../catalog.js';
@@ -42,7 +42,7 @@ export const fitted = (n, size, lo, hi) => n * (size > hi ? size / hi : size < l
 export function restingX(me, base, x) {
   const q = base?.geom(), half = reachOf(me) * me.s;
   if (!q) return x;
-  return q.x2 - q.x1 > 2 * half ? clamp(x, q.x1 + half, q.x2 - half) : (q.x1 + q.x2) / 2;
+  return q.x2 - q.x1 > 2 * half ? clamp(x, ...restOnScreen(me, me.s, q.x1 + half, q.x2 - half, half)) : (q.x1 + q.x2) / 2;
 }
 
 // Its mouth on screen, as it was last drawn and turned with it: what it breathes or blows comes out there. A

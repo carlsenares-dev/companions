@@ -12,7 +12,7 @@ const { SETS } = await import('../engine/abilities/playerarmorsets.js');
 const { dress, undress, ownSet } = await import('../engine/abilities/playerarmor.js');
 const { moonStep, LIVES } = await import('../engine/abilities/playerarmorlives.js');
 const { hatAbove, heightOf, drawCompanion, holdIdle } = await import('../engine/companion.js');
-const { findSpots } = await import('../engine/acts.js');
+const { findSpots } = await import('../engine/acts.js'), { idleFitsRoom } = await import('../engine/idle-room.js');
 const { applySettings, settingsOf } = await import('../engine/settings.js');
 const { wardrobe, wornNow } = await import('../engine/outfits.js');
 const { duel } = await import('../engine/fights.js');
@@ -235,6 +235,18 @@ test('its own armor stays on for a minute or so, and comes off before it does an
   console.log(`worn for ${wore.join(', ')} s`);
   assert.ok(Math.min(...wore) >= 45 && Math.max(...wore) <= 180, `${wore}`);
   assert.ok(wore.filter(s => s <= 120).length >= 4, `mostly not much longer than it means to: ${wore}`);
+});
+
+test('right at the side of the screen it still comes off as soon as it is time, though nothing else as wide is begun there', () => {
+  const stage = makeStage({ s: 3 });
+  for (const x of [12, 288]) {
+    const me = stage.add(skins[0], 'floor', x);
+    me.over = { key: 'moonarmor', until: stage.now() + 1000 };
+    assert.equal(idleFitsRoom(me, 'playerarmor'), false, `at ${x}: not its time yet`);
+    me.over.until = stage.now() - 1;
+    assert.equal(idleFitsRoom(me, 'playerarmor'), true, `at ${x}: it is time`);
+  }
+  stage.done();
 });
 
 test('with everything at rest nothing grows where it stands', async () => {

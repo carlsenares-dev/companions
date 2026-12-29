@@ -5,13 +5,15 @@ import './lib/pretend-runtime.mjs';                            // (first: it bri
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { mainOf, standsAtRest, underLimb } from '../engine/at-rest.js';
 import { drawingOf } from '../engine/drawings.js';
 import { layPlays, withoutPlays } from '../engine/lay-plays.js';
-import { cleanOwnSkin } from '../engine/own-file.js';
+import { readKept } from '../engine/made-file.js';
+import { cleanOwnSkin, writeAnimation } from '../engine/own-file.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { colorOf } from '../engine/pixels.js';
-import { paintPictures } from '../engine/play-paint.js';
+import { paintPictures, whichSquares } from '../engine/play-paint.js';
 import { shapeIn } from '../engine/play-pictures.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
@@ -24,6 +26,7 @@ import { PAINT_LETTERS, addSkin, cleanSource, keepPlay, paint as paintOn, playTo
 import { anySource, anyWalker, drawing, marked } from './lib/drawn-sources.mjs';
 import { playId } from './lib/made-plays.mjs';
 import { skinId } from './lib/made-skins.mjs';
+import { extras, movementBodies } from './lib/movement-bodies.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')), shapes = read('../maker/shapes.json');
 const ID = skinId(1), ANEW = '#0badf0', [SLEEVE, SOCK, NOSE, BELT] = ['#e6007e', '#00b7c3', '#ff0000', '#ffd000'], STRIPES = ['#e6007e', '#00b7c3', '#ff0000', '#ffd000', '#7b2ff7', '#2f9e5b', '#c04020', '#404040', '#8090ff', '#a0a000'];
@@ -76,6 +79,38 @@ const box = drawing(Array.from({ length: 28 }, (_, r) => Array.from({ length: 16
 const blob = cleanSource(shapes.blob), jellyfish = cleanSource(shapes.jellyfish), bit = cleanSource(read('./maker/bit.json'));
 const person = drawing(['...HHHHHH...', '..HHHHHHHH..', '..HSSSSSSH..', '..SSKSSKSS..', '..SSKSSKSS..', '...SSSSSS...', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.RRRRRRRRRR.', '.SSRRRRRRSS.', '...TTTTTT...', '...TT..TT...', '...TT..TT...', '...OO..OO...'], { kind: 'legs',
   colors: { H: '#5a3a22', S: '#f0c49a', K: '#1b2a40', R: '#e0a030', T: '#3d5a80', O: '#33272a' }, eyes: marked([4, 3, 4, 4], [7, 3, 7, 4]), legs: marked([3, 11, 4, 13], [7, 11, 8, 13]), arms: marked([1, 6, 2, 9], [9, 6, 10, 9]) });
+
+test('a bump carries an own skin sideways and maps the squares under its shifted eyes', () => {
+  const source = dressed(bit, ({ key, on, paint }) => {
+    if (key === 'side') paint((c, r) => (c + 2 * r) % 4 === 0, BELT);
+  });
+  const { design } = made(begun(source, 'bump', 'side', 'fight'));
+  const [play] = design.plays, rest = shown(design, 'side'), all = pictures(design);
+  assert.equal(play.hit, 2);
+  assert.ok(placesOf(rest, BELT).length > 8);
+  for (const [i, dc] of [[0, 0], [2, 3], [3, 1], [4, 0]]) {
+    assert.deepEqual(differing(all[i], moved(rest, [dc, 0])), [], `picture ${i}`);
+  }
+  const ready = [...readyPictures(bare(bit), 'side', { colors: bit.colors })];
+  assert.ok(ready.some(({ by: [dc, dr] }) => dc === -1 && dr === 1), 'the wind-up moves the eyes back and down');
+  assert.ok(ready.some(({ by: [dc, dr] }) => dc === 3 && dr === 0), 'the strike moves the eyes three squares');
+
+  const gopher = read('../companions/gopher/design.json'), view = 'side', figure = standingFigure(gopher, view);
+  const bump = begin('bump', figure, { design: gopher, view, as: 'fight' });
+  const { design: laid } = layPlays(gopher, [{ id: playId(1), name: 'Bump', ...bump }], figure);
+  const [stand, , hit] = laid.plays[0].steps.map(([name]) => name);
+  const where = whichSquares(laid, view => readyPictures(gopher, view));
+  const [first, strike] = [stand, hit].map(name => where.find(one => one.name === name));
+  const { lies, squares } = figureOf(gopher, view);
+  const at = (picture, c, r) => (r - picture.corner[1]) * picture.w + c - picture.corner[0];
+  const under = [...lies[0]].map(n => squares.get(n)).filter(q => q?.engine);
+  assert.ok(under.length);
+  for (const { c, r } of under) {
+    const from = first.ways[0][at(first, c, r)];
+    assert.deepEqual(from, [{ c, r }], `under the eye at ${c},${r}`);
+    assert.deepEqual(strike.ways[0][at(strike, c + 3, r)], from);
+  }
+});
 
 test('a tall one in one color without legs has its whole skin in every picture of a breath and a hop', () => {
   for (const way of ['breathe', 'hop']) {
@@ -167,6 +202,133 @@ test('the white around a pupil keeps its paint, guessed or known, when only some
   }
 });
 
+test('hat positions after putting in a movement, keeping it and opening it again, including the guess for look', () => {
+  const heads = play => play.pictures.map(one => one.head), missed = [];
+  for (const { label, design, source, colors, floats } of movementBodies()) for (const view of ['front', 'side']) {
+    const of = { design, view, floats, more: true }, figure = standingFigure(design, view, { colors });
+    for (const { id, as } of beginnings(figure, of).filter(one => extras.includes(one.id))) {
+      const name = [label, view, id].join(' '), wanted = begin(id, figure, { ...of, as: as[0] });
+      const work = createPlayWork({ ...(source ? playToOpen(source, design) : { design }), id: playId(1), as: as[0], name: id, floats });
+      work.begin(id, view);
+      const { out, problem } = work.result();
+      assert.equal(problem, null, name);
+      assert.equal(out.play.view, view, name);
+      let given;
+      if (source) {
+        const kept = keepPlay(source, out);
+        assert.equal(kept.problem, null, name);
+        const saved = cleanSource(JSON.parse(JSON.stringify(kept.source)));
+        given = playToOpen(saved, made(saved).design, playId(1));
+      } else {
+        const file = readKept(writeAnimation({ for: design.id, ...out }));
+        assert.equal(file.locked, false, name);
+        given = { design, ...file };
+      }
+      const again = createPlayWork(given).result();
+      assert.equal(again.problem, null, name);
+      assert.deepEqual(heads(again.out.play), heads(out.play), name);
+      // The editor guesses a head from the eyes, even for look and a face moving inside a still head.
+      const faceOnly = id === 'look' || (['nod', 'shake'].includes(id) && !(view === 'side' ? design.body.side : design.body).neck);
+      out.play.pictures.forEach(({ head }, i) => {
+        const expected = wanted.pictures[i].head;
+        if (faceOnly) {
+          assert.deepEqual(expected, wanted.pictures[0].head, name);
+          if (i && i < wanted.pictures.length - 1 && head) {
+            const dx = id === 'nod' ? 0 : 1, dy = id === 'nod' ? 1 : 0;
+            assert.ok(Math.abs(head.top - expected.top) <= dy && head.cols.every((c, j) => Math.abs(c - expected.cols[j]) <= dx), name);
+            return;
+          }
+        }
+        if (head?.top !== expected.top || String(head?.cols) !== String(expected.cols)) missed.push([name, i, expected, head]);
+      });
+    }
+  }
+  assert.deepEqual(missed, []);
+});
+
+// A separate layout each time: matching a picture is remembered for all the skins of that layout.
+function paintedWith(source, more) {
+  const { plays, colors, follows } = source;
+  const base = made({ ...source, plays: undefined, follows: undefined, picks: {} }).design;
+  const { design, left } = layPlays(base, plays, { colors, follows });
+  assert.deepEqual(left, []);
+  const skin = paintPictures(design, ID, view => readyPictures(base, view, { colors, more }));
+  return { ...design, skins: { ...design.skins, [ID]: skin } };
+}
+
+test('the editor, both kinds of skin and carrying paint ask for the short list', async t => {
+  // Load each caller separately so a picture remembered by one cannot hide another request.
+  const engine = new URL('../engine/beginnings.js', import.meta.url).href;
+  const observed = new URL('./lib/asked-beginnings.mjs', import.meta.url).href;
+  const hook = registerHooks({ resolve(specifier, context, next) {
+    const found = next(specifier, context);
+    return context.parentURL?.endsWith('?lists') && found.url === engine ? { ...found, url: observed } : found;
+  } });
+  t.after(() => hook.deregister());
+  const asked = await import('./lib/asked-beginnings.mjs');
+  const { createPlayWork: open } = await import('../maker/editor/play-work.js?lists');
+  const { effective } = await import('../runtime/own.js?lists');
+  const { playsOn } = await import('../maker/plans/plays.js?lists');
+  const { openCarry } = await import('../maker/carry-plays.js?lists');
+  const short = (name, fn = asked.readyPictures) => {
+    assert.ok(fn.mock.callCount(), name);
+    for (const call of fn.mock.calls) assert.ok(!call.arguments.at(-1)?.more, name);
+    fn.mock.resetCalls();
+  };
+
+  const design = read('../companions/bit/design.json');
+  const work = open({ design, id: playId(1), as: 'idle', name: 'Saved' });
+  work.templates();
+  short('editor', asked.beginnings);
+  work.begin('crouch', 'front');
+  const color = openColoring(design, { id: ID, name: 'Mine' });
+  color.paint('front', [[6, 2]], BELT);
+  effective(design, { skins: [color.result()], animations: [work.result().out] }, error => { throw error; });
+  short('skin on an existing companion');
+
+  const source = begun(dressed(person, inClothes), 'crouch');
+  const base = made({ ...source, plays: undefined, follows: undefined, picks: {} }).design;
+  playsOn(base, source);
+  short('skin on a made companion');
+  openCarry(source, { build }).look(paintOn(source, 'front', [[6, 5]], BELT));
+  short('carrying paint');
+});
+
+test('a kept animation still uses the short list even after another one used the longer list', () => {
+  const source = begun(dressed(person, inClothes), 'hop'), file = JSON.stringify(source);
+  const before = pictures(paintedWith(source, false));
+  paintedWith(begun(dressed(person, inClothes), 'shiver'), true);
+  assert.deepEqual(pictures(made(JSON.parse(file)).design), before);
+  assert.equal(JSON.stringify(source), file);
+});
+
+test('a shiver takes sleeves, shoes and a painted nose with it, leaving a hand-colored square alone', () => {
+  const source = begun(dressed(person, inClothes), 'shiver'), design = paintedWith(source, true);
+  const rest = shown(design, 'front'), all = pictures(design);
+  for (const color of [SLEEVE, SOCK, NOSE]) assert.ok(placesOf(rest, color).length);
+  for (const [i, dc] of [0, -1, 1, -1, 1, -1, 1, 0].entries()) assert.deepEqual(differing(all[i], moved(rest, [dc, 0])), []);
+  const [at] = placesOf(all[1], NOSE), [c, r] = at.split(',').map(Number), { lowest } = figureOf(bare(source), 'front');
+  const edited = changed(source, (rows, i, fresh) => { if (i === 1) rows[r - lowest + rows.length - 1][c + Math.floor(rows[0].length / 2)] = fresh; });
+  const now = pictures(paintedWith(edited, true));
+  assert.deepEqual(differing(now[1], all[1]), [at]);
+  assert.equal(now[1].get(at), ANEW);
+  assert.deepEqual(now[3], all[3]);
+});
+
+test('looking aside uncovers plain face squares without borrowing the paint beside the eyes', () => {
+  const source = begun(dressed(box, ({ key, paint }) => {
+    if (key === 'front') paint((c, r) => (r === 9 || r === 10) && c !== 4 && c !== 11, BELT);
+  }), 'look');
+  const [rest, left, , right] = pictures(paintedWith(source, true));
+  assert.ok(placesOf(rest, BELT).length > 12);
+  for (const at of placesOf(rest, '#1b2a40')) {
+    assert.equal(left.get(at), '#3db4f5');
+    assert.equal(right.get(at), '#3db4f5');
+  }
+  assert.equal(placesOf(rest, '#1b2a40').length, 4);
+  for (const one of [left, right]) assert.equal(placesOf(one, BELT).length, placesOf(rest, BELT).length - 4);
+});
+
 test('the ready pictures are asked for once for all skins, and no more of them are made than it takes', () => {
   const source = begun(dressed(dressed(person, inClothes), inStripes, skinId(2)), 'hop'), { plays, follows, colors } = source, whole = made({ ...source, plays: undefined, follows: undefined, picks: {} }).design;
   const { design } = layPlays(whole, plays, { colors, follows }), base = withoutPlays(design), asked = [];
@@ -189,12 +351,12 @@ test('every picture of a ready animation is one of the ready pictures, and each 
     for (const view of design ? ['front', 'side'] : []) {
       const figure = standingFigure(design, view, { colors: source.colors });
       if (!figure) continue;
-      const { lowest, rig } = figureOf(design, view), all = [...readyPictures(design, view, { colors: source.colors })].map(({ squares, colors, others }) => [squares, ...others()].map(its => {
+      const { lowest, rig } = figureOf(design, view), all = [...readyPictures(design, view, { colors: source.colors, more: true })].map(({ squares, colors, others }) => [squares, ...others()].map(its => {
         for (const { ch, place } of its.values()) if (place) { const letter = drawingOf(design.body, place.key)[place.r][place.c]; if (Object.values(colors).includes(design.body.palette[letter].toLowerCase())) assert.equal(colors[ch], design.body.palette[letter].toLowerCase()); }
         return new Map([...its.values()].map(({ c, r, ch }) => [`${c},${r}`, colors[ch]]));
       }));
       for (const [first, ...others] of all) for (const other of others) assert.deepEqual(differing(first, other), [], 'another row that is gone looks the same');
-      for (const { id, as } of beginnings(figure, { design, view, floats })) for (const moment of as) for (const { art } of begin(id, figure, { design, view, floats, as: moment }).pictures) {
+      for (const { id, as } of beginnings(figure, { design, view, floats, more: true })) for (const moment of as) for (const { art } of begin(id, figure, { design, view, floats, as: moment }).pictures) {
         const top = (moment === 'fly' ? rig.bottom : lowest) - art.length + 1, left = -Math.floor(art[0].length / 2), its = new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[`${left + c},${top + r}`, figure.colors[ch].toLowerCase()]]))));
         assert.ok(all.some(([one]) => !differing(one, its).length), `${id} for ${moment}, from the ${view}, ${mainOf(design, view).join(' ')}`);
         count++;
