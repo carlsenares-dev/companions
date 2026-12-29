@@ -7,7 +7,7 @@ import { env, wait, animate, rand } from '../core.js';
 import { pulse, pointOf } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
-import { FILE } from '../game-art.js';
+import { FILE } from '../props.js';
 import * as fx from '../particles.js';
 import { drawTurned } from './weapons.js';
 import { footing } from './footing.js';

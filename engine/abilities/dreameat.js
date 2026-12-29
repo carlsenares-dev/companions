@@ -7,7 +7,6 @@
 // With nobody asleep, a friend standing about may nod off for it (that needs the host's
 // hooks.playWith, runtime/index.js), and alone it finds a stray nightmare drifting by.
 
-import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
 import { admit, during, wait, animate, chance, rand, stoppable, isCurrent, easeOut, easeInOut, lerp } from '../core.js';
 import { cast, setShape } from '../companion.js';
@@ -173,7 +172,7 @@ export default {
     const me = g.me;
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.dreamsAt ?? -Infinity) > AGAIN * gatherings().wait, near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
-    const o = due && cast.filter(c => asleep(me, c) && bystander(c, 'pose')).sort(near)[0];
+    const o = due && cast.filter(c => asleep(me, c)).sort(near)[0];
     if (o && !admit(me, 'dream', [o])) return;
     standHere(me);
     if (due) {
@@ -182,8 +181,8 @@ export default {
       if (spot) {
         const here = recipient(o), left = clockNow();
         await travelTo(spot, g);
-        if (here() && bystander(o, 'pose') && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) {
-          await during(g, 'dream', () => { me.dreamsAt = left; return eatDream(g, o, () => o.sleeping && o.alpha > 0 && bystander(o, 'pose')); }, [o]);
+        if (here() && asleep(me, o) && me.anchor && Math.abs(o.x - me.x) < 44 * me.s && Math.abs(o.y - me.y) < 20 * me.s) {
+          await during(g, 'dream', () => { me.dreamsAt = left; return eatDream(g, o); }, [o]);
         }
         return;
       }

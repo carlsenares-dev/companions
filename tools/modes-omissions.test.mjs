@@ -23,7 +23,6 @@ for (const [i, [name, suite, pattern]] of omissions.entries()) test('catches ' +
   // TAP can report a failed snapshot as ERR_TEST_FAILURE. Look for
   // the specific assertion when the order of two steps matters.
   const expected = {
-    'unasked flinch': 'ask before startling the neighbor',
     'cut first': 'refusal must precede the cut',
     'stand too soon': 'the trip must be judged before standing up',
   }[name] ?? 'ERR_ASSERTION';

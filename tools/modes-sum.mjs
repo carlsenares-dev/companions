@@ -5,30 +5,16 @@ import { add, hour, print, problems, sum, totals, starved, longWaits } from './l
 const seen = new Set(), groups = new Map(), failures = [];
 const ambient12 = [totals(), totals()];
 const args = process.argv.slice(2);
-let day;
 for (const path of args.length ? args : [0]) {
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     const json = line.match(/MODE (\{"mode":.*\})\s*$/)?.[1];
     if (!json) continue;
-    const { mode, n, cast, seed, row, people: sample, games, looks, arrival } = JSON.parse(json);
-    day ??= !!arrival;
-    if (day !== !!arrival) throw Error('mixed day and ordinary samples');
+    const { mode, n, cast, seed, row, people: sample } = JSON.parse(json);
     const key = [mode, n, cast, seed].join('/');
-    if (day && (![4, 6, 12].includes(n) || !Object.values(looks).some(o => o.mode !== mode) ||
-        !Number.isFinite(arrival.at) || !row.snow || row.ms > 80 * 60000 || !row.meetings)) throw Error('incomplete sample ' + key);
     if (seen.has(key)) throw Error('duplicate ' + key);
     seen.add(key);
     if (!groups.has(mode)) groups.set(mode, { sizes: new Map(), people: Object.create(null) });
-    const group = groups.get(mode);
-    const { sizes, people } = group;
-    if (cast === 'games') for (const [kind, { gap, ...sample }] of Object.entries(games)) {
-      if (![sample.longest, sample.due, sample.held, sample.expected].every(Number.isFinite) ||
-          sample.longest < 0 || sample.longest > sample.eligible || sample.held < 0 || sample.held > sample.due || sample.due > sample.eligible)
-        throw Error('invalid clock for ' + key + '/' + kind);
-      group.games ??= {};
-      const total = add(group.games[kind] ??= {}, sample);
-      if (gap != null) total.gap = Math.min(total.gap ?? Infinity, gap);
-    }
+    const { sizes, people } = groups.get(mode);
     sizes.set(n, add(sizes.get(n) ?? totals(), row));
     if (mode === 'ambient' && n === 12) add(ambient12[seed >= 17 ? 1 : 0], row);
     for (const [id, person] of Object.entries(sample)) {
@@ -39,34 +25,8 @@ for (const path of args.length ? args : [0]) {
 }
 if (!seen.size) throw Error('no MODE rows');
 const comparisons = [...groups.values()].reduce((n, group) => n + Object.keys(group.people).length, 0);
-for (const [mode, { sizes, people, games }] of groups) {
+for (const [mode, { sizes, people }] of groups) {
   const all = totals();
-  if (games || day) {
-    for (const n of [4, 6, 12]) {
-      const row = sizes.get(n), label = mode + '/' + n;
-      if (row?.ms !== (day ? 8 * hour : 400 * 60000)) failures.push(label + ' incomplete');
-      if (!row) continue;
-      if (day) print(label, row);
-      add(all, row);
-    }
-    // Individual repeats, signals and sizes were checked against each
-    // actor on the mixed screen. Pool starts against their actual chances.
-    if (day) {
-      for (const id of starved(people, comparisons)) failures.push(mode + ' long wait for ' + id);
-      if (mode === 'relaxed' && sizes.get(4)?.meetings.begun < 16) failures.push(mode + '/4 under two meetings per hour');
-      if (!games && mode !== 'ambient') failures.push(mode + ' missing clocks');
-    }
-    for (const [kind, g] of Object.entries(games ?? {})) {
-      console.log(mode, kind, 'eligible min', g.eligible / 60000, 'tries', g.tries, 'visible', g.starts,
-        'no room', g.noRoom, 'due ms', g.due, 'gap alone ms', g.held,
-        'expected', g.expected.toFixed(2), 'max wait ms', g.longest, 'min gap ms', g.gap);
-      const tolerance = mode === 'wild' ? .25 : .15;
-      if (!g.expected || Math.abs(g.starts - g.expected) > tolerance * g.expected) failures.push(mode + ' ' + kind + ' frequency');
-    }
-    print(mode, all);
-    for (const issue of problems(day ? null : mode, 0, all)) failures.push(mode + ' ' + issue);
-    continue;
-  }
   for (const n of [2, 4, 6, 12]) {
     const row = sizes.get(n), label = mode + '/' + n;
     const extended = mode === 'ambient' && n === 12 && row?.ms === 10 * hour;

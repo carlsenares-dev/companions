@@ -1,11 +1,10 @@
-// node tools/modes-count.mjs relaxed 4 150 desk 1 friends 2 --pointer
-// node tools/modes-count.mjs relaxed 4 80 games 1 --day
+// node tools/modes-count.mjs relaxed 4 150 desk 1 friends 2
 // Minutes per cast and seed. Pool the MODE lines with tools/modes-sum.mjs.
 import assert from 'node:assert/strict';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { observe, audio, displays, flash, sound } from './lib/mode-watch.mjs';
 import { observeTrips } from './lib/trip-watch.mjs';
-import { add, meeting, totals, print, sourceOf, startClocks, gameTime, expectedGames } from './lib/mode-table.mjs';
+import { add, totals, print, sourceOf } from './lib/mode-table.mjs';
 
 const observer = {};
 const travel = {};
@@ -23,21 +22,13 @@ const { clockNow } = await import('../engine/clock.js');
 const { goHome, comeOut } = await import('../engine/acts.js');
 designs['skin-gardener'] = testDesign('gardener');
 const casts = {
-  games: 'clawd explorer ares cat recycle-bin fox bit pig terminal baku clock gopher',
   desk: 'clawd bit chrome ares terminal clock baku pig panda red-panda gopher kitsune',
   friends: 'cat fox duo dog hannah hamster snail cassette lag bastet bit clawd',
   winter: 'skin-gardener bit cat clawd fox clock baku terminal panda red-panda dino hermit-crab',
 };
 const [mode, count, minutes, ...parts] = process.argv.slice(2);
-const calmPointer = parts.at(-1) === '--pointer-calm';
-if (calmPointer) parts.pop();
-const day = parts.at(-1) === '--day';
-const pointer = parts.at(-1) === '--pointer';
-if (day || pointer) parts.pop();
-const restingPointer = day || pointer || calmPointer;
 const n = Number(count), duration = Number(minutes) * 60000;
 assert.ok(Object.hasOwn(MODES, mode) && [2, 4, 6, 12].includes(n) && duration > 0 && parts.length && parts.length % 2 === 0);
-if (day) assert.ok(parts.length === 2 && n >= 4 && duration <= 80 * 60000 && Number.isInteger(Number(parts[1])));
 const wall = Date.now, origins = new WeakMap(), trips = new WeakSet(), selected = new WeakSet();
 let start = 100000;
 const combined = totals();
@@ -45,7 +36,6 @@ for (let i = 0; i < parts.length; i += 2) add(combined, await run(parts[i], part
 if (parts.length > 2) print(mode + '/' + n + ' combined', combined);
 
 async function run(cast, seed) {
-  const beganAt = performance.now();
   const ids = casts[cast].split(' ').slice(0, n);
   assert.ok(ids.every(id => designs[id]) && new Set(ids).size === n, ids.join(' '));
   const label = [mode, n, cast, seed].join('/'), random = randomFrom(seedOf('interrupt ' + label));
@@ -54,8 +44,7 @@ async function run(cast, seed) {
   }]));
   const missed = new WeakMap();
   const current = new Map(), pending = new WeakMap(), last = new WeakMap(), liveRecords = new Set(), owners = new Set();
-  const names = new Map(), problems = new Map(), roomChecks = {};
-  const pointerPlays = { small: 0, medium: 0, big: 0 };
+  const names = new Map(), problems = new Map();
   const signals = new Map(), made = new WeakMap();
   let shadow = false, picked = false, fallback = false, quiet = 0;
   function fault(message) {
@@ -63,10 +52,10 @@ async function run(cast, seed) {
     if (!problems.has(message)) problems.set(message, { first: row.ms, count: 0 });
     problems.get(message).count++;
   }
-  const progress = new Map(), actions = new WeakMap(), refused = new WeakSet();
+  const actions = new WeakMap(), refused = new WeakSet();
   const leaving = new WeakMap(), far = new WeakSet();
   function logTrip(info) {
-    if (!day) console.log('TRIP', label, info.at, info.who, info.purpose, info.distance.toFixed(1), info.hops, info.ways.join('>'));
+    console.log('TRIP', label, info.at, info.who, info.purpose, info.distance.toFixed(1), info.hops, info.ways.join('>'));
   }
   function ownAction(r) {
     for (; r; r = r.outer) if (actions.has(r)) return r;
@@ -92,7 +81,6 @@ async function run(cast, seed) {
       if (!far.has(check)) { far.add(check); row.far++; }
     },
     depart(me, spot, from, way, check) {
-      const mode = modeOf(me);
       const choice = check?.choice ?? rules.measure(me, spot, from, way);
       const info = leaving.get(me);
       if (check?.far) row.allowedFar++;
@@ -131,9 +119,8 @@ async function run(cast, seed) {
   function check(r, d) {
     if (d.asked || trips.has(d) || !d.size) return;
     const members = new Set([...d.members, ...r?.runs.keys() ?? []]);
-    const effective = strictest(members, events.has(d.what.id)), limit = MODES[effective];
-    const pointer = d.what.id === 'pointer', calm = pointer && effective === 'ambient' && calmPointer;
-    if (louder(d.size, calm ? 'medium' : limit.largest) || pointer && !calm && !limit.pointer ||
+    const limit = MODES[strictest(members, events.has(d.what.id))];
+    if (louder(d.size, limit.largest) || d.what.id === 'pointer' && !limit.pointer ||
         ['fight.evil', 'hunt', 'flee'].includes(d.what.id) && !limit.evil || members.size > 2 && !['watch', 'help'].includes(d.what.id) && d.size !== 'big')
       fault('size ' + d.what.id + ' ' + d.size + ' ' + members.size);
     const owner = r?.turn?.owner ?? d.owner;
@@ -142,42 +129,11 @@ async function run(cast, seed) {
     }
   }
 
-  const games = {};
-  if (cast === 'games') for (const kind of ['party', 'duel', 'ball', 'evil']) {
-    const interval = MODES[mode][kind];
-    if (!interval) continue;
-    const mean = Array.isArray(interval) ? (interval[0] + interval[1]) / 2 : interval;
-    games[kind] = { eligible: 0, due: 0, held: 0, tries: 0, starts: 0, noRoom: 0, longest: 0, expected: 0, mean };
-  }
   Object.assign(observer, {
-    tick(timer, dt, gapLeft, ready) {
-      const sample = games[timer.kind];
-      if (!sample) return;
-      shadow = true;
-      try { gameTime(sample, timer, dt, gapLeft, ready); }
-      finally { shadow = false; }
-    },
-    attempt(timer) {
-      const sample = games[timer.kind];
-      if (sample) sample.tries++;
-    },
-    spend(timer, visible, ended, opening) {
-      if (!opening && timer.elapsed < timer.interval) fault('early ' + timer.kind);
-      const sample = games[timer.kind];
-      if (!sample) return;
-      if (!visible) { sample.noRoom++; return; }
-      sample.starts++;
-      if (!Number.isFinite(ended)) return;
-      const gap = timer.last - ended;
-      if (gap < (mode === 'wild' ? 45000 : 300000)) fault('short gap before ' + timer.kind);
-      sample.gap = Math.min(sample.gap ?? Infinity, gap);
-    },
     answer(reason) { if (!shadow && reason) row.no[reason]++; return reason; },
     // The clock, fidgets, pauses and interruptions give the actual number
     // of chances. Integrate over *all* legal choices before seeing the draw.
     chance(me, ownWays) {
-      if (day) progress.delete(me);
-      const mode = modeOf(me);
       const p = MODES[mode].own / (MODES[mode].many ? Math.max(1, w.runtime.inspect.cast.filter(o => !o.atHome).length / 4) : 1);
       row.chances++; row.expectedDraws += p;
       shadow = true;
@@ -214,9 +170,9 @@ async function run(cast, seed) {
       picked = false; fallback = small;
       if (small) return;
       row.draws++;
-      if (!ways.length && modeOf(me) !== 'ambient') row.empty++;
+      if (!ways.length && mode !== 'ambient') row.empty++;
     },
-    picked(me, id) { picked = true; row.drawn[sizeOf(me, { id })]++; },
+    picked(id) { picked = true; row.drawn[sizeOf(null, { id })]++; },
     selected(d) {
       if (d.what.id !== 'look') {
         selected.add(d);
@@ -225,28 +181,8 @@ async function run(cast, seed) {
       } else if (!fallback && !picked) row.empty++;
     },
     trip(d) { trips.add(d); },
-    room(players, ok) {
-      const [me] = players;
-      if (shadow || !players.some(o => o !== me && people[o.design?.id])) return;
-      let r = doing(me);
-      while (r && !origins.has(r)) r = r.outer;
-      const own = origins.get(r);
-      if (!own) return;
-      const tally = roomChecks[r.id] ??= { actions: 0, probes: 0, refused: 0 };
-      if (!own.checked) { tally.actions++; own.checked = true; }
-      tally.probes++;
-      if (!ok) {
-        tally.refused++;
-        meeting(row.meetings, own, false);
-      }
-    },
     begin(r, d, continued) {
       const me = r.asker, id = me.design.id;
-      if (r.id === 'pointer' && !d.asked && !continued) {
-        pointerPlays[d.size]++;
-        for (const other of liveRecords) if (other !== r && other.id === 'pointer' && !other.asked &&
-          (mode === 'ambient' || modeOf(me) === 'ambient' || modeOf(other.asker) === 'ambient')) fault('overlapping pointer play');
-      }
       if (trips.has(d)) {
         trips.add(r);
         const info = leaving.get(me);
@@ -263,7 +199,7 @@ async function run(cast, seed) {
         const times = last.get(me);
         if (!r.asked && clockNow() - times.get(r.id) < 600000) {
           row.repeats++;
-          if (modeOf(me) === 'ambient') fault('repeat ' + id + ' ' + r.id);
+          if (mode === 'ambient') fault('repeat ' + id + ' ' + r.id);
         }
         times.set(r.id, clockNow());
       }
@@ -279,21 +215,9 @@ async function run(cast, seed) {
         actions.set(r, tally);
       }
       const own = origins.get(r);
-      if (own && r.runs.size > 1) {
-        meeting(row.meetings, own, true);
-        for (const member of r.runs.keys()) own.members.add(member.design.id);
-      }
+      if (own) for (const member of r.runs.keys()) own.members.add(member.design.id);
     },
     branch() {},
-    medium(d, passed) {
-      const m = row.medium;
-      m.rolls++;
-      if (passed) m.passed++;
-      if (d.what.raise) {
-        m.late++;
-        if (passed) m.grew++;
-      }
-    },
     grew(r, d) {
       check(r, d);
       const own = origins.get(r);
@@ -301,7 +225,6 @@ async function run(cast, seed) {
     },
     effect(me, d) { check(null, d); },
     end(r) {
-      if (r.mediumAllowed === false && r.size === 'small') row.medium.stayedSmall++;
       liveRecords.delete(r);
       owners.delete(r);
       const own = origins.get(r);
@@ -324,70 +247,30 @@ async function run(cast, seed) {
       row[metric][source]++;
       const key = [metric, source, me?.design?.id ?? '?', r?.id ?? 'unrecorded', prop?.kind ?? kind].join('/');
       signals.set(key, (signals.get(key) ?? 0) + 1);
-      if (source === 'automatic' && (modeOf(me ?? r?.asker) === 'ambient' || r?.size === 'small')) fault(key);
+      if (source === 'automatic' && (mode === 'ambient' || r?.size === 'small')) fault(key);
     },
   });
   const window = { id: 'editor', ownerId: 'editor', kind: 'edge', x1: 120, x2: 1380, y: 440 };
-  // Only one host owns the engine at a time. Finish the departure and
-  // destroy its host before receiving at the corresponding horizontal point.
-  const looks = {};
-  let visitor, arrival;
-  if (day) {
-    const other = Object.keys(MODES).filter(m => m !== mode);
-    for (let i = 0; i < Math.floor(n / 4); i++) looks[ids[n - 1 - i]] = { mode: other[(Number(seed) + i) % other.length] };
-    visitor = ids.find(id => looks[id] && looks[id].mode !== 'ambient') ?? ids[0];
-    const source = await live([visitor], { start, seed: label, size: 3,
-      options: { mode: 'lively', looks: { [visitor]: looks[visitor] ?? {} } } });
-    try {
-      const me = source.me(visitor);
-      await source.until(() => me.idle);
-      assert.equal(modeOf(me), looks[visitor]?.mode ?? 'lively');
-      source.place(visitor, 'floor', 800);
-      const left = source.runtime.commands.leave(visitor, 'bottom');
-      await source.until(() => !source.runtime.inspect.cast.includes(me), 15000);
-      const at = await left;
-      assert.ok(at && Number.isFinite(at.x));
-      arrival = { side: 'top', at: at.x / source.screen.width };
-    } finally {
-      await source.close();
-      assert.deepEqual(source.errors.map(String), []);
-      start = source.now + 100000;
-    }
-  }
-  const w = await live(ids, { alive: !day, size: 3, start, seed: label, surfaces: [window], restingPointer,
-    home: { x: 1300, doorX: 1400, scale: 3 }, weather: () => import('../engine/weather/index.js'), options: { mode, looks, snowByMode: day } });
+  const w = await live(ids, { alive: true, size: 3, start, seed: label, surfaces: [window],
+    home: { x: 1300, doorX: 1400, scale: 3 }, weather: () => import('../engine/weather/index.js'), options: { mode } });
   const { commands, inspect, showMe } = w.runtime;
-  if (calmPointer) w.runtime.setOptions({ pointer: { calm: 'on' } });
-  if (cast === 'games') startClocks(inspect.clocks, MODES[mode], random);
   const restore = displays(inspect.props, observer.display);
   Date.now = () => 1800000000000 + w.now;
   const returning = new Map();
-  let next = cast === 'games' ? Infinity : 18000, release = Infinity, wake = 0;
+  let next = 18000, release = Infinity, wake = 0;
   try {
     assert.equal(modeOf(), mode);
-    if (day) {
-      await w.until(() => inspect.cast.length === n && inspect.cast.every(me => me.idle));
-      w.runtime.setOnScreen(visitor, false);
-      assert.ok(commands.enter(visitor, arrival));
-      await w.until(() => w.me(visitor).idle, 15000);
-      assert.ok(w.me(visitor).anchor && inspect.cast.length === n);
-      for (const id of ids) assert.equal(modeOf(w.me(id)), looks[id]?.mode ?? mode);
-      w.runtime.setOptions({ alive: true, weather: { kind: 'snow', calm: 'snow', often: 'rarely', started: Date.now(), bottom: true } });
-    } else if (cast === 'winter') w.runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: Date.now(), bottom: true } });
-    let flakes = false;
+    if (cast === 'winter') w.runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: Date.now(), bottom: true } });
     while (row.ms < duration) {
       const ms = row.ms, dt = Math.min(100, duration - ms);
-      if (day && !(ms % 60000) && performance.now() - beganAt > 290000)
-        throw Error(label + ' exceeded the time budget after ' + ms / 60000 + ' simulated minutes');
       for (const [me, due] of returning) if (ms >= due) {
         if (me.atHome) commands.run(me, comeOut);
         returning.delete(me);
       }
       if (ms >= release) { w.send({ type: 'up', pointerId: 1 }); release = Infinity; }
       if (ms >= wake && ms % 10000 === 0) w.touch();
-      if (day && ms === 240000) w.runtime.setOptions({ weather: { kind: 'off', calm: 'off' } });
       if (cast === 'winter' && ms === 240000) {
-        if (!day) w.runtime.setOptions({ weather: { kind: 'off' } });
+        w.runtime.setOptions({ weather: { kind: 'off' } });
         w.send({ type: 'idle', ms: 360000, worked: 360000 });
         // Wild never naps on its own. Exercise the pocket bed by request.
         if (mode === 'wild') showMe.play('skin-gardener', 'bed');
@@ -414,10 +297,6 @@ async function run(cast, seed) {
       await w.frame(dt);
       row.ms += dt;
       if (inspect.weatherLevel() !== 'still') row.snow++;
-      if (day) {
-        flakes ||= !!inspect.weatherCounts()?.flakes;
-        if (inspect.cast.length !== n) fault('lost companion');
-      }
       let active = 0;
       for (const r of liveRecords) {
         if (r.turn && (!liveRecords.has(r.turn.owner) || r.turn.owner.turn !== r.turn))
@@ -430,16 +309,10 @@ async function run(cast, seed) {
       quiet = active ? 0 : quiet + dt;
       row.longest = Math.max(quiet, row.longest);
       for (const me of inspect.cast) {
-        if (modeOf(me) === 'wild' && me.napState) fault('an automatic nap in Wild');
+        if (mode === 'wild' && me.napState) fault('an automatic nap in Wild');
         const p = people[me.design.id];
         if (p) p.longestOdds = Math.max(p.longestOdds, missed.get(me) ?? 0);
-        if (!p || me.atHome || me.sleeping || me.napping) { progress.delete(me); continue; }
-        if (day) {
-          const last = progress.get(me), r = doing(me);
-          if (!last || last.gen !== me.gen || last.record !== r)
-            progress.set(me, { gen: me.gen, record: r, since: ms });
-          else if (ms - last.since === 300000) fault('stuck ' + me.design.id + '/' + r?.id);
-        }
+        if (!p || me.atHome || me.sleeping || me.napping) continue;
         row.awake += dt; p.awake += dt;
         if (me.idle && !doing(me) && pending.get(me)) {
           p.eligible += dt;
@@ -449,7 +322,6 @@ async function run(cast, seed) {
       }
       for (const e of w.errors.splice(0)) fault(String(e.stack ?? e));
     }
-    if (day && !flakes) fault('missing shower');
   } finally {
     restore();
     await w.close();
@@ -457,24 +329,13 @@ async function run(cast, seed) {
     start = w.now + 100000;
   }
   for (const e of w.errors) fault(String(e.stack ?? e));
-  if (day && row.longest >= 300000) fault('five minutes without action');
   if (liveRecords.size || owners.size) fault('records left after close');
   if (!row.chances || row.draws !== row.empty + Object.values(row.drawn).reduce((a, b) => a + b, 0)) fault('draw accounting');
   for (const [message, { first, count }] of problems) console.log('FAULT', label, first, message, 'occurrences', count);
-  if (day) console.log('DAY', label, 'wall seconds', (performance.now() - beganAt) / 1000);
   print(label, row);
   for (const [key, count] of signals) console.log('SIGNAL', label, key, count);
   console.log('actions by final size and participants', [...names].map(([key, k]) => key + '=' + k).join(' '));
-  if (restingPointer) console.log('pointer play', pointerPlays);
-  for (const [kind, sample] of Object.entries(games)) {
-    const first = kind === 'party' && MODES[mode].first || sample.mean;
-    sample.expected = expectedGames(sample, first);
-    delete sample.mean;
-    console.log('CLOCK', label, kind, 'eligible min', sample.eligible / 60000, 'tries', sample.tries,
-      'visible', sample.starts, 'no room', sample.noRoom, 'due ms', sample.due, 'gap alone ms', sample.held,
-      'max wait ms', sample.longest, 'min gap ms', sample.gap);
-  }
-  console.log('MODE ' + JSON.stringify({ mode, n, cast, seed, row, people, games, roomChecks, ...(day && { looks, arrival }) }));
+  console.log('MODE ' + JSON.stringify({ mode, n, cast, seed, row, people }));
   if (row.errors) process.exitCode = 1;
   return row;
 }

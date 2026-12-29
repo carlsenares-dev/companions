@@ -147,7 +147,7 @@ function boxProp(me, at, k) {
     props.delete(box);
     tumble(me, at, parts, k);
   };
-  props.add(box, me);
+  props.add(box);
   return box;
 }
 export const look = (me, d) => { me.pose.eyes = d < 0 ? 'left' : d > 0 ? 'right' : 'center'; };

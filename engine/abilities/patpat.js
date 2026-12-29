@@ -5,6 +5,7 @@
 // In a duel the other one gets all of that on its head, and no flower.
 
 import { wait, animate, lerp, isCurrent, rand, easeInOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import { killMite } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -36,6 +37,7 @@ export default {
         await wait(420, g);
       } else { setShape(me, 'normal', 'front', dir); p.eyes = to; }
       // Pat. Pat, pat.
+      flurry(g, mite, 170, 0.5);
       const soft = quick ? 2 : 4;
       for (let k = 0; k < soft; k++) {
         await arm(OVER, quick ? 90 : 240);

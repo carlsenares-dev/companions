@@ -446,6 +446,6 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     drawFlying(now, false);
     if (giant.phase === 'loose' && !loose.length && !flying.length && !thrown.length) giant.end();
   };
-  props.add(giant, owner ?? me);
+  props.add(giant);
   return giant;
 }

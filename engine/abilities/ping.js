@@ -5,7 +5,6 @@
 // With nobody around, the pings are for itself: they land on its own corner, the count going up
 // with each one, until it reads them all and the badge goes away.
 
-import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, wait, tick, lerp, rand, chance, easeInOut } from '../core.js';
 import { recipient, glance, standingBy } from './recipient.js';
@@ -76,7 +75,7 @@ async function pingFriends(g, friends) {
       for (const b of list) {
         const age = now - b.t0;
         if (age < 0) { busy = true; continue; }
-        if (b.read || !b.here() || !bystander(b.o, 'look')) continue;
+        if (b.read || !b.here()) continue;
         busy = true;
         const to = overHead(b.o);
         if (age < FLY) {                                         // on its way, in an arc
@@ -141,7 +140,7 @@ export default {
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
-    const friends = cast.filter(o => standingBy(me, o) && bystander(o, 'look')).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
+    const friends = cast.filter(o => standingBy(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
     const who = friends.length > 1 && chance(0.3) ? friends : friends.slice(0, 1);
     if (who.length && may(g, who.length > 1 ? 'big' : 'medium', who)) await pingFriends(g, who);
     else await pingMe(g);

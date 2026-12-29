@@ -22,7 +22,7 @@ import { say } from '../speech.js';
 import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
-import { canMeet, comeBeside } from './gatherflowers.js';
+import { comeBeside } from './gatherflowers.js';
 import { coinPx } from './goldcoin.js';
 import { shove } from './weapons.js';
 
@@ -133,7 +133,7 @@ export default {
     standHere(me);
     const due = !me.idle || clockNow() - (me.borrowedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && (await anyFriend(g));
-    if (friend && canMeet(me, friend, Math.ceil((me.shapes.normal.bw + friend.shapes.normal.bw) / 2) + 2, false) && hooks.playWith?.(me, [friend], ([gR, gF]) => borrow(gR, gF))) { me.borrowedAt = clockNow(); return; }   // together from here
+    if (friend && hooks.playWith?.(me, [friend], ([gR, gF]) => borrow(gR, gF))) { me.borrowedAt = clockNow(); return; }   // together from here
     await lookAround(g);
   },
 };
