@@ -91,6 +91,10 @@ const LEFT_OUT = {
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
   drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,
   'runtime/sight': 'export const comesOut = () => false, intoSight = async () => false;',
+  // Companions kept off text and controls (`keepFree` in a host's world): a page says itself where they may stay (`busy`, `floor.rest`).
+  'engine/occupied': 'export const lookAt = () => {}, keepsFree = () => false, covers = keepsFree, clearFloor = () => null;',
+  'engine/keep-free': 'export const goesFrom = (me, is) => is, clear = (me, ledge, y, s, lo, hi) => [[lo, hi]];',
+  'runtime/keep-free': 'export const isAway = () => false, mayComeBack = isAway, nowhere = isAway, goesAway = isAway, hideAway = null, backAgain = null, comesBack = null;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
 };
@@ -231,8 +235,8 @@ const PRIVATE = {
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels discPixels wormholePixels CHAIR_SEAT DRINK HOOK_GUN HOOK ITEMS ZED',
   'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
-  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer boxesAhead moveOn placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove seatX',
+  'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver moveOn placeAside restBox restless stayLoop stepAside updateBabies',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn seatX',
   'engine/core.js': 'faultOf startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',

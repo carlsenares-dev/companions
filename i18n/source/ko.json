@@ -291,8 +291,8 @@
   "menu.placeWindows": "Windows",
   "menu.placeApps": "Inside apps",
   "menu.windowAppsNone": "Open an app to see it here.",
-  "menu.placeByHand": "Wherever you put them",
-  "menu.placeByHandIs": "Also where they cover something",
+  "menu.keepFree": "Keep text free",
+  "menu.keepFreeIs": "Nobody stays over text, buttons or pictures",
   "menu.chooseApps": "Choose apps",
   "menu.chooseAppsChanged": {
     "one": "{n} changed",

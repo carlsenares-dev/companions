@@ -7,7 +7,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), keys = me => me.all('.body [data-focus]').map(node => node.dataset.focus), row = (me, key) => me.one(`[data-section="${key}"]`), answer = me => row(me, 'version').querySelector('[role="status"]').textContent;
-const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'attacks', 'full', 'icons', 'dock', 'windows', 'inside', 'apps', 'byHand', 'version', 'licenses', 'source'];
+const KEYS = ['language', 'look:theme', 'look:color', 'look:density', 'look:moves', 'look:dots', 'clicks', 'login', 'attacks', 'full', 'icons', 'dock', 'windows', 'inside', 'apps', 'keepFree', 'version', 'licenses', 'source'];
 
 let me = null;
 await part('the page', async () => {
