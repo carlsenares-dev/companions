@@ -258,9 +258,14 @@ different origins. The preview listens on its scene, so empty areas still reach 
   one color are `arms`, `hands`, `legs` and `feet`; where the right arm is described by itself
   (`"right"` in its arms), it has `armsR` and `handsR` of its own, and a choice without those means both
   arms with `arms`, and both hands with `hands`.
+  `squares` in it is what was said of single squares, over that: `{ front: '3x2:…' }`, a grid as large
+  as the drawing with that key (`engine/ink.js`), `+` takes the color, `-` stays, `.` goes by its letter, written
+  short by `packed(['...', '.+-'])` (`engine/paint-squares.js`, which also puts them on the drawing's other looks, sizes and
+  idle steps). A version without it leaves it in the storage.
   `choicesOf(design)` (`engine/skins.js`) lists them, `colorGroups(design)` (`ui/colorgroups.js`) says
-  which belong together to a person's eye and where they are, `seenOn(design)` (`ui/recolor.js`) which of
-  them each square of its pictures shows, and `engine/paint.js` has the rules.
+  which belong together to a person's eye and where they are, `placesOn(design)` there which square of which
+  drawing that is, `seenOn(design)` (`ui/recolor.js`) which of them each square of its pictures shows, and
+  `engine/paint.js` has the rules.
   `activity` is its own behavior level (`lively` to `background`, or `still`), or `null`: like
   everyone. It paces what the companion does by itself (its rests, its little moves, its own
   things). `still` is a companion's own last level (`OWN_LEVELS` and `keepsStill` in
@@ -981,7 +986,9 @@ and for whoever comes to rest somewhere without having looked (dropped, fallen, 
 - **Free** in a window is only the `room` above a surface in it, from its `x1` to its `x2`, for whoever is on that surface (and three of its
   pixels below, where its legs hang, unless it says `sit: false`), but not where something of `over` lies on it; a pill is free as a whole. A surface without `room`
   has none, and neither has one with `byHand: true`, which a host also says of a place that it isn't sure of any more. The icon or widget
-  it is on is no obstacle to a companion: an icon with the `id` of that surface, an occluder at `z: 0` with its `ownerId`.
+  it is on is no obstacle to a companion: an icon with the `id` of that surface, an occluder at `z: 0` with its `ownerId`. (An icon's
+  surface needs an owner among the occluders, at `z: 0` and with nothing to it: one whose owner isn't told is behind everything, and
+  whoever is on it covers nothing.)
 - **One that covers something** goes to the nearest free place, on the same surface or another one, once that has been so for half a
   second and no window has moved for as long (three seconds on a `byHand` place, ten while windows never stand still). A nap, a duel, a
   Show me and what it does with others end first. One that only its legs make cover something stands up instead.

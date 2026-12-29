@@ -27,7 +27,7 @@ function editorOf(el, given, log) {
   const end = () => { if (held) { const stroke = held; held = null; put(...stroke); } };
   return {
     given, now() { end(); log.push('now'); return now; }, using: () => using, kept: value => log.push(`bar ${value}`), focus() { log.push('grid'); el.focus(); }, destroy: () => log.push('destroy'),
-    color: put, hold(...stroke) { held = stroke; }, back: () => given.onBack(), use(about = now) { return given.onDone(about); },
+    color: put, hold(...stroke) { held = stroke; }, goBack: () => given.onBack(), use(about = now) { return given.onDone(about); },
     checking(work) { using = work.finally(() => { using = null; }); },
   };
 }
@@ -59,7 +59,7 @@ export function skinsPage(t, { runtime, made, drafts, skins }, { chosen = 'bit' 
     const place = createPlace();
     place.go('one', { id: its.chosen });
     return [tab(place, { runtime: seen, around: { ownSkins }, has: {}, look: { dots: 'dots' }, room: () => Infinity, isWide: () => true,
-      isPlaying: () => false, along() {}, tryOn() {}, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
+      isPlaying: () => false, along() {}, tryOn() {}, canUndoOf: () => false, redraw: queue, set(id, partial) { runtime.setCompanion(id, partial); queue(); } })];
   }
   function render() {
     const at = document.activeElement, focusKey = row.contains(at) ? at.dataset.focus : null, had = row.contains(at) || isLost, me = all[its.chosen];

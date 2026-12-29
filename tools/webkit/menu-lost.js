@@ -98,7 +98,7 @@ try {
   check('so have those that come into view later', `${pictures().length} pictures`, all());
 
   // The drawing somebody works on.
-  await click('makeentry'); await click('make:companion'); await click('made:color'); await click('start:noLegs'); await click('start:empty');
+  await click('makeentry'); await click('make:companion'); await click('made:color'); await click('start:empty'); await click('kind:noLegs');
   await until(() => one('.ed-paper canvas'), 'the grid');
   const paper = one('.ed-paper'), square = parseFloat(paper.style.getPropertyValue('--sq')), box = paper.getBoundingClientRect();
   const send = (type, c, r) => paper.dispatchEvent(new PointerEvent(type, { clientX: box.left + (c + .5) * square, clientY: box.top + (r + .5) * square, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true, bubbles: true, cancelable: true }));
