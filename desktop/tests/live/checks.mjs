@@ -382,14 +382,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
   // (The app waits three seconds for the page: CLOSE_WAIT in panel.rs. Close to that, a slower computer loses the name.)
   function inTime(ms) { if (ms > 2500) throw new Error(`it took ${ms} ms`); }
 
-  // Out of the editor, back over the pages one came by: each Back goes one of them back, and the menu can be used again after the last.
-  async function leaveEditor() {
-    for (let times = 1; ; times++) {
-      await byHand({ do: 'press', on: 'back' });
-      try { return await byHand({ do: 'press', on: 'makeentry' }); } catch (e) { if (times === 4 || !/out of reach/.test(e.message)) throw e; }
-    }
-  }
-
   await run('made', ['bit'], { ...alone, settings: { ...QUIET, 'companion.bit': JSON.stringify({ activity: 'still' }) }, start: 1 }, async () => {
     if (!await check('a skin file dropped on the settings window becomes a companion, saved and on its page there', async () => {
       await openSettings();
@@ -405,7 +397,7 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
         const { tiles = 0, pictures = 0 } = seen = await byHand({ do: 'look' });
         if ((tiles && pictures === tiles) || now() > end) break;
       }
-      await leaveEditor();                         // (either way: the next check opens the editor anew)
+      await byHand({ do: 'press', on: 'back' });   // (either way: the next check opens the editor anew)
       const { tiles = 0, pictures = 0 } = seen;
       if (!tiles || pictures !== tiles) throw new Error(tiles ? `${pictures} of ${tiles} have one` : 'there are no animations');
       return `${pictures} pictures`;
@@ -931,11 +923,6 @@ export async function liveTest({ system, cast, skin, installed, clicked, windows
     if (!await check('a companion somebody made is open in the settings window, to be saved as a file', async () => {
       own = await openSettings();
       await makeOne();
-      // (A skin that nobody changed is offered no file: that would be the one that was dropped. With its arms chosen, as they are, it is more than that.)
-      const from = app.log.read();
-      await itsCard();
-      await byHand({ do: 'press', on: 'made:arms:wide' });
-      await until('its arms are kept', () => (app.log.find(e => e.kind === 'made' && e.event === 'saved' && e.id === mine, from) ? null : 'the app saved nothing'), 10000);
       return isThere('it was dropped', skin);
     })) return mine ? ['bit', mine] : ['bit'];
     const FILE = `${skin.name}.companion.json`, OLD = 'What was there before.';

@@ -6,7 +6,7 @@
 
 import { glance, standingBy } from './recipient.js';
 import { clockNow, later } from '../clock.js';
-import { why, env, wait, tick, lerp, rand, pick, easeOut } from '../core.js';
+import { env, wait, tick, lerp, rand, pick, easeOut } from '../core.js';
 import { setShape, pulse, cast, pointOf } from '../companion.js';
 import { BANG } from '../props.js';
 import { props } from '../stage.js';
@@ -145,7 +145,7 @@ async function cry(g, onWave, onRoar = () => {}, far = 30, way = 0, wall) {
 export function startle(me, range = 160) {
   for (const o of cast) {
     if (!standingBy(me, o, o.alpha >= 0.5)) continue;
-    if (Math.hypot(o.x - me.x, o.y - me.y) > range * me.s || !why(o, { id: 'startle', by: me })) continue;
+    if (Math.hypot(o.x - me.x, o.y - me.y) > range * me.s) continue;
     later(glance(o, 'wide'), 900);
     pulse(o, 'stretch');
     fx.emit({ kind: 'sprite', art: BANG, x: o.x, y: (o.bbox ? o.bbox.t : o.y - 12 * o.s) - 3 * o.s, vy: -3 * o.s, life: 700, scale: Math.max(1, Math.round(o.s * 0.8)) });

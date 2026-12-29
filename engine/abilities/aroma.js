@@ -8,7 +8,7 @@
 // sniffed() is the visit itself, with both run tokens (Mocha's first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { why, env, wait, animate, tick, stoppable, clamp, lerp, rand } from '../core.js';
+import { env, wait, animate, tick, stoppable, clamp, lerp, rand } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -81,7 +81,7 @@ export async function wakes(g, o) {
   try {
     await animate(scent.ms, g, t => { scent.to = t; });
     for (let k = 0; k < 3 && o.sleeping; k++) { sniffs(me, o); await wait(420, g); }
-    if (o.sleeping && o.alpha > 0 && why(o, { id: 'wake', by: me })) o.wakeRequest = true;
+    if (o.sleeping && o.alpha > 0) o.wakeRequest = true;
     await animate(500, g, t => { scent.from = t; });
     for (const t0 = clockNow(); o.sleeping && clockNow() - t0 < 3000;) await tick(g);
     if (!o.sleeping && o.alpha > 0) {

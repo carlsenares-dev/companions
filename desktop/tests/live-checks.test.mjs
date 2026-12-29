@@ -431,12 +431,6 @@ test('animations without their pictures fail, and nothing else', async () => {
   only(none.open);
 });
 
-test('an editor that no Back leads out of fails, and says what is in the way', async () => {
-  const stuck = await making('the editor is never left');
-  assert.match(stuck.failed[0].name, /have their pictures$/);
-  assert.match(stuck.failed[0].detail, /makeentry is out of reach, behind div\.ed-start/);
-});
-
 test('a picked animation that is lost on its way to the screen fails, says where, and nothing later is blamed', async () => {
   const good = await making([]);
   assert.match(good.one('"Use it"').detail, /^tailchase, 5400 ms$/);
@@ -572,12 +566,6 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
     assert.deepEqual(r.notes, system === 'macOS' ? ['into the Documents folder: macOS asks nothing, and the app says "saved"'] : []);
     assert.deepEqual(r.left, NOTHING);
   }
-});
-
-test('a skin whose arms are chosen and not kept has no file to save, and fails before anything is saved', async () => {
-  const lost = await filing('what is chosen of a skin is not kept');
-  only(lost.failed, 'to be saved as a file');
-  assert.match(lost.failed[0].detail, /its arms are kept: after 10 s the app saved nothing/);
 });
 
 test('each thing that can go wrong with saving fails its own check, and leaves nothing open', async () => {

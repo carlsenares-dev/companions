@@ -146,6 +146,19 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     },
 
     async playRow() {
+      const blow = await open('bit', { as: 'fight' }), hit = '[data-focus="play:hit"]', use = '[data-focus="use"]';
+      await blow.begin('still');
+      for (let i = 0; i < 4; i++) await blow.click('[data-focus="row:add"]');
+      await blow.click('[data-focus="fast:slow"]');
+      check('a late hit waits for a change', await until(() => cant(blow, use) && text(blow, '.companion-editor').includes('1.5 seconds')));
+      blow.cards()[1].click(); await frame(); await blow.click(hit);
+      check('one picture hits and the card says what has to touch', await until(() => !cant(blow, use) && blow.told.at(-1).out.play.hit === 1)
+        && blow.cards().filter(el => el.getAttribute('aria-label').includes('This picture hits')).length === 1
+        && blow.cards()[1].textContent.includes('★') && text(blow, '.ed-play-card').includes('touch the other companion'));
+      await blow.click('[data-focus="when:change"]'); await blow.click('[data-focus="when:attack"]');
+      check('the same picture can hit a bug', await until(() => blow.told.at(-1).out.play.as === 'attack') && blow.told.at(-1).out.play.hit === 1
+        && blow.one(hit).getAttribute('aria-pressed') === 'true' && !text(blow, '.ed-play-card').includes('touch the other companion'));
+      blow.close();
       for (const dir of ['ltr', 'rtl']) {
         const row = await open('bit');
         row.one('.companion-editor').dir = dir;
@@ -320,7 +333,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const me = await open('clawd');
       await until(() => me.one('.ed-begin'));
       const names = me.all('.ed-begin b').map(el => el.textContent), moments = me.all('.ed-play-start [data-focus^="when:"]').map(el => el.dataset.focus.slice(5));
-      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 10 && !moments.includes('fly'), { names, moments });
+      check('Clawd can hop, breathe, wave and stand there, at any moment but flying', names.length === 4 && names[0] === 'Hop' && names.at(-1) === 'As it stands' && moments.length === 11 && moments.includes('fight') && !moments.includes('fly'), { names, moments });
       await me.begin('hop');
       const ready = await me.ready(), body = () => me.companion().design.body;
       check('he hops beside the grid, and is still a block', ready && me.cards().length === 6 && await me.moves(1800) >= 3 && body().kind === 'block' && !('side' in body()) && passes(me.told[0].out, me.design), { ready, pictures: me.cards().length });

@@ -787,12 +787,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       },
       press({ on }) {
         const [what, which] = on.split(':'), missing = () => { throw new Error(`there is no ${on}`); };
-        // (Back out of a drawing leads over the pages with the questions it began with, which lie over the menu until the last is left.)
-        if (shown.asks) {
-          if (on !== 'back') throw new Error(`${on} is out of reach, behind div.ed-start`);
-          if (!is('the editor is never left')) shown.asks--;
-          return;
-        }
         if (what === 'roster') {
           // (Whoever leaves the page has typed the name.)
           if (shown.typed && which !== shown.id) {
@@ -802,9 +796,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           Object.assign(shown, { view: 'one', id: which, notes: [] });
         }
         if (what === 'kind') shown.looks = which;
-        if (['made:save', 'made:delete', 'made:arms'].includes(`${what}:${which}`) && shown.looks !== 'made') missing();
-        if (on === 'made:arms:wide' && !is('what is chosen of a skin is not kept')) keep(shown.id, { ...disk.made.get(shown.id), arms: 'wide' });
-        if (on === 'made:save' && !disk.made.get(shown.id)?.arms) missing();          // (a skin nobody changed: its file is there already)
+        if (['made:save', 'made:delete'].includes(on) && shown.looks !== 'made') missing();
         if (on === 'made:save') saveAs(shown.id);
         if (on === 'source') say({ kind: 'panel', source: 'https://example.com/code', opened: !is('no browser opens'), error: is('no browser opens') ? 'it is not there' : null });
         if (['everyone', 'add'].includes(on)) shown.view = on;
@@ -834,12 +826,12 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           at(80, () => { Object.assign(shown, { view: 'one', id: THIRD, row: null }); comes(THIRD, is("an app's companion looks different on the screen") && { ...its, looks: 'bad' }); });
         }
         if (what === 'moment') shown.row = { tiles: 6, pictures: is('no worker starts') ? 0 : 6 };
-        if (what === 'start') Object.assign(shown, { idle: BY_ITSELF, draws: true });
+        if (what === 'start') shown.idle = BY_ITSELF;
         if (what === 'move') {
           Object.assign(shown, { idle: [...shown.idle, on.split(':')[2]], built: time + 300 });   // (what comes of it is built a moment later)
           if (!is('a drawing is not kept while it is unfinished')) at(800, () => disk.drafts.set(DRAWING, JSON.stringify({ name: null, source: { id: SECOND, idle: shown.idle } })));
         }
-        if (on === 'back') { if (shown.draws) Object.assign(shown, { draws: false, asks: 2 }); shown.row = null; if (shown.skin) keepSkin(); }
+        if (on === 'back') { shown.row = null; if (shown.skin) keepSkin(); }
         // A skin somebody colors, with what is colored of it and not kept yet.
         if (what === 'skins') shown.skin = { file: `my-${2 * disk.drafts.size + 1}`, id: `my-${2 * disk.drafts.size + 2}`, name: null, color: 'red', text: '' };
         if (what === 'color') shown.skin.color = on.split(':')[1];
@@ -851,7 +843,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
           if (which === 'discard') disk.drafts.delete(file); else shown.skin = { file, id, name, color: 'red', text: colored };
         }
         if (on === 'use') {
-          shown.draws = false;
           if (time < shown.built) throw new Error('use is switched off: not built yet');
           const idle = is('"Use it" saves the old one') ? BY_ITSELF : shown.idle;
           keep(SECOND, picked(idle, is("the pick isn't saved") ? BY_ITSELF : idle));
