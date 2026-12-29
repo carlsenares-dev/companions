@@ -9,6 +9,12 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 export const inOrder = value => (Array.isArray(value) ? value.map(inOrder)
   : isObject(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, inOrder(value[key])])) : value);
 
+// The word of its own that a kind of file has: "skin" for "companion-skin". (Drafts and the names of files have just that word.)
+export const wordOf = kind => kind.replace(/^companion-/, '');
+
+// Whom something is for that isn't for one companion alone ("for" in a file), and whose list it is in then. No companion has this id.
+export const EVERYONE = 'everyone';
+
 // ---------- its id ----------
 // (A draft has the id of its companion, or the one its companion is going to have.)
 
@@ -25,6 +31,10 @@ function byChance(length) {
 }
 // A new id: "my-" and 12 of them.
 export const newMadeId = () => `my-${byChance(12)}`;
+
+// A block of somebody's own is chosen by its id with a word before it: our kinds of blocks are chosen by their names.
+export const blockChoice = id => 'block:' + id;
+export const blockId = choice => (typeof choice === 'string' && choice.startsWith('block:') && isMadeId(choice.slice(6)) ? choice.slice(6) : null);
 
 // ---------- the name of a color ----------
 // What a color of a drawing is called beside its letter ("names" in made-source.js). A letter is given again once nothing has it any

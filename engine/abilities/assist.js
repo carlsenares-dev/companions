@@ -95,6 +95,7 @@ async function offer(g, { text, options }) {
 
 export default {
   label: 'Offers help',
+  size: 'medium',
   async idle(g) {
     const me = g.me, now = clockNow();
     if (now < (me.helpAgain || 0)) { await raiseBrows(g, 700); return; }   // it helped not long ago: just a look

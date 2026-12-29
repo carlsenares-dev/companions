@@ -19,6 +19,7 @@ function marker(me, at, dir) {
 
 export default {
   label: 'Shortcut',
+  size: 'big',
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let end = spotPoint(me, spot);

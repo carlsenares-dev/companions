@@ -123,6 +123,23 @@ test('hills stay where they are while another window passes in front, and when t
   }
 });
 
+test('where it snows on and on a window that is moved and resized over and over gathers no hills it can’t show again; made narrow and wide again it has the ones it had', () => {
+  const at = beginning(3), page = lands({ a: [400, 150, 960, 300] }, { ...WIDE, at }), heap = page.heap('a'), places = () => heap.hills.map(hill => hill.at), most = { early: 0, late: 0 };
+  const sees = (l, r) => { page.see({ a: [l, 150, r, 300] }); page.sync(); for (let i = 0; i < 12; i++) page.step(500); };
+  page.snow(at, 'always'); sees(400, 960); page.play(5 * MINUTE, 500);
+  const had = places();
+  for (const [l, r] of [[400, 480], [400, 960], [900, 960], [400, 960]]) sees(l, r);
+  assert.deepEqual(places().slice(0, had.length), had);
+  const { first } = heap;
+  for (let turn = 0; turn < 60; turn++) {
+    for (const [l, r] of [[600, 960], [400, 760], [400, 960]]) sees(l, r);
+    const when = turn < 30 ? 'early' : 'late';
+    most[when] = Math.max(most[when], heap.hills.length);
+  }
+  assert.ok(heap.first > first + 30 * 60, 'its place in the pattern went on all the while');
+  assert.ok(most.late <= most.early && most.late < 30, `${most.early} hills, then ${most.late}`);
+});
+
 // How much lower any column gets within `ms` than it is now. (Its snow stays with the edge: the numbers of its columns in the heap's pattern.)
 // (`but(heap, c)`: not on that column.)
 function sinks(page, ms, but = () => false) {

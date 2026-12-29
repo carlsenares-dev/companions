@@ -201,6 +201,7 @@ export async function stir(g) {
 
 export default {
   label: 'New season',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     if (!me.anchor || me.anchor.rest === 'lean') return;

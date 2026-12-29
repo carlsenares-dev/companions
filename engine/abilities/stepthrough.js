@@ -44,6 +44,7 @@ const STOPS = [
 
 export default {
   label: 'Step by step',
+  size: 'big',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     const goal = spotPoint(me, spot);

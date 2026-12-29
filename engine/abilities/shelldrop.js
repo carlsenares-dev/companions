@@ -16,6 +16,7 @@ const ROLL = 6;                      // how far it rolls on after the bounce, it
 
 export default {
   label: 'Shell drop',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me;

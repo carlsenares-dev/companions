@@ -32,6 +32,7 @@ import { design } from '../live-runtime.mjs';
 import { isMadeId } from '../../engine/made-file.js';
 import { mainOf } from '../../engine/at-rest.js';
 import { cleanAnimation, writeAnimation } from '../../engine/own-file.js';
+import { PICKED, isSwitched } from '../../engine/play-moments.js';
 import { playName } from '../../engine/play-pictures.js';
 import { createMade } from '../../maker/companions.js';
 import { createDrafts } from '../../maker/drafts.js';
@@ -70,9 +71,7 @@ export function moduleTest(file, name, options, run) {
 // ---------- moments ----------
 // One that walks, and one that flies. (ANIMATION_OF=clawd, or the third argument of a script: another one that walks. He is a block the engine draws by itself.)
 export const BIT = process.env.ANIMATION_OF || process.argv[4] || 'bit', JELLY = 'jellyfish';
-export const PICKED = ['walk', 'fly', 'sleep', 'attack', 'hop', 'pointer', 'win', 'lose'];
-const SWITCHED = ['idle', 'dance', 'travel'];
-export const MOMENTS = [...PICKED, ...SWITCHED], isSwitched = as => SWITCHED.includes(as);
+export { PICKED, MOMENTS, isSwitched } from '../../engine/play-moments.js';
 // A companion that has that moment.
 export const whoHas = as => (as === 'fly' ? JELLY : BIT);
 export const idFor = n => `my-${String(n).padStart(12, '0')}`;

@@ -51,7 +51,7 @@ function start(t, own = {}) {
     settled: async () => {}, tellScreen: id => log.push(`screen ${id}`), opened: el => places.push(el), closed: el => places.splice(places.indexOf(el), 1), isOurs: () => true });
   t.after(() => { menu.destroy(); undo.destroy(); });
   return {
-    menu, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
+    menu, editor, log, places, unsent, redraws, worn, pictures, question, given: () => ({ source: options?.source, name: options?.name }), begins: () => options?.begins, button: id => menu.copyButton(worn[id]), state: about => { state = about; },
     // "Use it" is pressed, and what the editor hands over is still being checked.
     checking(work) { using = work.finally(() => { using = null; }); },
     // A button on "Make your own", and all that stands there.
@@ -531,6 +531,21 @@ test('a copy of one of ours nobody touched isn’t kept, with or without a name,
   assert.deepEqual(keptIn(m), ['keep B']);
 });
 
+test('the draft and Use it remember a picture start unless a different beginning takes its place', async t => {
+  for (const replace of [false, true]) {
+    const starts = [], m = start(t, {
+      async keep(id, source, name, wish) { starts.push(wish?.fromPicture); return { id, became: 'kept' }; },
+      async use(id, about) { starts.push(about.fromPicture); return { id, became: 'kept' }; },
+    });
+    m.press('made:color');
+    begun(m, 'picture', A);
+    if (replace) begun(m, null, A);
+    await m.color(B);
+    await m.done(B);
+    assert.deepEqual(starts, [true, !replace, !replace]);
+  }
+});
+
 test('after an Undo back to the question, what is chosen there next counts', t => {
   for (const [way, about, kept] of [[null, A, ['keep A']], [null, { source: 'A', name: '' }, []], ['companion', A, []], ['picture', { source: 'Q', name: '' }, ['keep Q']]]) {
     const m = start(t);
@@ -548,8 +563,8 @@ test('Escape and the editor’s Back go one page back first, wherever the keyboa
   const ways = { 'the editor’s Back': m => m.back(), 'Escape in the editor': m => m.places[0].dispatchEvent(escape()), 'Escape with the focus on nothing': () => document.dispatchEvent(escape()) };
   for (const [way, go] of Object.entries(ways)) {
     const m = start(t);
-    let page = true;                                           // (one of the question's pages is there)
-    m.question.addEventListener('companions:back', e => { if (page) e.preventDefault(); page = false; });
+    let page = true;                                           // (there is a screen before this one in the editor)
+    m.editor.back = () => { const was = page; page = false; return was; };
     m.press('made:color');
     m.did();
     go(m);
@@ -605,6 +620,6 @@ test('whether files that are held over the menu would be taken for a picture to 
   m.menu.openNew(null, 'made:color');
   const [place] = m.places;
   assert.equal(m.menu.takesPicture(), false, 'something is on the grid');
-  place.found = { '.ed-start [data-focus="start:from:picture"], .ed-start .ed-way-picture': m.question };
+  place.found = { '.ed-start:not(.ed-play-start, .ed-at-way), .ed-start .ed-way-picture': m.question };
   assert.equal(m.menu.takesPicture(), true);
 });

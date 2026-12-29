@@ -56,7 +56,7 @@ function painted(id, every = (c, r) => (c + 2 * r) % 3 === 0) {
 
 const editor = (id, more) => createPlayWork({ design: frozen(read(id)), id: madeId(1), name: 'Mine', ...more }, { kept() {}, changed() {}, release() {}, clipboard: { piece: null } });
 test('an animation of him can be for every moment there is, but not for flying', () => {
-  assert.deepEqual(editor('clawd').moments().filter(({ why }) => why === null).map(({ as }) => as).sort(), ['attack', 'dance', 'hop', 'idle', 'lose', 'pointer', 'sleep', 'travel', 'walk', 'win']);
+  assert.deepEqual(editor('clawd').moments().filter(({ why }) => why === null).map(({ as }) => as).sort(), ['attack', 'dance', 'fight', 'hop', 'idle', 'lose', 'pointer', 'sleep', 'travel', 'walk', 'win']);
   const design = frozen(read('clawd')), still = madeOf(design, 'still', 'idle'), left = file => layOwn(design, [file]).left;
   const { times, ...play } = still.play, letter = Object.keys(still.colors)[0], picture = { ...play.pictures[0], art: Array(4).fill(letter.repeat(12)) };
   assert.deepEqual(left(still), []);

@@ -90,6 +90,7 @@ export async function music([g, gF]) {
 
 export default {
   label: 'Night music',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

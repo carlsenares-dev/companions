@@ -8,7 +8,7 @@
 // the way its fingers point (-1, 1) and (x, y) is under it. shoulder(me) is where it belongs,
 // screwIn(g) the twist. For its other moves too (armerang.js, sixfeetunder.js).
 
-import { env, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
+import { may, env, wait, animate, lerp, clamp, easeOut, easeInOut } from '../core.js';
 import { setShape, pointOf, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -74,6 +74,7 @@ export async function screwIn(g) {
 
 export default {
   label: 'Loses arm',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
@@ -82,7 +83,7 @@ export default {
     // A wave, a bigger one...
     p.variant = 'smile';
     await animate(1300, g, t => { p.armR = 2.3 + 0.55 * (0.5 + t) * Math.sin(t * Math.PI * 9); });
-    if (!room) { Object.assign(p, { armR: 'side', variant: null }); return; }
+    if (!room || !may(g, 'medium')) { Object.assign(p, { armR: 'side', variant: null }); return; }
     const ground = () => room.ledge.geom()?.y ?? me.y, side = room.side;
     let arm = null;
     try {

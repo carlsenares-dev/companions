@@ -26,6 +26,7 @@ yYYYYy`, { Y: '#FFD84F', y: '#E9AE2E' }, -3, -6);
 
 export default {
   label: 'Smiles too much',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, { s } = me;
     standHere(me);

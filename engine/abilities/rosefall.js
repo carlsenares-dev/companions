@@ -105,6 +105,7 @@ async function underRose(g, spot, end, from) {
 
 export default {
   label: 'Rose parachute',
+  size: 'medium',
   // (It leaps out of the way of a big attack, or comes down: getaway.js.)
   leaves(me, x, y, lands) { petals(me, x, y - (lands ? 2 : 8) * me.s, lands ? 7 : 16, lands ? 5 : 7); },
   down: true,

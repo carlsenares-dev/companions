@@ -72,6 +72,7 @@ const splash = (x, y, s, n) => { for (let i = 0; i < n; i++) fx.emit({ kind: 'sq
 
 export default {
   label: 'Ice raft',
+  size: 'big',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s0 = me.s;
     let end = spotPoint(me, spot);

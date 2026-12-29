@@ -150,6 +150,7 @@ export async function rainyDay(gS, gD) {
 
 export default {
   label: 'Loves rain',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     // Nugget comes to keep it warm now and then (less often, or never, as the screen's pace for

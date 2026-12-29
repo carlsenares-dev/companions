@@ -65,6 +65,7 @@ function doorProp(me, [w, h], at) {
 
 export default {
   label: 'Painted door',
+  size: 'medium',
   async travel(spot, g, start) {
     const me = g.me, p = me.pose, s = me.s;
     let end = spotPoint(me, spot);

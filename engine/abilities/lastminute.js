@@ -225,6 +225,7 @@ async function allAtOnce(g, pile, folk, side) {
 
 export default {
   label: 'Last minute',
+  size: 'big',
   async idle(g) {
     if (itsTurn(g.me, 'later', 8, 16)) await later(g);
   },

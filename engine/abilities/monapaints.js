@@ -128,5 +128,6 @@ export async function portrait([g, gF]) {
 
 export default {
   label: 'Paints portraits',
+  size: ['small', 'medium'],
   idle: g => withFriend(g, portrait),
 };

@@ -10,7 +10,7 @@
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver' };
+  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -27,18 +27,18 @@ const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.pi
 export const CLICK_RULE = 'desktop.clickOpens', CLICK_OPENS = `${CLICK_RULE}.`;
 const RULES = ['all', 'none'];
 // Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
-// search box, windows, inside apps, and where they cover something (only a person puts one there), 'false'
-// when switched off; the apps switched off on their own, a JSON list of app keys in lower case; the
+// search box, windows and inside apps, 'false' when switched off (and KEYS.keepFree, 'true' when they keep text free); the apps switched off on their own, a JSON list of app keys in lower case; the
 // apps whose web pages are switched on, and those whose are switched off, lists like it; the apps
 // with windows, most recently seen first (`{ app, name, file, web, engine }`, `web`
 // 'page' or 'browser' for apps that show web content, `engine` what draws it, Chromium's if it isn't
 // said; written by the app only).
-export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', windows: 'desktop.places.windows', apps: 'desktop.places.apps', byHand: 'desktop.places.byHand' };
+export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', windows: 'desktop.places.windows', apps: 'desktop.places.apps' };
 export const WINDOWS_OFF = 'desktop.apps.windowsOff';
 export const APPS_OFF = 'desktop.apps.off';
 export const APPS_PAGES = 'desktop.apps.pages';
 export const APPS_PAGES_OFF = 'desktop.apps.pagesOff';
 export const APPS_SEEN = 'desktop.apps.seen';
+const LISTS = [WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF];
 const WEB = new Set(['page', 'browser']);
 // Apps compare without case (an executable's name on Windows).
 export const appKey = app => String(app).trim().toLowerCase();
@@ -51,11 +51,17 @@ function jsonList(text) {
     return [];
   }
 }
+// The apps in a list as it is saved, and the list with this one (by its key) in it, or without: the same text where it is so already.
+const appsIn = text => jsonList(text).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
+function listWith(text, app, isIn) {
+  const list = appsIn(text);
+  return list.includes(app) === isIn ? text : JSON.stringify(isIn ? [...list, app] : list.filter(a => a !== app));
+}
 
 // `send(key, value)` returns a promise (the app's `store_set`). `frozen`: Alive stays off whatever
 // the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
-// "Show over full-screen apps" until switched (the app follows the saved value itself). `pagesOn`: the
+// "Also in full screen" until switched (the app follows the saved value itself). `pagesOn`: the
 // engines whose apps have their web pages switched on until somebody chooses.
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
   overFullScreenDefault = false, pagesOn = [] }) {
@@ -80,9 +86,10 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     return Promise.all([result, ...writes.map(one => one.answer)]).then(async ([done, ...sent]) => {
       if (sent.every(Boolean)) return done;
       // One press can write several keys (snow). Put the accepted parts back too, unless something came after them.
+      // (The lists of apps have no key here: they put themselves back.)
       await Promise.all(writes.map(({ key, value, was }, i) => {
         const still = () => cache.get(key) === value && !waiting.has(key);
-        if (!sent[i] || !still() || taken.get(key) !== value) return;
+        if (!sent[i] || !key || !still() || taken.get(key) !== value) return;
         return new Promise(resolve => push(key, was, [ok => {
           if (ok && still()) apply(key, was);
           resolve();
@@ -123,7 +130,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       const next = inLine(key).find(k => waiting.has(k));
       if (!next) {
         if (lane === CLICK_RULE) clicks?.over();
-        if (!sending.size) for (const done of whenSent.splice(0)) done([...unsent]);
+        tellSent();
         return;
       }
       const latest = waiting.get(next);
@@ -133,9 +140,63 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
   // Resolves once every change made here has gone to the app, those that wait for one before them
   // too, to the keys whose last change failed. A page that goes away sends nothing more.
-  const allSent = () => (sending.size ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
+  const isSending = () => sending.size > 0 || presses.length > 0;
+  const allSent = () => (isSending() ? new Promise(done => whenSent.push(done)) : Promise.resolve([...unsent]));
+  function tellSent() {
+    if (!isSending()) for (const done of whenSent.splice(0)) done([...unsent]);
+  }
   // The same as it is right now, without waiting: the keys whose last change failed, and one for each change the app hasn't answered for yet.
-  const refused = () => [...unsent], underWay = () => [...sending, ...waiting.keys()];
+  const refused = () => [...unsent], underWay = () => [...sending, ...waiting.keys(), ...presses.flatMap(({ lists }) => Object.keys(lists))];
+
+  // What is chosen for an app stands in several lists, each a setting of its own, and one press can change more than one of them. They go
+  // to the app one after the other, first what keeps companions out of something, then what lets them in. So whatever is saved when the
+  // app ends in between, they never get further than before the press or after it. If the app doesn't take one of them, the rest of that
+  // press isn't sent, and what it took of it is put back, the other way round. The next press waits for that, and sends what is still
+  // missing for what it chose.
+  const presses = [];                                // the oldest first: { app, lists: { a list: whether it's in there }, answer }
+  // (This page has what the app has, and on top of it whatever is on its way.)
+  function showLists() {
+    for (const key of LISTS) {
+      const value = presses.reduce((text, { app, lists }) => (Object.hasOwn(lists, key) ? listWith(text, app, lists[key]) : text), taken.get(key));
+      if (value === undefined) cache.delete(key); else cache.set(key, value);
+    }
+  }
+  function setLists(app, lists) {
+    const key = appKey(app), is = listsOf(key);
+    if (!key || Object.entries(lists).every(([list, isIn]) => is[list] === isIn)) return;
+    const press = { app: key, lists }, answer = new Promise(done => { press.answer = done; });
+    asking?.push({ answer });
+    presses.push(press);
+    showLists();
+    if (presses.length === 1) sendLists();
+  }
+  async function sendLists() {
+    const save = async (app, [list, isIn]) => {
+      const value = listWith(taken.get(list), app, isIn);
+      try { await send(list, value); } catch (e) { report(e); return false; }
+      taken.set(list, value);
+      return true;
+    };
+    const letsIn = ([list, isIn]) => isIn === (list === APPS_PAGES);
+    while (presses.length) {
+      const [press] = presses, { app } = press, took = [];
+      const missing = Object.entries(press.lists).filter(([list, isIn]) => appsIn(taken.get(list)).includes(app) !== isIn);
+      let isDone = true;
+      for (const one of missing.sort((a, b) => letsIn(a) - letsIn(b))) {
+        isDone = await save(app, one);
+        if (!isDone) break;
+        took.unshift(one);
+      }
+      if (!isDone) {
+        press.lists = {};
+        for (const [list, isIn] of took) await save(app, [list, !isIn]);
+      }
+      presses.shift();
+      showLists();
+      press.answer(isDone);
+    }
+    tellSent();
+  }
 
   // The runtime's storage contract: synchronous string get/set, and which keys aren't saved (its isSaved asks that).
   const storage = {
@@ -202,6 +263,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     unsent.delete(key);                              // (what this page has is what the app has again)
     cancel(key);                                     // (nor does it send an older one after it)
     taken.set(key, value);
+    if (LISTS.includes(key)) return showLists();
     if (cache.get(key) === value) return;
     applying++;
     try {
@@ -325,7 +387,13 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
-  // Where companions go: `which` is 'icons', 'taskbar', 'windows', 'apps' or 'byHand'; on until switched off.
+  // Whether nobody stays over text and controls (`keepFree` in the overlays' world). Off until somebody switches it on.
+  const keepFree = () => cache.get(KEYS.keepFree) === 'true';
+  function setKeepFree(on) {
+    storage.set(KEYS.keepFree, String(Boolean(on)));
+  }
+
+  // Where companions go: `which` is 'icons', 'taskbar', 'windows' or 'apps'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     return cache.get(PLACES[which]) !== 'false';
@@ -334,76 +402,69 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     storage.set(PLACES[which], String(Boolean(on)));
   }
-  // The apps listed under `key` (WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF), as saved.
-  function appList(key) {
-    return jsonList(cache.get(key)).filter(a => typeof a === 'string').map(appKey).filter(Boolean);
+  // The apps in one of the LISTS, and in which of them this one is.
+  const appList = list => appsIn(cache.get(list));
+  function listsOf(app, lists = LISTS) {
+    return Object.fromEntries(lists.map(list => [list, appList(list).includes(appKey(app))]));
   }
-  function setListed(listKey, app, listed) {
-    const key = appKey(app);
-    if (!key) return;
-    const list = appList(listKey).filter(a => a !== key);
-    if (listed) list.push(key);
-    storage.set(listKey, JSON.stringify(list));
+  // What is chosen for an app: its windows, its inside (both true or false), its page (null: whatever holds for its engine). Only what is
+  // named is changed, and all of it is one change.
+  function setApp(app, { window, inside, page }) {
+    setLists(app, { ...(window !== undefined && { [WINDOWS_OFF]: !window }), ...(inside !== undefined && { [APPS_OFF]: !inside }),
+      ...(page !== undefined && { [APPS_PAGES]: page === true, [APPS_PAGES_OFF]: page === false }) });
   }
   // The outside and inside choices are remembered separately, even while their master is off.
   function windowOn(app) {
     return !appList(WINDOWS_OFF).includes(appKey(app));
   }
   function setWindowOn(app, on) {
-    setListed(WINDOWS_OFF, app, !on);
+    setApp(app, { window: on });
   }
   function appOn(app) {
     return !appList(APPS_OFF).includes(appKey(app));
   }
   function setAppOn(app, on) {
-    setListed(APPS_OFF, app, !on);
+    setApp(app, { inside: on });
   }
   // An app's web pages (reading them costs the app; places.rs): what was chosen for them, both ways, else
   // what holds for its engine.
   const seenApps = () => jsonList(cache.get(APPS_SEEN)).filter(e => typeof e?.app === 'string' && appKey(e.app));
-  const engineOf = key => seenApps().find(e => appKey(e.app) === key)?.engine ?? 'chromium';
-  function pageOn(app) {
-    const key = appKey(app);
-    if (appList(APPS_PAGES_OFF).includes(key)) return false;
-    return appList(APPS_PAGES).includes(key) || pagesOn.includes(engineOf(key));
-  }
-  function setPageOn(app, on) {
-    for (const [list, listed] of [[APPS_PAGES, on === true], [APPS_PAGES_OFF, on === false]]) {
-      if (appList(list).includes(appKey(app)) !== listed) setListed(list, app, listed);
-    }
-  }
-  // What was chosen for its page: true, false, or null where nobody chose and its engine decides. setPageOn(app, null) goes back to that.
+  const isPageOnByItself = engine => pagesOn.includes(engine ?? 'chromium');
+  // What was chosen for its page: true, false, or null where nobody chose and its engine decides.
   function pageChoice(app) {
     const key = appKey(app);
     return appList(APPS_PAGES_OFF).includes(key) ? false : appList(APPS_PAGES).includes(key) || null;
   }
+  function pageOn(app) {
+    const key = appKey(app);
+    return pageChoice(key) ?? isPageOnByItself(seenApps().find(e => appKey(e.app) === key)?.engine);
+  }
+  function setPageOn(app, on) {
+    setApp(app, { page: on });
+  }
   // Every app with a switch: those with windows, most recently seen first, then any
   // switched off, or with its page switched on or off, that the list no longer has (named by their key).
-  // `{ app, name, window, on, web, page }`: `web` is 'page' (all it shows is its page), 'browser' (its own
-  // controls and its pages) or null; `page` whether its page is switched on.
-  function apps(keep = []) {
-    const out = [], keys = new Set();
-    const entry = (app, name, web) => ({ app, name, window: windowOn(app), on: appOn(app), web, page: pageOn(app) });
-    for (const e of seenApps()) {
-      const key = appKey(e.app);
-      if (keys.has(key)) continue;
-      keys.add(key);
-      out.push(entry(e.app, typeof e.name === 'string' && e.name.trim() ? e.name.trim() : e.app, WEB.has(e.web) ? e.web : null));
+  // `{ app, name, window, on, web, page, pageByItself }`: `web` is 'page' (all it shows is its page), 'browser' (its own
+  // controls and its pages) or null; `page` whether its page is switched on, `pageByItself` whether it is until somebody chooses.
+  // kept: some of them as they were here before (by their keys). They stay, and stay what they were, when they are seen no longer.
+  function apps(kept = new Map()) {
+    const all = new Map();
+    function add({ app, name, web, pageByItself }) {
+      const key = appKey(app);
+      if (!all.has(key)) all.set(key, { app, name, window: windowOn(app), on: appOn(app), web, page: pageChoice(app) ?? pageByItself, pageByItself });
+    }
+    for (const { app, name, web, engine } of seenApps()) {
+      add({ app, name: typeof name === 'string' && name.trim() ? name.trim() : app, web: WEB.has(web) ? web : null, pageByItself: isPageOnByItself(engine) });
     }
     for (const [list, web] of [[APPS_OFF, null], [APPS_PAGES, 'page'], [APPS_PAGES_OFF, 'page'], [WINDOWS_OFF, null]]) {
-      for (const key of appList(list)) {
-        if (keys.has(key)) continue;
-        keys.add(key);
-        out.push(entry(key, key, web));
-      }
+      for (const key of appList(list)) add(kept.get(key) ?? { app: key, name: key, web, pageByItself: isPageOnByItself() });
     }
-    // Keep a switch that just cleared the last exclusion available for Undo in this window.
-    for (const key of keep) if (!keys.has(key)) out.push(entry(key, key, null));
-    return out;
+    for (const one of kept.values()) add(one);
+    return [...all.values()];
   }
 
   return {
     storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, pageChoice, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

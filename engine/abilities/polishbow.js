@@ -15,6 +15,7 @@ const note = color => [[2, -4, color], [2, -3, color], [3, -3, color], [2, -2, c
 
 export default {
   label: 'Shines bow',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (!me.anchor) return;

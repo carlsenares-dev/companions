@@ -3,7 +3,7 @@
 // jumps. Half the time that goes well.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, chance, rand, isCurrent } from '../core.js';
+import { may, wait, animate, lerp, chance, rand, isCurrent } from '../core.js';
 import { setShape, pulse, groundLift } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -28,6 +28,7 @@ export async function guess(g, lucky = chance(0.5), first = chance(0.5) ? 1 : -1
     setShape(me, 'normal', 'front');
     const foot = footing(me), dist = k => row.at(k).x - foot.at().x;
     // Three flags' worth of doubt: it ends on the side it began with, and then it jumps on the other one.
+    if (!lucky && !may(g, 'big')) lucky = true;
     const flagged = first > 0 ? 2 : 0, jumped = 2 - flagged, mine = lucky ? flagged : jumped;
     row = tileRow(me, base, me.x - PITCH * s, 1, 3, [mine]);
     row.small = true;
@@ -98,6 +99,7 @@ export async function guess(g, lucky = chance(0.5), first = chance(0.5) ? 1 : -1
 
 export default {
   label: 'Fifty-fifty',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

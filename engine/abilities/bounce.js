@@ -103,6 +103,7 @@ export async function bounce(target, g, { toScale = g.me.s, big = false, onLand 
 
 export default {
   label: 'Bounces',
+  size: 'medium',
   hop: (target, g, toScale) => bounce(target, g, { toScale }),
   async travel(spot, g) {
     const me = g.me;

@@ -15,6 +15,9 @@ import { baseOf } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
 import { fightsBegun } from '../engine/abilities/snowballfight.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
+import { startRun } from '../engine/core.js';
+import { doing, during } from '../engine/records.js';
+import { had } from '../engine/weather/moves.js';
 
 const S = 4, SECOND = 1000, MINUTE = 60 * SECOND, { playing, up, offers, building } = SNOW_WEATHER;
 building.late = 0;                                       // (each snowfall has a time of its own for it: here they all have the same)
@@ -38,6 +41,61 @@ const deep = me => (me.anchor ? hooks.weather.depthAt(baseOf(me.anchor), me.x) :
 const names = me => hooks.weather.things(me).map(([, share]) => share);
 // What one of them would do next in the snow, done at once: the n-th of its things.
 const does = (id, n = 0) => { const [, , act] = hooks.weather.things(desk.me(id)).at(n); let over = false; desk.runtime.commands.run(desk.me(id), async g => { await act(g); over = true; }); return () => over; };
+
+test('a Relaxed friend rules out an eager climb before anyone is called or moved', async t => {
+  await page(['clawd', 'cat'], { options: { mode: 'lively' } });
+  await desk.play(101 * SECOND);
+  const me = desk.me('clawd'), friend = desk.me('cat');
+  const pair = hooks.weather.things(me).find(play => play[6]);
+  assert.equal(pair[1], playing.falling * up.eager);
+  friend.mode = 'relaxed';
+  const calls = t.mock.method(hooks, 'playWith', () => true);
+  const clears = t.mock.method(hooks, 'makeRoom', () => {});
+  const before = [me.x, me.y, friend.x, friend.y, friend.gen];
+  // Even a choice made when both could play must ask again before setting out.
+  await during(startRun(me), { id: 'up', turn: true }, pair[2]);
+  assert.deepEqual([calls.mock.callCount(), clears.mock.callCount()], [0, 0]);
+  assert.deepEqual([me.x, me.y, friend.x, friend.y, friend.gen], before);
+  assert.ok(!me.dest && !friend.dest && !had(me) && !had(friend));
+  assert.deepEqual(names(me), [playing.falling]);
+  assert.deepEqual(names(friend), [playing.falling]);
+  friend.mode = 'lively';
+  assert.equal(names(me)[1], playing.falling * up.eager);
+});
+
+test('alone in Relaxed it goes up for a ball without the snowman weight', async () => {
+  await page(['clawd'], { options: { mode: 'relaxed' } });
+  await desk.play(101 * SECOND);
+  const me = desk.me('clawd'), draw = {};
+  const plays = hooks.weather.things(me, draw);
+  assert.deepEqual(plays.map(p => p[1]), [playing.falling]);
+  assert.equal(draw.noSite, undefined);
+  const task = during(startRun(me), { id: 'up', turn: true }, plays[0][2]);
+  await desk.until(() => [...props].some(p => p.kind === 'snowball' && p.owner === me), 60 * SECOND);
+  assert.ok(had(me));
+  await desk.play(5000);
+  await task;
+});
+
+test('six in Relaxed with snow on two edges never set out together for a forbidden play', async () => {
+  const ids = ['bit', 'cat', 'clawd', 'fox', 'clock', 'baku'];
+  await page(ids, { options: { mode: 'relaxed' }, seed: 'x1' });
+  await desk.play(101 * SECOND);
+  const people = ids.map(desk.me);
+  for (const me of people) assert.deepEqual(names(me), [playing.falling], me.design.id);
+  assert.ok(desk.snow(200, 760, 0) && desk.snow(820, 1400, 1));
+  desk.runtime.setOptions({ alive: true });
+  let climbs = 0;
+  for (let ms = 0; ms < 6 * MINUTE; ms += 50) {
+    if (ms % 10000 === 0) desk.world.touch();
+    await desk.world.frame(50);
+    for (const me of people) for (let r = doing(me); r; r = r.outer) if (r.id === 'up') {
+      assert.equal(r.runs.size, 1, me.design.id);
+      climbs++;
+    }
+  }
+  assert.ok(climbs);
+});
 
 test('one that stands where no snow lies goes up into it and plays there', async () => {
   for (const id of ['clawd', 'bit', 'snail', 'ghost']) {

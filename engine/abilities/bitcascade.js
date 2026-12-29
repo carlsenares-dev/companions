@@ -26,6 +26,7 @@ const POP = ['#FFFFFF', '#E9F8FF', '#BDE6FA'];
 
 export default {
   label: 'Bit waterfall',
+  size: 'big',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

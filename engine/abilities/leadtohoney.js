@@ -13,7 +13,7 @@
 // lead() is the whole walk, with both run tokens (hers first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, isCurrent, lerp, clamp, chance, easeInOut } from '../core.js';
+import { may, wait, animate, isCurrent, lerp, clamp, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse, pointOf } from '../companion.js';
 import { baseOf, travelTo } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -306,12 +306,14 @@ async function tok(g, nest, dir) {
 
 export default {
   label: 'Leads to honey',
+  size: 'small',
   // Who it's best with (Show me brings the bee on screen when nobody's there: runtime/showme.js).
   partners: ['bee'],
   async idle(g) {
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
+    if (!may(g, 'big')) return beckon(g, 2);
     const roomy = await moreRoom(g, () => !!wayFrom(me, null));
     // A friend only now and then (less often, or never, as the screen's pace for getting together
     // says); asked to, whenever there is one. The bee first, when it's there.

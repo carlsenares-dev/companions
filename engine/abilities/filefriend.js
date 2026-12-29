@@ -208,6 +208,7 @@ async function itself(g) {
 
 export default {
   label: 'Packs friends',
+  size: 'medium',
   async idle(g) {
     const me = g.me;
     standHere(me);

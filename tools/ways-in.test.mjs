@@ -4,6 +4,7 @@
 import { click, on, openPage, press, send, type, until } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { setLanguage } from '../engine/i18n.js';
 import { look } from '../engine/lost.js';
 import { loadEveryone } from '../engine/designs.js';
@@ -30,7 +31,7 @@ const key = name => `[data-focus="${name}"]`;
 
 // The first question, as the editor asks it.
 function ask(own = {}) {
-  const page = openPage(), begun = [], start = createStart(page.body, { t, onStart: (source, about) => begun.push({ source, ...about }), ...own });
+  const page = openPage(), begun = [], start = createStart(page.body, { t, onStart(source, about) { begun.push({ source, ...about }); }, ...own });
   start.focus();
   return { ...page, begun, start, to: name => click(page.find(key(name))), said: () => page.all('.said').map(one => one.textContent).join(' ') };
 }
@@ -39,11 +40,11 @@ function ask(own = {}) {
 test('there and back: all that was chosen is still chosen, and the keyboard is on the tile', async () => {
   for (const way of ['companion', 'picture']) {
     const page = ask();
-    page.to('start:floats'); page.to('start:size:24');
+    page.to('start:templates'); page.to('start:size:24');
     page.to(`start:from:${way}`);
-    assert.equal(page.find('.ed-kinds'), null, 'the page stands in the place of the question');
-    page.to('start:back');
-    assert.deepEqual([page.focus(), page.find('.ed-kind.on').dataset.kind, page.find('.ed-sizes .on').textContent], [`start:from:${way}`, 'floats', '24']);
+    assert.equal(page.find(key('start:empty')), null, 'the page stands in the place of the question');
+    page.start.back();
+    assert.deepEqual([page.focus(), page.find(key('start:templates')).getAttribute('aria-expanded'), page.find('.ed-sizes .on').textContent], [`start:from:${way}`, 'true', '24']);
     // Escape is one page back, and not heard outside. On the first question it's the host's.
     page.to(`start:from:${way}`);
     let heard = 0;
@@ -63,11 +64,72 @@ test('asked to go back, the question does it from one of its pages, and says whe
     const page = ask();
     page.to(`start:from:${way}`);
     page.body.focus();                                         // (the keyboard is nowhere on the page)
-    assert.equal(asks(page, 'back'), true, way);
-    assert.deepEqual([page.focus(), !!page.find('.ed-kinds')], [`start:from:${way}`, true]);
-    assert.equal(asks(page, 'back'), false, 'on the question itself');
+    assert.equal(page.start.back(), true, way);
+    assert.deepEqual([page.focus(), !!page.find(key('start:empty'))], [`start:from:${way}`, true]);
+    assert.equal(page.start.back(), false, 'on the question itself');
     page.start.destroy();
   }
+});
+
+test('an empty square of some size, and it has legs until somebody says something else', () => {
+  const page = ask();
+  assert.equal(page.focus(), 'start:empty');
+  page.to('start:size:12'); page.to('start:empty');
+  const [{ source }] = page.begun;
+  assert.deepEqual([source.kind, source.front.art.length, source.front.art[0].length, source.colors], ['legs', 12, 12, {}]);
+});
+
+test('the templates are behind their button: every shape, in one plain color, with its eyes', async () => {
+  const page = ask(), opens = page.find(key('start:templates')), all = page.find('.ed-shapes'), shapes = JSON.parse(await readFile(new URL('../maker/shapes.json', import.meta.url), 'utf8'));
+  await until(() => { page.to('start:templates'); return page.find('[data-shape]') || (page.to('start:templates'), false); }, 'the templates');
+  assert.deepEqual([opens.getAttribute('aria-expanded'), all.hidden, page.all('[data-shape]').map(one => one.dataset.shape)], ['true', false, Object.keys(shapes)]);
+  page.to('start:templates');
+  assert.deepEqual([opens.getAttribute('aria-expanded'), all.hidden], ['false', true]);
+  page.to('start:templates');
+  for (const id of Object.keys(shapes)) page.to(`start:shape:${id}`);
+  const bodies = new Set();
+  for (const [i, [id, shape]] of Object.entries(shapes).entries()) {
+    const { colors, kind, front } = page.begun[i].source;
+    assert.deepEqual([kind, front.art, colors.B, colors.C], [shape.kind, shape.front.art, shape.colors.B, shape.colors.C], id);
+    bodies.add(colors.A);
+  }
+  assert.equal(bodies.size, 1, 'all in the same color');
+});
+
+test('back at the question after a template, the templates are open and the keyboard is on that one', async () => {
+  const page = ask();
+  page.to('start:templates'); await until(() => page.find('[data-shape="blob"]'), 'the templates');
+  page.to('start:shape:blob'); page.start.destroy();
+  const again = createStart(page.body, { t, onStart() {} });
+  again.focus();
+  await until(() => page.focus() === 'start:shape:blob', 'on it');
+  again.destroy();
+  // Another one that begins after that knows nothing of it.
+  createStart(page.body, { t, onStart() {} }).focus();
+  assert.deepEqual([page.focus(), page.find(key('start:templates')).getAttribute('aria-expanded')], ['start:empty', 'false']);
+});
+
+test('who only looks at the question again and goes on finds it as it was left the next time: its page, what was chosen there, the templates and the size', async () => {
+  const first = ask({ goOn() {} }), again = () => { const start = createStart(first.body, { t, goOn() {}, onStart() {} }); start.focus(); return start; };
+  const isAt = () => [first.find(key('start:templates')).getAttribute('aria-expanded'), first.find('.ed-sizes .on').textContent];
+  first.to('start:templates'); first.to('start:size:24'); first.to('start:from:companion');
+  await until(() => first.all('.tile-pick').length > 100, 'the list');
+  type(first.find(key('ours:find')), 'cat');
+  first.start.keep(); first.start.destroy();
+  const second = again();
+  assert.deepEqual([first.focus(), first.find(key('ours:find')).value], ['ours:find', 'cat']);
+  assert.equal(second.back(), true, 'the question is behind it');
+  assert.deepEqual(isAt(), ['true', '24']);
+  second.keep(); second.destroy();
+  const third = again();
+  assert.deepEqual(isAt(), ['true', '24']);
+  first.to('start:from:companion');
+  assert.equal(first.find(key('ours:find')).value, 'cat');
+  third.destroy();
+  // Whoever closes all of it, or begins anew, leaves nothing behind.
+  again().destroy();
+  again();
+  assert.deepEqual([first.focus(), ...isAt()], ['start:empty', 'false', '16']);
 });
 
 test('whoever embeds the editor can leave the two ways out', () => {
@@ -105,7 +167,7 @@ test('a name is found in the language on the screen and in English, and nothing 
   assert.deepEqual([page.ids(), page.find('.empty').hidden, page.find('.empty').textContent.includes('qqqq')], [[], false, true]);
   await until(() => page.said().includes('qqqq'), 'it’s said');
   // What was typed is still there after the way there and back.
-  page.search('fuchs'); page.to('start:back'); page.to('start:from:companion');
+  page.search('fuchs'); page.start.back(); page.to('start:from:companion');
   await until(() => page.ids().length, 'the list again');
   assert.deepEqual([page.find(key('ours:find')).value, page.ids().includes('fox')], ['fuchs', true]);
 });
@@ -124,10 +186,10 @@ test('a click shows it with its copy and what stays with it, and the button begi
   assert.deepEqual(page.begun[0].source, cleanSource(page.begun[0].source));
   // Undo leads back to the question in the same place: to this page, with the same one picked.
   page.start.destroy();
-  createStart(page.body, { t, onStart() {} });
+  const again = createStart(page.body, { t, onStart() {} });
   await until(() => page.find('.tile.chosen'), 'the page again');
   assert.equal(page.find('.tile.chosen .tile-pick').dataset.id, 'neko');
-  page.to('start:back');
+  again.back();
   assert.equal(page.focus(), 'start:from:companion');
 });
 
@@ -143,8 +205,8 @@ test('whatever begins has a name for each of its colors, and what begins in its 
   await until(() => page.find(key('ours:start')), 'the page again');
   page.to('ours:start');
   begins();
-  page.to('start:back');
-  await until(() => page.find('[data-shape]'), 'the ready shapes');
+  page.start.back();
+  page.to('start:templates'); await until(() => page.find('[data-shape]'), 'the templates');
   click(page.find('[data-shape]'));
   const [one, other, shape] = all;
   for (const { colors, names } of all) assert.deepEqual(Object.keys(names ?? {}).sort(), Object.keys(colors).sort());
@@ -172,7 +234,7 @@ test('which way it began is told once it’s on the grid', async () => {
   page.to('ours:neko');
   await page.copied();
   page.to('ours:start');
-  page.to('start:back'); page.to('start:empty');
+  page.start.back(); page.to('start:empty');
   assert.deepEqual(told, [['companion', 1], [null, 2]]);
 });
 
@@ -247,11 +309,11 @@ const icon = made(64, 64, (x, y) => (Math.hypot(x - 32, y - 32) < 28 ? [200, 60 
 const skinFile = async (picture = TEST_SKINS.gardener.draw()) => new File([await encodePng(picture)], 'skin.png', { type: 'image/png' });
 
 // The page for a picture, with files that are what the test says. drawn: what is asked of the reader; without it it's worked out in the page.
-function pictures({ files = {}, onSkin = null, reader, kind = 'legs', ...own } = {}) {
+function pictures({ files = {}, onSkin = null, reader, ...own } = {}) {
   const page = openPage(), begun = [], titles = [], editor = document.createElement('div');
   editor.className = 'companion-editor';
   page.body.append(editor);
-  const way = createFromPicture({ t, kind: () => kind, onSkin, title: text => titles.push(text), onStart: (source, about) => begun.push({ source, ...about }), open: async one => files[one.name], ...(reader && { reader }), ...own });
+  const way = createFromPicture({ t, onSkin, title: text => titles.push(text), onStart: (source, about) => begun.push({ source, ...about }), open: async one => files[one.name], ...(reader && { reader }), ...own });
   editor.append(way.element);
   way.shown();
   const choose = one => { const input = page.find('.ed-file'); input.files = [typeof one === 'string' ? file(one) : one]; send(input, 'change'); };
@@ -261,8 +323,8 @@ function pictures({ files = {}, onSkin = null, reader, kind = 'legs', ...own } =
 }
 const quietly = async does => { const { warn } = console; console.warn = () => {}; try { await does(); } finally { console.warn = warn; } };   // (without a worker it says so)
 
-test('pixel art is taken as it is, and goes on with its name and the kind that was chosen', () => quietly(async () => {
-  const page = pictures({ files: { 'green-frog.png': { picture: sprite } }, kind: 'noLegs' });
+test('pixel art is taken as it is, and goes on with its name', () => quietly(async () => {
+  const page = pictures({ files: { 'green-frog.png': { picture: sprite } } });
   assert.ok(page.find('.drop').textContent.includes(words('picture.stays')));
   page.way.focus();
   assert.equal(page.focus(), 'picture:choose');
@@ -274,7 +336,7 @@ test('pixel art is taken as it is, and goes on with its name and the kind that w
   await until(() => page.said().includes(words('picture.isPixels', { w: 14, h: 11 })), 'it’s said');
   page.to('picture:go');
   const [{ source, name }] = page.begun;
-  assert.deepEqual([name, source.kind, source.front.art.length, source], ['green frog', 'noLegs', 11, cleanSource(source)]);
+  assert.deepEqual([name, source.kind, source.front.art.length, source], ['green frog', 'legs', 11, cleanSource(source)]);
 }));
 
 test('what the browser has lost is there again: the picture and its drawing, and the skin that is asked about', () => quietly(async () => {
@@ -325,6 +387,21 @@ test('of anything else the size and the colors can be chosen', () => quietly(asy
   await until(() => page.said().includes(words('picture.now', { w: 40, h: 30, n: 3 })), 'it’s said');
   page.to('picture:go');
   assert.deepEqual([page.begun[0].name, Object.keys(page.begun[0].source.colors).length], ['', 3], 'a name that says nothing is none');
+}));
+
+test('a detailed picture starts with more squares until somebody chooses a size', () => quietly(async () => {
+  const picture = made(160, 160, (x, y) => {
+    const r = Math.hypot(x - 80, y - 80);
+    return r < 72 && Math.floor(r / 5) % 2 === 0 ? [30, 80, 120, 255] : [0, 0, 0, 0];
+  });
+  const page = pictures({ files: { 'rings.png': { picture } } }), width = () => page.find('.ed-view canvas.spr').width;
+  page.choose('rings.png');
+  await page.drawn();
+  const slider = page.find(key('picture:size'));
+  assert.deepEqual([width(), slider.value], [48, '48']);
+  type(slider, '24');
+  await until(() => width() === 24, 'a smaller drawing');
+  assert.equal(slider.value, '24');
 }));
 
 test('of a part the whole is there again with one press', () => quietly(async () => {
@@ -535,7 +612,7 @@ test('files dropped at the first question: a picture among them opens its page, 
     assert.equal(drop(json, await skinFile(skin), file('photo.jpg', 'image/jpeg')), true);
     await until(() => sent.length, 'they are handed on', 3000);
   } finally { delete globalThis.createImageBitmap; }
-  assert.deepEqual([sent.splice(0), !!page.find('.ed-kinds')], [[['Kim.json', 'skin.png', 'photo.jpg']], true], 'and the question stays');
+  assert.deepEqual([sent.splice(0), !!page.find(key('start:empty'))], [[['Kim.json', 'skin.png', 'photo.jpg']], true], 'and the question stays');
   assert.equal(drop(json, file('photo.jpg', 'image/jpeg'), png('skin.png', 64, 64)), true);
   await until(() => page.said().endsWith(said) && !page.said().startsWith(words('picture.opening')), 'the page for a picture');      // (behind the reason why this one can’t be opened: there is nothing in it)
   assert.deepEqual([!!page.find('.ed-way-picture'), page.said(), sent], [true, page.find('.ed-why').textContent, []]);
@@ -612,7 +689,7 @@ test('a picture that’s dropped on the question opens its page, and anything el
   globalThis.createImageBitmap = async () => ({ ...inside, pixels: inside, close() {} });
   const one = (name, picture) => { inside = picture; return png(name, picture.width, picture.height); }, aPhoto = () => one('photo.png', photo);
   const aSkin = async () => { inside = TEST_SKINS.gardener.draw(); return skinFile(inside); };
-  const drop = (page, ...files) => asks(page, 'dropped', { files, otherwise: () => skins.push(files[0].name) }), isQuestion = page => !!page.find('.ed-kinds');
+  const drop = (page, ...files) => asks(page, 'dropped', { files, otherwise: () => skins.push(files[0].name) }), isQuestion = page => !!page.find(key('start:empty'));
   const drawn = (page, width) => until(() => page.find('.ed-view canvas.spr')?.width === width, 'its drawing', 3000);
   try {
     const page = ask();
@@ -623,20 +700,25 @@ test('a picture that’s dropped on the question opens its page, and anything el
     assert.equal(drop(page, one('icon.png', icon)), true, 'an icon of the same size');
     await until(() => !isQuestion(page), 'its page', 3000);
     await until(() => page.find('.ed-view canvas.spr')?.width, 'its drawing', 3000);
-    page.to('start:back');
+    page.start.back();
     assert.equal(drop(page, notes, aPhoto()), true);
     await drawn(page, 24);
     // One that can't be opened leaves the picture that was there, as on its page.
-    page.to('start:back');
+    page.start.back();
     assert.equal(drop(page, Object.assign(new Blob(['words'], { type: 'image/png' }), { name: 'words.png' })), true);
     await until(() => page.find('.ed-why') && !page.find('.ed-why').hidden && page.find('.ed-why').textContent === words('picture.no.not-picture'), 'why not', 3000);
     await drawn(page, 24);
     assert.deepEqual(skins, ['skin.png']);
-    // On one of the pages, or without the one for a picture, it isn't the question's.
-    page.to('start:back'); page.to('start:from:companion');
+    // On the page for a copy it isn't the question's.
+    page.start.back(); page.to('start:from:companion');
     assert.equal(drop(page, aPhoto()), false);
     page.start.destroy();
-    assert.equal(drop(ask({ ways: ['companion'] }), aPhoto()), false);
+    // Without a tile for a picture one is still taken, and the way back leads to the question.
+    const bare = ask({ ways: [] });
+    assert.equal(drop(bare, aPhoto()), true);
+    await drawn(bare, 24);
+    assert.deepEqual([bare.start.back(), bare.focus(), isQuestion(bare)], [true, 'start:empty', true]);
+    bare.start.destroy();
     // On the page for a picture every picture is that page's: the first one, another one, and a player skin, which it asks
     // about. A file that isn't a picture isn't its.
     const there = ask();
@@ -677,16 +759,15 @@ test('Undo leads back to the picture as it was left, and a picture from outside 
     page.start.destroy();
     const again = createStart(page.body, { t, onStart() {} });
     assert.deepEqual([page.find(key('picture:size')).value, page.find('.ed-view canvas.spr').width], ['32', 32]);
-    page.to('start:back');
-    assert.equal(page.focus(), 'start:from:picture');
-    page.to('start:from:picture');
-    assert.equal(page.find(key('picture:size')).value, '32', 'nor is it gone after the way back');
+    assert.equal(again.back(), false, 'nobody saw the question');
+    assert.equal(page.find(key('picture:size')).value, '32');
     again.destroy();
   } finally { delete globalThis.createImageBitmap; }
 }));
 
-test('a drawing of any kind goes into a clean source', () => {
-  for (const kind of ['legs', 'noLegs', 'floats']) { const source = sourceOf({ art: ['AAAA', 'AAAA', 'A..A', 'A..A'], colors: { A: '#5fb56a' } }, kind); assert.deepEqual([source.kind, cleanSource(source)], [kind, source]); }
+test('a drawing goes into a clean source', () => {
+  const source = sourceOf({ art: ['AAAA', 'AAAA', 'A..A', 'A..A'], colors: { A: '#5fb56a' } });
+  assert.deepEqual([source.kind, cleanSource(source)], ['legs', source]);
 });
 
 // ---------- the frame ----------

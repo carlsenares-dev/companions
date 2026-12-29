@@ -18,6 +18,7 @@ const UP = 22;                   // the little hop off, his pixels per second up
 
 export default {
   label: 'Chain drop',
+  size: 'medium',
   down: true,
   async travel(spot, g, from) {
     const me = g.me, p = me.pose;

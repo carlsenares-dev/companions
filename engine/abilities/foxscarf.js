@@ -7,7 +7,7 @@
 // (Foxi's first).
 
 import { clockNow } from '../clock.js';
-import { wait, animate, tick, lerp, clamp, chance, rand, pick, isCurrent, easeInOut } from '../core.js';
+import { admit, during, wait, animate, tick, lerp, clamp, chance, rand, pick, isCurrent, easeInOut } from '../core.js';
 import { pulse } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -148,6 +148,7 @@ export async function lent([g, gF]) {
 
 export default {
   label: 'Warms friend',
+  size: ['big', 'medium'],
   async idle(g) {
     const me = g.me;
     standHere(me);
@@ -155,6 +156,7 @@ export default {
     const due = !me.idle || clockNow() - (me.lentAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.6 : 1) ? friendNear(me) : null;
     if (friend && hooks.playWith?.(me, [friend], lent)) { me.lentAt = clockNow(); return; }      // together from here
-    if (itsTurn(me, 'foxaway', 4, 8)) await foxOut(g);
+    const away = admit(me, 'foxaway');
+    if (away && itsTurn(me, 'foxaway', 4, 8)) await during(g, away, () => foxOut(g));
   },
 };

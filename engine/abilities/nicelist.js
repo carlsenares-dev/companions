@@ -60,6 +60,7 @@ function listProp(me, top, ground, out, room) {
 }
 export default {
   label: 'Checks list',
+  size: ['medium', null],
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
