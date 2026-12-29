@@ -248,11 +248,6 @@ export function createWeather(host) {
     if (due) { if (on()) upToNow(); else { left = clear(field, wall); lost = wall; } }
     if (on()) tread(prints, field, cast(), due);
     const still = idleIsHeld(), lumps = sync(field, world, now, gap), slid = goneOver(field);
-    {
-      const log = globalThis.__snowlog ??= [], sum = row => Math.round(row.reduce((a, b) => a + b, 0) * 10) / 10;
-      for (const one of field.heaps.values()) if (one.owner !== world.FLOOR && !(typeof one.owner !== 'string')) log.push([Math.round(now), one.owner, 'h', sum(one.h), 'trod', sum(one.trod), 'line', sum(one.line), 'show', sum(one.show), 'limit', sum(one.limit), 'cap', sum(one.cap), 'most', one.most, 'fall', one.fall, 'shaken', +one.shaken, 'shed', +one.shedding, 'gone', one.goneAt, 'whole', !!one.whole, 'bare', one.strip?.bare, 'q', one.strip?.q, 'dirty', +one.dirty, 'waits', +!!one.waits, 'since', one.strip?.since, 'due', +due, 'gap', +!!gap, 'lumps', lumps.length, 'slid', slid.length, 'fell', Math.round(field.fell), 'at', Math.round(field.at), 'shower', shower === null ? 'none' : Math.round(shower.since ?? shower.from ?? 0), 'on', +on(), 'S', field.S].join(' '));
-      if (log.length > 400) log.shift();
-    }
     if (below) soon();
     if (still || !on()) endClumps(clumps);
     else {

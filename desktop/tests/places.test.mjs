@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { STRINGS } from '../../ui/strings.js';
-import { WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, PLACES } from '../app/store.js';
+import { WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS } from '../app/store.js';
 import { servePages, startApp } from './fake-app.mjs';
 
 // Each switch there with how it stands, and each app with what is chosen for it.
@@ -29,7 +29,7 @@ test('where companions go, with and without the permission', { timeout: 120000 }
     return window.evaluate(SHOWN);
   };
   const pagesOn = ['chromium', 'webkit'], mac = { dock: true, pagesOn };
-  assert.deepEqual(await open({ ...mac, accessibility: false }), [[STRINGS.placeIconsMac, true], [STRINGS.placeWindows, true], ['Mail', WINDOWS], ['Chat', WINDOWS]], 'windows and widgets need no permission');
+  assert.deepEqual(await open({ ...mac, accessibility: false }), [[STRINGS.placeIconsMac, true], [STRINGS.placeWindows, true], ['Mail', WINDOWS], ['Chat', WINDOWS], [STRINGS.keepFree, false]], 'windows and widgets need no permission, nor does keeping text free');
   // The permission's row: given before and lost, it says so when the window opens; else once macOS showed no dialog.
   const row = () => app.windows.settings.evaluate(`document.querySelector('.access [data-ui="text"]').textContent`);
   assert.equal(await row(), STRINGS['access.ask']);
@@ -43,29 +43,29 @@ test('where companions go, with and without the permission', { timeout: 120000 }
   assert.equal(await row(), STRINGS['access.again']);
   assert.deepEqual(await open({ dock: false, accessibility: null, pagesOn }), [
     [STRINGS.placeIcons, true], [STRINGS.placeTaskbar, true], [STRINGS.placeWindows, true], [STRINGS.placeApps, true],
-    ['Mail', EVERYWHERE], [STRINGS.itsPages, true], ['Chat', EVERYWHERE], [STRINGS.placeByHand, true],
+    ['Mail', EVERYWHERE], [STRINGS.itsPages, true], ['Chat', EVERYWHERE], [STRINGS.keepFree, false],
   ]);
   assert.deepEqual(await open({ ...mac, accessibility: true }), [
     [STRINGS.placeIconsMac, true], [STRINGS.placeDock, true], [STRINGS.placeWindows, true], [STRINGS.placeApps, true],
-    ['Mail', EVERYWHERE], [STRINGS.itsPages, true], ['Chat', EVERYWHERE], [STRINGS.placeByHand, true],
+    ['Mail', EVERYWHERE], [STRINGS.itsPages, true], ['Chat', EVERYWHERE], [STRINGS.keepFree, false],
   ]);
   await sleep(1300);                                           // (it has asked for the permission once more)
-  for (const key of ['pages:com.example.mail', 'place:byHand']) await click(key);
+  for (const key of ['pages:com.example.mail', 'keepFree']) await click(key);
   await pick('chat', ONLY);
   await sleep(300);
   const saved = () => [WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF].map(key => kept.store[key] ?? null), CHAT = '["com.example.chat"]', MAIL = '["com.example.mail"]';
-  assert.deepEqual([saved(), kept.store[PLACES.byHand]], [[null, CHAT, null, MAIL], 'false']);
-  const now = [['Mail', EVERYWHERE], [STRINGS.itsPages, false], ['Chat', ONLY], [STRINGS.placeByHand, false]];
+  assert.deepEqual([saved(), kept.store[KEYS.keepFree]], [[null, CHAT, null, MAIL], 'true']);
+  const now = [['Mail', EVERYWHERE], [STRINGS.itsPages, false], ['Chat', ONLY], [STRINGS.keepFree, true]];
   assert.deepEqual((await run(SHOWN)).slice(4), now);
   // What is chosen stays when the window opens again, and is saved by the app's name.
   assert.deepEqual((await open({ ...mac, accessibility: true })).slice(4), now);
   await pick('chat', NEVER);
   await run('__companions.store.allSent()');
   assert.deepEqual(saved(), [CHAT, CHAT, null, MAIL]);
-  assert.deepEqual((await open({ ...mac, accessibility: false })).at(-1), ['Chat', NEVER]);
+  assert.deepEqual((await open({ ...mac, accessibility: false })).at(-2), ['Chat', NEVER]);
   await pick('chat', WINDOWS);
   await run('__companions.store.allSent()');
-  assert.deepEqual((await open({ ...mac, accessibility: true })).slice(-2), [['Chat', ONLY], [STRINGS.placeByHand, false]]);
+  assert.deepEqual((await open({ ...mac, accessibility: true })).slice(-2), [['Chat', ONLY], [STRINGS.keepFree, true]]);
   await pick('chat', EVERYWHERE);
   await run('__companions.store.allSent()');
   assert.deepEqual(saved(), ['[]', '[]', CHAT, MAIL], 'everywhere, with its page');

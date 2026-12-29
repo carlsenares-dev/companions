@@ -10,7 +10,7 @@
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver' };
+  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -27,13 +27,12 @@ const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.pi
 export const CLICK_RULE = 'desktop.clickOpens', CLICK_OPENS = `${CLICK_RULE}.`;
 const RULES = ['all', 'none'];
 // Where companions go (src-tauri/src/places.rs reads the same keys): desktop icons, the taskbar's
-// search box, windows, inside apps, and where they cover something (only a person puts one there), 'false'
-// when switched off; the apps switched off on their own, a JSON list of app keys in lower case; the
+// search box, windows and inside apps, 'false' when switched off (and KEYS.keepFree, 'true' when they keep text free); the apps switched off on their own, a JSON list of app keys in lower case; the
 // apps whose web pages are switched on, and those whose are switched off, lists like it; the apps
 // with windows, most recently seen first (`{ app, name, file, web, engine }`, `web`
 // 'page' or 'browser' for apps that show web content, `engine` what draws it, Chromium's if it isn't
 // said; written by the app only).
-export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', windows: 'desktop.places.windows', apps: 'desktop.places.apps', byHand: 'desktop.places.byHand' };
+export const PLACES = { icons: 'desktop.places.icons', taskbar: 'desktop.places.taskbar', windows: 'desktop.places.windows', apps: 'desktop.places.apps' };
 export const WINDOWS_OFF = 'desktop.apps.windowsOff';
 export const APPS_OFF = 'desktop.apps.off';
 export const APPS_PAGES = 'desktop.apps.pages';
@@ -388,7 +387,13 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
-  // Where companions go: `which` is 'icons', 'taskbar', 'windows', 'apps' or 'byHand'; on until switched off.
+  // Whether nobody stays over text and controls (`keepFree` in the overlays' world). Off until somebody switches it on.
+  const keepFree = () => cache.get(KEYS.keepFree) === 'true';
+  function setKeepFree(on) {
+    storage.set(KEYS.keepFree, String(Boolean(on)));
+  }
+
+  // Where companions go: `which` is 'icons', 'taskbar', 'windows' or 'apps'; on until switched off.
   function placeOn(which) {
     if (!Object.hasOwn(PLACES, which)) throw new Error(`no place ${which}`);
     return cache.get(PLACES[which]) !== 'false';
@@ -460,6 +465,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

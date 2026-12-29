@@ -169,7 +169,7 @@ const PARTS = {
     app.tell({ type: 'stored', key: 'desktop.apps.seen', value: JSON.stringify(had.map(({ app: its, name, web }) => ({ app: its, name, ...(web && { web }) }))) });
     for (const [is, key] of [['unasked', 'pictures.ask'], ['asking', 'pictures.asking'], ['allowed', 'access.on'], ['refused', 'pictures.refused']]) {
       app.pictures = is;
-      await hears(() => one('[data-section="pictures"]').textContent.includes(t(key)), key);
+      await hears(() => one('[data-section="pictures"]')?.textContent.includes(t(key)), key);
       await visit(`Settings, the pictures on the desktop: ${is}`, page);
     }
     app.pictures = 'unasked';

@@ -313,8 +313,8 @@ export const STRINGS = {
   placeWindows: 'Windows',
   placeApps: 'Inside apps',
   windowAppsNone: 'Open an app to see it here.',
-  placeByHand: 'Wherever you put them',                  // (nobody goes there by themselves)
-  placeByHandIs: 'Also where they cover something',
+  keepFree: 'Keep text free',                            // they pass over it, but nobody stays there, also where somebody puts them
+  keepFreeIs: 'Nobody stays over text, buttons or pictures',
   chooseApps: 'Choose apps',                             // where companions go with each app: opens the list, each with one of the next four
   chooseAppsChanged: { one: '{n} changed', other: '{n} changed' },   // so many apps have another choice than they had by themselves
   appEverywhere: 'Everywhere',                           // on the app's windows and inside them

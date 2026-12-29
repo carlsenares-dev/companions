@@ -1113,7 +1113,7 @@ mod tests {
 
         /// Those that are left of them all in the window, where "by hand" is switched on or off.
         fn kept(&self, by_hand: bool) -> Vec<Spot> {
-            choose(self.places.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default().with_by_hand(by_hand), &[])
+            choose(self.places.iter().map(|s| Spot { on: On::Window(1), ..s.clone() }).collect(), &SpotRules::default().with_keep_free(!by_hand), &[])
         }
 
         fn sure(&self) -> impl Iterator<Item = &Spot> {
