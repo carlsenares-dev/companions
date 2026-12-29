@@ -6,7 +6,7 @@
 // On its own it mostly has only a look: it finds one thing and puts it back, or sorts a few.
 
 import { clockNow } from '../clock.js';
-import { env, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeOut } from '../core.js';
+import { may, env, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeOut } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -329,8 +329,15 @@ function done(g, pile) {
 
 export default {
   label: 'Tidies up',
+  size: 'small',
   async idle(g) {
     const me = g.me, spots = places(me), all = !me.idle || chance(0.35);
+    const nearby = spots.filter(x => Math.abs(x) === NEAR);
+    if (!may(g, 'big')) {
+      if (all && nearby.length === 2) { standHere(me); await sortFew(g, nearby); }
+      else await findOne(g, false);
+      return;
+    }
     if (spots.length >= 3 && (all || chance(0.45))) {
       standHere(me);
       if (all && spots.length >= 4) await tidy(g, spots); else await sortFew(g, spots);

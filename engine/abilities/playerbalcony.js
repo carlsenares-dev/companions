@@ -265,6 +265,7 @@ export async function balcony(g, dir) {
 
 export default {
   label: 'Builds balcony',
+  size: 'medium',
   room: me => openEnd(me) !== 0,
   async idle(g) {
     const dir = openEnd(g.me);

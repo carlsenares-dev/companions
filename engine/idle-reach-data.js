@@ -4963,28 +4963,54 @@ export const IDLE_REACH = {
       "left": 14,
       "right": 14,
       "solo": true,
-      "local": true
+      "local": true,
+      "small": {
+        "up": 18,
+        "left": 10,
+        "right": 10,
+        "solo": true,
+        "local": true
+      }
     },
     "playerlikeness": {
       "up": 33,
       "left": 26,
       "right": 26,
       "solo": true,
-      "local": true
+      "local": true,
+      "small": {
+        "up": 33,
+        "left": 23,
+        "right": 23,
+        "local": true
+      }
     },
     "playerpockets": {
       "up": 38,
       "left": 34,
       "right": 34,
       "solo": true,
-      "local": false
+      "local": false,
+      "small": {
+        "up": 24,
+        "left": 18,
+        "right": 18,
+        "local": true
+      }
     },
     "playerswap": {
       "up": 18,
       "left": 7,
       "right": 7,
       "solo": true,
-      "local": true
+      "local": true,
+      "small": {
+        "up": 18,
+        "left": 7,
+        "right": 7,
+        "solo": true,
+        "local": true
+      }
     },
     "playerhide": {
       "up": 18,
@@ -5019,14 +5045,27 @@ export const IDLE_REACH = {
       "left": 22,
       "right": 22,
       "solo": true,
-      "local": true
+      "local": true,
+      "small": {
+        "up": 26,
+        "left": 12,
+        "right": 12,
+        "local": true
+      }
     },
     "playercake": {
       "up": 21,
       "left": 30,
       "right": 30,
       "solo": true,
-      "local": true
+      "local": true,
+      "small": {
+        "up": 21,
+        "left": 30,
+        "right": 30,
+        "solo": true,
+        "local": true
+      }
     }
   }
 };

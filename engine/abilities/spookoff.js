@@ -8,6 +8,8 @@
 // Playing together needs the host's hooks.playWith (runtime/index.js), and of Mallow only where it
 // is, its eyes, and its own boo and giggle (spook.js).
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, easeOut } from '../core.js';
 import { cast, setShape, fits } from '../companion.js';
@@ -44,16 +46,24 @@ async function spookyFace(g, candle, dir) {
   await glowing;
 }
 
+function meeting(A, B) {
+  const s = A.s;
+  const base = B.anchor && baseOf(B.anchor), q = base?.geom();
+  if (!q || !fits(A, base)) return null;
+  const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s;
+  const from = Math.sign(A.x - B.x) || 1, side = [from, -from].find(k => B.x + k * GAP * s >= lo && B.x + k * GAP * s <= hi);
+  if (!side) return null;
+  return canMakeRoom([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s) ? { base, q, side } : null;
+}
+
 // The spook-off, with both run tokens (its own first). (Exported for the gallery's strip of it.)
 export async function spookOff(gA, gB) {
   const A = gA.me, B = gB.me, s = A.s;
   standHere(A); standHere(B);
-  const base = B.anchor && baseOf(B.anchor), q = base?.geom();
-  if (!q || !fits(A, base)) return practise(gA);
-  const lo = q.x1 + 12 * s, hi = (base === FLOOR ? castleLeft() : q.x2) - 12 * s;
-  const from = Math.sign(A.x - B.x) || 1, side = [from, -from].find(k => B.x + k * GAP * s >= lo && B.x + k * GAP * s <= hi);
-  if (!side) return practise(gA);
-  hooks.makeRoom?.([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s);
+  const place = meeting(A, B);
+  if (!place) return practise(gA);
+  const { base, q, side } = place;
+  if (hooks.makeRoom?.([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s) === false) return practise(gA);
   B.pose.eyes = side > 0 ? 'right' : 'left';
   await travelTo({ ledge: base, dx: B.x + side * GAP * s - q.x1, rest: 'stand' }, gA);
   if (!A.anchor || baseOf(A.anchor).id !== base.id) return;      // (it couldn't get there)
@@ -121,13 +131,14 @@ export default {
   label: 'Scares Mallow',
   size: 'medium',
   // Who it does this with (Show me brings Mallow on screen when it isn't: runtime/showme.js).
+  roomForPair: meeting,
   partners: [FRIEND],
   async idle(g) {
     const me = g.me;
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.spookOffAt ?? -Infinity) > AGAIN * gatherings().wait;
     const ghost = due && me.anchor ? cast.find(o => o.design.id === FRIEND && free(me, o)) : null;
-    if (ghost && hooks.playWith?.(me, [ghost], ([gA, gB]) => spookOff(gA, gB))) { me.spookOffAt = clockNow(); return; }
+    if (ghost && (!modeOf(me) || meeting(me, ghost)) && hooks.playWith?.(me, [ghost], ([gA, gB]) => spookOff(gA, gB))) { me.spookOffAt = clockNow(); return; }
     await practise(g);
   },
 };

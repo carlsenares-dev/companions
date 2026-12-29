@@ -6,6 +6,7 @@
 //
 // For a companion with three heads (heads.js: Cerberus).
 
+import { canMakeRoom } from '../records.js';
 import { wait, animate, lerp, rand, pick, chance, isCurrent } from '../core.js';
 import { setShape, pulse, handPoint } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
@@ -63,7 +64,12 @@ async function digUp(g, dir) {
   } finally { heads.done(); me.rot = 0; }
 }
 
+function roomForPair(me, H, side = sideFor(H, Math.sign(me.x - H.x) || 1)) {
+  return side && canMakeRoom([me, H, { x: H.x + side * BESIDE * H.s, y: H.y }], 16 * H.s);
+}
+
 export default {
+  roomForPair,
   label: 'Brings fruit',
   size: 'medium',
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
@@ -72,7 +78,7 @@ export default {
     const me = g.me, s = me.s;
     if (me.anchor?.rest !== 'stand') return;
     const H = freeHades(me), side = H ? sideFor(H, Math.sign(me.x - H.x) || 1) : 0;
-    if (H && side && hooks.playWith?.(me, [H], ([gC, gH]) => bring(gC, gH, side))) return;
+    if (H && side && roomForPair(me, H, side) && hooks.playWith?.(me, [H], ([gC, gH]) => bring(gC, gH, side))) return;
     // Nobody to bring it to: a game with it, and it's buried again for later.
     const dir = chance(0.5) ? 1 : -1, fruit = await digUp(g, dir), heads = headsOf(me), st = heads.st;
     try {
@@ -104,7 +110,7 @@ export default {
 async function bring(gC, gH, side) {
   const C = gC.me, H = gH.me, s = H.s;
   standHere(C); standHere(H);
-  hooks.makeRoom?.([C, H, { x: H.x + side * BESIDE * s, y: H.y }], 16 * s);   // (anyone in the way moves aside)
+  if (hooks.makeRoom?.([C, H, { x: H.x + side * BESIDE * s, y: H.y }], 16 * s) === false) return;   // (anyone in the way moves aside)
   const fruit = await digUp(gC, Math.sign(H.x - C.x) || 1);
   let stuck = null;
   try {

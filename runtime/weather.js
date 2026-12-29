@@ -7,11 +7,11 @@ import { clamp } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { SHOWER_AGO, WEATHER_PILES, beginsSnow, helpingsOf, isWeather, knowsOften, oneMore, snowsAlways } from '../engine/weather-options.js';
 import { SNOW_TIMES } from '../engine/weather/snow-times.js';
-import { beganAt, snowsUntil, snowToStop } from '../engine/weather/showers.js';
+import { beganAt, snowsUntil, snowToStop, snowedBetween } from '../engine/weather/showers.js';
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
-const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', overFull: 'weather.overFull', kind: 'weather' };
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
 const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
@@ -25,18 +25,18 @@ function timesOf(value) {
 // `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `dances()`: engine/together.js, with
 // what everybody dances, or null while that isn't here. `failed(text)` hears that it ended with an error.
-export function createWeatherSlot({ load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
+export function createWeatherSlot({ controls, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
   for (const field of Object.keys(KEYS)) saved[field] = store.get(KEYS[field]);
   let times = timesOf(saved.started);
   const endAt = wall => times.ended <= wall + 1000 ? times.ended : 0;
-  const on = () => isWeather(saved.kind), balls = () => String(saved.balls) !== 'false';
-  const often = () => knowsOften(saved.often) ? saved.often : 'sometimes';
+  const balls = () => String(saved.balls) !== 'false';
   // (`more` is saved with the `started` it is for: the two can come from another page one after the other, and until both are here it is none.)
   const options = (wall = Date.now()) => ({
-    kind: on() ? saved.kind : 'off',
-    often: often(),
+    kind: isWeather(saved.kind) ? saved.kind : 'off',
+    ...(saved.calm && { calm: saved.calm }),
+    often: knowsOften(saved.often) ? saved.often : 'sometimes',
     started: times.started,
     ended: endAt(wall),
     more: times.started > endAt(wall) ? helpingsOf(saved.more, times.started) : 0,
@@ -47,12 +47,28 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
   });
   // The same with the names as they are saved, also those this version doesn't know: what a way back puts there again.
   const chosen = () => ({ ...options(), ...Object.fromEntries(['kind', 'often', 'piles'].filter(field => saved[field] != null).map(field => [field, saved[field]])) });
-  // For a Show me there is weather as long as that lasts, whatever is chosen: nothing of it is saved, and options() stays what a person chose.
-  let shows = 0, since = null;               // how many want that now, and when it began to snow for them (null: as chosen)
+  let rules, settling = null;
+  const inForce = (wall = Date.now()) => rules ? rules.apply(options(wall)) : options(wall);
+  const on = () => isWeather(rules ? rules.kind() : saved.kind);
+  // A Show me borrows its snow until the last one ends.
+  let shows = 0, since = null;
   const wanted = () => on() || shows > 0;
-  const clears = (wall, ended) => ended > 0 && wall < ended + clearsIn && !((since ?? times.started) > ended && (since ?? times.started) <= wall)
-    && !(on() && snowsUntil(wall, often(), 0, ended) > wall);
-  const asked = wall => (shows ? { ...options(wall), ...(since !== null && { started: since, more: 0 }), ...(!on() && { kind: 'snow', often: 'rarely', balls: false }) } : options(wall));
+  function clears(wall, ended) {
+    if (rules && shows) return false;
+    if (rules?.clearing(wall)) return true;
+    if (!ended || wall >= ended + clearsIn) return false;
+    const now = inForce(wall), start = since ?? now.started;
+    return !(start > ended && start <= wall) && !(on() && snowsUntil(wall, now.often, 0, ended) > wall);
+  }
+  function asked(wall) {
+    const next = inForce(wall);
+    if (shows) {
+      if (since !== null) Object.assign(next, { started: since, more: 0 });
+      if (!on()) Object.assign(next, { kind: 'snow', often: 'rarely', balls: false });
+      if (rules) rules.show(next, wall);
+    } else rules?.thaw(next, wall, toldEnd);
+    return next;
+  }
 
   let make = null, loading = false;          // the module's createWeather, once it's here
   let it = null, told = false;               // the one it made, and whether that knows the latest choice
@@ -61,22 +77,14 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
   let failed = false, stepped = null;        // stepped: the time of the frame it has stepped in
   let choice = 0;                            // counts the changes of the choice
   let changed = null;                        // when it changed for the first time since the one it made was told (wall clock; null: it wasn't)
-  let settling = null;                       // the shower whose snow is to be seen settling once it is told of that, by its `started`
 
-  // Since when it snows, for a choice that begins a snowfall: from now on. Where it snows already, from now on without a break, it is the snowfall there is, with what somebody asked for in it.
-  function startsAt(wall) {
-    const { kind, often, started, ended } = options(wall), now = Math.max(wall, ended + 1);
-    if (kind === 'off' || !(snowsUntil(wall, often, started, ended) > wall)) return now;
-    const began = beganAt(wall, often, started, ended);
-    return started >= began && started <= wall ? started : began;
-  }
   // Each field on its own. Switched on without a time, a shower begins now; and so does snow without a break (beginsSnow in weather-options.js). (`more` as a number, as options() gives it, is for the shower there is then.)
-  function set(next) {
+  function set(next, received = false) {
     const wall = Date.now(), before = endAt(wall);
-    if (next.started == null && beginsSnow(options(wall), next)) next = { ...next, started: startsAt(wall) };
+    if (!received && next.started == null && controls) next = host.edit(next, wall);
     if (next.started != null || next.ended != null) {
       const read = timesOf(next.started ?? times.started), paired = typeof next.started === 'string' && next.started.includes(':');
-      const ended = next.ended != null ? timesOf(next.ended).started : paired ? read.ended : before;
+      const ended = next.ended != null ? timesOf(next.ended).started : paired || received ? read.ended : before;
       times = { started: read.started, ended };
       next = { ...next, started: ended ? `${read.started}:${ended}` : read.started };
     }
@@ -84,16 +92,25 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     for (const field of Object.keys(KEYS)) {
       if (next[field] == null) continue;
       saved[field] = next[field];
-      store.set(KEYS[field], String(next[field]));
+      if (!received) store.set(KEYS[field], String(next[field]));
     }
+    tellAgain(wall, before, next, received);
+  }
+  function tellAgain(wall, before, next, received) {
+    rules?.update(wall, next, !!it, received);
     told = failed = false; choice++; changed ??= wall;
     // Off, or without balls, its things are gone at once, also while paused, out of the hand too. It hears of that before
     // anything newer (step).
-    if (!on()) wentOff = { ...wentOff, kind: 'off' };
+    if (!on() && !(rules && shows)) wentOff = { ...wentOff, kind: 'off' };
     if (!balls()) wentOff = { ...wentOff, balls: false };
     const ended = endAt(wall);
     if (ended > before && since !== null && since <= ended) since = null;
+    if (rules && shows && !on()) since ??= Math.max(wall, ended + 1);
     if (!on() || !balls() || ended > before) grabs?.clear();
+    if (rules && !on() && !shows) tellNow(wall);
+  }
+  function tellNow(wall) {
+    try { it?.set(asked(wall)); } catch (e) { fail(e); }
   }
 
   async function bring() {
@@ -128,35 +145,31 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     wentOff = null;
     return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone, dances,
       things: { add: thing => { const wall = Date.now(); if (on() && balls() && !clears(wall, endAt(wall))) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
-      hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
+      hittable: rules ? (...args) => shows || !on() ? 'no' : hittable(...args) : hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
   }
   // There is weather until over() is called. Where it is off it snows from now on; where it is on, only once falls(me) says that this one is in its place, if none lies there and it doesn't snow by
   // then anyway.
   function show() {
     const snows = () => { const wall = Date.now(); since = Math.max(wall, endAt(wall) + 1); told = false; };
     const wall = Date.now();
-    if (!shows++ && (!on() || clears(wall, endAt(wall)))) snows();
+    if (!shows && rules) { rules.pause(); grabs?.clear(); told = failed = false; }
+    if (!shows && (!on() || clears(wall, endAt(wall)))) snows();
+    shows++;
+    if (shows === 1 && rules) tellNow(wall);
     let over = false;
     return {
       falls(me) { if (!over && since === null && !it?.lies?.(me) && !hooks.weather?.snows?.()) snows(); },
       // (Switched off meanwhile, it was told of snow as long as that lasted.)
-      over() { if (!over && !--shows) { if (since !== null || !on()) told = false; since = null; } over = true; },
+      over() {
+        if (!over && !--shows) {
+          rules?.over();
+          if (rules || since !== null || !on()) told = false;
+          since = null;
+        }
+        over = true;
+      },
     };
   }
-  // When a shower that is asked for now begins, for its `started`: `ago` ms before this, and then its snow is to be seen settling. (That is said here only: whoever else hears of that `started`, another
-  // page or this one the next time, shows all of the snow at once.) Null where it snows always, and has for as long as that, or more was asked for in it (that is saved for the `started` there is).
-  function begins(ago) {
-    const wall = Date.now(), before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Math.max(wall - before, endAt(wall) + 1), now = options(wall);
-    if (snowsAlways(now) && (now.started <= started || now.more)) return null;
-    settling = started < wall ? started : null;
-    return started;
-  }
-  // What to choose for more snow now (weather-options.js), or null while it's off.
-  const adds = () => (on() ? oneMore(options(), Date.now()) : null);
-  const stops = () => {
-    const wall = Date.now();
-    return load && cast.length && snowToStop(options(wall), wall).canStop ? { ended: wall } : null;
-  };
   // Each frame, once the world was read and before anybody moves.
   function step(now) {
     if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
@@ -167,13 +180,14 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
     stepped = now;
     try {
       // When nobody saw it clear away, begin with a clean field. A new shower can have fallen in the meantime.
-      if (it && (newStop || wasClearing) && ended > 0 && wall >= ended + clearsIn) end();
-      const offFirst = it && newStop && !clearing;
+      if (!(rules && shows) && (rules?.melted(wall) || it && !clearing && (newStop || wasClearing) && ended > 0 && wall >= ended + clearsIn)) end();
+      if (rules && !it && !wanted()) return;
+      const offFirst = it && newStop && !clearing && !(rules && shows);
       it ??= begin();
       if (!told || toldEnd !== ended || wasClearing !== clearing) {
         const missed = wentOff;
         told = !offFirst; wentOff = null;
-        if (missed && on() && !offFirst && !clearing && (missed.kind || balls())) it.set({ ...options(wall), ...missed });
+        if (missed && on() && !offFirst && !clearing && (missed.kind || balls())) it.set({ ...inForce(wall), ...missed });
         const next = asked(wall);
         if (offFirst || clearing) next.kind = 'off';
         it.set(next, { settles: next.started === settling, changed });      // (nothing is told while paused: what fell since then fell by the new choice)
@@ -200,5 +214,62 @@ export function createWeatherSlot({ load, store, idle, resting, saving, hinting 
   const counts = () => it?.counts?.() ?? null;
   function destroy() { load = null; end(); }
 
-  return { on, options, chosen, set, begins, adds, stops, show, step, draw, level, counts, code, destroy };
+  // A page job always supplies its own start. Only a host with settings
+  // needs the commands and the distinction between an edit and a relay.
+  const host = controls?.({ saved, options, inForce, endAt, set, tellAgain,
+    available: () => load, settle: start => { settling = start; }, follow: value => { rules = value; } });
+  const none = () => null;
+  return { on, options, chosen, set, show, step, draw, level, counts, code, destroy,
+    ...(host ?? { begins: none, adds: none, stops: none }) };
+}
+
+export function weatherControls({ saved, options, inForce, endAt, set, tellAgain, available, settle, follow }) {
+  let rules;
+  // Since when it snows, for a choice that begins a snowfall: from now on. Where it snows already, from now on without a break, it is the snowfall there is, with what somebody asked for in it.
+  function startsAt(wall) {
+    const { kind, often, started, ended } = inForce(wall), now = Math.max(wall, endAt(wall) + 1);
+    if (kind === 'off' || !(snowsUntil(wall, often, started, ended) > wall)) return now;
+    const began = beganAt(wall, often, started, ended);
+    return started >= began && started <= wall ? started : began;
+  }
+  // When a shower that is asked for now begins, for its `started`: `ago` ms before this, and then its snow is to be seen settling. (That is said here only: whoever else hears of that `started`, another
+  // page or this one the next time, shows all of the snow at once.) Null where it snows always, and has for as long as that, or more was asked for in it (that is saved for the `started` there is).
+  function begins(ago) {
+    const wall = Date.now(), before = clamp(Number(ago) || 0, 0, SHOWER_AGO), started = Math.max(wall - before, endAt(wall) + 1), now = inForce(wall);
+    if (snowsAlways(now) && (now.started <= started || now.more)) return null;
+    settle(started < wall ? started : null);
+    return started;
+  }
+  // What to choose for more snow now (weather-options.js), or null while it's off.
+  function adds() {
+    const wall = Date.now(), now = inForce(wall);
+    if (!isWeather(now.kind)) return null;
+    // A natural shower cut here can extend past now. Only a saved stop
+    // can put a new request in the future.
+    if (!snowsAlways(now)) now.ended = endAt(wall);
+    const next = oneMore(now, wall);
+    if (now.started !== options(wall).started && next.started == null) next.started = now.started;
+    return next;
+  }
+  const stops = () => {
+    const wall = Date.now();
+    return available() && cast.length && snowToStop(inForce(wall), wall).canStop ? { ended: wall } : null;
+  };
+  return {
+    begins, adds, stops, inForce,
+    edit(next, wall) {
+      const change = rules ? { ...next, kind: rules.kind(next) } : next;
+      return beginsSnow(inForce(wall), change) ? { ...next, started: startsAt(wall) } : next;
+    },
+    read: next => set(next, true),
+    follow(makeRules, stop) {
+      rules = makeRules({ saved, options, inForce, snowsUntil, snowsAlways, snowedBetween, times: SNOW_TIMES, stop });
+      follow(rules);
+      return mode => {
+        const wall = Date.now();
+        rules.mode(mode, wall);
+        tellAgain(wall, endAt(wall));
+      };
+    },
+  };
 }

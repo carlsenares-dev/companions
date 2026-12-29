@@ -209,6 +209,7 @@ export async function hideAndSeek([mine, others]) {
 
 export default {
   label: 'Hide-and-seek',
+  size: [null, 'medium'],
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

@@ -6,7 +6,8 @@
 import { clockNow } from '../clock.js';
 import { may, tick, wait, clamp, animate, easeInOut, lerp } from '../core.js';
 import { standHere } from '../acts.js';
-import { NOTES, PARTY_COLORS } from '../props.js';
+import { PARTY_COLORS } from '../game-art.js';
+import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 
 const BEAT = 330;                // ms per beat (about 180 BPM: a rave)

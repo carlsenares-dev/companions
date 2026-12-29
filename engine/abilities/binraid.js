@@ -18,7 +18,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { friendNow } from './bitride.js';
 import { holding } from './footing.js';
-import { comeBeside } from './gatherflowers.js';
+import { canMeet, comeBeside } from './gatherflowers.js';
 import { roomBeside } from './roombeside.js';
 import { mouthOf, paperBall, CRUMPLE, PAPER_BITS } from './burp.js';
 import { APPLE } from './snack.js';
@@ -153,6 +153,8 @@ async function ownCan(g) {
   }
 }
 
+const roomForPair = (me, binny) => canMeet(me, binny, Math.ceil((me.shapes.normal.bw + binny.shapes.normal.bw) / 2) + 3, false);
+
 // It eases the lid aside, turns one apple core from paw to paw, takes a bite and shuts the can.
 async function quiet(g) {
   const me = g.me, p = me.pose;
@@ -216,6 +218,7 @@ async function quiet(g) {
 }
 
 export default {
+  roomForPair,
   label: 'Robs Binny',
   size: ['small', 'big'],
   partners: ['recycle-bin'],
@@ -226,7 +229,7 @@ export default {
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.raidedAt ?? -Infinity) > AGAIN * gatherings().wait;
     const binny = due && (await friendNow(g, 'recycle-bin'));
-    if (binny && hooks.playWith?.(me, [binny], ([gR, gB]) => raid(gR, gB))) { me.raidedAt = clockNow(); return; }   // together from here
+    if (binny && roomForPair(me, binny) && hooks.playWith?.(me, [binny], ([gR, gB]) => raid(gR, gB))) { me.raidedAt = clockNow(); return; }   // together from here
     if (!due && chance(0.5)) { await lookAround(g); return; }
     await ownCan(g);
   },

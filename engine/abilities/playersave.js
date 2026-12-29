@@ -4,17 +4,23 @@
 
 import { spotPoint } from '../companion.js';
 import { upInstead } from '../travel.js';
-import { cross } from './playerbridge.js';
+import { cross, quietTrip } from './playerbridge.js';
 import { plunge, duckOff } from './playerplunge.js';
 
 export default {
   label: 'Pool landing',
+  size: 'medium',
   down: true,
+  smallTrip: (me, dx, dy) => dy >= 4 * me.s && Math.abs(dx) <= 22 * me.s,
   async travel(spot, g, from) {
     const me = g.me;
     let end = spotPoint(me, spot);
     if (!end) return;
     if (end.y < me.y + 4 * me.s) return upInstead(spot, g, from);
+    if (from && quietTrip(me)) {
+      await plunge(g, () => (end = spotPoint(me, spot) || end), { calm: true, little: true });
+      return;
+    }
     if (from) return cross(spot, g, from);
     const duck = await plunge(g, () => (end = spotPoint(me, spot) || end));
     return duckOff(g, duck);

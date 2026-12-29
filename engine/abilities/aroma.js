@@ -7,8 +7,10 @@
 // Waking and calling others is something together, so it's paced for the screen (gatherings).
 // sniffed() is the visit itself, with both run tokens (Mocha's first), for the gallery.
 
+import { modeOf } from '../modes.js';
+import { bystander } from '../records.js';
 import { clockNow } from '../clock.js';
-import { admit, effect, env, may, wait, animate, tick, stoppable, clamp, lerp, rand, easeInOut } from '../core.js';
+import { env, may, wait, animate, tick, stoppable, clamp, lerp, rand, easeInOut } from '../core.js';
 import { cast, setShape } from '../companion.js';
 import { hooks, standHere, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -83,18 +85,18 @@ function sniffs(me, o) {
 }
 
 // The scent finds a sleeper, and it wakes.
-export async function wakes(g, o, decision = admit(g.me, 'wake', [o])) {
-  if (!decision) return;
+export async function wakes(g, o) {
+  if (!bystander(o, 'wake')) return;
   const here = recipient(o);
   if (!here() || !o.sleeping) return;
-  g = stoppable(g, () => !here());
+  g = stoppable(g, () => !here() || !bystander(o, 'wake'));
   const me = g.me, p = me.pose;
   p.eyes = o.x > me.x ? 'right' : 'left';
   const scent = scentTo(me, o);
   try {
     await animate(scent.ms, g, t => { scent.to = t; });
     for (let k = 0; k < 3 && o.sleeping; k++) { sniffs(me, o); await wait(420, g); }
-    if (o.sleeping && o.alpha > 0 && effect(o, decision)) o.wakeRequest = true;
+    if (o.sleeping && o.alpha > 0 && bystander(o, 'wake')) o.wakeRequest ||= modeOf(o) ? 'noise' : true;
     await animate(500, g, t => { scent.from = t; });
     for (const t0 = clockNow(); o.sleeping && clockNow() - t0 < 3000;) await tick(g);
     if (!o.sleeping && o.alpha > 0) {
@@ -184,14 +186,12 @@ export default {
     if (!me.anchor) return;
     const due = !me.idle || clockNow() - (me.aromaAt ?? -Infinity) > AGAIN * gatherings().wait;
     const near = (a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y);
-    const asleep = due && cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome).sort(near)[0];
-    const scent = asleep && admit(me, 'wake', [asleep]);
-    if (asleep && !scent) return;
+    const asleep = due && cast.filter(o => o !== me && o.sleeping && o.alpha > 0.5 && !o.atHome && bystander(o, 'wake')).sort(near)[0];
     standHere(me);
     setShape(me, 'normal', 'front');
     if (due) {
       if (asleep && !may(g, 'big', [asleep])) return quiet(g);
-      if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep, scent); return; }
+      if (asleep) { me.aromaAt = clockNow(); await wakes(g, asleep); return; }
       const friend = cast.filter(o => free(me, o)).sort(near)[0];
       if (friend && hooks.playWith?.(me, [friend], ([a, b]) => sniffed(a, b))) { me.aromaAt = clockNow(); return; }
     }

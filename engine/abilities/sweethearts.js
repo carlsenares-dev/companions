@@ -11,6 +11,8 @@
 // companion has (where it is, walking, jumping, a pose, its tint, where its eyes are drawn): it works
 // whatever Ares wears.
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, clamp, chance, easeOut } from '../core.js';
 import { cast, setShape, pulse, fits, pointOf } from '../companion.js';
@@ -57,16 +59,24 @@ function blushProp(owner, o) {
   return prop;
 }
 
+function meeting(A, B) {
+  const s = A.s;
+  const base = B.anchor && baseOf(B.anchor), q = base?.geom();
+  if (!q || !fits(A, base)) return null;
+  const from = Math.sign(A.x - B.x) || 1, room = k => B.x + k * GAP * s > q.x1 + 9 * s && B.x + k * GAP * s < q.x2 - 9 * s;
+  const side = [from, -from].find(room);
+  if (!side) return null;
+  return canMakeRoom([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s) ? { base, side } : null;
+}
+
 // She goes over to him, face to face on his surface: which side of him she's on, or 0.
 async function goTo(gA, gB) {
   const A = gA.me, B = gB.me, s = A.s;
   standHere(A); standHere(B);
-  const base = B.anchor && baseOf(B.anchor), q = base?.geom();
-  if (!q || !fits(A, base)) return 0;
-  const from = Math.sign(A.x - B.x) || 1, room = k => B.x + k * GAP * s > q.x1 + 9 * s && B.x + k * GAP * s < q.x2 - 9 * s;
-  const side = [from, -from].find(room);
-  if (!side) return 0;
-  hooks.makeRoom?.([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s);
+  const place = meeting(A, B);
+  if (!place) return 0;
+  const { base, side } = place;
+  if (hooks.makeRoom?.([A, B, { x: B.x + side * GAP * s, y: B.y }], 14 * s) === false) return 0;
   floatHeart(A, A.x, top(A) - 2 * s, { size: 1 });
   B.pose.eyes = side > 0 ? 'right' : 'left';                 // he sees her coming
   await travelTo(at(base, B.x + side * GAP * s), gA);
@@ -226,13 +236,14 @@ export default {
   label: 'Loves Ares',
   size: ['small', 'big'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
+  roomForPair: meeting,
   partners: ['ares'],
   async idle(g) {
     const me = g.me, ares = cast.find(o => o.design.id === 'ares' && free(me, o));
     if (!me.anchor || me.anchor.rest === 'lean') return;
     // (On her own, not too often; asked to, any time.)
     const due = !me.idle || clockNow() - (me.metAresAt ?? -Infinity) > AGAIN;
-    if (ares && due && hooks.playWith?.(me, [ares], ([gA, gB]) => sweethearts(gA, gB))) { me.metAresAt = clockNow(); return; }   // together from here
+    if (ares && due && (!modeOf(me) || meeting(me, ares)) && hooks.playWith?.(me, [ares], ([gA, gB]) => sweethearts(gA, gB))) { me.metAresAt = clockNow(); return; }   // together from here
     standHere(me);
     await daydream(g);
   },

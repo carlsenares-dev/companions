@@ -9,6 +9,7 @@
 // It comes now and then instead of stacking and bridging (playerbridge.js), and only where there's
 // room for it: a bit of ground, not too far, and some sky. Where there isn't, it goes its usual way.
 
+import { doing, bystander } from '../records.js';
 import { glance } from './recipient.js';
 import { clockNow, later } from '../clock.js';
 import { env, animate, wait, chance, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
@@ -101,7 +102,7 @@ const smoke = (x, y, s, n = 1, wide = 4) => { for (let k = 0; k < n; k++) fx.emi
 
 // Bang: a flower of sparks in every color, each ray a big one with smaller ones behind it, round a
 // golden heart, and a twinkle after it.
-function flower(x, y, s) {
+function flower(x, y, s, event) {
   fx.burst(x, y, s, ['#FFFFFF', '#FFF6D0'], 10, 13, 0, 260);
   const ray = (a, v, size, color, life) => fx.emit({ kind: 'square', x, y, vx: Math.cos(a) * v * s, vy: Math.sin(a) * v * s, g: 9 * s, life: life * rand(0.9, 1.1), size, color, shrink: true, fade: 1 });
   for (let k = 0; k < 14; k++) {
@@ -109,11 +110,11 @@ function flower(x, y, s) {
     ray(a, v, 2.4, `hsl(${hue} 95% 62%)`, 1000); ray(a, v * 0.82, 1.7, `hsl(${hue} 95% 70%)`, 880); ray(a, v * 0.64, 1.1, `hsl(${hue} 95% 78%)`, 760);
   }
   for (let k = 0; k < 9; k++) ray((k / 9) * Math.PI * 2 + 0.3, 9, 1.6, GOLD, 820);
-  for (let k = 0; k < 7; k++) { const a = rand(0, Math.PI * 2), d = rand(8, 20) * s; later(() => fx.star(x + Math.cos(a) * d, y + Math.sin(a) * d + 3 * s, 420), 330 + k * 60); }
+  for (let k = 0; k < 7; k++) { const a = rand(0, Math.PI * 2), d = rand(8, 20) * s; later(() => !event?.over && fx.star(x + Math.cos(a) * d, y + Math.sin(a) * d + 3 * s, 420), 330 + k * 60); }
 }
 // The others look up at it.
 export function lookUp(me, ms = 900) {
-  for (const o of cast) if (free(me, o) && o.pose.eyes === 'center' && Math.hypot(o.x - me.x, o.y - me.y) < 170 * me.s) later(glance(o, 'up'), ms);
+  for (const o of cast) if (free(me, o) && bystander(o, 'look') && o.pose.eyes === 'center' && Math.hypot(o.x - me.x, o.y - me.y) < 170 * me.s) later(glance(o, 'up'), ms);
 }
 
 // ---------- the trip ----------
@@ -223,7 +224,7 @@ export async function blastOff(spot, g, from, plan = rocketSpot(g.me, spot, from
         at = { x: curve(from0.x, from0.x - way * 22 * s, burstAt.x, fly), y: curve(from0.y, from0.y - 4 * s, burstAt.y, fly) };
         rocket.rot = way * lerp(-0.9, 0.35, fly);
         spit(rocket.point(0, STEM - 1), s, -rocket.rot, 3);
-      } else if (!gone) { gone = true; props.delete(rocket); flower(burstAt.x, burstAt.y, s); lookUp(me); }
+      } else if (!gone) { gone = true; props.delete(rocket); flower(burstAt.x, burstAt.y, s, doing(me)?.event); lookUp(me); }
       me.s = Math.round(lerp(s, scale, clamp((t - 0.35) / 0.3, 0, 1)));
       seat = { x: lerp(seat0.x, e.x, t), y: lerp(seat0.y, e.y, t) - 4 * (high * 0.4 + 4) * s * t * (1 - t) };
       tilt = lerp(tilt0, 0, smooth(t * 1.6)) + way * 0.2 * Math.sin(t * 10) * (1 - t);
@@ -256,6 +257,7 @@ export async function blastOff(spot, g, from, plan = rocketSpot(g.me, spot, from
 
 export default {
   label: 'Firework ride',
+  size: 'big',
   up: true,
   often: 1,
   // Where there's no room for the rocket it goes another way (blastOff).

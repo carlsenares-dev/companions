@@ -11,6 +11,8 @@
 // It needs a "neck" in its design's side view (its head goes down to the ground), "mouth" there, and
 // the side look "snap" (its mouth open).
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, lerp, rand, chance, clamp, easeOut, easeInOut } from '../core.js';
 import { cast, setShape } from '../companion.js';
@@ -220,16 +222,23 @@ async function sneak(g, berry, dir) {
 
 // ---------- with a friend ----------
 // The whole scene, with both run tokens. (Exported for the gallery's strip of it.)
-export async function stopped([g, f]) {
-  const me = g.me, friend = f.me, p = me.pose, s = me.s;
-  standHere(me); standHere(friend);
+function stageSide(me, friend) {
+  const s = me.s;
   const way = me.anchor && ends(me);
-  if (!way) return;
+  if (!way) return null;
   // The friend stands in its way, on the side it's on if there's room there.
   const side = Math.sign(friend.x - me.x) || 1, fits = d => (d > 0 ? way.hi - me.x : me.x - way.lo) >= STAGE * s;
   const dir = fits(side) ? side : fits(-side) ? -side : 0;
-  if (!dir) return alone(g);
-  hooks.makeRoom?.([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s);
+  return dir && canMakeRoom([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s) ? { way, dir } : null;
+}
+
+export async function stopped([g, f]) {
+  const me = g.me, friend = f.me, p = me.pose, s = me.s;
+  standHere(me); standHere(friend);
+  const stage = stageSide(me, friend);
+  if (!stage) return alone(g);
+  const { way, dir } = stage;
+  if (hooks.makeRoom?.([me, friend, { x: me.x + dir * STAGE * s, y: me.y }], 12 * s) === false) return;
   p.eyes = dir > 0 ? 'right' : 'left';
   await travelTo({ ledge: way.base, dx: me.x + dir * STAGE * s - way.base.geom().x1, rest: 'stand' }, f);
   if (!sameSurface(me, friend)) return alone(g);           // (it couldn't get there)
@@ -288,7 +297,7 @@ export default {
     // says); asked to, whenever there is one.
     const due = !me.idle || clockNow() - (me.berryAt ?? -Infinity) > AGAIN * gatherings().wait;
     const friend = due && chance(me.idle ? 0.5 : 1) ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] : null;
-    if (friend && hooks.playWith?.(me, [friend], stopped)) { me.berryAt = clockNow(); return; }   // together from here
+    if (friend && (!modeOf(me) || stageSide(me, friend)) && hooks.playWith?.(me, [friend], stopped)) { me.berryAt = clockNow(); return; }   // together from here
     await alone(g);
   },
 };

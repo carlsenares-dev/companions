@@ -12,6 +12,8 @@
 //
 // lead() is the whole walk, with both run tokens (hers first), for the gallery.
 
+import { modeOf } from '../modes.js';
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { may, wait, animate, isCurrent, lerp, clamp, chance, easeInOut } from '../core.js';
 import { cast, setShape, pulse, pointOf, restOnScreen } from '../companion.js';
@@ -50,7 +52,9 @@ function wayFrom(me, friend) {
   const away = friend ? -Math.sign(friend.x - me.x) || 1 : 0;
   const dir = away && room(away) >= LEAST ? away : room(1) > room(-1) ? 1 : -1;
   if (room(dir) < LEAST) return null;
-  return { base, dir, x: me.x + dir * Math.min(WAY, room(dir)) * s };
+  const x = me.x + dir * Math.min(WAY, room(dir)) * s;
+  if (friend && !canMakeRoom([me, friend, { x, y: me.y }], 14 * s)) return null;
+  return { base, dir, x };
 }
 const spotAt = (base, x) => ({ ledge: base, dx: x - base.geom().x1, rest: 'stand' });
 
@@ -157,7 +161,7 @@ export async function lead([g, f]) {
   const way = me.anchor && friend.anchor && wayFrom(me, friend);
   if (!way) return;
   const { base, dir } = way, half = friend.shapes.normal.bw / 2;
-  hooks.makeRoom?.([me, friend, { x: way.x, y: me.y }], 14 * s);
+  if (hooks.makeRoom?.([me, friend, { x: way.x, y: me.y }], 14 * s) === false) return;
   let nest = null, comb = null;
   try {
     // She calls, and it comes over.
@@ -355,6 +359,7 @@ export default {
   label: 'Leads to honey',
   size: ['small', 'big'],
   // Who it's best with (Show me brings the bee on screen when nobody's there: runtime/showme.js).
+  roomForPair: wayFrom,
   partners: ['bee'],
   async idle(g) {
     const me = g.me;
@@ -368,6 +373,7 @@ export default {
     if (due && roomy && chance(me.idle ? 0.7 : 1)) {
       const near = cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
       const friend = await friendNow(g, 'bee') || near.find(o => free(me, o));
+      if (friend && modeOf(me) && !wayFrom(me, friend)) return alone(g);
       if (friend && hooks.playWith?.(me, [friend], lead)) { me.ledAt = clockNow(); return; }   // together from here
     }
     await alone(g);

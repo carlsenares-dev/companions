@@ -8,8 +8,8 @@ import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
 import { hatAside, hatHeight } from './outfits.js';
 import { isPlayName, playsFor } from './plays-here.js';
-import { ability } from './abilities.js';
 import { modeOf } from './modes.js';
+import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
   // One of its own animations (plays.js) that rests in the skin it wears isn't there to pick, wherever it is.

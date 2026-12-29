@@ -10,6 +10,7 @@
 // it is, walking, a smooth turn of its drawing). fallInARow() is the game itself, with every run token
 // (the panda's first), for the gallery.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, chance, clamp, rand, easeOut, easeInOut, isCurrent, still } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
@@ -114,7 +115,7 @@ export async function fallInARow([g, ...others]) {
   const q = base.geom(), hi = (base === FLOOR ? castleLeft() : q.x2) - 6 * s;
   const dir = me.x + room <= hi ? 1 : me.x - room >= q.x1 + 6 * s ? -1 : 0;
   if (!dir) return;
-  hooks.makeRoom?.([me, ...others.map(gg => gg.me)]);
+  if (hooks.makeRoom?.([me, ...others.map(gg => gg.me)]) === false) return;
   me.pose.eyes = dir > 0 ? 'right' : 'left';
   let at = half(me);
   const seats = others.map(gg => { const x = me.x + dir * (at + half(gg.me) + 2 * s) - q.x1; at += 2 * half(gg.me) + 2 * s; return x; });
@@ -172,7 +173,7 @@ export default {
     const due = !me.idle || clockNow() - (me.dominoAt ?? -Infinity) > AGAIN * gatherings().wait;
     const base = baseOf(me.anchor), friends = due && chance(me.idle ? 0.5 : 1)
       ? cast.filter(o => free(me, o) && fits(o, base)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, MOST) : [];
-    if (friends.length && hooks.playWith?.(me, friends, fallInARow)) { me.dominoAt = clockNow(); return; }   // together from here
+    if (friends.length && canMakeRoom([me, ...friends], 22 * env.S) && hooks.playWith?.(me, friends, fallInARow)) { me.dominoAt = clockNow(); return; }   // together from here
     await ownRow(g);
   },
 };

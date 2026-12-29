@@ -10,9 +10,10 @@
 // The design draws the ringing as two looks, "ringL" and "ringR" (the hammer striking one bell,
 // then the other), shown in turn; without them it still shakes.
 
+import { modeOf } from '../modes.js';
 import { clockNow } from '../clock.js';
-import { open, close } from '../records.js';
-import { admit, effect, during, wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
+import { open, close, bystander } from '../records.js';
+import { admit, during, wait, animate, rand, chance, clamp, lerp, easeOut } from '../core.js';
 import { cast, pointOf, setShape, sitsToSleep } from '../companion.js';
 import { BANG } from '../props.js';
 import { props } from '../stage.js';
@@ -73,8 +74,8 @@ export async function ring(g) {
   const me = g.me, s = me.s, p = me.pose;
   me.nextRing = clockNow() + RING_AGAIN;
   for (const o of cast) {
-    if (o === me || !o.sleeping || o.alpha <= 0 || !effect(o, { id: 'wake', by: me }, [me])) continue;
-    o.wakeRequest = true;
+    if (o === me || !o.sleeping || o.alpha <= 0 || !bystander(o, 'wake')) continue;
+    o.wakeRequest ||= modeOf(o) ? 'noise' : true;
     fx.emit({ kind: 'sprite', art: BANG, x: o.x, y: (o.bbox ? o.bbox.t : o.y - 14 * o.s) - 4 * o.s, vy: -3 * o.s, life: 800, scale: Math.max(1, Math.round(o.s * 0.8)) });
   }
   p.eyes = 'wide';

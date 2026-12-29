@@ -8,6 +8,7 @@
 // Playing with another companion needs the host's hooks.playWith (see runtime/index.js). With nobody
 // to race, it looks around for a rival and does a quick warm-up sprint on its own instead.
 
+import { canMakeRoom } from '../records.js';
 import { clockNow } from '../clock.js';
 import { env, tick, wait, animate, clamp, rand, isCurrent, still } from '../core.js';
 import { together, sameSurface } from './company.js';
@@ -16,7 +17,8 @@ import { cast } from '../companion.js';
 import { travelTo, arrive, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, happyHop } from '../acts.js';
-import { PARTY_COLORS, BANG } from '../props.js';
+import { PARTY_COLORS } from '../game-art.js';
+import { BANG } from '../props.js';
 import * as fx from '../particles.js';
 
 const RIVAL = 'clawd';
@@ -50,6 +52,8 @@ function trackFor(players) {
     const here = players.find(o => baseOf(o.anchor).id === ledge.id), near = here ? here.x : (lo + hi) / 2;
     const dir = near - lo > hi - near ? -1 : 1;
     const x0 = clamp(near, dir > 0 ? lo : lo + len, dir > 0 ? hi - len : hi);
+    const points = [0, HEAD * s, len / 3, 2 * len / 3, len].map(d => ({ x: x0 + dir * d, y: q.y }));
+    if (!canMakeRoom([players[1], players[0]], 14 * s, points)) continue;
     if ([x0, x0 + dir * len].every(x => visibleOn(ledge, x, q.y, s))) return { ledge, x0, dir, len };
   }
   return null;
@@ -83,7 +87,7 @@ async function race([gF, gC]) {
   for (const m of [F, C]) m.pose.eyes = dir > 0 ? 'right' : 'left';
   // Anyone else standing on the track steps aside.
   const y = ledge.geom()?.y ?? F.y;
-  hooks.makeRoom?.([F, C, ...[1, 2, 3].map(k => ({ x: x0 + dir * k * len / 3, y }))], 14 * s);
+  if (hooks.makeRoom?.([F, C, ...[1, 2, 3].map(k => ({ x: x0 + dir * k * len / 3, y }))], 14 * s) === false) return;
   await wait(300, startF);
   // The countdown over the two of them, then GO.
   const mid = x0 + dir * head / 2, top = Math.min(F.bbox?.t ?? F.y - 12 * s, C.bbox?.t ?? C.y - 8 * s) - 9 * s;
@@ -183,6 +187,7 @@ export default {
   label: 'Races Clawd',
   size: ['small', 'medium'],
   // Who it does this with (Show me brings one on screen when none is: runtime/showme.js).
+  roomForPair: (me, friend) => trackFor([friend, me]),
   partners: ['clawd'],
   async idle(g) {
     // On its own it races only now and then (a race is a big thing); asked to (the preview's test

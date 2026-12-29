@@ -8,6 +8,7 @@
 // Not an ability itself: playersave.js (dropped) and playerbridge.js (off its own bridge) fall like
 // this. It works for any companion with block arms.
 
+import { bystander } from '../records.js';
 import { clockNow, later } from '../clock.js';
 import { env, animate, tick, clamp, lerp, rand, pick, easeInOut, easeOut } from '../core.js';
 import { cast, setShape, pulse, handPoint } from '../companion.js';
@@ -55,7 +56,7 @@ const NEAR = [9, 46], STAYS = 1700, CHEERS = 620;
 export async function duckOff(g, duck) {
   if (!duck) return;
   const me = g.me, s = me.s, apart = o => Math.abs(o.x - me.x) / s;
-  const friend = cast.filter(o => free(me, o) && Math.abs(o.y - me.y) < 3 * s && apart(o) > NEAR[0] && apart(o) < NEAR[1]).sort((a, b) => apart(a) - apart(b))[0];
+  const friend = cast.filter(o => free(me, o) && bystander(o, 'pose') && Math.abs(o.y - me.y) < 3 * s && apart(o) > NEAR[0] && apart(o) < NEAR[1]).sort((a, b) => apart(a) - apart(b))[0];
   const side = friend ? Math.sign(friend.x - me.x) : duck.face, q = duck.at(), x = q.x, y = q.y;
   duck.at = () => q; duck.face = side;
   me.pose.eyes = side > 0 ? 'right' : 'left';
@@ -63,7 +64,7 @@ export async function duckOff(g, duck) {
     if (friend) {
       const head = onHead(friend), here = recipient(friend);
       await animate(430, g, t => { const to = head(); q.x = lerp(x, to.x, t); q.y = lerp(y, to.y, t); duck.hop = 4 * 11 * t * (1 - t); duck.rot = side * t * Math.PI * 2; });
-      if (!here() || !free(me, friend)) return;
+      if (!here() || !free(me, friend) || !bystander(friend, 'pose')) return;
       Object.assign(duck, { owner: null, me: friend, at: head, hop: 0, rot: 0, on: friend, until: clockNow() + STAYS });
       delight(friend, -side);
       await animate(CHEERS + 250, g, () => {});
@@ -79,12 +80,12 @@ export async function duckOff(g, duck) {
 // It ducks under it, looks at whoever brought it, and cheers; if it starts something of its own
 // meanwhile, that comes first.
 function delight(o, side) {
-  const p = o.pose, here = recipient(o), still = () => here() && !o.moving && !o.held;
+  const p = o.pose, here = recipient(o), still = () => here() && !o.moving && !o.held, allowed = () => still() && bystander(o, 'pose');
   let raised = false;
   pulse(o, 'squash');
   const restore = glance(o, side > 0 ? 'right' : 'left');
-  later(() => { if (still() && p.armL === 'side' && p.armR === 'side') { raised = true; Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
-  later(() => { if (still()) pulse(o, 'stretch'); }, 430);
+  later(() => { if (allowed() && p.armL === 'side' && p.armR === 'side') { raised = true; Object.assign(p, { armL: 'up', armR: 'up' }); pulse(o, 'stretch'); fx.heart?.(o.x, o.y - 24 * o.s, o.s); } }, 190);
+  later(() => { if (allowed()) pulse(o, 'stretch'); }, 430);
   later(() => {
     restore();
     if (raised && still()) for (const arm of ['armL', 'armR']) if (p[arm] === 'up') p[arm] = 'side';
@@ -163,7 +164,7 @@ export function landingAt(me, { ledge, dx }) {
 // Falls from where it is to ground() (a screen point, read live) and saves itself. calm: it meant
 // to, and goes off with a hop that takes it clear of the edge; otherwise it drifts over on its way.
 // Returns the duck, sitting on its head (null after a short drop); duckOff() takes it off again.
-export async function plunge(g, ground, { calm = false } = {}) {
+export async function plunge(g, ground, { calm = false, little = false } = {}) {
   const me = g.me, p = me.pose, s = me.s;
   let end = ground(), roll = null, thrown = null, pool = null, duck = null, v = calm ? -HOP * s : 0, last = clockNow(), t0 = last;
   const x0 = me.x, y0 = me.y, side = end.x < me.x - s ? -1 : 1, deep = end.y - y0 > SHORT * s;   // (off a low step it just lands)
@@ -183,7 +184,9 @@ export async function plunge(g, ground, { calm = false } = {}) {
       end = ground();
       v = Math.min(FASTEST * s, v + G * s * dt);
       me.y = Math.min(end.y, me.y + v * dt);
-      me.x = lerp(x0, end.x, clamp(calm ? (now - t0) / CLEAR : (me.y - y0) / Math.max(1, end.y - y0), 0, 1));
+      const across = little ? (now - t0) / (now - t0 + Math.max(0, ms - dt * 1000)) :
+        calm ? (now - t0) / CLEAR : (me.y - y0) / Math.max(1, end.y - y0);
+      me.x = lerp(x0, end.x, clamp(across, 0, 1));
       const f = Math.floor((now - t0) / 70) % 2;
       if (ms > ROLL || !deep) {
         flail(f);
@@ -208,7 +211,8 @@ export async function plunge(g, ground, { calm = false } = {}) {
         if (t >= 1 || ms <= THERE * 0.7) {                     // FWUMP
           const q = surfaceBelow(end.x, end.y - 3 * s).g, room = Math.min(end.x - q.x1, q.x2 - end.x) / s;
           props.delete(roll);
-          pool = poolProp(me, () => end, Math.round(clamp(room + 2, NARROW, WIDE))); pool.born = now;
+          pool = poolProp(me, () => end, little ? NARROW : Math.round(clamp(room + 2, NARROW, WIDE))); pool.born = now;
+          if (little) continue;
           duck = duckProp(me, () => ({ x: end.x - side * 6 * s, y: end.y - 6 * pool.full * s })); duck.face = side;
           fx.burst(end.x, end.y - 2 * s, s, DUST, 8, 9, 0, 320);
         }
@@ -218,6 +222,16 @@ export async function plunge(g, ground, { calm = false } = {}) {
     me.x = end.x; me.y = end.y; me.rot = 0;
     const live = () => { end = ground(); me.x = end.x; me.y = end.y; };
     if (!pool) { pulse(me, 'squash'); fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 300); return null; }
+    if (little) {
+      pool.full = 1;
+      fx.burst(me.x, me.y - 6 * s, s, WATER, 6, 9, 24, 420);
+      Object.assign(p, { legs: 'stand', armL: 0.6, armR: 0.6, eyes: 'closed' });
+      await animate(540, g, t => { live(); me.sink = 0.24 * Math.sin(Math.PI * t); });
+      p.eyes = 'down';
+      await animate(440, g, live);
+      await animate(380, g, t => { live(); pool.full = 1 - easeInOut(t); p.armL = p.armR = 0.6 * (1 - t); });
+      return null;
+    }
     // SPLASH: under it goes, up it comes, and up goes the duck, much higher, and down on its head.
     splash(me, me.x, me.y - 6 * s, WATER, 3);
     fx.burst(me.x, me.y, s, DUST, 8, 16, 0, 340);
