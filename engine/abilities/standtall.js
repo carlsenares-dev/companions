@@ -11,7 +11,6 @@
 // hooks.playWith (runtime/index.js); meetFriend() is the meeting, with both run tokens (its own first),
 // for the gallery.
 
-import { during } from '../records.js';
 import { laterIn } from './recipient.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, chance, rand, pick, lerp, clamp, easeOut, easeInOut } from '../core.js';
@@ -206,7 +205,7 @@ export async function meetFriend(g, gF) {
     const topples = F.design.id === 'panda' && ability('topple')?.idle;
     if (topples) {
       // Domino sways, tips over and lies there. It does that. But she doesn't know that.
-      const falls = during(gF, 'topple', () => topples(gF));
+      const falls = topples(gF);
       falls.catch(() => {});                                     // awaited below; cut short, it just stops
       await hold(g, arms, 2600);
       Object.assign(p, { variant: 'tall', eyes: 'wide' });

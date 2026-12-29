@@ -9,7 +9,6 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has
 // (walking, a hop, its eyes). lateHello is the meeting with both run tokens (Lag's first).
 
-import { why } from '../records.js';
 import { whileHere } from './recipient.js';
 import { clockNow, later } from '../clock.js';
 import { wait, rand, chance, isCurrent } from '../core.js';
@@ -38,7 +37,7 @@ function answerLater(me) {
   (function soon() {
     if (!here()) return;                      // (gone from the screen: so is what it had to say)
     if (clockNow() < due) { later(soon, Math.min(500, due - clockNow() + 1)); return; }
-    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held || !why(me, 'lateReply')) return;
+    if (me.alpha < 0.5 || me.sleeping || me.atHome || me.held) return;
     const t0 = clockNow(), bubble = bubbleOf(me, text);
     Object.defineProperty(bubble, 'alpha', { get: () => { const t = clockNow() - t0; return Math.max(0, Math.min(1, t / 140, (SHOWN - t) / 160)); } });
     props.add(bubble);

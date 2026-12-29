@@ -75,7 +75,8 @@ Pass the shared parts the callbacks they need from `does`. For example, `looks-y
 `does.set` to the recolor controls and uses `place.still` for their open state.
 
 `parts.js` has the parts: `icon`, `sw` (switch), `check`, `btn`, `link`, `value` (a button with its menu), `more` (three dots), `group`,
-`line`, `way` (a row that leads to a page), `fold`, `slider`, `beside` (choices beside each other), `search`, `nobody` (when it finds
+`line`, `way` (a row that leads to a page), `fold`, `slider`, `seg` (two choices, or three short ones, that all stand there: no small menu for
+those), `beside` (choices beside each other), `search`, `nobody` (when it finds
 nobody), `note`, `sign`, `done`. `pics.js` has `pic(me, {…})`, a small picture of it as it was chosen, not as it looks for a moment; where many stand together use one of the sizes in `EVEN`, so that a small companion is small.
 `moves(canvas, me)` lets one hop about while the pointer is on it, `stop(canvas)` ends that.
 
@@ -126,6 +127,7 @@ If storage refuses a write, the menu still shows the choice for this visit. Undo
 | `does.put(id, on)`, `does.hide()` | on the screen or off it; everyone away for a while, or back |
 | `does.setRow(() => row, to)` | a switch or a choice in one of the host's rows, see below |
 | `does.change(what, { read, write, canBe }, () => …)` | anything else that can be read and written. `read()` has to say what is so at that moment |
+| `does.undoOf(id, 'paint')`, `does.canUndoOf(id, 'paint')` | for an Undo beside one setting of a companion: the newest step about that goes back, the same one ⌘Z would take, so each goes back once. Never keep steps of your own beside these |
 | `does.did({ name, back, again, untouched })` | something that is done by now and has its own way back (`history.js`). `of: 'bit skin'` says what of whom it is, so that Undo can open it. When `back` or `again` can't do it they answer `false` or `{ refused }`: that step stays and is asked again, and never bars the way to the others, so nobody has to know beforehand whether it will work. **Leave `again` out where something of a person's was taken away:** Redo never deletes. Brought back, that step is over, and Redo takes what was undone before it |
 
 If a host answers later, give `did` a promise of the step at the press, resolving to nothing if refused. Return the host's promise from
@@ -204,6 +206,8 @@ version, which can't be renamed here.
 
 An editor lies over the side bar and the page, which stay as they are behind it. Its place, its way back and the focus afterwards are the
 frame's. Pass the key (`data-focus`) of the button that opened it. The editor brings its own styles and inherits the menu's theme values.
+Back and Escape in it go one screen back, too: an editor with more than one screen says with `back()` whether there was one within it
+(`ui/visits.js`). `tools/webkit/page-back.js` has every way there and back.
 
 ## Host options (`has.js`)
 
@@ -285,10 +289,13 @@ scrolls). Its own rules are `css/picker.js`, which aren't in the menu's. No page
 - **Styles:** in `css/<page>.js`, each selector begins with `&` (the menu's own part). No color, type size, corner or time: they are values
   of `css/look.js` (`var(--ink)`), and a new one goes there. `margin-inline-start`, not `margin-left`. A smaller window is
   `@container menu (width < 900px)`, a narrow one `(width < 700px)`.
-- **Five colors, each light and dark** (Settings, Color): ten lists in `COLORS` in `css/look.js`, all with the same names and every value written
-  out. A new value goes into all ten and into `FORCED`; what stands on another ground than before goes into `READ` or `SEEN` in
-  `tools/menu-css.test.mjs`, which measures all ten. A new color is two more lists, its name in `LOOK` in `ui/theme.js` and in
-  `texts/settings.js`. What is set, chosen or lit is filled with `--set`, and what stands on it is `--set-ink`.
+- **Light or dark, and one of five accent colors** (Settings, Accent color), in `css/look.js`. What is read and pressed is a neutral gray, and
+  where companions stand (the big picture, the plates of small ones) is sky: `SAME`, for light and for dark, whichever color is chosen.
+  `ACCENTS` has the few values that are the color's own: what is set, chosen or lit is filled with `--set`, what stands on it is `--set-ink`,
+  and `--ring` is round a chosen picture. Nothing else takes the color.
+  A new value goes into both lists of `SAME` and into `FORCED`; what stands on another ground than before goes into `READ` or `SEEN` in
+  `tools/menu-css.test.mjs`, which measures all ten (`COLORS`). A new color is one more line in `ACCENTS`, its name in `LOOK` in
+  `ui/theme.js` and in `texts/settings.js`.
 - **It's drawn from whole pixels, two of the screen's wide:** no round corner, and nothing but the quiet lines between rows is thinner. What has a ground of its
   own (a button, a field, a tile, a note) is a plate, its corners taken off in two steps. Its class is in `PLATES` in `css/look.js`, and its
   page says only the colors: `--fill` (the ground), `--frame` (its outermost pixels: `var(--ring)` for what is chosen), `--under` (a button's

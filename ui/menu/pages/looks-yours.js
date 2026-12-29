@@ -1,9 +1,8 @@
 // What a person made themselves, on the tab Looks (looks.js): their skins with everything that can be done to one, which parts of a
-// companion take a color, and, for a companion of their own, its name, its eyes, its file and Delete.
+// companion take a color, and, for a companion of their own, where its eyes are, its name, its file and Delete.
 import { isOwnSkin, settingsOf } from '../../../engine/settings.js';
 import { ownLook } from '../../../engine/look-over.js';
 import { skinsFor } from '../../../engine/skins.js';
-import { h as element, icon as drawnIcon } from '../../dom.js';
 import { recolorRow } from '../../recolor.js';
 import { t } from '../../strings.js';
 import { btn, described, hinted, icon } from '../parts.js';
@@ -35,16 +34,21 @@ export function yourLines(does, me) {
   return h('div', { class: 'drafts', key: 'drafts' }, its.lines.map(line));
 }
 
-// What changes color: closed until somebody opens it, and closed again on another page. "As it was" takes everything back, and an Undo
-// stands in its place until something else is chosen here. (Beside the list there is always more room than its pictures take.)
+// What changes color: closed until somebody opens it, and closed again on another page. Its Undo takes the menu's own steps back, those that
+// are about this, for as long as nothing else has changed the choice in between. (Beside the list there is always more room than its pictures take.)
 const SIDES = 48;                            // left and right of what is in a page (css/look.js: --side)
 export function recolor(place, does, me) {
-  const { id } = me.design, state = place.still('recolor', () => ({ open: false, was: null })), words = t('looks.colors'), { paint } = settingsOf(me), room = does.room() - SIDES;
-  const set = (partial, was) => { state.was = was; does.set(id, partial, words); };
-  const ctx = { recolor: state, room, say: does.say, hold: does.hold, rerender: does.redraw, setCompanion: partial => set(partial, null), undoable: (from, what, partial) => set(partial, settingsOf(me).paint),
-    undo: () => (state.was && !Object.keys(paint).length ? element('button', { type: 'button', class: 'btn undo', 'data-focus': 'undo', onclick: () => set({ paint: state.was }, null) }, drawnIcon('undo'), t('undo')) : null) };
+  const { id } = me.design, state = place.still('recolor', () => ({ open: false, by: 'areas' })), { paint } = settingsOf(me), room = does.room() - SIDES, canUndo = does.canUndoOf(id, 'paint');
+  const ctx = { recolor: state, room, say: does.say, hold: does.hold, rerender: does.redraw,
+    set: next => does.set(id, { paint: next }, t('looks.colors')), undo: canUndo ? () => does.undoOf(id, 'paint') : null };
   // (`state` itself: opened a second time, the page remembers anew, and a press has to reach that.)
-  return part({ key: 'recolor', me, facts: [state, state.open, state.was, ownLook(me).key, JSON.stringify(paint), room], build: () => recolorRow(ctx, me) });
+  return part({ key: 'recolor', me, facts: [state, state.open, state.by, canUndo, ownLook(me).key, JSON.stringify(paint), room], build: () => recolorRow(ctx, me) });
+}
+
+// Where the eyes are of one that somebody made from a player skin (ui/made-eyes.js).
+export function theirEyes(does, me) {
+  const { mine } = does.around;
+  return isTheirs(does, me.design.id) ? part({ key: 'eyes', me, facts: mine.eyesFacts(me), build: () => mine.eyes(me, does.idPrefix) }) : null;
 }
 
 // One that a person made: what only it has.

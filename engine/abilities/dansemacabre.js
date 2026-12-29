@@ -7,7 +7,6 @@
 // every companion has: where it is, a jump, a turn, its eyes. danse() is the dance itself, with
 // every run token (its own first), for the gallery.
 
-import { during } from '../records.js';
 import { clockNow } from '../clock.js';
 import { wait, animate, tick, still, isCurrent, easeOut } from '../core.js';
 import { cast, setShape, fits, pulse } from '../companion.js';
@@ -152,6 +151,6 @@ export default {
     // Not too often (or never, as the screen's pace for getting together says); asked to, always.
     const due = !me.idle || clockNow() - (me.danseAt ?? -Infinity) > AGAIN * gatherings().wait;
     if (due && await gather(g, FRIENDS, MOST, danse)) { me.danseAt = clockNow(); return; }   // together from here
-    await during(g, 'ribtune', () => ribtune.idle(g));
+    await ribtune.idle(g);
   },
 };

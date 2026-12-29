@@ -9,7 +9,6 @@
 // It needs a trident (or a spear) it carries upright (weapons.js); the water takes its outfit's
 // colors (water.js); the blow itself is Ares's slam (warleap.js).
 
-import { why } from '../records.js';
 import { recipient, standingBy } from './recipient.js';
 import { clockNow } from '../clock.js';
 import { env, wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
@@ -28,7 +27,7 @@ const CRACK = '#3E3229';
 // Everyone on screen who's standing about (not on the move, held, asleep or at home) shakes for
 // ms, `power` of their pixels up and down, harder at first. Returns a promise for when it's over.
 export function shakeEveryone(me, g, ms, power = 1) {
-  const shaken = cast.filter(o => standingBy(me, o, o.alpha >= 0.5) && why(o, { id: 'quake', by: me }))
+  const shaken = cast.filter(o => standingBy(me, o, o.alpha >= 0.5))
     .map(o => ({ o, here: recipient(o), before: o.bob, last: o.bob }));
   return animate(ms, g, t => {
     for (const q of shaken) {

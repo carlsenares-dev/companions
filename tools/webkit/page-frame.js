@@ -307,7 +307,7 @@ await part('files held over the menu', async () => {
   check('taken away again, nothing is left of it', me.head(), !me.one('.drop-here') && me.head() === 'Bit');
   drag('dragenter'); drag('drop'); await until(() => me.head() === STRINGS['made.entry'], 'Make your own');
   check('what is dropped comes to Make your own', me.head(), me.lit().join() === 'make' && !me.one('.drop-here'));
-  me.panel.openMake({ draw: true }); await until(() => me.on('start:from:picture') ?? me.one('.ed-start'), 'the editor’s first question');
+  me.panel.openMake({ draw: true }); await until(() => me.on('start:empty'), 'the editor’s first question');
   drag('dragenter'); drag('dragover'); await pause(60);
   check('over the editor’s first question it is a picture to begin with', me.one('.drop-here')?.textContent, me.one('.drop-here')?.textContent.includes(STRINGS['editor.picture.kinds']));
   drag('dragleave'); await pause(40);
@@ -394,7 +394,7 @@ await part('one of one’s own that is deleted', async () => {
     await withCards(me);
     const isNarrow = width < 700, before = Object.keys(me.runtime.inspect.all), { setTimeout: later } = me.w;
     me.panel.openMake({ draw: true }); await pause(80);
-    await me.click('start:noLegs'); await me.click('start:empty'); await me.body(); await me.canUse(); await me.click('use'); await me.gone();
+    await me.click('start:empty'); await me.click('kind:noLegs'); await me.body(); await me.canUse(); await me.click('use'); await me.gone();
     const id = Object.keys(me.runtime.inspect.all).find(id => !before.includes(id));
     // (An Undo stays for ten seconds. Here they pass sooner.)
     me.w.setTimeout = (does, ms, ...all) => later.call(me.w, does, ms === 10000 ? 700 : ms, ...all);

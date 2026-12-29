@@ -37,8 +37,8 @@ test('what is colored in the settings window is kept, however it closes', { time
   await settings.until(`hands.on('make:companion')`, 'Make your own');
   await does(`hands.click('make:companion')`);
   await settings.until(`hands.on('made:color')`, 'what to begin with');
-  await does(`hands.click('made:color'); hands.click('start:noLegs'); hands.click('start:empty');`);
-  await grid();
+  await does(`hands.click('made:color'); hands.click('start:empty');`);
+  await grid(); await does(`hands.click('kind:noLegs');`);
   await does(`for (let r = 5; r < 11; r++) hands.stroke([5, r], [7, r]); hands.send('pointerdown', [2, 2]); hands.send('pointermove', [4, 2]);`);
   assert.equal(await app.closeSettings(), true);
   const [id] = kept.drafts.keys();

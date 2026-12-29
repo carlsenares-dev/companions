@@ -108,7 +108,7 @@ store.bind(runtime);
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
 // answers whether it played, and if not why ({ played, reason }), which the menu says.
-const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key), what: options.what ?? null })
+const showMe = (id, key, options = {}) => invoke('show_me', { id, key, with: options.with ?? runtime.showMe.partner(id, key) })
   .catch(e => { report(e); return false; });
 
 // ---------- a person's own companions, and who is on screen ----------
@@ -363,7 +363,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {
