@@ -1,6 +1,6 @@
 // The settings window as somebody uses it: every one of the app's own parts in the menu is clicked where it's drawn, and what counts is
 // what the companions on the overlays and the app do then. Hide everyone, Check for updates, whose click opens the window, the rows of
-// This computer and Where companions go, and Extra sharp. And what the system asks for: less motion, a small screen, a few colors. The real pages against an app that answers as src-tauri does (fake-app.mjs), in a
+// This computer and Where they walk, and Extra sharp. And what the system asks for: less motion, a small screen, a few colors. The real pages against an app that answers as src-tauri does (fake-app.mjs), in a
 // headless Chrome. (What the page hands the menu, row by row, is settings-rows.test.mjs.)   node --test desktop/tests/menu-host.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -249,11 +249,11 @@ test('Check for updates asks the app, one question at a time, and says each of i
 // ---------- this computer ----------
 const MAC = { dock: true, places: true, accessibility: true, desktopPictures: 'unasked', overFullScreenDefault: true, pagesOn: ['chromium', 'webkit'] };
 
-test('This computer: starting with it, and the big attacks over windows', { timeout: 120000 }, async t => {
+test('This computer: starting with it, over full screen, and the big attacks over windows', { timeout: 120000 }, async t => {
   const { app, kept, hand } = await start(t, { config: MAC });
   await hand.press('appentry');
   const rows = await app.windows.settings.evaluate(`[...document.querySelectorAll('[data-section="system"] [data-section]')].map(one => one.dataset.section)`);
-  assert.deepEqual(rows, ['start', 'bigAttacks'], 'these two, and each is clicked here');
+  assert.deepEqual(rows, ['start', 'fullscreen', 'bigAttacks'], 'these three, and each is clicked here');
   assert.deepEqual([await hand.isOn('start'), app.starts], [false, false]);
   await hand.press('start');
   await hand.turned('start', true);
@@ -266,6 +266,13 @@ test('This computer: starting with it, and the big attacks over windows', { time
   await hand.undo();
   await hand.turned('start', false);
   assert.equal(app.starts, false);
+  assert.equal(await hand.isOn('fullscreen'), true, 'as the app has it by itself');
+  await hand.press('fullscreen');
+  await hand.turned('fullscreen', false);
+  await soon(() => kept.store[KEYS.overFullScreen] === 'false', 'the app has it');
+  await hand.undo();
+  await hand.turned('fullscreen', true);
+  await soon(() => kept.store[KEYS.overFullScreen] !== 'false', 'and back');
   assert.equal(await hand.isOn('bigAttacks'), true, 'on until somebody switches it off');
   await hand.press('bigAttacks');
   await hand.turned('bigAttacks', false);
@@ -275,24 +282,14 @@ test('This computer: starting with it, and the big attacks over windows', { time
   await soon(() => kept.store[KEYS.bigAttacksOver] !== 'false', 'and back');
 });
 
-// ---------- where companions go ----------
+// ---------- where they walk ----------
 const NOTES = 'com.example.notes', FOX = 'com.example.fox', CHAT = 'com.example.chat';
 const SEEN = JSON.stringify([{ app: NOTES, name: 'Notes' }, { app: FOX, name: 'Fox', web: 'browser', engine: 'webkit' }, { app: CHAT, name: 'Chat', web: 'page', engine: 'webkit' }]);
 const listed = (kept, key) => JSON.parse(kept.store[key] || '[]');
-// An app's row and its choice, by the order they are offered in.
-const EVERYWHERE = 1, ONLY_WINDOWS = 2, NEVER = 3, NAMES = [null, STRINGS.appEverywhere, STRINGS.appWindows, STRINGS.appNever];
-const pick = async (hand, app, which) => { await hand.press(`window:${app}`, `.pop button:nth-of-type(${which})`); await hand.reads(`window:${app}`, NAMES[which]); };
 
-test('Where companions go: full screen, each place, Choose apps, an app and its pages go to the app as they are chosen', { timeout: 120000 }, async t => {
-  const { app, kept, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: MAC });
+test('Where they walk: each place, Choose apps, an app and its pages go to the app as they are switched', { timeout: 120000 }, async t => {
+  const { app, kept, hand } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: MAC });
   await hand.press('appentry');
-  assert.equal(await hand.isOn('fullscreen'), true, 'as the app has it by itself');
-  await hand.press('fullscreen');
-  await hand.turned('fullscreen', false);
-  await soon(() => kept.store[KEYS.overFullScreen] === 'false', 'the app has it');
-  await hand.undo();
-  await hand.turned('fullscreen', true);
-  await soon(() => kept.store[KEYS.overFullScreen] !== 'false', 'and back');
   for (const which of ['icons', 'taskbar', 'windows', 'apps', 'byHand']) {
     const key = `place:${which}`;
     assert.equal(await hand.isOn(key), true, which);
@@ -300,47 +297,34 @@ test('Where companions go: full screen, each place, Choose apps, an app and its 
     await hand.turned(key, false);
     await soon(() => kept.store[PLACES[which]] === 'false', `${which}: off in the app`);
     if (which === 'apps') assert.equal(await hand.has('apps'), true, 'windows still have their choices');
-    if (which === 'windows') assert.deepEqual([await hand.has('apps'), await hand.has('place:apps')], [true, false], 'never counts in full screen without windows, too');
+    if (which === 'windows') assert.deepEqual([await hand.has('apps'), await hand.has('place:apps')], [false, false]);
     await hand.press(key);
     await hand.turned(key, true);
     await soon(() => kept.store[PLACES[which]] !== 'false', `${which}: on again`);
   }
   assert.ok((await hand.text('apps')).endsWith(STRINGS.all), 'all of them, it says');
-  await hand.press('apps');
-  await pick(hand, NOTES, ONLY_WINDOWS);
+  await hand.press('apps', `app:${NOTES}`);
+  await hand.turned(`app:${NOTES}`, false);
   await soon(() => listed(kept, APPS_OFF).join() === NOTES, 'not inside that one');
   await hand.press(`pages:${FOX}`);
   await hand.turned(`pages:${FOX}`, false);
   await soon(() => listed(kept, APPS_PAGES_OFF).join() === FOX, 'not on the pages of that one');
-  assert.equal(await hand.text(`window:${FOX}`), STRINGS.appEverywhere, 'but in it');
-  // What reading the page of an app that is only one costs stands beside that choice and nowhere else.
-  await hand.press(`window:${CHAT}`);
-  assert.deepEqual(await app.windows.settings.evaluate(`[...document.querySelectorAll('.pop button')].map(one => [...one.children].slice(1).map(part => part.textContent))`), [[STRINGS.appEverywhere, STRINGS.costPage], [STRINGS.appWindows], [STRINGS.appNever]]);
-  await hand.press('.pop button:nth-of-type(3)');
-  await soon(() => listed(kept, WINDOWS_OFF).join() === CHAT, 'never there');
-  assert.equal(await hand.has(`pages:${FOX}`), true);
+  assert.equal(await hand.isOn(`app:${FOX}`), true, 'but in it');
+  await hand.press(`app:${CHAT}`);
+  await hand.turned(`app:${CHAT}`, false);
+  await soon(() => listed(kept, APPS_PAGES_OFF).includes(CHAT), 'an app that is only a page');
   await hand.press('apps');
-  assert.ok((await hand.text('apps')).endsWith('3 changed'), 'closed it says for how many something else is chosen: one of them for its pages');
+  assert.ok((await hand.text('apps')).endsWith('Not in Notes and Chat'), 'closed it names those whose inside is off');
   await hand.undo();
-  await soon(() => listed(kept, WINDOWS_OFF).join() === '', 'the last one back');
-  // By the keyboard: the menu opens at what is chosen, and Enter takes the one below.
-  await hand.press('apps');
-  await settings.evaluate(`document.querySelector('[data-focus="window:${FOX}"]').focus()`);
-  await hand.key('ArrowDown');
-  await settings.until(`document.activeElement?.getAttribute('role') === 'menuitemradio' && document.activeElement.getAttribute('aria-checked') === 'true'`, 'at Everywhere');
-  await hand.key('ArrowDown');
-  await settings.until(`document.activeElement?.textContent === ${JSON.stringify(STRINGS.appWindows)}`, 'at the next one');
-  await hand.key('Enter');
-  await soon(() => listed(kept, APPS_OFF).includes(FOX), 'only its windows');
-  await settings.until(`!document.querySelector('[data-focus="pages:${FOX}"]')`, 'without the switch for its pages');
-  assert.deepEqual([await settings.evaluate(`document.activeElement?.dataset.focus`), app.errors], [`window:${FOX}`, []], 'and the row has the focus again');
+  await soon(() => listed(kept, APPS_PAGES_OFF).join() === FOX, 'the last one back');
+  assert.deepEqual(app.errors, []);
 });
 
-test('Windows, Inside apps, an app and its pages have separate Undo steps, and a refused change goes back whole', { timeout: 120000 }, async t => {
+test('Windows, an app and its contents have separate Undo steps and a refused change goes back', { timeout: 120000 }, async t => {
   const { app, kept, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN, [WINDOWS_OFF]: '["gone"]' }, config: { places: true, pagesOn: ['webkit'] } });
   await hand.press('appentry', 'apps');
-  const appRow = `window:${FOX}`, pages = `pages:${FOX}`;
-  for (const name of ['place:windows', 'place:apps', pages]) {
+  const appRow = `window:${FOX}`, inside = `app:${FOX}`, pages = `pages:${FOX}`;
+  for (const name of ['place:windows', appRow, 'place:apps', inside, pages]) {
     app.fail.store_set = 1;
     await hand.press(name);
     await hand.hears(FAILED);
@@ -348,27 +332,16 @@ test('Windows, Inside apps, an app and its pages have separate Undo steps, and a
     await hand.undo();
     await hand.hears(STRINGS['frame.nothingToUndo']);
   }
-  for (const which of [2, 3]) {
-    app.fail.store_set = 1;
-    await hand.press(appRow, `.pop button:nth-of-type(${which})`);
-    await hand.hears(FAILED);
-    await hand.reads(appRow, STRINGS.appEverywhere);
-    await hand.undo();
-    await hand.hears(STRINGS['frame.nothingToUndo']);
-  }
   assert.deepEqual(app.errors, Array(5).fill('settings: write-failed'));
-  // One that is in no list of those seen keeps its row, whatever is chosen for it.
-  await hand.reads('window:gone', STRINGS.appNever);
-  await pick(hand, 'gone', EVERYWHERE);
+  await hand.press('window:gone');
+  await hand.turned('window:gone', true);
   await hand.undo();
-  await hand.reads('window:gone', STRINGS.appNever);
-  await hand.press(pages);
-  await hand.turned(pages, false);
-  await pick(hand, FOX, ONLY_WINDOWS);
-  await pick(hand, FOX, NEVER);
-  assert.equal(await hand.has(pages), false);
+  await hand.turned('window:gone', false);
+  await hand.press(pages, inside, appRow);
+  await hand.turned(appRow, false);
+  assert.equal(await hand.has(inside), false);
   await hand.press('apps');
-  assert.match(await hand.text('apps'), /2 changed$/);
+  assert.match(await hand.text('apps'), /Fox and gone$/);
   await hand.press('place:apps', 'place:windows');
   await hand.turned('place:windows', false);
   await hand.undo();
@@ -377,24 +350,22 @@ test('Windows, Inside apps, an app and its pages have separate Undo steps, and a
   await hand.undo();
   await hand.turned('place:apps', true);
   await hand.press('apps');
-  for (const was of [STRINGS.appWindows, STRINGS.appEverywhere]) {
+  for (const name of [appRow, inside, pages]) {
+    await hand.turned(name, false);
     await hand.undo();
-    await hand.reads(appRow, was);
+    await hand.turned(name, true);
   }
-  await hand.turned(pages, false);
-  await hand.undo();
-  await hand.turned(pages, true);
-  assert.deepEqual([listed(kept, WINDOWS_OFF), listed(kept, APPS_OFF)], [['gone'], []]);
+  assert.deepEqual(listed(kept, WINDOWS_OFF), ['gone']);
   settings.send({ type: 'stored', key: WINDOWS_OFF, value: JSON.stringify([FOX]) });
-  await hand.reads(appRow, STRINGS.appNever);
-  assert.equal(await hand.has(pages), false);
+  await hand.turned(appRow, false);
+  assert.equal(await hand.has(inside), false);
 });
 
 test('the Accessibility row asks the Mac, and the places are there as soon as it lets them', { timeout: 120000 }, async t => {
   const { app, asked, hand, settings } = await start(t, { store: { [APPS_SEEN]: SEEN }, config: { ...MAC, accessibility: false, dialog: true } });
   const button = '[data-section="accessibility"] button', rows = () => settings.evaluate(`[...document.querySelectorAll('[data-section="places"] [data-section]')].map(one => one.dataset.section)`);
   await hand.press('appentry');
-  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
+  assert.deepEqual(await rows(), ['place:icons', 'place:windows', 'apps', 'accessibility'], 'windows and widgets without permission');
   assert.equal(await hand.text(button), STRINGS['access.allow']);
   await hand.press(button);
   await hand.reads('[data-section="accessibility"]', STRINGS['access.asked']);
@@ -404,7 +375,7 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   assert.deepEqual(asked('ask_accessibility')[1], { open: true });
   app.config.accessibility = true;
   await hand.sees('place:taskbar');
-  assert.deepEqual(await rows(), ['fullscreen', 'place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
+  assert.deepEqual(await rows(), ['place:icons', 'place:taskbar', 'place:windows', 'place:apps', 'apps', 'place:byHand', 'accessibility', 'pictures']);
   assert.ok((await hand.text('[data-section="accessibility"]')).includes(STRINGS['access.on']));
   // The pictures on the desktop have a row like it, for as long as companions go there.
   await hand.press('[data-section="pictures"] button');
@@ -414,24 +385,24 @@ test('the Accessibility row asks the Mac, and the places are there as soon as it
   // Taken away again in System Settings.
   app.config.accessibility = false;
   await settings.until(`!document.querySelector('[data-focus="place:taskbar"]')`, 'the places go');
-  assert.deepEqual([await rows(), app.errors], [['fullscreen', 'place:icons', 'place:windows', 'apps', 'accessibility'], []]);
+  assert.deepEqual([await rows(), app.errors], [['place:icons', 'place:windows', 'apps', 'accessibility'], []]);
 });
 
 // ---------- the window around it ----------
 test('the window around the menu has the look somebody chose before, and takes each one that is chosen, or taken back', { timeout: 120000 }, async t => {
-  const { app, hand, asked } = await start(t, { store: { 'panel.theme': 'dark', 'panel.color': 'peach' } }), look = theme => ({ theme, light: COLORS.sky.light.ground, dark: COLORS.sky.dark.ground });
+  const { app, hand, asked } = await start(t, { store: { 'panel.theme': 'dark', 'panel.color': 'peach' } }), look = (theme, color) => ({ theme, light: COLORS[color].light.ground, dark: COLORS[color].dark.ground });
   const takes = (n, is, what) => soon(() => asked('settings_look').length === n, what).then(() => assert.deepEqual(asked('settings_look').at(-1), is, what));
-  await takes(1, look('dark'), 'as it opens');
+  await takes(1, look('dark', 'peach'), 'as it opens');
   await hand.press('appentry', 'look:color', '.pop button:nth-of-type(3)');
-  // (The color is only the menu’s accent: the ground stays, and there is nothing to tell.)
+  await takes(2, look('dark', 'mint'), 'another color');
   await hand.press('look:theme', '.pop button:nth-of-type(1)');
-  await takes(2, look(null), 'light or dark as the computer is');
+  await takes(3, look(null, 'mint'), 'light or dark as the computer is');
   await hand.press('look:density');
   await hand.turned('look:density', true);
   await hand.undo();
   await hand.turned('look:density', false);
   await hand.undo();
-  await takes(3, look('dark'), 'taken back; nothing was asked for the list');
+  await takes(4, look('dark', 'mint'), 'taken back; nothing was asked for the list');
   assert.deepEqual(app.errors, []);
 });
 

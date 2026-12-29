@@ -213,7 +213,7 @@ const LEFT = 1 / 8;                                            // how much of it
 //       "mixed"  more than one color at the edge         "kept"  one color, but too little would be left
 // sprite: true when each pixel is one of its squares, then only the very color goes. wanted: true when a person says it has to go.
 // known: what knownIn says, or null.
-function groundOf(picture, { sprite = false, wanted = false, known = null, cropped = false } = {}) {
+function groundOf(picture, { sprite = false, wanted = false, known = null } = {}) {
   const { width: w, height: h, data } = picture, gone = new Uint8Array(w * h), edge = [];
   const all = kind => ({ kind, color: null, gone, box: boxOf(picture, gone) });
   for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
@@ -227,15 +227,8 @@ function groundOf(picture, { sprite = false, wanted = false, known = null, cropp
     if (share() < EDGE) { near = PAPER[1]; color = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]); }
   }
   if (share() < EDGE) {
-    if (!known && !wanted && !cropped) return all('mixed');
+    if (!known && !wanted) return all('mixed');
     color = known ? closest(data, edge, known) ?? known.color : commonColor(data, edge);
-    if (cropped) {
-      near = 0.015;
-      const corners = [0, w - 1, (h - 1) * w, w * h - 1];
-      // Much less of the edge, but nearly one exact color. Two solid bands are ambiguous.
-      const same = likeColor(data, color, near), other = corners.filter(i => !same(i));
-      if (share() < 0.4 || other.length > 2 || (other.length === 2 && apart(labAt(data, other[0] * 4), labAt(data, other[1] * 4)) < PAPER[1])) return all('mixed');
-    }
   }
   const like = likeColor(data, color, near);
   const next = edge.filter(like);                              // from the edge over all that touch side by side
@@ -293,10 +286,8 @@ function boxOf({ width: w, height: h, data }, gone) {
 }
 
 // ---------- made smaller ----------
-// The inner loops compare millions of color pairs. Only their order matters.
-const squared = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
 const JOIN = 0.1;                                              // colors closer than this are one to a square
-const LINE = { least: 0.32, darker: 0.25 };                   // how much of a square a dark line has at least, and how much darker it is
+const LINE = { least: 1 / 4, darker: 0.25 };                  // how much of a square a dark line has at least, and how much darker it is
 const FULL = 0.7;                                              // with more than this in the square beside it, it's the edge of something thick
 const THIN = 1 / 10;                                           // less than this is nothing of a line
 const SHADES = 256;                                            // how many of a square's colors are looked at, the ones it has most of
@@ -337,7 +328,7 @@ function cellsOf({ width: W, data }, gone, [x0, y0, x1, y1], size) {
     used.sort((a, b) => bins[b] - bins[a]);
     for (const at of used.slice(0, SHADES)) {
       const sum = bins[at], light = [bins[at + 1], bins[at + 2], bins[at + 3]];
-      const lab = labOf(...light.map(v => v / sum)), group = cell.groups.find(one => squared(one.lab, lab) < JOIN ** 2);
+      const lab = labOf(...light.map(v => v / sum)), group = cell.groups.find(one => apart(one.lab, lab) < JOIN);
       if (group) { group.sum += sum; light.forEach((v, c) => { group.light[c] += v; }); } else cell.groups.push({ sum, light, lab });
     }
     bins.fill(0);
@@ -357,58 +348,40 @@ const beside = (k, w, h, most = 8) => AROUND.slice(0, most).map(([dx, dy]) => [(
 
 // Those squares as a picture, a pixel for each, and which of them went with the background.
 function smaller(picture, { gone, color }, box, size) {
-  const { width, height, cells, pitch, from } = cellsOf(picture, gone, box, size === 'auto' ? SIZES.usual : size), paper = color ? labOf(...color.map(v => LIGHT[v]))[0] : 1;
-  // In a busy drawing many squares have two clearly different colors competing for them.
-  if (size === 'auto') {
-    const divided = ({ groups, covered }) => groups.some(a => a.share > 0.12
-      && (covered < 0.88 || groups.some(b => b.share > 0.12 && apart(a.lab, b.lab) > 0.2)));
-    const busy = cells.filter(divided).length / cells.length;
-    if (busy > 0.14) return smaller(picture, { gone, color }, box, busy > 0.28 ? SIZES.most : 36);
-    size = SIZES.usual;
-  }
+  const { width, height, cells, pitch, from } = cellsOf(picture, gone, box, size), paper = color ? labOf(...color.map(v => LIGHT[v]))[0] : 1;
   const shareOf = (k, lab) => cells[k].groups.reduce((most, group) => (group.share > most && apart(group.lab, lab) < 1.5 * JOIN ? group.share : most), 0);
+  // The dark line in a square, or null: its darkest color, when that is much darker than the lightest thing in it (nothing at all counts as
+  // light), goes on in a square around it, and isn't the edge of something larger that fills the square beside it.
   const lines = cells.map((cell, k) => {
-    const groups = cell.groups.filter(group => group.share >= THIN).sort((a, b) => a.lab[0] - b.lab[0]);
-    const dark = groups[0], light = groups.at(-1), space = 1 - cell.covered;
-    if (!dark || Math.max(space > THIN ? paper : 0, light.lab[0]) - dark.lab[0] < LINE.darker) return null;
-    const near = beside(k, width, height, 4), full = near.some(j => shareOf(j, dark.lab) > FULL);
-    // When a square with both ink and fill borders empty space, use its ink to close the outline.
-    if (light.lab[0] - dark.lab[0] > LINE.darker && near.some(j => cells[j].covered < COVERED)) return dark;
-    // Look for a peak across a thin stroke, or a dip across a light line cut into a dark mass.
-    const across = (dx, dy) => {
-      const [a, b] = [-1, 1].map(way => {
-        const x = (k % width) + way * dx, y = Math.floor(k / width) + way * dy;
-        return x < 0 || y < 0 || x >= width || y >= height ? 0 : shareOf(y * width + x, dark.lab);
-      });
-      return full ? dark.share < Math.min(a, b) - 0.015 : dark.share >= Math.max(a, b) * 0.95 && dark.share > Math.min(a, b) + 0.02;
-    };
-    const around = beside(k, width, height);
-    if (!full) {
-      if (dark.share < LINE.least && !across(1, 0) && !across(0, 1)) return null;
-      return around.some(j => shareOf(j, dark.lab) >= THIN) ? dark : null;
-    }
-    // Require ink on several sides so a bend in an outline doesn't become a hole.
-    if (dark.share <= COVERED || dark.share >= 0.84 || !(across(1, 0) || across(0, 1))) return null;
-    if (around.filter(j => shareOf(j, dark.lab) > COVERED).length < 4) return null;
-    return dark === light || space > light.share ? { gap: true } : light;
+    const groups = cell.groups.filter(group => group.share >= THIN), rest = 1 - cell.covered - cell.cut;
+    const light = Math.max(rest > THIN ? 1 : 0, cell.cut > THIN ? paper : 0, ...groups.map(group => group.lab[0])), line = groups.sort((a, b) => a.lab[0] - b.lab[0])[0];
+    if (!line || line.lab[0] > light - LINE.darker || beside(k, width, height, 4).some(j => shareOf(j, line.lab) > FULL)) return null;
+    return beside(k, width, height).some(j => shareOf(j, line.lab) >= THIN) ? line : null;
   });
+  // A thinner one counts only where it has more than the squares on both sides of it, so that it goes on and stays one square wide.
+  const crosses = (k, dx, dy) => {
+    const [a, b] = [-1, 1].map(way => {
+      const x = (k % width) + way * dx, y = Math.floor(k / width) + way * dy;
+      return x < 0 || y < 0 || x >= width || y >= height ? 0 : shareOf(y * width + x, lines[k].lab);
+    });
+    return lines[k].share >= 0.95 * Math.max(a, b) && lines[k].share > Math.min(a, b);
+  };
+  const isLine = lines.map((line, k) => line !== null && (line.share >= LINE.least || crosses(k, 1, 0) || crosses(k, 0, 1)));
   // When most of what is there would be lost because no square is half covered, it's thin and light: then less is enough. (And of what
   // is thinner still, or tiny, something is left in any case.)
   const all = cells.reduce((sum, cell) => sum + cell.covered, 0);
-  const lost = cells.reduce((sum, cell, k) => sum + (cell.covered < COVERED && !lines[k] ? cell.covered : 0), 0);
-  const most = Math.max(...cells.map(cell => cell.covered));
-  const enough = lost > all / 2 ? Math.min(0.4, most / 2) : most < COVERED ? most / 2 : COVERED;
+  const lost = cells.reduce((sum, cell, k) => sum + (cell.covered < COVERED && !isLine[k] ? cell.covered : 0), 0);
+  const most = Math.max(...cells.map(cell => cell.covered)), wanted = lost > all / 2 ? THIN : COVERED, enough = most >= wanted ? wanted : most / 2;
   const data = new Uint8ClampedArray(cells.length * 4), cut = new Uint8Array(cells.length);
   cells.forEach((cell, k) => {
-    if (lines[k]?.gap || (cell.covered < enough && !lines[k])) { cut[k] = cell.cut >= (lines[k]?.gap ? THIN : COVERED) ? 1 : 0; return; }
-    data.set([...(lines[k] ?? cell.groups[0]).light.map(gammaOf), 255], k * 4);
+    if (cell.covered < enough && !isLine[k]) { cut[k] = cell.cut >= COVERED ? 1 : 0; return; }
+    data.set([...(isLine[k] ? lines[k] : cell.groups[0]).light.map(gammaOf), 255], k * 4);
   });
-  return { small: { width, height, data }, cut, pitch, from, size };
+  return { small: { width, height, data }, cut, pitch, from };
 }
 // The same once more when much of the box had only specks in it, so that the figure gets all of the squares.
 function shrunk(picture, ground, size) {
   const { box } = ground, made = smaller(picture, ground, box, size);
-  size = made.size;
   const there = boxOf(made.small, new Uint8Array(made.cut.length));
   if (!there || Math.max(there[2] - there[0], there[3] - there[1]) + 1 >= size - 1) return made;
   const { pitch, from } = made, tight = [Math.floor(from[0] + there[0] * pitch), Math.floor(from[1] + there[1] * pitch), Math.ceil(from[0] + (there[2] + 1) * pitch) - 1, Math.ceil(from[1] + (there[3] + 1) * pitch) - 1];
@@ -462,13 +435,9 @@ function withGroups({ of, groups, ...size }, next) {
   return { ...size, of: of.map(c => (c < 0 ? c : to[c])), groups: next.map((group, c) => ({ ...group, own: [c], hex: group.own.length === 1 ? groups[group.own[0]].hex : fromLab(group.lab).toLowerCase() })) };
 }
 // At most so many colors: the pair whose joining changes the picture least goes first, one with an eye in it last.
-function atMost(drawing, most, smaller) {
+function atMost(drawing, most) {
   if (drawing.groups.length <= most) return drawing;
-  // For a reduction, use the increase in squared error (Ward's method) so small accents can beat common shades.
-  const cost = (a, b) => {
-    const d = apart(a.lab, b.lab), weight = smaller ? Math.sqrt(a.n * b.n / (a.n + b.n)) : Math.min(a.n, b.n);
-    return d * weight + ((a.eye || b.eye) && !(a.eye && b.eye && d < EYE.twin) ? FIRST : 0);
-  };
+  const cost = (a, b) => apart(a.lab, b.lab) * Math.min(a.n, b.n) + ((a.eye || b.eye) && !(a.eye && b.eye && apart(a.lab, b.lab) < EYE.twin) ? FIRST : 0);
   return withGroups(drawing, joined(drawing.groups, cost, left => left <= most));
 }
 
@@ -494,7 +463,7 @@ function eyesIn({ width: w, height: h, of, groups }) {
   for (const { squares } of found) for (const k of squares) { marked[k] = 1; groups[of[k]].eye = true; }
   return marked;
 }
-// Keep a single high-contrast accent (a pupil or a glint). Smooth stray half-tones and drop isolated squares.
+// A single square unlike all around it gets the color most of them have, and one with nothing around it goes.
 function withoutStrays({ width: w, height: h, of, groups }, eyes) {
   const next = of.map((c, k) => {
     if (c < 0 || eyes[k]) return c;
@@ -504,7 +473,6 @@ function withoutStrays({ width: w, height: h, of, groups }, eyes) {
       if (of[j] === c || apart(groups[of[j]].lab, groups[c].lab) < JOIN) return c;
       count.set(of[j], (count.get(of[j]) || 0) + 1);
     }
-    if (count.size && [...count.keys()].every(other => apart(groups[c].lab, groups[other].lab) > 0.25)) return c;
     return [...count].reduce((best, one) => (one[1] > best[1] ? one : best), [-1, 0])[0];
   });
   return next.some(c => c >= 0) ? { width: w, height: h, of: next, groups } : { width: w, height: h, of, groups };
@@ -537,11 +505,7 @@ export function readPicture(picture) {
   if (ground.nothing) return no('one-color');
   const grid = gridOf(picture), seen = grid && groundOf(spriteOf(picture, grid, ground), { sprite: true, known: knownIn(picture, grid, ground) }), [a, b, c, d] = seen?.box ?? [0, 0, LARGEST, 0];
   const count = Math.max(c - a, d - b) + 1;
-  if (count > LARGEST) {
-    // A close crop can leave only the corners of a plain background. Try it only for pictures we shrink.
-    const back = ground.kind === 'mixed' && Math.max(w, h) > LARGEST ? groundOf(picture, { cropped: true }) : ground;
-    return { problem: null, grid: null, background: back.kind, ground: back };
-  }
+  if (count > LARGEST) return { problem: null, grid: null, background: ground.kind, ground };
   const part = ({ pitch, from }, n) => ({ pitch: pitch / n, from }), finer = n => ({ ...grid, across: part(grid.across, n), down: part(grid.down, n), others: [] });
   const least = grid.exact ? 2 : LEAST_SOFT;
   const fine = n => [grid.across.pitch, grid.down.pitch].every(pitch => pitch / n >= least || (grid.exact && Number.isInteger(pitch / n)));
@@ -566,8 +530,7 @@ function knownIn({ width, height }, { across, down, noisy }, ground) {
 }
 
 // The drawing: { art, colors, kept, cut }, or null when there's nothing to draw (read.problem).
-//   size        squares on its longer side, 12 to 48: only for what is shrunk (24), or to shrink a small picture anyway.
-//               'auto' gives more squares to fine detail. kept.size is the chosen number for a shrunk drawing.
+//   size        squares on its longer side, 12 to 48: only for what is shrunk (24), or to shrink a small picture anyway
 //   colors      at most so many, 2 to 32. Without it 16 for what is shrunk; else all it has, up to 64
 //   background  false: it stays, true: it goes even when little would be left or the edge has more than one color
 //   kept        { as, width, height, painted: squares, colors, background: "clear", "gone", "mixed", "kept", or "back" when it was given back }
@@ -584,14 +547,13 @@ export function drawingOf(picture, read, { size, colors, background } = {}) {
   const asItIs = sprite || (longest <= LARGEST && !(size < longest));
   let small, cut;
   if (asItIs) ({ small, cut } = croppedTo(from, ground, figure));
-  else ({ small, cut, size } = shrunk(picture, ground, size === 'auto' ? size : whole(size, SIZES.usual, SIZES)));
+  else ({ small, cut } = shrunk(picture, ground, whole(size, SIZES.usual, SIZES)));
 
   let drawing = colorsIn(small);
-  if (!asItIs) drawing = withGroups(drawing, joined(drawing.groups, (a, b) => squared(a.lab, b.lab), (_, cost) => cost > (JOIN / 2) ** 2));
   const eyes = eyesIn(drawing), most = colors === undefined ? (asItIs ? MOST.colors : COLORS.usual) : whole(colors, COLORS.usual, COLORS);
-  drawing = atMost(drawing, most, !asItIs);
+  drawing = atMost(drawing, most);
   if (!asItIs) drawing = withoutStrays(drawing, eyes);
-  return written(drawing, { as: sprite ? 'sprite' : asItIs ? 'pixels' : 'small', ...(!asItIs && { size }), background: ground.kind }, cut, ground.color);
+  return written(drawing, { as: sprite ? 'sprite' : asItIs ? 'pixels' : 'small', background: ground.kind }, cut, ground.color);
 }
 
 // The part of a picture its figure is in, a pixel a square, at most 48 of them a side: of a larger one (its background was given

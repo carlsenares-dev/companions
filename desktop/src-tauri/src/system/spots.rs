@@ -370,11 +370,6 @@ impl AppsControl {
         self.state().rules.clone()
     }
 
-    /// `SpotRules::is_window_off` by the rules of now, without a copy of them.
-    pub fn is_window_off(&self, app: &str) -> bool {
-        self.state().rules.is_window_off(app)
-    }
-
     /// The finder's thread: how to wake it when the rules change (None when it stops).
     pub fn set_waker(&self, waker: Option<Box<dyn Fn() + Send>>) {
         *self.0.waker.lock().unwrap_or_else(|e| e.into_inner()) = waker;

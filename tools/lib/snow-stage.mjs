@@ -49,7 +49,7 @@ let page = null, uneven = () => {};
 export function close() { page?.weather.destroy(); page = null; uneven(); uneven = () => {}; cast.length = 0; props.clear(); fx.clear?.(); useClock(null); }
 
 // more: { surfaces, undersides, home }, whatever else the host reports; make: another canvas for the page. deep: about so many units lie everywhere after a shower (null: the drifts it has
-// everywhere else, of all heights, and at the bottom bare ground between them). wall, chosen: a page that begins at that time, with that chosen already.
+// everywhere else, of all heights, and at the bottom bare ground between them).
 export async function open(windows = {}, more = {}) {
   close();
   if (more.deep !== null) uneven = evenDrifts(SNOW_WEATHER, more.deep ?? 5);
@@ -64,7 +64,7 @@ export async function open(windows = {}, more = {}) {
   canvas.width = W; canvas.height = H;
   Object.assign(env, { ctx: canvas.getContext('2d'), S, W, H });
   const surface = on => world.discoverLedges().find(ledge => ledge.id === on);
-  const mine = page = { canvas, errors, wall: more.wall ?? NOON,
+  const mine = page = { canvas, errors, wall: NOON,
     get now() { return at; },
     get windows() { return windows; },
     see(next) { windows = next; },
@@ -120,7 +120,6 @@ export async function open(windows = {}, more = {}) {
     pressed: (on, before) => mine.depths(on).flatMap((h, c) => (h < before[c] - 0.3 ? [c] : [])),
   };
   const weather = mine.weather = createWeather({ cast: () => cast, idle: () => 0, saving: () => false, wallNow: () => mine.wall, report: e => errors.push(e) });
-  if (more.chosen) weather.set({ kind: 'snow', bottom: true, started: 0, ...more.chosen });
   await mine.frame();
   Math.random = real;
   return mine;

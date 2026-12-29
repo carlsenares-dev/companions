@@ -312,8 +312,7 @@ await part('the list where there is little room', async () => {
     me.panel.hide(); await pause(40); me.panel.show();         // (Chrome only looks at a container again, in the letters it has, when that is another size)
     me.runtime.setOptions({ language: 'de' }); await until(() => menu(me).lang === 'de', 'German');
     const { id: nova } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
-    // (What is there for screen readers only has one dot of room, and nobody sees it.)
-    const boxes = () => [...me.all('.kind button, .kind p:not(.heard), .kind small, .looks .copy')].filter(el => el.getClientRects().length).map(el => [el, el.getBoundingClientRect()]);
+    const boxes = () => [...me.all('.kind button, .kind p, .kind small, .looks .copy')].filter(el => el.getClientRects().length).map(el => [el, el.getBoundingClientRect()]);
     function look(where) {
       const body = me.one('.page > .body'), pane = body.getBoundingClientRect(), all = boxes(), name = el => `“${el.textContent.trim().slice(0, 24)}”`;
       for (const [el, b] of all) {

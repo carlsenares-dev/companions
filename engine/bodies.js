@@ -21,7 +21,9 @@ const RESTS = 3;               // ... unless it means to be up there: no lower t
 // How far it reaches to the left and right in every row of the screen, and up and down in every column (rows and columns
 // as wide as a pixel at screen size), as it is drawn now.
 export function outline(me, now) {
-  const rows = new Map(), cols = new Map(), S = env.S, s = me.s, rig = rigOf(me, now), seen = canSee(me.look, now);
+  const rows = new Map(), cols = new Map(), S = env.S, s = me.s, seen = canSee(me.look, now);
+  let rig;
+  try { rig = rigOf(me, now); } catch { return { rows, cols }; }       // (it can't be drawn: said where it's drawn, not by whoever measures how far off it is)
   const sunk = me.sink > 0 ? me.sink * (me.shape.bh + me.shape.leg) * s : 0, turned = Math.abs(me.rot) >= 0.001;
   const X = Math.round(me.x), Y = Math.round(me.y - me.jump + me.bob + hoverBob(me, now) + sunk);
   const pivot = me.rotAround === 'top' ? Y + rig.top * s : me.rotAround === 'center' ? Y + (rig.level?.[1] ?? (rig.top + rig.bottom + 1) / 2) * s : Y;

@@ -1,24 +1,21 @@
-// What takes the picked color and what stays as it is, chosen on the companion's own pictures (the setting `paint`:
-// engine/paint.js; how it changes: recolor-choice.js). What takes it is there in full, and the rest is pale, so there
-// needn't be a color yet. Two ways:
-//   Areas    a click on its hair, its jacket or its shoes (colorgroups.js) switches that one on or off
-//   Pixels   a click switches one square, and a pull across several does with all of them what it does with the first. An arm in one
-//            color has no squares of its own: all of it is switched. What a square changes elsewhere (such an arm, the other profile
-//            where both have one drawing) is seen on every picture while the pull goes on
+// What takes the picked color and what stays as it is, chosen on the companion's own pictures: a click on its hair,
+// its jacket or its shoes (colorgroups.js) switches that one on or off (the setting `paint`: engine/paint.js).
 // With the keyboard the arrow keys go from one to the next, and the space bar or Enter switches it.
-import { asShown, colorGroups, placesOn } from './colorgroups.js';
-import { canChoose, choiceOf } from './recolor-choice.js';
-import { eyesApart } from '../engine/paint.js';
+import { colorGroups } from './colorgroups.js';
+import { choose, eyesApart } from '../engine/paint.js';
 import { settingsOf } from '../engine/settings.js';
-import { SKINS, choicesOf, lookFor } from '../engine/skins.js';
+import { SKINS, choicesOf, lookFor, usualIn } from '../engine/skins.js';
 import { ownLook } from '../engine/look-over.js';
 import { t } from './strings.js';
-import { h, icon, seg } from './dom.js';
+import { h, icon } from './dom.js';
 import { svgFrom } from './svg.js';
 import { sprites, picture, pixelsOf } from './portrait.js';
 
-const kept = of => { const known = new WeakMap(); return design => { if (!known.has(design)) known.set(design, of(design)); return known.get(design); }; };   // (a companion a person changes gets a new design)
-const figureOf = kept(colorGroups), placesOf = kept(placesOn);
+const known = new WeakMap();                              // (a companion a person changes gets a new design)
+function figureOf(design) {
+  if (!known.has(design)) known.set(design, colorGroups(design));
+  return known.get(design);
+}
 
 // ---------- what is seen on its pictures ----------
 // For each view { view, x, y, w, h, at, squares }: the box around it (portrait.js: sprites), what is seen on each of
@@ -34,8 +31,8 @@ export function seenOn(design) {
   if (its.isRead) seen.set(design, its.shown);
   return its.shown;
 }
-function readPictures(given) {
-  const { groups, views } = figureOf(given), design = asShown(given), { main } = choicesOf(design), usual = lookFor(design), groupOf = new Map();
+function readPictures(design) {
+  const { groups, views } = figureOf(design), { main } = choicesOf(design), usual = lookFor(design), groupOf = new Map();
   groups.forEach((g, i) => { for (const letter of [...g.letters, ...g.hidden]) groupOf.set(letter, i); });
   const telling = from => ({ ...usual, id: `groups:${from}`, eyes: { ...usual.eyes, ...eyesApart(design.body) }, color(tag, c, r, now) {
     const letter = tag.replace(/^@[~^_+]?/, ''), color = usual.color(tag, c, r, now);
@@ -76,15 +73,15 @@ function readPictures(given) {
   return { shown, isRead: !!read };
 }
 
-// ctx: { recolor: { open, at, by, square } (what the page remembers of it; at: the group that was last clicked or stepped to; by: 'areas'
-//   or 'pixels'; square: the one the keyboard is at), room (how wide a row of the card is), set(paint), undo (takes the last step back, or
-//   null), say(text), hold(on), rerender() }. Null for a companion with nothing to choose.
+// ctx: { recolor: { open, at } (what the page remembers of it; at: the group that was last clicked or stepped to),
+//   room (how wide a row of the card is), setCompanion(partial), undoable(from, what, partial), undo(…keys), say(text),
+//   hold(on), rerender() }. Null for a companion with nothing to choose.
 export function recolorRow(ctx, me) {
   const state = ctx.recolor;
-  if (figureOf(me.design).groups.length < 2 || !canChoose(me.design)) return null;
+  if (figureOf(me.design).groups.length < 2) return null;
   const line = h('button', { type: 'button', class: 'link eyes-open', 'aria-expanded': String(state.open), 'data-focus': 'recolor', onclick: () => { state.open = !state.open; ctx.rerender(); } },
     icon('down'), h('span', {}, t('recolor.open')));
-  return h('div', { class: 'recolor' }, line, state.open ? picker(ctx, me) : null);
+  return h('div', { class: 'recolor' }, line, !state.open ? null : SKINS[ownLook(me).key]?.color ? picker(ctx, me) : h('p', { class: 'hint' }, t('recolor.pickFirst')));
 }
 
 // What is said of one: "Head: takes the color". What the parts of ours are has no name, so there it's only what it does.
@@ -95,184 +92,85 @@ const wordsFor = ({ part }, takes) => (part ? t(DOES[takes][1], { part: t(PARTS[
 // Its pictures side by side, as big as fits (px): a player skin in the smallest window has 10 for each square. PAD: the
 // space around them (menu/css/looks.js: .recolor-pick). They fit beside scroll bars that take room, too.
 const STAGE = { across: 340, high: 176, gap: 20, most: 10 }, PAD = 28;
-// How far (px) a pointer can go while it's down and still be a click on an area. One can be as large as all of its body (Mallow is
-// nearly one color): a press that goes on over it is meant for something else, and would switch the whole companion.
-const SLIP = 8;
 
 function picker(ctx, me) {
-  const { design } = me, { key } = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), places = placesOf(design), figure = asShown(design), isPixels = state.by === 'pixels';
-  // (In a skin without a color of ours a choice changes nothing yet: it's seen as it was drawn then.)
-  const hasColor = !!SKINS[key]?.color, look = hasColor ? lookFor(figure, key, paint) : lookFor(figure), choice = () => choiceOf(design, settingsOf(me).paint, key), first = choice();
+  const { design } = me, look = ownLook(me), { paint } = settingsOf(me), state = ctx.recolor, { groups } = figureOf(design), views = seenOn(design), { names } = choicesOf(design);
   // A changed design can have another color at the same place in the list.
-  if (state.groups !== groups) Object.assign(state, { groups, at: -1, square: null });
+  if (state.groups !== groups || !groups[state.at]) Object.assign(state, { groups, at: -1 });
+  const takesOf = ({ letters }, { keep } = look) => { const stay = letters.filter(letter => keep.has(letter)).length; return !stay ? 'all' : stay < letters.length ? 'some' : 'none'; };
   // (Some take the color in part, as their design says: a click makes all of it take it.)
-  // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew. Gives what to say of it:
-  // with a pointer it's seen on the picture and stands beside it, with the keyboard it's said as well.
+  // As it is at the click, not as it was drawn: a second one can come before the menu is drawn anew.
   function toggle(g) {
-    const now = choice(), on = now.area(g) !== 'all';
+    const on = takesOf(g, ownLook(me)) !== 'all';
     state.at = groups.indexOf(g);
-    ctx.set(now.withArea(g, on));
-    return wordsFor(g, on ? 'all' : 'none');
+    ctx.setCompanion({ paint: choose(names, settingsOf(me).paint, usualIn(design), new Set([...g.letters, ...g.hidden].map(letter => names.get(letter))), on) });
+    ctx.say(wordsFor(g, on ? 'all' : 'none'));
   }
 
-  const drawn = (its, of = views) => sprites(of.map(({ view }) => [figure, its, undefined, undefined, view])), pictures = drawn(look);
+  const pictures = sprites(views.map(({ view }) => [design, look, undefined, undefined, view]));
   const across = Math.min(STAGE.across, ctx.room - PAD) - STAGE.gap * (views.length - 1), sum = pictures.reduce((all, { w }) => all + w, 0), highest = Math.max(...pictures.map(({ h }) => h));
   const k = Math.max(1, Math.min(STAGE.most, Math.floor(Math.min(across / sum, STAGE.high / highest))));
-  // One square of a picture on one of the canvases that show it, from a drawing of it in any look.
-  const put = (canvas, { x, y }, from, [c, r]) => canvas.getContext('2d').drawImage(from.canvas, c - from.x, r - from.y, 1, 1, (c - x) * k, (r - y) * k, k, k);
-  const wipe = (canvas, { x, y }, [c, r]) => canvas.getContext('2d').clearRect((c - x) * k, (r - y) * k, k, k);
-  // The squares of a picture that can be chosen: Map("column,row" -> { at: [column, row], g, … where it is on its drawing }).
-  const squaresOn = ({ view, x, y, w, at }) => new Map(at.flatMap((n, i) => {
-    const cell = [i % w + x, Math.floor(i / w) + y], place = n >= 0 ? places[view].get(cell.join()) : null;
-    return place ? [[cell.join(), { ...place, at: cell, g: groups[n] }]] : [];
-  }));
   const shown = pictures.map((sprite, i) => {
-    const line = h('span', { class: 'recolor-line' }), all = picture(sprite, k, 'spr pale'), chosen = picture({ ...sprite, canvas: document.createElement('canvas') }, k), squares = squaresOn(views[i]);
-    return { its: views[i], sprite, line, all, chosen, squares, node: h('div', { class: 'recolor-pic' }, all, chosen, line) };
+    const line = h('span', { class: 'recolor-line' });
+    return { its: views[i], sprite, line, node: h('div', { class: 'recolor-pic' }, picture(sprite, k), line) };
   });
-  // Which squares are in full now, of all pictures: as it's chosen, or as it will be after the pull that goes on. Only those that change
-  // are drawn, from the pictures above, or from the companion with all of it colored or none (made once somebody begins).
-  const full = new Set();
-  let both = null;
-  function place(i, one, isOn) {
-    const { sprite, all, chosen } = shown[i];
-    if (first.takes(one) !== isOn) both ??= { on: hasColor ? drawn(lookFor(figure, key, ALL(design))) : pictures, off: drawn(lookFor(figure)) };
-    wipe(all, sprite, one.at);
-    wipe(chosen, sprite, one.at);
-    put(isOn ? chosen : all, sprite, first.takes(one) === isOn ? sprite : both[isOn ? 'on' : 'off'][i], one.at);
-    if (isOn) full.add(one); else full.delete(one);
-  }
-  function see(its) {
-    shown.forEach(({ squares }, i) => { for (const one of squares.values()) if (its.takes(one) !== full.has(one)) place(i, one, !full.has(one)); });
-  }
-  see(first);
   const says = h('p', { class: 'recolor-says' });
 
-  // The line around what the pointer or the keyboard is at, or was last, and what it does: an area, or one square ({ i, one }: of which picture).
+  // The line around the one the pointer or the keyboard is at, or was last, and what it does.
   let marked = null;
-  function show(what, lines, words) {
-    pick.classList.toggle('on', !!what);
-    if (what === marked) return;
-    marked = what;
-    shown.forEach(({ line, sprite }, i) => { const its = lines(i); line.replaceChildren(...its.length ? [outline(its, sprite)] : []); });
-    says.textContent = words;
+  function mark(g = groups[state.at]) {
+    pick.classList.toggle('on', !!g);
+    if (g === marked) return;
+    marked = g;
+    for (const { its, sprite, line } of shown) line.replaceChildren(...g ? [outline(its.squares[groups.indexOf(g)], sprite)] : []);
+    says.textContent = g ? wordsFor(g, takesOf(g)) : '';
   }
-  const heard = one => wordsFor(one.g, choice().takes(one) ? 'all' : 'none');
-  function mark(what = isPixels ? state.square : groups[state.at]) {
-    if (isPixels) show(what?.one ?? null, i => (i === what?.i ? [what.one.at] : []), what ? heard(what.one) : '');
-    else show(what, i => (what ? views[i].squares[groups.indexOf(what)] : []), what ? wordsFor(what, choice().area(what)) : '');
-  }
-  // Which square of which picture is under the pointer: { i, cell: [column, row] }, or null beside them.
-  function cellAt(e) {
-    for (const [i, { node, sprite }] of shown.entries()) {
-      const box = node.getBoundingClientRect(), c = Math.floor((e.clientX - box.left) / box.width * sprite.w), r = Math.floor((e.clientY - box.top) / box.height * sprite.h);
-      if (c >= 0 && c < sprite.w && r >= 0 && r < sprite.h) return { i, cell: [c + sprite.x, r + sprite.y] };
-    }
-    return null;
-  }
-  const squareAt = ({ i, cell }) => { const one = shown[i].squares.get(cell.join()); return one ? { i, one } : null; };
   function under(e) {
-    const it = cellAt(e);
-    if (!it || isPixels) return it && squareAt(it);
-    const { x, y, w, h, at } = views[it.i], c = it.cell[0] - x, r = it.cell[1] - y;
-    return c >= 0 && c < w && r >= 0 && r < h ? groups[at[r * w + c]] : null;
-  }
-
-  // ---------- a pull across squares ----------
-  // It's seen at once and saved when the pointer is let go of: only the squares it met, onto what is chosen by then (in another window, say).
-  function meet({ squares, on }, those) {
-    const now = choice(), had = squares.size;
-    for (const one of those) if (now.takes(one) !== on) squares.add(one);
-    if (squares.size > had) see(choiceOf(design, now.withSquares([...squares], on), key));
-  }
-  // Every square between two places of one picture: a quick pull has gaps.
-  function* between([c, r], [toC, toR]) {
-    const n = Math.max(Math.abs(toC - c), Math.abs(toR - r), 1);
-    for (let i = 1; i <= n; i++) yield [Math.round(c + (toC - c) * i / n), Math.round(r + (toR - r) * i / n)];
-  }
-  function pullTo(e) {
-    const to = cellAt(e), { stroke, last } = down;
-    if (to && last?.i === to.i) meet(stroke, [...between(last.cell, to.cell)].map(cell => squareAt({ i: to.i, cell })?.one).filter(Boolean));
-    down.last = to;
-  }
-  const finish = ({ squares, on }) => ctx.set(choice().withSquares([...squares], on));
-
-  // { id, what, at }: a pointer that is down, what it went down on and where. For squares also { stroke: { on, squares }, last }: what the pull
-  // does with those it has met (a Set), and where it is.
-  let down = null;
-  const slipped = e => Math.hypot(e.clientX - down.at[0], e.clientY - down.at[1]) > SLIP;
-  function up(e) {
-    if (e.pointerId !== down?.id) return;
-    const { what, stroke } = down, isDone = e.type === 'pointerup', isClick = isDone && !stroke && !slipped(e);
-    down = null;
-    if (isDone && stroke?.squares.size) finish(stroke);
-    else if (isClick && what && under(e) === what) toggle(what);
-    else { mark(); if (stroke) see(choice()); }
-    ctx.hold(false);
-  }
-  // With the keyboard.
-  function switchOne(one) {
-    if (!one) return;
-    const on = !choice().takes(one);
-    finish({ squares: [one], on });
-    ctx.say(t(DOES[on ? 'all' : 'none'][0]));
+    for (const { node, sprite, its: { x, y, w, h, at } } of shown) {
+      const box = node.getBoundingClientRect(), c = Math.floor((e.clientX - box.left) / box.width * sprite.w) + sprite.x - x, r = Math.floor((e.clientY - box.top) / box.height * sprite.h) + sprite.y - y;
+      if (c >= 0 && c < w && r >= 0 && r < h) return groups[at[r * w + c]];
+    }
+    return undefined;
   }
   // One that is stepped to is heard with its number: many have the same words.
-  const step = to => { state.at = to; mark(); ctx.say(`${t('recolor.nth', { n: to + 1, all: groups.length })}. ${wordsFor(groups[to], choice().area(groups[to]))}`); };
-  // To the next square that way: past what can't be chosen, and at the side of a picture on to the one beside it.
-  function go(right, down) {
-    const nearest = (i, [c, r]) => { let best = null; for (const one of shown[i].squares.values()) { const d = Math.abs(one.at[0] - c) + 3 * Math.abs(one.at[1] - r); if (!best || d < best.d) best = { d, one }; } return best && { i, one: best.one }; };
-    let to = null;
-    if (!state.square) to = nearest(0, [0, -999]);
-    else {
-      const { i, one: { at: [c, r] } } = state.square, { x, y, w, h } = views[i];
-      for (let [col, row] = [c + right, r + down]; !to && col >= x && col < x + w && row >= y && row < y + h; col += right, row += down) to = squareAt({ i, cell: [col, row] });
-      if (!to && right && shown[i + right]) to = nearest(i + right, [right > 0 ? -999 : 999, r]);
-    }
-    if (to) { state.square = to; mark(); ctx.say(heard(to.one)); }
+  const step = to => { state.at = to; mark(); ctx.say(`${t('recolor.nth', { n: to + 1, all: groups.length })}. ${wordsFor(groups[to], takesOf(groups[to]))}`); };
+
+  let down = null;                                        // { id, g }: a pointer that is down, and what it went down on
+  function up(e) {
+    if (e.pointerId !== down?.id) return;
+    const { g } = down;
+    down = null;
+    if (e.type === 'pointerup' && g && under(e) === g) toggle(g); else mark();
+    ctx.hold(false);
   }
-  const STEPS = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
-  const pick = h('div', { class: isPixels ? 'recolor-pick pixels' : 'recolor-pick', role: 'application', tabindex: '0', 'data-focus': 'recolor:pick', 'aria-label': t('recolor.its'), 'aria-describedby': 'recolor-keys',
+  const pick = h('div', { class: 'recolor-pick', role: 'application', tabindex: '0', 'data-focus': 'recolor:pick', 'aria-label': t('recolor.its'), 'aria-describedby': 'recolor-keys',
     onpointerdown: e => {
       if (down || e.button > 0) return;
-      const what = under(e);
-      down = { id: e.pointerId, what, at: [e.clientX, e.clientY], stroke: isPixels && what ? { on: !choice().takes(what.one), squares: new Set() } : null, last: isPixels ? cellAt(e) : null };
+      down = { id: e.pointerId, g: under(e) };
       ctx.hold(true);
       try { pick.setPointerCapture(e.pointerId); } catch { /* (already let go) */ }
-      mark(what ?? undefined);
-      if (down.stroke) { state.square = what; meet(down.stroke, [what.one]); }
+      mark(down.g);
     },
-    onpointermove: e => {
-      if (!down) { if (e.pointerType !== 'touch') mark(under(e) ?? undefined); }
-      else if (e.pointerId !== down.id) return;
-      else if (down.stroke) pullTo(e);
-      else if (down.what && slipped(e)) { down.what = null; mark(); }
-    },
+    onpointermove: e => { if (!down && e.pointerType !== 'touch') mark(under(e)); },
     onpointerleave: () => { if (!down) mark(); },
     onpointerup: up, onpointercancel: up, onlostpointercapture: up,
-    onfocus: () => { if (pick.matches(':focus-visible') && !(isPixels ? state.square : groups[state.at])) { if (isPixels) go(0, 0); else step(0); } },
+    onfocus: () => { if (!groups[state.at] && pick.matches(':focus-visible')) step(0); },
     onkeydown: e => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      const last = groups.length - 1, now = state.at, to = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now - 1, ArrowUp: now - 1, Home: 0, End: last }[e.key], isPress = e.key === ' ' || e.key === 'Enter';
-      if (isPixels && STEPS[e.key]) go(...STEPS[e.key]);
-      else if (!isPixels && to !== undefined) step(Math.max(0, Math.min(last, to)));
-      else if (!isPress) return;
-      else if (e.repeat) { /* (one press is one switch) */ }
-      else if (isPixels) switchOne(state.square?.one);
-      else if (groups[now]) ctx.say(toggle(groups[now]));
+      const last = groups.length - 1, now = state.at, to = { ArrowRight: now + 1, ArrowDown: now + 1, ArrowLeft: now - 1, ArrowUp: now - 1, Home: 0, End: last }[e.key];
+      if (to !== undefined) step(Math.max(0, Math.min(last, to)));
+      else if (e.key !== ' ' && e.key !== 'Enter') return;
+      else if (groups[now] && !e.repeat) toggle(groups[now]);
       e.preventDefault();
     } }, shown.map(({ node }) => node));
   mark();
 
-  const changed = Object.keys(paint).length > 0, press = (key, does, ...words) => h('button', { type: 'button', class: 'btn', 'data-focus': `recolor:${key}`, onclick: does }, words);
+  const changed = Object.keys(paint).length > 0, undo = ctx.undo('recolor:back');
   return h('div', { class: 'eyes-in' }, pick, h('div', { class: 'eyes-side' },
-    seg({ label: t('recolor.by'), focus: 'recolor:by', value: isPixels ? 'pixels' : 'areas', options: ['areas', 'pixels'].map(by => [by, t(`recolor.${by}`)]), onPick: by => { state.by = by; ctx.rerender(); } }),
-    says, h('p', { class: 'heard', id: 'recolor-keys' }, t('recolor.keys')),
-    changed || ctx.undo ? h('div', { class: 'eyes-does', 'data-else': 'recolor:pick' },
-      ctx.undo ? press('undo', ctx.undo, icon('undo'), t('undo')) : null, changed ? press('reset', () => ctx.set({}), t('recolor.reset')) : null) : null));
+    h('p', {}, t('recolor.how')), h('p', { class: 'hint', id: 'recolor-keys' }, t('recolor.keys')), says,
+    changed || undo ? h('div', { class: 'eyes-does', 'data-else': 'recolor:pick' },
+      changed ? h('button', { type: 'button', class: 'btn', 'data-focus': 'recolor:back', onclick: () => ctx.undoable('recolor:back', t('recolor.back'), { paint: {} }) }, icon('undo'), t('recolor.back')) : null, undo) : null));
 }
-// A choice in which all of its colors take it.
-const ALL = design => Object.fromEntries([...choicesOf(design).names.values()].map(name => [name, true]));
 
 // A line around these squares, over a picture of w by h squares that begins at (x, y).
 function outline(squares, { x, y, w, h }) {
