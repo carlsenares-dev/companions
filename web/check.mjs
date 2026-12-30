@@ -1680,6 +1680,36 @@ try {
     await without.close();
   }
 
+  // ---------- the play with the pointer: a file of its own, for the first one that is invited to it ----------
+  {
+    // (Neko comes for a pointer that rests anywhere on the screen, as soon as it has nothing else to do.)
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/pointer-[A-Z0-9]{8}\.js$/.test(u)).length;
+    const invited = async page => {
+      await page.waitFor('return window.__started && Companions.regions().length === 1;');
+      const before = files(page);
+      for (const x of [500, 520, 540]) await mouse(page, 'mouseMoved', x, 300, { button: 'none', buttons: 0 });
+      return before;
+    };
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['neko'] } });
+    const before = await invited(page), plays = await page.waitFor(`return ${CAST}.some(me => me.playingPointer);`, 90000), loaded = files(page);
+    const shown = await page.eval("return await Companions.showMe('neko', 'pointer');");
+    check(before === 0 && !!plays && loaded === 1 && shown === true && files(page) === 1, 'play with the pointer: a pointer that rests brings its file, once, and then somebody plays',
+      JSON.stringify({ before, plays: !!plays, loaded, shown }));
+    reportLogs(page, 'play with the pointer');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // (Bit, whose own file needs none of it.)
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['bit'] }, blocked: ['*/web/dist/companions/pointer-*.js'] });
+    await invited(without);
+    const played = await without.eval("return await Companions.showMe('bit', 'pointer');");
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(played === false && files(without) >= 1 && !errors.length && await without.eval('return Companions.regions().length === 1;'), 'play with the pointer: with its file missing a Show me of it says no, the companion stays, and there is no error',
+      JSON.stringify({ played, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
   // The script's tag a second time on the page: a duel after it is the first copy's like everything else, so both fight on the page.
   {
     const page = await openPage('/web/test/bundle.html');

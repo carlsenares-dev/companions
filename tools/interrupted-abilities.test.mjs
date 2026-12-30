@@ -39,7 +39,7 @@ for (const asleep of [false, true]) test('Slime keeps its find when cut ' + (asl
     assert.deepEqual(me.pose.swap, before);
   }));
 
-const { asOne } = await import('../engine/pointer.js');
+const { asOne } = await import('../engine/core.js');
 const { coat } = await import('../engine/abilities/paintover.js');
 const idle = name => g => E.ability(name).idle(g);
 const pair = (rt, members, script) => rt.commands.runGroup(members, asOne(script));
@@ -192,7 +192,8 @@ test('a new design comes where a move was carrying the old one', () => scene(['d
   assert.ok(Math.abs(now.x - me.x) < 20, `${now.x} instead of ${me.x}`);
 }));
 
-const { chase, ledBy } = await import('../engine/pointer.js');
+const { chase } = await import('../engine/pointer-moves.js');
+const { ledBy } = await import('../engine/core.js');
 const { createMotion } = await import('../desktop/app/pacing.js');
 for (const event of [{ type: 'key' }, { type: 'activity' }, { type: 'activity', wheel: true }]) {
   test('Cursor stops drawing its trail after ' + (event.wheel ? 'scroll' : event.type), () => scene(['cursor'], async (rt, [me], input) => {

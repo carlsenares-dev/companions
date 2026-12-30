@@ -9,7 +9,7 @@
 // the player skins too (the likeness, the swap).
 
 import { clockNow } from '../clock.js';
-import { may, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut } from '../core.js';
+import { may, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut, stoppable } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -18,7 +18,6 @@ import { gatherings } from '../activity.js';
 import * as fx from '../particles.js';
 import { props } from '../stage.js';
 import { free, sameSurface } from './company.js';
-import { stoppable } from '../pointer.js';
 import { armOf, differ } from '../arms.js';
 import { answers } from './helloback.js';
 import { hold, inHand, comesOut, putAway } from './playersewing.js';

@@ -23,6 +23,25 @@ import { tumble } from './thrown.js';
 export { arrive, baseOf } from './companion.js';
 export { parachuteTo, wormholeEnds } from './generalways.js';
 
+// Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
+// or, in the air (a hop cut short), comes down onto what's below (`how`: as fallDown takes it).
+export async function stopHere(g, ledges, how) {
+  const me = g.me, p = me.pose;
+  Object.assign(p, { legs: 'stand', stride: 0 });
+  me.bob = 0; me.hurry = false;
+  if (me.rotAround === 'center' && me.rot) {                 // a roller settles upright
+    const r0 = me.rot % (2 * Math.PI), r1 = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI;
+    await animate(200, g, t => { me.rot = r0 + (r1 - r0) * t; });
+  }
+  me.rot = 0; me.rotAround = 'feet';
+  me.y -= me.jump; me.jump = 0;
+  for (const l of ledges) {
+    const q = l?.geom();
+    if (q && Math.abs(q.y - me.y) <= 2 && me.x >= q.x1 && me.x <= q.x2) { arrive(me, { ledge: l, dx: me.x - q.x1, rest: 'stand' }); return; }
+  }
+  await fallDown(g, how);
+}
+
 // ---------- the main entry ----------
 // A seat (a surface with `at`: the end of a line of text) holds one companion, right at its end,
 // and nobody goes where it doesn't fit (`room`). A trip there that an ability chose itself is pinned

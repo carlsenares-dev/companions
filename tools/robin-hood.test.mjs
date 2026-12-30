@@ -7,7 +7,10 @@ import { readFileSync } from 'node:fs';
 import { makeStage, ability, loadAbilities, hooks, props, FLOOR } from './lib/pretend-stage.mjs';
 import { heightOf } from '../engine/companion.js';
 
-const { pointerInput, resetPointer, ledBy, play: playPointer, spotBeside, halfWidth, clearOf } = await import('../engine/pointer.js');
+const { pointerInput, resetPointer, clearOf } = await import('../engine/pointer.js');
+const { play: playPointer } = await import('../engine/pointer-play.js');
+const { ledBy } = await import('../engine/core.js');
+const { spotBeside, halfWidth } = await import('../engine/pointer-moves.js');
 const { sleep } = await import('../engine/acts.js');
 const { travelTo } = await import('../engine/travel.js');
 const { spawnPest } = await import('../engine/pestkinds.js');

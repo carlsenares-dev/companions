@@ -8,7 +8,7 @@ import { hiddenOn, unseen, without } from '../engine/cover.js';
 import { discoverLedges, visibleOn, planRoute, inHops } from '../engine/world.js';
 import { fallDown, hopStop } from '../engine/travel.js';
 import { findSpots } from '../engine/acts.js';
-import { spotBeside } from '../engine/pointer.js';
+import { spotBeside } from '../engine/pointer-moves.js';
 
 const FLOOR_Y = 798, CEILING = 30;
 const line = (owner, y, x1 = owner.l, x2 = owner.r) => ({ id: `${owner.id}:${y}:top`, ownerId: owner.id, kind: 'edge', x1: x1 + 4, x2: x2 - 4, y, weight: 2 });

@@ -11,14 +11,13 @@
 // now(): what there is of it, { heap, men, air } (only to be read, for the tests).
 //
 // All of it is one thing on the stage: it steps and is drawn with the frames there are. Once the snowman stands and its face has come to rest nothing is worked out any more: its pictures are put where its foot is.
-import { env, clamp, wait } from '../core.js';
+import { env, clamp, wait, asOne } from '../core.js';
 import { clockNow, later } from '../clock.js';
 import { arrive, baseOf, cast, marginOn } from '../companion.js';
 import { chooseSpot, goNear } from '../acts.js';
 import { hooks } from '../hooks.js';
 import { duelOn } from '../duel.js';
 import { props } from '../stage.js';
-import { asOne } from '../pointer.js';
 import { travelTo } from '../travel.js';
 import * as world from '../world.js';
 import { asLongAs } from '../abilities/footing.js';

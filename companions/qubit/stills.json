@@ -4,7 +4,7 @@
   "quantumtunnel": {"at":2,"of":"fdadbe9d"},
   "superposition": {"at":3,"of":"fe4380ba"},
   "entangle": {"at":4,"of":"fd214635"},
-  "pointer": {"at":5,"of":"126cd2db"},
+  "pointer": {"at":5,"of":"a9b00bcd"},
   "party.join": {"at":6,"of":"bc2a92a0"},
   "party.host": {"at":7,"of":"bc2a92a0"},
   "attack.qubitfight.tunnel": {"at":8,"of":"b3338240"},

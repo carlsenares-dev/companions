@@ -19,8 +19,7 @@ import { bodyAt, cast, baseOf, handPoint, marginOn, onScreen, setShape, spanOf, 
 import { hooks } from '../hooks.js';
 import { gatherings } from '../activity.js';
 import { walkStyle } from '../catalog.js';
-import { travelTo } from '../travel.js';
-import { stopHere } from '../pointer.js';
+import { travelTo, stopHere } from '../travel.js';
 import { apart, mixHex, toLab } from '../color.js';
 import { mainColors } from '../maincolors.js';
 import * as world from '../world.js';

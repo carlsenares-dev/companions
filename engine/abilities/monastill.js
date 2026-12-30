@@ -8,12 +8,11 @@
 // The friend needs the host's hooks.playWith (runtime/index.js), and only what every companion has (its eyes, a hop). visit() is the
 // scene with both run tokens, her own first.
 
-import { wait, animate, isCurrent, still, Cancelled } from '../core.js';
+import { wait, animate, isCurrent, still, Cancelled, stoppable } from '../core.js';
 import { setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
 import { say } from '../speech.js';
-import { stoppable } from '../pointer.js';
 import * as fx from '../particles.js';
 import { beside, sameSurface } from './company.js';
 import { hangUp, comeDown, takeDown, withFriend } from './monaparts.js';

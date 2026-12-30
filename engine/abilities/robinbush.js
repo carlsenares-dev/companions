@@ -5,14 +5,15 @@
 // goes by pointer.js's rules: only while the pointer is calm, and over at once when the person works.
 
 import { clockNow } from '../clock.js';
-import { may, easeInOut, tick, wait, animate, lerp, chance, isCurrent, Cancelled } from '../core.js';
+import { may, easeInOut, tick, wait, animate, lerp, chance, isCurrent, Cancelled, stoppable } from '../core.js';
 import { setShape, spotPoint, handPoint, heightOf, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { say, saying } from '../speech.js';
-import { pointerAt, restingFor, target, spotBeside, chase, halfWidth, clearOf, calm, eyesOn, stoppable } from '../pointer.js';
+import { pointerAt, restingFor, clearOf, calm } from '../pointer.js';
+import { target, spotBeside, chase, halfWidth, eyesOn } from '../pointer-moves.js';
 import { coinPx } from './goldcoin.js';
 import { ting } from './gilded.js';
 import { costume, intoBush, outOfBush, crouches, rises, sneaks, roomTo, leaves } from './robinparts.js';

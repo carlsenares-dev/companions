@@ -1,5 +1,5 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
-import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
+import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick, theirs, faultOf, asOne, ledBy } from '../engine/core.js';
 import { open, close, during, doing, handOn, apart, admit, why, effect, canMakeRoom, settling as takesOver } from '../engine/records.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { bringHats, wardrobe } from '../engine/outfits.js';
@@ -17,7 +17,7 @@ import { boxesLeft, coveredAt, cut, cutOff, drawnIn, hiding, leavesAll, lookBehi
 import { keepsFree } from '../engine/occupied.js';
 import * as fx from '../engine/particles.js';
 import { shows, look } from '../engine/lost.js';
-import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
+import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf, stopHere } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
 import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
@@ -28,9 +28,8 @@ import { applySettings, dress, eventsToSave, goBy, isOwnSkin, newSwitches, setti
 import { choice, screenSize } from '../engine/setting-values.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
-import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
+import { pointerInput, pointerAt, travelled, resetPointer } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';

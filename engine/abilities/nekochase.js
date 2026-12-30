@@ -1,6 +1,6 @@
 // Chasing the pointer, the old desktop cat's whole life (Neko, after NEKO on 1980s Japanese PCs and
 // the Mac, and its X11 port oneko). When the pointer idles or wanders slowly anywhere on its screen,
-// it wakes with a start ("!") and runs after it, leaping from window to window (pointer.js: chase).
+// it wakes with a start ("!") and runs after it, leaping from window to window (pointer-moves.js: chase).
 // Once it's there it sits beside it, and while the pointer rests it does what the classic did: it
 // washes its face, scratches behind its ear, yawns and curls up asleep, until the pointer moves on;
 // then it wakes with a start and is off again. When the pointer is beyond the end of where it can go
@@ -15,12 +15,13 @@
 // it sleeps a good while, then gets up and goes about its day.
 
 import { clockNow } from '../clock.js';
-import { during, wait, rand, tick, isCurrent, Cancelled } from '../core.js';
+import { during, wait, rand, tick, isCurrent, Cancelled, stoppable } from '../core.js';
 import { setShape, snapShape } from '../companion.js';
 import { BANG } from '../props.js';
 import * as fx from '../particles.js';
 import { baseOf } from '../travel.js';
-import { target, chase, calm, eyesOn, halfWidth, stoppable } from '../pointer.js';
+import { target, chase, eyesOn, halfWidth } from '../pointer-moves.js';
+import { calm } from '../pointer.js';
 import { sitUp, wash } from './nekowash.js';
 import { scratch } from './nekoscratch.js';
 import { yawn } from './nekoyawn.js';
@@ -102,7 +103,7 @@ async function nodOff(g, shown) {
 }
 
 // What it does by a resting pointer, each step until the pointer moves on (g is cut short then:
-// pointer.js stoppable): it sits and looks, washes, scratches, yawns and curls up asleep. True when
+// core.js stoppable): it sits and looks, washes, scratches, yawns and curls up asleep. True when
 // it slept its fill.
 async function routine(g, shown) {
   const me = g.me, p = me.pose, cat = isCat(me);

@@ -4,7 +4,7 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { modeOf } from '../engine/modes.js';
 import { clockNow } from '../engine/clock.js';
-import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
+import { env, clamp, rand, weighted, tick, wait, isCurrent, asOne } from '../engine/core.js';
 import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
 import { APART, hasRoomFor } from '../engine/foe-room.js';
@@ -15,7 +15,7 @@ import { travelTo, fallDown, baseOf, spotUnder, generalWay, wormholeEnds } from 
 import * as acts from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { partyOn } from '../engine/party.js';
-import { asOne, play as playWithPointer } from '../engine/pointer.js';
+import { play as playWithPointer } from '../engine/pointer-play.js';
 import { canWander } from '../engine/wander.js';
 import { leaveSide } from './edges.js';
 
@@ -211,7 +211,7 @@ export function createPlayer(rt) {
     chair: g => acts.chairBreak(g),
     think: g => acts.think(g),
     async babies(g) { await acts.spawnBabies(g); await acts.goNear(g); },
-    pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is (pointer.js)
+    pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is
     weather(g) {
       const session = sessions.get(g.me), { partner = null, what = null } = session ?? {};
       if (!session?.asked) return snow.playInSnow(g, session?.snows?.falls);
