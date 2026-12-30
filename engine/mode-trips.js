@@ -141,6 +141,8 @@ function available(p, rescue) {
   });
 }
 
+// A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the others.
+export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 5 }[size] : size === 'medium' ? 3 : 4;
 function rescueWays(p) {
   const ways = [];
   if (p.ground && p.actual(p.ground) === p.ground && p.style !== 'none') {
@@ -149,8 +151,7 @@ function rescueWays(p) {
   }
   for (const [name] of available(p, true)) {
     const choice = p.measure(name);
-    const rank = ability(name)?.travel ? { small: 1, medium: 2, big: 5 }[choice.size] : choice.size === 'medium' ? 3 : 4;
-    ways.push({ ...choice, rank });
+    ways.push({ ...choice, rank: rankOf(name, choice.size) });
   }
   return ways.sort((a, b) => a.rank - b.rank);
 }

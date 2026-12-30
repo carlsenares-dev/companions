@@ -146,7 +146,7 @@ export function goalOrShow(me, spot) {
 
 // The general ways and how likely each is, going up, down or across. The order is also the order
 // a companion prefers them in (generalWay).
-const GENERAL_WAYS = {
+export const GENERAL_WAYS = {
   up: [['jetpack', 6], ['hook', 3], ['wormhole', 2], ['skywindows', 2]],
   down: [['parachute', 4], ['hook', 2], ['wormhole', 1.5], ['skywindows', 1.5], ['jetpack', 1]],
   across: [['jetpack', 4], ['hook', 3], ['wormhole', 2], ['skywindows', 2]],
@@ -380,6 +380,12 @@ export function spotUnder(me, { ledge, g }, rest = 'stand', x = me.x) {
 // How it comes to rest on what it falls onto (one that floats hovers there).
 const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' : chance(0.7) ? 'sit' : 'stand');
 
+// How it comes down from high up: a way of its own that goes down, else a flier's own way, else the parachute.
+export function wayDown(me) {
+  const ways = readyTravel(me.design).filter(way => can(me, way));
+  return ways.find(way => ability(way)?.down) ?? (/^(fly|none)$/.test(walkStyle(me.design)) && ways.find(way => ability(way)?.travel) || (can(me, 'parachute') ? 'parachute' : 'fall'));
+}
+
 // `dropped`: it was let go of. What was aimed at is what is nearest to its feet: a surface across its
 // body, between its head and its feet, if that is nearer than the next one below. Then it gets up onto it.
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
@@ -405,13 +411,10 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   // A long fall: a flier (or one that can't walk) goes its own way down; the others open a
   // parachute, if they use it. One with its own way down (the baby dragon fluttering) takes it for
   // any fall that isn't tiny.
-  const own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
-  const down = readyTravel(me.design).find(w => can(me, w) && ability(w)?.down);
-  const style = walkStyle(me.design);
+  const long = wayDown(me);
   // A window can vanish during entry. Any remaining descent stays quiet too.
   const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
-  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > 4 * s && down ? down : h > 30 * s && own && (style === 'fly' || style === 'none') ? own
-    : h > 30 * s && can(me, 'parachute') ? 'parachute' : 'fall';
+  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;

@@ -305,6 +305,7 @@ test('something for two ends for both when it is too loud for one of them, and g
   const play = async () => {
     assert.ok(rt.runGroup([a, b], MEDIUM, ([g]) => hold(g)));
     await w.until(() => doing(a) && doing(a) === doing(b), 3000);
+    await w.frame();                                         // (only then it has begun: what hasn't ends gently, too)
     return doing(a);
   };
   rt.run(c, SMALL, hold);

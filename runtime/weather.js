@@ -257,6 +257,8 @@ export function weatherControls({ saved, options, inForce, endAt, set, tellAgain
   };
   return {
     begins, adds, stops, inForce,
+    // Whether it may snow in that mode of the screen (null: in none). And null for an answer where there is no weather at all.
+    snowsIn: mode => (available() ? isWeather(mode && rules ? rules.kind(null, mode) : saved.kind) : null),
     edit(next, wall) {
       const change = rules ? { ...next, kind: rules.kind(next) } : next;
       return beginsSnow(inForce(wall), change) ? { ...next, started: startsAt(wall) } : next;

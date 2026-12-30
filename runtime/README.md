@@ -1143,6 +1143,29 @@ it is a choice.
 
 This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
 
+`runtime.inspect.whyNot(id, what, { mode, screen })` says why a companion doesn't do something by itself,
+without playing it, for a menu. It asks the rules that decide when the time comes, works on a runtime that was
+never started and for companions that aren't on screen, and costs next to nothing. The answer is a list with all
+that stands against it, in this order, and it is empty when nothing does:
+
+- `{ why: 'still' }`: it keeps still. Then this is the only one.
+- `{ why: 'one' }`: switched off for this companion.
+- `{ why: 'everyone' }`: switched off for everyone. Snow and Pointer play in Ambient are a choice of their own
+  and off until it is made, so there it is this one. So are parties, games and fights where `gatherings` is `never`.
+- `{ why: 'mode', mode }`: that mode doesn't have it. For what companions do together the screen's mode counts as
+  well as the companion's own, and the screen's is named when both are against it; for the rest its own does.
+
+`what` is the id of a switch (a way to travel, something it does, one of its attacks, an animation somebody
+made for it), one of the moments of such animations (`walk`, `sleep`, `attack`, `win` and so on), or `ultra`,
+`beds` and `basketball`, which have no switch. What only comes with something else is out when all of that is: an
+attack when bugs and fights both are, one that is only for duels when fights are. A way to travel counts as there
+when a short trip, a fall or the way back up after a long time on the floor can still bring it. With `id` null it is about the whole screen: `parties`, `fights`, `bugs`, `evil`, `pointer`,
+`weather` or `basketball`. `mode` (a companion's own: `ambient`, `relaxed`, `lively`, `wild`, `still`, or null for
+as everyone) and `screen` ask about modes that a menu is only about to set; left out, those that are on count.
+Without modes only the switches and Still do. The answer is null where nothing can be said: no such companion,
+its moves aren't loaded, it can't do that at all, there is no weather here, or the pictures of an animation
+don't go with the skin it wears. The scripts for websites and the site don't have this question.
+
 An automatic `think` is a small action. It checks the mode and action switches before
 the companion looks up or shows a thought bubble. A Show me request can still play it
 when automatic thinking is off.
