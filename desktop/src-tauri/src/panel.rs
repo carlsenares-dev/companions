@@ -25,6 +25,7 @@ use crate::identity::Identity;
 use crate::installed::Installed;
 use crate::look::Look;
 use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Refused};
+use crate::modes::{Changed, Told};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::{Settings, WriteStatus};
@@ -83,6 +84,8 @@ pub enum PanelEvent {
     StartWithWindows { on: bool, blocked: bool },
     /// Everyone was hidden, or shown again: from here or from the tray (`tray::set_hidden`).
     Paused { on: bool },
+    /// The screen is in another mode, or it was chosen or stays now (`modes.rs`): from here, from the tray, or by itself.
+    Mode(Changed),
     /// The monitors changed: whether "Extra sharp" changes anything on one of them now.
     FineScreen { on: bool },
     /// Show this companion's card (it was clicked).
@@ -156,6 +159,8 @@ pub struct PanelConfig {
     settings_write: WriteStatus,
     /// Everyone is hidden.
     paused: bool,
+    /// The mode the screen is in (later ones come as `Mode`).
+    mode: Told,
     start_with_windows: bool,
     start_blocked: bool,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -337,6 +342,11 @@ impl Panel {
     /// Everyone was hidden, or shown again.
     pub fn paused(&self, on: bool) {
         self.send(PanelEvent::Paused { on });
+    }
+
+    /// `modes.rs` calls it under its own lock, so the pages hear the changes in their order.
+    pub fn mode_changed(&self, changed: Changed) {
+        self.send(PanelEvent::Mode(changed));
     }
 
     pub fn fine_screen(&self, on: bool) {
@@ -1047,6 +1057,7 @@ pub async fn settings_attach(
             settings_kept_aside: settings.kept_aside().map(str::to_owned),
             settings_write: settings.write_status(),
             paused: overlays.is_paused(),
+            mode: overlays.modes().now(&settings),
             start_with_windows: start.on,
             start_blocked: start.blocked,
             click_opens_by_default: crate::cast::DEFAULT_CAST,

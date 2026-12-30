@@ -1,5 +1,5 @@
-// What the pages may ask the app for (src-tauri/capabilities): hiding everyone and looking for a newer version is the
-// settings window's alone, and no page has the updater itself. And what they may load: only what comes with the app, also into a
+// What the pages may ask the app for (src-tauri/capabilities): hiding everyone, the screen's mode and looking for a newer version
+// are the settings window's alone, and no page has the updater itself. And what they may load: only what comes with the app, also into a
 // frame, and the pages for a frame (the menu's big picture, the editor's preview) not even that much. In a real browser:
 // big-picture.test.mjs.
 import assert from 'node:assert/strict';
@@ -47,6 +47,17 @@ test('the settings window alone may hide everyone, and ask whether there is a ne
     // (And it asks which window it is before anything else.)
     assert.match(read('src/panel.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow${takes}\\) -> Result<${gives}, String> \\{\\n    check\\(&window\\)\\?;`), command);
   }
+});
+
+test('the settings window alone may change the mode of the screen, and no page writes it as a setting', () => {
+  for (const [command, takes] of [['set_mode', 'mode: String'], ['stay_in_wild', 'on: bool']]) {
+    const permission = `allow-${command.replaceAll('_', '-')}`;
+    assert.ok(permissions('settings.json').includes(permission) && !permissions('overlay.json').includes(permission), command);
+    assert.ok(read('build.rs').includes(`"${command}",`) && read('src/lib.rs').includes(`modes::${command},`), command);
+    assert.match(read('src/modes.rs'), new RegExp(`pub async fn ${command}\\(window: WebviewWindow, ${takes}\\) -> Result<Told, String> \\{\\n    crate::panel::check\\(&window\\)\\?;`), command);
+  }
+  const [native] = read('src/settings.rs').match(/^const NATIVE_ONLY: .*?;$/ms);
+  for (const key of ['modes::KEY', 'modes::BEGUN']) assert.ok(native.includes(key), key);
 });
 
 test('the settings window alone may say what it looks like, and by the command for that only', () => {

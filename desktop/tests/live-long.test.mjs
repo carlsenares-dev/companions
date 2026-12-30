@@ -232,8 +232,8 @@ test('after each scroll other lines of the text are in view, some of them with r
 });
 
 // ---------- a whole run ----------
-test('a day starts with what it is given: snow, or nothing of it', { timeout: 60000 }, async () => {
-  for (const [given, weather] of [[{}, undefined], [{ settings: SNOWY }, 'snow']]) {
+test('a day starts with what it is given: snow, or none', { timeout: 60000 }, async () => {
+  for (const [given, weather] of [[{}, 'off'], [{ settings: SNOWY }, 'snow']]) {
     const made = desktop({ system: 'macOS', hours: true }), started = [];
     await liveDay({ day: plan(3, 1), windows: made.windows, clock: made.clock, ...given, startApp: how => { started.push(how.settings); return made.startApp('day', how); } });
     assert.deepEqual(started.map(s => [s.weather, s.language]), [[weather, 'en']]);

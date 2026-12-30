@@ -25,6 +25,7 @@ mod made_kinds_outside;
 #[cfg(test)]
 mod made_outside_tests;
 mod mistakes;
+mod modes;
 mod overlay;
 mod panel;
 mod places;
@@ -208,6 +209,8 @@ pub fn run() {
             panel::settings_look,
             panel::set_on_screen,
             panel::set_hidden,
+            modes::set_mode,
+            modes::stay_in_wild,
             panel::set_start_with_windows,
             panel::open_settings,
             panel::app_icon,
@@ -250,6 +253,10 @@ pub fn run() {
             let made = Made::open(&dir, Arc::clone(&report));
             let drafts = Drafts::open(&dir, report);
             made.clear_settings(&opened.settings);
+            // What was chosen before there were modes, once. (Not saved: the next start tries it again.)
+            if let Err(problem) = modes::begin(&opened.settings) {
+                overlays.logger()(json!({ "kind": "mode", "problem": format!("the older settings didn't become modes: {problem}") }));
+            }
             let companions = Companions::of(handle);
             let on_screen = cast::restore(opened.settings.get(cast::SAVED_KEY).as_deref(), |id| companions.has(&made, id));
             overlays.logger()(json!({

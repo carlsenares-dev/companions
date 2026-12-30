@@ -58,8 +58,9 @@ export const pace = { activity: 'normal', gatherings: 'normal' };
 export const forAll = { events: {} };
 
 const levelOf = (levels, key) => (Object.hasOwn(levels, key) ? levels[key] : null);
-// The screen's level, for everything that concerns the whole screen.
-export const activity = () => levelOf(ACTIVITY, pace.activity) || ACTIVITY.normal;
+// The screen's level, for everything that concerns the whole screen. (With a mode no level counts:
+// whoever still asks gets "normal".)
+export const activity = () => (!import.meta.companionsEmbed && modesAvailable && screenMode.mode ? null : levelOf(ACTIVITY, pace.activity)) || ACTIVITY.normal;
 // A companion's own level (me.activity), or the screen's when it has none: for what it paces by itself.
 export const activityOf = me => (modesAvailable && rhythm(me)) || levelOf(ACTIVITY, me?.activity) || activity();
 // How much longer the whole screen waits between get-togethers (parties, games, and the meetings,

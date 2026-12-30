@@ -52,7 +52,7 @@ const MAX_CORRUPT: usize = 5;
 const OLD_TEMPORARY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Bounds: a key's length, a value's length (bytes), and how many keys there may be. A companion's settings are a few
-/// hundred bytes and have two keys, and there is room for every companion there is, all that somebody may make, and five
+/// hundred bytes and have three keys, and there is room for every companion there is, all that somebody may make, and five
 /// times as many deleted ones, whose settings stay until they are gone for good (desktop/tests/kinds.test.mjs counts them):
 /// what comes after the last key is not kept.
 pub const MAX_KEY: usize = 128;
@@ -63,8 +63,8 @@ const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
 /// the list of apps companions have been in, what macOS allowed, the settings window's look
-/// (`panel::settings_look`) or the first-start hint's record (`overlay::first_start`).
-const NATIVE_ONLY: [&str; 6] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED];
+/// (`panel::settings_look`), the first-start hint's record (`overlay::first_start`) or the screen's mode (`modes.rs`).
+const NATIVE_ONLY: [&str; 8] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED, crate::modes::KEY, crate::modes::BEGUN];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -1474,8 +1474,11 @@ mod tests {
         assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::look::KEY, "{}"), Err(Rejected::NativeOnly), "its look has a command of its own");
         assert_eq!(s.set_from_page(crate::overlay::HINTED, "1"), Err(Rejected::NativeOnly), "the hint has a command of its own");
+        assert_eq!(s.set_from_page(crate::modes::KEY, "{}"), Err(Rejected::NativeOnly), "and the screen's mode, too");
+        assert_eq!(s.set_from_page(crate::modes::BEGUN, "1"), Err(Rejected::NativeOnly));
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
+        assert_eq!(open(&fresh).settings.set_from_page("mode.bit", "still"), Ok(true), "a companion's own mode is the pages' to change");
 
         // A file out of bounds: the good entries stay, the rest is dropped and logged.
         let dir = Folder::new("bounds-file");

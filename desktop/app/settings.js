@@ -6,7 +6,7 @@
 // Every other change is a setting in the app's one store (store.js), which
 // every overlay applies at once. A Show me plays on the overlay that has the companion (show_me).
 // The desktop's own parts of the menu, as plain data (menu-rows.js; ui/menu/README.md, What a host has): whose click opens this
-// window, for each and for all at once; hiding everyone; and what only the app can set: where companions go
+// window, for each and for all at once; hiding everyone; the modes (modes.js); and what only the app can set: where companions go
 // ("Also in full screen", where the app has it, a setting the app itself follows; desktop icons, the taskbar's search box,
 // windows and the inside of apps, and one choice for each app, with its icon; on macOS also the row for the Accessibility
 // permission, access.js, which a companion's offer opens the window at), "Extra sharp" (while a screen has the
@@ -64,6 +64,7 @@ import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { hiding, menuRows } from './menu-rows.js';
+import { createModes } from './modes.js';
 import { createStore, KEYS, appKey, PLACES, WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from './store.js';
 import { mountAccess, PART as ACCESS } from './access.js';
 import { mountPictures } from './pictures.js';
@@ -110,9 +111,10 @@ const runtime = await createRuntime({
   storage: store.storage,
   languages,
   weather: () => import('../engine/weather/index.js'),       // (never loaded here, since it never runs: the menu sees that there is weather)
-  options: { companions: config.cast, ...store.saved() },
+  options: { companions: config.cast, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 store.bind(runtime);
+const modes = createModes({ mode: config.mode, store, runtime, invoke, report });
 // A Show me plays where the companion lives: on its overlay, or on the primary monitor for one
 // that isn't on screen (a visit). The partner is chosen here, where every monitor's cast is known,
 // so a friend an own thing needs (the elf's Santa) comes along from another monitor. The app
@@ -308,13 +310,13 @@ function screensChanged(on) {
   fineScreen = on;
   panel.refresh();
 }
-const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
+const panel = mountSettings({ root: document.getElementById('panel'), runtime, showMe, putOnScreen, everyone, modes: modes.calls, opens: store.opens, confirm: store.confirm, settings, scene: createScene, storesAtOnce: true,
   openSource: () => { invoke('open_source').catch(report); },
   made, apps: createInstalled({ invoke }), appIcons: { menu: createIconsMenu, read: readIcon }, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins: skins.calls, open: createSkinEditor }, animations: { menu: createOwnMoves, animations: animations.calls, open: createPlayEditor }, blocks: { menu: createBlocksMenu, blocks: blocks.calls }, colors: { menu: createColorsMenu, colors: colors.calls, open: chooseColor }, hats: { menu: createHatsMenu, hats: hats.calls, open: createHatEditor } }, dropOn: everywhere, themeRoot: document.documentElement,
   notices: menuNotices });
 followLook({ root: document.documentElement, grounds: groundsOf, tell: look => invoke('settings_look', look), report });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, modes: modes.calls, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
@@ -379,7 +381,8 @@ onEvent = event => {
     if (event.type === 'stored') {
       store.apply(event.key, event.value);
       if (PLACE_KEYS.has(event.key)) panel.refresh();
-    } else if (event.type === 'settingsWrite') written(event);
+    } else if (event.type === 'mode') modes.hear(event);
+    else if (event.type === 'settingsWrite') written(event);
     else if (['cast', 'madeSaved', 'madeRemoved', 'draftSaved', 'draftRemoved', 'fileProblems'].includes(event.type)) host.hear(event);
     else if (event.type === 'failed') panel.stopped(event.id, { last: event.last });
     else if (event.type === 'paused') { everyone.heard(event.on); panel.refresh(); }

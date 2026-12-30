@@ -19,7 +19,12 @@ const EVENTS = 'events';                          // ... one that is no plain wo
 const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather.overFull', 'weather'];
+const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
+const POINTER = 'pointer.calm';                   // whether anybody plays with the pointer in Ambient, too ('' is no choice)
+// A companion's own mode, one key each: `mode.<id>`, '' for the screen's (a page can't take a key away). Any other word stays saved
+// and counts as that, Wild too: only the whole screen has it. (The screen's own mode is the app's: src-tauri/src/modes.rs.)
+export const OWN_MODE = 'mode.';
+const OWN_MODES = ['ambient', 'relaxed', 'lively', 'still'];
 // Whether a click on a companion opens the settings window. What was chosen for one of them comes first: one key
 // each, `desktop.clickOpens.<id>`, 'true' or 'false' ('' is no choice: a page can't take a key away). Then what was
 // chosen for all, `desktop.clickOpens`, 'all' or 'none', which holds for those who come later, too. Until somebody
@@ -238,10 +243,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     runtime = rt;
     options = rt.getOptions();
     // Until the first choice, what a refused change goes back to is the runtime's default. (The activity goes back to no choice:
-    // that is Still for whoever asked for less motion.)
+    // that is Still for whoever asked for less motion. So do whether it snows and how often: the mode says that then, and "off"
+    // would be a choice.)
     const { size, language, gatherings, weather } = options;
     for (const [key, value] of Object.entries({ [KEYS.size]: size, language, together: gatherings,
-      weather: weather?.kind, 'weather.started': weather?.started, 'weather.often': weather?.often, 'weather.piles': weather?.piles,
+      weather: '', 'weather.calm': '', 'weather.often': '', [POINTER]: '',
+      'weather.started': weather?.started, 'weather.piles': weather?.piles,
       'weather.balls': weather?.balls, 'weather.bottom': weather?.bottom, 'weather.overFull': weather?.overFull })) {
       if (value != null && !taken.has(key)) taken.set(key, String(value));
     }
@@ -279,9 +286,11 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, more, often, piles, balls, bottom, overFull, kind] = WEATHER.map(k => cache.get(k));
-        runtime.setOptions({ weather: { kind, often, started: started ?? '0', more, piles, balls, bottom, overFull } });
-      } else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
+        const [started, more, often, piles, balls, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
+        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, bottom, overFull, calm: calm ?? '', kind });
+      } else if (key === POINTER) runtime.readPointer?.({ calm: value });     // (only a runtime with a mode has that)
+      else if (key.startsWith(OWN_MODE)) tellMode(key.slice(OWN_MODE.length));
+      else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
       else if (key === EVENTS) runtime.readEvents(value);
       else if (key === TOGETHER) runtime.setOptions({ gatherings: value });
       else if (key === KEYS.size) runtime.setOptions({ size: saved().size });
@@ -292,6 +301,27 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (runtime) options = runtime.getOptions();
     }
   }
+
+  // Its own mode, or null: the screen's. The runtime hears of each change, also of one that isn't here yet (runtime/chosen-modes.js).
+  function ownMode(id) {
+    const mode = cache.get(OWN_MODE + id);
+    return OWN_MODES.includes(mode) ? mode : null;
+  }
+  function setOwnMode(id, mode) {
+    if (mode !== null && !OWN_MODES.includes(mode)) throw new Error(`no mode ${mode} of its own`);
+    const was = ownMode(id);
+    choose(OWN_MODE + id, mode ?? '');
+    if (ownMode(id) !== was) tellMode(id);
+  }
+  const hearModes = new Set();
+  function onOwnMode(fn) { hearModes.add(fn); return () => hearModes.delete(fn); }
+  function tellMode(id) {
+    runtime?.commands.setModeOf(id, ownMode(id));
+    for (const fn of [...hearModes]) fn(id);
+  }
+  // The ones there are, as the runtime takes them at its start (its option `looks`).
+  const looks = () => Object.fromEntries([...cache.keys()].filter(key => key.startsWith(OWN_MODE)).map(key => key.slice(OWN_MODE.length))
+    .filter(id => ownMode(id)).map(id => [id, { mode: ownMode(id) }]));
 
   // A click on it opens the settings window (or not); switched in the settings window, the same
   // on every monitor.
@@ -464,7 +494,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, opensSettings, setOpensSettings, opens,
+    storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, opensSettings, setOpensSettings, opens,
     overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

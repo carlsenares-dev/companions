@@ -170,6 +170,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   `never`) makes that clock and the abilities' get-togethers that much rarer or more frequent (`never`: none on
   their own). A host that gives it when it creates the runtime keeps it: what is chosen later holds until the end and isn't
   saved. Otherwise it's saved, as `together`.
+  On a screen with a mode (below) neither `activity` nor a saved `together` counts, whatever is saved: they are kept, and nothing else.
   `events` is what is switched for everyone at once: `{ parties, fights, bugs, evil }` (`EVENTS` in `engine/catalog.js` has the
   actions each one is), each `true` or `false`, and only those somebody switched. It's saved like `activity`, as JSON, and
   is replaced as a whole: `{}` is nobody switched any. Anything else in it is ignored. For one companion this counts (`can`):
@@ -276,7 +277,8 @@ different origins. The preview listens on its scene, so empty areas still reach 
   behavior runs (no trips, naps, own things, babies or pests), and it is never free for anything
   others start: parties, games, fights and evil spells, helping against pests, the visits, rides
   and meetings abilities start (`hooks.playWith` and `takeAlong` refuse it), stepping aside for a
-  game. A Show me still plays on it. It applies at once: it stops where it is.
+  game. A Show me still plays on it. It applies at once: it stops where it is. (With a mode, below, this level counts for
+  nothing, `still` included. There a companion has a mode of its own.)
   `skin` and `parachute.color` can name a skin somebody made for the companion (`my-` and twelve
   letters or digits) that isn't here: it stays chosen and saved, and the companion wears `original`
   meanwhile, its parachute `match`; when the skin comes (`setOwn`, below), it's put on by itself. So it is with a hat
@@ -307,7 +309,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
   effect as usual. `getCompanion` returns those in effect, including for a companion brought later
   by `ready` or `setOnScreen`. Unknown ids are skipped with one console warning each; unknown
   skins and outfits are skipped with one warning each when the design loads (not a skin somebody
-  made: that one may come later). Without `looks`,
+  made: that one may come later). `mode` is the companion's own mode, on a screen that has one (below). Without `looks`,
   hosts keep their usual defaults. The website's `reset()` forgets saved choices and restores its page's looks;
   other hosts can do the same by clearing storage and creating the runtime again with their options.
 - `setOnScreen(id, boolean)` changes membership. One whose moves aren't here yet loads first (it
@@ -1122,6 +1124,25 @@ excludes. Pass `{ gently: true }` as the second argument to let those actions fi
 new name. Repeating the current mode returns `true` without an event. An unknown name
 returns `false`. A runtime started without a mode reports `null` and returns `false` from `setMode`.
 
+A companion can have a mode of its own: `ambient`, `relaxed`, `lively` or `wild`, or `still`, which is what the activity level of
+that name is without a mode. `options.looks[id].mode` gives it at startup, and
+`runtime.commands.setModeOf(id, mode, { gently })` changes it, with `null` for the screen's. It takes effect at once, as the
+screen's does: what is too much for it now ends, also what it does together with others, and what the others do without it goes
+on. (Still stops it where it is, `gently` or not.) Any id is taken, also of a companion that isn't here: its mode counts as soon as
+it comes, and again when it was removed and is brought back. It returns `true`, or `false` for a word it doesn't know and on a
+screen without a mode. `runtime.inspect.modeOf(id)` tells it, `null` for none. The runtime never saves it: that is the host's. A
+change of one that is here says so with a `companion` change. It also ends a level that a page wanted of it for now (`forNow`).
+Until then that level counts before its own mode: `still`, or anything else to have it move.
+
+With a mode on the screen the activity levels count for nothing, neither the screen's nor a companion's own, and
+`activity()` in `engine/activity.js` gives `normal`. Neither does the saved `together`, `never` included: the mode has a pace of its
+own, and only the option `gatherings` that a host gives at creation still counts. All of them stay saved. With `reducedMotion` a
+companion keeps still as long as nobody has chosen a mode, for the screen or for that one. The host says whether somebody has:
+`options.modeChosen` at startup, and `chosen` in the second argument of `setMode`, also when the mode stays the same. Left out,
+it is a choice.
+
+This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
+
 An automatic `think` is a small action. It checks the mode and action switches before
 the companion looks up or shows a thought bubble. A Show me request can still play it
 when automatic thinking is off.
@@ -1159,7 +1180,8 @@ them with four more commands (`runtime/edges.js`); carrying settings along is th
 - `remove(id)`: off screen at once, without a puff (handed to another runtime). Both `remove`
   and a successful `leave` cancel an earlier request to put it on this screen that is still loading.
 
-The host supplies any individual mode through `options.looks[id].mode` when starting each runtime.
+The host tells every runtime of the modes companions have of their own, also of those on another screen (`options.looks[id].mode`,
+`setModeOf`): a crossing doesn't carry them.
 A crossing carries no timers. Dragging uses the hand commands independently of automatic departures.
 
 `runtime.inspect` exposes engine companion handles, cast, state, fight and game clocks, props and `free(me)`

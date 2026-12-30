@@ -47,6 +47,7 @@ import { comesOut, intoSight } from './sight.js';
 import { backAgain, comesBack, goesAway, hideAway, isAway, mayComeBack, nowhere } from './keep-free.js';
 import theShows from './showme-source.js';
 import { createEvents } from './mode-events.js';
+import { createChosenModes } from './chosen-modes.js';
 import { createShowMe } from './showme.js';
 import { followOwn } from './follow-own.js';
 import * as weatherSlot from './weather.js';
@@ -88,6 +89,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // The colors a person chose. The code for that is here before anybody who needs it (null: nobody of these does).
     const all = {}, paint = createPaint(paintFrom, () => Object.values(all), me => emit('change', { type: 'companion', id: me.design.id }));
     const paintFor = ids => paint.before(ids.map(id => loadSettings(store, id))), paintHere = paintFor(Object.keys(designs));
+    // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
+    const passing = new Map();
     // The language (language.js): the host's choice, else the saved one, else 'auto'. Its table is
     // in before the runtime is (so a menu draws in it at once), unless it takes longer than
     // LANGUAGE_WAIT: then the runtime starts in English and reports an options change once it's in.
@@ -136,21 +139,23 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       setMode(options.mode, cast);
       if (modeOf() && loadModeRules && !await waitForStart(loadModeRules())) setMode(null, cast);
     }
+    // What was chosen about modes. (Whose own mode is given may come later: nothing to warn about.)
+    const chosenModes = import.meta.companionsEmbed ? null : modeOf() && createChosenModes(options, {
+      all, passing, events: () => modeEvents, defaultsToStill: () => defaultsToStill(), again: goesAgain, emit: (name, value) => emit(name, value) });
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {
       if (known.has(id)) looks.set(id, settings);
-      else console.warn(`Companions: no companion called ${id} in looks; ignored.`);
+      else if (import.meta.companionsEmbed || !chosenModes?.has(id)) console.warn(`Companions: no companion called ${id} in looks; ignored.`);
     }
     // Skins and animations a person made for these companions (setOwn): a companion has its design with them laid in.
     const ownFiles = followOwn({ all, report, change: change => emit('change', change),
       registerGuard: install => { if (!destroyed) unguardOwn = install(); } });
-    // What a page wants of some of them for now (forNow): id -> { activity, does }, over what the person chose.
-    const passing = new Map();
     const activitySaved = options.activity ?? store.get('activity');
     let activityChosen = !!choice(ACTIVITY, activitySaved), reducedMotion = options.reducedMotion === true;
-    const defaultsToStill = () => reducedMotion && !activityChosen;
+    const defaultsToStill = () => reducedMotion && !(!import.meta.companionsEmbed && chosenModes ? chosenModes.chosen() : activityChosen);
     function behavior(me, now = passing.get(me.design.id)) {
-      if (defaultsToStill() && me.chosen.activity === null && now?.activity === undefined) {
+      if (!import.meta.companionsEmbed && chosenModes) chosenModes.behavior(me, now);
+      else if (defaultsToStill() && me.chosen.activity === null && now?.activity === undefined) {
         goBy(me, { ...now, activity: STILL });
       } else goBy(me, now);
     }
@@ -175,7 +180,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const add = (id, base) => {
       // (Which of the animations play is one of its settings.)
       const settings = storedSettings(id, base), laid = ownFiles.lay(id, base, settings), { design } = laid, me = makeCompanion(design, env.S);
-      if (modesAvailable && modeOf()) me.mode = looks.get(id)?.mode;
+      if (import.meta.companionsEmbed && modesAvailable && modeOf()) me.mode = looks.get(id)?.mode;   // (elsewhere: chosen-modes.js)
       applySettings(me, settings); behavior(me);
       runs.set(me, {});
       all[id] = me;                                            // only once all of it worked
@@ -1650,6 +1655,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       ownFiles.chosen(me.design.id);
       settleActivity(me, wasStill);
     }
+    // It goes by what counts for it now, whatever that was before.
+    function goesAgain(me) {
+      const wasStill = keepsStill(me);
+      behavior(me);
+      settleActivity(me, wasStill);
+    }
     function settleActivity(me, wasStill) {
       // Still (activity.js) applies at once: it stops where it is (an evil spell ends with it); back
       // from Still, its own life starts again once it rests. A Show me playing on it goes on.
@@ -1697,16 +1708,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       }
       if (choice(GATHERINGS, next.gatherings)) {
         pace.gatherings = next.gatherings;
-        if (!hostsPace) store.set('together', next.gatherings);
-      }
-      if (defaultsToStill() !== wasDefaultStill) {
-        for (const me of Object.values(all)) {
-          if (me.chosen.activity !== null || passing.get(me.design.id)?.activity !== undefined) continue;
-          const wasStill = keepsStill(me);
-          behavior(me);
-          settleActivity(me, wasStill);
+        if (!hostsPace) {
+          store.set('together', next.gatherings);
+          if (!import.meta.companionsEmbed && chosenModes) pace.gatherings = 'normal';
         }
       }
+      if (defaultsToStill() !== wasDefaultStill) for (const me of Object.values(all)) goesAgain(me);
       // What is switched for everyone (catalog.js, can). The whole of it, so that one can go back to nobody having switched it.
       if (typeof next.events === 'object' && next.events) {
         const before = forAll.events;
@@ -1746,10 +1753,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // The screen's activity level: the host's, else the saved one. The gatherings level, too, but where a host has one it's
     // the host's alone, and what is chosen while it runs isn't saved. (It's saved as `together`: a `gatherings` of an old
-    // version was chosen long ago, in a menu that has been gone since, and nobody would know why.)
+    // version was chosen long ago, in a menu that has been gone since, and nobody would know why.) A mode has a pace of its own:
+    // with one what is saved there counts for nothing, "never" included, and only a host's holds.
     pace.activity = screenActivity(activitySaved);
     const hostsPace = choice(GATHERINGS, options.gatherings);
-    pace.gatherings = hostsPace ?? choice(GATHERINGS, store.get('together'), 'normal');
+    pace.gatherings = hostsPace ?? (!import.meta.companionsEmbed && chosenModes ? 'normal' : choice(GATHERINGS, store.get('together'), 'normal'));
     forAll.events = options.events == null ? storedEvents(store.get('events')) : cleanEvents(options.events);
     resizeCanvas();
     let saved = storedList();
@@ -1945,7 +1953,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: {
         redraw: drawAgain,
-        setMode: (mode, how) => modeEvents?.change(mode, how) ?? false,
+        setMode: !import.meta.companionsEmbed && chosenModes ? chosenModes.set : (mode, how) => modeEvents?.change(mode, how) ?? false,
         activate(id) { if (started && !gesture.busy() && cast.includes(all[id]) && clickableNow(all[id])) activate(all[id]); },
         run: (me, action, options) => command([me], () => run(me, options?.what === 'firstWords' ? 'firstWords' : wish(options?.what ?? 'scene'), action, options)),
         runGroup: (members, script) => command(members, () => runGroup(members, wish('scene'), script)),
@@ -1955,6 +1963,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           startParty: onceHere(together, me => startParty(me, null, event(me, 'party.host', true)), 'party'),
           startDuel: onceHere(fights, (a, b) => startDuel(a, b, true), 'duel'),
           turnEvil: onceHere(fights, me => turnEvil(me, true), 'evil'),
+          setModeOf: (id, mode, how) => chosenModes?.setOf(id, mode, how) ?? false,
           setBusy: (id, on) => setBusy(companion(id), on), leave, hold, drop, startShower, moreSnow, stopSnow,
         }),
       },
@@ -1962,7 +1971,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
       inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
-        ...(!import.meta.companionsEmbed && { inForce: weather.inForce }),
+        ...(!import.meta.companionsEmbed && { inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null }),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

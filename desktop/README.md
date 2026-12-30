@@ -80,10 +80,10 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.hinted`, the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
 `gatherings` and `panel.tab`) and the desktop's
-own (`desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
+own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (a saved pause, left unread), `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
@@ -230,13 +230,32 @@ Known limits of what is kept:
   have all of it at once and put it back (`saved`, `restore`), also what was chosen for one that is deleted and can still be brought back.
   Those are many keys and one change: the app gets them one after the other, the one for all first, and when it refuses one of them all go
   back to what they were, in the page and in the app, and the menu says that it didn't work.
+- **The modes** (`src-tauri/src/modes.rs`): how much the companions do, `ambient`, `relaxed`, `lively` or `wild`
+  (`runtime/README.md`), is one choice for all monitors, made in the tray or in the settings window. It is saved as `mode`, a JSON
+  text: `{ "mode": "wild", "until": 1800000000000, "back": "lively" }`. Only the app writes it, and fields it doesn't know stay in it.
+  `until` (ms since 1970) and `back` are there for Wild alone, which ends after 30 minutes and gives way to `back`. Without
+  `until` it stays. The clock on the wall counts, so whoever wakes the computer an hour later finds it over. Until somebody has chosen,
+  it is Lively. The same holds for a text that can't be read or a mode this version doesn't know, which stay as they are saved until then.
+  - Every page has the mode from the start (`config.mode`: `{ mode, until, back, chosen, rev }`), and each change comes as an event
+    `mode` with the same fields and `gently`, which is true when Wild ran out by itself: then everybody finishes what they are at.
+    `rev` counts the changes, and a page takes only a higher one than it has. `chosen` is false until somebody has chosen a mode; until then
+    people who ask their system for less motion have the companions at Still.
+  - The settings window asks with `set_mode { mode }` and `stay_in_wild { on }`. Both answer with the state that counts then, and are
+    refused where nothing could be saved, and `stay_in_wild` also while there is no Wild. `app/modes.js` makes the menu's
+    `host.modes` of that. (`now()`, `set(mode)`, `stay(on)`, `of(id)`, `setOf(id, that)`, `on(fn)`: described there.)
+  - A companion's own mode is a setting like any other, `mode.<id>`: `ambient`, `relaxed`, `lively` or `still`. Empty is none, and any
+    other word counts as none, `wild` too. It stays when a companion that somebody made is deleted, and goes with it once that is
+    gone for good.
+  - At the first start with modes the app looks once at the activity levels chosen before (`desktop.modesBegun` says that it has): lively
+    and normal become Lively, calm Relaxed, chill and background Ambient, and a companion's still stays Still. The old
+    settings stay as they are, for an older version of the app, and count for nothing here. Neither does `together`.
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/menu/`,
   its `README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its look is on the page too, so the window around it matches). In its big picture companions live in a frame, a
   page of its own (`maker/scene.html`, `maker/SCENE.md`): it rests while the window is hidden or something lies over it, loads only what
   comes with the app and can ask the app for nothing (`tests/allowed.test.mjs`, `tests/big-picture.test.mjs`). What only the app can
   set the menu gets as plain data and draws itself (`app/menu-rows.js`;
-  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `opens` (whose click opens the settings, above) and
+  `ui/menu/README.md`, What a host has): `everyone` (hiding them, `set_hidden`), `modes` (above), `opens` (whose click opens the settings, above) and
   `settings`, the rows of This computer ("Start with Windows" or "Open
   at login", and "Big attacks over windows"), of Where companions go (What companions stand on, below; on macOS with "Also in full screen"
   and the row for the Accessibility permission), under Size "Extra sharp" (only while a screen has two or more pixels to a point
@@ -520,8 +539,10 @@ Known limits of what is kept:
   overlay. Parties and games stay on one monitor. The app's question (`wander`) has the number of the
   companion's stay on screen, and the answer (`wandered`) brings it back: an answer about one that was
   taken off or deleted meanwhile moves nobody, also when it is on screen again.
-- **The tray.** A click opens the settings; the menu has Settings…, Hide everyone or Show everyone, Start with
-  Windows and Quit Companions. The settings window can hide everyone too (`set_hidden { on }`, which says how it is to be and
+- **The tray.** A click opens the settings; the menu has Settings…, the four modes with a tick at the one that counts, Hide everyone or
+  Show everyone, Start with Windows and Quit Companions. While there is Wild, two more are below the modes: when it is over and what comes
+  then ("Back to Lively in 12 min", only to read, and gone while it stays) and Stay in Wild. The minutes are written when their number
+  changes. The settings window can hide everyone too (`set_hidden { on }`, which says how it is to be and
   isn't a switch), and says so when they are; the tray's item and the window always know it from each other. It isn't kept:
   after the next start everyone is there. Start with
   Windows (`autostart.rs`) uses only the current user's Run entry and Task Manager's StartupApproved
@@ -814,7 +835,7 @@ little changed, so it saves by drawing fewer frames (`app/pacing.js`):
   that somebody drew says when its next picture comes (`engine/plays.js`), so each comes at its time.
 - On battery the rates drop to at most 30, 10 for what drifts and 2 to 4 while resting.
   Battery saver or energy saver lowers these to 20, 5 and 2 to 3. These limits apply to steps
-  and blinks too. How lively the companions are decides most of the cost (the activity level in the settings).
+  and blinks too. How lively the companions are decides most of the cost (the mode).
 - Hiding everyone, a locked screen, sleep, the display turning off and full screen in front stop
   drawing altogether; an overlay with nobody on it draws nothing. Webviews with nothing to show
   are asked to use little memory, the network service runs inside WebView2's browser process and
@@ -2514,6 +2535,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   really is (`look`): dragged too quickly it shakes off whoever is on it (`runtime/README.md`, World provider). The app says which one that is
   (`Drag` in `src-tauri/src/overlay/desktop.rs`): the one in front, while a button is down and it goes the way the pointer went, in the size it had. Not one that
   its program or the system moves meanwhile.
+- `app/modes.js`: the modes as the menu gets them (tested in `tests/host-modes.test.mjs`, and in `tests/modes.test.mjs` with the settings
+  window and two overlays).
 - `tests/weather.test.mjs`: the weather's settings on every page, and that the frames follow it (`runtime/README.md`, Weather).
 - `tests/standing.test.mjs`: where companions stand in made-up worlds (the real runtime on a
   pretend clock, without a browser).
@@ -2539,6 +2562,7 @@ Browser discovery reads App Paths for the user and the machine before checking t
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
 - `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
+- `src-tauri/src/modes.rs`: the screen's mode, Wild's end, and what became of the activity levels from before (tested).
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
 - `src-tauri/src/look.rs`: the look of the settings window around its page (tested): what is accepted, what is kept, and

@@ -83,7 +83,8 @@ export function stableTaskbarTop(tops, bottom) {
 export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
-  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en' };
+  // (weather: with no choice it would snow now and then by itself.)
+  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off' };
   const STILL = { ...QUIET, ...Object.fromEntries(PLAYERS.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) };
 
   // ---------- results ----------
@@ -1955,8 +1956,8 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   // another way: only one of the person's own lies about, for as long as they like, and one that was thrown back at them for a moment.) It takes clicks only
   // where it can be seen, and is the pointer's while it is in the hand (Things that can be grabbed in runtime/README.md). Here the real pointer does all
   // that, in front of a window of the test's which has to get every other click. TWO makes the balls; ONE is at Still, so it is there to be hit.
-  // (Snow may lie at the bottom of the screen here, so that a ball comes to lie in it as on a window.)
-  await run('snow', PLAYERS, { settings: { ...STILL, [`companion.${TWO}`]: JSON.stringify({ activity: 'background' }), weather: 'snow', 'weather.often': 'rarely', 'weather.started': String(Date.now()), 'weather.bottom': 'true' },
+  // (Snow may lie at the bottom of the screen here, so that a ball comes to lie in it as on a window. TWO is Relaxed: it stays about, and in Ambient nobody makes a ball.)
+  await run('snow', PLAYERS, { settings: { ...STILL, [`companion.${TWO}`]: '{}', [`mode.${TWO}`]: 'relaxed', weather: 'snow', 'weather.often': 'rarely', 'weather.started': String(Date.now()), 'weather.bottom': 'true' },
     env: { COMPANIONS_DEBUG_COMPANIONS: PLAYERS.join(), COMPANIONS_DEBUG_APPS: '0' } }, async () => {
     // All places here are in page pixels. What the log says about the ball (app/ball-log.js).
     const balls = (from = 0) => app.log.since(from).filter(e => e.kind === 'ball' && e.overlay === label());
