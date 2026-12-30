@@ -1,0 +1,75 @@
+{
+  "format": "companion-scene",
+  "version": 1,
+  "for": "ares",
+  "scene": {
+    "id": "my-000000000002",
+    "name": "A bench to sit on",
+    "as": "idle",
+    "times": 1,
+    "rows": [
+      {
+        "is": "thing",
+        "name": "Bench",
+        "colors": {
+          "a": "#744327",
+          "b": "#bf824a"
+        },
+        "pictures": [
+          {
+            "art": [
+              "bbbbbbbbbbbbb",
+              "aaaaaaaaaaaaa",
+              "b...........b",
+              "bbbbbbbbbbbbb",
+              "aa.........aa",
+              "aa.........aa"
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "ms": 80,
+            "pic": 0,
+            "at": [
+              8,
+              0
+            ]
+          }
+        ],
+        "places": {
+          "sit": [
+            6,
+            3
+          ]
+        }
+      },
+      {
+        "is": "self",
+        "steps": [
+          {
+            "ms": 350,
+            "side": true,
+            "glide": "soft"
+          },
+          {
+            "ms": 200,
+            "at": [
+              8,
+              8
+            ],
+            "glide": "falls"
+          },
+          {
+            "ms": 1200,
+            "at": [
+              8,
+              3
+            ],
+            "sit": true
+          }
+        ]
+      }
+    ]
+  }
+}

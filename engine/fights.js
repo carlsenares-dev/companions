@@ -1407,7 +1407,7 @@ function endLoss(f) {
 // It sits there, eyes shut, little stars circling over its head, until then; or as somebody drew it for a duel it has lost.
 async function dazed(D, g, until) {
   const me = g.me, s = me.s, sh = me.shapes.normal, low = me.design.body.variants?.duck?.art, t0 = clockNow();
-  const f = fighterOf(D, me), player = f && playsFor(me.design), loss = player?.playNow(me, 'lose');            // (none for a friend who helps)
+  const f = fighterOf(D, me), player = f && playsFor(me.design), loss = player?.playHere(me, 'lose');            // (none for a friend who helps)
   if (loss && !f.ownLoss) {
     const picture = player.dazedIn(loss, me, -awayFrom(D, me));
     if (picture) f.ownLoss = { picture, stars: 0, next: clockNow() };
@@ -1878,7 +1878,7 @@ async function ending(g, D) {
 
 // What somebody drew for how it wins or loses ('win', 'lose'), if it has that; false in the end where it can't be shown any more.
 function ownEnd(g, other, as) {
-  const me = g.me, player = playsFor(me.design), play = player?.playNow(me, as);
+  const me = g.me, player = playsFor(me.design), play = player?.playHere(me, as);
   return play && player[as + 'In'](play, g, other ? Math.sign(other.x - me.x) || me.face : me.face);
 }
 

@@ -1,0 +1,99 @@
+{
+  "format": "companion-scene",
+  "version": 1,
+  "for": "gingerbread",
+  "scene": {
+    "as": "idle",
+    "id": "my-4k2m9x0p7q1z",
+    "name": "Up on a block",
+    "rows": [
+      {
+        "colors": {"a": "#3e5a96", "b": "#5b7fc7"},
+        "from": {"id": "block-blue", "mark": "dush05d0uh"},
+        "is": "thing",
+        "name": "Block",
+        "pictures": [{"art": ["aaaaaaaaaa", "abbbbbbbba", "abbbbbbbba", "abbbbbbbba", "abbbbbbbba", "abbbbbbbba", "aaaaaaaaaa"]}],
+        "places": {"stand": [5, 0]},
+        "steps": [{"gone": true, "ms": 600}, {"ms": 80, "pic": 0}]
+      },
+      {
+        "front": {
+          "colors": {
+            "a": "#C47A3F",
+            "b": "#52C45E",
+            "c": "#F2919B",
+            "d": "#EE3F4C",
+            "e": "#FFFFFF",
+            "f": "#A35F2C",
+            "g": "#D99A5E"
+          },
+          "follows": {"a": "B", "b": "G", "c": "P", "d": "R", "e": "W", "f": "b", "g": "h"},
+          "on": {
+            "art": ["...hhBBB...", ".hhBBBBBBb.", "hBBBBBBBBBb", "BBBBBBBBBBb", "BBBBBBBBBBb", "BPPWBBBWPPb", ".BBBWWWBBb.", "...BBBBb...", ".BBBBRBBBb.", "..BBBBBBb..", "..BBBGBBb.."],
+            "palette": {
+              "B": "#C47A3F",
+              "G": "#52C45E",
+              "P": "#F2919B",
+              "R": "#EE3F4C",
+              "W": "#FFFFFF",
+              "b": "#A35F2C",
+              "h": "#D99A5E"
+            }
+          },
+          "pictures": [
+            {
+              "art": ["...........", ".ggaaaaaaf.", "gaaaaaaaaaf", "aaaaaaaaaaf", "aaaaaaaaaaf", "acceaaaeccf", "...aaaaf...", ".aaaadaaaf.", "..aaaaaaf..", "..aaabaaf..", "..aa...aa.."],
+              "head": {"cols": [0, 10], "top": 1}
+            }
+          ]
+        },
+        "is": "self",
+        "side": {
+          "colors": {
+            "a": "#C47A3F",
+            "b": "#52C45E",
+            "c": "#F2919B",
+            "d": "#EE3F4C",
+            "e": "#FFFFFF",
+            "f": "#A35F2C",
+            "g": "#D99A5E"
+          },
+          "follows": {"a": "B", "b": "G", "c": "P", "d": "R", "e": "W", "f": "b", "g": "h"},
+          "on": {
+            "art": ["...hhBBB..", ".hhBBBBBb.", "hBBBBBBBBb", "BBBBBBBBBB", "BBBBBBBBBB", "BBBBBPBWBB", ".bBBBBBBWW", "...BBBb...", "..BBBBBBR.", "..BBBBBBB.", "..bBBBBBG."],
+            "palette": {
+              "B": "#C47A3F",
+              "G": "#52C45E",
+              "P": "#F2919B",
+              "R": "#EE3F4C",
+              "W": "#FFFFFF",
+              "b": "#A35F2C",
+              "h": "#D99A5E"
+            }
+          },
+          "pictures": [
+            {
+              "art": ["...ggaaa..", ".ggaaaaaf.", "gaaaaaaaaf", "aaaaaaaaaa", "aaaaaaaaaa", "aaaaacaeaa", ".faaaaaaee", "...aaaf...", "..aaaaaad.", "..aaaaaaa.", "..faaaaab.", "...aa.aa.."]
+            },
+            {
+              "art": ["...ggaaa..", ".ggaaaaaf.", "gaaaaaaaaf", "aaaaaaaaaa", "aaaaaaaaaa", "aaaaacaeaa", ".faaaaaaee", "...aaaf...", "..aaaaaad.", "..aaaaaaa.", "..faaaaab.", "..aa...aa."]
+            }
+          ]
+        },
+        "steps": [
+          {"glide": "soft", "ms": 350},
+          {"joints": {"armL": 1.4, "armR": 1.4}, "ms": 250},
+          {"ms": 200, "pic": 0},
+          {"at": [0, 0], "glide": "falls", "ms": 150},
+          {"at": [0, 7], "ms": 700},
+          {"at": [0, 7], "glide": "even", "ms": 200, "pic": 0, "side": true},
+          {"at": [4, 7], "ms": 200, "pic": 1, "side": true},
+          {"at": [8, 7], "glide": "falls", "ms": 250, "side": true},
+          {"at": [12, 0], "left": true, "ms": 500, "side": true}
+        ],
+        "uses": {"front": {"armL": [-4.5, 4.5, 0.85], "armR": [5.5, 4.5, 0.85]}}
+      }
+    ],
+    "times": 1
+  }
+}
