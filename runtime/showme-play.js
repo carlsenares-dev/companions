@@ -5,8 +5,9 @@
 import { modeOf } from '../engine/modes.js';
 import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
-import { APART, attackMoves, attackStyle, hasRoomFor, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
+import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
+import { APART, hasRoomFor } from '../engine/foe-room.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft } from '../engine/world.js';

@@ -14,8 +14,9 @@
 // (Those that can't be seen in here at all: scene-keys.js.)
 import { ability } from '../engine/abilities.js';
 import * as acts from '../engine/acts.js';
-import { attackMoves, hasRoomFor, ownFight, ownIdle, ownTravel, sleepStyle, strikesFoe } from '../engine/catalog.js';
+import { attackMoves, ownFight, ownIdle, ownTravel, sleepStyle, strikesFoe } from '../engine/catalog.js';
 import { animate, wait } from '../engine/core.js';
+import { hasRoomFor } from '../engine/foe-room.js';
 import { spawnPest } from '../engine/pestkinds.js';
 import { travelTo, wormholeEnds } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';

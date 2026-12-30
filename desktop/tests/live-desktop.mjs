@@ -807,7 +807,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       const name = `${is('it proposes another name') ? 'companion' : disk.made.get(id).name}.companion.json`;
       say({ kind: 'save_as', asks: true });
       if (is('the window for saving never comes')) return;
-      const one = { name, place: null, asks: null, chosen(place) {
+      const one = { name, place: null, asks: null, chosen(place, late = false) {
+        if (!place && !late && is('the app hears a moment later that it was cancelled')) { at(1500, () => one.chosen(null, true)); return; }
         asking--;
         if (the.exit) return;
         const { folder, name: as } = place ?? one.place ?? {}, no = locked.has(folder), write = text => places.write(folder, as, text);

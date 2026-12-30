@@ -18,7 +18,7 @@ const LEAST = 6;                 // for so many frames a thing has to be there t
 const LONGER = 1.35;             // so many times as long as the plain one, a trip is one of its own
 const AT_ONCE = 27;              // frames in which nothing but a jump on the spot can be shown
 // How much further than in the plain one everything may go and still be that one: its pixels, radians, and shares.
-const FREE = { across: 4, up: 4, wide: 2, high: 2, turned: 0.03, sunk: 0.1, bobs: 0.3, pale: 0.1, size: 0.1, look: 0 }, SWINGS = 0.5;
+const FREE = { across: 4, up: 4, wide: 2, high: 2, knees: 0.5, turned: 0.03, sunk: 0.1, bobs: 0.3, pale: 0.1, size: 0.1, look: 0 }, SWINGS = 0.5;
 
 function watch(runtime, me) {
   const { x, y, s, look } = me, marks = new Map(), ends = new Map();
@@ -34,7 +34,7 @@ function watch(runtime, me) {
     }
     if (me.tint) mark('tint');
     const { shape } = me;
-    for (const [name, value] of Object.entries({ across: (me.x - x) / s, up: (y - me.y + me.jump) / s, wide: shape.bw, high: shape.bh, turned: me.rot, sunk: me.sink ?? 0, bobs: (me.bob ?? 0) / s, pale: me.alpha, size: me.s / s, look: +(me.look !== look) })) at(name, value);
+    for (const [name, value] of Object.entries({ across: (me.x - x) / s, up: (y - me.y + me.jump) / s, wide: shape.bw, high: shape.bh, knees: shape.leg, turned: me.rot, sunk: me.sink ?? 0, bobs: (me.bob ?? 0) / s, pale: me.alpha, size: me.s / s, look: +(me.look !== look) })) at(name, value);
   });
   return () => { off(); return { frames, ends, went: { across: (me.x - x) / s, up: (y - me.y) / s }, marks: new Set([...marks].filter(([name, n]) => n >= (name.startsWith('the ') ? LEAST : LEAST / 2)).map(([name]) => name)) }; };
 }
