@@ -80,7 +80,7 @@ pub const MAX_FILE: u64 = 256 * 1024;
 pub const MAX_COUNT: usize = 2000;
 pub const MAX_TOTAL: u64 = 16 * 1024 * 1024;
 /// The settings that belong to one companion: these and its id (`runtime/index.js`, `app/store.js`).
-const OWN_SETTINGS: [&str; 2] = ["companion.", "desktop.clickOpens."];
+const OWN_SETTINGS: [&str; 3] = ["companion.", "desktop.clickOpens.", crate::modes::OWN];
 
 // ---------- a change ----------
 
@@ -1288,7 +1288,7 @@ mod tests {
     #[test]
     fn the_settings_of_a_companion_go_with_its_deleted_file() {
         let config = Config::new("clear-settings");
-        let own = |id: &str| [format!("companion.{id}"), format!("desktop.clickOpens.{id}")];
+        let own = |id: &str| [format!("companion.{id}"), format!("desktop.clickOpens.{id}"), format!("mode.{id}")];
         let settings = config.settings();
         for id in [A, B, GONE, "bit"] {
             for key in own(id) {
@@ -1315,12 +1315,12 @@ mod tests {
             for key in [A, B, "bit"].into_iter().flat_map(own) {
                 assert_eq!(settings.get(&key).as_deref(), Some("true"), "{key}");
             }
-            assert_eq!(settings.values().len(), 7);
+            assert_eq!(settings.values().len(), 10);
         }
         // Nothing is cleared twice.
         let settings = config.settings();
         config.open().clear_settings(&settings);
-        assert_eq!(settings.values().len(), 7);
+        assert_eq!(settings.values().len(), 10);
     }
 
     #[test]

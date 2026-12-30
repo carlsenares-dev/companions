@@ -134,8 +134,43 @@ async function begin(t, who = ['bit', 'ares', 'clawd'], id = who[0], { rows = ()
     play: async (id, key) => { played.push([id, key]); return at.answer; } };
   Object.assign(does, createChanges({ runtime, around: { onScreen: () => ({ on: true }) }, everyone: null, history: createHistory(), say: text => said.push(text), redraw() {} }));
   place.go('one', { id, tab: 'moves' });
-  return { world, runtime, place, does, said, played, at, does_: () => runtime.getCompanion(id).does, tree: () => moves(place, does), beside: () => { at.laid = []; return activity(place, does); }, as: way => { saveLook(runtime, 'moves', way); does.look = readLook(runtime); } };
+  return { kept, world, runtime, place, does, said, played, at, does_: () => runtime.getCompanion(id).does, tree: () => moves(place, does), beside: () => { at.laid = []; return activity(place, does); }, as: way => { saveLook(runtime, 'moves', way); does.look = readLook(runtime); } };
 }
+
+test('mode hints and saved switches survive a second visit, as tiles and rows', async t => {
+  const options = { mode: 'ambient' }, ids = ['pointer', 'party.host', 'fight.evil'];
+  const show = 'show:fight.duel:fight.duel';
+  let saved;
+  await t.test('as tiles', async t => {
+    const { tree, does, runtime, kept, played } = await begin(t, ['bit'], 'bit', { options });
+    does.modes = { now: () => ({ mode: runtime.inspect.mode, chosen: true }), of: runtime.inspect.modeOf };
+    assert.equal(smallOf(on(tree(), show)), 'Not in Ambient');
+    await press(tree(), show);
+    assert.deepEqual(played, [['bit', 'fight.duel']]);
+    press(tree(), 'moves:basics');
+    for (const id of ids) {
+      assert.ok(isOn(tree(), 'does:' + id));
+      press(tree(), 'does:' + id);
+      assert.equal(isOn(tree(), 'does:' + id), false);
+      assert.equal(JSON.parse(kept.get('companion.bit')).does[id], false);
+    }
+    saved = Object.fromEntries(kept);
+  });
+  await t.test('as rows after reopening', async t => {
+    const { tree, does, runtime, kept, as } = await begin(t, ['bit'], 'bit', { options, saved });
+    does.modes = { now: () => ({ mode: runtime.inspect.mode, chosen: true }), of: runtime.inspect.modeOf };
+    as('groups');
+    for (const [i, group] of ['free', 'dances', 'basics'].entries()) {
+      press(tree(), 'moves:' + group);
+      assert.equal(isOn(tree(), 'does:' + ids[i]), false);
+      assert.equal(JSON.parse(kept.get('companion.bit')).does[ids[i]], false);
+    }
+    press(tree(), 'moves:attacks');
+    assert.equal(smallOf(on(tree(), show)), 'Not in Ambient');
+    runtime.commands.setMode('lively');
+    assert.equal(smallOf(on(tree(), show)), '');
+  });
+});
 
 test('the still is the picture furthest from standing, even when the first one already moves', async () => {
   const { mostChanged } = await import('../maker/animation-still.js'), { makeCompanion } = await import('../engine/companion.js');

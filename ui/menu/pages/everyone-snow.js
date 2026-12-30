@@ -2,7 +2,7 @@
 // { every, lasts } in minutes: from the beginning of one snowfall to the next, and how long each lasts (OWN_TIMES in
 // engine/weather-options.js). Without the page, but for their names in the menu's language.
 import { language } from '../../../engine/i18n.js';
-import { oftenFor, ownTimes } from '../../../engine/weather-options.js';
+import { beginsSnow, oftenFor, ownTimes } from '../../../engine/weather-options.js';
 
 export const OWN = 'own';                    // the choice in the menu; what is saved is the times themselves
 const FIRST = { every: 30, lasts: 5 };
@@ -31,4 +31,30 @@ export const withLasts = ({ every }, lasts) => oftenFor({ every, lasts });
 export function inWords(minutes) {
   const [n, unit] = minutes % 60 ? [minutes, 'minute'] : [minutes / 60, 'hour'];
   return new Intl.NumberFormat(language(), { style: 'unit', unit, unitDisplay: 'short' }).format(n);
+}
+
+// Modes can supply snow and its frequency when no choice is saved.
+// Remember the saved fields, never a screen's local cutoff or restart.
+export function changeSnow(does, label, edit, command = null) {
+  const { runtime } = does;
+  if (!does.modes) {
+    if (command) return command();
+    return does.setAll({ weather: edit }, label);
+  }
+  const fields = Object.keys(edit);
+  if (!command && beginsSnow(runtime.inspect.inForce(), { ...edit, kind: edit.calm ?? edit.kind })) fields.push('started', 'more');
+  function read() {
+    const saved = runtime.inspect.weatherChoice();
+    // weatherChoice supplies ordinary defaults for absent kind and often.
+    for (const field of ['kind', 'often']) {
+      if (fields.includes(field)) saved[field] = runtime.getPreference(field === 'kind' ? 'weather' : 'weather.often', '');
+    }
+    return Object.fromEntries(fields.map(field => [field, saved[field] ?? '']));
+  }
+  const write = weather => runtime.setOptions({ weather: { started: runtime.getOptions().weather.started, ...weather } });
+  let result;
+  does.change(label, { keys: fields.map(field => 'all weather ' + field), read, write }, () => {
+    if (command) result = command(); else runtime.setOptions({ weather: edit });
+  });
+  return result;
 }

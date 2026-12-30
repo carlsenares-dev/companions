@@ -44,7 +44,7 @@ test('the friends clock is separate from the director and respects never', () =>
   assert.equal(gatherings().wait, 16);
   setMode('wild');
   assert.equal(gatherings().wait, .5);
-  assert.equal(directorPace().wait, 16);
+  assert.equal(directorPace().wait, 8, 'the level saved before counts for nothing with a mode');
   pace.gatherings = 'never';
   assert.equal(gatherings().wait, Infinity);
 });

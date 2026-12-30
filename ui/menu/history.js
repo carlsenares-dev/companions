@@ -137,9 +137,10 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
   return {
     add, observe,
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
+    // accepted() checks whether a successful delayed answer still counts for Undo.
     // canBe(value): whether it can still be set to that. pull: a key for what is changed in many small steps, a slider: until settle()
     // they are one change. Gives what does() gave.
-    change(name, { read, write, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
+    change(name, { read, write, accepted = () => true, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
       if (keys) observe(keys);
       const was = read(), done = confirm(does), now = read();
       if (done === false || done?.refused || (isSame(was, now) && !done?.then)) return done;
@@ -149,7 +150,7 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
         // (A slider that was pulled and put back where it was is no change either.)
         untouched: isBack => !isSame(change.was, change.now) && canBe(isBack ? change.now : change.was) };
       const step = done?.then ? done.then(answer => {
-        if (answer === false || answer?.refused) return last?.step;
+        if (answer === false || answer?.refused || !accepted()) return last?.step;
         if (isSame(was, now)) change.now = read();     // (only visible once the host has answered)
         return isSame(was, change.now) ? last?.step : change;
       }) : change;

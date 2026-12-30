@@ -61,7 +61,7 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         st.snapshot = Some(Arc::new(first));
         let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(super::OVER_FULL_SCREEN));
         st.over_full_screen = super::over_full_screen(saved.as_deref());
-        for key in [super::WEATHER, super::WEATHER_BALLS] {
+        for key in [super::WEATHER, super::WEATHER_CALM, super::WEATHER_BALLS] {
             let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
             st.snowballs.set(key, saved.as_deref());
         }
@@ -91,7 +91,11 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         on_change.state::<crate::places::Places>().saw(&on_change, snapshot, overlays.shared.apps.pace());
     });
     let on_event = app.clone();
-    let session = system::watch_session(move |event| on_event.state::<Overlays>().session(event));
+    let session = system::watch_session(move |event| {
+        // Before anybody moves again: Wild can have ended while the computer slept.
+        crate::modes::tick(&on_event);
+        on_event.state::<Overlays>().session(event)
+    });
     let ticking = app.clone();
     let spawned = std::thread::Builder::new().name("companions-tick".into()).spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));

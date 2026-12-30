@@ -50,10 +50,10 @@ export function value(does, { focus, label, options, now, pick }) {
 }
 // A few choices that all stand there, the one that counts filled. For two, or three short ones; more of them, or with words to each, are a value with its menu.
 // options: [value, its name, a few words for the pointer]. The arrow keys go to the next one and choose it.
-export const seg = ({ focus, label, options, now, pick }) => {
+export const seg = ({ focus, label, options, now, pick, repick = false }) => {
   const at = Math.max(0, options.findIndex(([value]) => value === now));
   return h('div', { class: 'seg', key: focus, role: 'radiogroup', 'aria-label': label, onkeydown: radioKeys }, options.map(([value, name, says = null], i) => h('button', { type: 'button', key: String(value), 'data-focus': `${focus}:${value}`, role: 'radio',
-    'aria-checked': String(value === now), tabindex: i === at ? '0' : '-1', title: says, class: value === now ? 'on' : null, onclick: () => { if (value !== now) pick(value); } }, name)));
+    'aria-checked': String(value === now), tabindex: i === at ? '0' : '-1', title: says, class: value === now ? 'on' : null, onclick: () => { if (repick || value !== now) pick(value); } }, name)));
 };
 // Three dots with what else can be done with one thing. items: [its name, what it does (byKey), why it can't be done now, if so, and a few
 // words there are to know before it's clicked, if any], null for a line.

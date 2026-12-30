@@ -62,6 +62,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::cast::{Cast, Failure, Rng, ShowPlace, Side, WANDER_EVERY};
 use crate::geometry::Rect;
 use crate::made;
+use crate::modes::{Changed, Modes, Told};
 use crate::system::{AppParts, AppsControl, AppsPace, Monitor, Power, Program, SessionEvent, Snapshot, SpotRules, World};
 use crate::Parts;
 
@@ -88,6 +89,7 @@ pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 pub(crate) const HINTED: &str = "desktop.hinted";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
+const WEATHER_CALM: &str = "weather.calm";
 const WEATHER_BALLS: &str = "weather.balls";
 /// The size of everybody on screen, and the app's own until one is chosen (desktop/app/store.js).
 const SIZE: &str = "desktop.size";
@@ -544,6 +546,8 @@ pub enum HostEvent {
     Vanish { id: String },
     /// Another page changed a setting (`settings::store_set`).
     Stored { key: String, value: String },
+    /// The screen is in another mode, or it was chosen or stays now (`modes.rs`).
+    Mode(Changed),
     /// There is a new made companion, or one has another design now (`made.rs`): `text` is
     /// `{ "format", "version", "design" }`, `rev` the number of the change. It comes before the companion
     /// is told to appear.
@@ -588,6 +592,8 @@ pub struct OverlayConfig {
     companions: Vec<String>,
     /// Every setting (the page's store starts from these; changes come as `Stored`).
     store: BTreeMap<String, String>,
+    /// The mode the screen is in (changes come as `Mode`).
+    mode: Told,
     /// Every made companion's design (changes come as `MadeSaved` and `MadeRemoved`).
     made: made::Listing,
     /// The primary overlay reports which designs it could load.
@@ -913,12 +919,14 @@ struct PowerState {
     mode: PowerMode,
 }
 
-/// Whether there are snowballs to throw: only their owner asks when the person last worked, and on a system that can't
+/// Whether there can be snowballs to throw: only their owner asks when the person last worked, and on a system that can't
 /// tell that afterwards (Windows), somebody has to look all the time (`Shared::tick`).
 #[derive(Debug, Default)]
 struct Snowballs {
-    /// The two settings.
-    snowing: bool,
+    /// It never snows of itself (`weather`), and yet it does in Ambient (`weather.calm`).
+    never: bool,
+    calm: bool,
+    /// Without any snowballs (`weather.balls`).
     off: bool,
     /// Somebody looks.
     watched: bool,
@@ -927,10 +935,16 @@ struct Snowballs {
 impl Snowballs {
     fn set(&mut self, key: &str, value: Option<&str>) {
         match key {
-            WEATHER => self.snowing = value.is_some_and(|v| v != "off"),
+            WEATHER => self.never = value == Some("off"),
+            WEATHER_CALM => self.calm = value == Some("snow"),
             WEATHER_BALLS => self.off = value == Some("false"),
             _ => {}
         }
+    }
+
+    /// Whether there can be any, whatever mode the screen is in: the modes bring snow of their own where nobody chose.
+    fn possible(&self) -> bool {
+        (!self.never || self.calm) && !self.off
     }
 }
 
@@ -1022,6 +1036,8 @@ pub struct Overlays {
     reloads: Mutex<reloads::Reloads>,
     /// Whoever puts the user's switches in place (`set_places`).
     turn: Mutex<()>,
+    /// The order of the changes of the screen's mode. (Here, where whoever attaches a page has it at hand.)
+    modes: Modes,
 }
 
 struct Shared {
@@ -1087,7 +1103,7 @@ impl Overlays {
             apps,
             stopping: AtomicBool::new(false),
         };
-        Overlays { shared: Arc::new(shared), reloads: Mutex::default(), turn: Mutex::default() }
+        Overlays { shared: Arc::new(shared), reloads: Mutex::default(), turn: Mutex::default(), modes: Modes::default() }
     }
 
     /// A line for a companion on the primary monitor to say once, when its page starts.
@@ -1161,6 +1177,18 @@ impl Overlays {
         }
         if key == OVER_FULL_SCREEN {
             self.set_over_full_screen(over_full_screen(Some(value)));
+        }
+    }
+
+    pub fn modes(&self) -> &Modes {
+        &self.modes
+    }
+
+    /// The screen is in another mode, or it was chosen or stays now: every overlay's page hears it. `modes.rs` calls it
+    /// under its own lock, so they hear the changes in their order.
+    pub fn mode_changed(&self, changed: Changed) {
+        for o in &self.shared.lock().overlays {
+            o.send(HostEvent::Mode(changed));
         }
     }
 
@@ -1508,9 +1536,10 @@ impl Overlays {
         desktop::on_snapshot(&self.shared, app, snapshot);
     }
 
-    /// About once a second: the idle time for every page, wandering, and the debug split and
+    /// About once a second: whether Wild is over, the idle time for every page, wandering, and the debug split and
     /// power switches.
     pub fn every_second(&self, app: &AppHandle) {
+        crate::modes::tick(app);
         if let Some(stats) = crate::system::take_apps_stats() {
             self.shared.log(stats);
         }
@@ -1936,11 +1965,10 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
     true
 }
 
-/// Windows: the last input anywhere, `idle` ago, while there are snowballs and somebody on screen with them. After a time
+/// Windows: the last input anywhere, `idle` ago, while there can be snowballs and somebody is on screen with them. After a time
 /// nobody looked, the person counts as having worked just now.
 fn watch_input(st: &mut State, now: Instant, idle: impl FnOnce() -> Duration) {
-    let balls = st.snowballs.snowing && !st.snowballs.off;
-    let watch = balls && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
+    let watch = st.snowballs.possible() && st.overlays.iter().any(|o| !o.paused && o.events.is_some() && !st.cast.on(&o.monitor.id).is_empty());
     let watched = std::mem::replace(&mut st.snowballs.watched, watch);
     if !watch {
         return;
@@ -2051,6 +2079,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         world: o.world.clone(),
         companions,
         store: parts.settings.values(),
+        mode: parts.overlays.modes().now(parts.settings),
         made,
         report_made: o.monitor.primary && validate,
         hint: if o.monitor.primary { *hint } else { None },
@@ -2062,7 +2091,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     };
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
-        "settings": config.store.len(), "hint": config.hint.is_some(), "offer": config.offer,
+        "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "offer": config.offer,
     }));
     // The world the page starts with (later ones are logged as they are sent).
     if let Some(world) = &config.world {
@@ -2431,6 +2460,7 @@ pub async fn debug_log(window: WebviewWindow, overlays: tauri::State<'_, Overlay
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::modes::{Mode, Wish};
 
     #[test]
     fn places_are_measured_for_the_smallest_on_screen() {
@@ -2772,6 +2802,47 @@ mod tests {
                     assert_eq!(world["occluders"][0]["walkable"], if tops == 0 { json!(false) } else { Value::Null });
                     answered(shared, label, config.page, Some(n as u64 + 1), Instant::now()).unwrap();
                 }
+            }
+        });
+    }
+
+    #[test]
+    fn every_page_starts_with_the_mode_that_counts_and_hears_of_the_next() {
+        with_two_overlays("mode", |parts| {
+            let mode = |config: &OverlayConfig| serde_json::to_value(config).unwrap()["mode"].clone();
+            let (first, heard) = attached(parts, "overlay-0");
+            assert_eq!(mode(&first), json!({ "mode": "lively", "until": null, "back": null, "chosen": false, "rev": 0 }));
+            let change = |wish| parts.overlays.modes().change(parts.settings, wish, crate::modes::clock(), |changed| parts.overlays.mode_changed(changed)).unwrap();
+            change(Wish::Mode(Mode::Ambient));
+            let (second, heard_there) = attached(parts, "overlay-1");
+            assert_eq!(mode(&second), json!({ "mode": "ambient", "until": null, "back": null, "chosen": true, "rev": 1 }));
+            change(Wish::Mode(Mode::Wild));
+            change(Wish::Stay(true));
+            let revs = |heard: &Mutex<Vec<Value>>| only(heard, &["mode"]).iter().map(|told| told["rev"].as_u64().unwrap()).collect::<Vec<_>>();
+            assert_eq!((revs(&heard), revs(&heard_there)), (vec![1, 2, 3], vec![2, 3]));
+            assert_eq!(only(&heard, &["mode"]).pop().unwrap(),
+                json!({ "type": "mode", "mode": "wild", "until": null, "back": "ambient", "chosen": true, "rev": 3, "gently": false }));
+        });
+    }
+
+    #[test]
+    fn a_page_that_attaches_while_the_mode_changes_ends_with_the_last_one() {
+        with_two_overlays("mode-race", |parts| {
+            let (overlays, settings) = (parts.overlays, parts.settings);
+            for round in 0..200 {
+                let wanted = [Mode::Ambient, Mode::Relaxed][round % 2];
+                let (config, heard) = std::thread::scope(|scope| {
+                    scope.spawn(|| overlays.modes().change(settings, Wish::Mode(wanted), crate::modes::clock(), |changed| overlays.mode_changed(changed)).unwrap());
+                    attached(parts, "overlay-0")
+                });
+                // (As the page does it: only what is newer than what it has.)
+                let mut has = serde_json::to_value(&config).unwrap()["mode"].clone();
+                for told in only(&heard, &["mode"]) {
+                    if told["rev"].as_u64() > has["rev"].as_u64() {
+                        has = told;
+                    }
+                }
+                assert_eq!(has["mode"], json!(wanted), "{round}");
             }
         });
     }
@@ -3959,7 +4030,13 @@ mod tests {
                 asked.get()
             };
             let set = |key: &str, value: &str| d.parts.overlays.stored("settings", key, value);
-            assert!(!asked(), "no weather");
+            assert!(asked(), "nobody chose, and the modes bring snow of their own");
+            set("weather", "off");
+            assert!(!asked());
+            set("weather.calm", "snow");
+            assert!(asked(), "only in Ambient");
+            set("weather.calm", "");
+            assert!(!asked());
             set("weather", "snow");
             assert!(asked());
             set("weather.balls", "false");

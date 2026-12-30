@@ -13,6 +13,14 @@ export const STRINGS = {
   everyone: 'Everyone',
   size: 'Size',
 
+  // the mode the screen is in: how much they do, from the calmest to the liveliest (the desktop app's tray says these, too)
+  'mode.ambient': 'Ambient',
+  'mode.relaxed': 'Relaxed',
+  'mode.lively': 'Lively',
+  'mode.wild': 'Wild',
+  'mode.backIn': 'Back to {mode} in {minutes} min',   // Wild ends by itself; {mode}: the one that comes then
+  'mode.stay': 'Stay in Wild',                        // a switch: on, Wild doesn't end by itself
+
   // the companion list
   companions: 'Companions',
   find: 'Find a companion',

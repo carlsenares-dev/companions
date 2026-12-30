@@ -13,6 +13,16 @@ import { WITH_A_FRIEND, friendOf } from '../maker/scene-moves.js';
 
 const names = list => list.map(id => design(id)), feet = me => [Math.round(me.x), Math.round(me.y)];
 
+test('the big picture plays moves without inheriting a mode', async t => {
+  const { put, shows, show, play, step } = await open(t);
+  put(design('bit'));
+  await shows('wide', [['bit', { mode: 'still' }]], { mode: 'ambient' });
+  await step(20);
+  assert.equal(show.runtime().inspect.mode, null);
+  assert.equal(show.runtime().inspect.modeOf('bit'), null);
+  assert.equal((await play('bit', 'fight.duel')).played, true);
+});
+
 test('one alone is as large as the picture allows and stands in its middle; the next one takes its place', async t => {
   const { put, shows, me, cast, space, last } = await open(t);
   put(design('bit'));

@@ -2,13 +2,14 @@
 // has to say and the big picture are where they belong without a page having to think of them.
 import { asChosen } from '../../engine/settings.js';
 import { keepsStill } from '../../engine/activity.js';
+import { stillInMode } from './modes.js';
 import { t } from '../strings.js';
 import { back, btn, icon, note, sign } from './parts.js';
 import { h, kept } from './tree.js';
 
 // Small signs beside its name, on its page and in the side bar: it stopped, it keeps still, or somebody has begun to change it.
 export function signsOf(does, me) {
-  return [does.around.onScreen(me).waits ? sign('stopped', t('stoppedNow')) : null, keepsStill(asChosen(me)) ? sign('still', t('stillMark')) : null, does.unfinished().has(me.design.id) ? sign('make', t('made.unfinishedChanges')) : null];
+  return [does.around.onScreen(me).waits ? sign('stopped', t('stoppedNow')) : null, (does.modes ? stillInMode(does, me.design.id) : keepsStill(asChosen(me))) ? sign('still', t('stillMark')) : null, does.unfinished().has(me.design.id) ? sign('make', t('made.unfinishedChanges')) : null];
 }
 
 // What the host and the menu have to say about all of it, until it's closed. (It's always there, or a screen reader wouldn't say what

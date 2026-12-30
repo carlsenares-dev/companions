@@ -1,23 +1,26 @@
 //! The tray icon (the menu bar on macOS): a click opens the settings window (on macOS the menu,
-//! as with every menu bar icon; Settings… heads it); its menu has Settings…, Hide everyone or Show everyone,
-//! the start-with-the-system switch and Quit. Both show what is so, also when it was changed in the
-//! settings window (`set_hidden`, `show_autostart`).
+//! as with every menu bar icon; Settings… heads it); its menu has Settings…, the four modes (`modes.rs`), Hide everyone
+//! or Show everyone, the start-with-the-system switch and Quit. They show what is so, also when it was changed in the
+//! settings window (`modes::change`, `set_hidden`, `show_autostart`). In Wild two more stand under the modes: when it
+//! ends, and whether it is to stay.
 //! While a downloaded update waits for a quiet moment, "Install update" heads the menu
 //! (`offer_update`), and Quit installs it without starting the app again.
 //! The texts are in the app's language (`texts.rs`), and written again when that changes (`write_again`).
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::autostart::{self, Autostart};
 use crate::identity::Identity;
+use crate::modes::{self, Mode, Wish};
 use crate::overlay::Overlays;
 use crate::panel;
 use crate::settings::Settings;
-use crate::texts::{self, Language};
+use crate::texts::{self, Language, Text};
 use crate::updater;
 use crate::updates::Shown;
 
@@ -37,11 +40,21 @@ const MENU_ON_CLICK: bool = cfg!(target_os = "macos");
 /// Quit: the item's id, for the tray's menu and the app's own on macOS (what is chosen in either comes to the
 /// same place, below).
 pub const QUIT: &str = "quit";
+/// A mode: the item's id is this and the mode's name.
+const MODE: &str = "mode.";
+const BACK_IN: &str = "mode.backIn";
+const STAY: &str = "mode.stay";
 
 /// The menu, its items, and what it says of an update.
 pub struct Tray {
     menu: Menu<Wry>,
     settings: MenuItem<Wry>,
+    modes: Vec<(Mode, CheckMenuItem<Wry>)>,
+    /// "Back to Lively in 12 min", while Wild is to end, and "Stay in Wild", while there is Wild (`place`).
+    back_in: Mutex<Option<MenuItem<Wry>>>,
+    stay: Mutex<Option<CheckMenuItem<Wry>>>,
+    /// The minutes the first of them says; 0 while it isn't there.
+    minutes: AtomicU64,
     /// "Hide everyone", or "Show everyone" while they are hidden.
     hide: MenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
@@ -56,46 +69,86 @@ pub struct Tray {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Item {
     Settings,
+    Mode(Mode),
+    BackIn,
+    Stay,
     Hide,
     Autostart,
     Update,
     Quit,
 }
 
-/// What the items' texts depend on.
+/// What the mode is called in the menus.
+fn name_of(mode: Mode) -> Text {
+    match mode {
+        Mode::Ambient => texts::MODE_AMBIENT,
+        Mode::Relaxed => texts::MODE_RELAXED,
+        Mode::Lively => texts::MODE_LIVELY,
+        Mode::Wild => texts::MODE_WILD,
+    }
+}
+
+/// What the items' texts and ticks depend on.
 struct Now {
     language: Language,
     start: autostart::Status,
     hidden: bool,
     update: Shown,
+    mode: modes::State,
+    clock: u64,
 }
 
 impl Now {
     fn of(app: &AppHandle) -> Now {
         let update = app.try_state::<Tray>().map_or(Shown::Nothing, |tray| tray.shown.lock().unwrap_or_else(|e| e.into_inner()).clone());
         let start = app.state::<Autostart>().status();
-        Now { language: Language::now(&app.state::<Settings>()), start, hidden: app.state::<Overlays>().is_paused(), update }
+        let (settings, clock) = (app.state::<Settings>(), modes::clock());
+        let mode = modes::count(settings.get(modes::KEY).as_deref(), clock);
+        Now { language: Language::now(&settings), start, hidden: app.state::<Overlays>().is_paused(), update, mode, clock }
     }
 
-    /// The item's text; none for an update there isn't.
+    /// How many minutes Wild still has; none when it stays, or there is another mode.
+    fn minutes(&self) -> Option<u64> {
+        self.mode.until.map(|until| modes::minutes(until, self.clock))
+    }
+
+    /// The item's text; none for one that isn't there now.
     fn text(&self, item: Item) -> Option<String> {
-        let (text, version) = match (item, &self.update) {
-            (Item::Settings, _) => (texts::SETTINGS, None),
-            (Item::Hide, _) if self.hidden => (texts::SHOW, None),
-            (Item::Hide, _) => (texts::HIDE, None),
-            (Item::Autostart, _) if self.start.blocked => (texts::START_UNAVAILABLE, None),
-            (Item::Autostart, _) => (autostart::LABEL, None),
-            (Item::Quit, _) => (texts::QUIT, None),
+        let (text, vars) = match (item, &self.update) {
+            (Item::Settings, _) => (texts::SETTINGS, Vec::new()),
+            (Item::Mode(mode), _) => (name_of(mode), Vec::new()),
+            (Item::BackIn, _) => {
+                let back = self.language.say(name_of(self.mode.back?), &[]);
+                (texts::MODE_BACK_IN, vec![("mode", back), ("minutes", self.minutes()?.to_string())])
+            }
+            (Item::Stay, _) if self.mode.mode != Mode::Wild => return None,
+            (Item::Stay, _) => (texts::MODE_STAY, Vec::new()),
+            (Item::Hide, _) if self.hidden => (texts::SHOW, Vec::new()),
+            (Item::Hide, _) => (texts::HIDE, Vec::new()),
+            (Item::Autostart, _) if self.start.blocked => (texts::START_UNAVAILABLE, Vec::new()),
+            (Item::Autostart, _) => (autostart::LABEL, Vec::new()),
+            (Item::Quit, _) => (texts::QUIT, Vec::new()),
             (Item::Update, Shown::Nothing) => return None,
-            (Item::Update, Shown::Waits(version)) => (texts::UPDATE, Some(version)),
-            (Item::Update, Shown::Works(version)) => (texts::UPDATING, Some(version)),
+            (Item::Update, Shown::Waits(version)) => (texts::UPDATE, vec![("version", version.clone())]),
+            (Item::Update, Shown::Works(version)) => (texts::UPDATING, vec![("version", version.clone())]),
         };
-        Some(self.language.say(text, version.map(|version| ("version", version.as_str())).as_slice()))
+        let vars: Vec<(&str, &str)> = vars.iter().map(|(name, value)| (*name, value.as_str())).collect();
+        Some(self.language.say(text, &vars))
+    }
+
+    /// Whether the item has a tick now: a mode, and "Stay in Wild". (The switch for starting with the system is `show_autostart`'s.)
+    fn ticked(&self, item: Item) -> bool {
+        match item {
+            Item::Mode(mode) => self.mode.mode == mode,
+            Item::Stay => self.mode.mode == Mode::Wild && self.mode.until.is_none(),
+            _ => false,
+        }
     }
 
     /// Every item's text, for `write`.
     fn write(&self, mut write: impl FnMut(Item, &str)) {
-        for item in [Item::Settings, Item::Hide, Item::Autostart, Item::Update, Item::Quit] {
+        let modes = Mode::ALL.map(Item::Mode);
+        for item in [Item::Settings].into_iter().chain(modes).chain([Item::BackIn, Item::Stay, Item::Hide, Item::Autostart, Item::Update, Item::Quit]) {
             if let Some(text) = self.text(item) {
                 write(item, &text);
             }
@@ -109,15 +162,75 @@ impl Tray {
         let update = self.update.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(item, _)| item.clone());
         let _ = match item {
             Item::Settings => self.settings.set_text(text),
+            Item::Mode(mode) => self.modes.iter().find(|(its, _)| *its == mode).map_or(Ok(()), |(_, item)| item.set_text(text)),
+            Item::BackIn => self.back_in().map_or(Ok(()), |item| item.set_text(text)),
+            Item::Stay => self.stay().map_or(Ok(()), |item| item.set_text(text)),
             Item::Hide => self.hide.set_text(text),
             Item::Autostart => self.autostart.set_text(text),
             Item::Quit => self.quit.set_text(text),
             Item::Update => update.map_or(Ok(()), |update| update.set_text(text)),
         };
     }
+
+    fn back_in(&self) -> Option<MenuItem<Wry>> {
+        self.back_in.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn stay(&self) -> Option<CheckMenuItem<Wry>> {
+        self.stay.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// The place under the last of these that is in the menu now.
+    fn under(&self, ids: &[&str]) -> tauri::Result<usize> {
+        Ok(self.menu.items()?.iter().rposition(|item| ids.contains(&item.id().as_ref())).map_or(0, |place| place + 1))
+    }
+
+    /// The two items that are there only in Wild, come and go with it. Their place is looked up each time: an update or "Try
+    /// again" may stand above. Only on the UI thread (`write_again`), so nothing else changes the menu meanwhile.
+    fn place(&self, app: &AppHandle, now: &Now) -> tauri::Result<()> {
+        let wild = format!("{MODE}{}", Mode::Wild.name());
+        match (self.back_in(), now.text(Item::BackIn)) {
+            (None, Some(text)) => {
+                // (It only says something: grey.)
+                let item = MenuItem::with_id(app, BACK_IN, text, false, None::<&str>)?;
+                self.menu.insert(&item, self.under(&[&wild])?)?;
+                *self.back_in.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
+            }
+            (Some(item), None) => {
+                self.menu.remove(&item)?;
+                *self.back_in.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+            _ => {}
+        }
+        match (self.stay(), now.text(Item::Stay)) {
+            (None, Some(text)) => {
+                let item = CheckMenuItem::with_id(app, STAY, text, true, now.ticked(Item::Stay), None::<&str>)?;
+                self.menu.insert(&item, self.under(&[&wild, BACK_IN])?)?;
+                *self.stay.lock().unwrap_or_else(|e| e.into_inner()) = Some(item);
+            }
+            (Some(item), None) => {
+                self.menu.remove(&item)?;
+                *self.stay.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The modes' ticks as they are to be. The system switches the tick of an item that is clicked by itself, whatever
+    /// comes of the click.
+    fn tick(&self, now: &Now) {
+        for (mode, item) in &self.modes {
+            let _ = item.set_checked(now.ticked(Item::Mode(*mode)));
+        }
+        if let Some(item) = self.stay() {
+            let _ = item.set_checked(now.ticked(Item::Stay));
+        }
+    }
 }
 
-/// Writes the menu's texts as they are now: after another language was chosen, or hiding everyone or an update changed one.
+/// Writes the menu as it is now, its texts and the modes' ticks: after another language or mode was chosen, or hiding everyone
+/// or an update changed a text.
 /// From any thread. All of it happens on the UI thread, one after the other, so the last change is what the
 /// menu says in the end.
 pub fn write_again(app: &AppHandle) {
@@ -125,7 +238,10 @@ pub fn write_again(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         let Some(tray) = writing.try_state::<Tray>() else { return };
         let now = Now::of(&writing);
+        let _ = tray.place(&writing, &now);
         now.write(|item, text| tray.write(item, text));
+        tray.tick(&now);
+        tray.minutes.store(now.minutes().unwrap_or(0), Ordering::SeqCst);
         #[cfg(windows)]
         {
             let _ = tray.autostart.set_checked(now.start.on);
@@ -138,6 +254,13 @@ pub fn write_again(app: &AppHandle) {
         #[cfg(target_os = "macos")]
         crate::macos::menu::write(&writing, now.language);
     });
+}
+
+/// Wild still has so many minutes (`modes::tick`, once a second): the menu is only written again when it says another number.
+pub fn count_down(app: &AppHandle, minutes: Option<u64>) {
+    if app.try_state::<Tray>().is_some_and(|tray| tray.minutes.load(Ordering::SeqCst) != minutes.unwrap_or(0)) {
+        write_again(app);
+    }
 }
 
 pub(crate) fn offers_retry(app: &AppHandle) -> bool {
@@ -170,12 +293,27 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let now = Now::of(app);
     let text = |item| now.text(item).unwrap_or_default();
     let settings = MenuItem::with_id(app, "settings", text(Item::Settings), true, None::<&str>)?;
+    let mut modes = Vec::new();
+    for mode in Mode::ALL {
+        let (id, item) = (format!("{MODE}{}", mode.name()), Item::Mode(mode));
+        modes.push((mode, CheckMenuItem::with_id(app, id, text(item), true, now.ticked(item), None::<&str>)?));
+    }
     let hide = MenuItem::with_id(app, "hide", text(Item::Hide), true, None::<&str>)?;
     let on = now.start.on;
     let autostart = CheckMenuItem::with_id(app, "autostart", text(Item::Autostart), !now.start.blocked, on, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, text(Item::Quit), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&settings, &hide, &autostart, &PredefinedMenuItem::separator(app)?, &quit])?;
-    app.manage(Tray { menu: menu.clone(), settings, hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing), retry: Mutex::new(None) });
+    let lines = [PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?, PredefinedMenuItem::separator(app)?];
+    let mut items: Vec<&dyn IsMenuItem<Wry>> = vec![&settings, &lines[0]];
+    for (_, item) in &modes {
+        items.push(item);
+    }
+    let rest: [&dyn IsMenuItem<Wry>; 5] = [&lines[1], &hide, &autostart, &lines[2], &quit];
+    items.extend(rest);
+    let menu = Menu::with_items(app, &items)?;
+    app.manage(Tray {
+        menu: menu.clone(), settings, modes, back_in: Mutex::new(None), stay: Mutex::new(None), minutes: AtomicU64::new(0),
+        hide, autostart: autostart.clone(), quit, update: Mutex::new(None), shown: Mutex::new(Shown::Nothing), retry: Mutex::new(None),
+    });
     // "Companions", or for a copy that isn't installed, that it is a development copy.
     let tooltip = app.state::<Identity>().name().to_string();
     app.state::<Overlays>().logger()(serde_json::json!({ "kind": "tray", "tooltip": tooltip }));
@@ -214,8 +352,18 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let app = app.clone();
                 std::thread::spawn(move || updater::install_from_tray(&app));
             }
+            STAY => {
+                // The other of what counts at the click is the wish. (The item has switched its tick already.)
+                let saved = app.state::<Settings>().get(modes::KEY);
+                let ends = modes::count(saved.as_deref(), modes::clock()).until.is_some();
+                choose(app, Wish::Stay(ends));
+            }
             QUIT => quit_app(app),
-            _ => {}
+            id => {
+                if let Some(mode) = id.strip_prefix(MODE).and_then(Mode::named) {
+                    choose(app, Wish::Mode(mode));
+                }
+            }
         });
     // macOS: Bit as a template image, colored by the system for light and dark menu bars.
     #[cfg(target_os = "macos")]
@@ -232,8 +380,16 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
-    write_again(app); // the app's own menu on macOS, too
+    write_again(app); // the app's own menu on macOS, too, and what is there only in Wild
     Ok(())
+}
+
+/// Off the UI thread: another change may be on its way to the pages just then.
+fn choose(app: &AppHandle, wish: Wish) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let _ = modes::change(&app, wish, "tray");
+    });
 }
 
 /// Hides everyone, or shows them again: from here, and from the settings window (`panel::set_hidden`). The item
@@ -362,6 +518,7 @@ mod tests {
     use super::*;
     use crate::settings::{follow, Timing};
     use crate::texts::testing::{language, languages};
+    use serde_json::json;
     use std::collections::BTreeMap;
     use std::sync::Arc;
 
@@ -378,32 +535,93 @@ mod tests {
         }
     }
 
+    /// Nobody did anything yet: everybody is there, in Lively, and no update waits. In English.
+    fn now() -> Now {
+        Now { start: Default::default(), language: language("en"), hidden: false, update: Shown::Nothing, mode: modes::count(None, NOON), clock: NOON }
+    }
+    /// Any day at noon, in ms since 1970.
+    const NOON: u64 = 1_800_000_000_000;
+    const MODES: [&str; 4] = ["Ambient", "Relaxed", "Lively", "Wild"];
+
     const LOGIN: [&str; 2] = if cfg!(target_os = "macos") { ["Open at login", "Beim Anmelden öffnen"] } else { ["Start with Windows", "Mit Windows starten"] };
 
     #[test]
     fn a_conflicting_startup_command_is_reported_in_the_tray() {
         let start = autostart::Status { on: false, blocked: true };
-        let now = Now { language: language("en"), start, hidden: false, update: Shown::Nothing };
+        let now = Now { start, ..now() };
         assert_eq!(now.text(Item::Autostart).as_deref(), Some("Can’t start with Windows"));
     }
 
     #[test]
     fn the_menu_says_what_is_going_on_in_its_language() {
         let mut said = Said::default();
-        said.write(&Now { start: Default::default(), language: language("en"), hidden: false, update: Shown::Nothing });
-        assert_eq!(said.all(), ["Settings…", "Hide everyone", LOGIN[0], "Quit Companions"]);
-        said.write(&Now { start: Default::default(), language: language("en"), hidden: true, update: Shown::Waits("1.2.3".into()) });
-        assert_eq!(said.all(), ["Settings…", "Show everyone", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
-        said.write(&Now { start: Default::default(), language: language("de"), hidden: true, update: Shown::Works("1.2.3".into()) });
-        assert_eq!(said.all(), ["Einstellungen …", "Alle einblenden", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
+        let [ambient, relaxed, lively, wild] = MODES;
+        said.write(&now());
+        assert_eq!(said.all(), ["Settings…", ambient, relaxed, lively, wild, "Hide everyone", LOGIN[0], "Quit Companions"]);
+        said.write(&Now { hidden: true, update: Shown::Waits("1.2.3".into()), ..now() });
+        assert_eq!(said.all(), ["Settings…", ambient, relaxed, lively, wild, "Show everyone", LOGIN[0], "Install update 1.2.3", "Quit Companions"]);
+        said.write(&Now { language: language("de"), hidden: true, update: Shown::Works("1.2.3".into()), ..now() });
+        assert_eq!(said.all(), ["Einstellungen …", "Ruhig", "Entspannt", "Lebhaft", "Wild", "Alle einblenden", LOGIN[1], "Update 1.2.3 wird installiert …", "Companions beenden"]);
         for language in languages() {
             let mut said = Said::default();
-            said.write(&Now { start: Default::default(), language, hidden: true, update: Shown::Nothing });
+            said.write(&Now { language, hidden: true, ..now() });
             let show = said.0.remove(&Item::Hide);
-            said.write(&Now { start: Default::default(), language, hidden: false, update: Shown::Waits("1.2.3".into()) });
+            said.write(&Now { language, update: Shown::Waits("1.2.3".into()), ..now() });
             assert_ne!(said.0.get(&Item::Hide), show.as_ref(), "{language:?}: hide and show");
-            assert_eq!(said.0.len(), 5);
+            assert_eq!(said.0.len(), 9);
             assert!(said.all().iter().all(|text| !text.trim().is_empty() && !text.contains('{')), "{language:?}: {said:?}", said = said.all());
+        }
+    }
+
+    /// The mode that counts at noon, as it is saved.
+    fn saved(text: serde_json::Value) -> modes::State {
+        modes::count(Some(&text.to_string()), NOON)
+    }
+
+    #[test]
+    fn the_mode_that_counts_has_the_tick_and_only_that_one() {
+        let ticks = |now: &Now| Mode::ALL.map(Item::Mode).into_iter().chain([Item::BackIn, Item::Stay, Item::Hide]).map(|item| now.ticked(item)).collect::<Vec<_>>();
+        for (saved, ticked) in [
+            (None, vec![2]),
+            (Some(json!({ "mode": "ambient" })), vec![0]),
+            (Some(json!({ "mode": "relaxed" })), vec![1]),
+            (Some(json!({ "mode": "lively" })), vec![2]),
+            (Some(json!({ "mode": "dreamy" })), vec![2]),
+            (Some(json!({ "mode": "wild", "until": NOON + 60_000, "back": "ambient" })), vec![3]),
+            (Some(json!({ "mode": "wild", "back": "ambient" })), vec![3, 5]),
+            (Some(json!({ "mode": "wild", "until": NOON - 1, "back": "ambient" })), vec![0]),
+        ] {
+            let mode = modes::count(saved.as_ref().map(|text| text.to_string()).as_deref(), NOON);
+            assert_eq!(ticks(&Now { mode, ..now() }), (0..7).map(|n| ticked.contains(&n)).collect::<Vec<_>>(), "{saved:?}");
+        }
+    }
+
+    #[test]
+    fn in_wild_the_menu_says_when_it_is_over_unless_it_stays() {
+        let (minute, wild) = (60_000, |left: u64| saved(json!({ "mode": "wild", "until": NOON + left, "back": "ambient" })));
+        let says = |mode| [Item::BackIn, Item::Stay].map(|item| Now { mode, ..now() }.text(item));
+        for (left, minutes) in [(30 * minute, 30), (29 * minute + 1, 30), (29 * minute, 29), (minute, 1), (1, 1)] {
+            assert_eq!(says(wild(left)), [Some(format!("Back to Ambient in {minutes} min")), Some("Stay in Wild".into())]);
+        }
+        assert_eq!(says(saved(json!({ "mode": "wild", "back": "ambient" }))), [None, Some("Stay in Wild".into())]);
+        for mode in [modes::count(None, NOON), wild(0), saved(json!({ "mode": "relaxed" }))] {
+            assert_eq!(says(mode), [None, None], "{mode:?}");
+        }
+        assert_eq!(Now { mode: wild(12 * minute), language: language("de"), ..now() }.text(Item::BackIn).as_deref(), Some("In 12 Min. wieder „Ruhig“"));
+        for language in languages() {
+            let mut names = Vec::new();
+            for back in [Mode::Ambient, Mode::Relaxed, Mode::Lively] {
+                let mode = saved(json!({ "mode": "wild", "until": NOON + 12 * minute, "back": back.name() }));
+                let now = Now { mode, language, ..now() };
+                let [name, says, stay] = [Item::Mode(back), Item::BackIn, Item::Stay].map(|item| now.text(item).unwrap());
+                assert!(says.contains(&name) && says.contains("12") && !says.contains('{'), "{language:?}: {says}");
+                assert!(!stay.trim().is_empty());
+                names.extend([name, stay]);
+            }
+            names.push(language.say(texts::MODE_WILD, &[]));
+            names.sort();
+            names.dedup();
+            assert_eq!(names.len(), 5, "{language:?}: {names:?}");
         }
     }
 
@@ -419,7 +637,7 @@ mod tests {
             let mut written = false;
             follow(key, || {}, || {
                 written = true;
-                said.write(&Now { start: Default::default(), language: Language::now(&settings), hidden: false, update: Shown::Waits("1.2.3".into()) });
+                said.write(&Now { language: Language::now(&settings), update: Shown::Waits("1.2.3".into()), ..now() });
             });
             (written, said.0.get(&Item::Quit).cloned())
         };

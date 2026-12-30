@@ -1,3 +1,4 @@
+desktop/app/modes.js setMode commands.setMode cd2d881b02c8
 desktop/app/overlay.js run commands.run 8311ba2f9b1f
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
 desktop/app/overlay.js firstWords firstWords( ddd46b038c38
@@ -8,6 +9,8 @@ desktop/app/overlay.js hold commands.hold 931ee7e92940
 desktop/app/overlay.js drop commands.drop 4349380a654d
 desktop/app/overlay.js enter commands.enter 857e9ae82217
 desktop/app/overlay.js remove commands.remove 9c2a95b39700
+desktop/app/overlay.js setMode commands.setMode 163df086dbcf
+desktop/app/store.js setModeOf commands.setModeOf 2c1af9b59a90
 engine/abilities/afteryou.js afteryou may 987a94a44dfb
 engine/abilities/alarm.js alarm o.sleeping 407fa25c9689
 engine/abilities/alarm.js alarm bystander( 2ce2b6e1911f
@@ -1859,7 +1862,7 @@ runtime/keep-free.js return appears( 19de1e485055
 runtime/keep-free.js return appears( 3426403ad07d
 runtime/mode-change.js stop run c60e2a00fadb
 runtime/mode-change.js scene leave 81bee60cba33
-runtime/mode-change.js scene bystander( 3b46aeda8373
+runtime/mode-change.js scene bystander( a13bf24ab98a
 runtime/mode-change.js scene bystander( af515b06882d
 runtime/mode-change.js scene bystander( 4c09dcd2f1b1
 runtime/mode-change.js scene bystander( e98286c28e27
