@@ -54,6 +54,26 @@ test('where nobody listens, nothing is known of the app', async () => {
   await assert.rejects(ask('settings', () => 1), e => e instanceof NotTested && e.message === "the app's pages can't be asked: nobody listens");
 });
 
+test('on a machine lent for the job the registry has the same, for this program only, and nothing of it afterwards', async () => {
+  const POLICIES = String.raw`HKLM\Software\Policies\Microsoft\Edge\WebView2` + '\\', kept = new Map(), calls = [];
+  const run = (command, [does, key, , name, ...more]) => {
+    calls.push([command, does, name, more.at(-1)]);
+    if (does === 'add') kept.set(key, more[3]); else kept.delete(key);
+    return { status: 0 };
+  };
+  const pages = listeningPages({ program: String.raw`D:\a\target\release\companions.exe`, run });
+  for (const { env } of [await pages.open(), await pages.open()])
+    assert.match(env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, /port=/);
+  const { env } = await pages.open();
+  assert.deepEqual([...kept], [[POLICIES + 'AdditionalBrowserArguments', env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS], [POLICIES + 'UserDataFolder', env.WEBVIEW2_USER_DATA_FOLDER]]);
+  pages.end();
+  assert.equal(kept.size, 0);
+  assert.ok(calls.every(([command, , name, last]) => command === 'reg' && name === 'companions.exe' && last === '/f'));
+  const refused = listeningPages({ program: 'companions.exe', run: () => ({ status: 1, stderr: 'Access is denied.' }) });
+  await assert.rejects(refused.open(), /AdditionalBrowserArguments can't be written for companions\.exe: Access is denied\./);
+  refused.end();
+});
+
 test('each start has a port and a folder of its own, and at the end nothing is left', async () => {
   const pages = listeningPages(), starts = [await pages.open(), await pages.open()];
   const folders = starts.map(({ env }) => env.WEBVIEW2_USER_DATA_FOLDER);

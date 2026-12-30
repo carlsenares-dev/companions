@@ -90,7 +90,7 @@ const places = placesIn(path.join(fs.realpathSync.native(tmp), 'saved'), {
   usual: system === 'macOS' ? [] : [home('Documents'), home('Desktop'), home('Downloads'), home()],
 });
 // (On macOS nobody can ask a page of the app.)
-const pages = system === 'Windows' ? listeningPages() : null;
+const pages = system === 'Windows' ? listeningPages({ program: lentOut() ? program : null }) : null;
 // Nothing of a run stays behind, also after Ctrl-C: the app is ended by app.mjs, and the test's windows go when the pipe to their
 // helper closes. (A folder that is still locked couldn't be taken away.)
 process.once('exit', () => { try { pages?.end(); } catch { /* a web view still has it open */ } });

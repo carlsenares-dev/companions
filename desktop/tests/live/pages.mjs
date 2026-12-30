@@ -2,6 +2,7 @@
 // `window.__companions` for that with COMPANIONS_DEBUG=log (desktop/README.md, Debug switches). On Windows only: there the web
 // views (WebView2) listen on a port of this computer to whoever speaks the DevTools protocol, when the app is started with the
 // variables from here. The web views of macOS have no such port.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createServer } from 'node:net';
 import os from 'node:os';
@@ -70,14 +71,27 @@ export function asking(port, { get = fetch, Socket = WebSocket, sleep = wait, no
 // open(): for one start of the app, { env: what it is started with, ask }. end(): takes away what the web views kept.
 // Each start gets a folder of its own for that: web views share a browser process by their folder, and one with other
 // arguments than its own is refused, so the one of the start before must not be met.
-export function listeningPages() {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-live-pages-'));
+// `program`: the app's file, on a machine that is only lent for this one job (unattended.mjs lentOut). Everything runs as
+// administrator there, and then WebView2 leaves these variables aside and goes by the computer's registry alone
+// (learn.microsoft.com/microsoft-edge/webview2/concepts/security). So they are written there as well, for this program.
+const POLICIES = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\';
+export function listeningPages({ program = null, run = spawnSync } = {}) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-live-pages-')), name = program && path.win32.basename(program);
   let starts = 0;
+  const policy = (what, does, ...more) => run('reg', [does, POLICIES + what, '/v', name, ...more, '/f'], { encoding: 'utf8' });
+  function write(what, value) {
+    const { status, stderr, error } = policy(what, 'add', '/t', 'REG_SZ', '/d', value);
+    if (status !== 0) throw new Error(`${what} can't be written for ${name}: ${error?.message ?? stderr}`);
+  }
   return {
     async open() {
-      const port = await freePort();
-      return { env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`, WEBVIEW2_USER_DATA_FOLDER: path.join(folder, String(++starts)) }, ask: asking(port) };
+      const port = await freePort(), listens = `--remote-debugging-port=${port}`, its = path.join(folder, String(++starts));
+      if (name) { write('AdditionalBrowserArguments', listens); write('UserDataFolder', its); }
+      return { env: { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: listens, WEBVIEW2_USER_DATA_FOLDER: its }, ask: asking(port) };
     },
-    end: () => fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
+    end() {
+      if (name && starts) for (const what of ['AdditionalBrowserArguments', 'UserDataFolder']) policy(what, 'delete');
+      fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    },
   };
 }

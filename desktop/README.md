@@ -2128,7 +2128,9 @@ The part `modes` is about the modes (`src-tauri/src/modes.rs`), with two compani
 
 What a page goes by, and the choices in the settings window, are asked of the pages themselves (`tests/live/pages.mjs`), through
 `window.__companions` (Debug switches, above). That works on Windows, where WebView2 opens a port for it on `127.0.0.1` while the
-app of this part runs; its web views' files are in a folder of the test's own then. The web views of macOS have no such port. So
+app of this part runs; its web views' files are in a folder of the test's own then. (On GitHub's machines everything runs as
+administrator, where WebView2 takes both only from the computer's registry. There the test writes them for the app's program and takes
+them away at the end.) The web views of macOS have no such port. So
 there nothing is chosen in the settings window, the log alone says what a page was given and told, and the second start gets its
 settings from the test: Wild without an end, and the two modes of their own, of which only Still shows. The tray's items are
 clicked on neither system: the test commands have none for them.
