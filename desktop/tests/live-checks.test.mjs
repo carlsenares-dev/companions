@@ -682,6 +682,12 @@ test('saving as a file: three starts, each check says what it saw, and nothing o
   }
 });
 
+test("the next one is asked for only once the app knows that the last one was cancelled", async () => {
+  const r = await filing('the app hears a moment later that it was cancelled');
+  only(r.failed); only(r.open);
+  assert.deepEqual(r.left, NOTHING);
+});
+
 test('a skin whose arms are chosen and not kept has no file to save, and fails before anything is saved', async () => {
   const lost = await filing('what is chosen of a skin is not kept');
   only(lost.failed, 'to be saved as a file');
