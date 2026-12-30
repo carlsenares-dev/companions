@@ -117,7 +117,6 @@ import { hug as cupidHug } from '../../engine/abilities/hugmother.js';
 import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
-import { setMode } from '../../engine/modes.js';
 import { bowToYou, contest } from '../../engine/abilities/playerbows.js';
 import { likeness } from '../../engine/abilities/playerlikeness.js';
 import { sortFew, findOne } from '../../engine/abilities/playerpockets.js';
