@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { previewModes } from '../preview/modes.js';
+
+test('only a preview with a mode remembers its choices and wakes out of Wild', async () => {
+  const values = new Map(), store = { get: key => values.get(key), set: (key, value) => values.set(key, value) };
+  let now = 0, pending, last;
+  const clock = { Date: { now: () => now }, setTimeout(fn) { pending = fn; }, clearTimeout() { pending = null; } };
+  const runtime = { commands: { setMode(mode, how) { last = [mode, how]; return true; }, setModeOf: () => true }, on() {} };
+  const events = {}, open = () => previewModes('relaxed', store, clock);
+  const bind = host => host.bind(runtime, (_, event, fn) => { events[event] = fn; });
+  assert.equal(previewModes(null, store), null);
+  assert.equal(values.size, 0);
+  const modes = bind(open());
+  let changes = 0;
+  modes.on(() => changes++);
+  await modes.setOf('bit', 'still');
+  assert.equal(await modes.setOf('bit', 'wild'), false);
+  await modes.set('ambient');
+  await modes.set('wild');
+  assert.equal(changes, 3);
+  assert.deepEqual(open().options, { mode: 'wild', looks: { bit: { mode: 'still' } } });
+  assert.equal(modes.now().until, 1800000);
+  await modes.stay(true);
+  assert.equal(pending, null);
+  now = 2000000;
+  const again = bind(open());
+  assert.equal(again.now().until, null);
+  await again.stay(false);
+  now += 1800001;
+  events.visibilitychange();
+  assert.deepEqual(last, ['ambient', { gently: true }]);
+  assert.equal(again.now().mode, 'ambient');
+  await again.set('wild');
+  now += 1800001;
+  assert.equal(open().options.mode, 'ambient');
+  assert.equal(previewModes(null, store), null);
+});

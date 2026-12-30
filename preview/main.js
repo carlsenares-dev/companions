@@ -38,6 +38,7 @@ import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
+import { previewModes } from './modes.js';
 import { menuHost } from './menu-host.js';
 import { createPreviewWorld } from './world.js';
 import { createWriting } from './writing.js';
@@ -82,17 +83,19 @@ const languages = {
   },
 };
 const starting = savedOnScreen(), first = firstFiles(starting, files, store);
+const pickedModes = previewModes(params.get('mode'), store);
 const runtime = await createRuntime({ canvas, designs: await loadEveryone(), world,
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { mode: params.get('mode'), snowByMode: true, companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { ...pickedModes?.options, snowByMode: true, companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
 const { run, runPair, runGroup, startParty, startDuel, turnEvil } = runtime.commands;
 
-if (runtime.inspect.mode) {
+const modes = pickedModes?.bind(runtime, on);
+if (modes) {
   const box = document.createElement('label'), select = document.createElement('select'), next = document.createElement('small');
   box.id = 'mode';
   box.append('Mode ', select, next);
@@ -110,7 +113,7 @@ if (runtime.inspect.mode) {
     const text = kind ? names[kind] + ' ' + when : 'No event due';
     if (next.textContent !== text) next.textContent = text;
   }
-  on(select, 'change', () => runtime.commands.setMode(select.value));
+  on(select, 'change', () => modes.set(select.value));
   runtime.on('mode', update);
   runtime.on('frame', update);
   update();
@@ -162,7 +165,7 @@ on(document, 'visibilitychange', () => { if (document.hidden) drafts.flush(); })
 on(window, 'pagehide', () => drafts.flush());
 scene.dataset.drop = t('made.dropNow');
 const { mountSettings } = await import('../ui/menu.js');   // (not above: that waits for the menu, and a file dropped meanwhile would be lost)
-const panel = mountSettings({ root: $('settings'), runtime, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor }, blocks: { menu: createBlocksMenu, blocks }, colors: { menu: createColorsMenu, colors, open: chooseColor }, hats: { menu: createHatsMenu, hats, open: createHatEditor } }, dropOn: document.documentElement,
+const panel = mountSettings({ root: $('settings'), runtime, modes, made, scene: timer ? null : createScene, drawing: { menu: createDrawingMenu, drafts, open: createEditor, check: checkDesign, build, copy: { of: copyOf, offered: canCopy }, skins: { menu: createSkinsMenu, skins, open: createSkinEditor }, animations: { menu: createOwnMoves, animations, open: createPlayEditor }, blocks: { menu: createBlocksMenu, blocks }, colors: { menu: createColorsMenu, colors, open: chooseColor }, hats: { menu: createHatsMenu, hats, open: createHatEditor } }, dropOn: document.documentElement,
   ...menuHost({ runtime, canvas }),
   rows: me => (me === clawd ? [{ group: 'idle', label: t('chatsWithYou'), buttons: [{ label: t('chat'), title: t('chatHint'), run: openChat }] }] : []) });
 endEarly();

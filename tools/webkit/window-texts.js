@@ -1119,6 +1119,81 @@ const NOT_HERE = {
 // Heard only, by whoever listens to a screen reader: what the last change did, or what a picture shows.
 const HEARD = ['apps.count', 'apps.came', 'made.added', 'made.addedMany', 'made.eyeLeft', 'made.eyeRight', 'made.changed', 'made.skin.wears', 'made.skin.saved', 'moves.own.plays', 'recolor.nth', 'undoReady', 'undone'];
 
+// A second settings window starts with modes, so the first still visits
+// every setting on hosts that have none. Measure in the frame's document.
+async function withModes() {
+  const frame = document.createElement('iframe');
+  frame.src = '/app/settings.html?modes';
+  Object.assign(frame.style, { position: 'fixed', inset: '0', width: '1040px', height: '744px', border: '0' });
+  document.body.append(frame);
+  const win = frame.contentWindow;
+  try {
+    await until(() => win.ready, 'the window with modes', 60000);
+    const measured = win.createTexts(layout), { focusOn, frames, openPage, one } = win.steps;
+    const { modes, runtime } = win.__companions;
+    let rev = 0;
+    async function screen(mode, chosen = true, until = null) {
+      win.app.tell({ type: 'mode', mode, chosen, until, back: mode === 'wild' ? 'relaxed' : null, rev: ++rev });
+      await frames();
+    }
+    await eachLanguage('modes', async code => {
+      await measured.language(code);
+      const visit = measured.visit;
+      focusOn('everyone').click();
+      await modes.setOf('bit', null);
+      runtime.setOptions({ reducedMotion: true, events: {}, pointer: { calm: '' }, weather: { calm: '' } });
+      await screen('lively', false);
+      await visit('Choose a mode');
+      await openPage('bit');
+      focusOn('tab:moves').click();
+      await until(() => focusOn('mode'), 'Bit’s mode');
+      await visit('Same as everyone while still');
+      runtime.setOptions({ reducedMotion: false });
+      focusOn('everyone').click();
+      await screen('lively', false);
+      await visit('Lively before a choice');
+      await screen('ambient');
+      await visit('Ambient');
+      runtime.setOptions({ pointer: { calm: 'on' }, weather: { calm: 'snow' }, events: { pointer: false } });
+      await frames();
+      await visit('Ambient with snow and pointer play off for everyone');
+      runtime.setOptions({ events: {} });
+      await screen('relaxed');
+      await visit('Relaxed');
+      await screen('wild', true, Date.now() + 1800000);
+      await visit('Wild for half an hour');
+      await screen('wild');
+      await visit('Stay in Wild');
+      await openPage('bit');
+      focusOn('tab:moves').click();
+      await until(() => focusOn('mode'), 'the choice beside the tabs');
+      await visit('Moves in Wild');
+      const pop = () => one('.pop');
+      await visit('Bit’s modes', pop, { quick: true, async ready() {
+        if (!pop()) { focusOn('mode').click(); await frames(); }
+      } });
+      if (pop()) focusOn('mode').click();
+      await modes.setOf('bit', 'still');
+      await frames();
+      await visit('Still');
+      await modes.setOf('bit', 'ambient');
+      await frames();
+      await visit('Ambient on a Wild screen');
+      runtime.setPreference('panel.moves', 'groups');
+      win.panel.refresh();
+      await frames();
+      if (focusOn('moves:attacks').getAttribute('aria-expanded') !== 'true') focusOn('moves:attacks').click();
+      await frames();
+      await visit('Moves as rows in Ambient');
+      runtime.setPreference('panel.moves', 'tiles');
+      win.panel.refresh();
+      early.get(code).push(measured.found);
+      for (const text of measured.looked) texts.looked.add(text);
+    });
+    app.errors.push(...win.app.errors);
+  } finally { frame.remove(); }
+}
+
 // ---------- all of it ----------
 const codes = (new URLSearchParams(location.search).get('languages')?.split(',') ?? Object.keys(LANGUAGES)), early = new Map(codes.map(code => [code, []]));     // code -> what was found before the Mac was asked
 const isEnglish = ({ kind }) => kind === 'english', ended = new Map(codes.map(code => [code, []]));                    // code -> what stopped before its end
@@ -1139,6 +1214,7 @@ async function part(code, name, does) {
 }
 const eachLanguage = async (name, does) => { for (const next of codes) await part(next, name, async () => { await language(next); await does(next); }); };
 try {
+  await withModes();
   await language('en');                                      // (the two together are announced here)
   const own = await come(['gardener', 'Nova.png'], ['soot', 'Zuzu.png']);
   await eachLanguage('before the Mac was asked', async next => { await beforeAccess(); early.get(next).push(texts.found); });

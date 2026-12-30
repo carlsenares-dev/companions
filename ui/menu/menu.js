@@ -14,6 +14,7 @@ import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
 import { readLook } from '../theme.js';
 import { createUndo } from '../undo.js';
+import { menuModes } from './modes.js';
 import { createChanges } from './changes.js';
 import { css } from './css/index.js';
 import { wear } from './css/look.js';
@@ -60,13 +61,14 @@ const WRITTEN = 'input:not([type="range"], [type="checkbox"], [type="radio"], [t
 // playsHere: true when what showMe plays is on this page's own screen all the same: then the menu can end it, as it does the runtime's own.
 // confirm(command): runs it at once, resolving to false if the host refused what it wrote.
 // everyone: { hidden(), hide(on) }: everyone goes for a while, and whether they are gone. hide may be a promise.
+// modes: the screen mode and each companion's own, including changes made outside the menu (README.md).
 // opens: { of(id), set(id, on), all(on), saved(), restore(saved) }: which companions open this menu when they're clicked.
 // settings: { app, computer, walk, about, size }: the host's rows in Settings and under Size, each a function that gives them as plain data (README.md).
 // scene: createScene (maker/scene-link.js): the big picture lives. Without it a still one is there.
 // snow(): whether snow is something to set, for a host where it has to have snowed once. rows(me): the host's own rows for one of them.
 // together: false for a host that says itself how often they get together (the runtime's `gatherings`): then nobody can set it here.
 // storesAtOnce: whom the menu has known is written at the first drawing and not only with the first change (known.js).
-export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
+export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom = null, notices = () => [], showMe = null, playsHere = !showMe, putOnScreen = null, everyone = null, modes = null, opens = null, settings = {}, scene = null, snow = null, together = true, storesAtOnce = false, rows = () => [],
   made = null, drawing = null, apps = null, appIcons = null, dropOn = null, openSource = null, confirm }) {
   const { all } = runtime.inspect, host = { everyone, opens, settings, rows, openSource, made, drawing, apps, appIcons, showMe, notices };
   const idPrefix = `companions-${++menus}-`;
@@ -119,10 +121,12 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   const does = {
     place, runtime, around, host, appsPlace, idPrefix,
     known,                                   // who is new, and who was ever on the screen: known.js
+    get modes() { return modes?.now().mode == null ? null : choices; },
     get has() { return has; },               // what there is in this host: has.js
     get look() { return look; },             // how the menu looks: LOOK in theme.js
     isNarrow: () => isNarrow,
     isWide: () => isWide,                    // whether a page has room for a list beside what is open on it
+    pageVisible: () => !page.hidden && !container.hidden && !isCovered() && !editor,
     isHidden: () => !!everyone?.hidden(),
     // Who is on the screen, also one that has stopped there: ids, in their order. (A host can know of some whose designs aren't here yet.)
     onScreen() {
@@ -223,6 +227,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
 
     along: event => along(event, isNarrow),
   };
+  const choices = modes && menuModes(modes, does);
   Object.assign(does, createChanges({ runtime, around, everyone, history, say, redraw: queue }));
 
   // ---------- going somewhere ----------
@@ -525,7 +530,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   const letGo = () => { if (!down) return; down = null; history.settle(); if (waits) setTimeout(queue); };
   for (const type of ['pointerup', 'pointercancel', 'dragend', 'contextmenu']) on(page, type, letGo, true);
   on(page.defaultView, 'blur', () => { letGo(); if (place.pop) { place.pop = null; queue(); } });
-  on(page, 'visibilitychange', () => { if (page.hidden) calm(container); });
+  on(page, 'visibilitychange', () => { if (page.hidden) calm(container); if (modes) queue(); });
   on(container, 'keyup', () => history.settle());
   on(container, 'focusout', () => { moves = true; setTimeout(() => { moves = false; if (waits) queue(); }); });
   on(container, 'click', event => {
@@ -576,6 +581,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // ---------- what changes elsewhere ----------
   on(page.defaultView.matchMedia('(min-resolution: 2dppx)'), 'change', queue);   // half sizes on Everyone
   const off = [
+    ...(choices ? [choices.on(queue)] : []),
     runtime.on('change', change => {
       around.heard(change);
       // The keyboard's focus can have been on the row or the page of one that is gone. (A Delete here has its Undo.)

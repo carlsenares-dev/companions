@@ -1753,11 +1753,13 @@ preview/gallery/sheets.js scene startRun( c27c2f9e216c
 preview/gallery/sheets.js scene wakeRequest = a50e5bbe17ec
 preview/gallery/sheets.js scene startRun( 613b9f483eb0
 preview/gallery/sheets.js scene wakeRequest = 0b4e8bc166ee
-preview/main.js setMode commands.setMode df5d41bb66c0
 preview/main.js setBusy commands.setBusy 7ba716d586d0
 preview/main.js setBusy commands.setBusy 6c0a1eb16282
 preview/main.js startShower commands.startShower 02fbe0909f71
 preview/main.js moreSnow commands.moreSnow ef6a38951202
+preview/modes.js setMode commands.setMode 6bc2110d2c0d
+preview/modes.js setMode commands.setMode 63ee0a3ab859
+preview/modes.js setModeOf commands.setModeOf 095fa991d31c
 runtime/edges.js scene leave caf05a639cf8
 runtime/edges.js scene leave 27d93b9053d8
 runtime/index.js scene wakeRequest = bb0266950a29
@@ -1952,8 +1954,8 @@ ui/menu/own-moves.js scene during( fea395fdea0e
 ui/menu/own-moves.js scene during( b97ad57e1640
 ui/menu/own-moves.js scene during( dfca1a9f3cb0
 ui/menu/own-moves.js scene during( 1104e19ea506
-ui/menu/pages/everyone.js moreSnow commands.moreSnow 2d16cc6fc39e
-ui/menu/pages/everyone.js stopSnow commands.stopSnow 296a4c6642d4
+ui/menu/pages/everyone.js moreSnow commands.moreSnow 9d1963adf4bc
+ui/menu/pages/everyone.js stopSnow commands.stopSnow 0583551f4682
 ui/own-name.js scene during( 456abaef495e
 ui/skins-menu.js scene during( a300de2af678
 ui/skins-menu.js scene during( d2b24658cb52

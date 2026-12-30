@@ -28,7 +28,7 @@ use [`mountPicker`](#the-companion-picker-pickerjs).
 | Everyone | `pages/everyone.js` | `css/everyone.js` | `texts/everyone.js` | `page-everyone.js` |
 | A companion: the head, the tabs | `pages/one.js` | `css/one.js` | `texts/one.js` | |
 | … Looks | `pages/looks.js` | `css/looks.js` | `texts/looks.js` | `page-looks.js` |
-| … Moves, and Activity beside the tabs | `pages/moves.js` (`moves`, `activity`) | `css/moves.js` | `texts/moves.js` | `page-moves.js` |
+| … Moves, and Mode or Activity beside the tabs | `pages/moves.js` (`moves`, `activity`) | `css/moves.js` | `texts/moves.js` | `page-moves.js` |
 | Add companions, and how many are new | `pages/add.js` (`add`, `fresh`) | `css/add.js` | `texts/add.js` | `page-add.js` |
 | Make your own, with its steps | `pages/make.js` | `css/make.js` | `texts/make.js` | `page-make.js` |
 | Settings | `pages/settings.js` | `css/settings.js` | `texts/settings.js` | `page-settings.js` |
@@ -95,8 +95,8 @@ Of the shared parts these are used as they are: `ui/content.js` (every name of a
 Ask when you draw, and keep nothing:
 - `does.runtime`: `inspect.all[id]` (all companions, `me.design`), `getCompanion(id)` (what was chosen for it), `getOptions()`.
 - `does.onScreen()`: who is there, also one that has stopped; `does.around.onScreen(me)` says `{ on, waits }`.
-- A switch of a companion shows `can(asChosen(me), id)` (`engine/catalog.js`, `engine/settings.js`) and stillness
-  `keepsStill(asChosen(me))`: what was chosen, not what a page wants of it for a moment.
+- A companion’s switch shows `can(asChosen(me), id)` from the catalog. For Still, use `stillInMode(does, id)` with modes and
+  `keepsStill(asChosen(me))` otherwise.
 - `place`: `page`, `id`, `tab`, `looks`, `step`, `kind`, `query` (`place.js`). `place.isOpen(key)`: whether that fold is open.
 - `place.still(key, make)`: `make()` once, and the same until the page is left (Back brings it again with the page). **Every order that something on the page can change needs
   it** (those on the screen first, new ones first): whoever is switched on stays under the pointer.
@@ -216,6 +216,20 @@ Back and Escape in it go one screen back, too: an editor with more than one scre
 (`ui/visits.js`). `tools/webkit/page-back.js` has every way there and back.
 
 ## Host options (`has.js`)
+
+### Screen and companion modes
+
+A host can pass `modes` to `mountSettings`. Its `now()` returns `{ mode, chosen, until, back }`. Wild has a return mode
+in `back` and an end time in milliseconds since 1970 in `until`, or null while it stays. The host ends Wild.
+The menu updates the remaining minutes while Everyone is visible.
+
+`of(id)` returns a companion’s choice or null to follow everyone. The changes `set(mode)`, `stay(on)` and
+`setOf(id, mode)` resolve to a boolean. `on(fn)` subscribes to changes and returns a function that unsubscribes.
+Pages use `does.modes` for reads and changes. It is null if the host has no modes or its current mode is null.
+Those hosts keep Activity and Getting together. Otherwise the first screen choice enables motion and later choices have Undo.
+Move and event hints come from `runtime.inspect.whyNot` and leave Show me and the saved switches alone.
+
+### Other options
 
 Ask `does.has.<what>` before you show something that would lead nowhere, and never ask for a host by its name.
 

@@ -207,3 +207,56 @@ test('until somebody chose, it is the mode that says whether it snows, also afte
   assert.notEqual(await settings.evaluate(`__companions.store.confirm(() => ${runtime}.setOptions({ weather: { kind: 'off' } }))`), false);
   for (const win of pages) await win.until(`${runtime}.inspect.inForce().kind === 'off'`, `off on ${win.label}`);
 });
+
+test('clicks in the menu reach both overlays and the store, and the menu follows the tray', LIMIT, async t => {
+  const { app, kept, pages, settings } = await start(t, { cast: ['bit'], store: { weather: 'off' } });
+  const control = name => `document.querySelector('[data-focus="${name}"]')`;
+  const click = async name => {
+    await settings.until('!!' + control(name));
+    await settings.evaluate(control(name) + '.click()');
+  };
+  const marked = name => settings.until(control(name) + '?.getAttribute("aria-checked") === "true"', name + ' is on');
+  await click('everyone');
+  await marked('mode:lively');
+  await click('mode:lively');
+  await settings.until('__companions.modes.now().chosen');
+  assert.equal(JSON.parse(kept.store.mode).mode, 'lively');
+  await click('mode:ambient');
+  await everywhere(pages, 'ambient');
+  await marked('mode:ambient');
+  await click('weather');
+  await click('event:pointer');
+  for (const win of pages) await win.until(`${runtime}.inspect.inForce().kind === 'snow' && ${runtime}.getOptions().pointer.calm === 'on'`);
+  assert.deepEqual([kept.store.weather, kept.store['weather.calm'], kept.store['pointer.calm']], ['off', 'snow', 'on']);
+  app.chooseMode('wild');
+  await marked('mode:wild');
+  await click('stay');
+  await marked('stay');
+  assert.equal(JSON.parse(kept.store.mode).until, undefined);
+  await click('stay');
+  await settings.until('!!document.querySelector("[data-line=countdown]")');
+  app.wildIsOver();
+  await marked('mode:ambient');
+  await marked('event:pointer');
+  await marked('weather');
+  await settings.evaluate('__companions.panel.choose("bit")');
+  await click('tab:moves');
+  await click('mode');
+  await settings.evaluate(`[...document.querySelectorAll('.pop button')].find(button => button.querySelector('b').textContent === 'Still').click()`);
+  for (const win of pages) await win.until(`${runtime}.inspect.modeOf("bit") === "still"`);
+  assert.equal(kept.store['mode.bit'], 'still');
+  assert.ok(await app.closeSettings());
+  const again = await app.openSettings();
+  await again.evaluate('__companions.panel.choose("bit")');
+  await again.until('!!' + control('tab:moves'));
+  await again.evaluate(control('tab:moves') + '.click()');
+  await again.until(control('mode') + '?.textContent === "Still"');
+  assert.deepEqual(app.errors, []);
+});
+
+test('with no screen mode in the app, the original settings are still offered', LIMIT, async t => {
+  const { app } = await begin(t, { modes: false }), win = await app.openSettings();
+  await win.evaluate('document.querySelector("[data-focus=everyone]").click()');
+  await win.until('!!document.querySelector("[data-focus=level]") && !!document.querySelector("[data-focus=together]")');
+  assert.equal(await win.evaluate('__companions.modes.now().mode'), null);
+});

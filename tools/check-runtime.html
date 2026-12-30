@@ -195,7 +195,8 @@ try {
   let danced = false;
   for (let i = 0; i < 300; i++) { await pump(1); danced ||= clippy.dancing; }
   runtime.commands.run(duck, async () => {}); await pump(30);
-  assert(partying && !danced, 'at Still it joins no party');
+  assert(partying, `the duck's party begins (moving ${duck.moving}, idle ${duck.idle}, held ${!!duck.held}, at ${Math.round(duck.x)},${Math.round(duck.y)})`);
+  assert(!danced, 'at Still it joins no party');
   const stillThinks = show.run('clippy', 'think');
   thought = await pumpUntil(() => clippy.think, 20);
   assert(thought && await finish(stillThinks, 400) === true, 'Show me plays on a companion at Still');
