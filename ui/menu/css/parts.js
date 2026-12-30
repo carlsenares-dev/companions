@@ -102,7 +102,7 @@ ${SWITCH}
 & .part > h2 { margin-bottom: var(--space-1); }
 & .line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--line-high); }
 & .line + .line, & .line + .grouprow, & .grouprow + .line { border-top: 1px solid var(--rule); }
-& .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; word-break: auto-phrase; }       /* (Japanese has no spaces: a browser that knows its words breaks between them) */
+& .line > .name { min-width: 0; padding: var(--space-1) 0; line-height: 1.25; }
 /* (where there isn't room for both, the name breaks first, down to its longest word, and only then the text of the button, at last inside a word) */
 & .line:has(> .value) { gap: var(--space-2); }
 & .line:has(> :is(.btn, .value)) > .name { min-width: min-content; flex-shrink: 99999; }

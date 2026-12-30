@@ -21,9 +21,9 @@ export default `
 /* (one with a choice: where its name has no room beside the button, the button goes below) */
 & .line:has(> .value):has(> .name > .ic) { flex-wrap: wrap; row-gap: 0; }
 & .line > .name:has(> .ic) + .value { margin-inline-start: auto; }
-/* (a long name breaks, so that what is said about its list can be read whole, as long as it leaves the name two fifths of the row) */
+/* (a long name breaks, and what is said about its list gives way) */
 & .box > .grouprow > .name { flex: 0 1 auto; min-width: 0; padding-block: var(--space-1); line-height: 1.25; }
 & .grouprow > .name small { display: block; color: var(--ink-3); }
-& .box > .grouprow > .what { flex: 1 0 auto; max-width: 60%; }
+& .box > .grouprow > .what { flex: 1 1 72px; }
 & .grouprow[aria-disabled="true"] { color: var(--ink-3); cursor: default; }
 `;

@@ -15,7 +15,8 @@ the runtime has. A host that loads them on demand can bring the designs first wi
 
 - `panel.show()` and `panel.hide()` control visibility. `panel.destroy()` releases the menu and its listeners.
 - `panel.choose(id)`, `panel.openApp(key)` and `panel.openMake()` open a companion's page, Settings or Make your own.
-- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window.
+- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window;
+  `panel.unopened()` then names the files that still wait for somebody's word that they may be opened.
 - Pass `themeRoot` to share the menu's look with its surroundings and `nonce` for a Content Security Policy that requires one on styles.
 
 See [host options](#host-options-hasjs) and the parameters on [`mountSettings`](menu.js). For a compact grid with just the companion choices,

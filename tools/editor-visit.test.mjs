@@ -552,16 +552,6 @@ test('back at the first question, and on with what is there, by its button or wi
   }
 });
 
-test('the four arrows that move everything are one sign, turned', t => {
-  const page = openPage(), editor = createEditor(page.body, { source: bit, name: 'Bo', check: async design => ({ design, notes: [] }) }), at = name => page.find(`[data-focus="${name}"]`);
-  t.after(() => editor.destroy());
-  click(at('tool:size'));
-  // The squares of a sign, and the same a quarter turn on, to the right.
-  const squares = way => [...at(`do:${way}`).querySelector('path').getAttribute('d').matchAll(/M(\d+) (\d+)h(\d+)/g)].flatMap(([, x, y, wide]) => Array.from({ length: +wide }, (_, i) => [+x + i, +y]));
-  const turned = its => its.map(([x, y]) => [7 - y, x]), sorted = its => its.map(String).sort();
-  for (const [way, next] of [['up', 'right'], ['right', 'down'], ['down', 'left'], ['left', 'up']]) assert.deepEqual(sorted(squares(next)), sorted(turned(squares(way))), `${way}, then ${next}`);
-});
-
 test('with its pointer play off a companion does nothing with the pointer, and the row’s head says so, whatever is picked', async t => {
   const own = keepPlay(bit, animated(bit, 'pointer', 1), { pick: true }).source, ready = { ...bit, picks: { pointer: 'nekochase' } };
   for (const [source, on, says] of [[own, true, own.plays[0].name], [own, false, 'Nothing'], [ready, true, 'Chases pointer'], [ready, false, 'Nothing']]) {

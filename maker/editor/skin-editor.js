@@ -24,7 +24,6 @@
 // The screen is screen.js, the same for every editor; skin-work.js has the companion and every action. Here is what is seen
 // of that: the grid with what lights up under the pointer, the line over it, its other poses, and what there is to say.
 import { seg } from '../../ui/dom.js';
-import { sentences } from '../../ui/strings.js';
 import { createGlow } from './glow.js';
 import { button, colorName, h, redraw, textsWith } from './kit.js';
 import { createStrip, poseName } from './pose-strip.js';
@@ -118,8 +117,8 @@ export function createSkinEditor(root, { design, skin, from, id, name = '', chec
   function words() {
     const about = work.now(), { pose } = work.state();
     toLook.delete(pose?.id);
-    const all = screen.fault() === about ? t('fault') : sentences(loss(), work.another && t('skin.another'), work.lost.length && !work.another && (toLook.size ? t('skin.lost', { n: toLook.size }) : t('skin.lostHere')), work.moving && t('skin.moving'));
-    if (all !== said) { said = all; parts.preview.say(said || null); }
+    const all = screen.fault() === about ? [t('fault')] : [loss(), work.another && t('skin.another'), work.lost.length && !work.another && (toLook.size ? t('skin.lost', { n: toLook.size }) : t('skin.lostHere')), work.moving && t('skin.moving')].filter(Boolean);
+    if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
   }
   // The innermost thing first.
   function escape() {

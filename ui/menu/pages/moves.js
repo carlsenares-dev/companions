@@ -143,13 +143,10 @@ function asTiles(at, groups) {
 // ---------- as groups ----------
 const allRows = group => group.below?.length ? [...group.rows, ...group.below] : group.rows;
 const keyOf = ({ key }) => `moves:${key}`;
-// The moves that a group's row is about: how many there are is counted among them, and named are those that are on. What it always does is
-// one of them, and of several of which only one can be on, that one.
-const toldOf = group => allRows(group).filter(row => !row.heading && !row.gone && (row.on || (hasMark(row) && !row.one)));
 // What opens and closes a group, and says what is on in it while it's closed (not the basics: that is nearly everything there is).
 // alone: the others are closed when it opens.
 function head({ place, does }, group, { kind, alone = [] }) {
-  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : toldOf(group).filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
+  const focus = keyOf(group), row = fold(does, { focus, title: group.title, says: group.key === 'basics' ? '' : allRows(group).filter(({ on }) => on).map(({ label }) => label).join(', '), kind });
   const onclick = event => { const section = event.currentTarget.closest('section'); for (const other of alone) if (other !== group) place.fold(keyOf(other), false); does.fold(focus); does.reveal(section); };
   return { ...row, props: { ...row.props, onclick } };
 }
@@ -163,8 +160,8 @@ function asGroups(at, groups) {
       row.own ? h('span', { key: 'does', class: 'move-does' }, menuOf(at, row), checkOf(at, row, tabindex)) : checkOf(at, row, tabindex));
   }
   return h('div', { key: 'groups', class: 'box groups' }, groups.map(group => {
-    const row = head(at, group, { kind: 'grouprow', alone: groups }), told = toldOf(group), hasSwitches = told.some(move => hasMark(move) && !move.one), isOpen = place.isOpen(keyOf(group));
-    if (!group.hasReady && hasSwitches) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: told.filter(({ on }) => on).length, m: told.length }))];
+    const row = head(at, group, { kind: 'grouprow', alone: groups }), switches = allRows(group).filter(move => hasMark(move) && !move.one), isOpen = place.isOpen(keyOf(group));
+    if (!group.hasReady && switches.length) row.children = [...row.children, h('span', { class: 'count' }, t('moves.count', { n: switches.filter(({ on }) => on).length, m: switches.length }))];
     return h('section', { key: group.key, 'data-part': group.title, class: isOpen ? 'open' : null }, row, linesOver(group.lines), isOpen ? choices(group, 'row', inside, at.does) : null);
   }));
 }

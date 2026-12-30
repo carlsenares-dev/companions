@@ -1,5 +1,5 @@
 import { cleanName } from '../engine/made-name.js';
-import { sentences, t } from './strings.js';
+import { t } from './strings.js';
 
 // The files of kept ones that aren't here, as plain data: which one, and what helps.
 const NEWER = new Set(['newer', 'too-big']);   // (an older version never wrote one that big)
@@ -47,7 +47,7 @@ export function answerRow(ctx, a) {
     return { key, file, asked: null, text: a.refused?.text ?? [ctx.cameTo(a), flashWords(a)].filter(Boolean).join(' '), isBusy: false, buttons };
   }
   const [asked, ...why] = question(a);
-  return { key, file, asked, text: sentences(...why), isBusy: !!a.busy, buttons: answers(ctx, a),
+  return { key, file, asked, text: why.join(' '), isBusy: !!a.busy, buttons: answers(ctx, a),
     box: a.trust ? { focus: `${key}:box`, text: t('made.take.dontAsk'), on: a.isTicked, does: a.busy ? null : () => ctx.tick(a) } : null };
 }
 // The words of a question, for the row and for screen readers: what is asked, and what helps to answer it.

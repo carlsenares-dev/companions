@@ -114,7 +114,7 @@ const SIZES = `
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --text: 14px; --text-mid: 13px; --text-small: 12px; --text-head: 15px; --text-big: 20px; --text-title: 26px;
   --text-name: 46px; --name-room: 42cqw; --letter: .56;   /* a name on the big picture: how large, how much room it has at most, and how wide a letter is */
-  --bold: 600; --heavy: 700; --thicker: .6px;     /* (the last one: a line around plain letters, for heavy ones that are no wider) */
+  --bold: 600; --heavy: 700;
   --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --side: 24px;                    /* left and right of a page */
   --indent: 24px; --kind-side: 12px; --kind-gap: 6px;

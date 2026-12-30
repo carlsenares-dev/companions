@@ -1,7 +1,7 @@
 // The part of a companion's page that changes it, for one a person made: its name, how wide its arms, another file, Save
 // as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the place of Save as a file one that was
 // made from an app's icon says that it can't be. Everything is kept at once. (Its eyes are chosen beside its colors: made-eyes.js.)
-import { gap, sentences, t } from './strings.js';
+import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
 
 // ctx: { state (made.js), made, offersFile(id) whether it can be saved as a file, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
@@ -18,7 +18,7 @@ export function madeCard(ctx, me, idPrefix = '') {
       row(t('made.name'), nameField(ctx, me)),
       isSkin && source && !unreadable ? row(t('made.arms'), seg({ options: [['auto', t('made.armsAuto')], ['wide', t('made.armsWide')], ['slim', t('made.armsSlim')]], value: source.arms,
         label: t('made.arms'), focus: 'made:arms', onPick: v => ctx.change(id, { arms: v }) })) : null,
-      asked ? note([h('b', {}, t('made.ask')), gap(t('made.ask')), t('made.askWhy')],
+      asked ? note([h('b', {}, t('made.ask')), ' ', t('made.askWhy')],
         ...yesOrNo(() => ctx.useFile(id, asked.bytes, true, asked.on), () => { state.asked = null; ctx.redraw(); ctx.focus('made:other'); })) : null],
     h('div', { class: 'made-foot' },
       locked || !isSkin ? null : h('button', { type: 'button', class: 'btn', 'data-focus': 'made:other', onclick: () => ctx.chooseOther(id) }, icon('file'), t('made.otherFile')),
@@ -26,7 +26,7 @@ export function madeCard(ctx, me, idPrefix = '') {
         isFromIcon ? h('p', { class: 'hint' }, t('made.saveIcon')) : null,
         canSave ? h('button', { type: 'button', class: 'btn', 'data-focus': 'made:save', 'aria-describedby': file, onclick: () => ctx.saveFile(id) }, t('made.saveFile')) : null,
         h('button', { type: 'button', class: 'btn quiet', 'data-focus': 'made:delete', onclick: e => ctx.remove(id, e.detail === 0) }, t('made.delete')))),
-    canSave ? h('p', { class: 'hint of-file', id: file }, sentences(t('made.saveHolds'), ctx.goesWithout(id) && t('made.saveWithout'))) : null);
+    canSave ? h('p', { class: 'hint of-file', id: file }, t('made.saveHolds'), ctx.goesWithout(id) ? ' ' + t('made.saveWithout') : null) : null);
 }
 
 // Whatever it shows, for a page that makes it anew only when something in it is another (ui/menu/tree.js: part): two lists with the same

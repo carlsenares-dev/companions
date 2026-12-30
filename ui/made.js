@@ -3,7 +3,7 @@
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
 import { newMadeId, wordOf } from '../engine/made-name.js';
 import { isShut } from '../engine/scene-gate.js';
-import { sentences, t } from './strings.js';
+import { t } from './strings.js';
 import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
@@ -162,6 +162,8 @@ export function createMadeMenu(ctx) {
       settle(answers);
     }).catch(e => { state.answers = state.answers.filter(a => a !== question); console.error(e); redraw(); }));
   });
+  // What those are called that nobody has answered for yet: they would be gone with the window. (Once they are being opened, finish() waits for them.)
+  const unopened = () => state.answers.filter(a => a.trust && !a.busy).flatMap(a => a.trust.map(({ name }) => name));
   function tick(question) { question.isTicked = !question.isTicked; redraw(); }
   // Says what came of them. When nothing is open any more, on to the page of the last new companion. (One that came can
   // be deleted again while the others are still opening.)
@@ -192,14 +194,14 @@ export function createMadeMenu(ctx) {
     const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
       ...came.filter(a => !on.includes(a)).map(cameTo), ...new Set(came.map(flashWords)),
       ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
-      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${sentences(...question(a))}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
-    return sentences(...parts.map((part, i) => (i === parts.length - 1 || /[.?!。？！]$/.test(part) ? part : `${part}.`)));
+      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+    return parts.map((part, i) => (i === parts.length - 1 || /[.?!]$/.test(part) ? part : `${part}.`)).join(' ');
   }
   // What became of one that came, as it is now.
   function cameTo(a) {
     if (a.replaced) {
       const { id, rev, name, stays } = a.replaced;
-      return sentences(t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) && t('made.take.inBin')));
+      return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
     }
     if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: a.preset ?? made.nameOf(a.id) });
     if (a.same) return t('made.take.here', { name: nameOf(a.id) });
@@ -653,7 +655,7 @@ export function createMadeMenu(ctx) {
     if (type === 'designs' && how !== 'replaced') bin.heard(id);
   });
   return {
-    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, deletedRows,
+    isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, unopened, putOnScreen, tellScreen, aboutScreen, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
     // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in file-answers.js (answerRow, problemRows).
     files: coloring => ({ isOpening: state.opening, tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,

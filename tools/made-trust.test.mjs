@@ -97,6 +97,22 @@ test('files that come while it is asked belong to the same question', async t =>
   assert.deepEqual(m.world.ids().sort(), [idOf(1), idOf(2)], 'and pressed twice it opens them once');
 });
 
+test('files that still wait for an answer are named, so that a window that closes can say which', async t => {
+  const m = await open(t), broken = file('late.png', PNG);
+  broken.slice = () => ({ arrayBuffer: async () => { throw new Error('It is gone.'); } });
+  assert.deepEqual(m.menu.unopened(), []);
+  await m.take(file('one.json', FILES.skin(idOf(1))), file('keeper.png', PNG), broken);
+  assert.deepEqual(m.menu.unopened(), ['one.json', 'late.png'], 'not the picture that is there already');
+  await m.press(m.questions()[0], 'Cancel');
+  assert.deepEqual(m.menu.unopened(), []);
+  await m.take(file('two.json', FILES.skin(idOf(2))));
+  assert.deepEqual(m.menu.unopened(), ['two.json']);
+  const opens = m.press(m.questions()[0], 'Open');
+  assert.deepEqual(m.menu.unopened(), [], 'from now on finish() waits for it');
+  await opens;
+  assert.deepEqual(m.menu.unopened(), []);
+});
+
 test('it comes with Less flashing on as well as off', async t => {
   t.after(() => setLessFlashing(false));
   setLessFlashing(true);

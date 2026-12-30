@@ -245,23 +245,28 @@ for (const host of ['app', 'preview']) {
     assert.ok(!sourceIn(disk).plays.some(p => p.id === sleep));
   });
 
-  test(host + ' a failed removal keeps the only copy of a skin color through a late stroke', async t => {
+  test(host + ' the only copy of a skin color is in the draft: that stays with “Use it”, through a late stroke and a start, and becomes a drawing of its own', async t => {
     for (const change of [false, true]) {
       const base = sample(), skin = playId(17), mine = withTinted(base, [skin, 12]);
       const { disk, win } = await start(t, host, withTinted(base, [skin, 11]));
       await win.host.drafts.save(ID, writeDraft({ name: NAME, source: mine }), 0);
       const next = await disk.restart(), opened = await next.drafts.open(ID), other = await disk.open();
       await other.animations.ready;
-      next.hook = async (go, what) => {
-        if (what !== 'drafts.remove') return go();
-        if (change) await other.animations.rename(ID, sleep, 'Nap');
-        next.drafts.keep(ID, stroke(mine), NAME);
-        throw refusal('write-failed');
-      };
+      const asked = [];
+      next.hook = (go, what) => { asked.push(what); return go(); };
       assert.equal((await use(next, opened.source)).became, 'kept');
+      const colors = () => [shade(saved(disk).source.skins[0]), shade(sourceIn(disk).skins[0])];
+      assert.deepEqual([colors(), asked.includes('drafts.remove')], [[12, 11], false]);
+      // Used again, and drawn on while that goes on.
+      const using = use(next, opened.source);
+      next.drafts.keep(ID, stroke(mine), NAME);
+      assert.equal((await using).became, 'kept');
+      if (change) await other.animations.rename(ID, sleep, 'Nap');
       await next.drafts.flush();
-      assert.equal(shade(saved(disk).source.skins[0]), 12);
-      const last = await disk.restart(), left = await last.drafts.open(ID);
+      assert.deepEqual([colors(), saved(disk).source.colors[saved(disk).source.front.art[0][0]]], [[12, 11], '#cc1234']);
+      const last = await disk.restart();
+      assert.deepEqual(last.drafts.all().map(({ id }) => id), [ID]);
+      const left = await last.drafts.open(ID);
       const own = await use(last, left.source);
       assert.equal(own.became, 'as-new');
       assert.equal(shade(sourceIn(disk, own.id).skins[0]), 12);
@@ -316,7 +321,7 @@ for (const host of ['app', 'preview']) {
     assert.equal(readDraft(disk.drafts().get(answer.id)).source.plays[0].name, 'Jog');
   });
 
-  test(host + ' a rename after the joined write wins while its answer is pending', async t => {
+  test(host + ' a rename after the joined write wins while its answer is pending, and the draft with the other name stays in the list', async t => {
     const { disk, win, page, source } = await start(t, host), other = await disk.open();
     await win.drafts.open(ID);
     await page.rename(ID, sleep, 'Nap');
@@ -329,7 +334,10 @@ for (const host of ['app', 'preview']) {
     await win.drafts.use(ID, { name: 'River', source: body, design: designOf(body, 'River') });
     assert.equal(win.made.drawing(ID).name, 'Stone');
     assert.equal(sourceIn(disk).plays[1].name, 'Nap');
-    assert.equal(disk.drafts().size, 0);
+    for (const isLater of [false, true]) {
+      const window = isLater ? await disk.restart() : win;
+      assert.deepEqual([window.drafts.all().map(({ id, name }) => [id, name]), window.made.drawing(ID).name], [[[ID, 'River']], 'Stone']);
+    }
   });
 
   test(host + ' a skin can be painted while its companion and animation draft are away', async t => {

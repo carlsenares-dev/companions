@@ -24,7 +24,7 @@
 //   opened(el), closed(el, hadFocus)    an editor's place comes and goes
 import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
-import { sentences, t } from './strings.js';
+import { t } from './strings.js';
 
 export function createAround({ runtime, container, main, undo, focus, redraw, hold, scene = null, asWorn = null, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, did, frame }) {
   const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
@@ -95,7 +95,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     if (!stopped.has(id)) return mine?.aboutScreen(me) ?? null;
     const isMine = mine?.isMade(id), { last } = stopped.get(id);
     const help = last ? t(isMine ? 'stoppedLastHelp' : 'stoppedLast') : isMine ? t('stoppedHelp') : '';
-    return { text: sentences(t('stopped'), help), buttons: last ? [] : [{ focus: 'tryAgain', sign: 'play', text: t('tryAgain'), does: () => { toggleOnScreen(me, true); lost('hero:onScreen'); } }] };
+    return { text: `${t('stopped')} ${help}`.trim(), buttons: last ? [] : [{ focus: 'tryAgain', sign: 'play', text: t('tryAgain'), does: () => { toggleOnScreen(me, true); lost('hero:onScreen'); } }] };
   }
 
   return {
@@ -126,6 +126,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     // changes on their way to the host): to words for what somebody colored and would lose now (visits.js), or to null. Never rejects.
     finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
+    unopened: () => mine?.unopened() ?? [],  // the names of the files that still wait for the word that they may be opened
     destroy() { maker?.destroy(); icons?.left(); ownSkins?.destroy(); ownMoves?.destroy(); ownHats?.destroy(); ownColors?.destroy(); ownBlocks?.destroy(); mine?.destroy(); },
   };
 }

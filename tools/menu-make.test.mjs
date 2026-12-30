@@ -3,12 +3,12 @@
 // with the real editor and what a browser keeps is tools/webkit/page-make.js.
 //   node --test tools/menu-make.test.mjs
 import './lib/pretend-page.mjs';                              // (first: the small pictures want a page while they load)
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { createPlace } = await import('../ui/menu/place.js'), { make } = await import('../ui/menu/pages/make.js'), { COLORS, FIGURE, FLAT } = await import('../ui/menu/sample.js');
 const { PARTS } = await import('../ui/menu/css/index.js');
-const { STRINGS, gap, sentences } = await import('../ui/strings.js'), { setLanguage } = await import('../engine/i18n.js'), { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js');
+const { STRINGS } = await import('../ui/strings.js'), { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js');
 const { encodePng, openSkin } = await import('../maker/skin/index.js'), { TEST_SKINS } = await import('./skin/test-skins.mjs');
 
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));
@@ -35,25 +35,6 @@ function menu({ has = EVERYTHING, companions = [], skins = [], animations = [], 
   place.go('make');
   return { its, went, place, does, now: () => make(place, does), at(step) { place.go('make'); if (step) place.into('make', { step }); return make(place, does); } };
 }
-
-test('two sentences one after the other have a space between them, but not after the marks of Japanese and Chinese, which bring theirs', t => {
-  t.after(() => setLanguage('en'));
-  assert.deepEqual([sentences('One.', 'Two?', 'Three.'), sentences(null, 'One.', false, '', 'Two.', undefined), sentences('Alone.'), sentences()], ['One. Two? Three.', 'One. Two.', 'Alone.', '']);
-  assert.deepEqual([sentences('保存しました。', '本当に？', 'はい！', 'Bit.', 'どうぞ。'), gap('保存しました。'), gap('Saved.')], ['保存しました。本当に？はい！Bit. どうぞ。', '', ' ']);
-  const asks = { files: { answers: [{ key: 'file:1', file: 'a.png', asked: 'スキンですか？', text: 'そう見えません。', buttons: [] }] } }, both = () => { const said = textOf(menu(asks).at()); return ['スキンですか？ そう', 'スキンですか？そう', 'A. B.', 'ア。イ。'].map(one => said.includes(one)); };
-  setLanguage('en', {});
-  assert.deepEqual(both().slice(0, 2), [false, true]);
-  setLanguage('ja', { 'menu.made.worksWith': 'ア。', 'menu.made.stays': 'イ。' });
-  assert.ok(both()[3]);
-  setLanguage('de', { 'menu.made.worksWith': 'A.', 'menu.made.stays': 'B.' });
-  assert.ok(both()[2]);
-});
-
-test('no page and no editor puts two texts beside each other with a space of its own between them', () => {
-  const folder = path => readdirSync(new URL(path, import.meta.url), { withFileTypes: true }).flatMap(one => (one.isDirectory() ? folder(`${path}${one.name}/`) : one.name.endsWith('.js') ? [`${path}${one.name}`] : []));
-  const joined = [/\), ' ', t\(/, /' ' \+ t\(/, /\$\{t\([^`]*?\)\} \$\{/], found = ['../ui/', '../maker/', '../desktop/app/'].flatMap(folder).filter(path => { const code = readFileSync(new URL(path, import.meta.url), 'utf8'); return joined.some(one => one.test(code)); });
-  assert.deepEqual(found, []);
-});
 
 // ---------- what a host has ----------
 test('each page leads only to what this host has', () => {
@@ -142,16 +123,6 @@ test('who can be copied, or have one: those on the screen first, one that has no
   assert.deepEqual([keys(here.now()), here.went.at(-1)], [['who:dog', 'who:bit', 'who:clawd'], ['to', 'find']], 'and one click brings all of them back, as on the other pages with a search');
 });
 
-test('each group has its heading, and one that stands alone has none: nobody is “the others” while nobody is on the screen', () => {
-  const here = menu(), heads = tree => every(tree, (_, node) => node.tag === 'h2').map(textOf);
-  assert.deepEqual(heads(here.at({ name: 'who', kind: 'copy' })), [STRINGS.onScreen, STRINGS['make.others']]);
-  here.place.turn({ query: 'clawd' });
-  assert.deepEqual([heads(here.now()), keys(here.now())], [[], ['who:clawd']]);
-  here.its.on = [];
-  const tree = here.at({ name: 'who', kind: 'copy' });
-  assert.deepEqual([heads(tree), keys(tree).length], [[], 3]);
-});
-
 // ---------- everything somebody made ----------
 test('“Yours” has all of it in one list, what isn’t finished first', () => {
   const tree = menu({ companions: [row('companion', MINE, 'Pip'), row('companion', OTHER, 'Pebble', { isUnfinished: true })], skins: [row('skin', SKIN, 'Sunset')], animations: [row('animation', WALK, 'Wave', { isUnfinished: true })] }).at({ name: 'yours' });
@@ -179,13 +150,6 @@ test('nothing in “Yours” moves while it’s open: not what is finished or be
 test('two with the same id, a skin of one companion and one of another, are two', () => {
   const tree = menu({ skins: [row('skin', SKIN, 'Sunset'), row('skin', SKIN, 'Sunrise', { for: 'dog', focus: 'yours:other' })] }).at({ name: 'yours' });
   assert.deepEqual(names(tree), [`Sunset${STRINGS.skin}`, `Sunrise${STRINGS.skin}`]);
-});
-
-test('one without a page has its own picture where it has one, and the sign of a file where it has none', () => {
-  const dot = document.createElement('span'), tree = menu({ skins: [row('color', SKIN, 'Pink', { noPage: true, picture: () => dot }), row('skin', WALK, 'Sunset', { noPage: true })] }).at({ name: 'yours' });
-  const signs = every(tree, ({ class: its }) => its === 'sign');
-  assert.deepEqual(signs.map(sign => sign.children.some(child => child?.kept === dot)), [true, false]);
-  assert.deepEqual(signs.map(sign => every(sign, ({ class: its }) => its === 'ic').length), [0, 1]);
 });
 
 test('one that can’t be colored here leads to its companion’s page, and says why where a newer version made it', () => {
