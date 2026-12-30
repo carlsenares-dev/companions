@@ -4,8 +4,7 @@
 //   const made = createMade({ runtime, host });
 //   const answer = await made.addSkin(bytes, 'nova.png');
 //   if (answer.id) ...                 // it's kept and here. onScreen: whether it's on screen now; unsaved: it is, but
-//                                      // that couldn't be saved, so it may be gone after a restart; canFlash: true when
-//                                      // it's one hard pattern all over, which flashes when it moves (flashes.js)
+//                                      // that couldn't be saved, so it may be gone after a restart
 //   else if (answer.unsure) ...        // ask, then addSkin(bytes, fileName, { confirmed: true })
 //   else answer.refused.text           // { code, text }: what is wrong and what to do now
 //                                      // (bytes null: the file couldn't be read)
@@ -28,17 +27,16 @@ import { hatHere } from '../engine/outfits.js';
 import { bounds, sprite } from '../engine/pixels.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
+import { isShut } from '../engine/scene-gate.js';
 import { SKINS, skinsFor } from '../engine/skins.js';
 import { wordsFor } from '../ui/made-words.js';
 import { STRINGS, t } from '../ui/strings.js';
 import { fileNameFor } from './file-name.js';
-import { flashesALot, isHardPattern } from './flashes.js';
 import { MAX_BYTES } from './skin/file.js';
 import { openSkin, reopenSkin, SKIN_MACOS } from './skin/index.js';
 import { drawingMarks } from './drawing-marks.js';
 import { choicesOf } from './choices.js';
 import { begun, lettersByName, withSkins } from './source.js';
-import { createOpened } from './opened.js';
 
 const GROUP = 'Yours';
 const LIST_WAITS = 2000;                                       // ms for the host to say what was deleted, while a file waits for it
@@ -117,7 +115,7 @@ export function createMade({ runtime, host }) {
   const coming = new Map();                                    // id -> { kind, name }: being added, so they count already
   const deleted = new Map();                                   // id -> { rev, text, wasOn }: what it was, and whether it was on screen, for an undo; rev: of the deletion
   const seen = new WeakMap();                                  // a kept player's file -> what its picture said
-  const listeners = new Set(), turns = new Map(), opened = createOpened(runtime);
+  const listeners = new Set(), turns = new Map();
 
   // One thing after the other for each companion. Whatever goes wrong unexpectedly is an answer too.
   function inTurn(id, job) {
@@ -163,15 +161,12 @@ export function createMade({ runtime, host }) {
       const opened = await openSkin(bytes, { confirmed });
       if (opened.unsure) return opened;
       if (opened.refused) return refuse(opened.refused.code);
-      const answer = await add(newMadeId(), nameFromFile(fileName) || freeName(t('made.mySkin')), opened);
-      return answer.id && isSo(() => isHardPattern(opened.design)) ? { ...answer, canFlash: true } : answer;
+      return await add(newMadeId(), nameFromFile(fileName) || freeName(t('made.mySkin')), opened);
     } catch (error) {
       console.error(error);
       return refuse('failed');
     }
   }
-  // (Something is said of a file that is here already. Whatever goes wrong with that, it's here.)
-  function isSo(ask) { try { return ask(); } catch (error) { console.error(error); return false; } }
   // How many of a kind there are, as far as this page knows.
   const count = kind => new Set([...files.all(kind), ...[...coming].filter(([, one]) => one.kind === kind).map(([id]) => id)]).size;
   // A new one, { design, source, notes }: kept, and put on screen.
@@ -461,8 +456,7 @@ export function createMade({ runtime, host }) {
   // id in it when nothing has that and nothing had it: a host keeps one deleted file for an id, and that one couldn't
   // come back any more. Nothing is ever written over. Resolves to one of these:
   //   { id, kind }                     it's kept; a companion is on screen too, as addSkin answers: { onScreen, unsaved }.
-  //                                    With another id than the file's, that one was deleted here. flashes: true when
-  //                                    something in it does so a lot by itself (flashes.js)
+  //                                    With another id than the file's, that one was deleted here
   //   { id, kind, same: true }         it's there already, with the very same text
   //   { ask, id, kind, name, was }     something else has its id, and nothing was done. kind, name: of what is in the
   //                                    file. was: the { kind, name } of what is there, null when that isn't known.
@@ -489,7 +483,8 @@ export function createMade({ runtime, host }) {
     return ids.every(id => all[id] && !all[id].design.skins?.[key]?.off) ? key : null;
   }
   async function takeIn(text, { how, like, forMenu, design } = {}) {
-    const { kind, problem, ...file } = readKept(text);
+    // (Of a kind that is held back, one that is right is for a newer version. One that is broken is broken there, too.)
+    const read = readKept(text), { kind, problem, ...file } = !read.problem && isShut(read.kind) ? { problem: 'newer' } : read;
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
     const { id, name } = file[THING[kind]], isFree = () => (files.now(id)?.text ?? null) === null;
     const asNew = () => { const own = newMadeId(); return inTurn(own, () => keepFile(own, withId(text, own), like)); };
@@ -551,18 +546,13 @@ export function createMade({ runtime, host }) {
     if (file.problem) return refuseFile(file.problem);
     if (count(kind) >= MOST_OF[kind]) return { refused: { code: 'too-many', text: t(wordsFor(kind).tooMany) } };
     coming.set(id, { kind, name: file[THING[kind]].name });
-    const takeBack = opened.add(file);                         // (first: nothing of it plays before that is known)
     try {
-      await runtime.isSaved(id);                               // (and that is kept before the file is: the app can be closed at any moment)
       const answer = await bring(id, file.design, text, { like });
-      return answer.refused ? refuseFile(answer.refused.code) : { ...answer, kind, ...(isSo(() => flashesALot(file, all[file.for]?.design)) && { flashes: true }) };
+      return answer.refused ? refuseFile(answer.refused.code) : { ...answer, kind };
     } catch (error) {
       if (!['changed', 'newer'].includes(codeOf(error))) console.error(error);   // (takeIn looks again)
       return refuseFile(codeOf(error), 'not-saved');
-    } finally {
-      coming.delete(id);
-      if (files.now(id)?.text === text) opened.add(file); else takeBack();   // (again: another window can have looked meanwhile who is gone for good)
-    }
+    } finally { coming.delete(id); }
   }
 
   // ---------- as a file ----------
@@ -605,6 +595,7 @@ export function createMade({ runtime, host }) {
     return saveAs(host, await inTurn(id, () => {
       if (row) {
         if (row.id !== id || !stillHere(row)) return refuse('changed');
+        if (isShut(row.kind)) return refuse('newer', 'not-saved', 'made.save.no.');
         return { id, text: files.file(id).text, file: fileNameFor(row.kind, row.name) };
       }
       if (isFromIcon(id)) return refuse('icon', 'icon', 'made.save.no.');
@@ -697,9 +688,7 @@ export function createMade({ runtime, host }) {
   async function listDeleted() {
     if (!host.deleted) return null;
     await files.ready;
-    const isThere = id => coming.has(id) || !!files.now(id)?.text, away = opened.all().filter(id => !isThere(id));
     const { all: found, more } = await host.deleted(), rows = [];
-    if (!more) opened.forget(away.filter(id => !isThere(id) && !found.some(one => one.id === id)));   // (deleted for good)
     const isBack = ({ id, rev }) => !!files.now(id)?.text && files.rev(id) >= rev;
     for (const one of found) try { if (!isBack(one)) rows.push(deletedOne(one)); } catch (error) { console.error(error); }
     return { rows: rows.filter(Boolean), more: !!more, days: host.keepsDeleted ?? null };

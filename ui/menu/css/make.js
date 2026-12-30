@@ -42,7 +42,6 @@ export default `
 /* (what came of a file, and what there is to know about them) */
 & .answer { flex-wrap: wrap; margin-bottom: var(--space-3); }
 & .answer-file { color: var(--ink-3); overflow-wrap: anywhere; }
-& .answer-box { display: flex; align-items: center; gap: var(--space-2); width: 100%; }
 & .of-files { margin-top: var(--space-5); color: var(--ink-3); }
 & .of-files p + p { margin-top: var(--space-1); }
 & .small-print { margin-top: var(--space-4); color: var(--ink-3); }

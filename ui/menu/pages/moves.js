@@ -2,7 +2,6 @@
 // whether it does it by itself. Two ways to show them, as somebody likes it better (`moves` in ui/theme.js): each move a tile with a
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
 import { isSwitched } from '../../../engine/play-moments.js';
-import { isLeftOut } from '../../../engine/play-pictures.js';
 import { keepsStill } from '../../../engine/activity.js';
 import { asChosen, wornOf } from '../../../engine/settings.js';
 import { LEVELS, levelForAll, levelName, skinName } from '../../content.js';
@@ -64,7 +63,7 @@ async function play({ place, does }, row) {
   if (answer.played || answer.reason === 'replaced') return;
   if (answer.reason === 'skin') {
     const me = does.runtime.inspect.all[id];
-    if (me) { does.say(me.design.plays?.some(play => play.id === how?.own && isLeftOut(me.design, play)) ? t('moves.own.leftOut') : t('moves.own.notIn', { skin: skinName(me.design, wornOf(me).skin) })); return; }
+    if (me) { does.say(t('moves.own.notIn', { skin: skinName(me.design, wornOf(me).skin) })); return; }
   }
   const [says, stays] = whyNot(answer);
   if (stays) why.set(moveOf(row), stays);

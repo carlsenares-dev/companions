@@ -18,10 +18,8 @@ export const answersOn = files => render(fileRows(files));
 // coloring: ui/drawing.js, or what of it a test needs. skins: ui/skins-menu.js, or what "Recently deleted" and a card (hasUnfinished) need of it;
 // moves: the same of ui/menu/own-moves.js.
 // named: with it the menu knows the apps (ui/menu.js: apps). did: hears what an Undo with a list can take back (ui/menu/history.js: add).
-// isAsked: whether somebody is still asked before a file is opened (tools/made-trust.test.mjs). The others have ticked "Don't show again".
-export function menuOn(t, { made, runtime, named = null, did = null, isAsked = false }, coloring = null, skins = null, moves = null) {
+export function menuOn(t, { made, runtime, named = null, did = null }, coloring = null, skins = null, moves = null) {
   const container = new Node('div'), went = [], shown = [], told = [], at = { page: 'make', hasBin: true };   // at.page: the page somebody sees, null for another one; hasBin: what was deleted stands on 'make'
-  if (!isAsked) runtime.setPreference?.('files.ask', 'false');
   const undo = createUndo({ container, redraw() {} });
   const menu = createMadeMenu({ made, runtime, container, undo, redraw() {}, focus: (...keys) => went.push(keys[0]), goTo: at => went.push(at), leavePage() {}, hold() {},
     show: id => shown.push(id), showMake: () => shown.push('make'), partFor: kind => ({ 'companion-skin': skins, 'companion-animation': moves })[kind] ?? null, tell: text => told.push(text), sees: page => (page === 'bin' ? at.page === 'make' && at.hasBin : page === at.page), seesCard: id => id === at.page,

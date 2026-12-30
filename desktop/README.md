@@ -80,11 +80,11 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), `files.opened` (JSON: the ids that came in through a file somebody opened, for Less flashing: `engine/opened.js`), `files.ask` (`false` when nobody wants to be asked before a file is opened: `ui/made.js`), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
 `gatherings` and `panel.tab`) and the desktop's
 own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (a saved pause, left unread), `desktop.hinted`,
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
@@ -115,7 +115,7 @@ takes the place of that recovery file, unless somebody changed it. The settings
 window reports a failed save and the log gives the recovery filename. To use the external settings,
 reopen the app. Known limit: nothing removes those files, and there are five names. With all of them taken, what is changed in a run whose
 file somebody else changes is kept nowhere (the window says that it couldn't be saved): remove the old ones by hand.
-To start over, quit the app and delete the file (the first-start hint and the notice about flashing show again). While the app runs, the next
+To start over, quit the app and delete the file (the first-start hint shows again). While the app runs, the next
 save writes it anew.
 
 **What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
@@ -123,8 +123,10 @@ save writes it anew.
 (`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
 At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
 no more than the format and the version: whether a design can be used is for the pages to say.
-- There are four kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin`,
-  `companion-animation` and `companion-hat`, which are kept, changed, deleted and brought back like companions but are never on screen.
+- The kinds are in `KINDS`, the same table as in `engine/made-file.js`: `companion`, and all others (`companion-skin`,
+  `companion-animation`, `companion-hat`, …), which are kept, changed, deleted and brought back like companions but are never on screen.
+  An overlay gets a text without its `source`, but those of `companion-object` and `companion-scene` whole: the pages open such a
+  file only when they know everything in it.
 - A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
   not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
 - Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
@@ -568,10 +570,6 @@ Known limits of what is kept:
   seconds after it appears), and that is remembered. If no one on screen has the switch on, a
   companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
-  After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
-  that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`): when somebody is at the computer, never while something else is
-  being said, and remembered with its first picture on the screen (`desktop.flashingTold`). A click on whoever says it does what it
-  always does.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
   the overlays are rebuilt. Each missing window gets three more tries after 1, 2 and 4 seconds.
   After the last one that monitor stays empty until the monitors change or the app starts again: Try again in the tray is only for pages whose process ended.

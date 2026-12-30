@@ -505,9 +505,7 @@ export function handPoint(me, arm) {
 // (what hangs from it hangs straight down).
 let idleHeld = false;
 export function holdIdle(on) { idleHeld = !!on; }
-export const idleIsHeld = me => idleHeld || !!me && standsStill(me);
-// (One companion alone: its skin stands still, too. The hook: "Less flashing", opened.js)
-const standsStill = me => me.frozenPose || hooks.standsStill?.(me);
+export const idleIsHeld = me => idleHeld || !!me?.frozenPose;   // (one companion alone: its skin stands still, too)
 
 // Something under it lifts it so many pixels on screen, in the drawing alone (0: nothing does any more): what somebody puts under
 // a sleeper leaves alone what that one does, where it is and its own jump (abilities/playerbedgift.js).
@@ -592,7 +590,7 @@ const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 const HANGS = new Set(['arm', 'item', 'tail']);             // (limbs: rig.js)
 
 export function drawCompanion(me, now) {
-  if (standsStill(me)) now = 0;
+  if (me.frozenPose) now = 0;
   const before = me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;

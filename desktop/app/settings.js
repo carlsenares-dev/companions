@@ -375,7 +375,7 @@ function reveal(part) {
   requestAnimationFrame(() => access.reveal());
 }
 
-const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree, KEYS.lessFlashing]);
+const PLACE_KEYS = new Set([...Object.values(PLACES), WINDOWS_OFF, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN, KEYS.overFullScreen, KEYS.extraSharp, KEYS.bigAttacksOver, KEYS.keepFree]);
 onEvent = event => {
   try {
     if (event.type === 'stored') {

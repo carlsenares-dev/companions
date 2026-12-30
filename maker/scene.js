@@ -3,8 +3,6 @@
 import { ARROW, drawArrow } from './arrow.js';
 import { checkInScene } from './scene-check.js';
 import { createSceneShow } from './scene-show.js';
-import { setLessFlashing } from '../engine/less-flashing.js';
-import { setOpened } from '../engine/opened.js';
 
 const BEAT = 1000;                                             // ms between two signs of life
 const number = Number(location.hash.slice(1));                 // this frame's own: a new one each time it's loaded
@@ -80,7 +78,6 @@ const DOES = {
   halt: () => show.halt(),
   dress: ({ values }) => dress(values),
   snow: ({ on }) => show.snow(!!on),
-  calm: ({ on, opened }) => { setLessFlashing(on); setOpened(opened); },
   pointer: ({ at }) => show.pointer(inCanvas(at)),
   who: ({ at, call }) => tell('who', { call, ...show.who(inCanvas(at) ?? { x: -1, y: -1 }) }),
   rest: ({ on }) => {

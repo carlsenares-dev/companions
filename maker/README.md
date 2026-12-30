@@ -37,7 +37,6 @@ Makes companions out of what a person brings: a player skin, the 64 x 64 PNG blo
 | `carry-plays.js` | `openCarry`: what somebody colors on the companion once it has animations, carried into their pictures (below) |
 | `kept-things.js` | what is the same for all that somebody makes for such a companion: files, unfinished changes, names and every Undo |
 | `choices.js` | what is chosen of it: put on, picked or switched on, saved, and taken back when it couldn't be saved |
-| `opened.js`, `flashes.js` | which ids came in through a file, for "Less flashing" (`engine/opened.js`), and whether something in one flashes a lot, or a player skin when it moves (below) |
 | `file-name.js` | `fileNameFor(kind, name)`: what the file is called that somebody saves of what they made |
 
 ## Opening a skin
@@ -416,10 +415,6 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 - The menu makes such a companion with `addDrawn(id, { design, source, name: freeName(the app's name), begins: true })` (`ui/made.js`: `addMade`): `freeName` gives "Lantern 2" when there is a Lantern, and the page is `ui/app-icons.js`. Known limits: a companion that was made before an app got a new icon keeps the old one. Two unfinished ones begun under one name both keep it once they are used, because `freeName` knows companions and not drafts.
 - The name is `fileNameFor`'s: `Nova.companion.json`, without anything a file's name can't have on Windows, macOS or Linux. The desktop app names its files in its own code; both follow the cases in [`tools/file-names.json`](../tools/file-names.json).
 - The menu opens every file at the same place (`ui/made.js`): one that begins like a PNG goes to `addSkin`, any other to `takeIn`, whatever it's called, and no more of it is read than `maxBytes` or `maxFile`.
-- Before one of the app's own files is opened somebody is asked once for all that came together: "Only open files from sources you trust." Until "Open" only its first 64 bytes are looked at, to tell that it is one. "Don't show again" is kept as `files.ask`, `false`.
-- What came in through `takeIn` is on the list `files.opened` (`opened.js`), and its animations rest while "Less flashing" is on. Known limits: what came in before there was a list isn't on it, a copy that somebody makes counts as their own, and in the editor's preview it still plays.
-- `takeIn` answers with `flashes: true` when something in the file swaps light and dark over most of its drawing more than three times a second (`flashes.js`): an animation, or by itself a body with a `cycle` or a `flicker` and a skin whose colors change, as the engine draws them standing there. The row says so, with "Delete" beside it. Known limits: a pattern whose light and dark squares change places isn't named, nor squares that come and go (what is behind them is up to the screen), nor light and dark in many small steps.
-- `addSkin` answers with `canFlash: true` for a player skin that is a check or stripes one square wide all over: standing still it is harmless, and it flashes when a move swings it about. Its row says that, with "Delete" beside it, too. Known limits: broad stripes aren't told from a striped shirt, and nothing is said when somebody changes the picture of a companion that is there already.
 
 ## Making, changing and deleting them
 

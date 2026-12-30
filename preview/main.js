@@ -38,7 +38,6 @@ import { createHatsMenu } from '../ui/hats-menu.js';
 import { createSkinsMenu } from '../ui/skins-menu.js';
 import { t } from '../ui/strings.js';
 import { createKept } from './kept.js';
-import { tellsFlashing } from './less-flashing.js';
 import { previewModes } from './modes.js';
 import { menuHost } from './menu-host.js';
 import { createPreviewWorld } from './world.js';
@@ -59,7 +58,7 @@ world.writing = createWriting($('writer'), $('reply'), raise, world.relEl);
 let local;
 try { local = localStorage; } catch { /* storage is optional */ }
 $('unkept').hidden = !!local;
-const store = tellsFlashing(createStorage(local), window);
+const store = createStorage(local);
 const kept = createKept({ storage: local, page: window, locks: local && navigator.locks, setOnScreen: (id, visible) => runtime.setOnScreen(id, visible) });
 // (Without a list the menu says so: runtime/made.js asks for it too.)
 const { files } = await kept.list().catch(error => { console.error(error); return { files: [] }; });

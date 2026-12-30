@@ -32,7 +32,7 @@ export const deskOf = work => ({ x: Math.round(work.x + work.width * 0.3), y: Ma
 // What the app's settings hold at the start of a run: what it asks once has been asked.
 // (activity: a computer that asks for less motion, as GitHub's Macs do, would have them all stand still. weather: with no choice it
 // would snow now and then by itself.)
-export const SETTINGS = { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en', activity: 'normal', weather: 'off' };
+export const SETTINGS = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', activity: 'normal', weather: 'off' };
 // A day on which it snows again and again.
 export const SNOWY = { ...SETTINGS, 'weather.often': 'often', weather: 'snow' };
 
