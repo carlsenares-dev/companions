@@ -8,7 +8,6 @@ import { CLAWD, insideOf, madeFile, onBoth } from './lib/own-hosts-outside.mjs';
 import { ROWS, shade, small, sourceIn, tinted } from './lib/drawn-skins.mjs';
 import { flat } from './lib/made-plays.mjs';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { animationWork, EVERYONE, readDraft, writeDraft } from '../engine/made-file.js';
 import { createKept } from '../preview/kept.js';
 import { createDeleted } from '../ui/made-deleted.js';

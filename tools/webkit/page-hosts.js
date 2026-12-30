@@ -45,7 +45,7 @@ await part('the app', async () => {
   try {
     await until(() => frame.contentWindow.ready, 'the settings window', 60000);
     const choices = await visit(frame.contentDocument, { drafts: frame.contentWindow.__companions.drafts, apps: true });
-    check('the app', choices, choices.join() === [...firstWays, 'made:app', 'make:copy'].join());
+    check('the app', choices, choices.join() === [...firstWays, 'made:app', 'make:copy', 'make:file'].join());
   } finally { frame.remove(); }
 });
 
@@ -53,7 +53,7 @@ await part('the preview', async () => {
   const me = await openFresh();
   try {
     const choices = await visit(me.d, { drafts: me.drafts });
-    check('the preview', choices, choices.join() === [...firstWays, 'make:copy'].join());
+    check('the preview', choices, choices.join() === [...firstWays, 'make:copy', 'make:file'].join());
   } finally { me.close(); }
 });
 

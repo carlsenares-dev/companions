@@ -5,7 +5,6 @@
 //   node --test tools/icon-outside.test.mjs        ICONS=2000 for more icons by chance, SEED=1000 for others, also of the steps by chance
 import { keptApp } from './lib/kept-app.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { setImmediate as turn } from 'node:timers/promises';
 import nodeTest from 'node:test';

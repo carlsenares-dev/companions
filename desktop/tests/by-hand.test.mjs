@@ -1,7 +1,6 @@
 // What the live test does in the settings window (app/by-hand.js), on the real pages in a headless Chrome against an
 // app that answers as src-tauri does (fake-app.mjs): it does what a person's hand does, and nothing a person couldn't.
 import assert from 'node:assert/strict';
-import { onPages } from '../../tools/lib/files-from-others.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +14,7 @@ import { PICK } from './live/checks.mjs';
 import { dayOf } from './live/day.mjs';
 import { notAsDrawn, notPlayed, settled, showMeResult } from './live/log.mjs';
 
-const server = await servePages({ instead: onPages }), browser = await launchBrowser();
+const server = await servePages(), browser = await launchBrowser();
 test.after(async () => { await browser.close(); server.close(); });
 
 // The first of the pages' log lines from `from` on that is `ok`.

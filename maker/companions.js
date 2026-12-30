@@ -14,15 +14,13 @@
 //
 // A companion, a skin or an animation that somebody hands on as a file comes in with takeIn(text), below. It never takes
 // the place of anything. The other way, a companion is saved as such a file with saveFile(id): any but one that was made
-// from an app's icon (isFromIcon). The menu doesn't offer it for a player skin that nobody changed (isOnlySkin). Neither is
-// open to a person while engine/from-others.js is off: takeIn refuses everything that isn't said to be their own, and the menu offers no file.
+// from an app's icon (isFromIcon). The menu doesn't offer it for a player skin that nobody changed (isOnlySkin).
 //
 // Everything asked for one companion happens one after the other, in the order it was asked for. So nothing is
 // saved for one after its delete, until it's brought back. Somebody else (another window or tab) may change the same
 // one meanwhile: then the host refuses, and the person's change is made again on what is kept by then.
 import { bindMade, MOST_OF } from '../runtime/made.js';
 import { canByDefault } from '../engine/catalog.js';
-import { opensOthers } from '../engine/from-others.js';
 import { cleanName, isMadeId, isTaken, isTooLong, KINDS, kindOf, listOf, MAX_FILE, newMadeId, numbered, problemName, readKept, readMade, readTaken, skinWork, THING, withId, writeMade } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { hatHere } from '../engine/outfits.js';
@@ -464,8 +462,6 @@ export function createMade({ runtime, host }) {
   //                                    ask: "replace" (a companion: it can be deleted once the file is here), "both" (a
   //                                    skin or an animation) or "newer" (this version can't read all of it)
   //   { refused: { code, text } }      it can't be used, or couldn't be kept
-  // own: true when it's something of the person's own (own-colors.js, own-blocks.js). Whoever doesn't say so brings a file from outside, and
-  // that is refused with "from-others" before anything else, as long as this version opens none (engine/from-others.js).
   // how: 'both' keeps it under a new id, beside whatever is there. like: the id of a companion whose place it takes for
   // the person: it's set like that one, and on screen only if that one belongs there. settingsFailed: both must stay.
   // A skin, or an animation for one of the moments that have one each, is only kept: nobody puts it on or plays it because of this. One for now and
@@ -485,8 +481,7 @@ export function createMade({ runtime, host }) {
     }
     return ids.every(id => all[id] && !all[id].design.skins?.[key]?.off) ? key : null;
   }
-  async function takeIn(text, { own = false, how, like, forMenu, design } = {}) {
-    if (own !== true && !opensOthers()) return refuseFile('from-others');
+  async function takeIn(text, { how, like, forMenu, design } = {}) {
     const { kind, problem, ...file } = readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
     const { id, name } = file[THING[kind]], isFree = () => (files.now(id)?.text ?? null) === null;

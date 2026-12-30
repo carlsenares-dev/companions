@@ -7,7 +7,7 @@ import { ATTACKS, SLEEPS, WALKS } from '../../content.js';
 import { readyTravel } from '../../../engine/catalog.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed as isNamedNow, nameField as fieldFor } from '../naming.js';
-import { btn, icon, more, note, offersFile, saveItem } from '../parts.js';
+import { btn, icon, more, note, saveItem } from '../parts.js';
 import { h } from '../tree.js';
 
 // What the companion does by itself where there is one for each moment. (Of several attacks each has a switch of its own.)
@@ -141,7 +141,7 @@ export function menuOf({ place, does }, row) {
     ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),
     ...(can.rename ? [[t('moves.own.rename'), () => beginName({ place, does }, id, `own:name:${id}`, can.rename)]] : []),
     ...(can.copy ? [[t('editor.copy'), can.copy, row.full]] : []),
-    ...(offersFile(can) ? [saveItem(does, row.own)] : []),
+    ...(can.save ? [saveItem(does, row.own)] : []),
     ...(can.remove ? [null, [t('made.delete'), can.remove]] : []),
   ] });
 }

@@ -5,7 +5,6 @@
 import { control, Node, nodesIn, tick } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { file, menuOn, words } from './lib/menu-on.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';

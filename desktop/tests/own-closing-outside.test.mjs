@@ -6,7 +6,6 @@
 //   CLOSING_OF=rename,pick                                                                  only the steps with one of these words in them
 import { BIT, CLAWD, PEBBLE, atOnce, call, chosenIn, cleanly, colored, draftOf, draftsIn, drawn, fileOf, filesIn, idFor, inHex, made, said, skinFile, sleep, small, start, times, tinted } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import { onPages } from '../../tools/lib/files-from-others.mjs';
 import { after, before, test } from 'node:test';
 import { launchBrowser } from '../../web/test/harness.mjs';
 import { newMadeId } from '../../engine/made-file.js';
@@ -15,7 +14,7 @@ import { STRINGS } from '../../ui/strings.js';
 import { servePages } from './fake-app.mjs';
 
 let server, browser;
-before(async () => { server = await servePages({ instead: onPages }); browser = await launchBrowser(); });
+before(async () => { server = await servePages(); browser = await launchBrowser(); });
 after(async () => { await browser?.close(); server?.close(); });
 
 // ---------- what a person has at the start ----------

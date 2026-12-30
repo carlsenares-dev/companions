@@ -28,7 +28,10 @@ function boxesOf(giant, now) {
   env.ctx = { save() { stack.push(m); }, restore() { m = stack.pop(); }, translate: (x, y) => by([1, 0, 0, 1, x, y]), scale: (x, y) => by([x, 0, 0, y, 0, 0]), rotate: t => by([Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0]),
     beginPath() {}, rect() {}, clip() {}, drawImage(canvas, x, y, w, h) {
       const b = canvas.getContext('2d').bounds, k = w / canvas.width, l = x + b[0] * k, t = y + b[1] * k, r = x + b[2] * k, u = y + b[3] * k;
-      if (b[2] > b[0]) found.push([[l, t], [r, t], [r, u], [l, u]].map(([X, Y]) => ({ x: m[0] * X + m[2] * Y + m[4], y: m[1] * X + m[3] * Y + m[5] })));
+      if (b[2] <= b[0]) return;
+      const box = [[l, t], [r, t], [r, u], [l, u]].map(([X, Y]) => ({ x: m[0] * X + m[2] * Y + m[4], y: m[1] * X + m[3] * Y + m[5] }));
+      // (Coming to a stop, a part is painted twice in the same place: with soft edges, and with crisp ones over them.)
+      if (!found.at(-1)?.every((q, i) => q.x === box[i].x && q.y === box[i].y)) found.push(box);
     } };
   try { giant.draw(now); } finally { env.ctx = real; }
   return found;

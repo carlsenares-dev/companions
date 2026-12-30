@@ -5,7 +5,6 @@
 import { BIT, JELLY, accepted, drawn, fileOf, idFor, inDraft, inEditor, later, refused } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { CLAWD, colored, insideOf, madeFile, numberOfSkin, onBoth, settle, skinFile } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readDraft } from '../engine/made-file.js';
 import { cleanAnimation, cleanOwnSkin } from '../engine/own-file.js';
 import { openColoring } from '../maker/coloring.js';

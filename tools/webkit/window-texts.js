@@ -6,15 +6,12 @@
 const { one, all, frames, focusOn, onScreen, openPage } = window.steps;
 const { LANGUAGES } = await import('/engine/i18n.js'), { STRINGS, t } = await import('/ui/strings.js');
 const { attackMoves, possible } = await import('/engine/catalog.js'), { SKINS, choicesOf } = await import('/engine/skins.js'), { EVERYONE, newMadeId } = await import('/engine/made-file.js');
-const { colorGroups } = await import('/ui/colorgroups.js'), { openOthers } = await import('/engine/from-others.js');
+const { colorGroups } = await import('/ui/colorgroups.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { createMarker } = await import('/maker/app-icon/marked.js');
 const { openColoring } = await import('/maker/coloring.js'), { emptySource, paint } = await import('/maker/source.js'), { build } = await import('/maker/plans/free.js');
 const { WAYS, area, check, createTexts, expectRefusal, key, plain, pressed, results, says, stroke, styled, throughEditor, until } = await import('/tools/webkit/texts.js');
 const { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { menuRows } = await import('/app/menu-rows.js'), { versionRow } = await import('/ui/menu/host-rows.js');
 const { config, made, drafts, skins, animations, hats, blocks, opens, settings, store } = window.__companions, app = window.app, companions = runtime.inspect.all;
-
-// With this switch on more is said and offered, and all of that is looked at (engine/from-others.js: it's off in the app).
-openOthers(true);
 
 // ---------- where things are ----------
 const wordyApp = 'Amber Barrow Professional Edition 2026';
@@ -1036,15 +1033,12 @@ const PARTS = {
   async dropping() {
     const held = new DataTransfer();
     held.items.add(new File(['-'], 'held.png', { type: 'image/png' }));
-    for (const [others, what] of [[true, 'a file over the window'], [false, 'a file over the window, only player skins']]) {
-      openOthers(others);
-      const drag = setInterval(() => page().dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: held })), 100);
-      try {
-        await until(() => one('.drop-here'), 'the sign for a file');
-        await visit(what, () => one('.drop-here'), { quick: true });
-      } finally { clearInterval(drag); openOthers(true); }
-      await until(() => !one('.drop-here'), 'the sign going away');
-    }
+    const drag = setInterval(() => page().dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: held })), 100);
+    try {
+      await until(() => one('.drop-here'), 'the sign for a file');
+      await visit('a file over the window', () => one('.drop-here'), { quick: true });
+    } finally { clearInterval(drag); }
+    await until(() => !one('.drop-here'), 'the sign going away');
   },
   // About something that couldn't be opened, kept, used or brought back. (A counted text for one and for several, and every name as long as it can be.)
   async above() {
@@ -1143,7 +1137,7 @@ const NOT_HERE = {
   'the language list on the website': ['languageSystem', 'languageSystemPlain'],
   'a page on the web that has its own language': ['languagePage'],
   'the block editor is absent in this window': ['made.block.new'],
-  'a host that can’t look for the apps on the computer': ['made.dropNowSub', 'made.dropNowSkin'],
+  'a host that can’t look for the apps on the computer': ['made.dropNowSub'],
   'there for a tenth of a second, until the copy stands in its place': ['made.copying'],
 };
 // Heard only, by whoever listens to a screen reader: what the last change did, or what a picture shows.

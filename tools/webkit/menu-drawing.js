@@ -23,7 +23,7 @@ await part('a menu without the editor', async () => {
   const text = root.querySelector('.page').textContent;
   root.querySelector('[data-focus="make:companion"]').click(); await pause(60);
   const ways = [...root.querySelectorAll('.page .tile')].map(node => node.dataset.focus);
-  check('without `drawing` nothing of it is there', `${text.slice(0, 120)}; ${ways}`, text.includes(STRINGS['make.star']) && !text.includes(STRINGS['make.animation']) && ways.join() === 'made:choose' && !root.querySelector('.companion-maker'));
+  check('without `drawing` nothing of it is there', `${text.slice(0, 120)}; ${ways}`, text.includes(STRINGS['make.star']) && !text.includes(STRINGS['make.animation']) && ways.join() === 'made:choose,make:file' && !root.querySelector('.companion-maker'));
   panel.destroy();
   root.remove();
 });

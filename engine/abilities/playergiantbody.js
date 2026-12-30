@@ -23,11 +23,11 @@ import { colorOf } from '../pixels.js';
 import { evilLook } from '../skins.js';
 import { props } from '../stage.js';
 import { surfaceBelow } from '../world.js';
-import { LONG, HIGH, drawBlock, burst, kindOf } from './playerblocks.js';
+import { LONG, HIGH, drawBlock, burst, kindOf, seeThrough } from './playerblocks.js';
 
 const ACROSS = 9, DOWN = HIGH;         // from one block to the next: side by side they're squeezed together a little
 const SLIGHT = 0.01;                   // turned this little, an arm or a leg is a part of its own (rig.js puts straight ones into the body)
-const LOOKS = ['closed', 'center', 'left', 'right'];
+const LOOKS = ['closed', 'center', 'left', 'right'], CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
 const FLY = 450, BUILD = 870;          // ms a block flies into place, and from the first one's landing to the last one's
 const HEAP = { wide: 88, high: 44 };   // the heap: half its width, and its height
 // Its outline: how high it is (0 to 1) so far out from its middle (0 to 1), and the other way round.
@@ -35,6 +35,7 @@ const outline = c => (1 - Math.min(1, Math.abs(c)) ** 1.8) ** 0.85, outTo = y =>
 const IN_FRONT = 0.55;                 // how much of its height is in front of whoever sits in it
 const FALL = 230;                      // coming apart: gravity, in its builder's pixels per second squared
 const LEFT = 230, SHORT = [180, 320];  // ms in which all of it bursts once nobody is on the screen any more, and how long its fluff is seen then
+const QUICK = 14, QUIET = 350;         // moving so fast (its pixels a second) its blocks' edges are soft, and still for so long (ms) crisp again
 const REPAINT = 45;                    // ms between two paintings of the heap while it goes up in fluff
 
 // ---------- what it's made of ----------
@@ -51,8 +52,10 @@ export function takeApart(me) {
   const cellsOf = (px, ox = 0, oy = 0) => {
     const at = new Map();
     for (const [c, r, tag, ink] of px) at.set(`${c},${r}`, [c, r, colorOf(tag, c, r, now, look, ink)]);
-    return [...at.values()].filter(([, , color]) => !(color.length === 9 && color.endsWith('00')))
-      .map(([c, r, color]) => ({ x: (c + ox + 0.5) * ACROSS, y: (r + oy + 1) * DOWN, color })).sort((a, b) => b.y - a.y || a.x - b.x);
+    for (const [k, [, , color]] of at) if (color.length === 9 && color.endsWith('00')) at.delete(k);
+    // (inner: its corners where others meet it. Round ones leave a hole there.)
+    const inner = (c, r) => CORNERS.filter(([x, y]) => at.has(`${c + x},${r}`) && at.has(`${c},${r + y}`));
+    return [...at.values()].map(([c, r, color]) => ({ x: (c + ox + 0.5) * ACROSS, y: (r + oy + 1) * DOWN, color, inner: inner(c, r) })).sort((a, b) => b.y - a.y || a.x - b.x);
   };
   const looks = {}, limbs = [];
   for (const eyes of LOOKS) {
@@ -110,18 +113,20 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
   const sheets = [], bursts = (q, n, ms = lives) => burst(me, q, n, { aboveFloor, lives: ms });
   const make = (...box) => { const q = sheet(...box); sheets.push(q); return q; };
 
-  // One block of each color, to draw those that fly: (x, y) is its middle on screen.
+  // One block of each color, to draw those that fly, with soft edges, and to paint those that lie in the heap, with crisp ones: (x, y) is
+  // its middle there.
   const W = (LONG + 2) * u, H = (HIGH + 2) * u, ones = new Map();
   const block = (color, x, y, rot = 0, k = 1, ctx = env.ctx) => {
-    if (!ones.has(color)) { ones.set(color, make(-W / 2, -H / 2, W, H)); drawBlock(me, 0, HIGH / 2 * u, { size, kind, cloth: color, ctx: ones.get(color).ctx }); }
+    const soft = ctx === env.ctx, key = color + soft;
+    if (!ones.has(key)) { ones.set(key, make(-W / 2, -H / 2, W, H)); drawBlock(me, 0, HIGH / 2 * u, { size, kind, cloth: color, soft, ctx: ones.get(key).ctx }); }
     ctx.save();
     ctx.translate(x, y); if (rot) ctx.rotate(rot); if (k !== 1) ctx.scale(k, k);
-    ones.get(color).draw(ctx);
+    ones.get(key).draw(ctx);
     ctx.restore();
   };
 
   // The parts, painted block by block, each as it arrives.
-  const paint = (q, { x, y, color }) => drawBlock(me, x * u, y * u, { size, kind, cloth: color, ctx: q.ctx });
+  const paint = (q, { x, y, color, inner }, soft = true) => drawBlock(me, x * u, y * u, { size, kind, cloth: color, soft, square: soft ? inner : [], ctx: q.ctx });
   const sheetFor = cells => {
     const xs = cells.map(q => q.x), ys = cells.map(q => q.y), l = Math.min(...xs) - LONG / 2 - 1, t = Math.min(...ys) - HIGH - 1;
     return make(l * u, t * u, (Math.max(...xs) + LONG / 2 + 1 - l) * u, (Math.max(...ys) + 1 - t) * u);
@@ -133,6 +138,26 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     if (!faces[k]) { faces[k] = sheetFor(body.looks[k]); for (const q of body.looks[k]) paint(faces[k], q); }
     return faces[k];
   };
+
+  // Crisp edges while it stands still, soft ones on the move (hemOf in playerblocks.js). `crisp`: up to 1 the crisp ones come up over the
+  // soft ones, up to 2 the soft ones under them go. See-through ones change at once: over each other they'd be darker.
+  const crisps = new Map(), corners = p => [p.box[0], p.box[2]].map(([x, y]) => pointOn(p, x, y)), clear = parts.some(p => p.cells.some(q => seeThrough(q.color)));
+  let crisp = 0, last = null, moved = 0;
+  function crispOf(cells) {
+    if (!crisps.has(cells)) { const q = sheetFor(cells); for (const c of cells) paint(q, c, false); crisps.set(cells, q); }
+    return crisps.get(cells);
+  }
+  const blunt = () => { crisp = 0; for (const q of crisps.values()) q.canvas.width = 0; crisps.clear(); };   // (no crisp ones any more, or not these)
+  function settles(now) {
+    const at = parts.flatMap(corners), ms = now - (last?.now ?? now);
+    if (last && !ms) return;
+    const far = last?.at.length === at.length ? Math.max(...at.map((q, i) => Math.hypot(q.x - last.at[i].x, q.y - last.at[i].y))) / u : Infinity;
+    const moves = giant.phase !== 'stands' || ms < 0 || far > QUICK * ms / 1000;
+    if (moves) moved = now;
+    // (Not at the first picture without a move: with few of them a second, a window that is dragged has some of those.)
+    crisp = clamp(crisp + (moves ? -Math.abs(ms) / 40 : now - moved > QUIET ? Math.min(ms, 100) / 130 : 0), 0, 2);
+    last = { now, at };
+  }
 
   // ---------- where its blocks are ----------
   // The point (qx, y0) of part p, from its joint, on screen now, and how it's turned; where: the middle of its block q.
@@ -193,7 +218,9 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
       const a = angleOf(pose, p);
       if (a) ctx.rotate(a);
       if (only) { ctx.beginPath(); ctx.rect(-1e3, (p.fist.y - HIGH / 2) * u, 2e3, 2 * HIGH * u); ctx.clip(); }
-      (p === body && giant.phase !== 'builds' ? faceOf(pose.eyes) : p.sheet).draw(ctx);
+      const alpha = ctx.globalAlpha, over = clear ? +(crisp > 1) : Math.min(1, crisp), under = clear ? 1 - over : Math.min(1, 2 - crisp);
+      if (under) { ctx.globalAlpha = alpha * under; (p === body && giant.phase !== 'builds' ? faceOf(pose.eyes) : p.sheet).draw(ctx); }
+      if (over) { ctx.globalAlpha = alpha * over; crispOf(p === body ? body.looks[pose.eyes] ?? body.looks.center : p.cells).draw(ctx); }
       ctx.restore();
     }
     ctx.restore();
@@ -204,6 +231,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
   // side, or past the surface's ends (ends(): [left, right] on screen) and down. seat: a hollow in its middle, so far to
   // either side, with only its lowest row behind whoever is in there: one sees all of them.
   giant.crumble = (x, ends, wide = HEAP.wide, high = HEAP.high, seat = 0) => {
+    blunt();
     const blocks = everyBlock().map(b => ({ ...b, ...where(b.p, b.q) })), now = clockNow();
     // Places for them all, from the ground up, each a little askew and leaning along the slope.
     const spots = [], up = 4.4, rows = Array.from({ length: Math.ceil(high / up) }, (_, k) => k * up);
@@ -320,6 +348,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     if (!p || giant.phase !== 'stands') return false;
     const ys = p.cells.map(q => q.y), my = (Math.min(...ys) - HIGH + Math.max(...ys)) / 2, q = pointOn(p, p.fist.x, my);
     parts.splice(parts.indexOf(p), 1);
+    blunt();
     for (let i = line.length - 1; i >= 0; i--) if (line[i].p === p) line.splice(i, 1);
     flying.push({ p, my, x: q.x, y: q.y, rot: q.rot, vx: vx * s, vy: vy * s, spin, behind });
     return true;
@@ -356,6 +385,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     for (let i = line.length - 1; i >= 0; i--) if (off.includes(line[i].q)) line.splice(i, 1);
     p.sheet.clear();
     for (const q of p.cells) paint(p.sheet, q);
+    blunt();
   };
   // n more of its blocks fly out at (x, y) on screen, in a fan, up to `v` of its builder's pixels per second fast, leaning `way`.
   giant.spills = (x, y, n, v, way = 0) => {
@@ -393,6 +423,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     const list = line.map(b => ({ b, ...where(b.p, b.q) })).sort((a, b) => a.y - b.y);
     melted = list[0].y - HIGH * u; melting = { t0: clockNow(), ms, list, from: melted, to: at().y };
     Object.assign(giant, { phase: 'melts', owner: null, grip: null });
+    blunt();
   };
   function melt(now) {
     const t = clamp((now - melting.t0) / melting.ms, 0, 1), { list } = melting;
@@ -405,6 +436,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
   giant.letGo = () => {
     if (giant.phase === 'heap') { giant.hand = null; if (giant.heap.goes?.t0 > clockNow()) giant.heap.goes = null; giant.fluff(500); return; }
     if (['loose', 'melts', 'gone'].includes(giant.phase)) return;
+    blunt();
     if (giant.owner) { giant.owner = null; props.add(giant); }            // (also when it was just cleared away with its builder's things)
     for (const b of line) {
       if (giant.phase === 'builds' && !b.there && !b.start) continue;    // (still in its pocket)
@@ -435,6 +467,7 @@ export function giantOf(me, at, u, dir, made = takeApart(me), { owner = null, fl
     leftAlone(now);
     if (giant.phase === 'builds') build(now);
     if (giant.phase === 'melts') melt(now);
+    settles(now);
     drawFlying(now, true);
     if (['builds', 'stands', 'melts'].includes(giant.phase)) stand();
     if (giant.phase === 'heap') heapUp(now, false);

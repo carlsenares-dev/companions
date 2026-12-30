@@ -1,7 +1,6 @@
 // A person's own companions in the menu (menu/menu.js, with the host's `made`): what happens to the files they
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
-import { opensOthers } from '../engine/from-others.js';
 import { newMadeId, wordOf } from '../engine/made-name.js';
 import { t } from './strings.js';
 import { wordsFor } from './made-words.js';
@@ -220,7 +219,7 @@ export function createMadeMenu(ctx) {
     return () => input.click();
   }
   let otherFor = null;                       // { id, on }: whose other file is being chosen, and which one it had when they set out to (made.useFile)
-  const chooseNew = chooser('new', true, opensOthers() ? 'image/png,.png,application/json,.json' : 'image/png,.png', takeFiles);
+  const chooseNew = chooser('new', true, 'image/png,.png,application/json,.json', takeFiles);
   const openOther = chooser('other', false, 'image/png,.png', during(async ([file]) => {
     const { id, on } = otherFor;
     await useFile(id, await bytesOf(file, made.maxBytes + 1), false, await on);
@@ -511,8 +510,8 @@ export function createMadeMenu(ctx) {
   });
   // Whether its file goes without something, of itself or of a skin that belongs to it, as that isn't finished: said wherever the file is saved.
   const goesWithout = (id, coloring) => !!coloring?.list().changed.has(id) || !!itsSkins()?.hasUnfinished(id);
-  // Whether to offer its file: not as long as nobody could open it (engine/from-others.js), nor of a player skin that nobody changed (whoever has it has that file).
-  const offersFile = id => opensOthers() && !!made.canSave?.(id) && !made.isOnlySkin?.(id);
+  // Whether to offer its file: not of a player skin that nobody changed (whoever has it has that file).
+  const offersFile = id => !!made.canSave?.(id) && !made.isOnlySkin?.(id);
   const save = (id, file) => say => saveFile(id, ({ refused }, text) => { if (refused) tellOf(id, refused.text, file?.name); else say(text); }, file);
   // Even without a page the file can be saved as it came, and deleted.
   function withoutPage() {

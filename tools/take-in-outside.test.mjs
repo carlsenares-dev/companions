@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { crc32, deflateSync } from 'node:zlib';

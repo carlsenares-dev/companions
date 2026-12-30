@@ -1,5 +1,4 @@
 // Blocks on Looks and in Make your own. The choice itself goes through the usual Looks setting.
-import { opensOthers } from '../engine/from-others.js';
 import { blockChoice, blockId } from '../engine/made-name.js';
 import { keeps } from '../engine/lost.js';
 import { EVERYONE } from '../engine/made-name.js';
@@ -48,7 +47,7 @@ export function createBlocksMenu(ctx) {
       lines.push({ key: id, name: one.name, says: [usage()(id), locked && t('made.draft.no.locked')].filter(Boolean), buttons: [
         !locked && onBlock && button('change', 'editor.own.change', () => onBlock(whom, { block: id }), { sign: 'change', label: t('editor.own.changeOne', one) }),
         !locked && button('copy', 'editor.copy', () => copy(one), { label: t('made.hat.copyOne', one) }),
-        opensOthers() && button('save', 'made.saveFile', () => save(one, undo.say)),
+        button('save', 'made.saveFile', () => save(one, undo.say)),
         button('delete', 'editor.own.delete', by => away.remove(one, by), { label: t('editor.own.deleteOne', one), kind: 'quiet' }),
       ].filter(Boolean) });
     }

@@ -4,7 +4,6 @@
 import { settle, skinsPage } from './lib/skins-page.mjs';     // (first: it sets up a page without a browser)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
 import { design } from './live-runtime.mjs';
 import { placeOf } from '../engine/hat-place.js';

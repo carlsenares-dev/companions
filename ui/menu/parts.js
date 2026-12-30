@@ -1,7 +1,6 @@
 // What the pages are made of: icons, switches, check marks, buttons, a value with its menu, a quiet group with its rows, a slider.
 // Each gives a tree (tree.js). `focus` is a control's key: the keyboard's focus finds it again by that, and tests do, too; it is its
 // key among its neighbors as well.
-import { opensOthers } from '../../engine/from-others.js';
 import { h } from './tree.js';
 import { ICONS } from './icons.js';
 import { continuesPress, radioKeys } from '../dom.js';
@@ -69,8 +68,7 @@ export function more(does, { focus, label, items, button }) {
   if (button) return button(props);
   return h('button', { ...props, class: 'dots', 'aria-label': label }, icon('more'));
 }
-// The same file in Yours and on Moves. offersFile(can): whether it's offered there, not as long as nobody could open it (engine/from-others.js).
-export const offersFile = can => !!can.save && opensOthers();
+// The same file in Yours and on Moves.
 export function saveItem(does, { does: can, noFile = null, canSave = true, isUnfinished, isChanged, goesWithout }) {
   const hint = noFile || !canSave ? null : [t('made.saveHolds'), (isUnfinished || isChanged || goesWithout) && t('made.saveWithout')].filter(Boolean).join(' ');
   return [t('made.saveFile'), () => can.save(does.say), noFile, hint];

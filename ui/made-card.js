@@ -1,12 +1,8 @@
 // The part of a companion's page that changes it, for one a person made: its name, how wide its arms, another file, Save
 // as a file, and Delete. One that was drawn has no skin: only its name and the last two. In the place of Save as a file one that was
-// made from an app's icon says that it can't be. (Neither is there as long as no such file is opened: engine/from-others.js.) Everything is kept at once. (Its eyes are chosen beside its colors: made-eyes.js.)
-import { opensOthers } from '../engine/from-others.js';
+// made from an app's icon says that it can't be. Everything is kept at once. (Its eyes are chosen beside its colors: made-eyes.js.)
 import { t } from './strings.js';
 import { h, card, icon, note, seg } from './dom.js';
-
-// What it's called: a file is in that only where something on it is about one.
-export const cardName = ({ design }) => t(design.plan === 'player' || opensOthers() ? 'looks.made' : 'made.name');
 
 // ctx: { state (made.js), made, offersFile(id) whether it can be saved as a file, goesWithout(id) whether something of it isn't in its file, as it isn't finished, change(id, what),
 //   useFile(id, bytes, confirmed, on), chooseOther(id), saveFile(id), remove(id, byKey), draftBack(id), redraw(), hold(on),
@@ -14,8 +10,8 @@ export const cardName = ({ design }) => t(design.plan === 'player' || opensOther
 export function madeCard(ctx, me, idPrefix = '') {
   const file = idPrefix + 'made-file';
   const { state } = ctx, { id } = me.design, { source, locked, unreadable } = ctx.made.get(id, { picture: true }), isSkin = me.design.plan === 'player';
-  const asked = state.asked?.id === id ? state.asked : null, canSave = ctx.offersFile(id), isFromIcon = opensOthers() && !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
-  return card({ icon: 'change', title: cardName(me) },
+  const asked = state.asked?.id === id ? state.asked : null, canSave = ctx.offersFile(id), isFromIcon = !!ctx.made.canSave && !!ctx.made.isFromIcon?.(id);
+  return card({ icon: 'change', title: t('looks.made') },
     [locked ? t('made.no.newer') : unreadable, state.notes.get(id)].filter(Boolean).map(words => note(words)),
     state.halfBack.has(id) ? note(state.halfBack.get(id), h('button', { type: 'button', class: 'btn', 'data-focus': 'made:draftBack', onclick: () => ctx.draftBack(id) }, icon('undo'), t('tryAgain'))) : null,
     locked ? null : [

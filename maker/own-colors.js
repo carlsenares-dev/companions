@@ -27,7 +27,7 @@ export function createColors({ runtime, made, host }) {
   async function use(whose, hex) {
     if (!all[whose] || !isSolid(hex)) return refuse('gone');
     const number = choices.press(whose), color = { id: newMadeId(), name: calledColor(hex), colors: [hex.toUpperCase()] };
-    const answer = await made.takeIn(writeColor({ color }), { own: true, design: all[whose].design });
+    const answer = await made.takeIn(writeColor({ color }), { design: all[whose].design });
     if (answer.refused) return answer;
     if (answer.ask) return refuse('changed');
     if (answer.restored) away.delete(answer.id);

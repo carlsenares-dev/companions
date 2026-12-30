@@ -4,7 +4,6 @@
 import { colored } from './lib/skin-windows.mjs';            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onPage } from './lib/files-from-others.mjs';
 import { launchBrowser, openTarget, serve, sleep } from '../web/test/harness.mjs';
 import { madeId, moved, inPlay } from './lib/play-windows.mjs';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';
@@ -13,7 +12,7 @@ const [WALK, HOP, SKIN] = [1, 2, 3].map(madeId);
 const walk = writeAnimation({ for: 'bit', ...moved(1, WALK, 'walk', 'Big wave') }), hop = writeAnimation({ for: 'bit', ...moved(2, HOP, 'idle', 'Hop') }), sunset = writeSkin({ for: 'bit', skin: colored(3, SKIN, 'Sunset') });
 
 test('what somebody makes, picks and switches on the preview\'s page is there after it\'s loaded again, and goes out as a file', { timeout: 90000 }, async t => {
-  const server = await serve({ rewrite: onPage, csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" }), browser = await launchBrowser(), page = await openTarget(browser.cdp);
+  const server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" }), browser = await launchBrowser(), page = await openTarget(browser.cdp);
   t.after(async () => { await browser.close(); server.close(); });
   const evaluate = async expression => {
     const { result, exceptionDetails } = await page.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

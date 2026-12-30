@@ -5,7 +5,6 @@
 import { control, nodesIn } from './lib/remembered-page.mjs';   // (first: what follows needs a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { drawing } from './lib/drawn-sources.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { animated, playId } from './lib/made-plays.mjs';

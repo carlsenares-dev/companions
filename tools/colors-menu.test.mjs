@@ -2,7 +2,6 @@ import { settle, skinsPage } from './lib/skins-page.mjs';
 import { on, press, send, type } from './lib/pretend-page.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { quietly, world } from './lib/skin-hosts.mjs';
 import { bringColors, colorId } from '../engine/skins.js';
 import { writeColor } from '../engine/own-file.js';

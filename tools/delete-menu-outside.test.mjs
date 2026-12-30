@@ -3,7 +3,6 @@
 //   node --test tools/delete-menu-outside.test.mjs
 import { broken, browser, EVERY, everything, good, idOf, keyOf, KINDS, settled, windowOf } from './lib/broken-files.mjs';   // (first: it brings what the engine needs of a page)
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import test from 'node:test';
 
 const DELETE = 'Delete', YES = 'Delete for good', CANCEL = 'Cancel', NEW = 'Mark new';

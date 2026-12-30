@@ -68,8 +68,6 @@ export async function openWindow([width, height] = [1040, 782], before = null, m
     row: id => on(`roster:${id}`)?.closest('.row') ?? (on(`continue:${id}`)?.closest('.tile')),
     // Opens a kind of its looks, with its button in the list.
     async kind(name) { if (on(`kind:${name}`)?.getAttribute('aria-selected') === 'false') await me.click(`kind:${name}`); },
-    // Whether the files of what others made are opened there, and one is offered of one's own (engine/from-others.js): off, as in the app, until this is called.
-    async others(on) { (await w.eval(`import('/engine/from-others.js')`)).openOthers(on); },
     close() { frame.remove(); },
   };
   // The looks of a companion are a list of kinds, and only one of them is open: what it is that a control belongs to.

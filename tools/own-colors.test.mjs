@@ -3,7 +3,6 @@ import { design } from './live-runtime.mjs';
 import { world } from './lib/skin-hosts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { EVERYONE, readKept } from '../engine/made-file.js';
 import { writeColor } from '../engine/own-file.js';
 import { bindMade } from '../runtime/made.js';

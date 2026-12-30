@@ -5,7 +5,6 @@
 //   TAKE_RUNS=20000 node --test tools/take-in.test.mjs  so many (TAKE_START: the first one's number)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { app, tabs } from './lib/two-pages.mjs';               // (first: it brings what the engine needs of a page while it loads)
 import { ANIMATION, SKIN } from './lib/own-files.mjs';

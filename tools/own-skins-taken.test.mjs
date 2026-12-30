@@ -5,7 +5,6 @@
 import { colored, inDraft, inSkin, settle, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { quietly, refusal, world } from './lib/skin-hosts.mjs';
 import { readKept, skinWork, writeDraft } from '../engine/made-file.js';

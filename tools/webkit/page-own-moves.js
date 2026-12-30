@@ -157,12 +157,10 @@ await part('its small menu', async () => {
   const dots = box(me.on(`own:more:${walk}`));
   check('the dots have room for a press', dots, Math.min(dots.width, dots.height) >= (me.w.matchMedia('(pointer: coarse)').matches ? 40 : 24));
   const name = me.list().animations.find(one => one.id === walk).name;
-  await me.others(true);                                     // (with the way out as a file, whose hint is the only one there)
   await me.click(`own:more:${walk}`);
   const list = box(me.one('.pop')), names = me.all('.pop button b').map(node => node.textContent), hint = me.one('.pop small');
   check('says what else can be done, inside the window', names, names.join() === ['editor.own.change', 'moves.own.rename', 'made.saveFile', 'made.delete'].map(key => STRINGS[key]).join() && hint?.textContent === STRINGS['made.saveHolds'] && hint.parentElement.getAttribute('aria-describedby') === hint.id && isIn(list, box(me.frame)));
   me.key('Escape'); await pause(40);
-  await me.others(false);
   check('Escape closes it, back on its dots', me.focus(), !me.one('.pop') && me.focus() === `own:more:${walk}`);
   await me.choose(walk, 'moves.own.rename');
   const field = me.on(`own:name:${walk}`);

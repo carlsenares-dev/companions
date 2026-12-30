@@ -4,7 +4,6 @@
 //   PAGES_RUNS=20 PAGES_FROM=0 node --test desktop/tests/own-pages-outside.test.mjs      so many by chance, from that number on (or behind the file's name: node … 20 0)
 import { BIT, CLAWD, call, chosenIn, cleanly, colored, drawn, fileOf, filesIn, idFor, inHex, made, said, seen, skinFile, sleep, start } from './own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import { onPages } from '../../tools/lib/files-from-others.mjs';
 import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { launchBrowser } from '../../web/test/harness.mjs';
@@ -13,7 +12,7 @@ import { randomFrom, seedOf } from '../../preview/gallery/random.js';
 import { servePages } from './fake-app.mjs';
 
 let server, browser;
-before(async () => { server = await servePages({ instead: onPages }); browser = await launchBrowser(); });
+before(async () => { server = await servePages(); browser = await launchBrowser(); });
 after(async () => { await browser?.close(); server?.close(); });
 
 const [SUNSET, RAIN, MOSS, NIGHT] = [101, 102, 103, 104].map(idFor), [STROLL, MARCH, NAP, BOW, WINK, SCUTTLE] = [201, 202, 203, 204, 205, 206].map(idFor);

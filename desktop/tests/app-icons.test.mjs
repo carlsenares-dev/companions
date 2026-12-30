@@ -66,7 +66,7 @@ test('an app of the list becomes a companion on the screen, whichever way the wi
   await app.windows['overlay-0'].until(`__companions.runtime.inspect.cast.some(c => c.design.id === '${id}')`, 'it is on the overlay');
   await m.does(`hands.click('kind:made')`);
   await m.until(`!!hands.on('made:delete')`, 'its card');
-  assert.deepEqual([await m.does(`return !!hands.on('made:save')`), await m.does(`return document.querySelector('.page').textContent.includes(${JSON.stringify(STRINGS['made.saveIcon'])})`)], [false, false]);   // (nothing is said about a file: the app offers none)
+  assert.deepEqual([await m.does(`return !!hands.on('made:save')`), await m.does(`return document.querySelector('.page').textContent.includes(${JSON.stringify(STRINGS['made.saveIcon'])})`)], [false, true]);
 
   // Once more, and the window closes while it's on its way: it's made, under a name of its own.
   await m.pick('app-of-lantern');

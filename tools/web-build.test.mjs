@@ -18,7 +18,8 @@ import { FULL } from './lib/hostile-designs.mjs';
 
 // With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
 // The count of the gods' wins and which fighters stand in front come with the fights, not with the script: 33,736 bytes.
-const FIGHTS_MOST = 33900, SNOW_MOST = 159000;
+// (The snow takes what it needs of the play with the pointer from that part's file since the script doesn't have it any more: 0.2 kB here for 2 kB there.)
+const FIGHTS_MOST = 33900, SNOW_MOST = 159500;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)

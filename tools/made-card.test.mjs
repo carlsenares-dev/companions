@@ -4,7 +4,6 @@
 import { openPage, type } from './lib/pretend-page.mjs';      // (first: the menu needs a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 const { cardFacts, madeCard } = await import('../ui/made-card.js'), { eyesFacts, madeEyes } = await import('../ui/made-eyes.js');
 
 const ID = 'my-000000000001', art = Array.from({ length: 8 }, () => 'SSSSSSSS'), BOX = { c: 1, r: 4, w: 2, h: 1 };

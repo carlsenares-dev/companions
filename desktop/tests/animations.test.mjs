@@ -4,7 +4,6 @@
 //   node --test desktop/tests/animations.test.mjs
 import { colored } from '../../tools/lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import { onPages } from '../../tools/lib/files-from-others.mjs';
 import { test } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { inPlay, inPlayDraft, madeId, moved } from '../../tools/lib/play-windows.mjs';
@@ -17,7 +16,7 @@ const TURN = 'my-000000000050', WALK = madeId(1), SKIN = madeId(2);
 const file = (n, id, as, name) => writeAnimation({ for: 'bit', ...moved(n, id, as, name) });
 
 async function start(t, kept) {
-  const server = await servePages({ instead: onPages }), browser = await launchBrowser();
+  const server = await servePages(), browser = await launchBrowser();
   t.after(async () => { await browser.close(); server.close(); });
   const its = { server, browser, kept, app: await startApp({ browser, server, kept }),
     // The same disk, and the app started again.

@@ -6,7 +6,6 @@
 // An app from before, of any commit: EARLIER=<commit>, else that is left out.
 import { quietly } from './lib/skin-hosts.mjs';               // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { mock, test } from 'node:test';
 import { COLORS, designOf, ID, inLetters, NAME, small, sourceIn, tinted, twoColoredEyes } from './lib/drawn-skins.mjs';

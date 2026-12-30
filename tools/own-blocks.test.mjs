@@ -2,7 +2,6 @@ import { settle } from './lib/skin-windows.mjs';
 import { world } from './lib/skin-hosts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { blockChoice } from '../engine/made-name.js';
 import { EVERYONE, readKept } from '../engine/made-file.js';

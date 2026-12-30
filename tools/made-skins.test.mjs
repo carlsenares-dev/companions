@@ -4,7 +4,6 @@
 import './lib/pretend-runtime.mjs';                            // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { cleanDesign } from '../engine/design-check.js';
 import { LIMITS, bytesIn, cleanName, readDraft, readKept, readMade, withId, writeDraft, writeMade } from '../engine/made-file.js';

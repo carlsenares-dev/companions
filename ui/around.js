@@ -22,7 +22,6 @@
 //   openApps(app)       the page on which somebody picks an app; leaveApps(), if that has a way back of its own: back to where they came from
 //   leavePage(id)       this companion was deleted on its page, and its Undo stands in the list
 //   opened(el), closed(el, hadFocus)    an editor's place comes and goes
-import { opensOthers } from '../engine/from-others.js';
 import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
 import { t } from './strings.js';
@@ -112,7 +111,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     // What there is to say about the whole menu, the host's first.
     notices(theirs) { return [...theirs, ...maker?.notices(theirs) ?? [], ...mine?.notices(theirs) ?? []]; },
     // What is said while files are held over it, [in large, under it].
-    dropWords: () => [t('made.dropNow'), t(opensOthers() ? (hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub') : hasApps ? 'made.dropNowSkinApps' : 'made.dropNowSkin')],
+    dropWords: () => [t('made.dropNow'), t(hasApps ? 'made.dropNowSubApps' : 'made.dropNowSub')],
     // Files held over `on` and dropped there. With the editor's first question on the screen a picture is to begin with. Everything
     // else may be a player skin.
     drops: (on, over) => mine && takeDrops(on, {

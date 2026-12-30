@@ -5,7 +5,6 @@
 //   node tools/dances-from-outside-drawn.test.mjs 500 1000       so many orders by chance, from that number on (else 40, from 0)
 import { answerOf, byChance, COMPANION, idFor, made, noted, opened, opens, pageOf, painted, people, read, roundOf, saved, WAYS } from './lib/dances-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import test from 'node:test';
 import { inspect } from 'node:util';
 import { cleanDesign } from '../engine/design-check.js';

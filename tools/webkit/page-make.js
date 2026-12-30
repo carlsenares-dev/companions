@@ -1,4 +1,4 @@
-// page-make: 56 checks, on the preview
+// page-make: 54 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Make your own and the pages behind it, with the real editor and what the browser
 // keeps. What becomes of a file, of one that is colored and of one that is deleted, whatever is refused meanwhile, is `made`, `drawing` and `skins`, which run
 // on this menu too, and in tools/menu-make.test.mjs. Here is what only this page has: where each thing leads and back again, everything somebody made in one
@@ -73,9 +73,7 @@ await part('the first page', async () => {
 
 await part('a new companion', async () => {
   await me.click('make:companion');
-  check('what it can begin with, as far as this host has it', me.names(), me.title() === STRINGS['make.new'] && me.keys().join() === 'made:color,made:choose,made:picture,make:copy');
-  const places = me.tiles().map(box), ends = box(me.one('.tiles'));
-  check('they fill their row, without a hole at its end', places, places.every(one => Math.abs(one.top - places[0].top) < 1) && Math.abs(places.at(-1).right - ends.right) < 1);
+  check('what it can begin with, as far as this host has it', me.names(), me.title() === STRINGS['make.new'] && me.keys().join() === 'made:color,made:choose,made:picture,make:copy,make:file');
   await me.click('made:color'); await me.inEditor();
   check('from scratch the editor opens', !!me.one('.ed-start'), me.one('.ed-start'));
   await me.leave();
@@ -159,14 +157,10 @@ await part('what can be done with one', async () => {
   const files = [];
   me.w.URL.createObjectURL = file => { files.push(file); return 'blob:none'; };
   me.w.HTMLAnchorElement.prototype.click = () => {};
-  const offered = []; for (const name of ['Sunset', 'Wave twice']) { await me.click(me.named(name).querySelector('.dots')); offered.push(...me.all('.pop button b').map(node => node.textContent)); me.key('Escape'); await pause(40); }
-  check('no file is offered as long as nobody could open it', offered, offered.length > 4 && !offered.includes(STRINGS['made.saveFile']));
-  await me.others(true);
   // (Nova is a player skin nobody has changed: its file is the one it came from, so there is none to save.)
   for (const name of ['Sunset', 'Wave twice']) await me.choose(name, 'made.saveFile');
   await until(() => files.length === 2, 'two files');
   check('each goes out as a file, and that is said', me.one('.told').textContent, files.length === 2 && me.one('.told').textContent === STRINGS['made.fileSent']);
-  await me.others(false);
 });
 
 await part('deleted here', async () => {

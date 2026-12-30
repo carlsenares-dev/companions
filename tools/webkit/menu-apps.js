@@ -5,7 +5,7 @@
 // Returns a JSON list of { what, saw, ok }.
 const { STRINGS } = await import('/ui/strings.js'), { mountSettings } = await import('/ui/menu.js'), { createIconsMenu } = await import('/ui/app-icons.js'), { readIcon } = await import('/maker/app-icon/reader.js');
 const { createDrawingMenu } = await import('/ui/drawing.js'), { createEditor } = await import('/maker/editor/editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { build } = await import('/maker/plans/free.js');
-const { encodePng } = await import('/maker/skin/index.js'), { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js'), { openOthers } = await import('/engine/from-others.js');
+const { encodePng } = await import('/maker/skin/index.js'), { APPS, hasIcon, iconOf } = await import('/tools/webkit/made-up-apps.js');
 const results = [], errors = [];
 const check = (what, saw, ok) => results.push({ what, saw: typeof saw === 'string' ? saw : JSON.stringify(saw), ok: Boolean(ok) });
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -169,7 +169,6 @@ await part('using it', async () => {
   await until(() => (focus().startsWith('onscreen:my-')), 'its page');
   const [id, ...more] = added();
   check('“Use it” brings it on screen and opens its page, with the keyboard on its switch', `${one('.page h1').textContent}; ${runtime.getOptions().companions.includes(id)}`, id && !more.length && one('.page h1').textContent === name && runtime.getOptions().companions.includes(id));
-  openOthers(true);                                  // (nothing is said about a file where none is offered)
   await click('kind:made');                          // (its card is one of the kinds in the list of its looks)
   check('one that was made of an app’s icon can’t be saved as a file', [made.isFromIcon(id), !on('made:save')], made.isFromIcon(id) && !on('made:save') && one('.page').textContent.includes(STRINGS['made.saveIcon']));
   const everything = JSON.stringify({ ...localStorage });

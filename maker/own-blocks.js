@@ -40,7 +40,7 @@ export function createBlocks({ runtime, made, host }) {
     const { block } = file, base = block.name.replace(/ \d+$/, ''), taken = new Set(list().blocks.map(one => one.name));
     let name = block.name;
     for (let n = 2; taken.has(name); n++) name = numbered(base, n) || numbered(t('made.myBlock'), n);
-    const answer = await made.takeIn(writeBlock({ block: { ...block, name } }), { own: true, how: 'both' });
+    const answer = await made.takeIn(writeBlock({ block: { ...block, name } }), { how: 'both' });
     return { ...answer, name };
   }
   async function remove(_, id) {

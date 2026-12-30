@@ -8,7 +8,6 @@ import { sixes } from './lib/play-windows.mjs';
 import { paintedOf } from './lib/our-plays.mjs';
 import { press, until } from './lib/pretend-page.mjs';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { forAll } from '../engine/activity.js';
 import { readKept } from '../engine/made-file.js';
 import { writeAnimation, writeSkin } from '../engine/own-file.js';

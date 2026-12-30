@@ -4,7 +4,6 @@
 // never did, and every square is compared. At the end orders by chance: SKIN_LOOKS=2000, SKIN_AT_ONCE=2000 and SKIN_ORDERS=2000 play
 // so many, SKIN_FROM=n begins with number n.
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import { mock, test } from 'node:test';
 import { quietly, stopAt, world } from './lib/skin-hosts.mjs';         // (first: it brings what the engine needs of a page while it loads)
 import { A, B, C, COLORS, D, designOf, hex, ID, inLetters, LETTERS, NAME, put, rowsOf, shade, small, sourceIn, tinted } from './lib/drawn-skins.mjs';

@@ -108,9 +108,6 @@ export const STRINGS = {
   'made.problemList': 'Your own companions couldn’t be read. Start again to try once more.',
   'made.problemDrafts': 'Your unfinished companions couldn’t be read. Start again to try once more.',
   'made.dropNow': 'Drop it here',
-  'made.dropNowSkin': 'A player skin (PNG).',
-  'made.dropNowSkinApps': 'A player skin (PNG) or an app.',
-  // (The next two stand there with the switch of engine/from-others.js on.)
   'made.dropNowSub': 'A player skin (PNG), or a companion somebody gave you.',
   'made.dropNowSubApps': 'A player skin (PNG), an app, or a companion somebody gave you.',
   'made.ask': 'Is this a player skin?',
@@ -198,7 +195,6 @@ export const STRINGS = {
   'made.bin.no.not-shown': 'It’s back, but this version of the app can’t show it.',
   'made.isBack': '{name} is back',
   // A file with a companion, a skin, an animation or a hat from somebody (maker/companions.js: takeIn). What isn't here is as in made.no.
-  'made.take.no.from-others': 'This version only opens player skins (PNG) from others.',   // whatever is in the file, as long as none is opened (engine/from-others.js)
   'made.take.no.too-big': 'This file is too big. Choose another one.',
   'made.take.no.damaged': 'This isn’t a skin (PNG) or a file from this app, or it’s damaged. Choose another one, or ask for it again.',
   'made.take.no.refused': 'Something in this file can’t be used, so nothing was added. Choose another file.',

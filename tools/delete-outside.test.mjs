@@ -3,7 +3,6 @@
 //   node --test tools/delete-outside.test.mjs
 import { bringBack, broken, browser, deletes, DRAFT_KINDS, DRAFT_STATES, entryFor, entryOf, everything, EVERY, good, idOf, isDraft, keyOf, KINDS, nameOn, settled, STATES, throwAway, troubleIn, windowOf } from './lib/broken-files.mjs';   // (first: it brings what the engine needs of a page)
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 import test from 'node:test';
 
 const NEW = 'Mark new';

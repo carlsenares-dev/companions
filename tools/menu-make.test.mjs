@@ -6,7 +6,6 @@ import './lib/pretend-page.mjs';                              // (first: the sma
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import './lib/files-from-others.mjs';
 const { createPlace } = await import('../ui/menu/place.js'), { make } = await import('../ui/menu/pages/make.js'), { COLORS, FIGURE, FLAT } = await import('../ui/menu/sample.js');
 const { PARTS } = await import('../ui/menu/css/index.js');
 const { STRINGS } = await import('../ui/strings.js'), { makeCompanion } = await import('../engine/companion.js'), { applySettings } = await import('../engine/settings.js');
