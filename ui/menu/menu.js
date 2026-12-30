@@ -101,7 +101,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     focus.lost(...keys);
   }
   drawIcons(ICONS);                          // (what the older parts draw has them, too)
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, scene, asWorn, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
     show: (id, looks) => showOne(id, { tab: 'looks', ...(looks && { looks }) }),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
@@ -470,14 +470,20 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     const own = runtime.getCompanion(id), { id: whose, ...on } = place.trying ?? {};
     return whose !== id ? own : { ...own, ...on, outfit: { ...own.outfit, ...on.outfit }, parachute: { ...own.parachute, ...on.parachute } };
   }
+  // What the picture needs to know of them: also the hats, colors and blocks somebody made that they have on.
+  function inPicture(cast) {
+    const blocks = around.ownBlocks?.all() ?? [];
+    const colors = around.ownColors?.prepare(cast) ?? [];
+    const hats = [...new Set(cast.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
+    return { size: runtime.getOptions().size, front: null, cast, hats, colors, blocks };
+  }
+  // One of them alone, as it is set but with none of the animations somebody chose for it, for an editor with a picture of its own.
+  function asWorn(id, design) { return { scene: 'close', hidden: false, ...inPicture([{ id, design, settings: { ...runtime.getCompanion(id), plays: {} } }]) }; }
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
     const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
-    const blocks = around.ownBlocks?.all() ?? [];
-    const colors = around.ownColors?.prepare(those) ?? [];
-    const hats = [...new Set(those.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
-    picture.put(spot, those.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: those, hats, colors, blocks } : null);
+    picture.put(spot, those.length ? { hidden: does.isHidden(), ...inPicture(those), ...wants, cast: those } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.

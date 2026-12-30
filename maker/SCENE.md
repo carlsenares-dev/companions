@@ -12,7 +12,7 @@ await picture.play('fox', 'fight.duel');                                   // { 
 picture.rest(true);                                                         // covered, or in the background: nothing is drawn
 ```
 
-`ui/menu/picture.js` is the menu's side. It lies over the free place a page keeps and is never moved in the document, which would load the frame anew. The menu doesn't import anything from here: a host hands it `scene`. Without one, and while a frame is late, lost or never comes, the same companions stand there in a still picture (`ui/menu/still.js`), on which skins, clothes and the parachute are tried on too. Only moves can't be shown then: `lives` is false, and `play` answers `still`.
+`ui/menu/picture.js` is the menu's side. It lies over the free place a page keeps and is never moved in the document, which would load the frame anew. The menu doesn't import anything from here: a host hands it `scene`. Without one, and while a frame is late, lost or never comes, the same companions stand there in a still picture (`ui/menu/still.js`), on which skins, clothes and the parachute are tried on too. Only moves can't be shown then: `lives` is false, and `play` answers `still`. The editor of an animation has a picture of its own, for a companion's moves as it does them by itself (`editor/itself.js`); the page's rests meanwhile.
 
 ## What can be seen
 

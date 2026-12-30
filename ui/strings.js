@@ -934,6 +934,11 @@ export const STRINGS = {
   'editor.hat.duck': 'Duck',
 
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
+  'editor.itself': 'How {name} does it',                 // opens the companion's own moves beside the paper
+  'editor.itself.all': 'All {n}',
+  'editor.itself.again': 'Again',
+  'editor.itself.other': 'Another one',
+  'editor.itself.back': 'Back to yours',                 // to the animation somebody is making
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
   'editor.play.free': 'Draw it yourself',

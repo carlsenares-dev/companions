@@ -194,7 +194,8 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   and the way to a new one; `null` for a companion that can have none.
 - `around.ownMoves` (`ui/menu/own-moves.js`): animations of one's own, with `drawing.animations`. `about(me)` is plain data: what there is to say
   about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
-  over them, and the way to a new one; `null` for a companion that can have none.
+  over them, and the way to a new one; `null` for a companion that can have none. Where the menu has a living picture (`scene`), the editor gets
+  `itself` as well: the companion's moves, and how it is to be seen doing them, as it's worn but without anything made for it.
 - `around.ownHats` (`ui/hats-menu.js`): hats of one's own, one list for everybody, with `drawing.hats`. `about(me)` is plain data: those this
   companion can wear, the lines under them, and the way to a new one; `null` for one that wears no hats. `hatOf(id)`: one of them, for the picture.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.

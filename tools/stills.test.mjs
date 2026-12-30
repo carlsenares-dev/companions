@@ -30,6 +30,16 @@ test('a failed index retries on a later visit and keeps the first successful res
   assert.deepEqual([requests, drawn], [3, 1]);
 });
 
+test('whoever asks while the index is on its way hears of it, once for each', async t => {
+  let release, first = 0, second = 0, requests = 0;
+  const waiting = new Promise(resolve => { release = resolve; }), one = () => first++, other = () => second++;
+  t.mock.method(globalThis, 'fetch', () => { requests++; return waiting; });
+  assert.deepEqual([stillsOf('spark', one), stillsOf('spark', other), stillsOf('spark', one)], [null, null, null]);
+  release({ ok: true, json: async () => ({ nap: { at: 1 } }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual([requests, first, second, stillsOf('spark', one).at('nap'), first], [1, 1, 1, 1, 1]);
+});
+
 // ---------- the moment ----------
 const every = worths => worths.map((_, i) => i * 0.1);
 const chosen = (worths, pick) => momentOf(worths, every(worths), pick);

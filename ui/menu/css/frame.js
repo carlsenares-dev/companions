@@ -144,7 +144,8 @@ export default `
 /* an editor: over the side bar and the page, which stay where they are, unseen */
 .companions-menu .editing { position: absolute; inset: 0; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--sheet); }
 .companions-menu .editing > .companion-maker { position: relative; min-width: 0; min-height: 0; }
-.companions-menu[data-editing] :is(.tree, .little) { visibility: hidden; }
+/* (its big picture, not one that the editor has) */
+.companions-menu[data-editing] > .menu > :is(.tree, .little) { visibility: hidden; }
 
 /* over all of it: a few words, and where files are dropped */
 &.over { position: absolute; inset: 0; z-index: 9; pointer-events: none; }

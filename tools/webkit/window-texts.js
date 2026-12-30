@@ -68,6 +68,17 @@ async function use(said) {
   await pressed('use', () => !one('.companion-maker'));
   await saysSo(said);
 }
+// How a companion does by itself what the open editor makes an animation of, from its button on: a few, all of them, and one that plays.
+async function itself(button, where) {
+  await pressed(button, () => one('.ed-itself .ed-tile'), 'how it does it by itself');
+  await visit(`${where}, how the companion does it`);
+  await pressed('itself:all', () => one('.ed-itself h3'), 'all of its moves');
+  await visit(`${where}, everything it does`);
+  one('.ed-itself .ed-tile').click();
+  await until(() => !one('.ed-itself-move').inert, 'one of them');
+  await visit(`${where}, one of its moves`);
+  await pressed('itself:back', () => !one('.ed-itself'));
+}
 // Out of an editor: it can have more than one screen.
 async function leaveEditor() { for (let i = 0; one('.companion-maker') && i < 3; i++) { key('back')?.click(); await frames(); } }
 const type = (key, text) => { const field = focusOn(key); field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -909,9 +920,11 @@ const PARTS = {
     one('[data-focus="when:change"]').click();
     await until(() => one('.ed-moments'), 'what it can be for');
     await visit('an animation, what it can be for');
+    await itself('begin:itself', 'an animation, how to begin');
     one('.ed-begin:not([data-focus^="begin:still"])').click();
     await until(() => one('.ed-paper'), 'its pictures');
     await visit('an animation in its editor');
+    await itself('itself', 'an animation in its editor');
     one('.ed-when [data-focus="when:change"]').click();
     await until(() => one('.ed-when .ed-moments'), 'what it can be for, beside its pictures');
     await visit('an animation in its editor, what it can be for');

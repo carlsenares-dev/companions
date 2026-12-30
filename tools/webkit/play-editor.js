@@ -12,10 +12,12 @@
 //   playSizes    every size of the window, light and dark, small ones with wider letters, and with the narrowest
 //   playSpeed    from letting go of a stroke to the companion that does it, with 24 large pictures
 //   playClose    opened and closed, nothing is left
+// and how the companion does it by itself, in itself.js: itself, itselfCold, itselfColors, itselfSizes
 // kit: what editor.js has for all of them (see its open()).
 import { asDrawing } from '/engine/block.js';
 import { wayRound } from '/maker/editor/canvas.js';
 import { cleanAnimation } from '/engine/own-file.js';
+import { itselfParts } from './itself.js';
 import { SIZES, WIDER, look } from './look.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
@@ -157,6 +159,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
   }
 
   return {
+    ...itselfParts({ open, check, until, frame, pause, place }),
     async forced() {
       if (!new URLSearchParams(location.search).has('run')) return;   // Chrome emulates forced colors
       const force = forced => fetch('/hand', { method: 'POST', body: JSON.stringify({ forced }) });

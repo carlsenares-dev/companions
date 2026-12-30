@@ -3,7 +3,7 @@
 // ShadowRoot, is made once and keeps itself up to date.
 //
 //   const editor = createPlayEditor(root, { design, play, colors, follows, reserved, later, on, others, as, name, id, floats,
-//                                           check, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
+//                                           check, itself, atHand, clipboard, onChange, onDone, onBack, tr, nonce })
 //   editor.now()              { out, name }, with everything that is on the grid. out: null as long as there is none to keep
 //   editor.back()             one screen back within it: from the pictures to where they were chosen, if that was in here, and from there to the
 //                             pictures if "Begin again" led there. false: there is none, so the host leaves
@@ -13,6 +13,7 @@
 // design to floats: what play-work.js takes, and what it says about them. Only the design has to be there: then it's a new one,
 // and somebody chooses first how it begins.
 // check(design): the check the preview and "Use it" go through (../stage-check.js).
+// itself: what itself.js needs to show how the companion does it by itself, from a host that can (may be left out).
 // atHand: () => [{ name, colors }], whose colors are at hand in the chooser. clipboard: what is copied, as in editor.js.
 // onChange(out, name, why, begun): after every step, once it's worked out what comes of it: strokes made quickly one after the other
 //     are told once, and nothing is ever left untold before now(), "Use it", onBack, destroy(), or when the page is hidden or
@@ -26,8 +27,10 @@
 //
 // The screen is screen.js, the same for every editor; play-work.js has the pictures and every action. Here is what is seen of
 // that: the page it begins on (play-start.js), the grid with the outline of the picture before, the line over it, the row of
-// pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell.
+// pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell. How the companion
+// does it by itself (itself.js) can be seen in the place of the preview, and of the page it begins on.
 import { same } from '../../engine/made-source.js';
+import { createItself } from './itself.js';
 import { textsWith, button, colorName, h, redraw } from './kit.js';
 import { createRow } from './picture-row.js';
 import { createPlayCard } from './play-card.js';
@@ -41,11 +44,11 @@ const HEAVY = 40, CALM = 350, AGAIN = 120, SOME = 8;           // ms what comes 
 // What has another name here than where somebody makes a companion.
 const HERE = { nameIt: 'play.title', thisDrawing: 'play.colors', changeHow: 'play.changeHow', tipOf: 'skin.tipOf', selectHow: 'play.selectHow', tooMany: 'play.tooMany', tooManyPasted: 'play.tooManyPasted', most: 'play.widest' };
 
-export function createPlayEditor(root, { design, check, atHand = () => [], clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce, ...given } = {}) {
+export function createPlayEditor(root, { design, check, itself: its = null, atHand = () => [], clipboard = { piece: null }, onChange = () => {}, onDone = () => {}, onBack = () => {}, tr, nonce, ...given } = {}) {
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createPlayWork({ design, ...given }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release(), clipboard });
   const screen = createScreen(root, { t, nonce, check, others: atHand, onBack() { telling.now(); onBack(); }, tools: TOOLS,
-    now: work.now, typing: work.typing, undo: orTyped(work.undo), redo: orTyped(work.redo), isTyped, can() { const can = work.can(); return { ...can, undo: can.undo || isTyped() }; }, onStep: about => telling.step(about), onUse(_, about) {
+    now: work.now, typing: work.typing, undo: orTyped(work.undo), redo: orTyped(work.redo), isTyped, can() { const can = work.can(); return { ...can, undo: can.undo || isTyped() }; }, onStep: step, onUse(_, about) {
       telling.now();
       const keep = work.toKeep(about), draft = keep !== about || keep === work.opening ? draftOf(keep) : undefined;
       told = null;
@@ -96,15 +99,27 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     if (problem === 'none') { played = null; parts.preview.empty(t('play.no.none')); return; }
     if (!next) { played = null; parts.preview.hold(wrong({ problem, at: work.result(about).at })); return; }
     parts.preview.show(next, about);
-    if (!same(played, out)) parts.preview.loop(work.id, about, { picture: justColored(about) });
+    if (!same(played, out)) parts.preview.loop(work.id, about, { picture: beginsWith(about) });
     played = out;
     seen = about.pictures;
+    if (!itself?.isOpen) recent = null;
   }
-  // The picture on the grid, if that is what is different now: the animation goes on there, so whoever colors sees it at once.
-  let seen = [], played = null;                               // the last paper shown and the file the preview is playing
-  function justColored({ pictures }) {
-    const { open } = work.state(), now = pictures[open], was = seen.find(({ key }) => key === now?.key);
-    return was && was.art !== now.art ? open : undefined;
+  // The animation goes on with the picture that was colored last, so whoever colors sees it at once, also when they have chosen another one
+  // since. While the preview can't be seen, that one counts until it is there again. What isn't a step yet is always on the grid.
+  let seen = [], played = null, last = work.now().pictures;   // the last paper shown, the file the preview is playing, and the paper after the last step
+  let recent = null;                                           // the key of the one that was colored last, until it was seen
+  function colored(was, { pictures }) {
+    const now = pictures[work.state().open], then = was.find(({ key }) => key === now?.key);
+    return then && then.art !== now.art ? now.key : null;
+  }
+  function step(about) {
+    recent = colored(last, about) ?? recent;
+    last = about.pictures;
+    return telling.step(about);
+  }
+  function beginsWith(about) {
+    const open = colored(seen, about), one = about === work.now() ? recent ?? open : open ?? recent, at = about.pictures.findIndex(({ key }) => key === one);
+    return at < 0 ? undefined : at;
   }
   // Why there is nothing to use, in words, or null.
   const numbers = at => at.map(i => i + 1).join(', ');
@@ -176,11 +191,12 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     const no = (key, vars) => t(key === 'play.not.size' ? 'play.not.sizeYet' : key, vars), why = moments.find(one => one.as === as)?.why ?? 'kind';
     start ??= createPlayStart(screen.body, { t, name: design.name, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
     start.show({ ...work.templates(), free: work.free(), moments, as: isSaid ? as : null, goes: n, says: message?.at === 'row' ? no(message.key, message.vars) : null, none: moments.every(one => one.why) ? t('play.cant') : no(`play.not.${why}`) });
-    if (isNew) { parts.preview.rest(true); start.focus(); }
+    if (isNew) { itself?.close(); itself?.at({ ...start.room, key: 'begin:itself' }); parts.preview.rest(true); start.focus(); }
   }
 
   // (The pictures stay as they are behind the choice, and are kept when somebody leaves from there.)
   function back() {
+    if (start && itself?.isOpen) { itself.close(true); return true; }
     if (work.state().begins) { if (!isAnew || !work.now().pictures.length) return false; work.stay(); return true; }
     if (!isChosen || screen.using()) return false;
     isAnew = false;
@@ -191,7 +207,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   // ---------- what there is to say about it ----------
   let said = null;
   function words() {
-    if (start && !work.state().begins) { const had = start.hasKeyboard(); start.destroy(); start = null; parts.preview.rest(false); if (had) parts.grid.focus(); }
+    if (start && !work.state().begins) { const had = start.hasKeyboard(); itself?.close(); start.destroy(); start = null; parts.preview.rest(false); if (had) parts.grid.focus(); }
     const about = work.now();
     if (work.state().begins || !work.known(about)) return;
     const { problem, at, less, late, seconds, eyes, mirrored } = work.result(about);
@@ -220,8 +236,9 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     return true;
   }
 
-  const parts = screen.begin(work);
+  const parts = screen.begin(work), itself = its && createItself({ t, its, moment: () => (start && !work.state().isSaid ? null : work.state().as), element: screen.element });
   Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift(i, to) { settle(); work.shift(i, to); }, remove: work.remove, time: work.time, done: toGrid, typed: screen.showBar } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), done: toGrid, typed: screen.showBar, back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
+  itself?.at({ ...parts.preview.room, key: 'itself', back: t('itself.back'), covers(on) { if (!on && seen === work.now().pictures) recent = null; parts.preview.room.covers(on); } });
   screen.element.classList.add('ed-play');
   screen.changed(); focus();
 
@@ -235,6 +252,6 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
       return about !== work.opening && work.known(about) && work.result(about).problem === 'wrong' ? t('play.fault') : null;
     },
     using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus, back,
-    destroy() { settle(); gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
+    destroy() { settle(); gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); itself?.destroy(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };
 }
