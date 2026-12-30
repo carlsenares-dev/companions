@@ -13,6 +13,8 @@ export default `
 & .moves-of.all { width: 100%; }
 & .moves-of h2 { margin-bottom: var(--space-1); word-break: keep-all; }
 & .movetiles { flex: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--between); }
+& .new-pair { display: flex; align-self: flex-start; flex-wrap: wrap; gap: var(--space-2); }
+& .movetiles.below { flex: none; margin-top: var(--space-2); }
 & .movetile { position: relative; width: var(--w); }
 & .movetile.special { width: calc(2 * var(--w) + var(--between)); }
 & .play-tile { display: flex; flex-direction: column; width: 100%; height: 100%; text-align: start; }
@@ -53,12 +55,12 @@ export default `
 & .yours { width: 100%; margin-top: var(--space-1); color: var(--ink-3); font-size: var(--text-small); }
 /* (nobody has filmed these yet: only the names) */
 & .plain { --w: var(--name-wide); --new: 64px; }
-& .plain .movetile { min-height: var(--line-low); --fill: var(--field); }
-& .plain .movetile:hover { --fill: var(--field-hover); }
-& .plain .movetile.now { --frame: var(--ring); }
+& :is(.plain .movetile, .movetile.plain) { min-height: var(--line-low); --fill: var(--field); }
+& :is(.plain .movetile, .movetile.plain):hover { --fill: var(--field-hover); }
+& :is(.plain .movetile, .movetile.plain).now { --frame: var(--ring); }
 & .plain .play-tile .name { flex: 1; padding-block: var(--space-0); padding-inline: var(--space-2) calc(var(--box) + var(--space-2)); font-size: var(--text-mid); }
-& .plain .movetile .check { --off: var(--ink-3); top: calc(50% - var(--box) / 2); inset-inline-end: 7px; }
-& .plain .movetile .check.on:not(.round, :hover) > span { --fill: transparent; filter: none; }
+& :is(.plain .movetile, .movetile.plain) .check { --off: var(--ink-3); top: calc(50% - var(--box) / 2); inset-inline-end: 7px; }
+& :is(.plain .movetile, .movetile.plain) .check.on:not(.round, :hover) > span { --fill: transparent; filter: none; }
 & .plain .play-tile .name > .ic { color: var(--play); }
 & .plain .play-tile .name > .ic svg { width: var(--icon-small); height: var(--icon-small); }
 /* (what is said over a group isn't room for the tiles of the next one to grow into) */
@@ -99,7 +101,7 @@ export default `
 & .move { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--line-low); }
 & .move.special { grid-column: 1 / -1; }
 & .inside .new { justify-self: start; align-self: center; margin-inline-start: 0; }
-& .inside .yours { grid-column: 1 / -1; }
+& .inside :is(.yours, .new-pair) { grid-column: 1 / -1; }
 & .inside .play .name { min-width: 0; overflow-wrap: anywhere; }
 & .inside .naming { flex: 1; min-width: 0; margin: 0; text-align: start; }
 & .move-does { flex: none; display: flex; align-items: center; gap: var(--space-1); }

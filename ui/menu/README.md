@@ -222,7 +222,8 @@ Ask `does.has.<what>` before you show something that would lead nowhere, and nev
 | | App | Website's sheet | Try it | Preview |
 |---|---|---|---|---|
 | `make`, `editor` | yes | no | `make`; `editor` with `drawing` | yes |
-| `copy`, `skins`, `animations`, `hats` | yes | no | no | yes |
+| `copy` | yes | no | with `drawing` | yes |
+| `skins`, `animations`, `hats` | yes | no | no | yes |
 | `apps` | yes | no | no | no |
 | `hide`, `opens`, `computer` | yes | no | no | made up |
 | `picture` | yes | no | yes | unless opened with `?timer` |

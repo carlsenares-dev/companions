@@ -58,7 +58,7 @@ export async function leaveSide(g, side) {
 // A monitor crossing is optional. A visitor leaving after a show still
 // uses leaveSide directly, without borrowing the monitor's decision.
 export function planExit(me, side, away) {
-  if (!modeOf(me)) return {};
+  if (import.meta.companionsModes === false || !modeOf(me)) return {};
   if (modeOf(me) === 'ambient') return null;
   if (away) return { size: 'small' };
   if (!me.anchor || me.inLeap || me.moving) return null;
@@ -116,7 +116,7 @@ async function cross(g, plan) {
 
 // It goes out of sight over `side`. Resolves once it is gone; throws Cancelled when interrupted.
 export async function leaveOver(g, side, plan) {
-  if (plan?.leg) return cross(g, plan);
+  if (import.meta.companionsModes !== false && plan?.leg) return cross(g, plan);
   if (side === 'left' || side === 'right') return leaveSide(g, side);
   const me = g.me, s = me.s, f = FLOOR.geom();
   if (side === 'top') {
@@ -159,7 +159,7 @@ async function quietEntry(g, side) {
 
 // In over `side` from where placeOutside put it, onto the floor (or, from above, whatever it lands on).
 export async function comeIn(g, side) {
-  if (trips?.quiet(g.me)) return quietEntry(g, side);
+  if (import.meta.companionsModes !== false && trips?.quiet(g.me)) return quietEntry(g, side);
   if (modeOf(g.me)) doing(g.me).kind = 'arriving';
   const me = g.me, s = me.s, f = FLOOR.geom();
   moveFree(me);

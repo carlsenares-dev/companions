@@ -7,7 +7,7 @@
 // (WITHOUT_CARE), and the file of a companion with one of the fields (carefulFields) brings it along.
 
 import { clamp } from './core.js';
-import { square } from './pixels.js';
+import { eyeSize, square } from './pixels.js';
 
 // Which of the two fields a design has, in its body, a side view or a skin with drawings of its own.
 export function carefulFields({ body, skins = {} }) {
@@ -76,9 +76,6 @@ function mouthIn(art, { art: main, mouths }) {
   return found;
 }
 const MOUTH = 64;                                         // (more squares than that are no mouth)
-
-// How big an eye is: [columns, rows] (drawEyes in rig.js draws them).
-const eyeSize = ({ style = 'pupil', w = 2, h = 3 }) => ({ none: [0, 0], pupil: [2, 2], block: [w, 1], bead: [w, h] }[style] || [1, 1]);
 
 // Where everything a design names in squares of its drawing goes (evenPlaces in rig.js): where its square
 // went; a stretch of squares (a head, a neck, a back) from the first to the last of them that shows. An

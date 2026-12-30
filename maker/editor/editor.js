@@ -52,7 +52,7 @@ import { createScreen } from './screen.js';
 import { createSizing } from './sizing.js';
 import { createStart } from './start.js';
 import { createTabs } from './tabs.js';
-import { colorAt, colorsIn } from './tools.js';
+import { colorsIn } from './tools.js';
 import { known, noteAt, problem } from './words.js';
 import { createWork } from './work.js';
 
@@ -69,7 +69,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     now, undo, can: () => (work && start ? { undo: true, redo: false } : { ...work?.can(), ...(work && isNew() && { undo: true }) }), typing(text) { if (work) work.typing(text); else begun = { ...begun, name: cleanName(text) }; },
     onStep: about => onChange(about.source, about.name, ...(work.pointer(about) ? [WISH] : [])), onUse: (design, about) => onDone({ design, source: about.source, name: about.name, ...(work.pointer(about) && WISH) }),
     design: about => resultOf(about).design, reason, knows: about => isEmpty(about) || results.has(about), show,
-    draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.drawn() ? null : t('sideLocked')), hat: on => work.hat(on),
+    draw, line: options, beside: words, holds(on) { parts.animations.wait(on); if (!on) carrying.goOn(); }, describe, locked: () => (work.canEdit() ? null : t('sideEmpty')), hat: on => work.hat(on),
     grid: { tap: (square, last) => work.tap(square, last) },
     escape, keys }), { element: el, body } = screen;
   const visits = createVisits({ t, tr, nonce, check, others, clipboard, element: el, built: about => resultOf(about),
@@ -205,11 +205,11 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function reason(about) { if (isEmpty(about)) return t('no.none'); const why = problem(resultOf(about)); return why && t(why); }
 
   // ---------- what is on the screen ----------
-  // What the grid shows: a view, or the side that's made from the front, which nobody can color.
+  // What the grid shows: a view, or the side that's made from the front.
   function draw() {
     const { source, colors, art, held, ready } = work.picture(), { view, tool, tip, color, mirror, about, aim, mark, question } = work.state(), open = !!work.drawn(), [w, tall] = work.size();
-    const paints = open && !aim && ['pencil', 'eraser', 'fill'].includes(tool);
-    parts.grid.show({ key: view, art: art ?? work.madeSide(source)?.art ?? source.front.art.map(row => '.'.repeat(row.length)), colors, fixed: false, tools: open, ready, label: t('grid', { w, h: tall }) });
+    const tools = work.canEdit(), paints = tools && !aim && ['pencil', 'eraser', 'fill'].includes(tool);
+    parts.grid.show({ key: view, art: art ?? source.front.art.map(row => '.'.repeat(row.length)), colors, fixed: false, tools, ready, label: t('grid', { w, h: tall }) });
     if (held) parts.grid.hold(held.squares, held.color);
     el.classList.toggle('ed-made', !open);
     parts.grid.pen({ color: tool === 'eraser' || !paints ? null : color, tip: aim || tool === 'size' || tool === 'select' ? 0 : ['pencil', 'eraser'].includes(tool) ? tip : 1, mirror: (paints || (about !== 'mouth' && (aim === 'frame' || (open && about)))) && mirror });
@@ -221,8 +221,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     parts.sizing.show(tool === 'size' && open, question?.about === 'edge' ? question : null, [w, tall]);
   }
   function describe(square) {
-    const { view } = work.state(), { source } = now();
-    return t('at', { c: square[0] + 1, r: square[1] + 1, color: colorName(t, colorAt(source, view, square) ?? (view === 'side' ? source.colors[work.madeSide()?.art[square[1]]?.[square[0]]] : null)) });
+    return t('at', { c: square[0] + 1, r: square[1] + 1, color: colorName(t, work.colorAt(square)) });
   }
   // The card beside the grid, with the tab that is open. The color chooser has its place while a color is open.
   function panel() {
@@ -242,10 +241,10 @@ export function createEditor(root, { source = null, begins = false, used = null,
   // Why nobody can go and draw one now: { text, isBrief }, or null. (Once "Use it" is through with it the host may close all of this.)
   function closed(about, no = reason(about)) { return screen.using() ? { text: t('keeping'), isBrief: true } : no ? { text: no, isBrief: false } : null; }
   // From drawing one. What was there stays as it was, and the keyboard is on that animation, or on what led to it.
-  function back({ isTold, from, ...got }) {
-    const was = now();
+  function back({ from, told, ...got }) {
+    const before = now();
     work.visited(got);
-    if (now() === was && isTold) screen.tell(was);             // (the last the host heard of was a draft)
+    if (!gone && now() === before && told !== before.source) screen.tell(before);
     if (gone) return;                                          // (and it may have closed all of this when it did)
     if (!toOwn(got.id)) (el.querySelector(`[data-focus="${from}"]`) ?? el).focus();
   }
@@ -273,19 +272,23 @@ export function createEditor(root, { source = null, begins = false, used = null,
     const { source } = now(), { view, tool, tip, about, aim, question, message } = work.state(), [w, tall] = work.size(), plain = (called, label, press, title) => button({ name: called, label, title, cls: 'ed-small', focus: `do:${called}`, press });
     const tabs = source.faces ? null : seg({ label: t('view'), focus: 'view', value: view, options: ['front', 'side'].map(one => [one, t(one)]), onPick: work.look });
     const asks = question?.about === 'edge', across = question?.edge === 'left' || question?.edge === 'right';
+    const editable = work.canEdit(), suggested = editable && !work.drawn();
+    const hint = suggested && h('div', { class: 'ed-suggestion' }, h('p', { class: 'ed-hint' }, t('sideSuggestion')),
+      button({ label: t('sideStartEmpty'), text: t('sideStartEmpty'), cls: 'btn', focus: 'do:side-empty', press: () => { work.side('drawn', true); parts.grid.focus(); } }));
     let more;
     if (asks) more = [h('p', { class: 'ed-words', role: 'status' }, [question.lost && t(across ? 'columnsGo' : 'rowsGo', { n: question.lost }), question.cut && t(`cuts.${question.cut}`)].filter(Boolean).join(' ')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:yes', onclick: work.yes }, t('cut')), h('button', { type: 'button', class: 'btn', 'data-focus': 'answer:no', onclick: work.no }, t('keep'))];
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
-    else if (!work.drawn()) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t(work.madeSide() || resultOf(now()).notes?.includes('side-gone') ? 'sideLocked' : 'sideEmpty'))];
+    else if (!editable) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t('sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];
     else if (tool === 'size') more = [h('span', { class: 'ed-label' }, t('moveAll')), h('div', { class: 'ed-arrows' }, [['left', 'goLeft', [-1, 0]], ['up', 'goUp', [0, -1]], ['down', 'goDown', [0, 1]], ['right', 'goRight', [1, 0]]].map(([called, text, by]) => plain(called, t(text), () => work.shift(by))))];
     else if (tool === 'select') more = work.selected() ? h('div', { class: 'ed-chosen' }, [plain('across', t('flipAcross'), () => work.flip('across')), plain('over', t('flipOver'), () => work.flip('down')), plain('copy', t('copy'), () => work.copy(), t('copyHow')), plain('cut', t('cutOut'), () => work.copy(true)), work.canPaste() && plain('paste', t('paste'), paste), plain('trash', t('empty'), work.empty)])
       : [h('p', { class: 'ed-hint' }, t('selectHow')), work.canPaste() && plain('paste', t('paste'), paste)];
     else more = screen.choices();
     parts.top.classList.toggle('ed-asks', asks);
+    parts.top.classList.toggle('ed-suggest', suggested);
     const on = el.getRootNode().activeElement, answered = parts.top.contains(on) && on.dataset.focus?.startsWith('answer:') && !question;
-    redraw(parts.top, tabs, more, h('span', { class: 'ed-grow' }),
-      work.drawn() ? button({ label: t('sizeTitle', { w, h: tall }), title: t('size'), text: t('sizeOf', { w, h: tall }), cls: 'ed-count', focus: 'size', on: tool === 'size', press: () => work.tool(tool === 'size' ? 'pencil' : 'size') }) : null);
+    redraw(parts.top, tabs, hint, more, h('span', { class: 'ed-grow' }),
+      editable ? button({ label: t('sizeTitle', { w, h: tall }), title: t('size'), text: t('sizeOf', { w, h: tall }), cls: 'ed-count', focus: 'size', on: tool === 'size', press: () => work.tool(tool === 'size' ? 'pencil' : 'size') }) : null);
     if (answered) parts.grid.focus();                          // (the button is gone, and what it was about is on the grid)
   }
   // ---------- keys ----------

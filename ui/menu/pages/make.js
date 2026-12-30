@@ -6,12 +6,13 @@
 // (../../made.js).
 import { companionName } from '../../content.js';
 import { wordsFor } from '../../made-words.js';
+import { plain } from '../../search.js';
 import { t } from '../../strings.js';
 import { find, foundBy } from '../find.js';
 import { page } from '../page.js';
-import { btn, fold, icon, link, nobody, search } from '../parts.js';
+import { answerButton, btn, fold, icon, link, nobody, search } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
-import { h } from '../tree.js';
+import { h, kept } from '../tree.js';
 import { SIGNS, figure, flat } from './make-signs.js';
 import { bin, theirsOf, toBin, yours } from './make-yours.js';
 
@@ -44,15 +45,17 @@ function first(place, does) {
 }
 // What there is to say of files, as `files` in made.js gives it.
 export function fileRows({ isOpening, tooMany, answers, problems }) {
-  const answer = ({ key, file, asked, text, isBusy, buttons }) => h('div', { key, class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
-    h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file), h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
-    buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => btn(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }))) : null);
+  const answer = ({ key, file, asked, text, isBusy, buttons, cancel, since }) => h('div', { key,
+    onkeydown: cancel ? event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } } : null,
+    class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
+    file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
+    buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => answerButton(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }, since))) : null);
   return [
     ...answers.map(answer),
     tooMany ? h('div', { class: 'note answer', key: 'too many' }, h('p', {}, tooMany)) : null,
     isOpening ? h('div', { class: 'note', key: 'opening', role: 'status' }, h('p', {}, t('made.opening'))) : null,
     problems.length ? h('section', { key: 'problems', 'data-section': 'problems', 'aria-label': t('made.problems') }, h('h2', {}, t('made.problems')),
-      problems.map(({ file, text }, i) => h('div', { class: 'note answer', key: String(i) }, file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, text)))) : null,
+      problems.map(answer)) : null,
   ];
 }
 
@@ -84,12 +87,17 @@ function who(place, does) {
   let parts = [[t('onScreen'), then.on], [t('make.others'), [...then.others, ...Object.keys(all).filter(id => !then.on.includes(id) && !then.others.includes(id))]]];
   const found = query && find(all, query);
   if (found) parts = [[t('frame.search'), found.ids]];
-  const one = ({ id, its: { full, make: begin, isBusy = false } }, i) => {
-    const focus = `who:${id}`, name = companionName(all[id].design);
+  const { maker, ownMoves } = does.around;
+  const begun = place.step.kind === 'animation' && ownMoves ? maker.list?.().fresh ?? [] : [];
+  const drafts = begun.filter(row => !row.locked && !all[row.id] && (!query || plain(row.name).includes(plain(query))))
+    .map(row => ({ id: row.id, draft: row, its: { full: t('made.hat.no.unfinished', { name: row.name }) } }));
+  const one = ({ id, draft, its: { full, make: begin, isBusy = false } }, i) => {
+    const focus = `who:${id}`, name = draft?.name ?? companionName(all[id].design);
+    const picture = draft && maker.pictureOf(draft, EVEN.small);
     return h('button', { type: 'button', key: id, 'data-focus': focus, class: `tile whole${full ? ' locked' : ''}`, title: full, 'aria-disabled': full ? 'true' : null, 'aria-busy': isBusy ? 'true' : null, tabindex: i ? '-1' : null, onclick: () => { if (!full) begin(focus); } },
-      h('span', { class: 'sign', key: 'sign' }, pic(all[id], EVEN.small)), h('span', { class: 'name', key: 'name' }, isBusy ? t('made.copying', { name }) : name, foundBy(found?.why, id)));
+      h('span', { class: 'sign', key: 'sign' }, draft ? picture && kept('picture', picture) : pic(all[id], EVEN.small)), h('span', { class: 'name', key: 'name' }, draft ? full : isBusy ? t('made.copying', { name }) : name, foundBy(found?.why, id)));
   };
-  const shown = parts.map(([heading, ids]) => [heading, some(ids)]).filter(([, those]) => those.length);
+  const shown = parts.map(([heading, ids], i) => [heading, i === parts.length - 1 ? [...some(ids), ...drafts] : some(ids)]).filter(([, those]) => those.length);
   return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, count: shown.reduce((n, [, those]) => n + those.length, 0), find: text => does.turn({ query: text }) }) },
     shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, h('h2', {}, heading), h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
       : nobody(does));

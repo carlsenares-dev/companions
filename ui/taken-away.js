@@ -102,10 +102,13 @@ export function createTakenAway(ctx) {
   }
 
   // ---------- deleting ----------
-  const restore = (one, rev) => (rev === undefined ? things.restore(one.for, one.id) : things.restore(one.for, one.id, rev));
+  const restore = (one, rev) => {
+    if (rev && typeof rev === 'object') return things.restore(one.for, rev);
+    return rev === undefined ? things.restore(one.for, one.id) : things.restore(one.for, one.id, rev);
+  };
   // (What it's chosen for stays as it is, so it's there again as soon as it's back.)
   const remove = withUndo(async (one, byKey) => {
-    const answer = await during(askForGood(things.remove(one.for, one.id), one.name)), { rev, refused } = answer, no = refused && whyNot(one, answer);
+    const answer = await during(askForGood(things.remove(one.for, one.id, one.shown), one.name)), { undo: rev = answer.rev, refused } = answer, no = refused && whyNot(one, answer);
     if (answer.cancelled) return;
     if (refused && ctx.asks?.(one, answer)) return;
     if (refused?.code === 'gone') { goes(one, 'delete', no); return; }
@@ -150,7 +153,7 @@ export function createTakenAway(ctx) {
   // ---------- discarding ----------
   // isNew: it was never used, so with its unfinished changes all of it goes.
   const discard = withUndo(async (one, isNew, byKey) => {
-    const { refused, cancelled, permanent } = await during(askForGood(things.discard(one.for, one.id), one.name, !isNew));
+    const { refused, cancelled, permanent, undo: token } = await during(askForGood(things.discard(one.for, one.id, one.shown), one.name, !isNew));
     if (cancelled) return;
     if (refused?.code === 'gone' && isNew) { goes(one, 'discard', refused.text); return; }
     if (refused) { ctx.fail(one, refused.text, refused.text); return; }
@@ -158,7 +161,7 @@ export function createTakenAway(ctx) {
     const text = isNew ? t('made.discarded', { name: one.name }) : t('made.changesDiscarded');
     if (permanent) { leaves(one, called(one, 'discard'), text, null, () => !ctx.find(one)?.draft); redraw(); ctx.focus(...ctx.afterIt(one)); return; }
     const step = goesWithUndo(one, { name: t('made.discardOne', { name: one.name }), from: called(one, 'discard'), text,
-      back: () => things.undoDiscard(one.for, one.id), isAway: () => { const is = ctx.find(one); return isNew ? !is : !!is && !is.draft; } });
+      back: () => token ? things.restore(one.for, token) : things.undoDiscard(one.for, one.id), isAway: () => { const is = ctx.find(one); return isNew ? !is : !!is && !is.draft; } });
     afterwards(one, byKey);
     return step;
   });
