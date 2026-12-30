@@ -207,6 +207,7 @@ export default {
   label: 'Soap bubble',
   size: 'medium',
   down: true,
+  needs: { down: DROP[0] + 2, sky: SKY },
   often: 2.5,
   travel: (spot, g, from) => floatDown(spot, g, from),
 };

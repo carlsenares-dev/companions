@@ -7,6 +7,7 @@ import { clockNow } from '../engine/clock.js';
 import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
 import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
+import { APART, hasRoomFor } from '../engine/foe-room.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft } from '../engine/world.js';
@@ -231,11 +232,11 @@ export function createPlayer(rt) {
   async function onAnother(gA, gB, move) {
     const rests = (why = 'skin') => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, why); return it; };
     if (rests()) return;
-    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
+    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + APART * U;
     // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
     const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
     let base = me.anchor ? baseOf(me.anchor) : FLOOR, ends = endsOf(base);
-    if (!ends || ends[1] - ends[0] < room + 40 * U || move.fits?.({ far: 26, same: true, drop: 0, room: base.geom().y / U - 16 }) === false) ends = endsOf(base = FLOOR);
+    if (!ends || ends[1] - ends[0] < room + 40 * U || !hasRoomFor(move, base.geom().y / U)) ends = endsOf(base = FLOOR);
     const x1 = base.geom().x1, side = Math.sign(o.x - me.x) || 1, x = clamp(me.x, ...(side > 0 ? [ends[0] + 14 * U, ends[1] - room - 14 * U] : [ends[0] + room + 14 * U, ends[1] - 14 * U]));
     const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
     // (What it does can be a file of its own: they wait a moment for it, and without it nothing comes of this.)

@@ -23,12 +23,25 @@
 //     smallTrip: (me, dx, dy) => true,                      // a near trip that has a small way in Ambient and Relaxed
 //     room: me => true,                                     // ... that says itself whether there's room for it where it is, before it is picked (idle-room.js): then
 //                                                           // nobody measures how far it reaches (tools/idle-reach.mjs). It asks the same again as it begins
+//     needs: { up: 26, sky: 47 },                           // how much room its trip or its own thing takes, in its pixels: the menu's big picture gives it that much (maker/scene-world.js);
+//                                                           // on the screen nobody asks. Left out: it does with a window a hop high, one a bit higher than itself, and the floor between
+//                                                           // them. Or (me) => it. Whatever turns into another way, or comes to nothing, with less room says it here:
+//                                                           //   up      how high the window is that it goes up onto, or that it needs for the drop beside it
+//                                                           //   down    how high the window is that it comes down from
+//                                                           //   sky     how much there is over that window (or over the floor), itself and all it puts up there counted
+//                                                           //   ledge   how wide the top of the window is that it goes up onto
+//                                                           //   floor   how much floor there is, from the window at the left on (it begins at two fifths of it)
+//                                                           //   across  true: it goes from the one window over to the other
+//                                                           //   bare    true: only the floor, no window
+//                                                           //   kin     true: another one of its own kind, there with it
+//                                                           //   fits    (high, size) => whether there is room for it where the ground is so many of its pixels down, size screen
+//                                                           //           pixels each: for a rule that no number says
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
 //                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself.
 //                                                           // later: it came to be when many had chosen among the others (catalog.js); blow: in a duel it is this one, as blows.js has them; odds: how often
-//                                                           // that hits, whoever it is for; partner: its Show me takes another companion
+//                                                           // that hits, whoever it is for; partner: its Show me takes another companion; needs: as below
 //     kit: (me, f) => ({ moves, fits, may, guards, guard }), // which of its moves it brings along to a duel, and from where each may begin (playerfight.js)
 //     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight", one name or a list to pick from: fights.js)
 //     clear: (me, foe) => [{ side, over, after }, ...],     // ... that can miss: the ways out of it (abilities/miss.js)

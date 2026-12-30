@@ -127,7 +127,13 @@ export function saving({ clock: { now, sleep }, running, until, windows, setting
     for (let times = 0; times < 8; times++) {
       if (app.exit) return;
       const { open, why } = await looks(app);
-      if (why || !open.length) return;
+      if (why) return;
+      if (!open.length) {
+        // (It is gone from the screen a moment before the app has its answer. Until then the app opens no other one.)
+        const waits = () => { app.log.read(); return 'asks' in (app.log.entries.findLast(e => e.kind === 'save_as') ?? {}); };
+        for (const end = now() + 5000; waits() && now() < end && !app.exit;) await sleep(100);
+        return;
+      }
       const button = open[0].asks ? 'no' : 'cancel';
       await does(`clears up: presses "${button}"`, () => windows.press(app.pid, button));
       await sleep(500);

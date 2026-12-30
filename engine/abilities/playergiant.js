@@ -309,6 +309,11 @@ function seats(friends, i, x) {
 export default {
   label: 'Builds giant',
   size: 'big',
+  // (Its blocks are whole pixels, as in stageOn: on some grounds it is only high enough beside a smaller builder.)
+  needs(me) {
+    const { tall } = takeApart(me), least = SMALLEST * heightOf(me) / me.s;
+    return { bare: true, sky: least / TALLEST, fits: (high, s) => Math.min(s, Math.floor(high * s * TALLEST / tall)) >= least * s / tall };
+  },
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;

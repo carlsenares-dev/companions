@@ -10,13 +10,19 @@ if (inFrame) {
   import('/engine/companion.js').then(({ cast }) => { window.cast = cast; });
   import('/engine/stage.js').then(({ props }) => { window.things = props; });
   import('/runtime/showme.js').then(() => import('/engine/abilities.js')).then(({ ability }) => { window.ability = ability; });
-  if (parent.quick) window.quick = quickClock();
+  if (parent.quick) {
+    window.quick = quickClock();
+    // (It stands still while a friend is loaded for a move: nobody would come in time.)
+    window.bring = async ids => { const goesOn = quick.stops(); try { return await (await import('/engine/designs.js')).loadDesigns(ids); } finally { goesOn(); } };
+    import('/tools/webkit/move-seen.js').then(its => Object.assign(window, its));
+  }
 }
 function quickClock() {
-  let time = 1000, id = 0;
+  let time = 1000, id = 0, stopped = 0;
   const waiting = new Map(), turn = new MessageChannel();
-  turn.port1.onmessage = () => { time += 33; const all = [...waiting.values()]; waiting.clear(); for (const does of all) does(time); };
-  return { now: () => time, requestFrame(does) { waiting.set(++id, does); turn.port2.postMessage(0); return id; }, cancelFrame: one => waiting.delete(one) };
+  turn.port1.onmessage = () => { if (stopped) { setTimeout(() => turn.port2.postMessage(0), 5); return; } time += 33; const all = [...waiting.values()]; waiting.clear(); for (const does of all) does(time); };
+  return { now: () => time, requestFrame(does) { waiting.set(++id, does); turn.port2.postMessage(0); return id; }, cancelFrame: one => waiting.delete(one),
+    stops() { stopped++; return () => { stopped--; }; } };
 }
 
 export async function checkInScene(design) {

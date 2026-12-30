@@ -10,11 +10,14 @@
 //   cost     how long fifteen take to come, and how much of its time the page has left with them
 //   close    opened and closed ten times
 //   every    (only when it's named) every move of every companion, quickly: those that come to nothing, but for the ones that
-//            scene-keys.js names, are what fails. --who bit,fox: only theirs. All of them take longer than one run may
+//            scene-keys.js names, and those that are played as another one (webkit/move-seen.js) are what fails: a trip that is
+//            only a hop, a thing of its own that is only a look around, an attack with another weapon. The made-up player skins
+//            (tools/skin/test-skins.mjs) are in it as skin-<name>. --who bit,skin-keeper: only theirs. All of them take longer
+//            than one run may
 //   node tools/check-scene.mjs [part ...] [--engine WebKit|Chrome] [--who id,id]
 // Three files of the frame are changed on the way to the browser: the check of the designs lets those through that throw, and
 // shows the page what is in the frame (webkit/scene-check.js), the app's functions are put in first (webkit/stage-app.js), and
-// for `every` its clock runs as fast as it can. The rest is as it ships.
+// for `every` its clock runs as fast as it can, and the page gets at the scene. The rest is as it ships.
 import { checkInEngines } from './lib/in-engines.mjs';
 
 const replaced = (text, old, next, file) => { if (text.split(old).length !== 2) throw new Error(`${file} has no ${old}`); return text.replace(old, next); };
@@ -25,7 +28,7 @@ await checkInEngines({
     if (path === '/maker/scene-check.js') return read('tools/webkit/scene-check.js');
     if (path === '/maker/scene-check.shipped.js') return read('maker/scene-check.js');
     if (path === '/maker/scene.html') return replaced(await read(path), '<script src="stage-lock.js">', '<script src="/tools/webkit/stage-app.js"></script><script src="stage-lock.js">', path);
-    if (path === '/maker/scene.js') return replaced(await read(path), 'createSceneShow({ ', 'createSceneShow({ clock: window.quick, ', path);
+    if (path === '/maker/scene.js') return replaced(await read(path), 'const show = createSceneShow({ ', 'const show = window.show = createSceneShow({ clock: window.quick, bring: window.bring, ', path);
     return undefined;
   },
 });

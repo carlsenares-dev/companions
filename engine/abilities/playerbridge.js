@@ -31,7 +31,7 @@ const SLIPS = 0.22;              // how often it slips where it could, but never
 const SAFE = 34;                 // it only slips this high above the ground at least, its pixels
 const NEAR = 5;                  // going up it leaves at most this many blocks to bridge
 const STEP = 12;                 // higher than this (its pixels) isn't a hop any more: it stacks itself up
-const DROP = 26;                 // deeper than this it drops instead of hopping
+export const DROP = 26;          // deeper than this it drops instead of hopping
 const CLEAR = 8;                 // it drops this far past the end of its bridge, so it's clear of them
 const FASTEST = 64;              // running backwards, its pixels per second
 const RUNS_ON = 260, WIGGLES = 780, NOTICES = 270;   // ms over nothing: still running, only waving its arms, and seeing it
@@ -349,6 +349,7 @@ export default {
   label: 'Builds bridge',
   size: 'big',
   smallTrip: (me, dx, dy) => Math.abs(dx) <= 40 * me.s && Math.abs(dy) <= STEP * me.s,
+  needs: { across: true },
   travel: (spot, g, from) => cross(spot, g, from, { calm: quietTrip(g.me) }),
 };
 
