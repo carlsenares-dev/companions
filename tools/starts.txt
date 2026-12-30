@@ -1460,10 +1460,10 @@ engine/fight-help.js scene runHelper 253a281b5820
 engine/fight-help.js scene comesBack( 31285e4893ec
 engine/fight-help.js scene .play( d784fb81df0f
 engine/fight-help.js scene runHelper 86a3eb4d1ee3
-engine/fights.js scene runHelper 75aa16777171
+engine/fights.js scene runHelper 8b13bdcc6aa5
 engine/fights.js scene runHelper 82e2219659f4
 engine/fights.js scene canHelp ae9584a823be
-engine/fights.js scene runHelper bfa8da7cf5c5
+engine/fights.js scene runHelper a345c1293133
 engine/fights.js scene later 28479a4bbcad
 engine/fights.js scene later b0c53f193159
 engine/fights.js scene bystander( 682e401f5c5a
@@ -1936,6 +1936,7 @@ ui/hats-menu.js scene during( e3be6dfac98b
 ui/hats-menu.js scene during( e07a20372a59
 ui/made-deleted.js scene during( 8e9755010760
 ui/made.js scene during( 7c7be22af9d9
+ui/made.js scene during( 49ace97747f0
 ui/made.js scene during( 0209a512fcbb
 ui/made.js scene during( 38b11588a78a
 ui/made.js scene during( 19b28c36b6cf

@@ -15,6 +15,7 @@
 
 import { atRest } from './at-rest.js';
 import { asDrawing } from './block.js';
+import { leftOut } from './opened.js';
 import { isSwitched } from './play-moments.js';
 import { bringPictures } from './plays-here.js';
 import { headOf } from './rig.js';
@@ -25,15 +26,19 @@ const looksOf = (design, { view }) => { const { body } = asDrawing(design); retu
 // A skin that a person made of another one counts as that one too ("from").
 const rests = ({ look, design }, { notIn }) => !!notIn && [look.key, design.skins?.[look.key]?.from].some(key => notIn.includes(key));
 
-// Whether this one plays for the companion as it is now: it's in its design, doesn't rest in the skin it wears, and that
-// skin has its pictures (one with drawings of its own can lack them). Asked again while it plays, since each of these
-// can change meanwhile.
-export function plays(me, play) {
+// Whether this one goes with the companion as it is now: it's in its design, doesn't rest in the skin it wears, and that
+// skin has its pictures (one with drawings of its own can lack them).
+export function goesWith(me, play) {
   if (!me.design.plays?.includes(play) || rests(me, play)) return false;
   const looks = looksOf(me.look.design || me.design, play);
   return play.steps.every(([look]) => looks[look]?.art);
 }
-export const playsOf = me => (me.design.plays || []).filter(play => plays(me, play));
+// Whether "Less flashing" leaves it out now, as one from a file that somebody opened.
+export const isLeftOut = (design, play) => leftOut(play.id) || leftOut(playName(design, play));
+// Whether it plays, then. Asked again while it plays, since each of these can change meanwhile.
+export const plays = (me, play) => goesWith(me, play) && !isLeftOut(me.design, play);
+// (All that go with it: how much room it can need is the same whether they play now or not.)
+export const playsOf = me => (me.design.plays || []).filter(play => goesWith(me, play));
 
 // The one that plays instead of what it does by itself, or null.
 export const playNow = (me, as) => me.design.plays?.find(play => play.as === as && plays(me, play)) ?? null;

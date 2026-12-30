@@ -75,15 +75,15 @@ function keepDrafts(files) {
 
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
-// Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
+// Give the same one to another app and it is the app started again. problems: the files it couldn't use. width, height: of each monitor.
 // saves: false for a run that couldn't read the settings, and so saves none. newerSettings: because a newer app wrote them.
 // settingsKeptAside: the name a damaged file was kept under. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
 // the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
 // modes: the screen has a mode (modes.rs), Lively until kept.store.mode or somebody says another one. Without it the pages get none.
 // No clock ends Wild here: app.wildIsOver() does.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false, modes = false }) {
-  const SIZE = { width, height: 800 };
+export async function startApp({ browser, server, kept, problems = [], width = 1200, height = 800, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, notice = null, pixels = [1, 1], frozen = false, modes = false }) {
+  const SIZE = { width, height };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
     kept, asked: [], errors: [], windows: {}, pixels,
@@ -364,7 +364,7 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.number = ++app.pages;
         const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
-          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }),
+          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, notice: kept.store['desktop.flashingTold'] ? null : notice, offer: app.offerShown ? null : app.offer }),
           debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
         app.attached?.(label);
         return config;
@@ -373,6 +373,10 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         if (i !== 0 || !self.ready || args.page !== self.number) return false;
         if (args.kind === 'hint' && hint && !kept.store['desktop.hinted']) {
           if (args.shown) kept.store['desktop.hinted'] = '1';
+          return true;
+        }
+        if (args.kind === 'flashing' && notice && !kept.store['desktop.flashingTold']) {
+          if (args.shown) kept.store['desktop.flashingTold'] = '1';
           return true;
         }
         if (args.kind === 'accessibility' && app.offer && !app.offerShown) {

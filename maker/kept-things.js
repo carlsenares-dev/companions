@@ -81,7 +81,8 @@
 //   noMore(companion)           why there can't be one more, { code, text }, or null. `add` is refused with just that
 //   isFree(id)                  nothing has this id and nothing had it
 //   isThere(id)                 something is kept with this id, also when this version can't read it
-//   add, change                 promises for the thing as it's kept then (nothing: just as it was given)
+//   add, change                 promises for { its, kept }: the thing as it's kept then (none: just as it was given), and { into, rev }, the file it
+//                               was written to and the number that has got (none: not known)
 //   remove, restore             promises; the first is for the number of the deletion, for the second one. removeForGood(companion, id, thing):
 //                               when a place can be without room for what it deletes. Only that very thing goes: with another one
 //                               there by then, it rejects with "changed". All of these reject as a host does (the codes:
@@ -101,7 +102,7 @@ import { fileNameFor } from './file-name.js';
 const codeOf = error => error?.code;
 export const say = (code, key, vars) => ({ refused: { code, text: t(key, vars) } });
 // What didn't work, in a kind's own words, or else in those for any companion (made.no.…).
-export const refuseWith = words => (code, otherwise = 'failed') => (Object.hasOwn(words, code ?? '') ? say(code, words[code]) : refuseIn(code, otherwise));
+export const refuseWith = words => (code, otherwise = 'failed', at) => (Object.hasOwn(words, code ?? '') ? say(code, words[code]) : refuseIn(code, otherwise, at));
 
 // The place for companions of ours, and for everybody: a file for each thing, as takeIn in maker/companions.js keeps the ones from somebody.
 //   format           of those files
@@ -119,6 +120,7 @@ export function ourPlace(runtime, files, { format, thingIn, idOf, write, others 
     if (problem || locked) throw Object.assign(new Error(`The file of ${id} can't be read back: ${problem ?? 'something in it is unknown'}`), { code: problem === 'too-big' ? problem : 'failed' });
     return text;
   }
+  const written = async (companion, thing, on) => { const into = idOf(thing); return { kept: { into, rev: await files.save(into, textOf(companion, thing), on) } }; };
   const isIn = (companion, file) => file?.kind === format && listOf(format, file.for) === companion;
   return {
     ready: files.ready,
@@ -142,9 +144,9 @@ export function ourPlace(runtime, files, { format, thingIn, idOf, write, others 
       const one = idOf(thing), refused = noMore();
       if (refused) throw Object.assign(new Error('There are as many of them as there may be.'), { code: refused.code, refused });
       adding.add(one);
-      try { await files.save(one, textOf(id, thing), 0); } finally { adding.delete(one); }
+      try { return await written(id, thing, 0); } finally { adding.delete(one); }
     },
-    change: async (id, thing, on) => { await files.save(idOf(thing), textOf(id, thing), on); },
+    change: written,
     remove: (id, one, on) => files.remove(one, on),
     restore: (id, one, rev, which) => files.restore(one, rev, which),
     ...others,
@@ -255,17 +257,19 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       let answer;
       try { answer = await job(placeOf(id), id, one, key); } catch (error) {
         if (codeOf(error) !== 'changed') console.error(error);
-        answer = error.refused ? { refused: error.refused } : refuse(codeOf(error), 'not-saved');
+        // (A press on “Use it” leaves the editor open, and says so.)
+        const isUnsaved = pressed && (error.refused ?? error).code === 'write-failed';
+        answer = error.refused && !isUnsaved ? { refused: error.refused } : refuse(codeOf(error), 'not-saved', isUnsaved ? 'made.draft.use.' : undefined);
       }
       if (pressed) pressed.refused = answer.refused ?? null;
       return answer;
     });
   };
   // onScreen: false in the answer: the draft stays.
-  // thing: what was kept. its: how it's kept, when that isn't just as it was given.
-  async function choose(draft, id, one, pressed, thing, its, isNew = false) {
+  // thing: what was kept. its: how it's kept, when that isn't just as it was given. kept: as from add and change; the answer has it as usedIn.
+  async function choose(draft, id, one, pressed, thing, { its, kept }, isNew = false) {
     pressed.how = await choices.choose(pressed.whose, pressed.number, () => kind.whenUsed(pressed.whose, thing, one, isNew));
-    return { id: draft, ...(its && { source: workOf(id, its) }), ...(isRefused(pressed.how) && { onScreen: false }) };
+    return { id: draft, ...(its && { source: workOf(id, its) }), ...(kept && { usedIn: kept }), ...(isRefused(pressed.how) && { onScreen: false }) };
   }
   const asUsed = (id, thing) => kind.asUsed?.(id, thing) ?? thing;
   // (How it's kept goes by the companion's design. Where that isn't loaded yet, it's loaded before anything is written.)
@@ -292,14 +296,14 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (place.get(id, one)) return refuse('changed');
       const was = kind.inWork(source), thing = await willUse(place, id, was), given = cleanName(name ?? ''), its = given && given !== t(kind.unnamed) ? given : freeName(id, was);
       naming.set(key, its);
-      let kept;
-      try { kept = await place.add(id, called(thing, { id: one, name: its })); } finally { naming.delete(key); }
-      return choose(draft, id, one, pressed, thing, kept ?? (thing === was ? undefined : thing), true);
+      let added;
+      try { added = await place.add(id, called(thing, { id: one, name: its })); } finally { naming.delete(key); }
+      return choose(draft, id, one, pressed, thing, { its: thing === was ? undefined : thing, ...added }, true);
     }, pressed),
     changeDrawn: (draft, { source, name, pressed }, isIt) => inFile(draft, async (place, id, one) => {
       const was = kind.inWork(source), thing = await willUse(place, id, was);
-      const { refused, its } = await change(place, id, one, now => (isIt(workOf(id, now), side.asUsed(draft, source)) ? called(thing, { id: one, name: cleanName(name ?? '') || nameIn(now) }) : null));
-      return refused ? { refused } : choose(draft, id, one, pressed, thing, its ?? (thing === was ? undefined : thing));
+      const { refused, ...changed } = await change(place, id, one, now => (isIt(workOf(id, now), side.asUsed(draft, source)) ? called(thing, { id: one, name: cleanName(name ?? '') || nameIn(now) }) : null));
+      return refused ? { refused } : choose(draft, id, one, pressed, thing, { its: thing === was ? undefined : thing, ...changed });
     }, pressed),
     // What it would be once it's used: a kind can keep it as another one then.
     asUsed(draft, source) {
@@ -387,8 +391,8 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     },
     named: answer => named(answer),
   };
-  // Writes what `make` gives for the thing that is there now; once more when somebody was faster. Resolves to { its }, the thing as it's
-  // kept then, or to why not.
+  // Writes what `make` gives for the thing that is there now; once more when somebody was faster. Resolves to what the place's change gives, or
+  // to why not.
   async function change(place, id, one, make) {
     for (let retried = false; ; retried = true) {
       const now = place.get(id, one);
@@ -396,7 +400,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
       if (now.locked) return refuse('newer');
       const next = make(now.thing);
       if (!next) return refuse('changed');
-      try { return { its: await place.change(id, next, now.on) }; } catch (error) { if (codeOf(error) !== 'changed' || retried) throw error; }
+      try { return await place.change(id, next, now.on); } catch (error) { if (codeOf(error) !== 'changed' || retried) throw error; }
     }
   }
   work = drafts.forKind(kind.draft, side);

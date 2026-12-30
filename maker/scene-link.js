@@ -36,7 +36,9 @@
 //
 // All that is wanted is kept here, so a frame that is lost is followed by another one that is told all of it. What was playing
 // has ended then.
+import { lessFlashing } from '../engine/less-flashing.js';
 import { isMadeId } from '../engine/made-name.js';
+import { openedText } from '../engine/opened.js';
 import { createFrameLink } from './frame-link.js';
 import { checkInScene } from './scene-check.js';
 import { showsHere } from './scene-keys.js';
@@ -128,9 +130,15 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     pass();
   }
 
+  // What "Less flashing" leaves out (engine/opened.js), for the frame's own engine. It has that before anybody comes into it.
+  function giveCalm() {
+    const calm = { on: lessFlashing(), opened: openedText() }, was = kept.get('calm') ?? { on: false, opened: '[]' };
+    if (calm.on !== was.on || calm.opened !== was.opened) keep('calm', calm);
+  }
   // ---------- what is to be seen ----------
   function show(wants) {
     if (gone) return;
+    giveCalm();
     wanted = wants && { scene: wants.scene, cast: wants.cast.map(({ id, design, settings }) => ({ id, design, settings: structuredClone(settings ?? {}) })),
       front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden, blocks: structuredClone(wants.blocks ?? []), hats: structuredClone(wants.hats ?? []), colors: structuredClone(wants.colors ?? []) };
     if (wanted) next = wanted;

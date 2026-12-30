@@ -37,13 +37,17 @@ const rows = async window => (await window.drafts.deleted()).rows;
 // Once, right after this window has saved the companion: does(), of which everybody has heard by then.
 const meanwhile = (window, does) => { let n = 0; window.hook = async (go, what) => { const answer = await go(); if (what === 'made.save' && !n++) { await does(); await settle(); } return answer; }; };
 
-each('another window finishes a skin of it, or gives it another name, before the switch is asked for: it’s on', async (w, window) => {
+each('another window finishes a skin of it, or gives it another name, before the switch is asked for: it’s on, and the draft stays, in no list, until it’s opened', async (w, window) => {
   const other = await joins(w);
   for (const [does, name] of [[() => makes(other, 33), NAME], [() => other.made.change(ID, { name: 'Moss' }), 'Moss']]) {
     ok(await window.drafts.open(ID));
     meanwhile(window, does);
     assert.equal(ok(await wishes(window)).became, 'kept');
-    assert.deepEqual([isOn(window), w.drafts().size, await rows(window), window.made.drawing(ID).name], [true, 0, [], name]);
+    assert.deepEqual([isOn(window), w.drafts().size, await rows(window), window.made.drawing(ID).name], [true, 1, [], name]);
+    // (Nothing in it is its own: the name it had was the companion's.)
+    assert.deepEqual(window.drafts.all(), []);
+    const { from, name: called } = ok(await window.drafts.open(ID));
+    assert.deepEqual([from, called, w.drafts().size, await rows(window)], ['companion', name, 0, []]);
     await turnsOff(window);
   }
   assert.deepEqual(sourceIn(w).skins.map(shade), [33]);
