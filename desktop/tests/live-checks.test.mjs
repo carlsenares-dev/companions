@@ -403,6 +403,55 @@ test("where the Dock can't be looked at, what needs it is not tested", async () 
   only(r.open, MINIMIZED, AGAIN, FROM_DOCK);
 });
 
+// ---------- the modes ----------
+const inModes = (wrong, system = 'Windows') => run([].concat(wrong), { only: ['modes'], system });
+const IN_WILD = 'started with Wild in the settings', WILD_OVER = 'when the time of Wild is over', TO_AMBIENT = 'Ambient chosen in the settings window', OF_THEIR_OWN = 'a mode of its own for bit and Still for robot',
+  TO_STAY = 'Wild chosen there has an end', STILL_WILD = 'at the next start it is Wild still', IN_PLACE = 'Wild stays, and robot at Still';
+test('the modes: a good app passes on both systems, in less than three minutes', async () => {
+  for (const system of ['Windows', 'macOS']) {
+    const r = await inModes([], system);
+    only(r.failed); only(r.open);
+    for (const check of [IN_WILD, WILD_OVER, STILL_WILD, IN_PLACE, ...(system === 'Windows' ? [TO_AMBIENT, OF_THEIR_OWN, TO_STAY] : [])]) assert.equal(r.one(check).status, 'pass', check);
+    assert.equal(r.results.filter(x => x.name.startsWith('its log has no errors')).length, 2);
+    assert.match(r.one(WILD_OVER).detail, /^[0-2]\.\d s after its end$/);
+    assert.ok(r.results.reduce((sum, { seconds }) => sum + seconds, 0) < 180);
+    assert.equal(r.notes.some(n => n.includes('can not be asked on macOS')), system === 'macOS');
+  }
+});
+
+for (const [wrong, details, system] of [
+  ['the overlay is not given the mode at the start', [[IN_WILD, /the page of overlay-0 was given lively at the start, not wild/], [STILL_WILD, /was given lively at the start, not wild/]]],
+  ['the overlay is not given the mode at the start', [[IN_WILD, /was given lively at the start, not wild/], [STILL_WILD, /was given lively at the start, not wild/]], 'macOS'],
+  ['Wild never ends', [[WILD_OVER, /the app says relaxed, by time: after \d+ s its log says nothing of another mode/]]],
+  ['Wild never ends', [[WILD_OVER, /its log says nothing of another mode/]], 'macOS'],
+  ['Wild is over too early', [[WILD_OVER, /Wild was over (19|20)\.\d s too early/]]],
+  ['the end of Wild stays saved', [[WILD_OVER, /the settings: after 10 s have \{"mode":"relaxed","until":\d+\} as the mode, not \{"mode":"relaxed"\}/]]],
+  ['the overlay is not told of another mode', [[WILD_OVER, /relaxed on every page: after 5 s the page of overlay-0 was not told/], [TO_AMBIENT, /ambient on every page: .* was not told/], [TO_STAY, /wild on every page: .* was not told/]]],
+  ['the overlay is not told of another mode', [[WILD_OVER, /the page of overlay-0 was not told/]], 'macOS'],
+  ['the overlay hears of another mode and stays in the old one', [[WILD_OVER, /the screen's mode: the page of overlay-0 says wild, not relaxed/], [TO_AMBIENT, /says wild, not ambient/]]],
+  ['the settings window can not choose a mode', [[TO_AMBIENT, /the settings window answers false to set\(ambient\)/], [TO_STAY, /answers false to set\(wild\)/]]],
+  ['the overlay is not told of a mode of their own', [[OF_THEIR_OWN, /bit's own mode: the page of overlay-0 says null, not lively/]]],
+  ['one at Still goes about', [[OF_THEIR_OWN, /robot left its place on floor for floor, at Still/], [IN_PLACE, /robot left its place on floor/]]],
+  ['one at Still goes about', [[IN_PLACE, /robot left its place on floor/]], 'macOS'],
+  ['Wild that is to stay keeps its end', [[TO_STAY, /it is to stay, and the app still says that it ends/]]],
+  ['Wild that stays is over at the next start', [[STILL_WILD, /the page of overlay-0 was given ambient at the start, not wild/]]],
+  ['Wild that stays is over at the next start', [[STILL_WILD, /was given ambient at the start, not wild/]], 'macOS'],
+  ['their own modes are gone at the next start', [[STILL_WILD, /bit's own mode: the page of overlay-0 says null, not lively/], [IN_PLACE, /robot left its place/]]],
+  ['their own modes are gone at the next start', [[IN_PLACE, /robot left its place/]], 'macOS'],
+]) {
+  test(`the modes: ${wrong}${system ? `, on ${system}` : ''}`, async () => {
+    const r = await inModes(wrong, system);
+    only(r.failed, ...details.map(([check]) => check)); only(r.open);
+    details.forEach(([, detail], i) => assert.match(r.failed[i].detail, detail));
+  });
+}
+
+test('the modes: where the pages of the app can not be asked, that is not tested', async () => {
+  const r = await inModes('its pages can not be asked');
+  only(r.failed);
+  only(r.open, IN_WILD, WILD_OVER, TO_AMBIENT, OF_THEIR_OWN, TO_STAY);
+});
+
 // ---------- what isn't saved when the window closes or the app quits ----------
 const unsaved = wrong => run([].concat(wrong), { only: ['unsaved'] });
 const CLOSED = 'closed while the app can not keep it', QUIT = 'Quit while the app can not keep it';

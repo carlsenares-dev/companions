@@ -2274,6 +2274,13 @@ const STRIPS = [
         arrive(me, spot);
       } finally { setMode(null); }
     } },
+  // How they say hello (abilities/playerbows.js), and how the others answer (abilities/helloback.js).
+  { id: 'player-hello', title: 'Player skins: hello', S: 3, w: 58, h: 34, frames: 18, wrap: 6, start: [0, 18], blocks: [[0, 58, 6]], cast: ['bit', 'fox', 'ares', 'jiangshi', 'ghost'],
+    about: 'Down and up again a few times, always at the same speed. Sometimes that is all, sometimes it holds its sword up in between, and sometimes it cuts the air with it. Another player skin answers with a greeting of its own, most others crouch back, a stiff one hops, one that floats dips. A god bends its knees to nobody: it nods, in a light of its own, and a few sparks of it come down on whoever greeted it.',
+    rows: ds => [['crouch', null], ['block', null], ['swing', null], ['crouch', ds.bit], ['block', ds.fox], ['swing', testDesign('keeper'), 'block'], ['crouch', ds.ares], ['crouch', ds.jiangshi], ['crouch', ds.ghost]].map(([how, friend, back]) => (
+      { design: testDesign('gardener'), label: `${{ crouch: 'Crouching', block: 'Sword up', swing: 'Cutting' }[how]}\n${friend ? `to ${friend.name}` : 'to you'}`, setup: me => { me.demo = { how, back }; },
+        scene: { start: [0, friend ? 16 : 28] }, with: friend ? [{ design: friend, start: [0, 40] }] : [] })),
+    run: (g, w, [friend]) => (friend ? contest([g, friend], g.me.demo.how, g.me.demo.back) : bowToYou(g, g.me.demo.how)) },
   // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
   { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
     about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',

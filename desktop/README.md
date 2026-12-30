@@ -2116,6 +2116,23 @@ arrive there. A check that needs a ball when nobody makes one within 40 seconds 
 balls where no snow lies yet. It takes about two and a half minutes: a hill
 can be pressed into once it has snowed for a good minute.
 
+The part `modes` is about the modes (`src-tauri/src/modes.rs`), with two companions and two starts:
+
+- started with settings that have Wild for one more minute, every overlay is given Wild; when the time is over the app goes back to
+  Relaxed by itself, not before, every overlay is told, and the settings have Relaxed without an end;
+- the settings window chooses Ambient in its page, with the call the menu has for it (`host.modes`, above): the window and every overlay
+  are in Ambient, and it is saved;
+- one companion gets a mode of its own there and the other one Still: every overlay's page knows both, and the one at Still keeps its place;
+- Wild chosen there has an end, and none any more once it is to stay, in the settings neither;
+- after Quit and another start it is Wild still, both have their own modes, and in 20 seconds of Wild the one at Still doesn't leave its place.
+
+What a page goes by, and the choices in the settings window, are asked of the pages themselves (`tests/live/pages.mjs`), through
+`window.__companions` (Debug switches, above). That works on Windows, where WebView2 opens a port for it on `127.0.0.1` while the
+app of this part runs; its web views' files are in a folder of the test's own then. The web views of macOS have no such port. So
+there nothing is chosen in the settings window, the log alone says what a page was given and told, and the second start gets its
+settings from the test: Wild without an end, and the two modes of their own, of which only Still shows. The tray's items are
+clicked on neither system: the test commands have none for them.
+
 ```sh
 npx tauri build --bundles app --config tests/live/build.json   # Windows: --no-bundle
 node tests/live/run.mjs --app src-tauri/target/release/bundle/macos/Companions.app --take-the-screen
@@ -2138,9 +2155,10 @@ The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live
 saving in `tests/live/saving.mjs`, how they read
 the log in `tests/live/log.mjs`, who takes
 part, the skin that is dropped and the places that are clicked in `tests/live/cast.mjs`, the folders that files are saved in
-in `tests/live/places.mjs`, the system's reports about crashes and hangs in `tests/live/reports.mjs`, and the windows are
+in `tests/live/places.mjs`, how the app's pages are asked in `tests/live/pages.mjs`, the system's reports about crashes and hangs in
+`tests/live/reports.mjs`, and the windows are
 `tests/live/windows.swift` and `windows.cs`. All but the windows has tests without a desktop:
-`tests/live-log.test.mjs` on made-up lines, `tests/live-places.test.mjs` on folders, and
+`tests/live-log.test.mjs` on made-up lines, `tests/live-places.test.mjs` on folders, `tests/live-pages.test.mjs` on made-up pages, and
 `tests/live-checks.test.mjs` runs every check on a made-up desktop (`tests/live-desktop.mjs`), once
 with a good app and then with one thing after another going wrong. `tools/clickable.test.mjs` checks with the real
 engine what is at the places that are clicked.

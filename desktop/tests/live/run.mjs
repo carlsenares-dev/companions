@@ -11,8 +11,8 @@
 // minutes, so on a computer in use it only runs when told so (--take-the-screen; a CI runner has
 // CI=true). Needs Node 22+, and on macOS Xcode's command line tools; no packages.
 //
-// Parts (--only): start, made, unseen, unsaved, files, windows, dock (macOS), taskbar (Windows), screen, travel, clicks, snow, life, rest. Each starts the app afresh (made:
-// four times, files: three times, each with what the one before left). Prints a line per check and writes results.json, report.md,
+// Parts (--only): start, made, unseen, unsaved, files, own, windows, free, dock (macOS), taskbar (Windows), screen, travel, clicks, snow, modes, life, rest.
+// Each starts the app afresh (made: four times, files and own: three times, modes: twice, each with what the one before left). Prints a line per check and writes results.json, report.md,
 // each part's app.log and, for failed checks, a picture of the screen with whatever is on it to --out: a new or
 // an empty folder, or one from an earlier run. Exit code 1 on a failure, and with --all also when something
 // could not be tested: for a computer that is known to manage everything. The checks themselves are in checks.mjs.
@@ -25,6 +25,7 @@ import { decodePng } from '../../../web/test/png.mjs';
 import { programOf, startApp } from './app.mjs';
 import { allDesigns, castOf, CORNERS, designOf, RIBBONS, writeApp, writePicture, writeSkin } from './cast.mjs';
 import { liveTest, PARTS } from './checks.mjs';
+import { listeningPages } from './pages.mjs';
 import { placesIn } from './places.mjs';
 import { lentOut } from './unattended.mjs';
 import { openHelper } from './windows.mjs';
@@ -88,8 +89,11 @@ const places = placesIn(path.join(fs.realpathSync.native(tmp), 'saved'), {
   documents: system === 'macOS' && lentOut() ? home('Documents') : null,
   usual: system === 'macOS' ? [] : [home('Documents'), home('Desktop'), home('Downloads'), home()],
 });
+// (On macOS nobody can ask a page of the app.)
+const pages = system === 'Windows' ? listeningPages() : null;
 // Nothing of a run stays behind, also after Ctrl-C: the app is ended by app.mjs, and the test's windows go when the pipe to their
 // helper closes. (A folder that is still locked couldn't be taken away.)
+process.once('exit', () => { try { pages?.end(); } catch { /* a web view still has it open */ } });
 process.once('exit', () => { try { places.end(); fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* somebody still has it open */ } });
 for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(signal, () => process.exit(128 + number));
 let windows, screen, done = { results: [], notes: [] };
@@ -102,7 +106,7 @@ try {
   let running = null;
   try {
     done = await liveTest({ system, cast: castOf(allDesigns()), skin: await writeSkin(tmp), pictureFile: only.includes('own') ? await writePicture(tmp) : null,
-      installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, screen, picture, tryPicture, underFeet, only, note, trace, lent: lentOut(),
+      installed: writeApp(tmp, system), clicked: { corners: CORNERS, ribbons: RIBBONS }, windows, places, pages, screen, picture, tryPicture, underFeet, only, note, trace, lent: lentOut(),
       // A runner draws without a graphics card, so its limit is wide.
       cpuLimit: Number(process.env.LIVE_CPU_LIMIT) || (process.env.CI ? 60 : 20),
       clock: { now: Date.now, sleep }, result: r => { results.push(r); result(r); },

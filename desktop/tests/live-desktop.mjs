@@ -17,6 +17,7 @@ import { STARTS } from '../../maker/editor/hat-starts.js';
 import { STRINGS } from '../../ui/strings.js';
 import { LEVELS, rateOf } from '../app/pacing.js';
 import { appOf, CORNERS, looks, RIBBONS, STRIPE } from './live/cast.mjs';
+import { NotTested } from './live/driving.mjs';
 import { Log } from './live/log.mjs';
 import { NOTHING_OF_IT } from './live/windows.mjs';
 
@@ -321,6 +322,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
     if (start > 1 && is('looks different after a restart')) for (const c of disk.made.values()) c.looks = 'bad';
     if (start === 4 && is('back after a restart')) { disk.made.set(MADE, { name: 'Ada', looks: SKIN.looks }); disk.cast = ['bit', MADE]; }
+    if (start > 1 && settings) disk.values = { ...settings };
     if (part === 'own' && start === 2 && is('the own color is lost on restart')) disk.made.delete(COLOR);
     if (part === 'own' && start === 3 && is('the unfinished hat is lost on restart')) disk.drafts.delete(HALF);
     const savedChoice = id => JSON.parse(disk.values[`companion.${id}`] ?? '{}');
@@ -835,6 +837,63 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         ...(block === blockChoice(stripe) && disk.made.has(stripe) && { block: stripe }),
       };
     }
+    // The modes. The app has the screen's as it is saved, and the overlay's page the one it was told last. Whoever isn't at Still, as
+    // far as the page knows, goes somewhere every now and then.
+    const HALF_AN_HOUR = 30 * 60000, savedMode = () => JSON.parse(disk.values.mode ?? '{"mode":"lively"}'), inPage = { mode: null, own: {} };
+    function takeOver(next, by) {
+      disk.values.mode = JSON.stringify(next);
+      say({ kind: 'mode', until: null, back: null, ...next, by });
+      if (is('the overlay is not told of another mode')) return;
+      if (!is('the overlay hears of another mode and stays in the old one')) inPage.mode = next.mode;
+      at(5, () => say({ kind: 'host', event: 'mode' }));
+    }
+    function wildEnds() {
+      if (the.exit) return;
+      const { mode, until, back } = savedMode();
+      if (mode === 'wild' && until - (is('Wild is over too early') ? 20000 : 0) <= clock.now() && !is('Wild never ends')) takeOver({ mode: back, ...(is('the end of Wild stays saved') && { until }) }, 'time');
+      at(1000, wildEnds);
+    }
+    function goAbout(n) {
+      if (the.exit) return;
+      const c = cast[n % cast.length];
+      if (c.on && (inPage.own[c.id] !== 'still' || is('one at Still goes about'))) trip(c, FLOOR);
+      at(3000, () => goAbout(n + 1));
+    }
+    function beginModes() {
+      if (start > 1 && is('Wild that stays is over at the next start')) disk.values.mode = JSON.stringify({ mode: savedMode().back });
+      for (const key of Object.keys(disk.values).filter(key => key.startsWith('mode.'))) {
+        if (start > 1 && is('their own modes are gone at the next start')) delete disk.values[key]; else inPage.own[key.slice('mode.'.length)] = disk.values[key];
+      }
+      inPage.mode = is('the overlay is not given the mode at the start') ? 'lively' : savedMode().mode;
+      if (part !== 'modes') return;
+      at(1000, wildEnds);
+      at(3000, () => goAbout(0));
+    }
+    // What the settings window's page has of them for the menu (app/modes.js).
+    const modesInMenu = {
+      now: savedMode,
+      async set(mode) {
+        const was = savedMode();
+        if (is('the settings window can not choose a mode')) return false;
+        if (mode !== was.mode) takeOver({ mode, ...(mode === 'wild' && { until: clock.now() + HALF_AN_HOUR, back: was.mode }) }, 'settings');
+        return true;
+      },
+      async stay(on) {
+        const { until, ...rest } = savedMode();
+        takeOver({ ...rest, ...((!on || is('Wild that is to stay keeps its end')) && { until: clock.now() + HALF_AN_HOUR }) }, 'settings');
+        return true;
+      },
+      async setOf(id, mode) {
+        disk.values[`mode.${id}`] = mode;
+        if (!is('the overlay is not told of a mode of their own')) inPage.own[id] = mode;
+        return true;
+      },
+    };
+    the.ask = async (which, what, ...args) => {
+      if (is('its pages can not be asked')) throw new NotTested('made up');
+      if (which !== label && !(which === 'settings' && own)) throw new Error(`there is no page of ${which}`);
+      return what(which === label ? { runtime: { inspect: { mode: inPage.mode, modeOf: id => inPage.own[id] ?? null } } } : { modes: modesInMenu }, ...args);
+    };
     const saveChoice = (id, change) => { disk.values[`companion.${id}`] = JSON.stringify({ ...savedChoice(id), ...change }); };
     function ownDrop(file) {
       if (file === STRIPE) {
@@ -1189,7 +1248,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     };
     says();
     say({ kind: 'page', config: { unit: 1, debug: { fps: Number.isFinite(CAP) ? CAP : null } } });
-    say({ kind: 'attach' });
+    beginModes();
+    say({ kind: 'attach', mode: inPage.mode });
     app = the;
     the.changed();
     say({ kind: 'started', companions: ids.length + (is('wrong starting count') ? 1 : 0) });
@@ -1244,6 +1304,6 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     if (is('the compositor says nothing')) throw new Error('made up\n  and more');
     return { pid: 2, key: 'compositor', kind: 'compositor', ...(system === 'Windows' ? { seconds: seconds / 5, exact: null, cycles: is('the compositor says no cycles') ? null : seconds * HZ } : { seconds, exact: seconds }), memory: system === 'Windows' ? 9e7 + n * 1e5 : null, resident: 9e7 + n * 1e5, handles: null };
   }
-  return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, pictureFile: PICTURE, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
+  return { system, compositor, switched, lent: true, flakes: () => app?.flakes() ?? 0, there: () => ({ app: app?.exit === null, windows: held.size }), saving: () => ({ open: savers.length, question, documents: places.names(DOCUMENTS), locked: [...locked] }), places, cast: CAST, skin: SKIN, pictureFile: PICTURE, installed: appOf('/made-up', system), clicked: { corners: CORNERS, ribbons: RIBBONS }, clock, windows, startApp, pages: system === 'Windows' ? { open: async () => ({ env: {}, ask: (...what) => app.ask(...what) }) } : null, screen: { width: W, height: H, scale: 1, work: { x: 0, y: 25, width: W, height: 755 } }, cpuLimit: 20,
     picture: () => {}, tryPicture: () => 'made up', underFeet };
 }
