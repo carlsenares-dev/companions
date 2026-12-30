@@ -1,11 +1,13 @@
 // The tab Moves of a companion's page: everything it does, in groups (moves-list.js). A click on a move plays it, its check mark says
 // whether it does it by itself. Two ways to show them, as somebody likes it better (`moves` in ui/theme.js): each move a tile with a
 // still picture, or a row for each group that opens. And its Activity, which stands beside the tabs while this one is open.
+import { isSwitched } from '../../../engine/play-moments.js';
 import { keepsStill } from '../../../engine/activity.js';
 import { asChosen, wornOf } from '../../../engine/settings.js';
 import { LEVELS, levelForAll, levelName, skinName } from '../../content.js';
 import { radioKeys } from '../../dom.js';
 import { t } from '../../strings.js';
+import { modeName, modeOption, notInMode, screenChoice, stillInMode } from '../modes.js';
 import { btn, check, fold, hinted, icon, note, value } from '../parts.js';
 import { stillsOf } from '../stills.js';
 import { h, kept } from '../tree.js';
@@ -16,7 +18,8 @@ export function moves(place, does) {
   const { id } = place, { runtime } = does, me = runtime.inspect.all[id];
   if (!runtime.isReady(id)) return loading(place, does);
   const at = { place, does, me }, { groups, lines } = withOwn(at, movesOf(runtime, me, does.host.rows(me)));
-  return [keepsStill(asChosen(me)) ? note({ key: 'still', text: t('one.still') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
+  const still = does.modes ? stillInMode(does, id) : keepsStill(asChosen(me));
+  return [still ? note({ key: 'still', text: t(does.modes ? 'moves.still' : 'one.still') }) : null, linesOver(lines), does.look.moves === 'groups' ? asGroups(at, groups) : asTiles(at, groups)];
 }
 
 // A host can bring what a companion does only when it's asked for: that is now.
@@ -36,7 +39,16 @@ function loading(place, does) {
 // What stays on the tile of one that couldn't be played, by the move, until the page is left or it's played again.
 const whys = place => place.still('moves:whys', () => new Map()), moveOf = ({ id, key }) => `${id} ${key}`;
 const isNow = ({ place, does }, { key, how }) => !!key && does.isPlaying(place.id, key, how);
-const wordsOf = ({ place, does }, row) => whys(place).get(moveOf(row)) ?? (row.key && does.cannotShow(place.id, row.key) ? t('moves.noPreview') : row.words ?? null);
+export function wordsOf({ place, does }, row) {
+  const refusal = whys(place).get(moveOf(row));
+  if (refusal) return refusal;
+  if (row.key && does.cannotShow(place.id, row.key)) return t('moves.noPreview');
+  if (row.run || row.own?.isNew || row.own?.isChanged || (row.words && !row.special)) return row.words ?? null;
+  let what = row.id;
+  if (row.own) what = isSwitched(row.as) ? row.key : row.as;
+  if (row.ready) what = ['idle', 'travel'].includes(row.as) ? row.ready.id : row.key === 'bed' ? 'bed' : row.as;
+  return notInMode(does, place.id, what) ?? row.words ?? null;
+}
 
 async function play({ place, does }, row) {
   const { key, run, how, show, isDone } = row;
@@ -157,6 +169,15 @@ function asGroups(at, groups) {
 // ---------- beside the tabs ----------
 export function activity(place, does) {
   if (place.tab !== 'moves') return null;
+  if (does.modes) {
+    const { modes } = does, label = t('everyone.mode');
+    const same = t('moves.sameAsEveryone', { level: modeName(screenChoice(does)) });
+    return h('div', { class: 'aside', key: 'mode' }, label, value(does, {
+      focus: 'mode', label, now: modes.of(place.id), repick: true,
+      options: [[null, same], null, ...['ambient', 'relaxed', 'lively', 'still'].map(modeOption)],
+      pick: mode => modes.setOf(place.id, mode),
+    }));
+  }
   const { id } = place, { runtime } = does, says = level => [level, levelName(level), t(`moves.level.${level}`)];
   return h('div', { class: 'aside', key: 'activity' }, t('moves.activity'), value(does, { focus: 'level', label: t('moves.activity'), now: runtime.getCompanion(id).activity ?? null,
     options: [[null, t('moves.sameAsEveryone', { level: levelName(levelForAll(runtime.getOptions())) })], null, ...LEVELS.map(says)],

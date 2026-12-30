@@ -14,6 +14,8 @@ export const moves = {
   'moves.onScreen': 'Only works on your screen',        // what a click on it says
   'moves.needsOther': 'Needs another companion',
   'moves.failed': 'Its moves couldn’t be loaded.',
+  'moves.notInMode': 'Not in {mode}',
+  'moves.still': 'It keeps still and does none of these by itself.',
   'moves.activity': 'Activity',
   'moves.sameAsEveryone': 'Same as everyone ({level})',
   // somebody's own animations, in the group they belong to

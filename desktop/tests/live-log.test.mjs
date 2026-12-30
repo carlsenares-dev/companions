@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
+import { Log, absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, parse, pressedIn, restarts, restedFor, savedAfter, settled, shareOf, showMeResult, silences, stuckSpells, toPage, topsOf, unanswered } from './live/log.mjs';
 import { programOf, startApp } from './live/app.mjs';
 import { rowsUnder } from './live/picture.mjs';
 import { seconds } from './live/processes.mjs';
@@ -190,6 +190,14 @@ test('while everyone is paused nobody moves, not even one on its way', () => {
   assert.match(notStill([line(0, 500), line(1000, 500), line(2000, 520)], ['bit']), /bit went from 500,300 to 520,300/);
   assert.match(notStill([line(0, 500), line(1000, 500, { paused: false })], ['bit']), /not paused all the time/);
   assert.match(notStill([line(0, 500), line(1000, 500, { companions: [] })], ['bit']), /bit went missing/);
+});
+
+test('one at Still keeps its place: a step, a way somewhere and being gone are found, rounding is not', () => {
+  const line = (t, more, all) => where(t, bit(more), all);
+  assert.equal(notInPlace([line(0), line(1000, { x: 500.4 }), line(2000)], 'bit'), null);
+  assert.match(notInPlace([line(0), line(1000), line(2000, { x: 503 })], 'bit'), /^bit went from 500,300 to 503,300$/);
+  assert.match(notInPlace([line(0), line(1000, { moving: true, on: null, to: 'floor' }), line(2000)], 'bit'), /^bit left its place on win:1f:top for floor$/);
+  assert.match(notInPlace([line(0), line(1000, {}, { companions: [] })], 'bit'), /^bit went missing$/);
 });
 
 test('how long after a command the file of a companion was saved', () => {

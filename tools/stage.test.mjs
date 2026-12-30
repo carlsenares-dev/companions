@@ -19,8 +19,9 @@ test('whatever the browser\'s language is, the preview starts without a word on 
   Object.defineProperty(globalThis, 'navigator', { value: { languages: ['de-DE'] }, configurable: true });
   console.warn = (...words) => said.push(words.join(' '));
   t.after(() => { console.warn = warn; if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator; });
-  const { put, shown } = await open(t);
+  const { put, shown, show } = await open(t);
   assert.ok(await shown(put(design('bit'))));
+  assert.equal(show.runtime().inspect.mode, null);
   assert.deepEqual(said, []);
 });
 

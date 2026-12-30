@@ -5,6 +5,7 @@ import * as steps from './steps.js';
 import { APPS, hasIcon, iconOf } from './made-up-apps.js';
 import { runHere } from './run.js';
 
+const withModes = new URLSearchParams(location.search).has('modes');
 const ASKED = 'refused because the script asked for it';
 let events = null, rev = 0, cast = ['bit'];
 const files = new Map(), deleted = new Map(), drafts = new Map(), discarded = new Map();
@@ -32,6 +33,7 @@ const commands = {
     events = args.events;
     const everybody = await (await fetch('/companions/index.json')).json();
     return { version: '0.9.0', paused: false, debug: true, dock: true, places: true, noInside: [], accessibility: app.given, startWithWindows: false, overFullScreenDefault: false, clickOpensByDefault: ['bit'], pagesOn: ['chromium', 'webkit'],
+      ...(withModes && { mode: { mode: 'lively', chosen: false, rev: 0, back: null, until: null } }),
       cast, made: { rev, files: [] }, madeProblems: [], desktopPictures: app.pictures,
       // (Three have come with a newer version: the menu says who they are.)
       store: { 'desktop.apps.seen': JSON.stringify([{ app: 'notes', name: 'Notes' }, { app: 'fox', name: 'Firefox', web: 'browser' }, { app: 'chat', name: 'Discord', web: 'page' }]), 'panel.known': JSON.stringify(everybody.slice(0, -3)) } };
@@ -69,5 +71,6 @@ window.__TAURI__ = { core: { Channel: class {}, async invoke(command, args = {})
 } } };
 
 while (!window.__companions) await new Promise(done => setTimeout(done, 50));
+if (withModes) window.createTexts = (await import('./texts.js')).createTexts;
 Object.assign(window, { steps, runtime: window.__companions.runtime, panel: window.__companions.panel, ready: true });
 await runHere();

@@ -1,5 +1,11 @@
 // Everyone: what holds for all of them.
 export const everyone = {
+  'everyone.mode': 'Mode',
+  'everyone.chooseMode': 'Choose a mode to let them move.',
+  'everyone.for.ambient': 'For concentrating',
+  'everyone.for.relaxed': 'For working',
+  'everyone.for.lively': 'For every day',
+  'everyone.for.wild': 'For watching',
   'everyone.together': 'Getting together',              // how often they do
   'everyone.togetherIs': 'Parties, games and visits',
   'everyone.never': 'Never',
