@@ -129,3 +129,81 @@ test('its canvases stay small, however big it is and however sharp the screen', 
   const largest = Math.max(...made.map(c => c.width * c.height)), all = made.reduce((sum, c) => sum + c.width * c.height, 0);
   assert.ok(largest < 3.1e6 && all < 16e6, `the largest has ${Math.round(largest / 1e6)} million pixels, all of them ${Math.round(all / 1e6)}`);
 });
+
+// ---------- the edges of its blocks ----------
+const { drawBlock, BLOCKS } = await import('../engine/abilities/playerblocks.js'), { hexToRgb, toLinear } = await import('../engine/color.js');
+const bright = hex => { const [r, g, b] = hexToRgb(hex).map(v => toLinear(v / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+// A canvas that knows what was painted on it: `apart` is how far apart in brightness the colors of one block were, at most, and `drew` the
+// canvases drawn onto it.
+function sheet() {
+  const canvas = { width: 0, height: 0, apart: 0, drew: [] };
+  let block = [];
+  const ctx = { ...Object.fromEntries(['scale', 'translate', 'rotate', 'setTransform', 'clearRect', 'beginPath', 'rect', 'clip'].map(k => [k, () => {}])), globalAlpha: 1, save() { block = []; }, restore() {},
+    drawImage(q) { canvas.drew.push(q); canvas.apart = Math.max(canvas.apart, q.apart); },
+    fillRect() { assert.match(ctx.fillStyle, /^(#[0-9A-F]{6}|rgba.*)$/i); if (ctx.fillStyle[0] === '#') block.push(bright(ctx.fillStyle)); else block.push(0, 1); canvas.apart = Math.max(canvas.apart, Math.max(...block) - Math.min(...block)); } };
+  canvas.getContext = () => ctx;
+  return canvas;
+}
+const FLASH = 0.1;                         // brightness going up and down by this much is a flash (WCAG 2.3.1)
+
+test('soft edges: no block has two colors so far apart that it flashes as it goes past, whatever its color and kind', () => {
+  screen(300, 200);
+  const me = builder(100), part = v => v.toString(16).padStart(2, '0');
+  let n = 7, crisp = 0;
+  const next = () => (n = n * 16807 % 2147483647) % 256;
+  const colors = ['#FFFFFF', '#000000', '#FFFF00', '#00FF00', '#0000FF', '#FF0000', '#808080', ...Array.from({ length: 1500 }, () => '#' + part(next()) + part(next()) + part(next()))];
+  for (const { id } of BLOCKS) for (const cloth of colors) {
+    const [soft, hard] = [true, false].map(soft => { const q = sheet(); drawBlock(me, 0, 0, { kind: id, cloth, soft, ctx: q.getContext() }); return q.apart; });
+    assert.ok(soft < FLASH, `${id} in ${cloth}: ${soft.toFixed(3)}`);
+    assert.ok(soft > 0.002, `${id} in ${cloth}: one still sees where it ends`);
+    if (hard >= FLASH) crisp++;
+  }
+  assert.ok(crisp > 0.8 * colors.length * BLOCKS.length, `crisp ones are further apart (${crisp})`);
+});
+
+test('a giant has crisp edges as long as it stands still, and soft ones as soon as it moves', () => {
+  const real = document.createElement;
+  document.createElement = sheet;
+  try {
+    screen(300, 200);
+    const me = builder(100), at = { x: 150 * S, y: env.H - 6 }, screenOf = sheet();
+    const big = giantOf(me, () => at, 2, 1), P = big.pose;
+    env.ctx = screenOf.getContext();
+    // So many ms more, and how far apart the colors of what is drawn in the last picture are, at most.
+    const after = (ms, moves = () => {}) => { for (const end = now + ms; now < end;) { now += 1000 / 60; moves(now); screenOf.drew = []; big.draw(now); } return Math.max(...screenOf.drew.map(q => q.apart)); };
+    while (!big.built()) assert.ok(after(17) < FLASH || big.built(), 'while it is built');
+    assert.ok(after(500) > FLASH, 'it stands still');
+    assert.ok(after(150, t => { P.armL = Math.sin(t / 50); }) < FLASH, 'an arm swings');
+    assert.ok(after(500) > FLASH, 'still again');
+    assert.ok(after(150, t => { P.rot = 0.1 * Math.sin(t / 90); }) < FLASH, 'it sways');
+    assert.ok(after(500) > FLASH, 'still again');
+    assert.ok(after(150, () => { at.y -= 4; }) < FLASH, 'what it stands on moves');
+    P.eyes = 'left';
+    assert.ok(after(500) > FLASH, 'still again, looking somewhere else');
+    assert.ok(after(500, t => { P.armR = 0.02 * Math.sin(t / 900); }) > FLASH, 'it hardly moves');
+    big.crumble(40, () => [0, env.W]);
+    assert.ok(after(100) < FLASH, 'its blocks tumble');
+    assert.ok(after(2500) > FLASH, 'they lie in a heap');
+  } finally { document.createElement = real; }
+});
+
+test('on the move no background shows through where its blocks meet, and its outline stays as it is', () => {
+  screen(300, 200);
+  const me = builder(100), S1 = 1 / me.s;
+  for (const { cells } of takeApart(me).parts) for (const soft of [true, false]) {
+    // Every pixel that is painted when each of its pixels is one on the screen (x is in halves, so twice as many across).
+    const painted = new Set(); let at = [0, 0];
+    const ctx = { save() {}, restore() {}, translate: (x, y) => { at = [x, y]; }, fillRect(x, y, w, h) { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) painted.add(`${Math.round(at[0] + x + i)},${Math.round(at[1] + y + j)}`); } };
+    for (const { x, y, color, inner } of cells) drawBlock(me, x, y, { size: S1, kind: 'own', cloth: color, soft, square: soft ? inner : [], ctx });
+    const has = (x, y) => cells.some(q => Math.abs(q.x - x) < 1 && Math.abs(q.y - y) < 1);
+    let meet = 0, open = 0;
+    for (const q of cells) if (has(q.x + 9, q.y) && has(q.x, q.y + 7) && has(q.x + 9, q.y + 7)) {
+      const x = Math.round(q.x - 5) + 9; meet++;
+      if (![q.y - 1, q.y].every(y => painted.has(`${x},${y}`))) open++;
+    }
+    assert.equal(open, soft ? 0 : meet, `${soft ? 'soft' : 'crisp'}: ${open} of ${meet} open`);
+    // (The outline: the outer corners are round either way.)
+    const top = Math.min(...cells.map(q => q.y)), left = Math.min(...cells.filter(q => q.y === top).map(q => q.x));
+    assert.ok(!painted.has(`${Math.round(left - 5)},${top - 7}`), 'its upper left corner is round');
+  }
+});
