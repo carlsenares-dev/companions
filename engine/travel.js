@@ -180,9 +180,9 @@ export function waysFor(me, dy, spot, start, s = me.s) {
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
   // Its own ways, except one that only goes down (the baby dragon fluttering) or up when it isn't going
   // there. One that comes only now and then says how likely it is next to the usual 6 ("often").
-  for (const way of ownTravel(me.design)) {
+  for (const way of ownTravel(me.design)) {                    // ("ready": false while it isn't to be had: sky windows, one row at a time)
     const own = ability(way);
-    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)
+    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s) && own.ready?.(me) !== false
       && (!isPlayName(way) || (can(me, way) && own.goes?.(me, spot, start)))) opts.push([way, own.often ?? 6]);
   }
   return opts;

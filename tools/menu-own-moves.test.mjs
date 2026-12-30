@@ -393,13 +393,14 @@ onBoth(FILE, 'those for now and then and the dances have a switch each', async i
   assert.equal(chosen(B), false, 'twice at once is one click');
 });
 
-for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks follows just the checkboxes of ${chosen}`, async its => {
+for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks of ${chosen} follows the checkboxes, with what it always does`, async its => {
   const { page } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']], { chosen, ways: 'groups' });
   await page.click('moves:attacks');
   function count() {
-    const group = page.part('attacks'), boxes = group.querySelectorAll('[role="checkbox"]');
-    const on = boxes.filter(box => box.getAttribute('aria-checked') === 'true');
-    assert.equal(group.querySelector('.count')?.textContent, boxes.length ? `${on.length} of ${boxes.length}` : undefined);
+    // (Of a choice, with round marks, just the one that counts. What has no mark it does in any case.)
+    const group = page.part('attacks'), boxes = group.querySelectorAll('[role="checkbox"]'), rounds = group.querySelectorAll('[role="radio"]'), isOn = mark => mark.getAttribute('aria-checked') === 'true';
+    const always = group.querySelectorAll('.move').length - boxes.length - rounds.length + rounds.filter(isOn).length;
+    assert.equal(group.querySelector('.count')?.textContent, boxes.length ? `${boxes.filter(isOn).length + always} of ${boxes.length + always}` : undefined);
   }
   count();
   for (const id of [A, B, chosen === BIT ? B : 'attack']) {

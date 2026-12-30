@@ -52,6 +52,6 @@ export function clicksSay(does) {
   const { all } = does.runtime.inspect, { opens } = does.host, here = does.onScreen(), ids = [...here, ...Object.keys(all).filter(id => !here.includes(id))];
   const on = ids.filter(id => opens.of(id)), off = ids.filter(id => !on.includes(id));
   if (!on.length) return t('editor.noneOf');
-  if (!off.length) return t('all');
+  if (!off.length) return t('frame.all');
   return on.length <= FEW ? names(all, on) : allBut(all, off, ids.length);
 }
