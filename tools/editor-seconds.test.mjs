@@ -122,6 +122,68 @@ test('where the moment has less time the field shows what counts', t_ => {
   assert.deepEqual([one.value, all.value], Array(2).fill(String(inSeconds(counts))));
 });
 
+test('re-entering the shortened time with a comma leaves the dance unchanged', t_ => {
+  const { one, all, put, ms, work, steps } = together(t_, { as: 'dance' });
+  put(all, '5');
+  const was = ms(), shown = one.value;
+  assert.ok(shown.includes('.') && was[0] < 5000);
+  put(one, shown.replace('.', ','));
+  assert.deepEqual([ms(), steps(), work.can().undo], [was, 1, true]);
+  work.undo();
+  assert.notDeepEqual(ms(), was, 'the previous Undo step is the change to all pictures');
+});
+
+test('a time that shows already is no other one: typed another way, pressed as a speed, or beyond what is allowed', t_ => {
+  const { page, one, all, put, ms, steps } = together(t_, { as: 'dance' });
+  put(all, '5');
+  const was = ms(), counts = String(was[0] / 1000);
+  for (const text of [counts, counts.replace('.', ','), `${counts}0`, ` ${counts} s`]) { put(one, text); put(all, text); assert.deepEqual([ms(), steps(), one.value], [was, 1, counts], text); }
+  put(all, '9'); assert.deepEqual([ms(), steps()], [was, 1], 'it’s 5 seconds for all of them already');
+  // Twenty pictures of five seconds show for 0.4 each, and Long is that.
+  const long = together(t_, { as: 'dance', way: 'still' });
+  for (let i = 1; i < 20; i++) long.work.add();
+  long.put(long.all, '5');
+  assert.deepEqual([new Set(long.ms()), long.page.find(at('pace:slow')).getAttribute('aria-checked')], [new Set([400]), 'true']);
+  click(long.page.find(at('pace:slow'))); click(long.page.find(at('fast:slow')));
+  assert.deepEqual([new Set(long.ms()), long.steps()], [new Set([400]), 1]);
+  click(long.page.find(at('pace:quick'))); assert.equal(long.steps(), 2);
+  assert.ok(page);
+});
+
+test('a press that takes the keyboard away comes to its end first: the time counts right before its click', t_ => {
+  const { it, input, asked } = field(t_), page = document.body, button = document.createElement('button'), blur = () => { button.focus(); send(input, 'blur', { bubbles: false }); }, wait = () => new Promise(done => setTimeout(done, 1));
+  page.append(button); button.addEventListener('click', () => asked.push('click'));
+  type(input, '1'); send(button, 'mousedown'); blur();
+  assert.deepEqual([asked, input.value, it.isTyped()], [[], '1', true]);
+  send(button, 'mouseup'); send(button, 'click');
+  assert.deepEqual([asked.splice(0), it.isTyped()], [[1000, 'click'], false]);
+  it.show(1000, 'one'); send(button, 'mousedown'); send(button, 'mouseup'); send(button, 'click'); assert.deepEqual(asked.splice(0), ['click'], 'once');
+  return (async () => {
+    // Let go somewhere else there is no click, and with a menu of the system not even that is heard.
+    for (const ends of [() => send(page, 'mouseup'), () => send(page, 'mousemove', { buttons: 0 })]) {
+      input.focus(); type(input, '2'); send(button, 'mousedown'); blur(); send(page, 'mousemove', { buttons: 1 }); assert.deepEqual(asked, []);
+      ends(); await wait();
+      assert.deepEqual(asked.splice(0), [2000]);
+    }
+    // Whoever needs it before that has it, and it counts once.
+    input.focus(); type(input, '3'); send(button, 'mousedown'); blur(); it.settle(); send(button, 'mouseup'); send(button, 'click');
+    assert.deepEqual(asked.splice(0), [3000, 'click']);
+    // Without a press it's at once, also after one that is over.
+    input.focus(); send(input, 'mousedown'); send(input, 'mouseup'); send(input, 'click'); type(input, '4'); blur(); assert.deepEqual(asked.splice(0), [4000]);
+  })();
+});
+
+test('what is typed can be taken back from outside, and whoever asks hears that there is something', t_ => {
+  const page = openPage(), asked = [], heard = [], it = createSeconds({ t, label: 'Seconds', focus: 'time', on: { time: ms => asked.push(ms), done() {}, typed: () => heard.push(it.isTyped()) } });
+  page.body.append(it.el); it.show(200, 'one');
+  const input = page.find(at('time')); input.focus();
+  type(input, '3'); type(input, '34'); assert.deepEqual(heard.splice(0), [true]);
+  it.forget(); assert.deepEqual([input.value, asked, heard.splice(0)], ['0.2', [], [false]]);
+  it.forget(); it.settle(); assert.deepEqual([asked, heard], [[], []]);
+  type(input, 'soon'); press(input, 'Enter'); assert.deepEqual([asked, heard.splice(0)], [[], [true, false]]);
+  type(input, '3'); press(input, 'Escape'); type(input, '3'); it.show(400, 'another'); assert.deepEqual([asked, heard, input.value], [[], [true, false, true, false], '0.4']);
+});
+
 test('a speed can be pressed while a time is typed: its button is still the same one', t_ => {
   const { page, one, put, ms } = together(t_), slow = page.find(at('pace:slow')), all = page.find(at('fast:quick'));
   put(one, '1.5');

@@ -1,14 +1,14 @@
 // The card beside an animation's grid, with what there is to say about all of it: when it plays, how fast, whether it goes back
 // the way it came, how many times in a row, and the way to begin it again.
 //
-//   const card = createPlayCard(parent, { t, on: { moment(as), hit(), time(ms), done(), back(on), often(n), anew() } })
+//   const card = createPlayCard(parent, { t, on: { moment(as), hit(), time(ms), done(), typed(), back(on), often(n), anew() } })
 //   card.show({ moments, as, hit, open, alone, pace, ms, back, clock, says, hidden })
 //       alone    it has one picture only: how fast that is, the line over the row has, and nothing goes back or round yet
 //       pace, ms how fast its pictures are, and how long each shows: both null when they differ in that. A time can be typed, too
-//                (seconds.js). done: that is through with the keyboard
+//                (seconds.js, also for typed). done: that is through with the keyboard
 //       clock    { times, most }, as play-work.js gives it (times null: it has none)
 //       says     one sentence about the moments, or null.     hidden: something else has the card's place
-//   card.settle()            a time that is being typed counts now
+//   card.settle(), card.isTyped(), card.forget()      a time that is being typed, as in seconds.js
 import { labeledSwitch } from '../../ui/dom.js';
 import { button, h, redraw } from './kit.js';
 import { FAST, createPaces } from './picture-row.js';
@@ -21,11 +21,11 @@ export function createPlayCard(parent, { t, on }) {
   const el = h('section', { class: 'card ed-tabbed ed-play-card', 'aria-label': t('play.about') }, h('div', { class: 'ed-about' }, h('h2', {}, t('play.when')), when, more));
   parent.append(el);
   let last = null, now = null;
-  const typed = createSeconds({ t, label: t('play.secondsAll', { least: inSeconds(LEAST_MS), most: inSeconds(MOST_MS) }), focus: 'play:seconds', on: { time: on.time, done: on.done } });
-  const speeds = createPaces(t, FAST, { label: t('play.fast'), focus: 'fast', pick: on.time }), fast = h('div', { class: 'ed-fast' });
+  const typed = createSeconds({ t, label: t('play.secondsAll', { least: inSeconds(LEAST_MS), most: inSeconds(MOST_MS) }), focus: 'play:seconds', on: { time: on.time, done: on.done, typed: on.typed } });
+  const speeds = createPaces(t, FAST, { label: t('play.fast'), focus: 'fast', pick: on.time }), paces = h('span', { class: 'ed-paces' }, speeds.el, typed.el), fast = h('div', { class: 'ed-fast' });
   const moment = createMoments(when, t, { pick: on.moment, more: () => [now.says && h('p', { class: 'ed-words', role: 'status' }, now.says)] });
   return {
-    settle: typed.settle,
+    settle: typed.settle, forget: typed.forget, isTyped: typed.isTyped,
     show(next) {
       el.hidden = next.hidden;
       if (JSON.stringify(next) === last) return;
@@ -34,7 +34,7 @@ export function createPlayCard(parent, { t, on }) {
       moment.show({ moments, as });
       const step = (name, by, why) => button({ name, label: t(by > 0 ? 'play.oftener' : 'play.rarer'), cls: 'ed-small', focus: `times:${name}`, why, press: (_, no) => { if (!no) on.often(now.clock.times + by); } });
       speeds.show(pace); typed.show(ms, 'all');
-      redraw(fast, h('span', { class: 'ed-label' }, t('play.fast'), !pace && h('small', {}, t('play.mixed'))), h('span', { class: 'ed-paces' }, speeds.el, typed.el));
+      redraw(fast, h('span', { class: 'ed-label' }, t('play.fast'), !pace && h('small', {}, t('play.mixed'))), paces);
       redraw(more,
         hit !== undefined && button({ label: t('play.hits'), text: t('play.hits'), focus: 'play:hit', on: hit === open, press: () => on.hit() }),
         as === 'fight' && h('p', { class: 'ed-hint' }, t('play.touch')),

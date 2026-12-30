@@ -2,10 +2,10 @@
 // with the one that is open. A press opens one. It's moved by dragging it along the row, or with the two arrows; the row
 // scrolls by itself. With 24 pictures it stays quick: only those that look different are drawn again.
 //
-//   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i), done() } })     time: how long that one is to
-//                            show. done: it was typed (seconds.js), and the keyboard isn't needed there any more
+//   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i), done(), typed() } })     time: how long that one is to
+//                            show. done: it was typed (seconds.js, also for typed), and the keyboard isn't needed there any more
 //   row.show({ pictures, colors, open, back }, { says })     what row() in play-work.js gives. says: one sentence that has the line's place for a moment, or null
-//   row.settle()             a time that is being typed counts now
+//   row.settle(), row.isTyped(), row.forget()      a time that is being typed, as in seconds.js
 //   row.destroy()
 import { LIMITS } from '../../engine/design-check.js';
 import { oneStop, seg } from '../../ui/dom.js';
@@ -45,8 +45,7 @@ export function drawPicture(canvas, { art, colors, part: [left, top, w, tall], r
 }
 
 // The three speeds. For all pictures they say how fast it goes (FAST), for one how long that stays (STAYS). show(value): the chosen
-// one, or null when it's different ones. Its buttons stay the same ones: a press on one can be what ends the typing in the field beside
-// them, and another speed is chosen by that before the press is over.
+// one, or null when it's different ones. Its buttons stay the same ones, so the keyboard stays where it is.
 export const FAST = { quick: 'play.quick', normal: 'play.normal', slow: 'play.slow' }, STAYS = { quick: 'play.short', normal: 'play.normal', slow: 'play.long' };
 export function createPaces(t, words, { label, focus, pick }) {
   const all = Object.keys(PACES), el = seg({ label, focus, value: null, options: all.map(one => [one, t(words[one]), t('play.for', { n: inSeconds(PACES[one]) })]), onPick: one => pick(PACES[one]) });
@@ -61,7 +60,7 @@ export function createPaces(t, words, { label, focus, pick }) {
 export function createRow(parent, { t, on }) {
   const line = h('div', { class: 'ed-row-line' }), called = h('span', { class: 'ed-label', role: 'status' }), row = h('div', { class: 'ed-pictures', role: 'group', 'aria-label': t('play.row') }), end = h('span', { class: 'ed-row-end', hidden: true }), drop = h('i', { class: 'ed-drop', 'aria-hidden': 'true', hidden: true });
   const stays = createPaces(t, STAYS, { label: t('play.stays'), focus: 'pace', pick: ms => on.time(ms, now.open) });
-  const typed = createSeconds({ t, label: t('play.secondsOne', { least: inSeconds(LEAST_MS), most: inSeconds(MOST_MS) }), focus: 'row:seconds', on: { time: ms => on.time(ms, now.open), done: on.done } });
+  const typed = createSeconds({ t, label: t('play.secondsOne', { least: inSeconds(LEAST_MS), most: inSeconds(MOST_MS) }), focus: 'row:seconds', on: { time: ms => on.time(ms, now.open), done: on.done, typed: on.typed } });
   const cards = new Map();                                     // a picture's key -> { el, canvas, nth, pace, drawn }
   let now = null, opened = null;
   row.append(end, drop);
@@ -195,7 +194,7 @@ export function createRow(parent, { t, on }) {
       draw(next);
       if (opened !== key) { opened = key; reveal(el); }
     },
-    settle: typed.settle,
+    settle: typed.settle, forget: typed.forget, isTyped: typed.isTyped,
     destroy() { letGo(false); unheard(); resized.disconnect(); },
   };
 }

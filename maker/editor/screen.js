@@ -23,6 +23,9 @@
 // about: what is on the screen, { name, ... }, the same object for as long as nothing is different. The rest is the editor's.
 //   now()                    what is on the screen now
 //   typing(text)             somebody types a name       undo(), can()    Undo, and whether there is { undo, redo }
+//   redo()                   where it isn't only the work's (may be left out)
+//   isTyped()                whether something is typed in a field of its own that doesn't count yet: undo() and redo() take that back then, and
+//                            do nothing else (may be left out)
 //   onStep(about)            tells the host of a step, and gives its answer
 //   design(about)            what is to be shown and used, null when there is none
 //   reason(about)            why "Use it" can't be pressed, in words, or null. knows(about): whether that is known without working it out
@@ -218,16 +221,21 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
   // ---------- the bar ----------
   // Its parts stay the same elements, because the name is a field somebody may be typing in.
   const named = () => { its.typing(field.value); work?.end(); field.value = its.now().name; };
+  const redo = () => (its.redo ?? work.redo)();
   const field = h('input', { type: 'text', class: 'name-field ed-name', 'aria-label': t('name'), placeholder: t('nameIt'), maxlength: String(2 * NAME), dir: 'auto', autocomplete: 'off', spellcheck: 'false', 'data-focus': 'name',
     oninput: () => its.typing(field.value), onblur: () => { if (!gone && (work?.open('name') || field.value !== its.now().name)) named(); }, onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { named(); parts?.grid.focus(); } } });
   const status = h('span', { class: 'ed-state' }), voice = h('span', { class: 'ed-said', role: 'status' }), undoing = h('span', { class: 'ed-undo' }), useIt = h('span', { class: 'ed-use' });
   const error = h('span', { class: 'ed-said', role: 'alert' });
   const back = onBack && button({ name: 'back', label: t('back'), text: t('back'), cls: 'btn quiet ed-back', press: () => { work?.end(); if (!gone) onBack(); } });
   bar.append(...[back, field, undoing, h('span', { class: 'ed-grow' }), status, voice, error, its.last, useIt].filter(Boolean));
+  // (What is typed and doesn't count yet is for both of them to take back. So a press leaves the keyboard in that field: leaving it would make it count.
+  // One that can't be pressed gets no click, so that is done with the press.)
+  undoing.addEventListener('pointerdown', e => { if (its.isTyped?.() && e.target.closest('button')?.disabled) its.undo(); }, true);
+  undoing.addEventListener('mousedown', e => { if (its.isTyped?.()) e.preventDefault(); });
   function barAll() {
     if (!work?.open('name')) { const { name: called } = its.now(); if (field.value !== called) field.value = called; }
     const can = its.can(), had = undoing.contains(el.getRootNode().activeElement);
-    redraw(undoing, ['undo', 'redo'].map(which => { const one = button({ name: which, label: t(which), cls: 'ed-small', focus: which, press: () => (which === 'undo' ? its.undo() : work.redo()) }); one.disabled = !can[which]; return one; }));
+    redraw(undoing, ['undo', 'redo'].map(which => { const one = button({ name: which, label: t(which), cls: 'ed-small', focus: which, press: () => (which === 'undo' ? its.undo() : redo()) }); one.disabled = !can[which]; return one; }));
     // (With nothing left to take back its button lets go of the keyboard: the other one is the next to press.)
     if (had && !undoing.contains(el.getRootNode().activeElement)) undoing.querySelector('button:enabled')?.focus({ preventScroll: true });
     useState();
@@ -291,7 +299,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
       return;
     }
     if (isTyping(e.target)) return;
-    if (command && !e.altKey && (key === 'z' || (key === 'y' && !e.shiftKey))) { done(); if (key === 'y' || e.shiftKey) work.redo(); else its.undo(); return; }
+    if (command && !e.altKey && (key === 'z' || (key === 'y' && !e.shiftKey))) { done(); if (key === 'y' || e.shiftKey) redo(); else its.undo(); return; }
     if (its.keys(e, key, command)) { done(); return; }
     if (command || e.altKey || e.repeat) return;
     const tool = Object.keys(tools).find(one => tools[one]?.toLowerCase() === key);

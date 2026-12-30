@@ -4,8 +4,9 @@
 // be chosen where there are two. When there are pictures already it says that they go, and there is a way back to them.
 //
 //   const start = createPlayStart(parent, { t, name, on: { moment(as), look(view), begin(id, view), stay() } })
-//   start.show({ ways, free, moments, as, views, view, says, goes })    ways to views as play-work.js gives them. as: null, nobody has said what
-//                        it's for. says: one sentence, or null. goes: how many pictures go when one of these is taken, 0 when there are none
+//   start.show({ ways, free, moments, as, views, view, says, none, goes })    ways to views as play-work.js gives them. as: null, nobody has said
+//                        what it's for. says: one sentence, or null. none: the one for when there is nothing to begin with.
+//                        goes: how many pictures go when one of these is taken, 0 when there are none
 //                        The ways with `more` come with a press on a button beside the name of the templates (under them it would be out of
 //                        sight in a small window), and stay as long as this page is there. Where there are only such they're there at once.
 //   start.focus(), start.hasKeyboard(), start.destroy()
@@ -125,14 +126,15 @@ export function createPlayStart(parent, { t, name, on }) {
   }
   function show(next = last) {
     last = next;
-    const { ways, free = [], moments, as, views, view, says, goes } = next, first = ways.filter(one => !one.more), hides = !isMore && first.length > 0 && first.length < ways.length;
+    const { ways, free = [], moments, as, views, view, says, none, goes } = next, first = ways.filter(one => !one.more), hides = !isMore && first.length > 0 && first.length < ways.length;
     const all = [...free, ...first, ...hides ? [] : ways.filter(one => one.more)], isSame = shown?.length === all.length && all.every(({ play }, i) => play === shown[i].play);
     if (!isSame) { const had = [own, ready].some(place => place.contains(el.getRootNode().activeElement)); shown = all; make(all); if (had) films[0]?.el.focus(); }
     redraw(readyHead, h('h2', {}, t('templates')), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }),
       hides && button({ label: t('play.moreWays'), text: t('play.moreWays'), cls: 'btn', focus: 'begin:more', press: others }));
     head.hidden = as === null;
     if (as !== null) when.show({ moments, as });
-    redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : all.length ? t('play.beginHow') : t('play.cant', { name }))),
+    const words = says ?? (all.length ? null : none);
+    redraw(foot, h('p', { class: words ? 'ed-words' : 'ed-hint', role: 'status' }, words ?? (goes ? t('play.goes', { n: goes }) : t('play.beginHow'))),
       goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
   }
 

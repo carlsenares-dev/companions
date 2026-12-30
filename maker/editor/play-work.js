@@ -57,7 +57,8 @@
 //
 // How it begins. Nobody is asked first what it's for: a movement gets the moment it suits, "idle" (now and then) where it can be that, else the
 // first it can be in the editor's order, but a bug before a duel. Somebody can have said it, though (`as` from the host, moment(), or an animation
-// that was opened): then there is only what can be for that. As long as nobody has, beginning again offers everything once more.
+// that was opened): then there is only what can be for that, and nothing where there is no beginning for it. As long as nobody has, beginning
+// again offers everything once more.
 //   moments()            [{ as, why }], those this body has, in their order. why: null, or what keeps these pictures from it: "size"
 //                        (flying they have to be as large as the companion's drawing) or "view" (it never flies seen from there).
 //                        While somebody chooses "size" means that there is no beginning for that moment (it can't fly in a
@@ -290,7 +291,7 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
   const toKeep = about => behindTemplate.get(about) ?? (about.pictures.length ? about : opening);
   const taken = new Set([...Object.keys(givenColors), ...(reserved ?? []), ...later]);   // the letters any step has, and those that come last
   let open = 0, anew = false;                                  // the picture on the grid; whether somebody chooses once more how to begin
-  let asked = { as: !play && wanted && has(wanted) && startsOf(wanted).length ? wanted : null, view: null };   // what is chosen for beginning (as null: nobody has said it, view null: the usual one)
+  let asked = { as: !play && wanted && has(wanted) && startsOf(null).length ? wanted : null, view: null };   // what is chosen for beginning (as null: nobody has said it, view null: the usual one)
   const askedAs = about => ({ as: about.isSaid ? about.as : null, view: about.view });
 
   function opened() {
@@ -855,7 +856,8 @@ export function createPlayWork({ design: ours, play = null, colors, follows = {}
     },
     time(ms, i = null) {
       const about = now(), next = clamp(Math.round(ms) || LEAST_MS, LEAST_MS, MOST_MS), its = n => i === null || n === i;
-      if (about.pictures.some((one, n) => its(n) && one.ms !== next)) keep(withPictures(about, about.pictures.map((one, n) => (its(n) ? { ...one, ms: next } : one))));
+      // (It's no other time if it shows for so long already, also where the moment made that shorter than it was set.)
+      if ([about, isBegun() && numbersOf(about).play].every(one => one && one.pictures.some((one, n) => its(n) && one.ms !== next))) keep(withPictures(about, about.pictures.map((one, n) => (its(n) ? { ...one, ms: next } : one))));
     },
     thereAndBack(on) { if (isBegun() && now().back !== !!on) keep({ ...now(), back: !!on }); },
     often(n) { if (now().as === 'idle' && isBegun()) { const times = clamp(Math.round(n) || 1, 1, clock().most); if (times !== clock().times) keep({ ...now(), set: { ...now().set, times } }); } },

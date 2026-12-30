@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { laidFlat, mainOf, squareOf, standsAtRest } from '../engine/at-rest.js';
+import { airborne } from '../engine/catalog.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { LIMITS, PAINT_LETTERS } from '../engine/design-check.js';
 import { cleanAnimation, cleanPlay } from '../engine/own-file.js';
@@ -483,9 +484,12 @@ test('what is offered, and from where: walking from the side, flying as its firs
   assert.deepEqual([at('jellyfish', 'fly'), at('bit', 'sleep'), at('jellyfish', 'walk')], [['front', ['front', 'side']], ['front', ['front', 'side']], ['front', ['front', 'side']]]);
   // (The two keep their places whatever is chosen: only the one it begins with differs.) A bee is seen from the side only as it flies.
   assert.deepEqual([at({ design: load('bee') }, 'fly'), at({ design: load('spark') }, 'fly')], [['side', ['side']], ['front', ['front', 'side']]]);
-  // One whose arms reach out of its drawing can't fly in a picture. That is said before it begins.
-  const ghost = open('ghost', { as: 'fly' }).work; assert.deepEqual([ghost.state().as, ghost.moments().find(({ as }) => as === 'fly')], ['idle', { as: 'fly', why: 'size' }]);
-  ghost.moment('fly'); assert.deepEqual([ghost.state().as, ghost.state().message], ['idle', { at: 'row', key: 'play.not.size', vars: undefined }]);
+  // One whose arms reach out of its drawing can't fly in a picture. That is said before it begins, and nothing is offered for that.
+  const ghost = open('ghost', { as: 'fly' }).work; assert.deepEqual([ghost.state().as, ghost.state().isSaid, ghost.moments().find(({ as }) => as === 'fly')], ['fly', true, { as: 'fly', why: 'size' }]);
+  assert.deepEqual([ghost.ways(), ghost.free(), ghost.views(), ghost.templates()], [[], [], [], { ways: [], views: [], view: null }]);
+  for (const view of [undefined, 'front', 'side']) for (const way of ['still', 'breathe', 'hop']) { ghost.begin(way, view); ghost.look(view); assert.deepEqual([ghost.state().begins, ghost.can().undo], [true, false], `${way} ${view}`); }
+  ghost.moment('sleep'); ghost.moment('fly'); assert.deepEqual([ghost.state().as, ghost.state().message], ['sleep', { at: 'row', key: 'play.not.size', vars: undefined }]);
+  ghost.begin('breathe'); assert.equal(ghost.now().as, 'sleep');
   // Another view, and another moment that hasn't got it.
   const { work } = open('bit', { as: 'walk' });
   work.look('front'); assert.equal(work.state().view, 'front'); assert.ok(work.ways().every(({ play }) => play.view === 'front'));
@@ -524,7 +528,7 @@ test('nobody has to say what it’s for: every movement on the start page is mad
 test('with a moment somebody said only what can be that is offered, and it stays that', () => {
   for (const id of ['bit', 'cat', 'ares', 'jellyfish']) for (const as of ['idle', 'dance', 'walk', 'fly', 'sleep', 'attack', 'fight', 'win', 'lose', 'pointer']) {
     const who = CAST[id] ?? { design: load(id) }, { work } = open(who, { as });
-    if (!work.moments().some(one => one.as === as && !one.why)) { assert.deepEqual([work.state().as, work.state().isSaid], ['idle', false], `${id} ${as}: as if nobody had said it`); continue; }
+    if (!work.moments().some(one => one.as === as)) { assert.deepEqual([work.state().as, work.state().isSaid], ['idle', false], `${id} ${as}: it never does that, so as if nobody had said it`); continue; }
     assert.deepEqual([work.state().as, work.state().isSaid], [as, true]);
     offers(work, view => {
       for (const { id: way, play } of [...work.free(), ...work.templates().ways]) {
@@ -533,6 +537,21 @@ test('with a moment somebody said only what can be that is offered, and it stays
       }
     });
   }
+});
+
+test('a companion that flies keeps the requested moment on the start page', () => {
+  const unexpected = [];
+  for (const id of JSON.parse(text('companions/index.json'))) {
+    const design = load(id);
+    if (!airborne(design)) continue;
+    const flying = createPlayWork({ design, id: ID, as: 'fly' });
+    const { as, isSaid } = flying.state();
+    const tiles = [...flying.free(), ...flying.templates().ways];
+    if (as === 'fly' && isSaid && tiles.every(one => one.play.as === 'fly')) continue;
+    if (tiles.some(one => one.id === 'still')) flying.begin('still');
+    unexpected.push({ id, visibleMoment: isSaid ? as : null, drawItProduces: flying.result().out?.play.as });
+  }
+  assert.deepEqual(unexpected, []);
 });
 
 test('begun again it offers everything, until somebody says what it’s for', () => {

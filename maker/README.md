@@ -291,7 +291,7 @@ It fills its place and lays itself out by that: three columns from 700 pixels on
 - The chooser has the colors at hand: the drawing's own in their order, with the last ones used, and those of `others`. One click takes one and closes it; while a color is changed, that changes every square with it, as one step.
 - One step of undo is `{ source, name }`: a stroke, a fill, a color from opening the chooser to closing it, a selection from picking it up to putting it down, an edge, a side drawn or thrown away, a frame from taking hold of it to letting go (with the arrow keys: to Enter), a name. Undo gives back the very same source, and Mirror as it was where a step had turned it by itself ("Drawn from the side"), unless somebody has switched it since. What was chosen at the first question is no step: as long as nothing else has been done, Undo leads back to the question, except while "Use it" is under way. The menu keeps a ready shape as unfinished when it has a name.
 - The switch "Squishy" is the source's `firm` the other way round: a drawing without that field is squishy. A press on it lets the companion beside the drawing hop once, so that what it changes is seen; how another action can show what it does is in [`STAGE.md`](STAGE.md).
-- What is drawn anew keeps every button nothing is different about (`redraw` in `kit.js`): a press on a button takes the keyboard from the name's field, which is a step, and a browser makes no click of a press on a button that is replaced before it's let go. So what a button does has to go by what it shows.
+- What is drawn anew keeps every button nothing is different about (`redraw` in `kit.js`): a press on a button takes the keyboard from the name's field, which is a step, and a browser makes no click of a press on a button that is replaced before it's let go. So what a button does has to go by what it shows. Where leaving a field can draw much of the page anew, as a typed time does, it waits for the press to be over (`onLeave` in `kit.js`).
 - Nothing in the preview is there to be clicked, so its frame takes no pointer at all: a file dropped over it, a second finger and the keyboard after a click stay in the page around it.
 - A drawing is built after the next frame, never during a stroke, and only the newest one. From the moment there is a newer one, what the check says about an earlier one no longer counts.
 - A host may call `destroy()` while it's told of a step or of the finished design. The step it was just told is then the last one: an Undo in the middle of a stroke keeps the stroke, tells the host, and undoes nothing if that closes the editor.
@@ -371,10 +371,10 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 
 | File in `editor/` | What it does |
 |---|---|
-| `play-start.js` | the page it begins on: what the companion can do, each still until the pointer comes onto it, the newer movements after a press on "More movements", the side it's seen from, and the moment it's for in one line once somebody has said it |
+| `play-start.js` | the page it begins on: what the companion can do, each still until the pointer comes onto it, the newer movements after a press on "More movements", the side it's seen from, and the moment it's for in one line once somebody has said it. A moment stays also where there is nothing to begin with for it, and a line says so |
 | `play-editor.js` | the screen: the grid with the outline of the picture before, the line over it, what there is to say |
 | `picture-row.js` | the row of pictures under the grid: opening, adding, moving, deleting one, and how long it shows |
-| `seconds.js` | the field for a time in seconds, for one picture and for all of them; it reads a point and a comma |
+| `seconds.js` | the field for a time in seconds, for one picture and for all of them; it reads a point and a comma. While something is typed that doesn't count yet, Undo and Redo take that back and nothing else |
 | `play-card.js` | the card beside it, for all pictures: when it plays, how fast, there and back, how often, beginning again |
 | `same-squares.js` | where the squares of one picture are in another one, for doing the same in all of them; pure, for tests in Node |
 

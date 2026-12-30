@@ -45,7 +45,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   const texts = textsWith(tr), t = (key, vars) => texts(HERE[key] ?? key, { name: design.name, ...vars });
   const work = createPlayWork({ design, ...given }, { kept: about => screen.tell(about), changed: what => screen.changed(what), release: () => screen.release(), clipboard });
   const screen = createScreen(root, { t, nonce, check, others: atHand, onBack() { telling.now(); onBack(); }, tools: TOOLS,
-    now: work.now, typing: work.typing, undo: work.undo, can: work.can, onStep: about => telling.step(about), onUse(_, about) {
+    now: work.now, typing: work.typing, undo: orTyped(work.undo), redo: orTyped(work.redo), isTyped, can() { const can = work.can(); return { ...can, undo: can.undo || isTyped() }; }, onStep: about => telling.step(about), onUse(_, about) {
       telling.now();
       const keep = work.toKeep(about), draft = keep !== about || keep === work.opening ? draftOf(keep) : undefined;
       told = null;
@@ -165,13 +165,17 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
     parts.card.show({ moments: work.moments(), as, hit: row.hit, open: row.open, alone: row.pictures.length < 2, pace: isOne ? pace : null, ms: isOne ? ms : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
   }
 
+  // What is typed for a time and doesn't count yet goes with Undo and with Redo, and nothing else does.
+  function isTyped() { return parts.row.isTyped() || parts.card.isTyped(); }
+  function orTyped(does) { return () => { if (isTyped()) { parts.row.forget(); parts.card.forget(); } else does(); }; }
+
   // ---------- how it begins ----------
   let start = null, isChosen = false, isAnew = false;          // isChosen: its pictures were chosen in here; isAnew: “Begin again” led to the choice
   function begins() {
-    const { as, isSaid, message } = work.state(), n = work.now().pictures.length;
-    const isNew = !start;
+    const { as, isSaid, message } = work.state(), n = work.now().pictures.length, moments = work.moments(), isNew = !start;
+    const no = (key, vars) => t(key === 'play.not.size' ? 'play.not.sizeYet' : key, vars), why = moments.find(one => one.as === as)?.why ?? 'kind';
     start ??= createPlayStart(screen.body, { t, name: design.name, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
-    start.show({ ...work.templates(), free: work.free(), moments: work.moments(), as: isSaid ? as : null, goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
+    start.show({ ...work.templates(), free: work.free(), moments, as: isSaid ? as : null, goes: n, says: message?.at === 'row' ? no(message.key, message.vars) : null, none: moments.every(one => one.why) ? t('play.cant') : no(`play.not.${why}`) });
     if (isNew) { parts.preview.rest(true); start.focus(); }
   }
 
@@ -217,7 +221,7 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   }
 
   const parts = screen.begin(work);
-  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time, done: toGrid } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), done: toGrid, back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
+  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift(i, to) { settle(); work.shift(i, to); }, remove: work.remove, time: work.time, done: toGrid, typed: screen.showBar } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), done: toGrid, typed: screen.showBar, back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
   screen.element.classList.add('ed-play');
   screen.changed(); focus();
 

@@ -20,7 +20,7 @@ import { SIZES, WIDER, look } from './look.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
-export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along }) {
+export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along, mouse, ask, hand, pressOn }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
@@ -66,6 +66,95 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
   const passes = (out, design) => { const got = out && cleanAnimation(JSON.parse(JSON.stringify({ for: design.id, ...out }))); return !!got && !got.left && JSON.stringify(got.play) === JSON.stringify(out.play); };
   const undo = { metaKey: true }, arts = me => me.editor.now().out.play.pictures.map(({ art }) => art.join()), text = (me, what) => me.one(what)?.textContent ?? '', cant = (me, what) => me.one(what).getAttribute('aria-disabled') === 'true';
   const count = (me, hex) => { const { out } = me.editor.now(); return out.play.pictures.map(({ art }) => [...art.join('')].filter(ch => out.colors[ch]?.slice(0, 7).toLowerCase() === hex).length); };
+
+  // A time is typed and doesn't count yet, and the next thing is one click with a real mouse. That takes the keyboard from the field before it
+  // comes to the button.
+  async function pressedWhileTyping(times, type, one, all) {
+    const key = name => `[data-focus="${name}"]`, on = me => me.on()?.dataset?.focus, begun = async (more = {}) => { const me = await open('bit', more); if (!more.play) await me.begin('hop'); return me; };
+    place.scrollIntoView();
+    async function press(me, name) {
+      const el = me.one(key(name)); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); await frame();
+      const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!el.contains(there)) throw new Error(`a click on ${name} meets ${there?.outerHTML.slice(0, 60)}`);
+      await pressOn(el);
+    }
+    let me = await begun();
+    await type(me, one, '1.5'); await press(me, 'fast:quick');
+    check('one click on Quick for all of them, while a time is typed for one', times(me).every(ms => ms === 100), { times: times(me) });
+    me.close(); me = await begun();
+    await type(me, one, '1.5'); await press(me, 'play:seconds');
+    check('one click into the other field: the time that was typed counts, and the keyboard is in that one', on(me) === 'play:seconds' && times(me)[0] === 1500, { on: on(me), times: times(me) });
+    me.close(); me = await begun();
+    const { play, colors, follows } = me.editor.now().out; me.close(); me = await begun({ play, colors, follows });
+    const was = times(me);
+    await type(me, one, '2.25'); await press(me, 'undo');
+    check('one click on Undo, in an animation that was only opened: the picture keeps the time it had', times(me).join() === was.join() && me.one(one).value === String(was[0] / 1000), { was, times: times(me), says: me.one(one).value });
+    me.close(); me = await begun();
+    await type(me, one, '1.5'); await press(me, 'use'); await until(() => me.done.length, 3000);
+    check('one click on “Use it” takes the time that was typed along', me.done[0]?.play.pictures[0].ms === 1500, { done: me.done.map(({ play }) => play.pictures.map(({ ms }) => ms)) });
+    me.close(); me = await begun();
+    const first = times(me);
+    await type(me, one, '0,13'); if (mouse) me.one(key('row:add')).focus(); else await ask({ key: 'Tab', code: 9 }); await pause(60); await frame();
+    check('the Tab key goes on to the next button, and the time counts', on(me) === 'row:add' && times(me)[0] === 130, { on: on(me), times: times(me) });
+    await type(me, one, '0.41'); await pressOn(me.cards()[1]);
+    check('one click on another picture opens it, and the time stays with the one it was typed for', me.opened() === 2 && times(me).join() === [410, ...first.slice(1)].join(), { opened: me.opened(), times: times(me) });
+    me.close();
+    // (With less motion it stands still until somebody presses Play.)
+    const media = window.matchMedia;
+    window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: true, addEventListener() {}, removeEventListener() {} } : media(query));
+    try {
+      me = await begun(); await me.ready(); await until(() => me.one(key('play:play')));
+      const stood = me.one(key('play:play')).getAttribute('aria-pressed');
+      await type(me, one, '1.5'); await press(me, 'play:play');
+      check('one click on Play plays it', stood === 'false' && me.one(key('play:play')).getAttribute('aria-pressed') === 'true' && times(me)[0] === 1500, { stood, times: times(me) });
+      me.close();
+    } finally { window.matchMedia = media; }
+    me = await begun({ as: 'dance' });
+    await type(me, all, '5'); await me.key('Enter');
+    const danced = times(me), shown = me.one(one).value;
+    await type(me, one, shown.replace('.', ',')); await me.key('Enter');
+    const same = times(me).join() === danced.join(), can = !me.one(key('undo')).disabled; await press(me, 'undo');
+    check('the time that is shown, typed once more with a comma, changes nothing, and is no step of Undo', shown.includes('.') && danced[0] < 5000 && same && can && times(me).join() !== danced.join(), { shown, danced, same, can, times: times(me) });
+    me.close();
+    // Undo and Redo, in an animation in which there is a step to take back, and one to do again.
+    me = await begun(); await press(me, 'pace:slow'); await press(me, 'fast:normal'); await press(me, 'undo');
+    const before = times(me), can_ = () => ['undo', 'redo'].map(name => !me.one(key(name)).disabled).join();
+    for (const name of ['undo', 'redo']) for (const field of [one, all]) {
+      await type(me, field, '2.25'); await press(me, name);
+      check(`one click on ${name} takes back what was typed, and nothing else`, before[0] === 400 && times(me).join() === before.join() && can_() === 'true,true' && me.one(field).value === (field === one ? '0.4' : ''), { field, before, times: times(me), can: can_(), says: me.one(field).value });
+    }
+    await press(me, 'redo'); const again = times(me); await press(me, 'undo'); await press(me, 'undo');
+    check('and the next click is for the steps again', again.every(ms => ms === 200) && times(me).join() === was.join(), { again, times: times(me) });
+    me.close(); me = await begun({ play, colors, follows });
+    const none = can_(); await type(me, one, '2.25'); const typed = can_(); await press(me, 'redo');
+    check('Undo can be pressed as soon as something is typed; a click on Redo takes that back too, also where it has nothing to do', none === 'false,false' && typed === 'true,false' && can_() === none && times(me).join() === was.join() && me.one(one).value === String(was[0] / 1000), { none, typed, now: can_(), times: times(me), says: me.one(one).value });
+    await type(me, one, '2.25'); await me.key('Escape');
+    check('and with Escape there is nothing left to take back', can_() === none, { now: can_() });
+    me.close();
+    // Whatever is pressed: what is drawn anew when the time counts takes no button away before it has its click.
+    const lost = [], small = { size: [760, 560] }, names = async () => { const all = await begun(small), found = all.all('.ed-row-line button, .ed-picture, .ed-play-card button').map(el => el.dataset.focus); all.close(); return found.filter((name, i) => !name.startsWith('picture:') || found.filter(one => one.startsWith('picture:')).indexOf(name) < 2); };
+    const every = await names();
+    for (const [field, value] of [[one, '1.5'], [all, '1.9']]) for (const name of every) {
+      me = await begun(small);
+      const got = [], hears = e => got.push(e.target.closest('[data-focus]')?.dataset.focus);
+      await type(me, field, value); document.addEventListener('click', hears, true);
+      const el = me.one(key(name)); await press(me, name); document.removeEventListener('click', hears, true);
+      const counted = me.begins() || name.startsWith(field === one ? 'pace:' : 'fast:') || name.startsWith('fast:') || name === 'row:trash' || times(me).includes(Number(value) * 1000);
+      if (got.join() !== name || !counted) lost.push({ field, name, got, counted, isThere: el.isConnected });
+      me.close();
+    }
+    check('any button of the row and of the card gets its click while a time is typed, and the time counts', every.length > 14 && !lost.length, { every, lost });
+    // Not only a click: a picture that is dragged, and a stroke.
+    me = await begun(); await type(me, one, '1.5');
+    const cards = me.cards().map(el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 20 }; });
+    await hand('down', cards[0]); for (const x of [cards[0].x + 10, cards[1].x, cards[2].x + 10]) await hand('move', { x, y: cards[0].y }); await hand('up', { x: cards[2].x + 10, y: cards[0].y });
+    check('a picture that is dragged takes the time along that was typed for it', times(me).join() === [first[1], first[2], 1500, ...first.slice(3)].join(), { first, times: times(me) });
+    await type(me, one, '0.7'); await me.color(RED); await type(me, one, '0.9');
+    const [from, to] = [[2, 2], [6, 2]].map(square => { const { clientX: x, clientY: y } = me.at(square); return { x, y }; }), had = count(me, RED)[2];
+    await type(me, one, '1.1'); await hand('down', from); await hand('move', to); await hand('up', to);
+    check('and a stroke on the grid is whole', count(me, RED)[2] >= had + 5 && times(me)[2] === 1100, { red: count(me, RED), times: times(me) });
+    me.close();
+  }
 
   return {
     async forced() {
@@ -124,6 +213,15 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       check('what somebody said it’s for stands there', text(said, '.ed-play-start .ed-for b') === 'When it sleeps' && !ways(said).includes('hop'), { says: text(said, '.ed-play-start .ed-for'), ways: ways(said) });
       await said.begin('breathe'); check('and it stays that', said.editor.now().out.play.as === 'sleep');
       said.close();
+      // One whose arms or wings reach out of its pixels can't fly in a picture, from no side: nothing is there to be clicked, also not drawing it oneself.
+      for (const id of ['ghost', 'camelia', 'cupid']) {
+        const me = await open(id, { as: 'fly' }); await until(() => me.one('.ed-play-start'));
+        const foot = text(me, '.ed-begin-foot'), { name } = me.design;
+        check('a moment there is nothing to begin with stays, and one line says so', text(me, '.ed-play-start .ed-for b') === 'When it flies' && !ways(me).length && foot === `${name} is too big for a picture of that.`, { id, when: text(me, '.ed-play-start .ed-for'), ways: ways(me), foot });
+        await me.click('[data-focus="when:change"]'); await me.click('[data-focus="when:sleep"]'); const offered = ways(me); await me.begin('still');
+        check('and another moment can be chosen there', offered.includes('still') && offered.includes('breathe') && me.editor.now().out.play.as === 'sleep', { id, offered, as: me.editor.now().out?.play.as });
+        me.close();
+      }
       const god = await open('athena'); await until(() => god.one('.ed-begin')); await god.click(more);
       check('who doesn’t bend their knees isn’t asked to crouch', !ways(god).includes('crouch') && ways(god).includes('stretch'), { ways: ways(god) });
       god.close();
@@ -297,6 +395,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         check('after deleting a picture the one before it is open, after the first the next', before === keys[2] && again === keys[1] && open_() === keys[1] && me.cards().length === 3, { ...how, before, again, last: open_(), keys, stays });
         me.close();
       }
+      if (mouse || new URLSearchParams(location.search).has('run')) await pressedWhileTyping(times, type, one, all);
     },
 
     async playSame() {
