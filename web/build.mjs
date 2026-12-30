@@ -251,7 +251,7 @@ const PRIVATE = {
   'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove',
   'engine/core.js': 'faultOf ledBy startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
@@ -302,6 +302,9 @@ const partsPlugin = {
     build.onLoad({ filter: /[\\/]engine[\\/]fight-times\.js$/ }, async () => ({ contents: packedTimes((await import('../engine/fight-times.js')).TIMES), loader: 'js' }));
     build.onLoad({ filter: /[\\/]abilities[\\/]insnow\.js$/ }, () => ({ contents: WITHOUT_SNOW, loader: 'js' }));
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
+    // Objects and animations with things in them are only files of the app's so far. Whoever checks a companion that a page brings itself
+    // (web/made.js) has the table of all kinds of files, but needs none of what reads those two.
+    build.onLoad({ filter: /[\\/]engine[\\/]scene-file\.js$/ }, () => ({ contents: 'export const objectParts = () => null, sceneParts = objectParts;', loader: 'js' }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {

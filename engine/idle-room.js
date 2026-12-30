@@ -1,28 +1,24 @@
 // The screen limits an idle even where the surface reports no room above it.
 // Only the idle picker makes this decision. Explicit preview commands are unchanged.
 import { IDLE_REACH } from './idle-reach-data.js';
-import { cast, edgesIn, heightOf, scaleOf, hatAbove } from './companion.js';
+import { cast, heightOf, scaleOf, hatAbove } from './companion.js';
 import { env } from './core.js';
 import { FARTHEST } from './rig.js';
 import { baseOf } from './travel.js';
 import { unseen } from './cover.js';
 import { hatAside, hatHeight } from './outfits.js';
-import { isPlayName, playsFor } from './plays-here.js';
 import { modeOf } from './modes.js';
 import { ability } from './abilities.js';
 
 export function idleFitsRoom(me, id) {
-  // One of its own animations (plays.js) that rests in the skin it wears isn't there to pick, wherever it is.
-  const plays = playsFor(me.design), play = isPlayName(id) ? plays?.playOf(me, id) : null;
-  if (isPlayName(id) && !play) return false;
-  // One that needs more than room above it and beside it on its surface (a balcony out over the end of it) says itself whether that is here.
+  // One that needs more than room above it and beside it on its surface (a balcony out over the end of it) says itself whether that is here,
+  // and so does an animation of its own, which isn't there to pick at all where it rests in the skin worn (canBegin in plays.js).
   const own = ability(id)?.room;
   if (own) return own(me);
   const q = me.anchor && baseOf(me.anchor)?.geom(), hidden = unseen(me);
   if (!q) return true;
   // (Companions made from a plan share its entry: their bodies all have its measures.)
-  // An animation of its own has no entry: its room is that of its pictures, with what its skin adds to them.
-  const whole = play ? plays.roomOf(play, me.look.design || me.design, edgesIn(me, play)) : (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
+  const whole = (IDLE_REACH[me.design.plan] || IDLE_REACH[me.design.id])?.[id];
   // In Ambient an animation with a calm way does that one, which mostly takes far less room.
   const reach = (modeOf(me) === 'ambient' && whole?.small) || whole;
   // Where room is given or windows cover it, it has to stay where it is.

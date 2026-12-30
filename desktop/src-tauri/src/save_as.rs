@@ -45,7 +45,7 @@ use crate::overlay::Overlays;
 
 /// What each kind of file is about, by its key: its name stands in there (`THING` in engine/made-file.js;
 /// desktop/tests/kinds.test.mjs compares them).
-const THINGS: [(&str, &str); 6] = [("companion", "design"), ("companion-skin", "skin"), ("companion-animation", "play"), ("companion-hat", "hat"), ("companion-color", "color"), ("companion-block", "block")];
+const THINGS: [(&str, &str); 8] = [("companion", "design"), ("companion-skin", "skin"), ("companion-animation", "play"), ("companion-hat", "hat"), ("companion-color", "color"), ("companion-block", "block"), ("companion-object", "object"), ("companion-scene", "scene")];
 
 /// How long a proposed name may be before its ending, in characters (code points) and in bytes of UTF-8.
 const LONGEST_NAME: usize = 80;
@@ -63,7 +63,7 @@ fn name_in(format: &str, text: &str) -> Option<String> {
 }
 
 /// The file name that is proposed for one of this format called `name`: `<name>.companion.json`, `<name>.skin.json`,
-/// `<name>.animation.json`, `<name>.hat.json`, `<name>.color.json`. Without whatever a file's name can't have on Windows or macOS, so that the file can go from
+/// `<name>.animation.json`, `<name>.hat.json` and so on. Without whatever a file's name can't have on Windows or macOS, so that the file can go from
 /// one to the other. (The pages name files by the same rules: tools/file-names.json has the cases for both.)
 fn file_name(format: &str, name: &str) -> String {
     let word = format.strip_prefix("companion-").unwrap_or(format);
@@ -503,6 +503,8 @@ mod tests {
         assert_eq!(name_in("companion-color", r#"{ "for": "everyone", "color": { "name": "Pink" } }"#).as_deref(), Some("Pink"));
         assert_eq!(name_in("companion-block", r#"{ "for": "everyone", "block": { "name": "Stripe" } }"#).as_deref(), Some("Stripe"));
         assert_eq!(name_in("companion-hat", r#"{ "for": "everyone", "hat": { "name": "Straw hat" } }"#).as_deref(), Some("Straw hat"));
+        assert_eq!(name_in("companion-object", r#"{ "for": "everyone", "object": { "name": "Bench" } }"#).as_deref(), Some("Bench"));
+        assert_eq!(name_in("companion-scene", r#"{ "for": "bit", "scene": { "things": [{ "name": "no" }], "name": "Tower" } }"#).as_deref(), Some("Tower"));
         for none in [r#"{ "name": "no" }"#, r#"{ "design": [] }"#, r#"{ "design": { "name": 7 } }"#, r#"{ "design": { "name": null } }"#, r#"{ "design": {} }"#] {
             assert_eq!(name_in("companion", none), None, "{none}");
         }

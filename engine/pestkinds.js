@@ -20,9 +20,10 @@ import { props } from './stage.js';
 import { BANG } from './props.js';
 import { overSomebody } from './apart.js';
 import { travelTo } from './travel.js';
-import { baseOf, pulse } from './companion.js';
+import { pulse } from './companion.js';
 import * as fx from './particles.js';
 import { BUG_SIZE } from './pests.js';
+import { pestPlace } from './pest-room.js';
 
 const DUST = ['#E9E2D8', '#CFC6BA'];
 
@@ -256,18 +257,10 @@ export function makePest(type, { owner = null, ledge = null, dx = 0, x = 0, y = 
 }
 
 // Puts a pest of a kind on the companion's surface, beside it, still hidden (pestAppears brings
-// it out). A bug on a line of text comes out of the end of the text when there's room. Null if
-// there's no room.
+// it out). Null if there's no room (pest-room.js).
 export function spawnPest(g, spot, type) {
-  const me = g.me, s = me.s, base = baseOf(spot), geo = base.geom();
-  if (!geo) return null;
-  if (type === 'bug' && base.kind === 'text' && me.x - geo.x1 >= 18 * s) {
-    return place(makePest(type, { owner: me, ledge: base, dx: 4 * s, x: geo.x1 + 4 * s, y: geo.y, s, face: 1 }));
-  }
-  const side = me.x + 26 * s < geo.x2 - 4 * s ? 1 : me.x - 26 * s > geo.x1 + 4 * s ? -1 : 0;
-  if (!side) return null;
-  const dx = me.x + side * 24 * s - geo.x1;
-  return place(makePest(type, { owner: me, ledge: base, dx, x: geo.x1 + dx, y: geo.y, s, face: -side }));
+  const { me } = g, at = pestPlace(me, spot, type);
+  return at && place(makePest(type, { owner: me, s: me.s, ...at }));
 }
 function place(p) {
   KINDS[p.type].hide(p);
@@ -290,7 +283,7 @@ export async function meetPest(g, spot, type, attack, { attackOf, topOf, placeAs
   fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
   pulse(me, 'stretch');
   await wait(380, g);
-  await (attack ?? attackOf(me))(g, mite);
+  await (attack ?? attackOf(me, true))(g, mite);
   p.eyes = 'center';
   await wait(200, g);
   // (Many an attack carries it to where the pest was, whoever rests there.)

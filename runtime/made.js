@@ -4,8 +4,8 @@
 //
 //   const made = bindMade(runtime, host);
 //   await made.ready;                      // what was kept is here (nobody is put on screen: that's the host's)
-//   made.of('bit')                         // the person's skins and animations for it: { skins, animations }
-//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors, blocks }
+//   made.of('bit')                         // the person's skins and animations for it: { skins, animations, scenes }
+//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors, blocks, objects }
 //
 // host, the same functions in every app (the contract: runtime/README.md). A change is { id, rev, text }: text null
 // when it's gone, rev higher than that of every change before it, for all companions together.
@@ -26,7 +26,7 @@
 // shows changes nothing. Skins and animations are kept at hand by the companion they are for, and go to
 // the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears and does what was
 // chosen in place and goes on with what it does. The hats are one list, whomever each is for, and go there once (setHats). A runtime isn't
-// asked for any of that before there is one of them.
+// asked for any of that before there is one of them. It isn't told of animations with things in them (scenes) and of objects yet: they are only kept.
 // One that can't be read or shown is left out, and problems() names it; the others go on.
 //
 // What the host has now, and what is used of it, are two things. When a change can't be read, the file before it goes on
@@ -249,8 +249,8 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     rev: id => newest.get(id)?.rev ?? 0,                       // the number of its last change, also when it's gone
     now: id => newest.get(id) ?? null,                         // what the host has: { rev, text, kind, problem }, text null when it's gone; null: never heard of
     file: id => files.get(id) ?? null,                         // like kept, for a file of any kind: { rev, text, kind, locked, … its parts }
-    // The person's skins and animations for this companion, also for one that isn't here: { skins, animations }, each a
-    // list of files as `file` gives them, in the order of their ids. With EVERYONE { hats, colors, blocks }, all of them. The same objects until something
+    // The person's skins and animations for this companion, also for one that isn't here: { skins, animations, scenes }, each a
+    // list of files as `file` gives them, in the order of their ids. With EVERYONE { hats, colors, blocks, objects }, all of them. The same objects until something
     // about them changes.
     of: id => sets.get(id) ?? nothingOf(id),
     // fn(id) hears whose skins or animations have changed, with EVERYONE the shared lists. Returns a function that ends it.

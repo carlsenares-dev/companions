@@ -37,7 +37,8 @@ import { Cancelled, clamp, isCurrent, tick, wait, stoppable } from '../engine/co
 import { clear, star } from '../engine/particles.js';
 import { pestAppears, spawnPest } from '../engine/pestkinds.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
-import { danceIn } from '../engine/plays.js';
+import { boxIn, danceIn } from '../engine/plays.js';
+import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
 import { BPM } from '../engine/together.js';
 import { fallDown, travelTo, walkOn } from '../engine/travel.js';
@@ -63,12 +64,18 @@ export async function goRound(g, play, at) {
   Object.assign(at, { tried: false, enough: false, flown: [], flew: 0 });
   if (from) takeUp(c, from, play, at);
   if (play.as !== 'fly' && c.anchor?.ledge !== FLOOR) await fallDown(g);
-  for (let first = true; ; first = false) {
-    // In a skin it rests in there is nothing to play, for as long as that is worn.
-    for (; !plays(c, play); await tick(g)) if (!c.anchor) await fallDown(g);
-    const why = await ROUND[play.as](g, play, at, !!from && first);
-    if (why) return why;
-  }
+  // (It is asked for here: it plays, and never what the engine would have in its place where there is too little room.)
+  const asked = isSwitched(play.as) ? playName(c.design, play) : play.as;
+  try {
+    for (let first = true; ; first = false) {
+      // In a skin it rests in there is nothing to play, for as long as that is worn.
+      for (; !plays(c, play); await tick(g)) if (!c.anchor) await fallDown(g);
+      if (!from && first) await comesIn(g, play);
+      c.askedFor = asked;
+      const why = await ROUND[play.as](g, play, at, !!from && first);
+      if (why) return why;
+    }
+  } finally { if (c.askedFor === asked) c.askedFor = null; }
 }
 
 // (In the air a look that its way of flying has itself goes before the pictures: artBody in rig.js.)
@@ -79,16 +86,24 @@ export function lookOn({ pose, view }, { id }) {
 
 // ---------- where it is ----------
 const middle = () => { const { x1, x2 } = FLOOR.geom(); return (x1 + x2) / 2; };
-// From where to where its middle can go on the floor.
-function ends(c) {
-  const geo = FLOOR.geom(), half = Math.min(marginOn(c, geo, c.s), (geo.x2 - geo.x1) / 2);
+// From where to where its middle can go on the floor, with this animation of it all in the picture.
+export function ends(c, play) {
+  const geo = FLOOR.geom(), { left, right } = boxIn(c, play) ?? { left: 0, right: 0 };
+  const half = Math.min(Math.max(marginOn(c, geo, c.s), left * c.s, right * c.s), (geo.x2 - geo.x1) / 2);
   return [geo.x1 + half, geo.x2 - half];
 }
 const onFloor = x => ({ ledge: FLOOR, dx: x - FLOOR.geom().x1, rest: 'stand' });
+// From an end of the floor to where there is room for it, as it gets about without it. (One that flies or plays with the pointer finds its
+// own place.)
+async function comesIn(g, play) {
+  const c = g.me, x = clamp(c.x, ...ends(c, play));
+  if (['fly', 'pointer'].includes(play.as) || Math.abs(x - c.x) < 1) return;
+  await travelTo(onFloor(x), g);
+}
 // Where the one before it was, turned the same way. (In the air no higher than a flight can begin: each new design begins one
 // of its own, and those would go up and up.)
 function takeUp(c, { x, y, view, face }, play, at) {
-  const ground = FLOOR.geom().y, to = clamp(x, ...ends(c));
+  const ground = FLOOR.geom().y, to = clamp(x, ...ends(c, play));
   if (ground - y > 2) Object.assign(c, { x: to, y: play.as === 'fly' ? Math.max(y, ground - Math.max(0, highest(c, play, at)) * c.s) : y, anchor: null });
   else arrive(c, onFloor(to));
   turned(c, view, face);
@@ -123,7 +138,7 @@ function meets(c, play, bug) {
 // ---------- one round ----------
 const ROUND = {
   async hop(g, play, at) {
-    const c = g.me, [left, right] = ends(c);
+    const c = g.me, [left, right] = ends(c, play);
     if (right - left < c.s) return 'room';
     if (Math.abs(c.x - (at.way > 0 ? right : left)) < c.s) at.way *= -1;
     const goal = clamp(c.x + at.way * 24 * c.s, left, right);
@@ -133,7 +148,7 @@ const ROUND = {
   },
 
   async travel(g, play, at) {
-    const c = g.me, name = playName(c.design, play), [left, right] = ends(c);
+    const c = g.me, name = playName(c.design, play), [left, right] = ends(c, play);
     const floor = c.anchor?.ledge === FLOOR;
     if (floor) at.way = c.x < middle() ? 1 : -1;
     const shelf = floor && discoverLedges().find(one => one.id === (at.way > 0 ? 'shelf:right' : 'shelf:left'));
@@ -193,7 +208,7 @@ const ROUND = {
   },
 
   async walk(g, play, at, goesOn) {
-    const c = g.me, [left, right] = ends(c), needs = Math.min((right - left) * SHARE, Math.max(SEEN, play.stride * partOf(play, c.playFrom)) * c.s);
+    const c = g.me, [left, right] = ends(c, play), needs = Math.min((right - left) * SHARE, Math.max(SEEN, play.stride * partOf(play, c.playFrom)) * c.s);
     if (right - left < c.s) return 'room';
     const there = () => (at.way > 0 ? right : left), ahead = Math.abs(there() - c.x);
     if (ahead < 1 || tooNear(c, ahead, needs)) at.way = -at.way;
@@ -208,7 +223,7 @@ const ROUND = {
   },
 
   async attack(g, play, at, goesOn) {
-    const c = g.me, [left, right] = ends(c), { x1, x2 } = FLOOR.geom(), room = (BUG + 0.5) * c.s;
+    const c = g.me, [left, right] = ends(c, play), { x1, x2 } = FLOOR.geom(), room = (BUG + 0.5) * c.s;
     if (c.x >= x2 - BUG * c.s && c.x <= x1 + BUG * c.s) {
       const near = [x2 - room, x1 + room].filter(x => x >= left && x <= right).sort((a, b) => Math.abs(a - c.x) - Math.abs(b - c.x))[0];
       if (near === undefined) return 'room';
@@ -230,7 +245,7 @@ const ROUND = {
   },
 
   async fly(g, play, at, goesOn) {
-    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [x1, x2] = ends(c), past = (SWINGS[way] ?? 0) * c.s, left = x1 + past, right = x2 - past;
+    const c = g.me, way = wayOf(c, play), ground = FLOOR.geom().y, [x1, x2] = ends(c, play), past = (SWINGS[way] ?? 0) * c.s, left = x1 + past, right = x2 - past;
     if (!way) return 'unseen';
     const high = highest(c, play, at);
     if (high < (at.up ? HIGH[0] : 0) || (!at.up && right - left < c.s)) return 'room';

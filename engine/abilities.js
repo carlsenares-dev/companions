@@ -16,6 +16,8 @@
 //     often: 1,                                             // ... that comes only now and then (6: as often as any other)
 //     withoutWall: 'leafboat',                             // ... a climb that can leave over the top of the screen if this other way is enabled
 //     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
+//     ready: me => true,                                    // ... that isn't always to be had: false while it isn't (sky windows: one row of them at a time)
+//     part: 'sky',                                          // ... that needs a part a host may bring later, for a Show me of it (runtime/showme.js)
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pestkinds.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },

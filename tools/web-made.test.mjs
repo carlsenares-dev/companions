@@ -3,6 +3,10 @@
 // (In a browser, with the files of the release build: "a design of the page's own" in web/check.mjs.)
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { inspect } from 'node:util';
 import { startLive, design } from './live-runtime.mjs';
 import { ability, abilityNames } from '../engine/abilities.js';
@@ -174,4 +178,32 @@ test('one taken away while it is on its way does not come', async () => {
   const first = made.add(robin), off = made.remove(ID), second = made.add({ ...robin, name: 'Second' });
   assert.deepEqual(await Promise.all([first, off, second]), [false, undefined, true]);
   assert.equal(live.all[ID].design.name, 'Second');
+});
+
+test('the README\'s way from a picture to a companion: a skin gives a file that can be added, any other picture none, and it says why', async t => {
+  const root = new URL('../', import.meta.url), folder = mkdtempSync(path.join(os.tmpdir(), 'companions-readme-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const code = readFileSync(new URL('web/README.md', root), 'utf8').split('```js\n').map(part => part.split('```')[0]).filter(part => part.includes('./maker/skin/index.js'));
+  assert.equal(code.length, 1);
+  writeFileSync(path.join(folder, 'make.mjs'), code[0].replaceAll("'./maker/", `'${root}maker/`));
+  const makes = picture => {
+    writeFileSync(path.join(folder, 'mia.png'), picture);
+    rmSync(path.join(folder, 'mia.json'), { force: true });
+    const { status, stderr } = spawnSync(process.execPath, ['make.mjs'], { cwd: folder, encoding: 'utf8' }), file = path.join(folder, 'mia.json');
+    return { isFine: status === 0, stderr, given: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null };
+  };
+  const { made } = await page(), skin = makes(await encodePng(TEST_SKINS.courier.draw()));
+  assert.ok(skin.isFine, skin.stderr);
+  assert.equal(await made.add(skin.given), true);
+  // One it isn't sure of, one that is no skin, and no picture at all.
+  // (The unsure one: a skin with nothing where its head is.)
+  const headless = TEST_SKINS.courier.draw();
+  headless.data.fill(0, 0, 16 * headless.width * 4);
+  const unsure = await encodePng(headless), plain = await encodePng({ width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4).fill(255) });
+  assert.ok((await openSkin(unsure)).unsure && (await openSkin(plain)).refused, 'they are what they are to be');
+  for (const [what, picture] of [['unsure', unsure], ['no skin', plain], ['no picture', Buffer.from('mia')]]) {
+    const { unsure: asks, refused } = await openSkin(picture), { isFine, stderr, given } = makes(picture);
+    assert.deepEqual([isFine, given], [false, null], what);
+    assert.ok(stderr.includes((asks ?? refused).text), `${what}: ${stderr}`);
+  }
 });
