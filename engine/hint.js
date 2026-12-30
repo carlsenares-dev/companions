@@ -1,4 +1,4 @@
-// The place of a speech bubble that has to be read (a `hint`: speech.js). Only the snowball asks for one, so the website's script has nothing of this file (web/build.mjs).
+// The place of a speech bubble that has to be read (a `hint`: speech.js). Only the snowball and the desktop app ask for one, so the website's script has nothing of this file (web/build.mjs).
 import { env, clamp } from './core.js';
 
 // Where a hint goes that is w by h font pixels: { u, x, y, way }. The first of these that is all on the screen and covers neither

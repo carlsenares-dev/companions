@@ -345,7 +345,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
   `panel.theme` (`system`, `light`, `dark`), `panel.density` (`comfortable`, `compact`),
   `panel.color` (`sky`, `lilac`, `mint`, `rose`, `peach`), `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
-  `ui/menu/README.md` says when they are written). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
+  `ui/menu/README.md` says when they are written), `files.ask` (`false`: nobody is asked any more before a file is opened). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
 
 ### Companions that come and go
 
@@ -583,11 +583,10 @@ The desktop's ordinary changes protect newer and oversized files. The preview al
 Its ordinary deletion of a made file accepts a newer version within the size limit. Undo can bring it back
 by its number even when the file is omitted from the list of deleted ones.
 
-For skins and animations there are `of(companionId)`: `{ skins, animations, scenes }` (scenes: animations with things in them), lists of `{ rev, text, kind, for, locked }`
+For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks, objects }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts. Scenes and objects (`engine/scene-file.js`) are only kept so far: the runtime isn't told of
-them, and `engine/scene-gate.js` holds their files back, in and out.
+lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also

@@ -46,6 +46,7 @@ const writeJson = (file, value) => {
 // The desktop app's own bubbles: texts in its Rust code that its overlay says (desktop/app/overlay.js).
 const HOST_SAYS = [
   ['desktop/src-tauri/src/panel.rs', 'CLICK_HINT'],
+  ['desktop/src-tauri/src/panel.rs', 'FLASHING_NOTICE'],
   ['desktop/src-tauri/src/tray.rs', 'HINT'],
   ['desktop/src-tauri/src/macos/accessibility.rs', 'OFFER'],
   ['desktop/src-tauri/src/macos/accessibility.rs', 'AGAIN'],

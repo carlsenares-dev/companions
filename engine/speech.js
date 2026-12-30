@@ -8,6 +8,7 @@
 //   await b.close();
 //   await say(g, 'Hello!', 2000);   // shows it for 2 s
 //   await say(g, '{name}?', 1100, { vars: { name } });   // {name} filled in, in every language
+//   await speak(g, 'A long one...', { letters: 26 });   // wider than most: up to so many letters on a line
 //   await speak(g, 'Throw it!', { hint: true, clear: () => ({ l, t, r, b }) });   // one that has to be read
 //
 // Most bubbles are there to look at. A `hint` tells the person something: its letters are at least twice
@@ -33,7 +34,7 @@ import { tr, fill, language, SPOKEN } from './i18n.js';
 const INK = '#1E1E24', EDGE = '#3A3A44', FILL = '#FFFFE1', BULLET = '#2F6FD6';
 const LINE = 7;                     // font pixels from one line to the next
 const PAD = 3;                      // from the edge to the text
-const MAX = 15;                     // letters on a line, at most
+const MAX = 15;                     // letters on a line, at most (`letters`: another number)
 const BULLET_W = 5;                 // a choice's bullet and the space after it
 const TAIL = 3;                     // how far the tail reaches out of the box
 
@@ -52,12 +53,12 @@ export function spoken(text, vars) {
 // list to pick from, a table by companion), so tools/strings.mjs finds them. Returns them as they are.
 export const saying = text => text;
 
-// Splits text into lines of at most MAX letters, at spaces (not at no-break ones: « Oui ! »).
-function wrap(text) {
+// Splits text into lines of at most `most` letters, at spaces (not at no-break ones: « Oui ! »).
+function wrap(text, most = MAX) {
   const lines = [];
   let line = '';
   for (const word of text.toUpperCase().split(/[^\S  ]+/).filter(Boolean)) {
-    if (line && (line + ' ' + word).length > MAX) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    if (line && (line + ' ' + word).length > most) { lines.push(line); line = word; } else line = line ? line + ' ' + word : word;
   }
   if (line) lines.push(line);
   return lines;
@@ -78,8 +79,8 @@ function layout(lines) {
 // The bubble for `me` saying `text`, with `options` (choices, each on its own line with a
 // bullet), both in the language in use. It's a prop, drawn in front of everyone: add it to props
 // to show it. `alpha` fades it.
-export function bubbleOf(me, text, { options = [], vars, hint = false, clear = () => null } = {}) {
-  const lines = [...wrap(spoken(text, vars)).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
+export function bubbleOf(me, text, { options = [], vars, letters, hint = false, clear = () => null } = {}) {
+  const lines = [...wrap(spoken(text, vars), letters).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
   const box = layout(lines);
   let last = null;                                       // (where a hint is, it stays as long as it can)
   const drawHint = () => { const at = hintAt(me.bbox, clear(), box, { last, tail: TAIL + 1, u: Math.max(Math.ceil(2 * (env.unit || 1)), bubbleScale()) }); last = at.way; drawBubble(me, lines, box, at); };

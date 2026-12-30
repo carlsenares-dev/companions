@@ -315,8 +315,6 @@ fn problem_label(path: &Path) -> Option<(Option<String>, Option<String>)> {
         Some("companion-hat") => "hat",
         Some("companion-color") => "color",
         Some("companion-block") => "block",
-        Some("companion-object") => "object",
-        Some("companion-scene") => "scene",
         _ => "",
     };
     let inner = fields.get(part).and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok());
@@ -1592,10 +1590,6 @@ pub(crate) fn check_problem_entries<F: File + Send>(root: &Path, refused: &str, 
     fs::write(names.join(&aside), r#"{"format":"companion-animation","play":{"name":"Leap"}}"#).unwrap();
     let rows = open(&names).listed_problems();
     assert_eq!(rows.iter().map(|one| one.name.as_deref()).collect::<Vec<_>>(), [Some("Leap"), Some("Tin")]);
-    for part in ["object", "scene"] {
-        fs::write(names.join(&aside), format!(r#"{{"format":"companion-{part}","{part}":{{"name":"Bench"}}}}"#)).unwrap();
-        assert_eq!(open(&names).listed_problems()[0].name.as_deref(), Some("Bench"), "{part}");
-    }
 
     // Change the file between classification and publication of its row.
     let dir = root.join("starting");

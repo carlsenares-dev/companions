@@ -210,7 +210,7 @@ function paletteOf(json, names = []) {
 
 // A copy of a drawing's rows, up to 48 x 48 and all of one length, or null. may(ch): whether that sign can be in it;
 // "." always can.
-export function rowsOf(json, may) {
+function rowsOf(json, may) {
   if (!Array.isArray(json) || !isWhole(json.length, 1, LARGEST)) return null;
   const rows = Array.from(json), w = rows[0]?.length;
   if (!isWhole(w, 1, LARGEST) || !rows.every(row => typeof row === 'string' && row.length === w)) return null;
@@ -277,7 +277,7 @@ function skinOf(json, inFile) {
 // ---------- an animation ----------
 
 // The main drawing its pictures were made for. All of its letters have a color.
-export function mainOf(json) {
+function mainOf(json) {
   if (!isObject(json) || !VIEWS.includes(json.view)) return null;
   const palette = paletteOf(json.palette, LIMBS), art = rowsOf(json.art, ch => Object.hasOwn(palette, ch));
   return art && { view: json.view, palette, art };

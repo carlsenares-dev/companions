@@ -2,7 +2,7 @@
 import { laidFlat } from '../engine/at-rest.js';
 import { drawCompanion, makeCompanion, rigOf } from '../engine/companion.js';
 import { env } from '../engine/core.js';
-import { plays, shapeIn } from '../engine/play-pictures.js';
+import { goesWith, shapeIn } from '../engine/play-pictures.js';
 import { lookFor } from '../engine/skins.js';
 import { lazyPicture } from '../ui/portrait.js';
 import { GROUND, groundAt, scaleFor } from './film-moves.js';
@@ -62,7 +62,7 @@ export function animationStill(base, alone, skin, paint, size = SIZE) {
     if (why || !play) return picture;
     const me = makeCompanion(design, size.scale ?? scaleOf(base));
     me.look = lookFor(design, skin, paint);
-    if (!plays(me, play)) return picture;
+    if (!goesWith(me, play)) return picture;
     const best = mostChanged(me, play);
     if (!best) return picture;
     me.pose.variant = best.variant;

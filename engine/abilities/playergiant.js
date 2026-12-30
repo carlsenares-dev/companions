@@ -19,6 +19,7 @@ import { travelTo, arrive, baseOf, fallDown } from '../travel.js';
 import { FLOOR, busyIn, castleLeft, discoverLedges, floorFree, restsOnFloor, openAir, visibleOn, surfaceBelow } from '../world.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings, keepsStill } from '../activity.js';
+import { lessFlashing } from '../less-flashing.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { burst } from './playerblocks.js';
@@ -318,7 +319,7 @@ export default {
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
-    const made = takeApart(me), due = !me.idle || clockNow() - last > AGAIN * gatherings().wait, stage = due && stageFor(me, made);
+    const made = takeApart(me), due = !me.idle || (!lessFlashing() && clockNow() - last > AGAIN * gatherings().wait), stage = due && stageFor(me, made);
     if (!stage) { await lookAround(g); return; }
     const q = stage.ledge.geom();
     await travelTo({ ledge: stage.ledge, dx: stage.dx + stage.dir * stage.mine, rest: 'stand' }, g);

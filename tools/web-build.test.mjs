@@ -93,7 +93,6 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
   assert.doesNotMatch(script, /\b(setBlocks|bringBlocks|setColors|bringColors|tryingColor|openChooser)\b|companion-color|companion-block|block:my-/, 'shared colors and the chooser stay with their hosts');
-  assert.doesNotMatch(script, /companion-object|companion-scene|sit2|\b(mostAtOnce|scenesOpen|sceneParts|objectParts)\b/, 'nor is there anything of the animations with things in them');
   assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   // A file that couldn't be had is asked for at another address the next time, and one that came always at its own.
@@ -344,12 +343,9 @@ test("the companions a page brings itself have files of their own, and one that 
   const theirs = files.filter(name => name.startsWith('made-')), entry = theirs.filter(name => /^made-\w+\.js$/.test(name)), modules = globalThis[Symbol.for('companions.modules')] = {};
   t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
   assert.equal(entry.length, 1);
-  const inFiles = 'sit2';                                      // (a word of theirs that nothing else has)
-  assert.ok((await readFile(path.join(ROOT, 'engine/scene-file.js'), 'utf8')).includes(inFiles));
   for (const name of files) {
     const text = await read(name);
     if (!theirs.includes(name)) assert.ok(!text.includes('./made-'), `${name} loads none of them`);
-    assert.ok(!text.includes(inFiles), `${name} reads no animation with things in it`);
     for (const m of text.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
   }
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');

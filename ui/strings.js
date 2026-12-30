@@ -213,10 +213,6 @@ export const STRINGS = {
   'made.myBlock': 'My block',
   'made.take.keptBlock': 'The block {name} is kept.',
   'made.take.no.too-many-blocks': 'You have 50 blocks of your own, and that’s the most. Delete one, then try again.',
-  'made.object': 'Object',   // a thing somebody draws for their animations to use: a bench, a candle
-  'made.myObject': 'My object',
-  'made.take.keptObject': 'The object {name} is kept.',
-  'made.take.no.too-many-objects': 'You have 100 objects of your own, and that’s the most. Delete one, then try again.',
   'made.block.users': 'Used by {names}',
   'made.block.builders': 'Player skins build with these blocks.',
   'made.block.new': 'New block',
@@ -228,7 +224,14 @@ export const STRINGS = {
   'made.take.askNewer': 'Something that this version of the app can’t open has its place already.',
   'made.take.keepBoth': 'Keep both',
   'made.take.replace': 'Replace {was}',
+  // before a file is opened that somebody chose, dropped or pasted: one of these, whatever is in it (a color, a companion with animations …)
+  'made.take.trust': 'Only open files from sources you trust.',
+  'made.take.trustWhy': 'Files from others may contain unexpected content, including strong flashing that can trigger seizures.',
+  'made.take.open': 'Open',
+  'made.take.dontAsk': 'Don’t show again',              // a box to tick
   'made.take.cancel': 'Cancel',
+  'made.take.flashes': 'This one flashes a lot.',
+  'made.take.canFlash': 'This one can flash a lot when it moves.',   // a player skin that is a check or narrow stripes all over
   'made.take.replaced': '{name} was replaced.',
   'made.take.inBin': 'The old one is under “Recently deleted”.',
   'made.take.notReplaced': 'The new one is here, and {name} is still here, too.',   // (why it couldn't be deleted comes after it)
@@ -389,6 +392,8 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
+  lessFlashing: 'Less flashing',                            // a switch, for people whom flashing light bothers or harms
+  lessFlashingIs: 'Leaves out the big attacks and giants, and animations from files you opened',
   overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
   'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',

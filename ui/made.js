@@ -2,13 +2,12 @@
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
 import { newMadeId, wordOf } from '../engine/made-name.js';
-import { isShut } from '../engine/scene-gate.js';
 import { t } from './strings.js';
 import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
 import { bytesOf } from './files.js';
-import { answerRow, problemRows, question } from './file-answers.js';
+import { answerRow, flashWords, problemRows, question } from './file-answers.js';
 import { bothEyes } from './eyes.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { eyesFacts, madeEyes } from './made-eyes.js';
@@ -19,6 +18,8 @@ const MOST_FILES = 10;                       // at once
 const TYPING = 300;                          // ms after the last arrow key until the eyes are changed
 const NAMED = 5000;                          // ms for the host to say which app a file stands for
 const ADDRESS = 40000;                       // ms a file that is being downloaded keeps its address (Safari may ask first)
+const HEAD = 64;                             // bytes that say what a file is
+const ASK = 'files.ask';                      // where the runtime keeps 'false' once nobody wants to be asked before a file is opened
 const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG file begins
 
 // ctx: { made, runtime, container, undo (undo.js), redraw(), show(id, 'made') opens a companion's page, at its card, showMake() the
@@ -80,6 +81,13 @@ export function createMadeMenu(ctx) {
   // Only as much of a file as is of use: someone may drop a film. One that can't be read `made` refuses like any other, so whoever
   // waits for its answers hears of it too.
   const isPng = bytes => PNG.every((byte, i) => bytes[i] === byte);
+  // Whether it's one that this app made, or somebody else for it: its text begins with a bracket. Before one is opened somebody is asked, and until then
+  // no more of it is read than this. (Not before a picture, nor before what is none of ours anyway, as an app: that is only refused, or named.)
+  async function isOfOurs(file) {
+    const bytes = await bytesOf(file, HEAD);
+    return !!bytes?.length && /^\s*(\{|$)/.test(new TextDecoder().decode(bytes));   // (the decoder leaves out the mark some editors write first)
+  }
+  const isAsked = () => runtime.getPreference?.(ASK) !== 'false';
   // Its first bytes say what a file is, whatever it's called: a picture is a skin's, and anything else is one that this
   // app made, or no good.
   async function add(file) {
@@ -115,7 +123,7 @@ export function createMadeMenu(ctx) {
   }
   let rows = 0;                              // counts them, for their keys
   const isCompanion = a => !a.kind || a.kind === 'companion';   // (a skin or an animation has no page of its own yet)
-  const asks = a => !!(a.unsure || a.ask || a.app), isOpen = a => asks(a) || !!a.refused;
+  const asks = a => !!(a.unsure || a.ask || a.app || a.trust), isOpen = a => asks(a) || !!a.refused;
   let batch = Promise.resolve();             // files dropped while others are still opening come after them
   const takeFiles = during(files => {
     const list = [...files];
@@ -123,13 +131,35 @@ export function createMadeMenu(ctx) {
     return (batch = batch.then(async () => {
       Object.assign(state, { answers: state.answers.filter(asks), tooMany: list.length > MOST_FILES, opening: true });   // (a question stays until it's answered)
       redraw();
-      const answers = [];
-      for (const file of list.slice(0, MOST_FILES)) answers.push(await add(file));
-      if (list.length === 1 && answers[0].app) { state.opening = false; ctx.openApps(answers[0].app); return; }
-      Object.assign(state, { answers: [...state.answers, ...answers], opening: false });
+      const answers = [], waiting = [];
+      for (const file of list.slice(0, MOST_FILES)) if (isAsked() && await isOfOurs(file)) waiting.push(file); else answers.push(await add(file));
+      if (list.length === 1 && answers[0]?.app) { state.opening = false; ctx.openApps(answers[0].app); return; }
+      if (waiting.length) answers.push(trustIn(waiting));
+      Object.assign(state, { answers: [...state.answers.filter(a => !answers.includes(a)), ...answers], opening: false });
       settle(answers);
     }).catch(e => { state.opening = false; console.error(e); redraw(); }));
   });
+  // The one question before all of them, also for those that came before and still wait for its answer. isTicked: the box at it.
+  function trustIn(files) {
+    const open = state.answers.find(a => a.trust && !a.busy);
+    if (!open) return { key: `answer:${++rows}`, trust: files, isTicked: false };
+    open.trust.push(...files);
+    return open;
+  }
+  // "Open". Only now they are read, one after the other, and what came of each takes the place of the question.
+  const openAll = during(async question => {
+    if (question.busy) return;
+    question.busy = true;
+    if (question.isTicked) runtime.setPreference(ASK, 'false');
+    redraw();
+    await (batch = batch.then(async () => {
+      const answers = [];
+      for (const file of question.trust) answers.push(await add(file));
+      state.answers = state.answers.flatMap(a => (a === question ? answers : [a]));
+      settle(answers);
+    }).catch(e => { state.answers = state.answers.filter(a => a !== question); console.error(e); redraw(); }));
+  });
+  function tick(question) { question.isTicked = !question.isTicked; redraw(); }
   // Says what came of them. When nothing is open any more, on to the page of the last new companion. (One that came can
   // be deleted again while the others are still opening.)
   const isHere = a => isOpen(a) || !!a.preset || (isCompanion(a) ? !!all[a.id] : made.nameOf(a.id) !== null);
@@ -137,7 +167,7 @@ export function createMadeMenu(ctx) {
     state.answers = state.answers.filter(isHere);
     const news = answers.filter(isHere), last = news.findLast(a => isCompanion(a) && !isOpen(a));
     undo.say(sentence(news));
-    if (last && !state.answers.some(isOpen) && !state.tooMany) {
+    if (last && !state.answers.some(a => isOpen(a) || flashWords(a)) && !state.tooMany) {
       // (What came of a skin or an animation is said nowhere else: it's still there when this page is opened next.)
       state.answers = state.answers.filter(a => !isCompanion(a) && Object.assign(a, { waits: true }));
       ctx.show(last.id, last.same ? 'made' : wants(last.id));
@@ -151,14 +181,15 @@ export function createMadeMenu(ctx) {
   // To the question, when there is one; to the row of the first, when there are more.
   function focusRows() {
     const [first, ...more] = state.answers.filter(asks);
-    if (first) ctx.goTo(more.length ? first.key : `${first.key}:first`); else ctx.focus('made:choose');
+    // (Where it's whether to open a file, never to the button that does: the key that chose the file can still be down.)
+    if (first) ctx.goTo(more.length || first.trust ? first.key : `${first.key}:first`); else ctx.focus('made:choose');
   }
   function sentence(news) {
     const came = news.filter(a => !isOpen(a)), on = came.filter(a => !a.same && isCompanion(a) && isOn(a.id) && !state.offScreen.has(a.id));
     const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
-      ...came.filter(a => !on.includes(a)).map(cameTo),
+      ...came.filter(a => !on.includes(a)).map(cameTo), ...new Set(came.map(flashWords)),
       ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
-      ...news.filter(asks).map(a => `${a.app ? '' : `${a.file}: `}${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
     return parts.map((part, i) => (i === parts.length - 1 || /[.?!]$/.test(part) ? part : `${part}.`)).join(' ');
   }
   // What became of one that came, as it is now.
@@ -521,7 +552,7 @@ export function createMadeMenu(ctx) {
       if (part?.canShow(file)) return [];
       const why = t(part && !all[file.for] ? 'made.no.companion' : 'made.no.editor');
       return [{ kind: wordOf(file.kind), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
-        does: { ...(!isShut(file.kind) && { save: save(id, file) }), remove: byKey => remove(id, byKey, true, file) } }];
+        does: { save: save(id, file), remove: byKey => remove(id, byKey, true, file) } }];
     });
   }
   function away() {
@@ -623,7 +654,7 @@ export function createMadeMenu(ctx) {
     removes: id => removing.has(id),         // it goes because it's being deleted here
     // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in file-answers.js (answerRow, problemRows).
     files: coloring => ({ isOpening: state.opening, tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,
-      answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, pickApp, open: ctx.show }, a)), problems: fileProblems(coloring) }),
+      answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, openAll, pickApp, tick, open: ctx.show, remove: a => remove(a.id, true, true, isCompanion(a) ? null : made.otherFiles().find(({ id }) => id === a.id)) }, a)), problems: fileProblems(coloring) }),
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
     card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows

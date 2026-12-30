@@ -80,7 +80,7 @@ const TWICE = {
   'a second version in other letters': f => [`"format":"${f}","version":1`, '"vers\\u0069on":3'], 'two kinds, the one nobody knows last': f => [`"format":"${f}","version":1`, '"format":"companion-song"'],
 };
 const headed = (format, head, levels) => { const [first, last = null] = [head(format)].flat(); return `{${first},"later":${deep(levels)}${last ? `,${last}` : ''}}`; };
-const FORMATS = ['companion', 'companion-skin', 'companion-animation', 'companion-hat', 'companion-color', 'companion-block', 'companion-object', 'companion-scene'];
+const FORMATS = ['companion', 'companion-skin', 'companion-animation', 'companion-hat', 'companion-color', 'companion-block'];
 
 test('a newer version’s file stays a newer version’s, however deep it is, and nothing else becomes one by its depth', () => {
   for (const format of [...FORMATS, 'companion-draft']) for (const [name, head] of Object.entries({ ...HEADS, ...TWICE })) {

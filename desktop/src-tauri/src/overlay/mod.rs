@@ -87,6 +87,8 @@ const AWAY_MS: u64 = 3_600_000;
 pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 /// A primary page has drawn the first-start hint.
 pub(crate) const HINTED: &str = "desktop.hinted";
+/// A primary page has drawn the notice about flashing light (`panel::FLASHING_NOTICE`).
+pub(crate) const FLASHING_TOLD: &str = "desktop.flashingTold";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
 const WEATHER_CALM: &str = "weather.calm";
@@ -505,7 +507,7 @@ pub struct Look {
 pub enum HostEvent {
     Pause,
     /// An attached page became primary. It takes over pending messages and design validation.
-    FirstStart { hint: Option<Hint>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
+    FirstStart { hint: Option<Hint>, notice: Option<&'static str>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
     /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
     Resume { stretch: u64 },
     /// What is on this monitor now (only sent when it changed), and the window a person drags just now.
@@ -600,6 +602,8 @@ pub struct OverlayConfig {
     report_made: bool,
     /// Said once by a companion on the primary monitor at the app's first start.
     hint: Option<Hint>,
+    /// Said once by a companion on the primary monitor, after the hint: some animations flash.
+    notice: Option<&'static str>,
     /// Offered once by a companion on the primary monitor, a while after it appears.
     offer: Option<Offer>,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -636,6 +640,7 @@ pub struct Offer {
 #[serde(rename_all = "camelCase")]
 pub enum FirstStart {
     Hint,
+    Flashing,
     Accessibility,
 }
 
@@ -1012,6 +1017,8 @@ struct State {
     on_top: desktop::OnTop,
     /// The first-start hint, until the primary overlay's page says it showed.
     hint: Option<Hint>,
+    /// The notice about flashing light, until the primary overlay's page says it showed.
+    notice: Option<&'static str>,
     /// The offer, until the primary overlay's page says it showed.
     offer: Option<Offer>,
     power: PowerState,
@@ -1088,6 +1095,7 @@ impl Overlays {
             next_label: 0,
             on_top: desktop::OnTop::default(),
             hint: None,
+            notice: None,
             offer: None,
             power,
             over_full_screen: over_full_screen(None),
@@ -1109,6 +1117,11 @@ impl Overlays {
     /// A line for a companion on the primary monitor to say once, when its page starts.
     pub fn offer_hint(&self, hint: Hint) {
         self.shared.lock().hint = Some(hint);
+    }
+
+    /// The same for the notice about flashing light, which comes after the hint.
+    pub fn offer_notice(&self, notice: &'static str) {
+        self.shared.lock().notice = Some(notice);
     }
 
     /// Something for a companion on the primary monitor to offer once, a while after its page
@@ -2041,7 +2054,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     let events = events(page)?;
     page_gone(shared, &mut st, label, "attached anew");
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, hint, offer, power, pages, .. } = &mut *st;
+    let State { overlays: list, cast, hint, notice, offer, power, pages, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
@@ -2083,6 +2096,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         made,
         report_made: o.monitor.primary && validate,
         hint: if o.monitor.primary { *hint } else { None },
+        notice: if o.monitor.primary { *notice } else { None },
         offer: if o.monitor.primary { *offer } else { None },
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
@@ -2091,7 +2105,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     };
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
-        "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "offer": config.offer,
+        "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "notice": config.notice.is_some(), "offer": config.offer,
     }));
     // The world the page starts with (later ones are logged as they are sent).
     if let Some(world) = &config.world {
@@ -2195,7 +2209,7 @@ pub async fn first_start(
             }
         }
         if shown {
-            settings.set(HINTED, "1").map_err(|e| e.to_string())?;
+            settings.set(if matches!(kind, FirstStart::Flashing) { FLASHING_TOLD } else { HINTED }, "1").map_err(|e| e.to_string())?;
         }
         Ok(true)
     })?;
@@ -2219,6 +2233,7 @@ fn first_start_from(
     }
     let offer = match kind {
         FirstStart::Hint if st.hint.is_some() => None,
+        FirstStart::Flashing if st.notice.is_some() => None,
         FirstStart::Accessibility if st.offer.is_some() => st.offer,
         _ => return Ok(false),
     };
@@ -2226,6 +2241,7 @@ fn first_start_from(
     if accepted && shown {
         match kind {
             FirstStart::Hint => st.hint = None,
+            FirstStart::Flashing => st.notice = None,
             FirstStart::Accessibility => st.offer = None,
         }
     }
@@ -3055,21 +3071,22 @@ mod tests {
     }
 
     #[test]
-    fn both_first_start_messages_survive_replacing_the_page_until_acknowledged() {
+    fn all_first_start_messages_survive_replacing_the_page_until_acknowledged() {
         with_two_overlays("first-start", |parts| {
             parts.overlays.offer_hint(Hint { click: "Click me", tray: "Look there" });
+            parts.overlays.offer_notice("Some of it flashes");
             let shared = &parts.overlays.shared;
             shared.lock().offer = Some(Offer { text: "Click for icons", after_ms: 1000, part: "accessibility" });
             let label = "overlay-0";
             let attach = |label| attach_page(parts, label, |_| Ok(Channel::new(|_| Ok(())))).unwrap();
             let first = attach(label);
-            assert!(first.hint.is_some() && first.offer.is_some());
-            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+            assert!(first.hint.is_some() && first.notice.is_some() && first.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Flashing, FirstStart::Accessibility] {
                 assert!(first_start_from(shared, label, first.page, kind, false, |_| Ok(true)).unwrap());
             }
             parts.overlays.page_lost(label, "reload");
             let other = attach("overlay-1");
-            assert!(other.hint.is_none() && other.offer.is_none());
+            assert!(other.hint.is_none() && other.notice.is_none() && other.offer.is_none());
             // The other display becomes primary and a new page attaches.
             {
                 let mut st = shared.lock();
@@ -3077,8 +3094,8 @@ mod tests {
                 st.overlays[1].monitor.primary = true;
             }
             let replacement = attach("overlay-1");
-            assert!(replacement.hint.is_some() && replacement.offer.is_some());
-            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+            assert!(replacement.hint.is_some() && replacement.notice.is_some() && replacement.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Flashing, FirstStart::Accessibility] {
                 let say = |label, page| first_start_from(shared, label, page, kind, true, |_| Ok(true)).unwrap();
                 assert!(!say(label, first.page));
                 assert!(!say("overlay-1", other.page));
@@ -3086,7 +3103,7 @@ mod tests {
                 assert!(!say("overlay-1", replacement.page));
             }
             let after = attach("overlay-1");
-            assert!(after.hint.is_none() && after.offer.is_none());
+            assert!(after.hint.is_none() && after.notice.is_none() && after.offer.is_none());
         });
     }
 
