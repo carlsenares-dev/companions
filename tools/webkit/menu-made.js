@@ -4,6 +4,7 @@
 const { one, all, frames, focusOn, words, press, onScreen } = window.steps;
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { openColoring } = await import('/maker/coloring.js'), { STRINGS } = await import('/ui/strings.js'), { eyeAt, eyeAcross, eyeMoved } = await import('/ui/eyes.js');
+(await import('/engine/from-others.js')).openOthers(true);     // (it's off in the app)
 const { made } = window.__companion, companions = runtime.inspect.all;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });

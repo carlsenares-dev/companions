@@ -3,6 +3,7 @@
 //   node --test tools/reading-outside.test.mjs            READ_RUNS=5000 tries more files, READ_SEED=17 only that one
 import { bringBack, browser, deep, DRAFT_KINDS, everything, failedAt, good, goodObject, idOf, isDraft, keyOf, KINDS, LONGEST, rowOf, settled, throwAway, troubleIn, windowOf, withField } from './lib/broken-files.mjs';   // (first: it brings what the engine needs of a page)
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import test from 'node:test';
 import { file as fileOf } from './lib/menu-on.mjs';
 import { inOrder, markOf, readDraft, readKept, readMade, writeMade } from '../engine/made-file.js';

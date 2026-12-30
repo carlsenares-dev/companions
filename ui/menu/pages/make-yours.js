@@ -6,7 +6,7 @@ import { wordsFor } from '../../made-words.js';
 import { t } from '../../strings.js';
 import { beginName, isNamed, nameField } from '../naming.js';
 import { page } from '../page.js';
-import { btn, hinted, icon, more, saveItem } from '../parts.js';
+import { btn, hinted, icon, more, offersFile, saveItem } from '../parts.js';
 import { EVEN, pic } from '../pics.js';
 import { h, kept } from '../tree.js';
 
@@ -60,8 +60,8 @@ function thing(row, seen, ctx) {
       ...(toPage ? [[t('made.openPage'), toPage]] : []),
       ...(can.rename ? [[t('moves.own.rename'), () => beginName(ctx, key, field)]] : []),
       ...(can.copy ? [[t('editor.copy'), can.copy]] : []),
-      ...(can.save ? [saveItem(does, row)] : []),
-      ...((can.discard || can.remove) && (can.open || toPage || can.save) ? [null] : []),
+      ...(offersFile(can) ? [saveItem(does, row)] : []),
+      ...((can.discard || can.remove) && (can.open || toPage || offersFile(can)) ? [null] : []),
       ...(can.discard ? [[t(isNew ? 'made.discard' : 'moves.own.dropChanges'), can.discard]] : []),
       ...(can.remove ? [[t('made.delete'), can.remove]] : []),
     ] })));

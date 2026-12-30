@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { ids, live } from './lib/live.mjs';
 import { findSpots, shuffle } from '../engine/acts.js';
 import { makeCompanion, reachOf, spotPoint } from '../engine/companion.js';
-import { spotBeside } from '../engine/pointer.js';
+import { spotBeside } from '../engine/pointer-moves.js';
 import { spotUnder } from '../engine/travel.js';
 import { discoverLedges } from '../engine/world.js';
 

@@ -79,7 +79,8 @@ export async function writeSkin(folder) {
   return { file, name: 'Nova', looks: looks((await openSkin(png)).design) };
 }
 
-export const STRIPE = path.resolve(import.meta.dirname, '../../../tools/blocks/stripe.json');
+// A block somebody made, whose file is in the app's `made` folder from the start.
+export const STRIPE = { id: 'my-000000000001', file: path.resolve(import.meta.dirname, '../../../tools/blocks/stripe.json') };
 
 // A small figure on plain ground, sized so the picture editor takes it as a drawing.
 export async function writePicture(folder) {

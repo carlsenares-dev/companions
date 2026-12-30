@@ -5,6 +5,7 @@
 import { tabs } from './lib/two-pages.mjs';                   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { keptApp } from './lib/kept-app.mjs';
 import { readDraft, writeDraft, writeMade } from '../engine/made-file.js';

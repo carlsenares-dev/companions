@@ -4,7 +4,7 @@
 
 import { canMakeRoom } from './records.js';
 import { clockNow } from './clock.js';
-import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
+import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent, asOne } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
 import { FILE, PARTY_COLORS } from './game-art.js';
 import { NOTES } from './props.js';
@@ -17,7 +17,6 @@ import * as fx from './particles.js';
 import { can, ownDance } from './catalog.js';
 import { armsSeen, inTurn } from './arms.js';
 import { hooks, happyHop, goNear, standHere, unfold, fold } from './acts.js';
-import { asOne } from './pointer.js';
 import { isPlayName, playsFor } from './plays-here.js';
 import { partyBegins, partyEnds } from './party.js';
 export { partyOn } from './party.js';

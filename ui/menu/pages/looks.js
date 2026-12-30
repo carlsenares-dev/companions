@@ -10,6 +10,7 @@ import { CHUTE_PATTERNS } from '../../../engine/props.js';
 import { asChosen, isOwnSkin, settingsOf } from '../../../engine/settings.js';
 import { recipe, skinsFor } from '../../../engine/skins.js';
 import { blockName, clothesName, companionName, hatName, patternName, sizeName, skinName, skinNameHeard } from '../../content.js';
+import { cardName } from '../../made-card.js';
 import { t } from '../../strings.js';
 import { btn, icon } from '../parts.js';
 import { h, kept } from '../tree.js';
@@ -48,7 +49,7 @@ export function kindsOf(place, does) {
     blocks.length ? { key: 'blocks', title: t('blocks'), now: named(selected), all: [...names.keys(), ...missing('block', [...names.keys()], selected)].map(named), open: its => blocksOf(its, own) } : null,
     { key: 'size', title: t('size'), now: sizeOf(now.size), all: STEPS.map(sizeOf), open: size },
     hasParachute ? { key: 'parachute', title: t('parachute'), now: canopy(color, pattern), all: ['match', ...missing('chute', colors, color)].flatMap(key => [...patterns, ...missing('pattern', patterns, pattern)].map(one => canopy(key, one))), open: parachute } : null,
-    isTheirs(does, id) ? { key: 'made', title: t('looks.made'), now: companionName(design), all: [], open: madeByYou } : null,
+    isTheirs(does, id) ? { key: 'made', title: cardName(me), now: companionName(design), all: [], open: madeByYou } : null,
   ].filter(Boolean);
 }
 // All that was chosen of that (`what`) while its page is open, with what is chosen now (`key`). What is only there because it was chosen stays

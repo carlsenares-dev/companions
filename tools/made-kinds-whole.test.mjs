@@ -2,57 +2,22 @@
 // back (also after a restart), taken in once more, and as a draft. The table of the kinds (KINDS in engine/made-file.js) says which there
 // are, so a new one without its place anywhere fails here. On the rules of both hosts.
 //   node --test tools/made-kinds-whole.test.mjs
-import { colored, settle } from './lib/skin-windows.mjs';     // (first: it brings what the engine needs of a page while it loads)
+import { settle } from './lib/skin-windows.mjs';              // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { madeId, moved } from './lib/play-windows.mjs';
+import './lib/files-from-others.mjs';
+import { SAMPLES } from './lib/made-samples.mjs';
+import { madeId } from './lib/play-windows.mjs';
 import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
 import { tracked } from '../desktop/app/tracked.js';
-import { EVERYONE, KINDS, LIMITS, THING, WORKS, bareWork, inOrder, kindOf, readDraft, readKept, saidIn, withId, wordOf, writeDraft, writeMade } from '../engine/made-file.js';
-import { writeAnimation, writeBlock, writeColor, writeHat, writeSkin } from '../engine/own-file.js';
+import { KINDS, LIMITS, THING, WORKS, bareWork, inOrder, kindOf, readDraft, readKept, saidIn, withId, wordOf, writeDraft } from '../engine/made-file.js';
 import { fileNameFor } from '../maker/file-name.js';
 import { MOST_OF, bindMade } from '../runtime/made.js';
 import { wordsFor } from '../ui/made-words.js';
 import { STRINGS } from '../ui/strings.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
-const A = madeId(1), DRAWN = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8'));
-// Of each kind: a file's text under this id and name, and what keeps them in a window: { list(), rename(id, name), remove(id), isIn(id) }.
-// list(): the ids it lists. isIn(id): whether it's among those that can be saved as files. whose: in whose list they are.
-const things = (window, its, kind, whose = 'bit') => ({
-  list: () => its.list('bit')[KINDS[kind].list].map(({ id }) => id),
-  rename: its.rename && ((id, name) => its.rename(whose, id, name)),
-  remove: id => its.remove(whose, id),
-  isIn: id => window.made.otherFiles().some(one => one.id === id && one.kind === kind && one.for === whose),
-});
-const SAMPLES = {
-  companion: {
-    text: (id, name) => writeMade({ design: { ...DRAWN.design, id, name }, source: DRAWN.source, built: true }),
-    keeper: ({ made, runtime }) => ({ list: () => Object.keys(runtime.inspect.all).filter(made.isMade), rename: (id, name) => made.change(id, { name }), remove: id => made.remove(id), isIn: id => made.canSave(id) }),
-  },
-  'companion-skin': {
-    text: (id, name) => writeSkin({ for: 'bit', skin: colored(1, id, name) }),
-    keeper: window => things(window, window.skins, 'companion-skin'),
-  },
-  'companion-animation': {
-    text: (id, name) => writeAnimation({ for: 'bit', ...moved(1, id, 'walk', name) }),
-    keeper: window => things(window, window.animations, 'companion-animation'),
-  },
-  'companion-hat': {
-    text: (id, name) => writeHat({ for: EVERYONE, hat: { id, name, colors: { a: '#E9C46A', b: '#2A9D8F' }, rows: ['aaaaaaaa', '..bbbb..'] } }),
-    keeper: window => things(window, window.hats, 'companion-hat', EVERYONE),
-  },
-  'companion-color': {
-    text: (id, name) => writeColor({ color: { id, name, colors: ['#ff6Fa8'] } }),
-    keeper: window => things(window, window.colors, 'companion-color', EVERYONE),
-  },
-  'companion-block': {
-    text: (id, name) => writeBlock({ block: { id, name, colors: { a: '#225511' }, rows: Array(7).fill('aaaaaaaaaa') } }),
-    keeper: window => things(window, window.blocks, 'companion-block', EVERYONE),
-  },
-};
-const same = (a, b) => assert.deepEqual(inOrder(JSON.parse(a)), inOrder(JSON.parse(b)));
+const A = madeId(1), same = (a, b) => assert.deepEqual(inOrder(JSON.parse(a)), inOrder(JSON.parse(b)));
 
 test('the table has all of each kind, and everything that names the kinds goes by it', () => {
   assert.deepEqual(Object.keys(SAMPLES), Object.keys(KINDS), 'each kind has a sample here');

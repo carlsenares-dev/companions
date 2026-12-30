@@ -4,6 +4,7 @@
 import { colored, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { ID, NAME, put, small, tinted } from './lib/drawn-skins.mjs';
 import { flat, given } from './lib/made-plays.mjs';
 import { madeId, moved } from './lib/play-windows.mjs';

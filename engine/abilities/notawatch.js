@@ -6,7 +6,8 @@
 import { clockNow } from '../clock.js';
 import { tick, wait, isCurrent } from '../core.js';
 import { setShape } from '../companion.js';
-import { target, calm, eyesOn } from '../pointer.js';
+import { target, eyesOn } from '../pointer-moves.js';
+import { calm } from '../pointer.js';
 import { props } from '../stage.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';

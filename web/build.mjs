@@ -153,6 +153,12 @@ addPart('sky', `export * from './${SKY}';`);
 // The bugs and glitches (engine/pestkinds.js), for whoever meets one: the script has PESTS_LATER in their place.
 const PESTS = 'engine/pestkinds.js', PESTS_LATER = path.join(WEB, 'pests-later.js');
 addPart('pests', `export * from './${PESTS}';`);
+// Pointer play comes with the first invitation. The helpers also serve abilities
+// that run without a pointer invitation, including in the separately built parts.
+const POINTER = 'engine/pointer-play.js', POINTER_LATER = path.join(WEB, 'pointer-later.js');
+const POINTER_MOVES = 'engine/pointer-moves.js';
+addPart('pointer', "export { play } from './engine/pointer-play.js';");
+addPart('pointer-moves', "export * from './engine/pointer-moves.js';");
 // What only a page's own script asks for (web/on-demand.js). The companions it brings itself are built apart from all the
 // others: their moves are files of their own, and built together with the companions' files they would split those into
 // more and smaller ones, which every page would pay for. So a move can be there twice, on a page that has both.
@@ -173,7 +179,7 @@ addPart('snow', "export * from './web/snow.js';");
 
 // Stand-ins for the script's loaders (web/designs.js, languages.js, menu.js and on-demand.js, runtime/fights-source.js,
 // together-source.js, showme-source.js and paint-source.js), which the build of the script replaces with generated ones (below), for engine/careful.js and
-// engine/paint.js, skywindows.js, pestkinds.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
+// engine/paint.js, skywindows.js, pestkinds.js, pointer-play.js and generalways.js, for what is LEFT_OUT and for the table of reaches.
 // Both passes see the same runtime. The website has no editor or monitor
 // transfers, and only needs the jetpack the companions actually use.
 const scriptDefines = { 'import.meta.url': JSON.stringify('about:invalid'), 'import.meta.companionsEmbed': 'true', 'import.meta.companionsModes': 'true' };
@@ -186,6 +192,7 @@ const loaders = sources => ({
     b.onResolve({ filter: /[\\/]paint\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PAINT) ? { path: PAINT_LATER } : null));
     b.onResolve({ filter: /[\\/]skywindows\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, SKY) ? { path: SKY_LATER } : null));
     b.onResolve({ filter: /[\\/]pestkinds\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, PESTS) ? { path: PESTS_LATER } : null));
+    b.onResolve({ filter: /[\\/]pointer-play\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, POINTER) ? { path: POINTER_LATER } : null));
     b.onResolve({ filter: /[\\/]generalways\.js$/ }, a => (path.resolve(a.resolveDir, a.path) === path.join(ROOT, GENERAL) ? { path: WAYS_LATER } : null));
     b.onResolve({ filter: /[\\/](fights|together|showme-play)\.js$/ }, notYours);
     b.onLoad({ filter: /[\\/]engine[\\/]careful\.js$/ }, () => ({ contents: WITHOUT_CARE, loader: 'js' }));
@@ -217,6 +224,7 @@ const scriptAlone = await build({
 });
 const inScript = new Set(Object.keys(scriptAlone.metafile.inputs).map(file => path.resolve(file)));
 inScript.add(path.join(ROOT, 'engine/records.js'));   // the parts take the stand-in by the real module's name
+inScript.add(path.join(ROOT, POINTER));
 
 // The parts import the engine (core.js, companion.js, ...) from the script, not a copy of their
 // own: one engine, one state. Each such import becomes a small module that takes the script's
@@ -233,17 +241,18 @@ const nothing = () => null;`;
 // The engine's modules the parts use, relative to ROOT, each with the names they use of it. Known from a first build of the parts, in which a name is
 // what a call answers that nobody would miss (PURE): so of all names of a module only those are left in what comes out that something there uses.
 let taken = null;
+let pointerMovesFile;
 const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
   'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels CHAIR_SEAT DRINK ITEMS ZED',
-  'engine/pointer.js': 'ledBy pointerInput resetPointer travelled',
+  'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn seatX',
-  'engine/core.js': 'faultOf startRun',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn',
+  'engine/core.js': 'faultOf ledBy startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',
   'engine/outfits.js': 'clothesOf drawOutfit hatHeight hatRow',
@@ -302,6 +311,8 @@ const partsPlugin = {
       const rel = relative(file), no = notYours(a);
       if (no) return no;
       if (rel === 'engine/records.js' && a.namespace === 'entry' && a.importer === 'modes') return null;
+      if (rel === POINTER && a.namespace === 'entry' && a.importer === 'pointer') return null;
+      if (rel === POINTER_MOVES && pointerMovesFile) return { path: './' + pointerMovesFile, external: true };
       if (!inScript.has(file) || rel === CARE || COPIED.has(rel)) return null;   // (the script has only empty functions for CARE)
       return { path: rel, namespace: 'shared', sideEffects: false };
     });
@@ -357,7 +368,11 @@ for (const { text } of (await buildParts(Object.keys(entries), 'shared-[hash]', 
 }
 taken = new Map([...uses].map(([file, names]) => [file, [...names].sort()]));
 // (What plays a Show me, too: it takes other things from the script than the companions do, and would split what they share for that.)
-const apart = ['made', 'directed', 'showme', 'snow'], parts = [await buildParts(Object.keys(entries).filter(name => !apart.includes(name)), 'shared-[hash]')];
+// Separately built parts, including snow and made designs, import this same file.
+const pointerMoves = await buildParts(['pointer-moves'], 'shared-[hash]');
+pointerMovesFile = path.basename(pointerMoves.outputFiles.find(file => file.path.endsWith('.js')).path);
+const apart = ['made', 'directed', 'showme', 'snow', 'pointer'];
+const parts = [pointerMoves, await buildParts(Object.keys(entries).filter(name => name !== 'pointer-moves' && !apart.includes(name)), 'shared-[hash]')];
 for (const name of apart) parts.push(await buildParts([name], name + '-[name]-[hash]'));
 await noWarnings(...parts);
 const partFiles = parts.flatMap(part => part.outputFiles);
@@ -367,7 +382,7 @@ const files = {}, imports = {};
 for (const [file, o] of parts.flatMap(part => Object.entries(part.metafile.outputs))) {
   const rel = path.relative(partsDir, path.resolve(file)).split(path.sep).join('/');
   if (o.entryPoint?.startsWith('entry:')) files[o.entryPoint.slice(6)] = rel;         // (else it's a move of `made`)
-  imports[rel] = o.imports.filter(i => i.kind === 'import-statement').map(i => path.relative(partsDir, path.resolve(i.path)).split(path.sep).join('/'));
+  imports[rel] = o.imports.filter(i => i.kind === 'import-statement').map(i => i.external ? path.basename(i.path) : path.relative(partsDir, path.resolve(i.path)).split(path.sep).join('/'));
 }
 
 // ---------- the script ----------
@@ -385,7 +400,7 @@ const table = rows => rows.map(row => {
   return row.join(',');
 }).join(';');
 const catalog = table(ids.map(id => [id, designs[id].name, groups.indexOf(designs[id].group || 'Others'), lettersOf(id)]));
-const others = table(Object.keys(files).filter(name => !ids.includes(name)).map(name => [name, lettersOf(name)]));
+const others = table(Object.keys(files).filter(name => name !== 'pointer-moves' && !ids.includes(name)).map(name => [name, lettersOf(name)]));
 const modules = [...taken.keys()].sort();
 // The files take the same objects and functions for the whole run. Only modules with
 // changing exports (and those replaced in the script) need a module namespace.
@@ -548,6 +563,7 @@ console.log(`parties, dancing and file basketball ${kB(partSize('together')).tri
 console.log(`what plays a Show me ${kB(partSize('showme')).trim()} gzip with what it shares, loaded with the first one or the menu`);
 console.log(`the sky windows ${kB(partSize('sky')).trim()} gzip, loaded when somebody would go that way`);
 console.log(`the bugs and glitches ${kB(partSize('pests')).trim()} gzip, loaded when the first one is due`);
+console.log(`the pointer play ${kB(partSize('pointer')).trim()} gzip with its helpers, loaded with the first invitation`);
 console.log(`the companions a page brings itself ${kB(partSize('made')).trim()} gzip and the moves each has, loaded with the first one`);
 console.log(`a place or a party a page asks for ${kB(partSize('directed')).trim()} gzip, loaded with the first of them`);
 console.log(`the snow ${kB(partSize('snow')).trim()} gzip, loaded when a page wants it`);

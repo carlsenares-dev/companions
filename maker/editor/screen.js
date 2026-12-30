@@ -286,6 +286,17 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
     return true;
   }
   const isTyping = target => /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
+  // Undo, another picture and a button's Enter can each change the whole paper. Held, a key does it at most six times in any second: three
+  // flashes, where light and dark take turns, and no keyboard's own pace makes it more.
+  const HELD = ['z', 'y', ',', '.', 'enter'], APART = 170;     // (milliseconds)
+  let did = -Infinity;
+  function isTooSoon(e, key) {
+    if (!HELD.includes(key)) return false;
+    const now = performance.now();
+    if (e.repeat && now - did < APART) return true;
+    did = now;
+    return false;
+  }
   el.addEventListener('keydown', e => {
     if (!work || e.isComposing || e.defaultPrevented) return;
     const command = e.metaKey || e.ctrlKey, key = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopPropagation(); };
@@ -299,6 +310,7 @@ export function createScreen(root, { t, nonce, check, others, onBack, tools, hol
       return;
     }
     if (isTyping(e.target)) return;
+    if (isTooSoon(e, key)) { done(); return; }
     if (command && !e.altKey && (key === 'z' || (key === 'y' && !e.shiftKey))) { done(); if (key === 'y' || e.shiftKey) redo(); else its.undo(); return; }
     if (its.keys(e, key, command)) { done(); return; }
     if (command || e.altKey || e.repeat) return;

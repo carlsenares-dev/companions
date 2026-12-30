@@ -39,7 +39,7 @@ const SKIN = { file: '/made-up/Nova.png', name: 'Nova', looks: 'c0ffee00' }, MAD
 const THIRD = 'my-000000000003', SECOND = 'my-000000000002', DRAWING = 'the second one, unfinished', BY_ITSELF = ['peekaboo', 'topple', 'colorcycle'], picked = (idle, picks = idle) => ({ name: 'Moss', looks: idle.join(), moves: { idle }, picks: { idle: picks } });
 const OWN_PLAYER = 'my-000000000004', OWN_PICTURE = 'my-000000000005', HAT = 'my-000000000006', COLOR = 'my-000000000007',
   HALF = 'my-000000000008', PICTURE = '/made-up/Fig.png';
-const stripeText = readFileSync(STRIPE, 'utf8'), stripe = readKept(stripeText).block.id;
+const stripeText = readFileSync(STRIPE.file, 'utf8'), stripe = STRIPE.id;
 function ownCompanion(file, id, name) {
   const text = withId(readFileSync(new URL(`../../tools/fixtures/made/${file}.json`, import.meta.url), 'utf8'), id);
   return { text, name, looks: looks(readKept(text).design) };
@@ -318,6 +318,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const slow = (version.work ?? 1) * (is('the computer gets slower and slower') ? 1 + time / 7200000 : 1);
     if (start === 1) disks.set(part, { cast: ['bit'], made: new Map(), bin: new Map(), drafts: new Map(), values: { ...settings } });
     const disk = disks.get(part);
+    if (part === 'own' && start === 1 && made.includes(STRIPE)) disk.made.set(stripe, { text: stripeText });
     if (start > 1 && is('gone after a restart')) { disk.made.clear(); disk.cast = ['bit']; }
     if (start > 1 && is('off the screen after a restart')) disk.cast = ['bit'];
     if (start > 1 && is('looks different after a restart')) for (const c of disk.made.values()) c.looks = 'bad';
@@ -897,8 +898,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     };
     const saveChoice = (id, change) => { disk.values[`companion.${id}`] = JSON.stringify({ ...savedChoice(id), ...change }); };
     function ownDrop(file) {
-      if (file === STRIPE) {
-        keep(stripe, { text: stripeText });
+      if (file === CORNERS.file) {
+        if (is('a file of somebody else comes in')) keep(CORNERS.id, { text: readFileSync(file, 'utf8') });
         at(80, () => { shown.view = 'make'; });
       } else if (file === PICTURE && shown.editor === 'picture') {
         shown.pictureReady = time + 300;

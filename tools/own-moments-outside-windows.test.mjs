@@ -2,6 +2,7 @@ import { MOMENTS, accepted, drawn, gate, idFor, inFile, isSwitched, listOf, rowO
 import { byChance } from './lib/dances-outside.mjs';
 import { fileOut, hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 
 const BIT = 'bit', JELLY = 'jellyfish', CLAWD = 'clawd';
 const action = (companion, id) => `${companion}.${id}`;

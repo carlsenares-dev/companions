@@ -13,6 +13,7 @@
 import { colored, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { lastChosen } from './lib/last-chosen.mjs';
 import { inPlay, inPlayDraft, moved, whichPlay } from './lib/play-windows.mjs';
 import { readDraft, writeDraft } from '../engine/made-file.js';

@@ -26,7 +26,8 @@ import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
 import { killMite, miteTo } from './pests.js';
 import { meetPest, pestsReady } from './pestkinds.js';
-import { calls as pointerCalls, play as playWithPointer } from './pointer.js';
+import { calls as pointerCalls } from './pointer.js';
+import { play as playWithPointer, pointerPlay } from './pointer-play.js';
 import { hiddenOn, unseen } from './cover.js';
 import { clear, goesFrom } from './keep-free.js';
 import { keepsFree } from './occupied.js';
@@ -780,16 +781,20 @@ async function dwell(ms, g, state) {
     else if ((old || r >= 0.52) && r < 0.52 + level.own) await somethingOfItsOwn(g);
     // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
     // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
+    let waitingForPointer = false;
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end && !me.aside;) {
       if (me.restAgain) return null;
       const noticed = hooks.weather?.notice(me);
       const decision = noticed?.decision ?? (noticed ? admit(me, { id: noticed.id, turn: true })
-        : noticed !== false && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
+        : noticed !== false && !waitingForPointer && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
       if (decision) {
-        me.idle = false;
-        await during(g, decision, noticed || playWithPointer);
-        if (cleans(g)) me.idle = true;
-        break;
+        if (noticed || pointerPlay.ready()) {
+          me.idle = false;
+          await during(g, decision, noticed || playWithPointer);
+          if (cleans(g)) me.idle = true;
+          break;
+        }
+        waitingForPointer = true;                           // finish this rest and look for another invitation
       }
       await tick(g);
     }

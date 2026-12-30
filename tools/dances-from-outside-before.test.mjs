@@ -4,6 +4,7 @@
 //   BEFORE_DANCES=… node tools/dances-from-outside-before.test.mjs 3000                              so many tries by chance (else 400)
 import { BIT, accepted, drawn, fileOf, inEditor, inFile, later, listOf, numberOf, scenario } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';

@@ -6,6 +6,7 @@
 import { BIT, JELLY, accepted, createAnimations, designOf, drawn, fileOf, idFor, inDraft, inEditor, inFile, later, listOf, moduleTest, numberOf, refused, scenario, settle } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

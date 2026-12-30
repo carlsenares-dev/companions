@@ -13,8 +13,9 @@ brings every design for the pictures and descriptions (234.2 kB gzip). The Moves
 pictures for that companion (16 kB on average). Fights load when a duel is due, after an hour or
 two (40.3 kB gzip including shared parts). Parties and file basketball load when one is due,
 after some ten minutes (11.7 kB gzip). The sky windows come when somebody would go by them
-(7.9 kB gzip), the bugs and glitches with the first one (3.2 kB gzip), and the code for colors a
-visitor chose with a companion that has some (3.9 kB gzip). These example sizes come from a build with 152 companions.
+(7.9 kB gzip), the bugs and glitches with the first one (3.2 kB gzip), and pointer play with the
+first invitation (5.5 kB gzip including shared helpers). The code for colors a visitor chose comes
+with a companion that has some (3.9 kB gzip). These example sizes come from a build with 152 companions.
 Only a page that calls [`snow`](#snow) loads the full weather code.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -845,6 +846,13 @@ else to do, it doesn't come at all. A Show me of one, or of an attack on one, wa
 comes, the console says so once, and the one that is due asks again ten minutes later at the earliest. What an attack does with a
 bug (`engine/pests.js`) stays in the script: a duel needs it, too, and nothing of this file.
 
+Pointer play (`engine/pointer-play.js`, `pointer-<hash>.js`) comes with the first invitation. The script
+tracks the pointer and checks for invitations. While the file comes, the companion finishes its rest
+and looks for a fresh invitation. A Show me of pointer play waits for the file. If it can't be had,
+the console says so once and another invitation can ask for it after ten minutes. A Show me can
+retry right away. Abilities that aim at or follow a point take their helpers from the same
+`pointer-moves-<hash>.js` as the play does.
+
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `colors-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
 them before it makes a companion whose saved settings hold a choice (`runtime/README.md`, Colors a person chose, brought
@@ -857,7 +865,7 @@ what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`,
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
 One from a player skin has all the moves of its plan, 168 kB zipped, and 12 kB for what its looks need. Our own page can bring just some of them
-(`Companions.ours.addDesign(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
+(`(await Companions.ours.made()).add(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
 applied, then only the moves named stay, and only their files load. A name that isn't its plan's is refused, and so is a design without a plan.
 What isn't named it doesn't have: it sleeps sitting down and fights with its sword, and it has no clothes and no last stand of its own.
 `directed-<hash>.js` (`setOnScreen` and `showMe` with a `place`, `party`) is built apart for the same reason, and so is `snow-<hash>.js`. What two need to build a snowman

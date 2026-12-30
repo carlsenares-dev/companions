@@ -1204,13 +1204,14 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       : notOnScreen(here(player), where()) || (here(player).block === block ? null : `the overlay does not have block ${block} for the player skin`), 10000);
     const showsDrawing = drawing => until('the picture companion appears as it was saved', () =>
       notOnScreen(here(drawing.id), where()) || notAsDrawn(here(drawing.id), drawing), 20000);
-    const start = { ...alone, settings: { ...QUIET, 'desktop.cast': JSON.stringify([bit]), 'companion.bit': JSON.stringify({ activity: 'still' }) } };
-    let hat, color, player, block, drawing, half, madeAll = false;
+    const start = { ...alone, made: [STRIPE], settings: { ...QUIET, 'desktop.cast': JSON.stringify([bit]), 'companion.bit': JSON.stringify({ activity: 'still' }) } }, block = STRIPE.id;
+    let hat, color, player, drawing, half, madeAll = false;
     const onScreen = () => [bit, ...[player, drawing?.id].filter(id => id && here(id))];
 
     await run('own', [bit], start, async () => {
       if (!await check('a hat is saved and Bit wears it with no draft left', async () => {
         await until('Bit starts alone and still', () => where()?.companions.length !== 1 ? 'Bit is not alone on the screen' : notResting(here(bit), where()), 10000);
+        await newFile('companion-block', block);        // (the one that was there before)
         await openSettings();
         await bitHats();
         await newHat();
@@ -1233,16 +1234,19 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         await wearsColor(color);
         return pink;
       })) return;
-      if (!await check('a block from a file is saved and chosen for the player skin', async () => {
+      if (!await check('a block that was there before is chosen for a player skin that is dropped', async () => {
         player = await dropSkin(skin);
         await newFile('companion', player);
-        await drop(STRIPE);
-        block = (await newFile('companion-block')).id;
-        await seesPage('the block import returns to Make your own', page => page.title === STRINGS['made.entry']);
         await press(`roster:${player}`, 'kind:blocks', blockChoice(block));
         await usesBlock(player, block);
         return block;
       })) return onScreen();
+      await check('the file of a companion somebody else made is refused, and nothing is saved', async () => {
+        await drop(clicked.corners.file);
+        await seesPage('the answer is on Make your own', page => page.title === STRINGS['made.entry']);
+        const more = app.keptFiles().filter(file => !kept.has(file.id));
+        if (more.length) throw new Error(`there are new files: ${more.map(file => file.id).join(', ')}`);
+      });
       madeAll = await check('a companion from a picture is saved and appears as drawn', async () => {
         await press('makeentry', 'make:companion', 'made:picture');
         await drop(pictureFile);

@@ -2,11 +2,10 @@
 // and the host can put a companion somewhere else in the middle of a move (runtime/README.md). A screen x or y a move
 // has kept is wrong from then on, so it keeps one of these instead. Not an ability itself.
 
-import { clamp, isCurrent } from '../core.js';
+import { clamp, isCurrent, stoppable } from '../core.js';
 import { spotPoint } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { alongEdge } from '../edges.js';
-import { stoppable } from '../pointer.js';
 
 // A place on the surface `ledge`, now at x, y on screen: at() is where that is by then ({ x, y }; where it was last,
 // once the surface is gone; without a surface, always there).

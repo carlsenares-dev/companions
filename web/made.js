@@ -5,6 +5,7 @@ import { LIMITS, bytesIn, isMadeId, readMade, writeMade } from '../engine/made-f
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
 import { bringMoves } from './made-moves.js';
+import { fallSlowly } from './slow-fall.js';
 
 const refuse = why => { throw new Error('This design can\'t be used: ' + why); };
 
@@ -92,5 +93,5 @@ export function createMade(page) {
     await Promise.allSettled([...made.values()].map(one => one.coming));
     return Object.fromEntries([...made].filter(([, one]) => one.design).map(([id, one]) => [id, one.design]));
   }
-  return { add, remove, designs };
+  return { add, remove, designs, fallSlowly(id, times) { const me = page.runtime()?.inspect.all[id]; if (me) fallSlowly(me, times); } };
 }

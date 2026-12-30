@@ -1,5 +1,6 @@
 import './lib/pretend-runtime.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import test from 'node:test';
 import { cleanDesign } from '../engine/design-check.js';
 import { readDraft, readKept, readMade, writeDraft } from '../engine/made-file.js';

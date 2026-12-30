@@ -1,9 +1,10 @@
 // A single porcelain hinge. The hand curls in, holds, then returns more slowly.
-import { animate, clockNow, easeInOut, env, lerp, wait } from '../core.js';
+import { animate, clockNow, easeInOut, env, lerp, wait, stoppable } from '../core.js';
 import { handPoint, setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
-import { calm, clearOf, stoppable, target } from '../pointer.js';
+import { calm, clearOf } from '../pointer.js';
+import { target } from '../pointer-moves.js';
 import { GOLD, glints } from './gilded.js';
 
 const REST = 2.55, CURL = 2.22;

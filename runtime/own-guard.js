@@ -19,12 +19,11 @@
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackOf } from '../engine/acts.js';
 import { setShape } from '../engine/companion.js';
-import { Cancelled, isCurrent } from '../engine/core.js';
+import { Cancelled, isCurrent, stoppable } from '../engine/core.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import '../engine/plays.js';                                   // (first: it brings what is guarded here)
 import { bringPlayer, playsFor } from '../engine/plays-here.js';
-import { stoppable } from '../engine/pointer.js';
 import { walkOn } from '../engine/travel.js';
 
 const player = playsFor({ plays: [null] });                    // (what the engine gets for any design that has some)

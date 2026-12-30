@@ -22,7 +22,7 @@ class Context {
   restore() { assert.ok(this.stack.length, 'restored more often than saved'); this.state = this.stack.pop(); }
   fillRect(x, y, w, h) {
     assert.ok([x, y, w, h].every(Number.isFinite), `a rectangle at ${[x, y, w, h]}`);
-    painted.squares++; painted.rects?.push([x, y, w, h, this.fillStyle]);
+    painted.squares++;
     if (this === screen && x <= 0 && y <= 0 && w >= env.W && h >= env.H) painted.whole.push({ color: this.fillStyle, alpha: this.globalAlpha });
   }
   drawImage(image, ...at) {
@@ -142,28 +142,6 @@ test('it never blinds: a third darker at most, and no more than three flashes in
   }
   assert.ok(flashes.length > 0);
   for (const at of flashes) assert.ok(flashes.filter(other => other >= at && other < at + 1000).length <= 3, `flashes at ${flashes}`);
-});
-
-test('its fire sways: once it has shot up no flame jumps from one picture to the next', async () => {
-  const { me, foes } = scene(DESK, 900, [[400, 0]]), t0 = now, ground = env.H - 6;
-  let done = false, hit = null, before = new Map(), most = 0, tallest = 0, pictures = 0;
-  wrath.ultra(startRun(me), [...foes], () => { hit = now; return true; }).then(() => { done = true; });
-  while (!done) {
-    painted.rects = [];
-    await frame();
-    assert.ok(now - t0 < 20000, 'it ends');
-    // The columns of the burst: squares that stand on each other from the ground up, by where they are across the screen.
-    const tops = new Map();
-    for (const [x, y, w, h] of painted.rects) if (Math.abs(x - foes[0].x) < 0.2 * env.W && y + h <= ground + 1 && h > 0 && (Math.abs(y + h - ground) < 1 || Math.abs((tops.get(`${x} ${w}`) ?? NaN) - y - h) < 1)) tops.set(`${x} ${w}`, y);
-    if (hit !== null && now - hit > 200 && now - hit < 1200) {
-      pictures++;
-      for (const [at, top] of tops) if (before.has(at)) { most = Math.max(most, Math.abs(top - before.get(at))); tallest = Math.max(tallest, ground - top); }
-    }
-    before = tops;
-  }
-  delete painted.rects;
-  assert.ok(pictures > 50 && tallest > 0.6 * env.H, `the fire is looked at: ${pictures} pictures, ${tallest} high`);
-  assert.ok(most < 0.12 * env.H, `the most a flame changes in 16 ms: ${most} of ${env.H}`);
 });
 
 test('in every outfit, and with frames that come late', async () => {

@@ -4,7 +4,8 @@
 
 import { clockNow } from '../clock.js';
 import { wait, rand } from '../core.js';
-import { target, distanceTo, eyesOn, restingFor } from '../pointer.js';
+import { target, eyesOn } from '../pointer-moves.js';
+import { distanceTo, restingFor } from '../pointer.js';
 import { standHere } from '../acts.js';
 import { vanish, peek, duck, comeUp } from './capgone.js';
 

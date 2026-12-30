@@ -252,6 +252,7 @@ await part('two menus in one document', async () => {
       const node = d.getElementById(id);
       return root.contains(node) && node.textContent === words[i];
     })));
+  await me.others(true);
   const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
   const { id } = await me.made.addSkin(await encodePng(TEST_SKINS.gardener.draw()), 'Nova.png');
   await me.made.change(id, { arms: 'wide' });                 // (one that nobody changed has no file to save)

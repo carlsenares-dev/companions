@@ -10,14 +10,15 @@
 //
 // It never comes near the pointer nor goes through a window that is in front of both, and nobody begins while the person works, or did a moment ago. One throw at a time on a page, whoever throws: while somebody has one of
 // these, or one at the pointer, or a fight, nobody else begins, and one that was hit throws none back once a fight waits that somebody chose. The numbers are `throws` in snow.js.
-import { during, env, tick, wait, animate, chance, clamp, easeInOut, easeOut, hash, isCurrent, lerp, pick, rand, Cancelled } from '../core.js';
+import { during, env, tick, wait, animate, chance, clamp, easeInOut, easeOut, hash, isCurrent, lerp, pick, rand, Cancelled, stoppable } from '../core.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
 import { baseOf, bodyHere, handPoint, heightOf, idleIsHeld, pulse, setShape, spotPoint, standHere } from '../companion.js';
 import { can } from '../catalog.js';
 import { gatherings, keepsStill } from '../activity.js';
 import { meetsRound } from '../clickable.js';
-import { eyesOn, pointerAt, stoppable } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
+import { pointerAt } from '../pointer.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
 import { props } from '../stage.js';

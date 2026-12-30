@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { createKept } from '../preview/kept.js';
 import { tabs } from './lib/two-pages.mjs';

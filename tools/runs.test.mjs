@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
 globalThis.window = { devicePixelRatio: 1 };
 const { startRun, stoppable, putSince, Cancelled } = await import('../engine/core.js');
-const { asOne } = await import('../engine/pointer.js');
+const { asOne } = await import('../engine/core.js');
 const { useClock } = await import('../engine/clock.js');
 const { makeCompanion } = await import('../engine/companion.js');
 const { travelTo } = await import('../engine/travel.js');

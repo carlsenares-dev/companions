@@ -4,6 +4,7 @@
 //   node --test tools/own-animations-from-outside.test.mjs            OWN_ANIMATIONS=<a file>: the module from there
 import { BIT, JELLY, MOMENTS, PICKED, accepted, createAnimations, designOf, draftRowOf, drawn, fileOf, flightless, gate, idFor, inDraft, inEditor, inFile, isSwitched, later, listOf, moduleTest, redrawn, refused, restsOf, rowOf, scenario, settle, whoHas, words } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { isMadeId, readDraft, readKept, writeDraft } from '../engine/made-file.js';
 import { cleanAnimation, writeAnimation, writeSkin } from '../engine/own-file.js';
 import { fitPlay, restsIn } from '../engine/own-play.js';

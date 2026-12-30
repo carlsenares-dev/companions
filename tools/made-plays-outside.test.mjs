@@ -11,6 +11,7 @@ import { atRest, drawing, marked, NONE } from './lib/drawn-sources.mjs';
 import { flat } from './lib/made-plays.mjs';
 import { coloredFor } from './lib/made-skins.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { cleanDesign } from '../engine/design-check.js';

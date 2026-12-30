@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import test from 'node:test';
 import { newRuntime, tabs } from './lib/two-pages.mjs';

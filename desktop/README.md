@@ -381,7 +381,8 @@ Known limits of what is kept:
   folder or its disk is gone) and `write-failed` (also for any place in the app's own folder, the one of `settings.json`). What
   was there before is whole then. The proposed name comes from the thing's own name, without what Windows or macOS don't
   take (`tools/file-names.json`). While the window is open everything else goes on. Neither closing the settings window nor Quit waits for it, only for a file that is being
-  written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`.
+  written just then. With `COMPANIONS_DEBUG=behind` no window opens, and the answer is `"closed"`. The settings window has no button for
+  it while files from others are refused (`engine/from-others.js`, `maker/README.md`).
 - **A resting companion** takes clicks in the boxes the page reports. Both ends round up in screen pixels so adjacent
   boxes meet even at 125% scale. Only one that moved since the previous drawing gets two logical pixels of extra room
   to catch it in motion (`app/regions.js`).
@@ -2024,7 +2025,7 @@ its window has to name both with how to quit anyway, and a second Quit has to en
 before the window could say anything. In every part a Quit that is held is asked for again, and the report says so.
 
 The part `files` is about "Save as a file" (`src-tauri/src/save_as.rs`) with the system's own window for saving, which no other
-test sees. The test opens it from the page of a companion somebody made, types a place into it and presses its buttons:
+test sees. It only runs by itself when `engine/from-others.js` is on, since the page has no button for it otherwise. The test opens it from the page of a companion somebody made, types a place into it and presses its buttons:
 
 - one window opens, above the settings window, with the proposed name, also when the button is pressed twice quickly;
 - confirmed into an empty folder, the file is there, equal to the byte to the one the app keeps, and no `.companions-*.tmp`
@@ -2051,7 +2052,8 @@ done to it, with the time. Only on a computer that GitHub lends out one also goe
 moment: the report notes whether macOS asks first, and nothing fails for it. In this part there is also a picture of the
 screen for a check that could not be tested (only the first, when the system's window can't be looked at at all).
 
-The part `own` makes a hat and a color for Bit, drops a building block for a player skin, and makes a companion
+The part `own` makes a hat and a color for Bit, chooses a building block that is in the app's `made` folder from the start for a
+player skin, drops the file of a companion somebody else made, which has to be refused, and makes a companion
 from a PNG in the picture editor. It reads the files and saved choices and checks what the overlay shows.
 After a restart the files and choices are still there, with no drafts from the editors that were used.
 A new hat is then left unfinished. On the third start its draft is still there and Continue opens its

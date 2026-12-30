@@ -13,7 +13,7 @@ export const firstWays = ['made:color', 'made:choose', 'made:picture'];
 export const companionChoices = root => [...root.querySelectorAll('.page .tiles [data-focus]')].map(node => node.dataset.focus);
 export async function visitMaking(go) {
   await go('makeentry', 'make:companion');
-  await go('make:companion', 'make:file');
+  await go('make:companion', 'made:picture');
 }
 
 export async function visitYours(go, id, discard) {

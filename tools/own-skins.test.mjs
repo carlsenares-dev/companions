@@ -4,6 +4,7 @@
 import { colored, crossing, inDraft, inSkin, settle, skinWindows, which } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { design } from './live-runtime.mjs';
 import { cleanSource } from '../engine/made-source.js';

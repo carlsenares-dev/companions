@@ -2,6 +2,7 @@
 // answers as src-tauri does (fake-app.mjs). A headless Chrome with a disposable profile; nothing of this computer
 // is touched.   node --test desktop/tests/made.test.mjs
 import assert from 'node:assert/strict';
+import { onPages } from '../../tools/lib/files-from-others.mjs';
 import { test as nodeTest } from 'node:test';
 import { launchBrowser, sleep } from '../../web/test/harness.mjs';
 import { readMade, withId, writeMade } from '../../engine/made-file.js';
@@ -13,7 +14,7 @@ import { TEST_SKINS } from '../../tools/skin/test-skins.mjs';
 import { STRINGS } from '../../ui/strings.js';
 import { servePages, startApp } from './fake-app.mjs';
 
-const server = await servePages(), browser = await launchBrowser();
+const server = await servePages({ instead: onPages }), browser = await launchBrowser();
 nodeTest.after(async () => { await browser.close(); server.close(); });
 
 // Include the last exchanges even when the test itself runs out of time while awaiting a page.

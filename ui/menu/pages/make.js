@@ -4,6 +4,7 @@
 //
 // What came of files that were chosen or dropped is said on the first page, over everything else: whoever drops one anywhere on the menu is led here
 // (../../made.js).
+import { opensOthers } from '../../../engine/from-others.js';
 import { companionName } from '../../content.js';
 import { wordsFor } from '../../made-words.js';
 import { plain } from '../../search.js';
@@ -68,9 +69,9 @@ function begins(place, does) {
     has.editor ? from('picture', 'made:picture', () => maker.openPicture(null, 'made:picture')) : null,
     has.apps ? from('app', 'made:app', () => does.openApps()) : null,
     has.copy ? from('copy', 'make:copy', () => step(does, 'who', { kind: 'copy' })) : null,
-    from('file', 'make:file', files.choose)].filter(Boolean);
+    opensOthers() ? from('file', 'make:file', files.choose) : null].filter(Boolean), across = { 4: 'four', 6: 'three' }[ways.length] ?? 'five';
   // (All in one row, or in two that are full.)
-  return page(place, does, { title: t('make.new'), kind: 'making' }, ...fileRows({ ...files, answers: [], tooMany: null, problems: [] }), h('div', { class: `tiles ${ways.length > 5 ? 'three' : 'five'}`, key: 'from' }, ways));
+  return page(place, does, { title: t('make.new'), kind: 'making' }, ...fileRows({ ...files, answers: [], tooMany: null, problems: [] }), h('div', { class: `tiles ${across}`, key: 'from' }, ways));
 }
 
 // Which one is copied, or for whom it is: those on the screen first, as it was when the page was opened. A click goes straight into the editor.

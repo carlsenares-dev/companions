@@ -5,6 +5,7 @@
 import { BIT, JELLY, accepted, drawn, fileOf, idFor, inFile, inEditor, later, listOf, numberOf, refused, rowOf } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { CLAWD, cleanName, colored, fileOut, hostWorld, insideOf, madeFile, madeSource, numberOfSkin, onBoth, settle, skinFile } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { LIMITS, readKept, withId } from '../engine/made-file.js';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';

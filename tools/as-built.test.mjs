@@ -5,6 +5,7 @@
 import { settle } from './lib/skin-windows.mjs';              // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readKept, writeMade } from '../engine/made-file.js';
 import { encodePng } from '../maker/skin/index.js';
 import { addSkin, keepPlay, paint, removeSkin, replaceSkin } from '../maker/source.js';

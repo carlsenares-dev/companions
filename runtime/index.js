@@ -1,5 +1,5 @@
 // Shared life loop and controls. A host owns its canvas, geometry, input and persistence.
-import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick } from '../engine/core.js';
+import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick, theirs, faultOf, asOne, ledBy } from '../engine/core.js';
 import { open, close, during, doing, handOn, apart, admit, why, effect, canMakeRoom, settling as takesOver } from '../engine/records.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { bringHats, wardrobe } from '../engine/outfits.js';
@@ -17,7 +17,7 @@ import { boxesLeft, coveredAt, cut, cutOff, drawnIn, hiding, leavesAll, lookBehi
 import { keepsFree } from '../engine/occupied.js';
 import * as fx from '../engine/particles.js';
 import { shows, look } from '../engine/lost.js';
-import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf } from '../engine/travel.js';
+import { travelTo, arrive, fallDown, fallOn, placeGone, tooHighUp, spotUnder, baseOf, stopHere } from '../engine/travel.js';
 import * as acts from '../engine/acts.js';
 import { partyOn } from '../engine/party.js';
 import { duelOn, dueling, duelApart, releaseDuelFeet } from '../engine/duel.js';
@@ -28,9 +28,8 @@ import { applySettings, dress, eventsToSave, goBy, isOwnSkin, newSwitches, setti
 import { choice, screenSize } from '../engine/setting-values.js';
 import { CHUTE_PATTERNS } from '../engine/props.js';
 import { can, airborne, cleanEvents, hasSwitch } from '../engine/catalog.js';
-import { theirs, faultOf } from '../engine/core.js';
 import { drawing } from '../engine/stage.js';
-import { pointerInput, pointerAt, travelled, resetPointer, stopHere, asOne, ledBy } from '../engine/pointer.js';
+import { pointerInput, pointerAt, travelled, resetPointer } from '../engine/pointer.js';
 
 import { clockNow } from '../engine/clock.js';
 import { useClock } from '../engine/clock.js';
@@ -1947,10 +1946,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       showMe: showMe.api, ...modeEvents?.relay,
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
-        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); } }),
-      getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); },
+        getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base,
+        isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`) }),   // (whether the storage has what was chosen for it last)
+      catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
-      isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: {
@@ -1972,11 +1972,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
-      inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
-        ...(!import.meta.companionsEmbed && { inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null }),
+      inspect: { all, cast, state, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherChoice: () => weather.chosen(),
+        ...(!import.meta.companionsEmbed && { clocks, weatherCounts: () => weather.counts(), inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null,
+          behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) }),
         // whyNot(id, what, { mode, screen }): why it doesn't do that by itself, for a menu (why-not.js). Not where there are no modes.
-        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }),
-        behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
+        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }) },
     };
   } catch (e) {
     release();

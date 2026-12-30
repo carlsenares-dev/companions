@@ -8,7 +8,7 @@
 import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { cast, baseOf, handPoint, pulse, setShape, spanOf, standHere } from '../companion.js';
 import { hooks } from '../hooks.js';
-import { eyesOn } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';

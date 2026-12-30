@@ -2,6 +2,7 @@ import { settle, skinsPage } from './lib/skins-page.mjs';
 import { quietly, world } from './lib/skin-hosts.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { testDesign } from './skin/test-design.mjs';
 import { writeColor, writeHat } from '../engine/own-file.js';

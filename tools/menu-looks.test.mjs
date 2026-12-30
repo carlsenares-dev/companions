@@ -389,7 +389,7 @@ test('one that somebody made has its card as a kind of its own, called as it is,
   openPage();
   applySettings(its, {});
   const it = begin(MINE, { all: { ...all, [MINE]: its }, on: [], mine: { isMade: id => id === MINE, cardFacts: () => [], card, eyesFacts: () => [], eyes: () => null } }), last = Object.entries(kinds(it.tree())).at(-1);
-  assert.deepEqual([last, by(it.tree(), 'kind:made').props['aria-label']], [['made', 'Luma'], `${STRINGS['looks.made']}: Luma`]);
+  assert.deepEqual([last, by(it.tree(), 'kind:made').props['aria-label']], [['made', 'Luma'], `${STRINGS['made.name']}: Luma`], 'nothing on it is about a file');
   const parts = kind => every(every(it.tree(kind), isClass('kind'))[0], (_, node) => node.build).map(node => node.props.key);
   assert.deepEqual([parts('skin'), parts('made'), openOf(it.tree())], [['recolor', 'eyes'], ['made'], ['made']]);
   const copy = document.createElement('button'), bit = begin('bit', { copy });

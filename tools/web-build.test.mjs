@@ -122,7 +122,11 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  const fileSize = async file => gzipSync(await readFile(path.join(folder, 'companions', file)), { level: 9 }).length;
+  const pointerSize = await fileSize(FILES.pointer);
+  const helpers = [...there].find(name => /^pointer-moves-[A-Z0-9]{8}\.js$/.test(name));
+  t.diagnostic(`Pointer play: ${pointerSize} bytes gzip, ${pointerSize + await fileSize(helpers)} with its helpers`);
   // The script and the mode part use the same screen and cast.
   for (const file of ['engine/modes.js', 'web/records-later.js', 'web/modes-later.js'])
     assert.ok(sources.some(name => name.endsWith(file)), file);

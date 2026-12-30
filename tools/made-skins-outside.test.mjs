@@ -1,6 +1,7 @@
 import { pretendRuntime } from './lib/pretend-runtime.mjs';
 import { earlierApp } from './lib/earlier-app.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import test from 'node:test';
 import { atRest } from '../engine/at-rest.js';
 import { cleanDesign } from '../engine/design-check.js';

@@ -5,11 +5,10 @@
 // if he had never held a broom in his life. (Shown on request, he's caught in the end.)
 
 import { clockNow } from '../clock.js';
-import { may, tick, wait, animate, lerp, rand, chance, isCurrent, Cancelled } from '../core.js';
+import { may, tick, wait, animate, lerp, rand, chance, isCurrent, Cancelled, stoppable } from '../core.js';
 import { setShape, handPoint } from '../companion.js';
-import { travelTo, baseOf } from '../travel.js';
+import { travelTo, baseOf, stopHere } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
-import { stoppable, stopHere } from '../pointer.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit, linePx } from '../pixels.js';

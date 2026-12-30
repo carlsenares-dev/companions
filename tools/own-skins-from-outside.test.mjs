@@ -3,6 +3,7 @@ import { earlierApp } from './lib/earlier-app.mjs';
 import { keptApp } from './lib/kept-app.mjs';
 import { design } from './live-runtime.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import nodeTest from 'node:test';
 import { readDraft, readKept, writeDraft } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';

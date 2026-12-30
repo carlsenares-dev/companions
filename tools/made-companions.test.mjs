@@ -3,6 +3,7 @@
 // node --test tools/made-companions.test.mjs
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readFileSync } from 'node:fs';
 import { startLive, design } from './live-runtime.mjs';
 import { createKept } from '../preview/kept.js';

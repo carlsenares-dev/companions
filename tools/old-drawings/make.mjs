@@ -18,6 +18,7 @@ import { encodePng } from '../../maker/skin/index.js';
 import { addSkin, keepPlay, paint, playToOpen } from '../../maker/source.js';
 import { design as builtin } from '../live-runtime.mjs';
 import { drawing, marked } from '../lib/drawn-sources.mjs';
+import '../lib/files-from-others.mjs';
 import { world } from '../lib/skin-hosts.mjs';
 import { settle } from '../lib/skin-windows.mjs';
 import { TEST_SKINS } from '../skin/test-skins.mjs';

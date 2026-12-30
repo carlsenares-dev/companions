@@ -23,6 +23,25 @@ import { tumble } from './thrown.js';
 export { arrive, baseOf } from './companion.js';
 export { parachuteTo, wormholeEnds } from './generalways.js';
 
+// Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
+// or, in the air (a hop cut short), comes down onto what's below (`how`: as fallDown takes it).
+export async function stopHere(g, ledges, how) {
+  const me = g.me, p = me.pose;
+  Object.assign(p, { legs: 'stand', stride: 0 });
+  me.bob = 0; me.hurry = false;
+  if (me.rotAround === 'center' && me.rot) {                 // a roller settles upright
+    const r0 = me.rot % (2 * Math.PI), r1 = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI;
+    await animate(200, g, t => { me.rot = r0 + (r1 - r0) * t; });
+  }
+  me.rot = 0; me.rotAround = 'feet';
+  me.y -= me.jump; me.jump = 0;
+  for (const l of ledges) {
+    const q = l?.geom();
+    if (q && Math.abs(q.y - me.y) <= 2 && me.x >= q.x1 && me.x <= q.x2) { arrive(me, { ledge: l, dx: me.x - q.x1, rest: 'stand' }); return; }
+  }
+  await fallDown(g, how);
+}
+
 // ---------- the main entry ----------
 // A seat (a surface with `at`: the end of a line of text) holds one companion, right at its end,
 // and nobody goes where it doesn't fit (`room`). A trip there that an ability chose itself is pinned
@@ -538,32 +557,23 @@ export function fallOn(me, now, trips = true) {
   } else if (meets || down) cut(meets ? y : me.y - me.jump);
 }
 
-// Just falling, until its feet are on what is there. A host can have somebody fall more slowly (me.slowFall: that many times as long as any
-// other fall takes, else not set). Set or taken back in the middle of one, it goes on at the new pace from there. In a slow one it paddles.
+// Just falling, until its feet are on what is there. (me.slowly: a page has it fall more slowly, web/slow-fall.js, which says then how far
+// on it is, and how it looks.)
 export const PULL = 300;                                              // its pixels per second, every second
 async function drop(spot, g) {
-  const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, half = PULL / 2 * s, { pace } = me.fall;
-  let t0 = clockNow(), slow = me.slowFall ?? 1, paddles = false;
+  const me = g.me, p = me.pose, s = me.s, y0 = me.y, t0 = clockNow(), half = PULL / 2 * s, { pace } = me.fall;
   Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });
   for (let last = 0, end = spotPoint(me, me.dest); me.y < end.y;) {
     await tick(g);
-    const now = clockNow(), next = me.slowFall ?? 1;
-    if (next !== slow) { t0 = now - (now - t0) * next / slow; slow = next; }
-    const t = (now - t0) / 1000 / (g.tempo ?? 1) / slow, left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
+    const t = (me.slowly?.ms(t0) ?? clockNow() - t0) / 1000 / (g.tempo ?? 1), left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
     end = goesTo(me) || end;
     if (left > 0) me.x += clamp((end.x - me.x) * Math.min(1, (t - last) / left), -120 * s * (t - last), 120 * s * (t - last));
     me.y = Math.min(end.y, y0 + pace * t + half * t * t);
     last = t;
-    if (paddles ||= slow > 1) paddle(me, now / 170 + x0, clamp(left / 0.2, 0, 1));
+    me.slowly?.shows(left);
   }
-  if (paddles) Object.assign(me, { rot: 0, rotAround: 'feet' });
+  me.slowly?.shows(0);
   await touchDown(g);
-}
-// `at`: how far on it is with that (radians). `k`: how much of it, from 1 to 0, when it is upright.
-function paddle(me, at, k) {
-  const swing = Math.sin(at) * k, isBlock = me.design.body.arms?.style === 'block', arm = way => (isBlock ? 2.4 + 0.5 * way * swing : way * swing > 0.3 ? 'side' : 'up');
-  Object.assign(me, { rotAround: 'center', rot: 0.12 * Math.sin(at / 2) * k });
-  Object.assign(me.pose, { armL: arm(1), armR: arm(-1) });
 }
 
 // Its feet are on it: a squash, and over to its place there, if it was caught beside that.

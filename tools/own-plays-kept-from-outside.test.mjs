@@ -5,6 +5,7 @@
 import { marked, markedMoments, picksOf, read, renamed, stand } from './lib/marked-plays.mjs';   // (first: it brings what the engine needs of a page)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { can } from '../engine/catalog.js';
 import { makeCompanion } from '../engine/companion.js';
 import { applySettings, settingsOf } from '../engine/settings.js';

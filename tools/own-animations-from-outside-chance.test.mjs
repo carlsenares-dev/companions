@@ -10,6 +10,7 @@
 // plays has to be exactly what was chosen last, at each moment by itself. In the third they do, and the last save may win.
 import { BIT, JELLY, MOMENTS, PICKED, animationWindows, designOf, drawn, fileOf, idFor, inDraft, inEditor, inFile, isSwitched, later, listOf, moduleTest, numberOf, restsOf, settle } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readDraft, writeDraft } from '../engine/made-file.js';
 import { writeSkin } from '../engine/own-file.js';
 import { openColoring } from '../maker/coloring.js';

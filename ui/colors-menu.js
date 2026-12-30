@@ -1,4 +1,5 @@
 // The menu keeps one unsaved color. Only the big picture gets it. The shared list changes on Done.
+import { opensOthers } from '../engine/from-others.js';
 import { ownLook } from '../engine/look-over.js';
 import { EVERYONE, newMadeId } from '../engine/made-name.js';
 import { colorChoice, colorId, skinsFor, tryingColor } from '../engine/skins.js';
@@ -115,7 +116,7 @@ export function createColorsMenu(ctx) {
   function about(me) {
     const whom = me.design.id, id = colorId(runtime.getCompanion(whom).skin), one = id && find({ id }), lines = [];
     if (one) lines.push({ key: id, name: one.name, says: [worn(colors.wearers(), id, whom)].filter(Boolean), buttons: [
-      { focus: `colors:save:${id}`, text: t('made.saveFile'), does: () => save(one, undo.say) },
+      ...(opensOthers() ? [{ focus: `colors:save:${id}`, text: t('made.saveFile'), does: () => save(one, undo.say) }] : []),
       { focus: `colors:delete:${id}`, text: t('editor.own.delete'), label: t('editor.own.deleteOne', one), kind: 'quiet', does: by => away.remove(one, by) },
     ] });
     for (const { one, undo: back } of away.away(EVERYONE)) lines.push({ key: 'gone ' + one.id, name: one.name, text: one.text,

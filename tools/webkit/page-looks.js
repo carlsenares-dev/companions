@@ -166,7 +166,7 @@ await part('a press on a hat of one’s own', async () => {
   const wrong = [], hat = newMadeId();
   for (const size of [[1040, 782], [760, 532], [420, 720]]) {
     me.close(); me = await openFresh(size);
-    await me.made.takeIn(writeHat({ for: 'everyone', hat: { id: hat, name: 'Straw hat', colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] } }));
+    await me.made.takeIn(writeHat({ for: 'everyone', hat: { id: hat, name: 'Straw hat', colors: { a: '#e9c46a' }, rows: ['aaaaaaaa', '..aaaa..'] } }), { own: true });
     me.runtime.setCompanion('bit', { outfit: { head: hat, body: 'none' } });      // (so that the line of the other one says who else wears it)
     me.runtime.setCompanion('clawd', { outfit: { head: 'none', body: 'none' } });
     me.panel.choose('clawd'); await pause(100); await me.kind('hat'); await until(() => me.on(`hat:${hat}`), 'the hat');
@@ -574,7 +574,7 @@ await part('one that somebody made', async () => {
   Object.assign(me.made, { get: id => newer(get(id)), drawing: id => newer(drawing(id)) });
   me.panel.refresh(); await pause(60);
   const says = me.on('made:delete').closest('.card').textContent;
-  check('made by a newer version of the app: it’s there, says so, and can’t be changed', says, me.title() === 'Lumi' && says.includes(STRINGS['made.no.newer']) && !me.on('made:edit') && !me.on('made:name') && !!me.on('made:save'));
+  check('made by a newer version of the app: it’s there, says so, and can’t be changed', says, me.title() === 'Lumi' && says.includes(STRINGS['made.no.newer']) && !me.on('made:edit') && !me.on('made:name') && !me.on('made:save'));
   Object.assign(me.made, { get, drawing });
   me.panel.choose('bit'); await until(() => me.on('made:copy'), 'the way to a copy');
   const bare = !me.on('made:edit');

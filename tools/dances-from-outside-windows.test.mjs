@@ -5,6 +5,7 @@
 import { BIT, JELLY, accepted, drawn, fileOf, idFor, inEditor, inFile, isSwitched, later, listOf, numberOf, refused, restsOf, rowOf, settle } from './lib/animation-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import { CLAWD, fileOut, hostWorld, onBoth } from './lib/own-hosts-outside.mjs';
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { readDraft, readKept } from '../engine/made-file.js';
 import { byChance } from './lib/dances-outside.mjs';
 

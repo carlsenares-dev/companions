@@ -3,12 +3,13 @@
 //   node --test tools/own-preview-from-outside.test.mjs
 import { BIT, CLAWD, call, cleanly, colored, drawn, fileOf, idFor, inHex, seen, skinFile, sleep } from '../desktop/tests/own-outside.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
+import { onPage } from './lib/files-from-others.mjs';
 import { after, before, test } from 'node:test';
 import { launchBrowser, openTarget, serve } from '../web/test/harness.mjs';
 import { readKept } from '../engine/made-file.js';
 
 let server, browser;
-before(async () => { server = await serve({ csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" }); browser = await launchBrowser(); });
+before(async () => { server = await serve({ rewrite: onPage, csp: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" }); browser = await launchBrowser(); });
 after(async () => { await browser?.close(); server?.close(); });
 
 // (What is asked of the page goes to __companion there: call() and seen() say __companions, as in the app.)

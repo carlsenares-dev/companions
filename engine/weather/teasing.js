@@ -8,13 +8,14 @@
 // switch of their own.)
 //
 // These are balls of the thrower's own, as in a snowball fight (fight.js), and not the page's one that a person can take (ball.js). The numbers are `teases` in snow.js.
-import { env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled } from '../core.js';
+import { env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled, stoppable } from '../core.js';
 import { clockNow } from '../clock.js';
 import { hooks } from '../hooks.js';
 import { baseOf, heightOf, idleIsHeld, pulse, setShape, standHere } from '../companion.js';
 import { can } from '../catalog.js';
 import { gatherings } from '../activity.js';
-import { calm, eyesOn, pointerAt, restingFor, stoppable } from '../pointer.js';
+import { calm, pointerAt, restingFor } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
 import { props } from '../stage.js';

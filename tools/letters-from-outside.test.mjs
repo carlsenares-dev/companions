@@ -4,6 +4,7 @@
 // orders by chance: letters-from-outside-chance.test.mjs.
 import { quietly } from './lib/skin-hosts.mjs';               // (first: it brings what the engine needs of a page while it loads)
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { mock, test } from 'node:test';
 import { designOf, ID, rowsOf } from './lib/drawn-skins.mjs';
 import { drawing } from './lib/drawn-sources.mjs';

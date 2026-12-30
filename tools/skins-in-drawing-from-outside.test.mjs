@@ -2,6 +2,7 @@
 // gets lost, whatever else is open or goes wrong. In the preview and in the desktop app. How they look after the drawing has changed,
 // and orders by chance: skins-in-drawing-from-outside-colors.test.mjs.
 import assert from 'node:assert/strict';
+import './lib/files-from-others.mjs';
 import { mock, test } from 'node:test';
 import { quietly, stopAt, world } from './lib/skin-hosts.mjs';         // (first: it brings what the engine needs of a page while it loads)
 import { A, COLORS, designOf, hex, ID, leftIn, listed, NAME, rowsOf, shade, skinsIn, small, sourceIn, tinted } from './lib/drawn-skins.mjs';

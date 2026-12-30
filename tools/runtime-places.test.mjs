@@ -6,7 +6,9 @@ import { arrive, bodyHere, fitsHere, heightOf } from '../engine/companion.js';
 import { chairBreak, sleep } from '../engine/acts.js';
 import { discoverLedges, FLOOR } from '../engine/world.js';
 import { tapGlass } from '../engine/abilities/assist.js';
-import { calls, chase, play } from '../engine/pointer.js';
+import { calls } from '../engine/pointer.js';
+import { chase } from '../engine/pointer-moves.js';
+import { play } from '../engine/pointer-play.js';
 import { takesClick } from '../engine/clickable.js';
 
 const covers = (region, p) => region.parts.some(b => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height);
