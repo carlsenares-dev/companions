@@ -236,8 +236,10 @@ await part('for others', async () => {
   await until(row, 'its row').catch(() => {});                  // (the list is read when it opens)
   const had = row()?.textContent;
   const isLumaThere = () => me.all(its.gone).some(one => one.textContent.includes('Luma') && !one.textContent.includes('Rose'));
-  await me.made.remove(luma); me.panel.openMake(); await openBin(me); await until(() => isLumaThere() && !row(), 'only its companion’s row').catch(() => {});   // (the list is read anew first)
-  check('deleted, it’s in the list, but not while its companion is deleted itself', had, had?.includes(say('editor.skin.title', { name: 'Luma' })) && isLumaThere() && !row());
+  await me.made.remove(luma); me.panel.openMake(); await openBin(me);
+  const waits = () => !!row()?.textContent.includes(say('made.bin.first', { name: 'Luma' })) && !row().querySelector('button');
+  await until(() => isLumaThere() && waits(), 'its companion’s row').catch(() => {});   // (the list is read anew first)
+  check('deleted, it’s in the list, and while its companion is deleted itself it says that this comes first', [had, row()?.textContent], had?.includes(say('editor.skin.title', { name: 'Luma' })) && isLumaThere() && waits());
 });
 me.close();
 

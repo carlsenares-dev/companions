@@ -12,13 +12,13 @@ export function look(me, { size: [wide, high], name, row = '.ed-poses' }) {
   for (const el of [place.firstElementChild, ...me.all('*')]) {
     const { overflowY, overflowX, clipPath } = getComputedStyle(el);
     if (clipPath === 'inset(50%)') continue;                   // (words for a screen reader alone)
-    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches(`${row}, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper`)) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement.className}`} is ${el.scrollWidth - el.clientWidth} px too wide`);
-    if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand, .ed-play-card .ed-about, .ed-play-start, .ed-first .ed-work, .ed-on-others')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
+    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches(`${row}, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-itself .ed-film`)) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement.className}`} is ${el.scrollWidth - el.clientWidth} px too wide`);
+    if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand, .ed-play-card .ed-about, .ed-play-start, .ed-itself-moves, .ed-first .ed-work, .ed-on-others')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
   }
   for (const el of me.all('button, input, [role="slider"]')) {
-    if (!el.getBoundingClientRect().width || el.closest('.ed-colors') || getComputedStyle(el).visibility === 'hidden') continue;
+    if (!el.getBoundingClientRect().width || el.closest('.ed-colors, [inert]') || getComputedStyle(el).visibility === 'hidden') continue;
     const what = el.dataset.focus || el.className || el.type;
-    if (scrolls || el.closest(`${row}, .ed-play-card, .ed-play-start, .ed-hand`)) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
+    if (scrolls || el.closest(`${row}, .ed-play-card, .ed-play-start, .ed-hand, .ed-itself-moves`)) el.scrollIntoView({ block: scrolls ? 'center' : 'nearest', inline: 'nearest' });
     const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), tall = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;
     if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.top < box.top || b.bottom > box.bottom + 0.5) bad.push(`${name}: ${what} is outside`);
     if (Math.round(tall) < (el.getAttribute('role') === 'slider' ? 24 : least)) bad.push(`${name}: ${what} is ${tall} px high`);

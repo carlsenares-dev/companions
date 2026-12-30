@@ -335,7 +335,8 @@ both('The companion is deleted and brought back, with unfinished work and delete
     if (how !== 'none' && asked.length <= at) { done(w); break; }
     const window = await w.restart(), isGone = !sourceOf(w);
     if (isGone) {
-      assert.deepEqual(await rowsOf(window), [], `${what}: no row for an animation of a companion that isn't there`);
+      const waiting = (await rowsOf(window)).map(({ number, isWhole, row }) => [number, isWhole, row.waits]).toSorted(([a], [b]) => a - b);
+      assert.deepEqual(waiting, [[1, true, 'first'], [4, true, 'first']], `${what}: those deleted before wait for the companion, and what went with it has no row`);
       ok(await until(window.drafts.restoreDeleted(await rowOf(window)))); await settle();
     }
     assert.deepEqual(differences(was, sourceOf(w)), [], what);

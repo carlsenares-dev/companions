@@ -56,6 +56,7 @@ export default `
   & .gone > .btn.undo { width: max-content; padding-inline: 0; }
   & .gone > .btn:not(.undo) { width: 100%; padding-inline: 0; }
 }
+& .gone > .waits { margin: 0; color: var(--ink-3); overflow-wrap: anywhere; }
 & .gone .sign .pic { opacity: var(--off-pale); }
 
 /* ---------- which app: ../../app-list.js and ../../app-icons.js fill this page themselves ---------- */

@@ -6,19 +6,21 @@
 // have none, and a frame can come late, never, or be lost. Then the same companions stand there in a still picture (still.js),
 // in which clothes and skins are tried on all the same, and the menu goes on. Only moves can't be shown then.
 //
-//   const picture = createPicture(root, { scene, label, pick, nameOf })
+//   const picture = createPicture(root, { scene, label, pick, nameOf, onState })
 //   picture.put(place, wants)      after every change: the free place (null: this page has none) and what is to be seen (null:
 //                                  nothing now), as scene.show takes it, and `pick`: whether a click on one leads to its page
 //   picture.play(id, key, how)     a move: { played, reason }, as scene.play; reason 'still' when nothing can move in here
 //   picture.halt(), picture.snow(on)
 //   picture.shows(id, key)         false for the few moves that can't be seen in here
 //   picture.lives                  whether a move can be shown now
+//   picture.retry()                whoever couldn't be shown is asked for anew
 //   picture.dress()                the menu's colors are other ones now
 //   picture.rest(on)               covered by something, or in the background
 //   picture.destroy()
 //
 //   root        what it is laid into, positioned, with the menu's custom properties (TOKENS)
 //   pick(id)    one of them was clicked. nameOf(id): what stands over one that the pointer is on
+//   onState({ state, missing })      every state of the scene, as in scene-link.js, for whoever has to wait for "shown" (may be left out)
 //
 // Nothing in the frame can be clicked: a file dropped on it, a turn of the wheel or the keyboard after a click would be gone from
 // the menu. So this element takes the pointer, asks the frame who is there, and everything else goes on as on the page around it.
@@ -29,7 +31,7 @@ const LATE = 1200;               // ms another scene may take to come until the 
 const CLICK = 6;                 // how far a pointer moves in a click, at most
 const TOKENS = { color: ['stage', 'cloud', 'floor', 'shelf', 'stage-window', 'stage-window-bar', 'stage-text', 'stage-shade'], height: ['floor-high', 'stage-window-edge'] };
 
-export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id } = {}) {
+export function createPicture(root, { scene: createScene = null, label = '', pick = () => {}, nameOf = id => id, onState = () => {} } = {}) {
   const make = (tag, name) => Object.assign(document.createElement(tag), { className: name });
   const host = make('div', 'little away'), live = make('div', 'little-live'), canvas = make('canvas', 'little-still'), sign = make('div', 'little-name'), probe = make('div', '');
   host.setAttribute('aria-hidden', 'true');                    // (whoever is there stands in the list and on the page, too)
@@ -47,6 +49,7 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     ({ state, missing = [] } = now);
     due = state === 'changing' ? Date.now() + LATE : 0;
     waitForScene();
+    onState(now);
   }
   // Time out of sight counts too. When it comes back the still picture can be due already.
   function waitForScene() {
@@ -142,6 +145,7 @@ export function createPicture(root, { scene: createScene = null, label = '', pic
     put, dress,
     async play(id, key, how) { return canLive() ? scene.play(id, key, how) : { played: false, reason: 'still' }; },
     halt() { scene?.halt(); },
+    retry() { scene?.retry(); },
     snow(on) { scene?.snow(on); },
     shows: (id, key) => scene?.shows(id, key) ?? true,
     get lives() { return canLive(); },

@@ -736,10 +736,10 @@ export default {
     else await comesDown(g, strike);
   },
 };
-// No room anywhere, and shown all the same: as small as it gets, in the middle of what the other one stands on, if that's wide enough, or of
-// the floor.
+// No room anywhere, and shown all the same: as small as it gets, in the middle of what the other one stands on, if that's wide enough and
+// its builder shows on top of it, or of the floor.
 function squeezed(me, foe, made) {
-  const dir = Math.sign(foe.x - me.x) || 1, way = 2 * LEAST_STEP + reachOf(made), ledge = [groundOf(foe), FLOOR].find(l => { const ends = l && endsOf(l); return ends && ends[1] - ends[0] > way + made.half; }) ?? FLOOR;
+  const dir = Math.sign(foe.x - me.x) || 1, way = 2 * LEAST_STEP + reachOf(made), ledge = [groundOf(foe), FLOOR].find(l => { const ends = l && endsOf(l); return ends && ends[1] - ends[0] > way + made.half && above(l) >= highOf(me, made, 1); }) ?? FLOOR;
   const [lo, hi] = endsOf(ledge), { x1 } = ledge.geom(), from = (lo + hi - dir * way) / 2, at = x => clamp(x, lo, hi) - x1;
   return { ledge, u: 1, dir, step: LEAST_STEP, dx: at(from), mark: at(from + dir * way), zone: [lo - x1, hi - x1] };
 }

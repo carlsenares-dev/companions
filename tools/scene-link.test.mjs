@@ -377,6 +377,18 @@ test('a retry after a refusal gives the same scene one fresh frame', async t => 
   assert.deepEqual([frames.length, states.at(-1)], [3, 'shown']);
 });
 
+test('a retry gives another frame also for one that broke in the middle of a move', async t => {
+  const { scene, begin, frames, say, shown, last, states, pass } = open(t);
+  await begin(close(BIT));
+  const answer = scene.play('bit', 'nap'); await pass(40);
+  await say('failed', { id: 'bit', text: 'it broke' });
+  await say('played', { call: last('play').call, played: false, reason: 'failed', moved: false });
+  assert.deepEqual([(await answer).reason, states.at(-1)], ['failed', 'shown without bit']);
+  scene.retry();
+  await say('ready'); await shown();
+  assert.deepEqual([frames.length, states.at(-1)], [2, 'shown']);
+});
+
 test('opening again leaves a move playing when the refusal was for somebody on another page', async t => {
   const { scene, begin, frames, say, shown, last, pass } = open(t);
   await begin(line(BIT, FOX));

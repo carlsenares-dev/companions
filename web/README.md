@@ -857,7 +857,7 @@ what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`,
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
 One from a player skin has all the moves of its plan, 168 kB zipped, and 12 kB for what its looks need. Our own page can bring just some of them
-(`Companions.ours.addDesign(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
+(`(await Companions.ours.made()).add(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
 applied, then only the moves named stay, and only their files load. A name that isn't its plan's is refused, and so is a design without a plan.
 What isn't named it doesn't have: it sleeps sitting down and fights with its sword, and it has no clothes and no last stand of its own.
 `directed-<hash>.js` (`setOnScreen` and `showMe` with a `place`, `party`) is built apart for the same reason, and so is `snow-<hash>.js`. What two need to build a snowman

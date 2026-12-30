@@ -2889,6 +2889,7 @@ try {
       return [[0, 0], [3, -3], [-6, 2]].map(([wider, higher]) => {
         const c = document.createElement('canvas'); c.width = 200; c.height = 160;
         const me = Object.assign(makeCompanion(design, 4), { x: 100, y: 150 }); me.shape.bw += wider; me.shape.bh += higher;
+        me.pose.time = 0;                                      // (the page's own has a clock's hands, and the two are drawn one after the other)
         env.ctx = c.getContext('2d');
         try { drawCompanion(me, 0); } finally { env.ctx = keep; }
         return [...c.getContext('2d').getImageData(0, 0, 200, 160).data].reduce((h, v) => (h * 31 + v) % 4294967291, 7);

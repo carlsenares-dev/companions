@@ -289,13 +289,14 @@ each('the list: the skin as it was then and as it was last, but the same one onl
   await window.skins.remove(ID, TWO);
   assert.deepEqual((await listed(window)).sort(), ['2 22', '2 44'], 'the newer one is listed again as soon as its place is free');
 });
-each('a skin whose companion is deleted too is listed again once that one is back', async (w, window) => {
+each('a skin whose companion is deleted too is listed all the same, and waits until that one is back', async (w, window) => {
+  const waits = async () => (await rowsOf(window)).map(row => row.waits ?? null);
   await window.skins.remove(ID, TWO);
   const { rev } = await window.drafts.remove(ID);
-  assert.deepEqual(await listed(window), []);
+  assert.deepEqual([await listed(window), await waits()], [['2 22'], ['first']]);
   await window.drafts.restore(ID, rev);
   await settle();
-  assert.deepEqual([skinsIn(w), await listed(window)], [LEFT, ['2 22']]);
+  assert.deepEqual([skinsIn(w), await listed(window), await waits()], [LEFT, ['2 22'], [null]]);
 });
 
 // ---------- a copy has skins with the same ids ----------

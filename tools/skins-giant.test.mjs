@@ -397,6 +397,18 @@ test('no room anywhere, on a ledge narrower than a giant: a small one on the flo
   }
 });
 
+// (Try it on the website, 1280 by 680: 32 of the companions' pixels over the window, and on the floor only the dock to stay on.)
+test('no room anywhere, on a ledge close under the top of the screen: a small one on the floor, its builder in full sight', async () => {
+  for (const [at, on, x] of [[210, 'floor', 88], [150, 'a', 88], [60, 'a', 130]]) {
+    let top = Infinity;
+    const q = await fight({ w: 320, h: 170, on, at, foes: [[designs.duck, x, 'a']], rest: [[130, 190]], windows: [{ id: 'a', x1: 40, x2: 170, rise: 132, foot: 40 }],
+      each: ({ me }) => { top = Math.min(top, me.y - (me.shape.bh + me.shape.leg) * me.s); } }), what = `from ${at} at ${x}`;
+    once(q, what); clean(q, what);
+    assert.equal(q.others[0].anchor.ledge, FLOOR, `${what}: struck on the floor`);
+    assert.ok(top >= 0, `${what}: its builder is ${Math.round(-top)} pixels over the top`);
+  }
+});
+
 test('a giant in a duel has all of its room to itself; without a free place there is none', () => {
   const half = o => o.shapes.normal.bw / 2 * 4;
   let free = 0, none = 0;

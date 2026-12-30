@@ -357,9 +357,11 @@ async function anyOrder(seed) {
         }
       }
     }
-    // (With the same id and the same content only the newest is listed, and none that its companion has now.)
-    const rows = (await rowsNow(window)).filter(row => row.isInDrawing).map(row => `${row.for} ${row.id} ${bodyOf(row.source.skin)}`).filter(row => !stopped.has(row) || gone.some(it => row === `${it.for} ${it.id} ${hexOf(it.n)}`)).toSorted();
-    const listed = gone.filter(it => { const its = all.get(it.for); return its && !its.deleted && !its.skins.has(it.id); }).map(it => `${it.for} ${it.id} ${hexOf(it.n)}`);
+    // (With the same id and the same content only the newest is listed, and none that its companion has now, or would have once it's back.)
+    const inDrawing = (await rowsNow(window)).filter(row => row.isInDrawing);
+    for (const row of inDrawing) assert.equal(row.waits, all.get(row.for)?.deleted ? 'first' : undefined, `whether ${row.id} waits for ${row.for}`);
+    const rows = inDrawing.map(row => `${row.for} ${row.id} ${bodyOf(row.source.skin)}`).filter(row => !stopped.has(row) || gone.some(it => row === `${it.for} ${it.id} ${hexOf(it.n)}`)).toSorted();
+    const listed = gone.filter(it => { const its = all.get(it.for); return its && !its.skins.has(it.id); }).map(it => `${it.for} ${it.id} ${hexOf(it.n)}`);
     assert.deepEqual([...new Set(rows)], [...new Set(listed)].toSorted(), 'the list of the deleted ones');
   }
   // After something went wrong: what is there is one of the two, before or after, and nothing that was kept is missing.

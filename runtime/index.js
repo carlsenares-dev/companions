@@ -1947,10 +1947,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       showMe: showMe.api, ...modeEvents?.relay,
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
-        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); } }),
-      getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base, catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
+        readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); },
+        getOwn: id => ownFiles.state(companion(id).design.id), baseOf: ownFiles.base,
+        isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`) }),   // (whether the storage has what was chosen for it last)
+      catalog: () => listed.map(c => ({ ...c, about: c.about || all[c.id]?.design.about || '' })),
       getCompanion, getCompanions: () => [...known],
-      isSaved: async id => !(await store.unsaved()).includes(`companion.${id}`),   // whether the storage has what was chosen for it last
       getPreference: (key, fallback) => store.get(key, fallback), setPreference: (key, value) => store.set(key, value),
       // Host extensions (the preview's test actions and chat) use the same action lifecycle.
       commands: {
@@ -1972,11 +1973,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // free(me): on screen, idle, awake, not held or at home. weatherLevel(): what the weather's next frame needs ('still', 'drift', 'active', 'fast').
       // weatherCounts(): what there is of it, for a measurement ({ flakes, heaps, strips }, or null). weatherChoice(): getOptions().weather with the names as they are saved, also those this version doesn't know.
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
-      inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
-        ...(!import.meta.companionsEmbed && { inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null }),
+      inspect: { all, cast, state, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherChoice: () => weather.chosen(),
+        ...(!import.meta.companionsEmbed && { clocks, weatherCounts: () => weather.counts(), inForce: weather.inForce, modeOf: id => chosenModes?.of(id) ?? null,
+          behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) }),
         // whyNot(id, what, { mode, screen }): why it doesn't do that by itself, for a menu (why-not.js). Not where there are no modes.
-        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }),
-        behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
+        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }) },
     };
   } catch (e) {
     release();

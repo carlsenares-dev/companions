@@ -433,6 +433,8 @@ export function createAnimations({ runtime, made, drafts, host }) {
   const { removeForGood, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
   const animations = {
     ready, canHave, canEdit: drawn.canEdit, readyMove, showReady: drawn.showReady, actionPictures: () => actionPictures(drawn.bare), loadActionNames, fullTrip,
+    // A companion can be gone while its unfinished animations are still here: those, for one that `list` knows nothing of.
+    draftsOf: id => [...kept.unfinishedOf(id)].map(([one, { name, locked, source }]) => ({ id: one, name: name ?? kept.nameOf(id, one), as: source?.play.as ?? null, locked })),
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
     whose: () => kept.whose(id => isMadeId(id) ? {} : list(id), id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (available(id) === false ? null : kept.placeOf(id).noMore(id)),

@@ -606,11 +606,9 @@ function install() {
       bringSnow: async () => !!await bringSnow(), bringSnowman: () => directed('bringSnowman'),
       snow,
       build: (id, options) => directed('build', options, id),
-      addDesign: async (design, moves) => (await madePart()).add(design, { ...moves }),     // (only these of its plan's moves: made.js)
       endSnowman: async () => need().builds.stop('build')?.remove() ?? true,
       play: async (id, options) => current?.builds.current?.play?.(id, options) ?? false,
-      // It falls that many times as slowly (engine/travel.js: drop), from now on and in the air, too. null: as ever.
-      fallSlowly(id, times) { const me = current?.runtime.inspect.all[id]; if (me) me.slowFall = times; },
+      made: madePart,                              // (for add() with only some of its plan's moves, and fallSlowly(): made.js)
       forNow,
     },
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),

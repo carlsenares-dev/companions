@@ -1,10 +1,11 @@
-// A host can have somebody fall more slowly for a while (me.slowFall, engine/travel.js: drop). Without that a fall is the same as ever, picture by picture.
+// A page can have somebody fall more slowly for a while (web/slow-fall.js, engine/travel.js: drop). Without that a fall is the same as ever, picture by picture.
 //   node --test tools/slow-fall.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { design, startLive } from './live-runtime.mjs';
 import { discoverLedges } from '../engine/world.js';
 import { travelTo } from '../engine/travel.js';
+import { fallSlowly } from '../web/slow-fall.js';
 
 const HIGH = { id: 'high', z: 3, l: 200, t: 160, r: 800, b: 460 }, SIZE = 3, FRAME = 33, WAYS = ['jetpack', 'hook', 'wormhole', 'skywindows', 'parachute'];
 const world = windows => ({ occluders: windows, surfaces: windows.map(({ id, l, r, t }) => ({ id: `${id}:top`, ownerId: id, kind: 'edge', x1: l + 4, x2: r - 4, y: t, weight: 2 })) });
@@ -44,11 +45,11 @@ for (const id of ['frog', 'bit', 'dino']) test(`${id} falls as ever when nobody 
   });
   assert.equal(ends, 36);
   assert.equal(pictures.length, 42, 'and the squash takes as long as ever');
-  for (const none of [undefined, null, 1]) assert.deepEqual((await fall(id, me => { me.slowFall = none; })).pictures, pictures, `${none}: the same`);
+  for (const none of [undefined, null, 1]) assert.deepEqual((await fall(id, me => fallSlowly(me, none))).pictures, pictures, `${none}: the same`);
 });
 
 for (const id of ['frog', 'bit']) test(`${id} falls more slowly, paddles, and lands upright`, async () => {
-  const SLOW = 2.2, { pictures, floor, ends } = await fall(id, me => { me.slowFall = SLOW; }), falls = pictures.slice(1, ends);
+  const SLOW = 2.2, { pictures, floor, ends } = await fall(id, me => fallSlowly(me, SLOW)), falls = pictures.slice(1, ends);
   falls.forEach(({ y }, i) => assert.ok(Math.abs(y - yAt(i + 1, SLOW)) < 1e-6, `picture ${i + 1}: at ${y}`));
   assert.ok(Math.abs(ends - 36 * SLOW) < 2, `${ends} pictures`);
   assert.equal(pictures.length - ends, 6, 'the squash is no slower');
@@ -60,7 +61,7 @@ for (const id of ['frog', 'bit']) test(`${id} falls more slowly, paddles, and la
 
 test('in the air it goes on from where it is, at the new pace', async () => {
   for (const [first, then] of [[2.2, null], [null, 2.2]]) {
-    const { pictures, ends } = await fall('bit', (me, k) => { me.slowFall = k < 20 ? first : then; }), steps = pictures.slice(1, ends).map(({ y }, i) => y - pictures[i].y);
+    const { pictures, ends } = await fall('bit', (me, k) => fallSlowly(me, k < 20 ? first : then)), steps = pictures.slice(1, ends).map(({ y }, i) => y - pictures[i].y);
     const before = steps[18], after = steps[20], times = (first ?? 1) / (then ?? 1);
     steps.forEach((step, i) => assert.ok(step > 0 && step < 40, `picture ${i + 1}: ${step} px`));
     assert.ok(Math.abs(after / before - times) < 0.35, `it's ${after / before} times as fast at once, not ${times}`);

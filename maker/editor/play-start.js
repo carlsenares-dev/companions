@@ -10,6 +10,7 @@
 //                        The ways with `more` come with a press on a button beside the name of the templates (under them it would be out of
 //                        sight in a small window), and stay as long as this page is there. Where there are only such they're there at once.
 //   start.focus(), start.hasKeyboard(), start.destroy()
+//   start.room           where something else can be seen instead (itself.js): { under: beside the first heading, into: the page, covers(on) }. Back in the bar is the way out of it
 //
 //   const when = createMoments(place, t, { pick(as), more() })     what it's for, the same wherever it's said (play-card.js, too): the
 //                        moment that is chosen in one line, with a button for another one. Pressed, all of them are there under it, until
@@ -61,12 +62,12 @@ function telling([first, ...others]) {
 export function createPlayStart(parent, { t, name, on }) {
   // Drawing it freely comes first, from each side there is. The templates are below, seen from the side chosen beside their name.
   const head = h('div', { class: 'ed-begin-head' }), foot = h('div', { class: 'ed-begin-foot' }), part = label => h('div', { class: 'ed-begins', role: 'group', 'aria-label': label }), own = part(t('play.free')), ready = part(t('templates'));
-  const readyHead = h('div', { class: 'ed-begin-part' }), some = h('div', { class: 'ed-begin-some' }, readyHead, ready), drawsIt = h('div', { class: 'ed-begin-some' }, h('div', { class: 'ed-begin-part' }, h('h2', {}, t('play.free'))), own);
-  const el = h('main', { class: 'ed-start ed-play-start' }, h('div', { class: 'card' }, h('h1', {}, t('play.begin', { name })), head, drawsIt, some, foot));
+  const readyHead = h('div', { class: 'ed-begin-part' }), some = h('div', { class: 'ed-begin-some' }, readyHead, ready), drawsHead = h('div', { class: 'ed-begin-part' }, h('h2', {}, t('play.free'))), drawsIt = h('div', { class: 'ed-begin-some' }, drawsHead, own);
+  const card = h('div', { class: 'card' }, h('h1', {}, t('play.begin', { name })), head, drawsIt, some, foot), el = h('main', { class: 'ed-start ed-play-start' }, card);
   parent.append(el);
   for (const one of [own, ready]) oneStop(one);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let last = null, isMore = false;                             // isMore: somebody wants to see the others, too
+  let last = null, isMore = false, top = 0;                    // isMore: somebody wants to see the others, too; top: how far down the page was when it was covered
   let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, still, from, i }. share: how much of the room it takes; still: the picture it shows; from: when its round began, null while it stands still
   const when = createMoments(head, t, { pick: on.moment });
 
@@ -140,6 +141,7 @@ export function createPlayStart(parent, { t, name, on }) {
 
   return {
     show,
+    room: { under: drawsHead, into: el, covers(on) { if (on) top = el.scrollTop; card.hidden = on; if (!on) el.scrollTop = top; } },
     focus() { (films[0]?.el ?? el.querySelector('button'))?.focus(); },
     hasKeyboard: () => el.contains(el.getRootNode().activeElement),
     destroy() { cancelAnimationFrame(frame); resized.disconnect(); films = []; el.remove(); },

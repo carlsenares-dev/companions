@@ -185,6 +185,8 @@ export const STRINGS = {
   // What was deleted lately, at the end of "Make your own".
   'made.bin.back': 'Bring back',
   'made.bin.backOne': 'Bring back {name}',
+  'made.bin.first': 'Bring {name} back first.',   // in the place of “Bring back”, for a skin or an animation. name: its companion, which was deleted, too
+  'made.bin.itsGone': 'It belongs to {name}, who’s gone for good.',   // the same, when that companion can't be brought back any more
   'made.bin.today': 'today',
   'made.bin.yesterday': 'yesterday',
   'made.bin.daysAgo': { one: '{n} day ago', other: '{n} days ago' },
@@ -934,6 +936,11 @@ export const STRINGS = {
   'editor.hat.duck': 'Duck',
 
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
+  'editor.itself': 'How {name} does it',                 // opens the companion's own moves beside the paper
+  'editor.itself.all': 'All {n}',
+  'editor.itself.again': 'Again',
+  'editor.itself.other': 'Another one',
+  'editor.itself.back': 'Back to yours',                 // to the animation somebody is making
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
   'editor.play.free': 'Draw it yourself',

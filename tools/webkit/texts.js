@@ -121,7 +121,8 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
       const { node, text, lines, isText } = thing, parent = isText ? node.parentElement : node;
       const all = { left: Math.min(...lines.map(r => r.left)), right: Math.max(...lines.map(r => r.right)), top: Math.min(...lines.map(r => r.top)), bottom: Math.max(...lines.map(r => r.bottom)) };
       let across = true, down = true, said = false;
-      for (let at = isText ? parent : parent.parentElement; at && (across || down); at = at === root ? null : at.parentElement) {
+      // (A companion's own moves lie over the whole column when all of them are shown, not only over the card they're in: what is in there is held by them.)
+      for (let at = isText ? parent : parent.parentElement; at && (across || down); at = at === root || at.matches('.ed-itself') ? null : at.parentElement) {
         const s = style(at), r = box(at);
         // (An inline element has no box of its own around its text.)
         if (s.display === 'inline' || at.matches('.ed-mark')) continue;   // (nor does a frame on the grid, whose name is on it)

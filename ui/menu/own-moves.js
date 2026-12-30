@@ -24,7 +24,7 @@ import { createOwnName } from '../own-name.js';
 import { lazyPicture } from '../portrait.js';
 import { t } from '../strings.js';
 import { createTakenAway } from '../taken-away.js';
-import { groupWith } from './pages/moves-list.js';
+import { groupWith, movesOf } from './pages/moves-list.js';
 
 // The Show me that plays the one of each moment (runtime/showme.js). Those with a switch have their own.
 const local = one => isMadeId(one.for) ? `${one.for}:${one.id}` : one.id;
@@ -32,8 +32,21 @@ const SHOW = { walk: 'near', fly: 'near', sleep: 'nap', attack: 'pests:bug', hop
 // Why one can't play, in words that say what helps. (`rests` in maker/own-animations.js)
 const WHY = { redrawn: 'moves.own.no.redrawn', size: 'editor.own.no.size', empty: 'editor.own.no.empty', room: 'editor.own.no.room', wrong: 'moves.own.no.wrong' };
 
+// How a companion does what it does by itself, for the editor to show: with what it wears, and without any animation somebody made for it. Null
+// where nothing alive can be shown. All else is asked when it's needed, for it can change while the editor is open.
+//   id, scene (createScene), isReady(), ready()      whether its moves are known, and the promise that they are
+//   moves()       its groups of moves, as on its tab
+//   wants()       what is to be seen in the picture, as scene.show takes it, or null when it's gone
+export function itselfOf({ scene, asWorn, animations, runtime }, id) {
+  const { all } = runtime.inspect, bare = () => (all[id] && animations.byItself(id, null).design) || null;
+  if (!scene || !asWorn || !bare()) return null;
+  return { id, scene, isReady: () => runtime.isReady(id), ready: () => runtime.ready([id]),
+    moves() { const design = bare(); return design ? movesOf(runtime, { design, chosen: all[id].chosen }) : []; },
+    wants() { const design = bare(); return design && asWorn(id, design); } };
+}
+
 // ctx: { animations (maker/own-animations.js), open(root, options) (maker/editor/play-editor.js: createPlayEditor), check (maker/stage-check.js),
-//   visits (the menu's one, from ../drawing.js), made, runtime, undo (../undo.js), redraw(), focus(key, …) and deletedChanged() as in
+//   scene and asWorn(id, design) (../around.js), visits (the menu's one, from ../drawing.js), made, runtime, undo (../undo.js), redraw(), focus(key, …) and deletedChanged() as in
 //   ../drawing.js, show(id) opens a companion's tab Moves, sees(id) whether that can be seen now, did(change) as in ../made.js,
 //   download(text, file) gives a file away where the host saves none }.
 export function createOwnMoves(ctx) {
@@ -46,8 +59,12 @@ export function createOwnMoves(ctx) {
 
   // ---------- which ones there are ----------
   const itsName = id => { if (all[id]) names.set(id, companionName(all[id].design)); return names.get(id) ?? t('made.myDrawing'); };
+  // One of our companions that isn't here: gone from the app, or only in a newer version. (One that isn't loaded yet is here. What somebody began
+  // for a companion of their own that isn't here is in ../drawing.js.)
+  const isAbsent = id => !isMadeId(id) && !all[id] && !runtime.getCompanions().includes(id);
+  const begunFor = id => (isAbsent(id) ? animations.draftsOf?.(id) ?? [] : []);
   function find(one) {
-    const { animations: kept, drafts } = animations.list(one.for), is = kept.find(({ id }) => id === one.id) ?? drafts.find(({ id }) => id === one.id);
+    const { animations: kept, drafts } = animations.list(one.for), is = [...kept, ...drafts, ...begunFor(one.for)].find(({ id }) => id === one.id);
     return is ? { ...is, for: one.for, name: is.name || t('made.myAnimation') } : null;
   }
   const isKept = one => animations.list(one.for).animations.some(({ id }) => id === one.id);
@@ -65,7 +82,7 @@ export function createOwnMoves(ctx) {
     // (The editor gives what "Use it" is about as an object of its own. Here it's the one it told last, when it's still that.)
     open(v, { others, onChange, onDone, ...on }) {
       let told = null;
-      return ctx.open(v.el, { ...v.opensWith, check: ctx.check, atHand: others, ...on, onChange(out, ...more) { told = out; return onChange(out, ...more); },
+      return ctx.open(v.el, { ...v.opensWith, check: ctx.check, itself: itselfOf(ctx, v.for), atHand: others, ...on, onChange(out, ...more) { told = out; return onChange(out, ...more); },
         onDone: ({ name, ...out }, isCurrent) => onDone({ out: told && told.play === out.play ? told : out, name }, isCurrent) });
     },
     keep: (v, ...step) => animations.keep(v.for, v.visit ?? v.id, ...step),
@@ -363,16 +380,22 @@ export function createOwnMoves(ctx) {
 
   // For the page with everything somebody made (pages/make-yours.js), as in ../skins-menu.js.
   function theirs() {
-    return [...new Set([...animations.whose(), ...away.whose()])].filter(hasPage).map(whose => {
-      const list = animations.list(whose), { animations: kept, drafts } = list, me = all[whose];
+    // (Until everything is read nobody can say that a companion isn't here.)
+    const absent = isRead ? (animations.unfinished?.() ?? []).filter(one => one.kind === 'companion-animation' && one.for && isAbsent(one.for)).map(one => one.for) : [];
+    return [...new Set([...animations.whose(), ...away.whose(), ...absent])].filter(id => hasPage(id) || isAbsent(id)).map(whose => {
+      const isShown = hasPage(whose), list = isShown ? animations.list(whose) : { animations: [], drafts: isRead ? begunFor(whose) : [] }, { animations: kept, drafts } = list, me = all[whose];
+      function without({ id, name, as, locked }) {
+        const one = { for: whose, id, name: name || t('made.myAnimation'), as }, why = t(locked ? 'made.draft.no.locked' : 'made.no.companion');
+        return { kind: 'animation', id, for: whose, name: one.name, isNew: true, isUnfinished: true, noPage: true, locked: why, says: why, focus: `own:${local(one)}`, does: locked ? {} : { discard: byKey => discard(one, true, byKey) } };
+      }
       const of = isNew => one => { const { id, label: name, isChanged, locked, canSave, does: { change: open, ...does } } = rowOf(me, one, isNew, null, list.moments ? list : null); return { kind: 'animation', id, for: whose, name, isNew, isUnfinished: isNew || isChanged, locked, canSave, focus: `own:${local({ for: whose, id })}`, does: { ...does, open } }; };
-      return { for: whose, lines: away.lines(whose), rows: [...kept.map(of(false)), ...drafts.map(of(true)),
+      return { for: whose, lines: away.lines(whose), rows: [...kept.map(of(false)), ...drafts.map(isShown ? of(true) : without),
         ...away.away(whose).filter(({ isThere }) => !isThere).map(({ one, undo: back }) => ({ kind: 'animation', id: one.id, for: whose, name: one.name, gone: { text: one.text, undo: back } }))] };
     });
   }
 
   const off = animations.on((whose, answer, visit) => {
-    if (!answer && (visits.isOpen || !all[whose])) return;     // (nothing behind an editor needs drawing, and not every id is a companion's)
+    if (!answer && (visits.isOpen || !(all[whose] || isAbsent(whose)))) return;     // (nothing behind an editor needs drawing, and not every id is a companion's)
     if (!mine.heard({ ...answer, visit, for: whose })) redraw();
   });
   // Another page is open now, or something else was chosen: what was said is over. (Unfinished changes that aren't back still aren't.)
@@ -383,12 +406,13 @@ export function createOwnMoves(ctx) {
     failed.clear();
     pushed.clear();
   }
-  let isHere = true;
-  animations.ready.then(() => { if (isHere) redraw(); });
+  let isHere = true, isRead = false;
+  animations.ready.then(() => { isRead = true; if (isHere) redraw(); });
   // The companion it's for, in its own colors. (As long as that is the same its picture is the same element.)
   const drawings = new WeakMap();
-  function pictureOf(row, size) {
-    const { design } = all[row.for] ?? {};
+  // theirs: as in ../skins-menu.js.
+  function pictureOf(row, size, theirs) {
+    const { design } = theirs ?? all[row.for] ?? {};
     if (!design) return null;
     if (drawings.get(row)?.design !== design) drawings.set(row, { design });
     return (drawings.get(row)[`${size.w}x${size.h}`] ??= lazyPicture([design, lookFor(design, 'original')], size));

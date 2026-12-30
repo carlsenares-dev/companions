@@ -24,8 +24,8 @@ window.Worker = class extends Worker {
 
 const place = document.getElementById('place');
 document.body.style.margin = '0';
-const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { createHatEditor } = await import('/maker/editor/hat-editor.js'), { createPlayEditor } = await import('/maker/editor/play-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { wear, LOOK_CSS } = await import('/ui/menu/css/look.js'), { addStyles } = await import('/ui/styles.js');
-addStyles(document.body, LOOK_CSS);
+const { createEditor } = await import('/maker/editor/editor.js'), { createSkinEditor } = await import('/maker/editor/skin-editor.js'), { createHatEditor } = await import('/maker/editor/hat-editor.js'), { createPlayEditor } = await import('/maker/editor/play-editor.js'), { checkDesign } = await import('/maker/stage-check.js'), { wear, LOOK_CSS } = await import('/ui/menu/css/look.js'), { default: PICTURE_CSS } = await import('/ui/menu/css/picture.js'), { addStyles } = await import('/ui/styles.js');
+addStyles(document.body, LOOK_CSS + PICTURE_CSS);                // (as in the menu, which has the picture's rules, too)
 wear(place, { theme: 'light', color: 'sky', density: 'comfortable' });
 Object.assign(window, { createEditor, createSkinEditor, createHatEditor, createPlayEditor, checkDesign, wear, ready: true });
 // In Chrome the page runs the checks itself and hands back what they give.

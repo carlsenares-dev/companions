@@ -262,12 +262,14 @@ export function createSkinsMenu(ctx) {
   // The companion in a skin that isn't in its design: one that was never used, or was deleted. None when it doesn't fit any more.
   // (skin -> { design, …size: its canvas }: as long as both are the same its picture is the same element.)
   const drawings = new WeakMap();
-  function drawn(design, skin, size) {
+  // fits: null, too, when it doesn't fit. (Else it's worked out only once the picture is seen, and stays empty then.)
+  function drawn(design, skin, size, fits = false) {
     if (!design || !skin) return null;
     if (drawings.get(skin)?.design !== design) drawings.set(skin, { design });
-    const its = drawings.get(skin);
+    const its = drawings.get(skin), wear = () => (its.worn ??= effective(design, { skins: [skin] }, error => console.error(error)));
+    if (fits && wear().gone.length) return null;
     return (its[`${size.w}x${size.h}`] ??= lazyPicture(() => {
-      its.worn ??= effective(design, { skins: [skin] }, error => console.error(error));
+      wear();
       return its.worn.gone.length ? { canvas: document.createElement('canvas'), w: 1, h: 1 } : [its.worn.design, lookFor(its.worn.design, skin.id)];
     }, size));
   }
@@ -290,7 +292,8 @@ export function createSkinsMenu(ctx) {
     hasUnfinished(id) { const { skins: kept, drafts } = skins.list(id); return !!drafts.length || kept.some(one => one.draft); },
     // For "Recently deleted" (made-deleted.js). Whether this one could be seen again: its companion can be deleted itself.
     canShow: row => hasPage(row.for),
-    pictureOf: (row, size) => drawn(all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin), size),
+    // theirs: { design, source } of a companion that is deleted, too, as it was then.
+    pictureOf: (row, size, theirs) => drawn(theirs?.design ?? all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin, theirs?.source), size, !!theirs),
     // One of its rows is back: on to its companion's page, or only the words when somebody is elsewhere by now.
     isBack(row, back, isHere = true) {
       const one = { for: row.for, id: back.id ?? row.id, name: row.name || t('made.mySkin') }, isThere = hasPage(row.for);

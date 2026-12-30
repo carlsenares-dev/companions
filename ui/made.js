@@ -612,9 +612,10 @@ export function createMadeMenu(ctx) {
     return rows;
   }
   const offFiles = made.onFiles?.(() => { state.answers = state.answers.filter(isHere); redraw(); });
-  const offChanges = runtime.on('change', ({ type, id, on }) => {
+  const offChanges = runtime.on('change', ({ type, id, on, how }) => {
     if (type === 'onScreen' && state.offScreen.get(id)?.on !== on) state.offScreen.delete(id);
     if (type === 'designs') state.answers = state.answers.filter(isHere);
+    if (type === 'designs' && how !== 'replaced') bin.heard(id);
   });
   return {
     isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, putOnScreen, tellScreen, aboutScreen, deletedRows,

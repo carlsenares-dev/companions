@@ -7,6 +7,8 @@
 //
 // container: the menu's element. main: what scrolls beside the list. undo: undo.js. focus: focus.js. redraw(): draws soon.
 // hold(on): something is being dragged, drawing waits.
+// scene, asWorn(id, design): the menu's living picture (createPicture's `scene`) and what is to be seen in it of one companion as it is set,
+// for the editor of an animation (may be left out).
 // did(change): as in made.js.
 // The rest is the host's (menu/menu.js says what each is).
 // frame: what the menu around them does
@@ -24,7 +26,7 @@ import { createMadeMenu } from './made.js';
 import { takeDrops } from './files.js';
 import { t } from './strings.js';
 
-export function createAround({ runtime, container, main, undo, focus, redraw, hold, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, did, frame }) {
+export function createAround({ runtime, container, main, undo, focus, redraw, hold, scene = null, asWorn = null, putOnScreen = null, made = null, drawing = null, apps = null, appIcons = null, did, frame }) {
   const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, ownHats = null, ownBlocks = null, ownColors = null, maker = null, icons = null;
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, did, focus: lost, goTo, held: focus.held, sees: frame.sees, seesCard: frame.seesCard,
@@ -41,7 +43,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
       isOurs: target => container.contains(target) || focus.isFree(),
       opened: el => { undo.clear(); wentOn(); frame.opened(el); },
       closed: (el, hadFocus) => { if (hadFocus) focus.wasIn(); frame.closed(el); } });
-    ownMoves = (frame.showMoves && drawing.animations?.menu?.({ animations: drawing.animations.animations, open: drawing.animations.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost, did,
+    ownMoves = (frame.showMoves && drawing.animations?.menu?.({ animations: drawing.animations.animations, open: drawing.animations.open, check: drawing.check, scene, asWorn, visits: maker.visits, made, runtime, undo, redraw, focus: lost, did,
       show: id => frame.showMoves(id), sees: frame.seesMoves, deletedChanged: mine.loadDeleted, download: mine.download })) || null;
     ownSkins = drawing.skins?.menu({ skins: drawing.skins.skins, open: drawing.skins.open, check: drawing.check, visits: maker.visits, made, runtime, undo, redraw, focus: lost,
       show: frame.show, sees: frame.seesSkins, deletedChanged: mine.loadDeleted, did, download: mine.download }) || null;
