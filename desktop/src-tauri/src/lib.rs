@@ -26,6 +26,8 @@ mod made_kinds_outside;
 mod made_outside_tests;
 mod mistakes;
 mod modes;
+#[cfg(test)]
+mod modes_outside_tests;
 mod overlay;
 mod panel;
 mod places;
