@@ -22,15 +22,15 @@ export const halfWidth = (me, s = me.s) => (Math.max(me.shapes.normal.bw, me.sha
 // right under it when the point is high enough above that surface for its head to stay clear of
 // it, else beside it, clear of it (`under`: right under it whatever, for a point that isn't the
 // pointer; `sameSide`: never on the other side of it than `from`; `reach`: beside it on that side in any
-// case, with this much room to each side). Where another companion is (or is going), the other side if
+// case, with so many of its pixels of room to each side). Where another companion is (or is going), the other side if
 // allowed, or a step further out. Null when there's no such spot (no room there, it doesn't show, or it's
 // floor it may not stay on).
 export function spotBeside(me, p, { from = me.x, under = false, reach = 0, sameSide = reach > 0 } = {}) {
   const s = me.s, below = surfaceBelow(p.x, p.y, undefined, undefined, l => fits(me, l)), l = below.ledge, g = below.g;
-  const size = spotScale(me, { ledge: l }), half = Math.max(9 * s, reach), clear = clearOf(me, size), low = reach || (!under && p.y > g.y - heightOf(me, size) - clear);
+  const size = spotScale(me, { ledge: l }), half = Math.max(9 * s, reach * size), clear = clearOf(me, size), low = reach || (!under && p.y > g.y - heightOf(me, size) - clear);
   if (g.x2 - g.x1 < 2 * half) return null;
   const ends = restOnScreen(me, size, g.x1 + half, g.x2 - half, half, true), seat = seatX(me, g, size);
-  const side = Math.sign(from - p.x) || 1, gap = Math.max(halfWidth(me, size), reach) + clear, step = 2 * Math.max(halfWidth(me), reach);
+  const side = Math.sign(from - p.x) || 1, gap = Math.max(halfWidth(me, size), reach * size) + clear, step = 2 * Math.max(halfWidth(me), reach * size);
   const tries = low ? [side * gap, -side * gap, side * (gap + step), -side * (gap + step)] : [0, side * step, -side * step];
   for (const off of tries) {
     const x = seat ?? clamp(p.x + off, ...ends);

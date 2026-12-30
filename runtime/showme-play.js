@@ -117,12 +117,40 @@ export function createPlayer(rt) {
       const down = few.find(place => standingAt(me, place, () => !!find(true)));
       if (down) { await to(g, down); spot = find(); }
     }
-    await to(g, spot, how, how === undefined);
+    if (how && isPlayName(how)) await asked(me, how, () => to(g, spot ?? goal(me, wishes), how)); else await to(g, spot, how, how === undefined);
   };
   // What `look` finds for it if it stood there already (it is back where it was before anyone sees).
   function standingAt(me, spot, look) {
     const { x, y, s, anchor } = me;
     try { return look(Object.assign(me, spotPoint(me, spot), { s: spotScale(me, spot), anchor: spot })); } finally { Object.assign(me, { x, y, s, anchor }); }
+  }
+  // An animation somebody drew for it (what: its moment, or its name) plays while script goes on, however little room there is for it
+  // (playHere in plays.js): it was asked for.
+  async function asked(me, what, script) {
+    me.askedFor = what;
+    try { return await script(); } finally { me.askedFor = null; }
+  }
+  // Those of a key that has no name of its own for them. It stays where it is for the first two.
+  const DRAWN = { near: 'walk', pointer: 'pointer', hop: 'hop', win: 'win', lose: 'lose', nap: 'sleep', 'pests:bug': 'attack', 'pests:glitch': 'attack' };
+  const STAYS = ['near', 'pointer'];
+  // What it does for a key, where somebody drew that: first it goes to where there is room for it, if that is anywhere. own: a host's own
+  // version of it, which has its place.
+  const drawn = (key, step, own) => async g => {
+    const me = g.me, player = playsFor(me.design), what = isPlayName(key) ? key : DRAWN[key], play = what && (isPlayName(what) ? player?.playOf(me, what) : player?.playNow(me, what));
+    if (!play || ownTravel(me.design).includes(key)) return step(g);    // (a trip looks for its room itself: travel)
+    const box = own || STAYS.includes(key) ? null : player.boxIn(me, play);
+    if (box && !player.playHere(me, what)) {
+      const fits = spot => spot && standingAt(me, spot, () => player.playHere(me, what)), spot = [aside(me, box)].find(fits) ?? goal(me, [elsewhere], fits);
+      if (spot) await to(g, spot);
+    }
+    return asked(me, what, () => step(g));
+  };
+  // On what it stands on, as little further from its end as something that reaches so far needs.
+  function aside(me, box) {
+    const base = me.anchor && baseOf(me.anchor), q = base?.geom();
+    if (!q) return null;
+    const lo = Math.max(q.x1, 0) + box.left * me.s, hi = Math.min(q.x2, env.W) - box.right * me.s;
+    return lo <= hi ? acts.chooseSpot(me, { filter: l => l.id === base.id, near: { x: clamp(me.x, lo, hi), y: me.y } }) : null;
   }
   const wormhole = (me, spot) => {
     const { here, there } = wormholeEnds(me, spot);
@@ -251,10 +279,11 @@ export function createPlayer(rt) {
     if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && rests('nothing')) return;
     if (there()) await acts.happyHop(gA);
   }
-  // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
+  // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first. (One that somebody
+  // drew has been there: drawn.)
   const ownThing = key => async g => {
     const me = g.me, { idle, room } = ability(key);
-    if (room && !room(me)) {
+    if (room && !isPlayName(key) && !room(me)) {
       const spot = goal(me, [elsewhere], spot => standingAt(me, spot, () => room(me)));
       await to(g, spot);
       if (!spot) return true;
@@ -320,7 +349,7 @@ export function createPlayer(rt) {
       default: {
         const attack = partner && onFoe(me, key);
         if (attack) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
-        const step = own || stepOf(me, key);
+        const step = drawn(key, own || stepOf(me, key), own);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
         // (One that sits in a snowball just then comes when it is out of it, if that is over before nobody waits any longer.)

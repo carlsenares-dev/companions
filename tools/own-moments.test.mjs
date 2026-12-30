@@ -139,8 +139,9 @@ for (const cut of ['switched off', 'broken']) test(`named travel preserves ready
     const x = me.x > 400 ? me.x - 150 : me.x + 150, showing = () => me.pose.variant?.startsWith(file.play.id);
     const spot = { ledge: FLOOR, dx: x - FLOOR.geom().x1, rest: 'stand' };
     assert.equal(ability(name).goes(me, spot), true);
-    const low = { ...FLOOR, geom: () => ({ ...FLOOR.geom(), room: 1 }) };
-    assert.equal(ability(name).goes(me, { ...spot, ledge: low }), false);
+    // (Its pictures are two squares wider than it is, and here somebody's text is right beside it.)
+    const line = { ...FLOOR, geom: () => ({ ...FLOOR.geom(), x2: x + 7 * me.s, room: 500 }) };
+    assert.equal(ability(name).goes(me, { ...spot, ledge: line }), false);
     runtime.commands.run(me, g => travelTo(spot, g, name));
     assert.ok(await until(showing, 30));
     if (cut === 'switched off') runtime.setCompanion('bit', { does: { [name]: false } });
@@ -410,6 +411,33 @@ test('Show me plays in place for a pointer that rests below its feet, where it c
     pointerInput({ type: 'move', x: me.x, y: me.y + 300 });
     assert.ok(await until(() => !showing(), 3), 'once it has come to the pointer it is over when that goes away, below the edge too');
     await ended();
+  } finally { await live.stop(); }
+});
+
+// The same with so many empty squares more to either side, and one at each end.
+const wideOf = ({ play, ...file }, by) => ({ ...file, play: { ...play, pictures: play.pictures.map(({ art, ...rest }) => ({ ...rest, art: art.map((row, r) => { const end = r === 6 ? row.match(/[^.]/)[0] : '.', more = '.'.repeat(by - 1); return end + more + row + more + end; }) })) } });
+for (const [as, key] of Object.entries({ idle: null, dance: null, travel: null, win: 'win', sleep: 'nap', attack: 'pests:bug', hop: 'hop' })) test(`Show me goes to where there is room for a wide one, and with none anywhere it plays where it is: ${as}`, async () => {
+  const bit = design('bit'), live = await startLive({ options: { companions: ['bit'], alive: false, gatherings: 'never', size: 3 }, designs: { bit }, surfaces: [{ id: 'narrow', kind: 'edge', x1: 500, x2: 620, y: 500 }] });
+  try {
+    const { runtime, all: { bit: me }, step, until, screen } = live, file = wideOf(['idle', 'attack'].includes(as) ? leaningOf(bit, as) : fileOf(bit, as), 15), name = `bit.${file.play.id}`, dx = as === 'attack' ? 27 : 60;   // (a bug needs room beside it)
+    runtime.setOwn('bit', { animations: [file] });
+    if (PICKED.includes(as)) runtime.setCompanion('bit', { plays: { [as]: file.play.id } });
+    await step(5);
+    for (const roomy of [true, false]) {
+      if (!roomy) screen.floor = { x1: 540, x2: 660, y: 794 };
+      await step(2);
+      arrive(me, { ledge: discoverLedges().find(l => l.id === 'narrow'), dx, rest: 'stand' });
+      await step(2);
+      let answer = null, at = null, wide = 0;
+      const off = runtime.on('drawn', () => { if (!me.pose.variant?.startsWith(file.play.id)) return; at ??= [me.x, me.y]; wide = Math.max(wide, me.shape.bw); });
+      runtime.showMe.play('bit', key ?? name).then(a => { answer = a; });
+      assert.ok(await until(() => answer, 2500), 'it comes to an end');
+      off();
+      assert.deepEqual([answer.played, wide], [true, 48], `with room ${roomy}: ${JSON.stringify(answer)}`);
+      if (roomy) assert.ok(at[1] > 700 && at[0] > 66 && at[0] < 1134, `it played at ${at}`);
+      else if (as !== 'travel') assert.deepEqual([Math.round(at[0]), Math.round(at[1])], [500 + dx, 500]);
+      assert.ok(!me.askedFor && !live.errors.length);
+    }
   } finally { await live.stop(); }
 });
 

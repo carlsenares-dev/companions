@@ -12,11 +12,11 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { clockNow } from '../engine/clock.js';
 import * as fx from '../engine/particles.js';
 import { props } from '../engine/stage.js';
-import { arrive, marginOn } from '../engine/companion.js';
+import { arrive } from '../engine/companion.js';
 import { FLOOR, discoverLedges } from '../engine/world.js';
 import { layPlays } from '../engine/lay-plays.js';
 import { build } from '../maker/plans/free.js';
-import { REST } from '../maker/stage-loop.js';
+import { REST, ends } from '../maker/stage-loop.js';
 import { nameOnStage } from '../maker/stage-name.js';
 
 const FRAME = 33, ORDERS = Number(process.env.LOOP_ORDERS) || 300;
@@ -554,6 +554,8 @@ for (const [what, having] of KINDS.filter(([what]) => what === 'flying aside' ||
   });
 }
 
+// Where the floor ends for the one animation it has: at the left (1) or at the right (-1).
+const endOf = (c, side) => ends(c, c.design.plays[0])[side > 0 ? 0 : 1];
 // A bee swings out to both sides of where she begins and ends a flight, so she can't do that at the very end of the floor. (far: from
 // there, in her pixels.)
 for (const [end, side] of [['left', 1], ['right', -1]]) {
@@ -561,7 +563,7 @@ for (const [end, side] of [['left', 1], ['right', -1]]) {
     const having = n => animated(design('bee'), ['fly', { view: 'side', way: 'still', change: five(n) }]);
     for (const size of SIZES) for (const far of [0, 3, 5.1]) await t.test(`${size.join('x')}, ${far} from it`, async t => {
       const { loop, seen, step, put, shown, until, me, fit } = await staged(t, having(0), size), c = me(), { floor } = fit();
-      const x = (side > 0 ? floor.x1 : floor.x2) + side * (marginOn(c, floor, c.s) + far * c.s);
+      const x = endOf(c, side) + side * far * c.s;
       arrive(c, { ledge: FLOOR, dx: x - floor.x1, rest: 'stand' });
       await step(2);
       assert.equal(await loop(MY), 'played');
@@ -590,7 +592,7 @@ for (const [end, side] of [['left', 1], ['right', -1]]) {
 for (const [who, d] of flights.filter(([, , upright]) => upright)) {
   test(`flying up and down, ${who}: from the very ends of the floor, too, it stays in the picture`, async t => {
     for (const size of SIZES) for (const side of [1, -1]) await t.test(`${size.join('x')}, ${side > 0 ? 'left' : 'right'}`, async t => {
-      const { loop, seen, step, me, fit } = await staged(t, d, size), c = me(), { floor } = fit(), x = (side > 0 ? floor.x1 : floor.x2) + side * marginOn(c, floor, c.s);
+      const { loop, seen, step, me, fit } = await staged(t, d, size), c = me(), { floor } = fit(), x = endOf(c, side);
       arrive(c, { ledge: FLOOR, dx: x - floor.x1, rest: 'stand' });
       await step(2);
       assert.equal(await loop(MY), 'played');
@@ -604,14 +606,14 @@ for (const [who, d] of flights.filter(([, , upright]) => upright)) {
 // So little of its way is left that it would drift there, facing you and without a picture: it turns back instead.
 for (const [what, having] of KINDS.filter(([what]) => what === 'flying aside' || what === 'swimming')) {
   test(`${what}: a newer design that comes just before the end of its way has a picture at once, too`, async t => {
-    const { loop, seen, put, shown, step, until, me, fit } = await staged(t, having(0)), { floor } = fit(), ends = new Set();
+    const { loop, seen, put, shown, step, until, me } = await staged(t, having(0)), both = new Set();
     assert.equal(await loop(MY), 'played');
-    const left = ({ me: c, x, face }) => (face > 0 ? floor.x2 - x : x - floor.x1) / c.s - marginOn(c, floor, c.s) / c.s;
+    const left = ({ me: c, x, face }) => face * (endOf(c, -face) - x) / c.s;
     for (let n = 1; n <= 12; n++) {
       const near = 1 + n % 7;
       assert.ok(await until(() => { const f = seen.at(-1); return f?.look !== null && left(f) > 0.3 && left(f) < near; }, 900), `${n}: it gets there`);
       const { me: old, face } = seen.at(-1);
-      ends.add(face);
+      both.add(face);
       seen.length = 0;
       await shown(put(having(n)));
       await step(12);
@@ -620,9 +622,33 @@ for (const [what, having] of KINDS.filter(([what]) => what === 'flying aside' ||
       assert.ok(me().s === old.s);
       await step(60);
     }
-    assert.equal(ends.size, 2, 'at both ends');
+    assert.equal(both.size, 2, 'at both ends');
   });
 }
+
+// Far wider than the companion, or higher: there is room for that in the picture, and it is shown, never what it would do in its place.
+const large = (as, view, w, h) => {
+  const more = { walk: { stride: 6 }, idle: { times: 1 } }[as], d = walker(), { art: [row] } = view === 'side' ? d.body.side : d.body, wide = w + (row.length - w) % 2;   // (even or odd as its drawing is)
+  const { design, left } = layPlays(d, [{ id: MY, name: 'Large', as, view, back: false, ...more, pictures: ['A', 'B'].map(ch => ({ art: Array(h).fill(ch.repeat(wide)), ms: 200 })) }], { colors: { A: '#ff0000', B: '#00ff00' } });
+  assert.deepEqual(left, []);
+  return design;
+};
+for (const as of ['walk', 'sleep', 'hop', 'idle', 'dance', 'travel', 'win', 'lose', 'pointer']) test(`${as}: pictures much larger than the companion are shown whole, also from the end of the floor`, async t => {
+  for (const size of SIZES) for (const [w, h] of [[48, 14], [16, 40]]) await t.test(`${size.join('x')}, ${w} by ${h}`, async t => {
+    const { loop, frames, fit, me, step } = await staged(t, large(as, as === 'walk' ? 'side' : 'front', w, h), size);
+    if (fit().still) { assert.equal(await loop(MY), 'room'); return; }
+    // From the very end of the floor.
+    arrive(me(), { ledge: FLOOR, dx: 9 * me().s, rest: 'stand' });
+    await step(2);
+    assert.equal(await loop(MY), 'played');
+    const seen = await frames(400), on = seen.filter(f => f.look !== null);
+    assert.ok(on.length > 60, `${on.length} of ${seen.length} frames`);
+    assert.deepEqual([...new Set(on.map(f => f.look))].sort(), [0, 1]);
+    inside(on, size);
+    // (It walks in without them, and never without them again.)
+    if (as === 'walk') assert.ok(seen.slice(seen.indexOf(on[0])).every((f, i, all) => f.look !== null || all[i - 1].look !== null || Math.abs(f.x - all[i - 1].x) < 0.01), 'it never walks without them');
+  });
+});
 
 test('a design that comes before the first had begun with it goes on where the one before both was', async t => {
   const having = n => animated(design('bit'), ['walk', { way: 'still', change: five(n) }]), { show, loop, seen, step, put, until, fit } = await staged(t, having(0));

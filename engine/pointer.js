@@ -160,6 +160,6 @@ export function calls(me, now = clockNow()) {
   const rest = restingFor(now);
   if (!calm(now) || rest > FORGET || now < (me.pointerAgain || 0) || !can(me, 'pointer') || unseen(me)) return false;
   if (lingers(me, LINGER, now)) return true;
-  if (playsFor(me.design)?.playNow(me, 'pointer') || ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
+  if (playsFor(me.design)?.playHere(me, 'pointer') || ownPlay(me)?.reach !== 'screen' || distanceTo(me) < clearOf(me)) return false;
   return rest > REST || wanders(now);
 }

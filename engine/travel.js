@@ -6,7 +6,7 @@ import { open, close, admit, doing } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
-import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, roomIn, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, windowList, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -229,9 +229,10 @@ async function movingOn(me, ledge, move) {
 // style with something of its own added: Persephone's flowers), and instead of a walk somebody drew
 // for it (plays.js), which comes before all of these.
 // stayTurned: it doesn't turn back to face you.
+// (That drawn one only where there is room for it at both ends of this way. In the middle nobody asks.)
 export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, along => walk(along, toX, g, options));
 async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
-  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.playNow(me, 'walk');
+  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.walkHere(me, ledge, toX);
   if (play) return plays.walkIn(play, ledge, toX, g, { stayTurned });
   style ??= walkStyle(me.design);
   let geo = ledge.geom();
@@ -317,14 +318,16 @@ async function blinkTo(ledge, goal, g) {
 // A small jump to target() (read live). The size steps gradually if the destination needs
 // a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
 // where that was. A companion's own way of hopping gets the last place instead of null.
-// ownHop: with the pictures somebody drew for its hop, if there are any (plays.js). landing: the surface it is on from
-// the first frame off the one it leaves.
+// ownHop: with the pictures somebody drew for its hop, if there are any (plays.js) and there is room for them. landing: the
+// surface it is on from the first frame off the one it leaves. onto: the one where there has to be room as it lands.
 function hopToSpot(spot, g, ownHop = false) {
-  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), { ownHop });
+  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), { ownHop, onto: roomIn(spot) });
 }
-export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landing = null } = {}) {
+// How high the arc of such a jump is over the straight way there.
+export const hopHeight = ({ x, y, s }, end) => clamp(Math.hypot(end.x - x, end.y - y) * 0.3, 3 * s, 14 * s) + Math.max(0, y - end.y) * 0.3;
+export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landing = null, onto = landing } = {}) {
   const me = g.me;
-  const player = ownHop ? playsFor(me.design) : null, play = player?.playNow(me, 'hop');
+  const player = ownHop ? playsFor(me.design) : null, play = player?.hopHere(me, target(), toScale, onto);
   if (play) return player.hopIn(play, g, frame => hopArc(target, g, toScale, { frame, landing }));
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
   if (own) {
@@ -348,7 +351,7 @@ async function hopArc(target, g, toScale, { frame = null, landing = null }) {
   let end = target();
   if (!end) return false;
   const dist = Math.hypot(end.x - x0, end.y - y0);
-  const height = clamp(dist * 0.3, 3 * s0, 14 * s0) + Math.max(0, y0 - end.y) * 0.3;
+  const height = hopHeight(me, end);
   const dur = clamp(dist * 1.4, 330, 720);
   p.eyes = end.x < x0 - 2 ? 'left' : end.x > x0 + 2 ? 'right' : end.y < y0 ? 'up' : 'down';
   Object.assign(p, { armL: 'up', armR: 'up', legs: 'walkB' });

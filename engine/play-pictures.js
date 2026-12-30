@@ -125,7 +125,7 @@ function placeIn(main, { head: its, moved: [c, r] = [0, 0] }, W, H, below) {
 // Whether its pictures are mirrored when it faces left.
 export const mirrors = (play, { body }) => play.view === 'side' || body.faces === 'right';
 // The room it takes, whichever way it faces, as the table of the other moves has it (idle-reach-data.js).
-// (edges: how far out it goes, where a skin adds to its pictures: edgesIn in companion.js)
+// (edges: how far out it goes, where a skin adds to its pictures: edgesIn in plays.js)
 export function roomOf(play, design, edges = edgesOf(play, design)) {
   const { left, right, up } = edges, most = Math.max(left, right), bob = Math.ceil(design.body.bob?.[0] ?? 0);
   return { local: true, up: up + bob, ...(mirrors(play, design) ? { left: most, right: most } : { left, right }) };

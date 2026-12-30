@@ -77,7 +77,6 @@ import { blendHex, toLab } from './color.js';
 import * as fx from './particles.js';
 import { can, attacksOn, attackStyle, walkStyle, ownTravel } from './catalog.js';
 import { ability, readyUltras } from './abilities.js';
-import { lessFlashing } from './less-flashing.js';
 import { carries } from './abilities/footing.js';
 import { inTurn } from './arms.js';
 import { playsFor } from './plays-here.js';
@@ -407,11 +406,9 @@ const inDuel = (g, D) => Object.assign(stoppable(g, () => !D.live()), { duel: tr
 // (`begins` in its kit), and the duel asks it from then on, all of them at one place (abilities/playerplaces.js): bows(g, foe, bow) instead of the bow, turn(me) for a move of its own, saves(me, S) whether it stays
 // up at a blow that would decide it (without S: a big attack's), undo(attack) before the end or a big attack, sees(me) what it sees in the
 // place of the other one, when it can't see that one.
-// With less flashing (less-flashing.js) it's a plain one, unless a big attack was asked for (`asked`): nobody has one in it, a god wins as
-// often as ever but by an ordinary blow, and no friend comes to help (that ends in a big attack, too).
-function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, onGodResult, ultra, asked = false }, favorGod = false) {
+function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, onGodResult, ultra }, favorGod = false) {
   const D = { fighters: [gA.me, gB.me], hits: 0, area, ledges: ledges || discoverLedges, raw: new Map([[gA.me, gA], [gB.me, gB]]),
-    over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, plain: lessFlashing() && !asked, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
+    over: false, stop: false, result: null, start: clockNow(), endAt: Infinity, watchers: new Set(), ultra: null, calm: 0, goes: null, short: null, friendly: !gA.me.evil && !gB.me.evil };
   // Cut short, a fighter falls from where it was last seen, whatever its move has put back by then: up in the air, or carried off.
   // (Picked up, it waits there for the hand, which has it by its top from then on: dragged in acts.js.)
   if (gA.event) gA.event.duel = D;
@@ -446,13 +443,13 @@ function newDuel(gA, gB, { hits = null, area = null, ledges = null, wins = 0, on
   };
   const answersAsGod = me => me.design.fight?.god || me.design.fight?.godmode;
   D.f = new Map(D.fighters.map(theirs((me, i) => {
-    const stats = me.design.fight || {}, all = readyUltras(me.design), ultras = D.plain ? [] : all, quick = clamp(1.25 - 0.4 * (weightOf(me) - 0.6), 0.65, 1.3) * (floats(me) ? 1.1 : 1);
+    const stats = me.design.fight || {}, ultras = readyUltras(me.design), quick = clamp(1.25 - 0.4 * (weightOf(me) - 0.6), 0.65, 1.3) * (floats(me) ? 1.1 : 1);
     const hp = hits?.[i] ?? Math.max(1, HITS + (stats.hits ? Math.floor((rand(...stats.hits) - 4) / 5 + rand(0, 1)) : 0));   // (tougher than the others: now and then one more)
     const f = { me, g: inDuel(D.raw.get(me), D), hp, max: hp, act: null, doing: '', attack: null, hurt: null, heldBy: null, back: null, answer: null, counter: null, seen: null,
       dodging: false, lastWay: null, lastMove: null, moves: [], struck: false, down: false, open: 0, next: 0, runAt: 0, leftAt: 0, leaves: null, feints: 0, wide: rand(-2, 4), quick, flies: floats(me), high: 0, sway: rand(0, 6), pace: 1,
       tempo: stats.tempo ?? 1, ultra: !i && ultras.includes(ultra) ? ultra : ultras[1] ? pick(ultras) : ultras[0], stands: false };   // (any of those it has; with just one no die is cast)
     const roll = rand(0, 1), foe = foeOf(D, me);
-    if (favorGod && stats.god && all.length && !answersAsGod(foe)) {
+    if (favorGod && stats.god && f.ultra && !answersAsGod(foe)) {
       // Use the last-stand roll so choosing the winner leaves the sequence of ordinary moves alone.
       D.favor = { god: me, winner: roll < (foe.design.fight?.daring ?? 0.1) ? foe : me, lastHit: false, wins, onGodResult, roll };
     }
@@ -499,7 +496,7 @@ export function godScore(store) {
 export function duel(gA, gB, opts = {}) {
   const D = newDuel(gA, gB, opts, !opts.shown);
   D.alone = opts.alone;
-  if (!opts.shown && !opts.alone && opts.runHelper && !D.plain && (D.favor || D.fighters.some(me => me.design.id === 'aphrodite'))) {
+  if (!opts.shown && !opts.alone && opts.runHelper && (D.favor || D.fighters.some(me => me.design.id === 'aphrodite'))) {
     D.runHelper = opts.runHelper;
     D.canHelp = opts.canHelp;
   }
@@ -511,7 +508,7 @@ async function fightOut(D) {
   duelBegins(D);
   try {
     try {
-      if (D.runHelper || D.parts || D.favor || [...D.f.values()].some(f => f.ultra)) {
+      if (D.runHelper || D.parts || [...D.f.values()].some(f => f.ultra)) {
         const part = fightSupport();
         D.support = await (part?.then ? soon(D, part) : part);
         if (!D.live()) throw new Cancelled();
@@ -1410,7 +1407,7 @@ function endLoss(f) {
 // It sits there, eyes shut, little stars circling over its head, until then; or as somebody drew it for a duel it has lost.
 async function dazed(D, g, until) {
   const me = g.me, s = me.s, sh = me.shapes.normal, low = me.design.body.variants?.duck?.art, t0 = clockNow();
-  const f = fighterOf(D, me), player = f && playsFor(me.design), loss = player?.playNow(me, 'lose');            // (none for a friend who helps)
+  const f = fighterOf(D, me), player = f && playsFor(me.design), loss = player?.playHere(me, 'lose');            // (none for a friend who helps)
   if (loss && !f.ownLoss) {
     const picture = player.dazedIn(loss, me, -awayFrom(D, me));
     if (picture) f.ownLoss = { picture, stars: 0, next: clockNow() };
@@ -1762,7 +1759,7 @@ export async function attackOnce(gA, gB, { move = null, area = null, ledges = nu
 // A's ultra on B by itself (a Show me): a bow, A is as good as beaten and lets it loose at once, and B goes down and is helped up again. It strikes nobody
 // else (alone), and they are friends for that long, evil or not, so nobody is beaten. (ultra in opts: which one, if it has several.)
 export function ultraOnce(gA, gB, opts = {}) {
-  const D = Object.assign(newDuel(gA, gB, { ...opts, hits: [1, 9], asked: true }), { alone: true, friendly: true });
+  const D = Object.assign(newDuel(gA, gB, { ...opts, hits: [1, 9] }), { alone: true, friendly: true });
   fighterOf(D, gA.me).stands = true;
   return fightOut(D);
 }
@@ -1881,7 +1878,7 @@ async function ending(g, D) {
 
 // What somebody drew for how it wins or loses ('win', 'lose'), if it has that; false in the end where it can't be shown any more.
 function ownEnd(g, other, as) {
-  const me = g.me, player = playsFor(me.design), play = player?.playNow(me, as);
+  const me = g.me, player = playsFor(me.design), play = player?.playHere(me, as);
   return play && player[as + 'In'](play, g, other ? Math.sign(other.x - me.x) || me.face : me.face);
 }
 
