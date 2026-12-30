@@ -58,7 +58,7 @@ import { versionRow } from '../ui/menu/host-rows.js';
 import { ICONS } from '../ui/menu/icons.js';
 import { h } from '../ui/dom.js';
 import { wordsFor } from '../ui/made-words.js';
-import { t } from '../ui/strings.js';
+import { sentences, t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
 import { createInstalled } from './installed.js';
@@ -350,7 +350,7 @@ const closing = createClosing({ menu: panel,
     ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(), ...hats.notKept(),
     ...(checking || isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),
-  say: words => say('closing', words && { text: () => words }), text: t });
+  say: words => say('closing', words && { text: () => words }), text: t, sentences });
 
 // A window that is hidden may be gone soon.
 document.addEventListener('visibilitychange', () => { if (document.hidden) drawing.flush(); });

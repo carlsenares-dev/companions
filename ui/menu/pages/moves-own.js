@@ -5,7 +5,7 @@ import { ability } from '../../../engine/abilities.js';
 import { tr } from '../../../engine/i18n.js';
 import { ATTACKS, SLEEPS, WALKS } from '../../content.js';
 import { readyTravel } from '../../../engine/catalog.js';
-import { t } from '../../strings.js';
+import { sentences, t } from '../../strings.js';
 import { beginName, isNamed as isNamedNow, nameField as fieldFor } from '../naming.js';
 import { btn, icon, more, note, saveItem } from '../parts.js';
 import { h } from '../tree.js';
@@ -99,7 +99,7 @@ function drawn(group, its, own, design, place, does) {
       const waits = tile.needs && t('editor.waits.' + tile.needs, { move: label });
       const needs = ['arms', 'wideArms', 'legs'].includes(tile.needs) ? t('editor.lacks.' + tile.needs) : waits;
       const locked = needs || (tile.stays && t('editor.stays')) || (tile.id === 'general' && tile.plays && t('editor.fliesItself')) || null;
-      if (tile.on && needs) group.lines.push({ key: id, text: waits + ' ' + until });
+      if (tile.on && needs) group.lines.push({ key: id, text: sentences(waits, until) });
       rows.push({ id, label, as, focus: 'show:' + id, key: tile.key, how: { ready: id }, ready: tile, one: !several,
         on: tile.on, isDone: tile.plays, locked,
         words: needs || (tile.stays && locked) || action.blocked || null, ...action, ...(needs && { run: () => does.say(needs) }) });
@@ -160,7 +160,7 @@ export function showMore({ title, reveal }, kind) {
 // The way to a new one. kind: 'tile' or 'row'.
 export function newOne({ key, title, make, available, full }, kind, does) {
   if (!make) return null;
-  const focus = `moves:new:${key}`, label = t('moves.own.newIn', { group: title }), words = [icon('plus'), h('span', {}, t('frame.newOnes'))];
+  const focus = `moves:new:${key}`, label = t('moves.own.newIn', { group: title }), words = [icon('plus'), h('span', {}, t('moves.own.new'))];
   function button(props) {
     if (kind === 'row') return btn(words, props.onclick, { focus, kind: 'small new', locked: full, 'aria-label': label, ...(!full && { title: label }), ...props });
     return h('button', { type: 'button', key: focus, 'data-focus': focus, class: full ? 'movetile add locked' : 'movetile add', 'aria-label': label, title: full ?? label, 'aria-disabled': full ? 'true' : null, ...props }, words);

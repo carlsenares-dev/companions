@@ -34,9 +34,9 @@ export function yours(place, does) {
 }
 // (One that was deleted is still seen, pale, as it was.)
 function pictureOf(row, { all }) {
-  if (row.noPage) return () => icon('file');
   const its = row.picture?.(EVEN.made), me = all[row.for];
   if (its) return () => kept('picture', its);
+  if (row.noPage) return () => icon('file');
   if (!me) return () => null;
   const { design } = me, look = row.look ? lookFor(design, row.look) : me.look;
   return () => pic({ design, look }, { key: 'picture', ...EVEN.made, outfit: BARE });

@@ -30,6 +30,7 @@
 // pictures (picture-row.js), the card with what is to be said about all of it (play-card.js), and what there is to tell. How the companion
 // does it by itself (itself.js) can be seen in the place of the preview, and of the page it begins on.
 import { same } from '../../engine/made-source.js';
+import { sentences } from '../../ui/strings.js';
 import { createItself } from './itself.js';
 import { textsWith, button, colorName, h, redraw } from './kit.js';
 import { createRow } from './picture-row.js';
@@ -211,10 +212,10 @@ export function createPlayEditor(root, { design, check, itself: its = null, atHa
     const about = work.now();
     if (work.state().begins || !work.known(about)) return;
     const { problem, at, less, late, seconds, eyes, mirrored } = work.result(about);
-    const all = screen.fault() === about ? [t('play.fault')] : problem ? [wrong({ problem, at })] : [
+    const all = screen.fault() === about ? t('play.fault') : problem ? wrong({ problem, at }) : sentences(
       late && t('play.late'), seconds && t('play.seconds', { n: Math.round(seconds) }), less.includes('ms') && t('play.less.ms'), less.includes('times') && t('play.less.times'),
-      eyes && t(eyes.all ? 'play.stares' : 'play.staresIn', { n: eyes.at.length, at: numbers(eyes.at) }), mirrored && t('play.mirrored')].filter(Boolean);
-    if (all.join(' ') !== said) { said = all.join(' '); parts.preview.say(said || null); }
+      eyes && t(eyes.all ? 'play.stares' : 'play.staresIn', { n: eyes.at.length, at: numbers(eyes.at) }), mirrored && t('play.mirrored'));
+    if (all !== said) { said = all; parts.preview.say(said || null); }
   }
 
   // ---------- keys ----------

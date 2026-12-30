@@ -48,7 +48,7 @@ export function kindsOf(place, does) {
     blocks.length ? { key: 'blocks', title: t('blocks'), now: named(selected), all: [...names.keys(), ...missing('block', [...names.keys()], selected)].map(named), open: its => blocksOf(its, own) } : null,
     { key: 'size', title: t('size'), now: sizeOf(now.size), all: STEPS.map(sizeOf), open: size },
     hasParachute ? { key: 'parachute', title: t('parachute'), now: canopy(color, pattern), all: ['match', ...missing('chute', colors, color)].flatMap(key => [...patterns, ...missing('pattern', patterns, pattern)].map(one => canopy(key, one))), open: parachute } : null,
-    isTheirs(does, id) ? { key: 'made', title: t('looks.made'), now: companionName(design), all: [], open: madeByYou } : null,
+    isTheirs(does, id) ? { key: 'made', title: t('looks.made'), now: companionName(design), all: [companionName(design)], open: madeByYou } : null,
   ].filter(Boolean);
 }
 // All that was chosen of that (`what`) while its page is open, with what is chosen now (`key`). What is only there because it was chosen stays
@@ -84,11 +84,11 @@ function skinsOf(its) {
   const { place, does, me, now, figure, skin } = its, { design } = me, keys = skinsFor(design), shared = keys.filter(key => recipe(key)), isDots = does.look.dots === 'dots';
   const [, ...others] = shared, isPlain = key => !recipe(key).fx, plain = others.filter(isPlain), large = ['original', ...keys.filter(key => !recipe(key) && !isOwnSkin(key)), ...others.filter(key => !isPlain(key)), ...isDots ? [] : plain];
   const choice = (key, how = { picture: skin(key) }) => figure({ focus: `skin:${key}`, label: skinName(design, key), says: skinNameHeard(design, key), on: now.skin === key, trying: { skin: key }, pick: () => its.set({ skin: key }, skinName(design, key)), ...how }), theirs = yourSkins(its, key => choice(key));
-  const own = does.around.ownColors, title = own && t('editor.newColor');
+  const own = does.around.ownColors, lines = own && yourLines(own.about(me)), title = own && t('editor.newColor');
   const more = own && btn(icon('plus'), () => own.make(me, does), { focus: 'colors:make', kind: 'small new', 'aria-label': title, title });
   return [figures(its, t('skin'), large.map(key => choice(key)), isDots ? null : more),
     h('div', { class: 'colors', key: 'colors' }, group(its, t('colors'), isDots ? plain.map(key => choice(key, { dot: recipe(key).hex ?? recipe(key).color })) : [], { more: isDots ? more : null, tried: nameOf(design, plain, place.trying?.skin) }),
-      own ? h('div', { class: 'own-colors', key: 'own-colors' }, own.element && kept('chooser', own.element), yourLines(own.about(me))) : null,
+      own?.element || lines ? h('div', { class: 'own-colors', key: 'own-colors' }, own.element && kept('chooser', own.element), lines) : null,
       theirs && group(its, t('looks.yours'), theirs.skins, { more: theirs.more })),
     yourLines(theirs), recolor(place, does, me), theirEyes(does, me)];
 }

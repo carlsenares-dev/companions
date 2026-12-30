@@ -6,8 +6,7 @@
 //! ```
 //!
 //! Version 2 holds either a drawing's body and animation marks or a separate
-//! animation for a drawn companion. Only these two shapes are writable. Version 3 holds an animation with things in it or an object
-//! (`examine_apart`).
+//! animation for a drawn companion. Only these two shapes are writable.
 //! - Its id is that of the companion it's for, or is going to be for. The two are kept apart: a draft never changes
 //!   its companion, and each store has numbers and an order of its own, so a change in one waits for none in the other. Only
 //!   a draft that went into a companion waits for that one's (`delete_used_in`): `Made::hold` first, then the drafts'.
@@ -104,12 +103,6 @@ const FORMAT: &str = "companion-draft";
 const VERSION: u64 = 1;
 const BY: u64 = 1;
 const FIELDS: [&str; 5] = ["format", "version", "name", "was", "source"];
-/// What has drafts of a version of its own: an object and an animation with things in it (`draftVersion` in
-/// `engine/made-file.js`), that version, the kind of source, and what such a source has beside the thing itself.
-const APART: [&str; 2] = ["object", "scene"];
-const APART_VERSION: u64 = 3;
-const APART_BY: u64 = 1;
-const APART_FIELDS: [&str; 4] = ["plan", "by", "for", "id"];
 
 /// What a text is.
 #[derive(Debug, PartialEq, Eq)]
@@ -157,11 +150,7 @@ fn examine(text: &str) -> Content {
         Err(e) => return Content::Damaged(format!("not a JSON object this app can read: {e}")),
     };
     // The version first: what a later one may look like otherwise, its format too, is not known here.
-    let version = value(&fields, "version").as_f64();
-    if version == Some(APART_VERSION as f64) {
-        return examine_apart(text, &fields);
-    }
-    let second = version == Some(2.0);
+    let second = value(&fields, "version").as_f64() == Some(2.0);
     if !second {
         match by_version(fields.get("version")) {
             Content::Good => {}
@@ -197,36 +186,6 @@ fn examine(text: &str) -> Content {
         Content::Good
     } else {
         Content::Newer
-    }
-}
-
-/// One of version 3. Only an object's and that of an animation with things in it are known, with these fields and no others. Everything else
-/// a later version wrote, and that is said first: nothing of it is called damaged, however deep it is nested. The thing's id stands beside it
-/// and in it, and one with two of them is damaged. What else is in the thing is the page's to judge.
-fn examine_apart(text: &str, fields: &Fields<'_>) -> Content {
-    let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) else {
-        return Content::Newer;
-    };
-    let plan = value(&source, "plan");
-    let Some(thing) = plan.as_str().filter(|plan| APART.contains(plan)) else {
-        return Content::Newer;
-    };
-    // (These two are only there on the way to the deleted ones and back.)
-    let went = |name: &str| matches!(name, "withCompanion" | "wentAlong") && value(&source, name) == true;
-    let knows_all = value(fields, "format").as_str() == Some(FORMAT)
-        && value(&source, "by").as_f64() == Some(APART_BY as f64)
-        && fields.keys().all(|name| FIELDS.contains(&name.as_str()))
-        && source.keys().all(|name| APART_FIELDS.contains(&name.as_str()) || name.as_str() == thing || went(name.as_str()))
-        && ["name", "was"].iter().all(|name| matches!(value(fields, name), Value::Null | Value::String(_)));
-    if !knows_all || kept::too_deep(text) {
-        return Content::Newer;
-    }
-    let beside = value(&source, "id");
-    let inside = source.get(thing).and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()).map(|its| value(&its, "id"));
-    if beside.is_string() && inside.as_ref() == Some(&beside) {
-        Content::Good
-    } else {
-        Content::Damaged("the id beside it is not the one in it".into())
     }
 }
 
@@ -538,145 +497,6 @@ mod tests {
                 assert_eq!(examine(&text.replace(r#""version":2"#, r#""version":3"#)), Content::Newer);
             }
         }
-    }
-
-    /// A draft of version 3 as the page writes it, of an object and of an animation with things in it.
-    fn apart() -> [Value; 2] {
-        [("object", "everyone"), ("scene", "ares")].map(|(plan, whose)| {
-            json!({"format": FORMAT, "version": 3, "name": "Tower", "was": null,
-                "source": {"plan": plan, "by": 1, "for": whose, "id": B, plan: {"id": B, "rows": [{"later": [1]}]}}})
-        })
-    }
-
-    #[test]
-    fn a_draft_of_version_three_is_an_object_or_an_animation_with_things_in_it() {
-        for file in apart() {
-            let plan = file["source"]["plan"].as_str().unwrap().to_string();
-            let with = |change: &dyn Fn(&mut Value)| {
-                let mut file = file.clone();
-                change(&mut file);
-                file.to_string()
-            };
-            let good: [&dyn Fn(&mut Value); 7] = [
-                &|_| {},
-                &|file| file["version"] = json!(3.0),
-                &|file| file["name"] = Value::Null,
-                &|file| file["was"] = json!("a1"),
-                &|file| { file.as_object_mut().unwrap().remove("was"); },
-                &|file| file["source"]["wentAlong"] = json!(true),
-                // (The page judges what is in it, and shows it locked.)
-                &|file| file["source"][&plan]["mood"] = json!("happy"),
-            ];
-            for change in good {
-                let text = with(change);
-                assert_eq!(examine(&text), Content::Good, "{text}");
-            }
-            let newer: [&dyn Fn(&mut Value); 15] = [
-                &|file| file["version"] = json!(4),
-                &|file| file["version"] = json!(2),
-                &|file| file["format"] = json!("companion-sketch"),
-                &|file| file["mood"] = json!("happy"),
-                &|file| file["name"] = json!(["Tower"]),
-                &|file| file["was"] = json!(7),
-                &|file| file["source"] = Value::Null,
-                &|file| file["source"] = json!([]),
-                &|file| { file.as_object_mut().unwrap().remove("source"); },
-                &|file| file["source"]["plan"] = json!("free"),
-                &|file| file["source"]["plan"] = json!([plan]),
-                &|file| file["source"]["by"] = json!(2),
-                &|file| { file["source"].as_object_mut().unwrap().remove("by"); },
-                &|file| file["source"]["mood"] = json!("happy"),
-                &|file| file["source"]["wentAlong"] = json!("home"),
-            ];
-            for change in newer {
-                let text = with(change);
-                assert_eq!(examine(&text), Content::Newer, "{text}");
-                // Also when the two ids aren't the same: what is unknown is said first.
-                let both = with(&|file| { change(file); if file["source"].is_object() { file["source"]["id"] = json!(A); } });
-                assert_eq!(examine(&both), Content::Newer, "{both}");
-            }
-            let damaged: [&dyn Fn(&mut Value); 6] = [
-                &|file| file["source"]["id"] = json!(A),
-                &|file| file["source"]["id"] = Value::Null,
-                &|file| { file["source"].as_object_mut().unwrap().remove("id"); },
-                &|file| { file["source"][&plan].as_object_mut().unwrap().remove("id"); },
-                &|file| file["source"][&plan] = json!([]),
-                &|file| { file["source"].as_object_mut().unwrap().remove(&plan); },
-            ];
-            for change in damaged {
-                let text = with(change);
-                assert!(matches!(examine(&text), Content::Damaged(_)), "{text}");
-            }
-            // Under version 1 it's what it always was there: a source the page can't read.
-            assert_eq!(examine(&with(&|file| file["version"] = json!(1))), Content::Good);
-        }
-    }
-
-    #[test]
-    fn a_draft_of_version_three_is_never_damaged_for_its_depth() {
-        for file in apart() {
-            for depth in [60, 61, 62, 100, 3000] {
-                // (Three braces are around it: the file's, the source's and the thing's.)
-                let nested = format!("{}0{}", "[".repeat(depth), "]".repeat(depth));
-                let text = file.to_string().replace(r#""rows":"#, &format!(r#""deep":{nested},"rows":"#));
-                assert_ne!(text, file.to_string());
-                assert_eq!(examine(&text), if depth <= 61 { Content::Good } else { Content::Newer }, "{depth}");
-            }
-        }
-    }
-
-    #[test]
-    fn a_draft_of_version_three_is_kept_to_the_letter_and_goes_and_comes_back() {
-        let config = Config::new("version-three");
-        let panel = Panel::default();
-        let [object, scene] = apart().map(|file| file.to_string());
-        let drafts = config.open();
-        save(&drafts, &panel, A, &object, 0).unwrap();
-        save(&drafts, &panel, B, &scene, 0).unwrap();
-        let drafts = config.open();
-        assert!(drafts.problems().is_empty());
-        assert_eq!(drafts.whole().files.iter().map(|one| one.text.clone()).collect::<Vec<_>>(), [object.clone(), scene.clone()]);
-        // Nothing takes its place that says more than this version knows, or less than it has to.
-        let rev = drafts.0.now(B).rev;
-        assert_eq!(code(save(&drafts, &panel, B, &scene.replace(r#""by":1"#, r#""by":2"#), rev)), Err(Code::Newer));
-        assert_eq!(code(save(&drafts, &panel, B, &scene.replacen(B, A, 1), rev)), Err(Code::NotADraft));
-        assert_eq!(config.read(&file(B)), Some(scene.clone()));
-        let on = delete(&drafts, &panel, B, Some(rev)).unwrap().rev;
-        assert_eq!(config.read(&file(B)), None);
-        assert_eq!(super::restore(&drafts, &panel, B, Some(on), None).unwrap().text, Some(scene.clone()));
-        assert_eq!(config.read(&file(B)), Some(scene));
-    }
-
-    #[test]
-    fn an_unfinished_animation_with_things_in_it_never_holds_up_its_companion() {
-        let config = Config::new("scene-has-work");
-        let (drafts, panel) = (config.open(), Panel::default());
-        let [_, mut scene] = apart();
-        scene["source"]["for"] = json!(A);
-        save(&drafts, &panel, B, &scene.to_string(), 0).unwrap();
-        assert!(!drafts.has_work(A, false) && !drafts.has_work(A, true));
-        let skin = json!({"format": FORMAT, "version": 1, "source": {"plan": "skin", "by": 1, "for": A}});
-        save(&drafts, &panel, "my-cccccccccccc", &skin.to_string(), 0).unwrap();
-        assert!(!drafts.has_work(A, false) && drafts.has_work(A, true));
-    }
-
-    #[test]
-    fn one_of_version_three_that_is_not_read_says_what_it_is_called_and_whose_it_is() {
-        let config = Config::new("scene-name");
-        let third = "my-cccccccccccc";
-        let [object, scene] = apart();
-        for (id, mut one, whose) in [(A, scene.clone(), json!("ares")), (B, scene, json!(A)), (third, object, json!("everyone"))] {
-            one["source"]["for"] = whose;
-            one["source"]["by"] = json!(2);
-            config.write(&file(id), &one.to_string());
-        }
-        let rows = config.open().listed_problems();
-        let said: BTreeMap<_, _> = rows.iter().map(|row| (row.info.id.as_str(), (row.info.problem, row.name.as_deref(), row.companion.as_deref()))).collect();
-        assert_eq!(said, BTreeMap::from([
-            (A, (Trouble::Newer, Some("Tower"), Some("ares"))),
-            (B, (Trouble::Newer, Some("Tower"), Some(A))),
-            (third, (Trouble::Newer, Some("Tower"), None)),
-        ]));
     }
 
     #[test]

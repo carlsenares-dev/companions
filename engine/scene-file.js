@@ -48,32 +48,26 @@ const VIEWS = ['front', 'side'];
 
 // ---------- the files ----------
 // file: the object in the file's text. `left` is always false: nothing is ever left out.
-// isBegun: somebody still works on it (a draft's: made-file.js). Then two things can be as no file has them: it needn't have a name, and there can be
-// pictures without a single square. Everything else is as strict.
 
 // Returns { for, object, left } or null.
-export function objectParts(file, { isBegun = false } = {}) {
-  return readAs(file, 'object', whose => whose === EVERYONE, objectOf, isBegun);
+export function objectParts(file) {
+  return readAs(file, 'object', whose => whose === EVERYONE, objectOf, object => object);
 }
 // Returns { for, scene, left } or null.
-export function sceneParts(file, { isBegun = false } = {}) {
-  return readAs(file, 'scene', whose => isForSome(whose) && whose !== EVERYONE, sceneOf, isBegun);
+export function sceneParts(file) {
+  return readAs(file, 'scene', whose => isForSome(whose) && whose !== EVERYONE, sceneOf,
+    scene => ({ ...scene, rows: scene.rows.map(row => (row.is === 'thing' ? { ...row, name: nameOf(row) } : row)) }));
 }
-// isRight: whom it can be for.
-function readAs(file, thing, isRight, make, isBegun) {
+// isRight: whom it can be for. named: with what else of it has a name.
+function readAs(file, thing, isRight, make, named) {
   try {
     const { format, version, ...parts } = file, made = isRight(parts.for) && make(parts[thing]), out = { for: parts.for, [thing]: made };
-    if (!made || textOf(out) !== textOf(parts) || !isWithin(made) || !(isBegun || (made.name !== undefined && !hasEmpty(made)))) return null;
-    return { for: parts.for, [thing]: withNames(made), left: false };
+    if (!made || textOf(out) !== textOf(parts) || !isWithin(made)) return null;
+    return { for: parts.for, [thing]: named({ ...made, name: nameOf(made) }), left: false };
   } catch { return null; }
 }
 const textOf = value => JSON.stringify(inOrder(value));
 const nameOf = ({ name }) => cleanName(name) || 'Unnamed';
-// An object or a scene with its names, and those of the things in it, as they are read from a file. One without a name stays without.
-export const withNames = made => ({ ...made, ...(made.name !== undefined && { name: nameOf(made) }), ...(made.rows && { rows: made.rows.map(row => (row.is === 'thing' ? { ...row, name: nameOf(row) } : row)) }) });
-// Whether there is a picture in it without a single square.
-export const hasEmpty = ({ pictures, rows = [] }) => [...pictures ?? [], ...rows.flatMap(row => (row.is === 'thing' ? row.pictures : VIEWS.flatMap(view => row[view]?.pictures ?? [])))]
-  .some(({ art }) => !art.some(row => /[^.]/.test(row)));
 // Whether a scene is short enough and not too much at once.
 const isWithin = made => !made.rows || (made.rows.reduce((n, { steps }) => n + steps.length, 0) <= MOST.together
   && roundOf(made) * made.times <= MOST.ms && mostAtOnce(made) <= MOST.squares);
@@ -98,12 +92,11 @@ function numbersOf(json, ...bounds) {
   const all = Array.isArray(json) && json.length === bounds.length ? bounds.map((its, i) => numberOf(json[i], its)) : [undefined];
   return all.includes(undefined) ? undefined : all;
 }
-const canBeNamed = ({ name }) => name === undefined || typeof name === 'string';
 const oneOf = (json, words) => (words.includes(json) ? json : undefined);
 const isSet = json => (json === true ? true : undefined);
 
 function objectOf(json) {
-  if (!isObject(json) || !isMadeId(json.id) || !canBeNamed(json)) return null;
+  if (!isObject(json) || !isMadeId(json.id) || typeof json.name !== 'string') return null;
   const colors = colorsOf(json), several = json.pictures?.length > 1;
   const pictures = listOf(json.pictures, MOST.pictures, one => {
     const art = artOf(one, colors), [lo, hi] = BOUNDS.picture;
@@ -113,7 +106,7 @@ function objectOf(json) {
 }
 
 function sceneOf(json) {
-  if (!isObject(json) || !isMadeId(json.id) || !canBeNamed(json) || json.as !== 'idle' || !isWhole(json.times, 1, MOST.times)) return null;
+  if (!isObject(json) || !isMadeId(json.id) || typeof json.name !== 'string' || json.as !== 'idle' || !isWhole(json.times, 1, MOST.times)) return null;
   const rows = listOf(json.rows, MOST.rows, one => (one?.is === 'self' ? selfOf(one) : one?.is === 'thing' ? thingOf(one) : null));
   if (rows?.filter(({ is }) => is === 'self').length !== 1) return null;
   return given({ id: json.id, name: json.name, as: json.as, times: json.times, off: isSet(json.off), rows });
@@ -160,8 +153,11 @@ function stepOf(json, picturesIn, isSelf = false) {
 // What is said of parts of the companion that turn in that view.
 const partsOf = (json, view, valueOf) => (isObject(json) ? some(Object.fromEntries(PARTS[view].filter(part => Object.hasOwn(json, part)).map(part => [part, valueOf(json[part])]))) : undefined);
 const colorsOf = ({ colors }) => solidsOf(colors, isPaint, MOST.colors);
-// Its rows, or null.
-const artOf = (json, colors) => (isObject(json) ? rowsOf(json.art, ch => Object.hasOwn(colors, ch)) : null);
+// Its rows, or null: there has to be something to see.
+function artOf(json, colors) {
+  const rows = isObject(json) ? rowsOf(json.art, ch => Object.hasOwn(colors, ch)) : null;
+  return rows?.some(row => /[^.]/.test(row)) ? rows : null;
+}
 function placesOf(json, art) {
   const isSquare = place => Array.isArray(place) && place.length === 2 && isWhole(place[0], 0, art[0].length - 1) && isWhole(place[1], 0, art.length - 1);
   return isObject(json) ? some(Object.fromEntries(PLACES.map(name => [name, isSquare(json[name]) ? json[name].map(v => v + 0) : undefined]))) : undefined;

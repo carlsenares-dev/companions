@@ -65,7 +65,7 @@
 //                       it is given.)
 //   asNow(id, file)     what that file says of the thing the draft is about now, or null: as it's written
 //   unnamed()           what one is called that has no name
-import { bareWork, cleanName, goesWith, isMadeId, isTooLong, KINDS, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
+import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { lastSave } from '../runtime/made.js';
@@ -134,7 +134,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     left.delete(id);
     // (Its number isn't known here, so nothing can be saved in its place.)
     if (isOther) {
-      const shown = file => file?.locked || file?.kind === 'scene' || (file?.kind === 'animation' && file.source?.by === 2);   // (animationsAlone)
+      const shown = file => file?.locked || (file?.kind === 'animation' && file.source?.by === 2);
       const changed = had || (!kind && (shown(read) || shown(others.get(id))));
       others.set(id, { id, rev, text, ...read });
       files.delete(id);
@@ -162,9 +162,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     return (mark(now.source) === mark(source) || mark(now.source) === mark(asUsed(into, source))) && hasSkinsOf(into, { id, source, was }) ? now.kept : null;
   }
   // Whether what has this name now is called as a draft says. (One without a name of its own is called what its companion or its thing is
-  // called. So is a thing with the name that any of them has at first: "Use it" gives it one of its own then. Not one that is a file of its
-  // own: whatever name somebody has given that, it's called so.)
-  const isCalled = (name, now) => name === null || name === now || (!KINDS[format]?.isApart && name === made.unnamed?.());
+  // called. So is a thing with the name that any of them has at first: "Use it" gives it one of its own then.)
+  const isCalled = (name, now) => name === null || name === now || name === made.unnamed?.();
   // Whether the companion `into` has all skins of the draft with this id, or they are only a copy of those its own companion has. (Of one that
   // never was a companion's, or whose companion is gone, they can be the only ones.)
   const hasSkinsOf = (into, { id, source, was }) => !!kind || (was !== null && !!made.drawing(id)?.source) || hasAll(made.drawing(into).source, source);
@@ -905,12 +904,11 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     });
     return { ...failed, forGood };
   }
-  // A separate animation outlives a missing drawing, and so does one with things in it whose companion was deleted. They have no editor there,
+  // A separate animation outlives a missing drawing. It has no editor there,
   // but the list can still discard this exact draft and undo that discard.
-  const isAlone = { animation: ({ by, for: whose }) => by === 2 && !made.drawing(whose)?.source, scene: ({ for: whose }) => isMadeId(whose) && !made.isMade(whose) };
-  const alone = ({ locked, kind: its, source }) => !locked && !!source && !source.deleted && !!isAlone[its]?.(source);
+  const alone = file => !file.locked && file.kind === 'animation' && file.source?.by === 2 && !file.source.deleted && !made.drawing(file.source.for)?.source;
   const animationsAlone = () => [...others.values()].filter(alone).map(({ id, name, rev, source }) =>
-    ({ id, rev, name: name || source.play?.name || made.nameOf(source.id) || t('made.myAnimation'), animation: true, new: true }));
+    ({ id, rev, name: name || source.play.name || t('made.myAnimation'), animation: true, new: true }));
   const discardAlone = ({ id, rev }) => inTurn(id, async () => {
     const unchanged = () => others.get(id)?.rev === rev && alone(others.get(id));
     if (!unchanged()) return refuse('changed');
@@ -1005,9 +1003,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   if (!kind) made.watchDrafts?.(version);
 
   // Keep the last stroke before taking the files. A refused save leaves the whole group here.
-  // (What is a file of its own stays when its companion goes, and so does what is unfinished of it: goesWith.)
-  const pending = id => [...work.values()].filter(w => w.unsent && (kind ? goesWith(w.state.source) === id : w.id === id));
-  const unfinishedFor = id => [...others.values()].filter(file => !file.source?.deleted && goesWith(file.owner ?? file.source) === id);
+  const pending = id => [...work.values()].filter(w => w.unsent && (kind ? listOfWork(w.state.source) === id : w.id === id));
+  const unfinishedFor = id => [...others.values()].filter(file => !file.source?.deleted && listOfWork(file.owner ?? file.source) === id);
   const isWaitedFor = id => [...kinds.values()].some(one => one.pendingFor(id));
   // on: what somebody was asked about. What waited of that drawing (held) then is kept by now, under the number that its own save got: another
   // window can have written over it since, and nobody was asked about that.
@@ -1275,7 +1272,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const isWhole = !!ones && !!drafts && !ones.more && !drafts.more;
     function waiting(row) {
       const { for: whose } = row;
-      if (!row.kind || KINDS[row.kind]?.isApart || !isMadeId(whose) || made.isMade(whose) || !(row.isInDrawing || row.rev === null)) return [row];
+      if (!row.kind || !isMadeId(whose) || made.isMade(whose) || !(row.isInDrawing || row.rev === null)) return [row];
       const canCome = !isWhole || isKept(whose) || isLocked(whose) || rows.some(one => !one.kind && one.id === whose), its = insideOf(row, rows);
       // (Unfinished changes of a skin that say just what comes back with the companion, its name too: nothing would come back with them.)
       if (its && !row.isInDrawing && row.kind === 'companion-skin' && (row.name ?? its.name) === its.name && mark(skinWork({ for: whose, skin: its })) === mark(row.source)) return [];

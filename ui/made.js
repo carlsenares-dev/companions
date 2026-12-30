@@ -3,7 +3,7 @@
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
 import { newMadeId, wordOf } from '../engine/made-name.js';
 import { isShut } from '../engine/scene-gate.js';
-import { t } from './strings.js';
+import { sentences, t } from './strings.js';
 import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
@@ -192,14 +192,14 @@ export function createMadeMenu(ctx) {
     const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
       ...came.filter(a => !on.includes(a)).map(cameTo), ...new Set(came.map(flashWords)),
       ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
-      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${question(a).join(' ')}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
-    return parts.map((part, i) => (i === parts.length - 1 || /[.?!]$/.test(part) ? part : `${part}.`)).join(' ');
+      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${sentences(...question(a))}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+    return sentences(...parts.map((part, i) => (i === parts.length - 1 || /[.?!。？！]$/.test(part) ? part : `${part}.`)));
   }
   // What became of one that came, as it is now.
   function cameTo(a) {
     if (a.replaced) {
       const { id, rev, name, stays } = a.replaced;
-      return [t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) ? t('made.take.inBin') : null)].filter(Boolean).join(' ');
+      return sentences(t(stays ? 'made.take.notReplaced' : 'made.take.replaced', { name }), stays ?? (bin.has(id, rev) && t('made.take.inBin')));
     }
     if (!isCompanion(a)) return t(a.same ? 'made.take.here' : wordsFor(a.kind).kept, { name: a.preset ?? made.nameOf(a.id) });
     if (a.same) return t('made.take.here', { name: nameOf(a.id) });

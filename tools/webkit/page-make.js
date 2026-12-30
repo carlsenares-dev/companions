@@ -262,7 +262,10 @@ for (const [width, height, dir] of [[1040, 752, 'ltr'], [760, 532, 'ltr'], [420,
     for (const grid of body.querySelectorAll('.five')) {
       const style = own.w.getComputedStyle(grid), gap = parseFloat(style.columnGap), columns = style.gridTemplateColumns.split(' ');
       if (columns.length !== Math.min(5, Math.floor((grid.clientWidth + gap) / (84 + gap)))) wrong.push(`${where}: ${columns.length} columns in ${grid.clientWidth}px`);
-      for (const pic of grid.querySelectorAll('.pic')) if (box(pic).width > box(pic.closest('.tile')).width + 1) wrong.push(`${where}: a picture is wider than its tile`);
+    }
+    for (const pic of body.querySelectorAll('.tile .sign .pic')) {
+      const at = box(pic), tile = box(pic.closest('.tile'));
+      if (at.left < tile.left - 1 || at.right > tile.right + 1) wrong.push(`${where}: a picture of “${pic.closest('.tile').textContent}” sticks out of its tile`);
     }
     for (const node of body.querySelectorAll('.tile, .btn, .name > span, small')) { const at = box(node); if (at.width && (at.left < page.left - 1 || at.right > page.right + 1)) wrong.push(`${where}: ${node.textContent} goes over the edge`); }
     const controls = body.querySelectorAll('.tile button, .tile input');
@@ -278,6 +281,8 @@ for (const [width, height, dir] of [[1040, 752, 'ltr'], [760, 532, 'ltr'], [420,
         word.data = 'Rückgängig';
         range.selectNodeContents(word);
         if (range.getClientRects().length !== 1) wrong.push(`${where}: Undo takes two lines`);
+        const [letters, plate] = [box(range), box(node)];
+        if (letters.left < plate.left + 3 || letters.right > plate.right - 3) wrong.push(`${where}: Undo goes up to the edges of its button`);
         measure();
         word.data = before;
       }

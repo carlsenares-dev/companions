@@ -16,7 +16,7 @@ import { lookFor } from '../engine/skins.js';
 import { companionName, hatName } from './content.js';
 import { createOwnName } from './own-name.js';
 import { lazyPicture } from './portrait.js';
-import { t } from './strings.js';
+import { sentences, t } from './strings.js';
 import { createTakenAway } from './taken-away.js';
 
 const LINE = { w: 48, h: 44 };                                 // a picture in a line
@@ -127,7 +127,7 @@ export function createHatsMenu(ctx) {
     const itsCopy = button(one, 'copy', kind === 'ours' ? 'made.copyThis' : 'editor.copy', kind === 'ours' ? null : 'made.hat.copyOne', () => copy(one));
     if (kind === 'ours') return { ...line, says: [failed.get(id)].filter(Boolean), buttons: [itsCopy] };
     const isNew = kind === 'new', half = isNew ? null : away.half(one), isDraft = isNew || one.draft, whom = me.design.id;
-    const no = [failed.get(id), half && (half.why ?? t('made.draft.notBack'))].filter(Boolean).join(' ');
+    const no = sentences(failed.get(id), half && (half.why ?? t('made.draft.notBack')));
     const opens = isNew ? button(one, 'continue', 'made.continue', 'made.continueWith', () => open(id, whom, `hats:continue:${id}`)) : button(one, 'change', 'editor.own.change', 'editor.own.changeOne', () => open(id, whom, `hats:change:${id}`));
     return { ...line, isNew, picture: isNew ? drawn(one.hat, whom, LINE) : null,
       says: [one.locked ? t('made.draft.no.locked') : isDraft ? t(isNew ? 'made.unfinished' : 'made.unfinishedChanges') : null, isNew ? null : others(id, whom), no || null].filter(Boolean),

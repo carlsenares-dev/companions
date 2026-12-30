@@ -21,9 +21,9 @@ const READ = 1000;   // ms: what was said for a shorter time nobody can have rea
 // with the window, or of nothing; sendNow(): sends what would be sent a moment later, so it
 // doesn't wait for anything else; settled({ closing }): waits for the requests, with a final write on close; notSaved(): the things that aren't saved
 // as far as this page knows right now, besides those that are tracked here; answer({ ticket, stay }): a promise of what the window that
-// stays held, 'closing' or 'quit', or of nothing; say(words): the words above the menu, null for none; text(key): the menu's words
-// (ui/strings.js).
-export function createClosing({ menu, sendNow = () => {}, settled, notSaved, answer, say, text, every = EVERY, read = READ }) {
+// stays held, 'closing' or 'quit', or of nothing; say(words): the words above the menu, null for none; text(key) and
+// sentences(...all): the menu's words, and several of them one after the other (ui/strings.js).
+export function createClosing({ menu, sendNow = () => {}, settled, notSaved, answer, say, text, sentences = (...all) => all.join(' '), every = EVERY, read = READ }) {
   const open = new Map();                    // what is under way: its promise -> { about, of }
   let failed = null, isRead = 0;             // what didn't work since the window began to close, and from when on somebody can have read that
   let unsaved = [], lost = [];               // and what wasn't saved by then: that can still come right. lost: what the menu said of that
@@ -77,7 +77,7 @@ export function createClosing({ menu, sendNow = () => {}, settled, notSaved, ans
     } finally { watching = false; }
   }
   // (The same thing can fail twice, a drawing's save and its use: said once.)
-  const words = () => [...new Set([...failed, ...unsaved].map(inWords)), text(held === 'quit' ? 'closing.quitAgain' : 'closing.again')].join(' ');
+  const words = () => sentences(...new Set([...failed, ...unsaved].map(inWords)), text(held === 'quit' ? 'closing.quitAgain' : 'closing.again'));
 
   // Whether `all` is through before its time is over. (Which can move while it waits.)
   async function inTime(all) {

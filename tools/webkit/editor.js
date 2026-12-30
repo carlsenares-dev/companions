@@ -550,6 +550,7 @@ const PARTS = {
     const { color, fontWeight } = getComputedStyle(hint), use = me.one('[data-focus="use"]'), its = getComputedStyle(use).color;
     hint.remove();
     check('the hint differs from a name and both arrows are pale', color !== typed.color && fontWeight !== typed.fontWeight && pale('undo') && pale('redo'), { hint: [color, fontWeight], name: [typed.color, typed.fontWeight] });
+    check('a name that is longer than its field ends in dots, and so does the hint', typed.textOverflow === 'ellipsis');
     check('the finish button is still readable when it cannot be used', use.getAttribute('aria-disabled') === 'true' && its === color, { button: its, hint: color });
     await me.start();    // Undo now goes back to the first question.
     const ink = (what, key) => getComputedStyle(me.one(what)).getPropertyValue('--' + key).trim();
@@ -1552,6 +1553,15 @@ const PARTS = {
     const choices = phone.all('.ed-sizes button');
     if (choices.length !== 4 || new Set(choices.map(el => el.offsetTop)).size !== 1) bad.push('360: the sizes of the empty grid');
     phone.close();
+    // (The suggested side, in the narrowest and lowest of those where the preview stays on top: the whole grid fits below what stays.)
+    const suggested = open({ size: [360, 640], source: lettersSource(FIGURE) });
+    await suggested.click('[data-focus="view:side"]'); await frame();
+    const grid = suggested.one('.ed-grid'), edges = el => el.getBoundingClientRect();
+    if (!suggested.one('.ed-suggestion')) bad.push('360: no suggestion for the side');
+    grid.scrollIntoView({ block: 'start' }); await frame();
+    const covered = Math.max(...suggested.all('.ed-preview, .ed-top').filter(el => getComputedStyle(el).position === 'sticky').map(el => edges(el).bottom)), under = edges(suggested.one('.ed-body')).bottom;
+    if (edges(grid).top < covered || edges(grid).bottom > under) bad.push(`360: the grid of the suggested side is ${edges(grid).top} to ${edges(grid).bottom}, and there is room from ${covered} to ${under}`);
+    suggested.close();
     // (The letters of Windows and Linux are wider than a Mac's: the small windows with the widest of them, too.)
     const wide = new CSSStyleSheet(), SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]], SMALL = SIZES.slice(2, 5);
     wide.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }');
