@@ -36,7 +36,7 @@
 //
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
-import { LIMITS, bytesIn, isMadeId, isTooDeep, isTooLong, listOfWork, markLockedDraft, MAX_FILE, MOST_MADE, problemLabel, readDraft, readKept, readTaken } from '../engine/made-file.js';
+import { LIMITS, bytesIn, goesWith, isMadeId, isTooDeep, isTooLong, listOfWork, markLockedDraft, MAX_FILE, MOST_MADE, problemLabel, readDraft, readKept, readTaken } from '../engine/made-file.js';
 
 const MOST_LISTED = { count: 50, bytes: 4 * 1024 * 1024 };     // of the deleted ones in one answer
 const KEYS = { made: 'made.', drafts: 'draft.' };
@@ -410,7 +410,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
       // Check under the lock, too: a tab that just opened can have put a draft back.
       if (children) for (const child of children()) {
         const draft = readDraft(child.text);
-        if ((listOfWork(draft.owner ?? draft.source) === id && (together || draft.kind === 'animation')) ||
+        if ((goesWith(draft.owner ?? draft.source) === id && (together || draft.kind === 'animation')) ||
             (together && child.id === id && draft.withCompanion)) throw no('changed', 'A draft is back.', id);
       }
       if (used?.into !== undefined && !isKept(used.into, used.rev)) throw no('changed', `What ${id} was used in, ${used.into}, has changed since ${used.rev}.`, id);
