@@ -204,7 +204,9 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 those, one for each companion, `ownHats.theirs()` one for all hats. A row is the same for all four kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
 done with one isn't in its `does`. `begins(id)` of those three is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
 no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
-`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
+`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well. What was made for a companion that isn't here has its row
+too: in the first an unfinished one (`noPage`), with no more than Discard, in the second what was in a companion of theirs that is deleted itself
+(`waits`: what comes first, in the place of its button).
 
 What skins, animations and hats need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
 back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.

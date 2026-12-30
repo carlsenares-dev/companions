@@ -160,6 +160,8 @@
   "menu.made.no.failed": "没有成功。请再试一次。",
   "menu.made.bin.back": "恢复",
   "menu.made.bin.backOne": "恢复{name}",
+  "menu.made.bin.first": "请先恢复{name}。",
+  "menu.made.bin.itsGone": "它属于{name}，而{name}已经无法恢复了。",
   "menu.made.bin.today": "今天",
   "menu.made.bin.yesterday": "昨天",
   "menu.made.bin.daysAgo": {

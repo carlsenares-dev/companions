@@ -160,6 +160,8 @@
   "menu.made.no.failed": "That didn’t work. Try again.",
   "menu.made.bin.back": "Bring back",
   "menu.made.bin.backOne": "Bring back {name}",
+  "menu.made.bin.first": "Bring {name} back first.",
+  "menu.made.bin.itsGone": "It belongs to {name}, who’s gone for good.",
   "menu.made.bin.today": "today",
   "menu.made.bin.yesterday": "yesterday",
   "menu.made.bin.daysAgo": {

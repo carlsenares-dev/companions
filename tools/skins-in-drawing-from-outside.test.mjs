@@ -226,18 +226,21 @@ both('Unfinished changes to the same skin of a companion and of its copy stay wi
   assert.deepEqual([theirs.from, shade(theirs.editor.skin), skinsIn(w), skinsIn(w, copy)], ['draft', 77, ['1 10'], ['1 10']]);
 });
 
-both('A skin was deleted, then its companion: the skin is listed again once the companion is back, and comes back into it', async kind => {
+both('A skin was deleted, then its companion: the skin is listed and waits, and once the companion is back it comes back into it', async kind => {
   const { w, one } = await worldWith(kind, withRich()), before = seen(w, ONE);
   ok(await one.skins.remove(ID, ONE));
   ok(await one.drafts.remove(ID));
   assert.equal(one.skins.canHave(ID), false);
-  assert.deepEqual(await rowsOf(one), []);
-  const later = await w.restart();
-  assert.deepEqual(await rowsOf(later), []);
-  const [row] = (await later.drafts.deleted()).rows;
-  ok(await later.drafts.restoreDeleted(row));
+  const waiting = async window => (await rowsOf(window)).map(({ id, waits }) => [id, waits]);
+  assert.deepEqual(await waiting(one), [[ONE, 'first']]);
+  const later = await w.restart(), { rows } = await later.drafts.deleted();
+  assert.deepEqual(await waiting(later), [[ONE, 'first']]);
+  assert.equal(code(await later.drafts.restoreDeleted(rows.find(row => row.kind))), 'gone');
+  assert.equal(w.made().size, 0, 'nothing is written for it');
+  ok(await later.drafts.restoreDeleted(rows.find(row => !row.kind)));
   await settle();
   assert.equal(later.skins.canHave(ID), true);
+  assert.deepEqual(await waiting(later), [[ONE, undefined]]);
   ok(await brings(later, ONE));
   assert.deepEqual(seen(w, ONE), before);
 });
@@ -561,9 +564,11 @@ both('Damaged files among the deleted ones, and ones for somebody who isn’t he
     const id = skinId(700 + i), { rev } = await one.host.save(id, JSON.stringify(file), 0);
     await one.host.remove(id, rev);
   }
-  const later = await w.restart(), rows = await rowsOf(later);
+  const later = await w.restart(), all = await rowsOf(later), rows = all.filter(row => row.for === ID), others = all.filter(row => row.for !== ID);
   assert.ok(rows.some(({ id }) => id === TWO));
-  for (const row of rows) { assert.ok(row.source?.skin); assert.equal(row.for, ID); await later.drafts.restoreDeleted(row); }
+  assert.deepEqual(others.map(row => [row.for, row.waits]), [['my-000000001234', 'gone']]);
+  assert.equal(code(await later.drafts.restoreDeleted(others[0])), 'gone');
+  for (const row of rows) { assert.ok(row.source?.skin); assert.equal(row.waits, undefined); await later.drafts.restoreDeleted(row); }
   assert.ok(skinsIn(w).includes('2 20'));
   assert.ok(companionIn(w).source.skins.every(({ colors }) => !Object.values(colors).includes('red')));
 });

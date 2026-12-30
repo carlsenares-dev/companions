@@ -160,6 +160,8 @@
   "menu.made.no.failed": "うまくいきませんでした。もう一度試してください。",
   "menu.made.bin.back": "復元",
   "menu.made.bin.backOne": "{name}を復元",
+  "menu.made.bin.first": "先に{name}を復元してください。",
+  "menu.made.bin.itsGone": "{name}のものですが、{name}はもう復元できません。",
   "menu.made.bin.today": "今日",
   "menu.made.bin.yesterday": "昨日",
   "menu.made.bin.daysAgo": {

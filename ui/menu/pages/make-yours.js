@@ -68,11 +68,11 @@ function thing(row, seen, ctx) {
 }
 
 // What was deleted lately (`about` in ../../made-deleted.js).
-export function deletedTile({ key, focus, name, label, about, failed, isOver, isBusy, picture, bringBack }) {
+export function deletedTile({ key, focus, name, label, about, waits, failed, isOver, isBusy, picture, bringBack }) {
   const drawn = isOver ? null : picture();
-  return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn && kept('picture', drawn)),
+  return hinted({ class: 'tile gone', key, 'aria-busy': isBusy ? 'true' : null }, h('span', { class: 'sign', key: 'sign' }, drawn ? kept('picture', drawn) : waits && !isOver ? icon('file') : null),
     h('span', { class: 'name', key: 'name' }, h('span', { dir: 'auto', title: name }, name), isOver ? null : h('small', {}, about.join(' · ')), failed ? h('small', { key: 'failed' }, failed) : null),
-    isOver ? null : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
+    isOver ? null : waits ? h('p', { class: 'waits', key: 'waits' }, waits) : btn(t('made.bin.back'), bringBack, { focus, kind: 'small', 'aria-label': label, 'aria-disabled': isBusy ? 'true' : null }));
 }
 export function bin(place, does) {
   const { mine, maker } = does.around, its = mine.deleted(maker, EVEN.made);

@@ -24,9 +24,10 @@
 // back, so what is seen is what is kept (choices.js, with what isn't solved there).
 //
 // What a skin says of something that isn't in the drawing now waits in it (source.js). So the place of those has one call more than others:
-//   counts(companion, skin)   that skin as it counts on the companion now. It's for looking at and for coloring: fitOf, the editor, and the
-//                             pictures of the unfinished ones. all, get, and everything that is written, compared or renamed go by the skin
-//                             that is kept, and what comes back from the editor is that one again (given)
+//   counts(companion, skin, source)   that skin as it counts on the companion now, or on one with this source. It's for looking at and for
+//                             coloring: fitOf, the editor, and the pictures of the unfinished and the deleted ones. all, get, and everything
+//                             that is written, compared or renamed go by the skin that is kept, and what comes back from the editor is that
+//                             one again (given)
 //
 // As a file: canSave(companion, skin) and saveFile(companion, skin), which answers as made.saveFile does (maker/companions.js). Only one that is
 // kept, and only of a companion of ours. One that comes in from somebody: takeIn there.
@@ -77,7 +78,7 @@ export function createSkins({ runtime, made, drafts, host }) {
   } }), { ready, placeOf, get, answering, choices } = kept;
 
   // ---------- how a skin fits today ----------
-  const countsIn = (id, skin) => placeOf(id).counts?.(id, skin) ?? skin;
+  const countsIn = (id, skin, source) => placeOf(id).counts?.(id, skin, source) ?? skin;
   // What fitSkin says of it, kept as long as it's the same skin and the same drawing. (Skins that come and go don't change that one.)
   const fits = new WeakMap();                                  // a design's body -> a skin -> what fitSkin gave
   function fitOf(id, one) {

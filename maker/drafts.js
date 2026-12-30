@@ -65,7 +65,7 @@
 //                       it is given.)
 //   asNow(id, file)     what that file says of the thing the draft is about now, or null: as it's written
 //   unnamed()           what one is called that has no name
-import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, WORKS, writeDraft } from '../engine/made-file.js';
+import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { t } from '../ui/strings.js';
@@ -1183,6 +1183,10 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // its own: rev and design null, and source for its picture. A list that can't be read leaves the other one as it is.
   // A row that isn't a companion's or a drawing's says so: kind ("companion-skin", …) and `for`, whose list it's in (listOf in
   // engine/made-file.js); its draft has an id, too, its own. (Of the unfinished ones of a kind only when this page keeps those: forKind.)
+  // What was in a companion somebody made (a skin, an animation, unfinished ones of these) can't come back while that is deleted itself. Its row
+  // says so with `waits`, and has no such field once the companion is here again: "first", that has to come back first, or "gone", it can't any more:
+  // the list has all there is, and the companion isn't in it. (A host leaves out what a newer version of the app wrote, without a word. So "gone"
+  // is wrong for a companion that was deleted there, until the app is updated.)
   function addDeleted(rows, { id, rev, which, text, at: when }, file, grouped) {
     if (!isMadeId(id) || file.problem || file.locked || there(id) || isLocked(id) || work.get(id)?.unsent) return;
     const read = made.asNow?.(id, file) ?? file, { source } = read, whose = kind && { kind: format, for: listOfWork(source), id: source.id }, at = Number.isFinite(when) ? when : null;
@@ -1204,13 +1208,17 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (row) Object.assign(row, { draft, at: Math.max(row.at, at) || null });
     else rows.push({ id, rev: null, at, name: draft.name ?? named?.name ?? made.drawing(id)?.name ?? null, design: null, source, draft, ...whose });
   }
-  // Of the deleted skins of a drawing: when its companion is here and hasn't got that skin again. Of several that are just the same it's
-  // the newest. (They're looked at each time, so they are right again when the companion itself comes back.)
+  // What a companion that is deleted would bring back with it: the source it was last deleted with, or null when none is among these rows.
+  const lastOf = (rows, id) => rows.find(one => !one.kind && one.rev !== null && one.id === id)?.source ?? null;
+  // Of the deleted skins of a drawing: when its companion hasn't got that skin again, or wouldn't bring it back. Of several that are just the
+  // same it's the newest. (They're looked at each time, so they are right again when the companion itself comes back.)
   function isMissing(row, i, rows) {
     if (!row.isInDrawing) return true;
-    const its = holding(row.for);
+    const its = made.isMade(row.for) ? holding(row.for) : { skins: lastOf(rows, row.for)?.skins ?? [] };
     return !!its && !its.skins.some(({ id }) => id === row.id) && !rows.slice(0, i).some(one => one.isInDrawing && one.for === row.for && same(one.source, row.source));
   }
+  // The skin or the animation of a row as the companion, deleted itself, would bring it back, or nothing.
+  const insideOf = ({ kind: its, for: whose, id }, rows) => lastOf(rows, whose)?.[its === 'companion-skin' ? 'skins' : 'plays']?.find(one => one.id === id);
   async function deleted() {
     await Promise.all([ready, ...[...kinds.values()].map(one => one.ready)]);
     const listed = (list, whose) => Promise.resolve().then(list).catch(error => { console.error(`The deleted ${whose} can't be listed:`, error); return null; });
@@ -1226,7 +1234,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
         if (!read.locked && !others.has(one.id)) animations.push({ ...one, ...read });
         continue;
       }
-      if (read.kind === 'animation' && read.source?.by === 2 && !made.isMade(owner)) continue;
+      if (read.kind === 'animation' && read.source?.by === 2 && !made.isMade(owner) && read.withCompanion) continue;
       if (read.withCompanion && !made.isMade(owner)) grouped.add(owner);
       else separate.push([one, read]);
     }
@@ -1236,8 +1244,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (animations.length) {
       const { samePicture, alreadyBack, animationProof } = await import('./animations-in-drawing.js');
       for (const draft of animations) {
-        const { source, at = null } = draft, now = made.drawing(source.for);
-        if (!now?.source || alreadyBack(now.source, source, draft.id) || animationProof(now, source)) continue;
+        const { source, at = null } = draft, isHere = made.isMade(source.for), now = isHere ? made.drawing(source.for) : { source: lastOf(rows, source.for), kept: true };
+        if (now?.source ? alreadyBack(now.source, source, draft.id) || animationProof(now, source) : isHere) continue;
         if (rows.some(row => row.for === source.for && row.source?.deleted && samePicture(row.source, source))) continue;
         rows.push({ kind: 'companion-animation', for: source.for, id: source.id, name: source.play.name, rev: null, design: null, at, source, draft });
       }
@@ -1245,7 +1253,16 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     for (const [one, read] of separate) try {
       if (read.kind === kind) addDeleted(rows, one, read, grouped); else kinds.get(read.kind)?.addDeleted(rows, one, read);
     } catch (error) { console.error(error); }
-    return { rows: rows.sort((a, b) => b.at - a.at), more: !!(ones?.more || drafts?.more), days: ones?.days ?? null };
+    const isWhole = !!ones && !!drafts && !ones.more && !drafts.more;
+    function waiting(row) {
+      const { for: whose } = row;
+      if (!row.kind || !isMadeId(whose) || made.isMade(whose) || !(row.isInDrawing || row.rev === null)) return [row];
+      const canCome = !isWhole || isKept(whose) || isLocked(whose) || rows.some(one => !one.kind && one.id === whose), its = insideOf(row, rows);
+      // (Unfinished changes of a skin that say just what comes back with the companion, its name too: nothing would come back with them.)
+      if (its && !row.isInDrawing && row.kind === 'companion-skin' && (row.name ?? its.name) === its.name && mark(skinWork({ for: whose, skin: its })) === mark(row.source)) return [];
+      return [{ ...row, name: row.name ?? its?.name ?? null, waits: canCome ? 'first' : 'gone' }];
+    }
+    return { rows: rows.flatMap(waiting).sort((a, b) => b.at - a.at), more: !!(ones?.more || drafts?.more), days: ones?.days ?? null };
   }
   // Brings one of these rows back: a companion with its drawing, as `restore` does, or only a drawing. Answers like
   // `restore`, or for a drawing alone like `undoDiscard`. What this page still has of the drawing itself comes back.

@@ -185,6 +185,8 @@ export const STRINGS = {
   // What was deleted lately, at the end of "Make your own".
   'made.bin.back': 'Bring back',
   'made.bin.backOne': 'Bring back {name}',
+  'made.bin.first': 'Bring {name} back first.',   // in the place of “Bring back”, for a skin or an animation. name: its companion, which was deleted, too
+  'made.bin.itsGone': 'It belongs to {name}, who’s gone for good.',   // the same, when that companion can't be brought back any more
   'made.bin.today': 'today',
   'made.bin.yesterday': 'yesterday',
   'made.bin.daysAgo': { one: '{n} day ago', other: '{n} days ago' },

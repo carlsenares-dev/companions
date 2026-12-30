@@ -160,6 +160,8 @@
   "menu.made.no.failed": "잘되지 않았어요. 다시 시도하세요.",
   "menu.made.bin.back": "복구",
   "menu.made.bin.backOne": "{name} 복구",
+  "menu.made.bin.first": "{name}부터 복구하세요.",
+  "menu.made.bin.itsGone": "{name}의 것이에요. 이 친구는 이제 복구할 수 없어요.",
   "menu.made.bin.today": "오늘",
   "menu.made.bin.yesterday": "어제",
   "menu.made.bin.daysAgo": {

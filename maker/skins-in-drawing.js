@@ -25,10 +25,10 @@
 // good, and that is a call of its own (removeForGood).
 //
 // Bringing it back is one write of the companion's file: the skin as it was, behind the nearest of those that stood before it. The file
-// in the list stays there, and isn't listed as long as the companion has a skin with that id, nor while the companion itself is deleted
-// (isMissing in maker/drafts.js). So a start never writes into a companion, and it can't come back twice. After it was brought back,
-// changed and deleted again there are two in the list, as it was then and as it was last. `which` and the number in a row of the list
-// are those of its file.
+// in the list stays there, and isn't listed as long as the companion has a skin with that id, or would bring one back while it's deleted
+// itself (isMissing in maker/drafts.js; the row waits for the companion then). So a start never writes into a companion, and it can't come
+// back twice. After it was brought back, changed and deleted again there are two in the list, as it was then and as it was last. `which`
+// and the number in a row of the list are those of its file.
 //
 // Known limits:
 //   - Those that aren't listed count for how many a host lists (the newest 50 of what was deleted, and 4 MB). So they can push older
@@ -140,7 +140,7 @@ export function theirPlace({ drafts, files, host }) {
     get(id, skin) { const its = drafts.holding(id), is = find(its?.skins, skin); return is ? inIt(its, is) : null; },
     add: (id, skin) => put(id, skin, (is, source) => (hasId(source, skin.id) || went.has(keyOf(id, skin.id)) ? no('changed') : isFull(id, source))),
     // (Only for looking at it and for coloring it. Whatever is written or compared is the skin as it's kept, or what waits in it would be lost.)
-    counts(id, skin) { const its = drafts.holding(id); return its ? counted(skin, its.source) : skin; },
+    counts: (id, skin, source = drafts.holding(id)?.source) => (source ? counted(skin, source) : skin),
     change: (id, skin, on) => put(id, skin, is => (is && same(is, on) ? null : no('changed'))),
     // (Whoever deletes it at the same moment as another one has it among the deleted ones, too: the same twice is listed once.)
     async remove(id, skin) {

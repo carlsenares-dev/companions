@@ -160,6 +160,8 @@
   "menu.made.no.failed": "Não deu certo. Tente de novo.",
   "menu.made.bin.back": "Restaurar",
   "menu.made.bin.backOne": "Restaurar {name}",
+  "menu.made.bin.first": "Restaure {name} primeiro.",
+  "menu.made.bin.itsGone": "Pertence a {name}, que não pode mais voltar.",
   "menu.made.bin.today": "hoje",
   "menu.made.bin.yesterday": "ontem",
   "menu.made.bin.daysAgo": {

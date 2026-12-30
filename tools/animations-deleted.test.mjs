@@ -564,7 +564,7 @@ for (const host of ['app', 'preview']) {
     if (reason === 'gone') {
       const gone = ok(await win.drafts.remove(ID));
       assert.equal((await bring(win, row)).refused.code, 'gone');
-      assert.deepEqual((await rows(win)).map(r => r.id), [ID]);
+      assert.deepEqual((await rows(win)).map(r => [r.id, r.waits]), [[ID, undefined], [nap, 'first']]);
       ok(await win.drafts.restore(ID, gone.rev));
     } else {
       const rev = win.made.get(ID).rev;
@@ -647,6 +647,11 @@ for (const host of ['app', 'preview']) {
     assert.equal((await next.host.drafts.deleted()).all.length, 1);
   });
 
+  // The two that were deleted by themselves wait for the companion. Whatever went along with it has no row.
+  function waiting([companion, ...list]) {
+    assert.deepEqual([companion.id, companion.waits], [ID, undefined]);
+    assert.deepEqual(list.map(r => [r.name, r.waits]).sort(), [['Nap', 'first'], ['Spin', 'first']]);
+  }
   for (const returning of ['undo', 'row']) run('the whole companion by ' + returning + ', stopped at every write going and coming back', async t => {
     for (const stage of ['remove', 'restore']) for (let at = 0; at < 9; at++) {
       const { win, disk } = await start(t, host);
@@ -667,13 +672,13 @@ for (const host of ['app', 'preview']) {
         const gone = ok(await win.drafts.remove(ID));
         assert.equal(disk.drafts().size, 0);
         const list = await rows(win);
-        assert.deepEqual(list.map(r => r.id), [ID]);
+        waiting(list);
         await stopped(win, at, () => returning === 'undo' ? win.drafts.restore(ID, gone.rev) : bring(win, list[0]));
       }
       const next = await restart(disk);
       if (!disk.made().has(ID)) {
         const list = await rows(next);
-        assert.deepEqual(list.map(r => r.id), [ID]);
+        waiting(list);
         ok(await bring(next, list[0]));
       }
       assert.deepEqual(disk.drafts(), before, stage + ' ' + at);

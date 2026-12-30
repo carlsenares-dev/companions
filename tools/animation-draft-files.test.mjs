@@ -53,7 +53,7 @@ test('removing a broken companion leaves its drawing, separate animation and del
   assert.deepEqual(b.values, before);
   const next = await windowOf(t, b.tab());
   assert.equal(next.made.isMade(owner), false);
-  assert.deepEqual((await next.drafts.deleted()).rows, []);
+  assert.deepEqual((await next.drafts.deleted()).rows.map(row => [row.name, row.waits]), [['Nap', 'first']], 'its companion is still there as an unfinished one');
   const menu = createDrawingMenu({ drafts: next.drafts, made: next.made, runtime: next.runtime, undo: next.menu.undo, redraw() {}, focus() {} });
   t.after(() => menu.destroy());
   const rows = () => menu.theirs().rows;

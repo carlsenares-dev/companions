@@ -643,6 +643,14 @@ const PARTS = {
         await pressed(`back:my-00000000000${n}`, says1(key), 'why not');
         await visit(`Recently deleted: ${code}`, page);
       });
+      // What was in a companion that is deleted, too: with its row it has to come back first, without one it can't any more. (Its name is known from then on.)
+      const gone = 'my-0000000000zz', parts = waits => [row(1, now, { id: 'my-0000000000zy', rev: null, kind: 'companion-skin', for: gone, design: null, skin: null, waits }), row(2, now, { id: 'my-0000000000zx', rev: null, kind: 'companion-animation', for: gone, design: null, waits })];
+      for (const [waits, key, more] of [['first', 'made.bin.first', [row(3, now, { id: gone })]], ['gone', 'made.bin.itsGone', []]]) {
+        rows = [...parts(waits), ...more];
+        await go('makeentry', () => focusOn('made:bin'));
+        await go('made:bin', () => shows(t(key, { name: longest() })));
+        await visit(`Recently deleted: ${key}`, page);
+      }
       rows = [];
       await go('makeentry', () => !focusOn('made:bin'));
     });
