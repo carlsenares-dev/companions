@@ -11,6 +11,7 @@ import { clockNow } from '../clock.js';
 import { admit, animate, tick, wait, clamp, lerp, easeInOut, isCurrent, stoppable, Cancelled } from '../core.js';
 import { cast, setShape, liftUp } from '../companion.js';
 import { can, sleepStyle } from '../catalog.js';
+import { playsFor } from '../plays-here.js';
 import { baseOf } from '../travel.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
@@ -27,7 +28,7 @@ const DOOR = 6;                  // so far beside its own bed it gets out and in
 // ---------- to whom ----------
 // Somebody who sleeps as one without a way of its own does (one that has one lies in its hoard, its shell or its lamp): standing there, or
 // sitting on an edge. Some of those have a bed: then only when it doesn't get that out tonight, and never where its person has switched beds off for it.
-const bare = o => (sleepStyle(o.design) === 'sit' || (sleepStyle(o.design) === 'bed' && can(o, 'bed'))) && !o.drawnNap
+const bare = o => (sleepStyle(o.design) === 'sit' || (sleepStyle(o.design) === 'bed' && can(o, 'bed'))) && !playsFor(o.design)?.playNow(o, 'sleep')
   && !o.bed && !bedOf(o) && !booked(o) && ['stand', 'sit'].includes(o.anchor?.rest);
 const goes = (me, o) => o !== me && o.napping && bare(o) && baseOf(o.anchor) === baseOf(me.anchor) && Math.abs(o.x - me.x) <= NEAR * me.s && sizeOn(me, o, baseOf(me.anchor)).half <= WIDEST;
 // The nearest one on its surface that sleeps so, or is just about to. Null where companions don't get together (a host's choice).

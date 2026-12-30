@@ -27,6 +27,7 @@ import { hatHere } from '../engine/outfits.js';
 import { bounds, sprite } from '../engine/pixels.js';
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
+import { isShut } from '../engine/scene-gate.js';
 import { SKINS, skinsFor } from '../engine/skins.js';
 import { wordsFor } from '../ui/made-words.js';
 import { STRINGS, t } from '../ui/strings.js';
@@ -482,7 +483,7 @@ export function createMade({ runtime, host }) {
     return ids.every(id => all[id] && !all[id].design.skins?.[key]?.off) ? key : null;
   }
   async function takeIn(text, { how, like, forMenu, design } = {}) {
-    const { kind, problem, ...file } = readKept(text);
+    const { kind, problem, ...file } = isShut(kindOf(text)) ? { problem: 'newer' } : readKept(text);
     if (problem) return problem === 'newer' ? { refused: { code: problem, text: t('made.problemNewer') } } : refuseFile(problem);
     const { id, name } = file[THING[kind]], isFree = () => (files.now(id)?.text ?? null) === null;
     const asNew = () => { const own = newMadeId(); return inTurn(own, () => keepFile(own, withId(text, own), like)); };
@@ -593,6 +594,7 @@ export function createMade({ runtime, host }) {
     return saveAs(host, await inTurn(id, () => {
       if (row) {
         if (row.id !== id || !stillHere(row)) return refuse('changed');
+        if (isShut(row.kind)) return refuse('newer', 'not-saved', 'made.save.no.');
         return { id, text: files.file(id).text, file: fileNameFor(row.kind, row.name) };
       }
       if (isFromIcon(id)) return refuse('icon', 'icon', 'made.save.no.');

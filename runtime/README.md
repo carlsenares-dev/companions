@@ -492,12 +492,8 @@ files for the moments it lacks need a newer version, which the page can explain:
 
 Known limits:
 
-- An animation never changes where the companion may go, however large it is (only a trip of its own is chosen with both its ends).
-  It comes only where there is room for it, in the skin, hat and clothes worn then (`playHere` in `engine/plays.js`), and elsewhere the
-  companion does what it would do without it. That is asked when it is chosen, not again while it plays. A Show me goes where there is
-  room first, and with none anywhere plays it all the same.
-- Not looked at: a lower place in the middle of a walk or a hop (a camera notch), a badge of a skin that hangs below the feet, and in a duel
-  how far a blow goes over the end of a window.
+- An animation counts for how much room the companion needs as soon as it is laid in, also one that is switched off. One that is much
+  taller than the companion wakes a sleeper just under the top of the screen, which drops to the floor.
 - With more than 100 switches of missing files, an older switch can be dropped before the file it belongs to has come.
 - Each change lays all of them in anew: up to 50 ms for a drawing with many looks, twelve animations and twelve skins.
 - Drawings a file was compared with stay in memory as long as the companion's design does.
@@ -587,10 +583,11 @@ The desktop's ordinary changes protect newer and oversized files. The preview al
 Its ordinary deletion of a made file accepts a newer version within the size limit. Undo can bring it back
 by its number even when the file is omitted from the list of deleted ones.
 
-For skins and animations there are `of(companionId)`: `{ skins, animations }`, lists of `{ rev, text, kind, for, locked }`
+For skins and animations there are `of(companionId)`: `{ skins, animations, scenes }` (scenes: animations with things in them), lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts.
+lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks, objects }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts. Scenes and objects (`engine/scene-file.js`) are only kept so far: the runtime isn't told of
+them, and `engine/scene-gate.js` holds their files back, in and out.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also
@@ -950,9 +947,7 @@ the moving body and props. Some props travel farther than the largest possible b
 On surfaces without `room` these moves remain available in the middle half of the viewport.
 When a surface reports `room`, the whole measurement must also fit above the surface and
 between `x1` and `x2`, and the picker skips missing measurements. If none fits, `dwell()`
-continues its ordinary small fidgets. An ability can check its own room, as a balcony does and an
-animation that somebody made for the companion (`engine/room-here.js`): it isn't in the table, and
-two squares over the end of a surface without `room` are fine for it.
+continues its ordinary small fidgets. An ability can check its own room, as a balcony does.
 In Ambient an idle with a calm way does only that one, so it needs only that one's room: `small` in
 the table, measured by itself. Everywhere else either can come up, so the whole measurement counts.
 Explicit host and preview commands bypass the idle picker.

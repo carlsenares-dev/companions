@@ -405,15 +405,13 @@ export async function chairBreak(g) {
 export async function sleep(g, awake, how) {
   // Cut short (picked up, say), its own way of sleeping puts back what it changed for the night.
   // What it keeps at hand for the night (me.napGear), and at whose feet it lies (me.beneath), goes with the nap, however that ends.
-  // (One that somebody drew for it comes before its own way where there is room for it, except where the bed is asked for: plays.js.)
-  const style = sleepStyle(g.me.design), plays = how?.bed === true || how?.way ? null : playsFor(g.me.design), play = plays?.playHere(g.me, 'sleep');
+  // (One that somebody drew for it comes before its own way, except where the bed is asked for: plays.js.)
+  const style = sleepStyle(g.me.design), plays = how?.bed === true ? null : playsFor(g.me.design), play = plays?.playNow(g.me, 'sleep');
   // (Its own way may not be for tonight: one that is a bed, with that switched off. Then it sleeps as one without a way of its own.)
   const its = BUILT_IN.has(style) ? null : ability(style)?.sleep;
-  // (Whoever gives sleepers a bed asks that: abilities/playerbedgift.js.)
-  g.me.drawnNap = play;
-  const own = how?.way ?? (play ? plays.sleepIn(play) : its?.tonight?.(g.me, how) === false ? null : its);
+  const own = how?.way ? how.way : play ? plays.sleepIn(play) : its?.tonight?.(g.me, how) === false ? null : its;
   try { await sleepOn(g, awake, own, how); } catch (e) { if (cleans(g)) own?.cutShort?.(g.me); throw e; }
-  finally { if (cleans(g)) { g.me.napGear = g.me.beneath = g.me.drawnNap = null; g.me.nextPicture = Infinity; } }
+  finally { if (cleans(g)) { g.me.napGear = g.me.beneath = null; g.me.nextPicture = Infinity; } }
 }
 // own: how it sleeps, where that isn't in a bed or sitting with a nightcap (its design's own way, an ability,
 // like the baby dragon on its hoard).
@@ -512,9 +510,8 @@ const aBug = pest('bug'), aGlitch = pest('glitch');
 // A companion's attack by its style (a duel aims it at the other companion: fights.js).
 export const attackWith = style => (style === 'sword' ? swordAttack : ability(style)?.attack || swordAttack);
 // The one it has now: one that somebody drew for it (plays.js), or its style's, with some of those off one of the others.
-// here: the drawn one only where there is room for it. (A duel doesn't ask that: what it plans a blow by has to be what comes.)
-export function attackOf(me, here = false) {
-  const plays = playsFor(me.design), play = plays?.[here ? 'playHere' : 'playNow'](me, 'attack');
+export function attackOf(me) {
+  const plays = playsFor(me.design), play = plays?.playNow(me, 'attack');
   if (play) return plays.attackIn(play);
   const on = attacksOn(me);
   return on.length < attackMoves(me.design).length ? oneOf(on.map(({ move }) => move)) : attackWith(attackStyle(me.design));

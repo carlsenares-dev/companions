@@ -291,6 +291,20 @@ await Companions.addDesign(design);                    // from JSON.parse(...), 
 await Companions.start({ companions: [design.id, 'bit'] });
 ```
 
+From a player skin (a PNG of 64 x 64 pixels) you can make one yourself, with Node in a copy of this repository:
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs';
+import { openSkin } from './maker/skin/index.js';
+
+const { design, unsure, refused } = await openSkin(readFileSync('mia.png'));
+if (!design) throw new Error((unsure ?? refused).text);
+writeFileSync('mia.json', JSON.stringify({ ...design, id: 'my-mia000000001', name: 'Mia' }));
+```
+
+It stops when the picture isn't a player skin. When it can't tell (`unsure`), look at the picture; if it is one, say so with
+`openSkin(readFileSync('mia.png'), { confirmed: true })`. The name has up to 24 characters.
+
 While they run, `await Companions.addDesign(design)` lists it (`designs()`, the settings, under "Yours"), and
 `setOnScreen(design.id, true)` puts it on the page. `Companions.removeDesign(id)` takes it off the page and out of the lists.
 
@@ -299,7 +313,8 @@ While they run, `await Companions.addDesign(design)` lists it (`designs()`, the 
   loaded; nothing on the page has changed then. To change a design, remove it and add the new one.
 - A design is checked by the same code as a file in the app: only fields and moves the engine knows come through, in their limits,
   and at most 256 kB of them. Nothing in it is run, and its name is text wherever it shows. Still, show only designs
-  you would show as pictures: what somebody has drawn or written is not looked at.
+  you would show as pictures: what somebody has drawn or written is not looked at. If you show other people's companions, you
+  are responsible for what is in them, strong flashing for example.
 - Only a script on your page can add one; an attribute, the address or saved choices can't. Yours stay over `reset()`, `destroy()`
   and another `start()`, until the page is left. A visitor's saved looks for one are found again the next time. If a visitor put
   it on the page, it is there again only when you add it before the start.

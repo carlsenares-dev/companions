@@ -290,7 +290,7 @@ export async function meetPest(g, spot, type, attack, { attackOf, topOf, placeAs
   fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
   pulse(me, 'stretch');
   await wait(380, g);
-  await (attack ?? attackOf(me, true))(g, mite);
+  await (attack ?? attackOf(me))(g, mite);
   p.eyes = 'center';
   await wait(200, g);
   // (Many an attack carries it to where the pest was, whoever rests there.)

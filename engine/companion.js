@@ -249,16 +249,16 @@ export const seenBox = (px, look, now) => boxOf(px, canSee(look, now));
 // word.
 export const reachOf = me => drawnReach(me).side;
 // That, and how far it reaches up from its feet, in every frame of its idle animation, with what its
-// skin adds (a toadstool on its back): what can be seen of it, and never further than its box goes. (Not in the
-// animations somebody drew for it: each of those asks for its room when it is chosen, playHere in plays.js.)
-// tall: how high it is drawn as it stands; seated, down: how high above its seat as it sits, and how far below.
+// skin adds (a toadstool on its back), and in the pictures of its own animations (plays.js): what can be seen
+// of it, and never further than its box goes. wide: how far out those pictures go where that is further than
+// anything else of it, else 0. tall: how high it is drawn as it stands; seated, down: how high above its seat as it sits, and how far below.
 const reaches = new WeakMap();                                 // look -> measurements on its design
 function drawnReach(me) {
   // A new drawing can still have the same skin name.
   const { look } = me;
   let reach = reaches.get(look);
   if (!reach) {
-    reach = { side: 0, up: 0, tall: 0, seated: 0, down: 0, round: false, span: null };
+    reach = { side: 0, up: 0, tall: 0, seated: 0, down: 0, wide: 0, round: false, span: null, plays: new Map() };
     try { measureReach(me, look.design || me.design, reach); } catch { /* it can't be drawn: said where it's drawn, and here it's an ordinary one */ }
     reaches.set(look, reach);
   }
@@ -277,6 +277,12 @@ function measureReach(me, design, reach) {
     if (sit) { reach.down = Math.max(reach.down, b.r1 + 1); reach.seated = Math.max(reach.seated, -b.r0); }
     if (!sit) { reach.span = reach.span ? [Math.min(reach.span[0], b.c0), Math.max(reach.span[1], b.c1 + 1)] : [b.c0, b.c1 + 1]; reach.tall = Math.max(reach.tall, -b.r0); }
   }
+  for (const [play, edges] of playsFor(me.design)?.edgesSeen(me, plain) ?? []) {
+    const side = Math.max(edges.left, edges.right);
+    if (side > reach.side) reach.wide = reach.side = side;
+    reach.up = Math.max(reach.up, edges.up);
+    reach.plays.set(play, edges);
+  }
   // (What fills a corner of its box is no ball, and most do.)
   const art = design.body.art, corner = !art || (art[0]?.[0] ?? '.') !== '.' || (art[0]?.at(-1) ?? '.') !== '.';
   if (corner) return;
@@ -285,10 +291,13 @@ function measureReach(me, design, reach) {
   while (i < 16 && Math.abs(lowestOf(ball, body, i * Math.PI / 8) - (ball.bottom + 1)) <= 1) i++;
   reach.round = i === 16;
 }
+// How far out one of its own animations goes in the skin it wears, what that adds included.
+export const edgesIn = (me, play) => drawnReach(me).plays.get(play);
 // The margin it keeps from the ends of such a surface, in screen pixels at scale s.
 export const insideMargin = (me, s) => Math.max(9, reachOf(me) + 1) * s;
-// The margin it keeps from the ends of any surface (its geometry g).
-export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : 9 * s);
+// The margin it keeps from the ends of any surface (its geometry g). One with a picture that is wider than itself keeps as
+// much as that takes, or it would hang out over the end while the picture shows.
+export const marginOn = (me, g, s) => (g.inside ? insideMargin(me, s) : Math.max(9, drawnReach(me).wide) * s);
 // Where its middle may go on a surface between lo and hi (the margins from its ends kept): where all of its
 // body is on the screen, or else the one place closest to that. A surface can end where the screen does, and
 // a wide one would stand there with a part of it gone. (No reason to leave a surface out: on a phone's page
@@ -306,14 +315,14 @@ export function restOnScreen(me, s, lo, hi, margin, anywhere = false, side = sta
 }
 // Where on this surface it stands closest to x with all of it on the screen, from where the surface begins.
 export const standsAt = (me, s, g, x) => clamp(x, ...restOnScreen(me, s, g.x1, g.x2, 0, true)) - g.x1;
-// How it stands there in what it has on.
-export const dressedPose = me => ({ ...standingPose(me), outfit: { body: me.over?.key ?? me.outfit.body, head: hatOn(me, me.look.wear) }, glasses: !!me.look.wear?.glasses, form: me.pose.form, eyeColors: me.look.eyes });
 // Keep the last dressed width with the reach of this skin. Measure the complete outfit at rest,
 // even if it is only half on, without advancing the clothes' animation or using the pose of a move.
 export function standingReach(me) {
   const reach = drawnReach(me), { look } = me, { form } = me.pose;
-  const pose = dressedPose(me), { body, head } = pose.outfit, last = reach.worn;
+  const body = me.over?.key ?? me.outfit.body, head = hatOn(me, look.wear), glasses = !!look.wear?.glasses;
+  const last = reach.worn;
   if (last && last.body === body && last.head === head && last.form === form) return last.side;
+  const pose = { ...standingPose(me), outfit: { body, head }, glasses, form, eyeColors: look.eyes };
   // A seat can turn into a lounge without another choice of place. The hand
   // behind its head (and what it carries in it) can reach past both other poses.
   let { side } = reach;
@@ -391,13 +400,12 @@ export function arrive(me, spot) {
 }
 // Gets up where it is: sitting, lounging or leaning becomes standing on the same surface. (Whoever leaned at the
 // screen's own side takes the room to stand there: its feet were as near as its tilted back needs.)
-// to: what is done with that spot, for whoever only wants to know where it will be.
-export function standHere(me, to = arrive) {
+export function standHere(me) {
   const a = me.anchor;
   if (!a || a.rest === 'stand') return;
   const geo = a.ledge.geom();
   if (!geo) return;
-  return to(me, { ledge: a.ledge, base: a.base, dx: a.rest === 'lean' ? standsAt(me, me.s, geo, me.x) : clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
+  arrive(me, { ledge: a.ledge, base: a.base, dx: a.rest === 'lean' ? standsAt(me, me.s, geo, me.x) : clamp(me.x, geo.x1, geo.x2) - geo.x1, rest: 'stand' });
 }
 
 // Whether it can land on a surface: it fits there, and there is room for it between the ends (as where
