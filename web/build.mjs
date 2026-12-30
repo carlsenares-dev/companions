@@ -251,7 +251,7 @@ const PRIVATE = {
   'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
   'engine/acts.js': 'SLEEP_AFTER SLEEP_AFTER_IN_SNOW aliveLoop answer anyPlace boxesAhead closest isOver placeAside restBox restless stayLoop stepAside updateBabies',
-  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove',
+  'engine/companion.js': 'LEAN_ROT clearsTop fitsHere fitsWearing followRest goesByHand hatAbove roomIn',
   'engine/core.js': 'faultOf ledBy startRun',
   'engine/rig.js': 'answersAsBefore buildToKeep isNear squareAt',
   'engine/arms.js': 'armsInView forBoth nearColumn rowOfArm rowsOut',

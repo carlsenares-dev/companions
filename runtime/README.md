@@ -492,12 +492,8 @@ files for the moments it lacks need a newer version, which the page can explain:
 
 Known limits:
 
-- An animation never changes where the companion may go, however large it is (only a trip of its own is chosen with both its ends).
-  It comes only where there is room for it, in the skin, hat and clothes worn then (`playHere` in `engine/plays.js`), and elsewhere the
-  companion does what it would do without it. That is asked when it is chosen, not again while it plays. A Show me goes where there is
-  room first, and with none anywhere plays it all the same.
-- Not looked at: a lower place in the middle of a walk or a hop (a camera notch), a badge of a skin that hangs below the feet, and in a duel
-  how far a blow goes over the end of a window.
+- An animation counts for how much room the companion needs as soon as it is laid in, also one that is switched off. One that is much
+  taller than the companion wakes a sleeper just under the top of the screen, which drops to the floor.
 - With more than 100 switches of missing files, an older switch can be dropped before the file it belongs to has come.
 - Each change lays all of them in anew: up to 50 ms for a drawing with many looks, twelve animations and twelve skins.
 - Drawings a file was compared with stay in memory as long as the companion's design does.
@@ -950,9 +946,7 @@ the moving body and props. Some props travel farther than the largest possible b
 On surfaces without `room` these moves remain available in the middle half of the viewport.
 When a surface reports `room`, the whole measurement must also fit above the surface and
 between `x1` and `x2`, and the picker skips missing measurements. If none fits, `dwell()`
-continues its ordinary small fidgets. An ability can check its own room, as a balcony does and an
-animation that somebody made for the companion (`engine/room-here.js`): it isn't in the table, and
-two squares over the end of a surface without `room` are fine for it.
+continues its ordinary small fidgets. An ability can check its own room, as a balcony does.
 In Ambient an idle with a calm way does only that one, so it needs only that one's room: `small` in
 the table, measured by itself. Everywhere else either can come up, so the whole measurement counts.
 Explicit host and preview commands bypass the idle picker.

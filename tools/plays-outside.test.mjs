@@ -2,9 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { startLive } from './live-runtime.mjs';
 import { cleanDesign } from '../engine/design-check.js';
-import { boxIn, playHere, withPlays } from '../engine/plays.js';
-import { playName } from '../engine/play-pictures.js';
-import { env } from '../engine/core.js';
+import { withPlays } from '../engine/plays.js';
 import { duel, duelOn } from '../engine/fights.js';
 import { arrive, baseOf, travelTo } from '../engine/travel.js';
 import { holdIdle, makeCompanion, reachOf, snapShape } from '../engine/companion.js';
@@ -649,21 +647,14 @@ test('check keeps a picture whose worn skin reaches beyond 112 squares', () => {
   design.body.art = art(48, 48);
   design.body.head = { cols: [0, 0], top: 0 };
   design.skins.red.extra = { front: [[47, 0, art(48, 1, 'E')]] };
-  const inRed = one => Object.assign(makeCompanion(one, 1), { look: lookFor(one, 'red') }), own = reachOf(inRed(clean(design).design));
   const play = addPlay(design, { w: 48, h: 48, durations: [80] });
   design.body.variants[play.steps[0][0]].head = { cols: [47, 47], top: 0 };
   const answer = clean(design);
   assert.deepEqual(answer.design.plays, [play], 'the checker should keep this play');
   assert.deepEqual(answer.notes, [], 'the reach should need no repair');
-  // How far the companion itself reaches is as without the animation, wherever that goes.
-  const me = inRed(answer.design), [its] = me.design.plays, name = playName(me.design, its);
-  assert.ok(own < 112, `${own}`);
-  assert.equal(reachOf(me), own, 'the animation should make the companion itself no wider');
-  // Where it would play, its own box is asked, in that skin. What lies further out than 112 squares takes no room there either.
-  assert.equal(boxIn(me, its).right, 112);
-  const { W } = env, fits = x => !!playHere(me, name, [{ x, y: 1000, s: 1, ledge: null }]);
-  env.W = 500;
-  try { assert.deepEqual([fits(500 - 112 + 2), fits(500 - 112 + 3)], [true, false], 'two squares may go over the side'); } finally { env.W = W; }
+  const me = makeCompanion(answer.design, 1);
+  me.look = lookFor(answer.design, 'red');
+  assert.equal(reachOf(me), 112, 'what lies further out than 112 squares should take no room');
 });
 
 for (const id of ['sword', 'swim', '__proto__', 'constructor', 'paper.sword', 'my-play0000000/']) {

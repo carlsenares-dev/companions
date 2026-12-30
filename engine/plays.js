@@ -4,7 +4,6 @@
 // "moves", so whenever there is no play, or it rests in the skin worn (playNow gives null), that comes.
 //
 //   playNow(me, as)                      the play for it, or null
-//   playHere(me, what, at)               the same (or the one with that name), but only where there is room for it: what whoever chooses asks
 //   walkIn(play, ledge, toX, g, options) as an ability's walk (abilities.js)
 //   sleepIn(play)                        as an ability's sleep: made anew for each nap
 //   attackIn(play)                       as an ability's attack
@@ -23,8 +22,7 @@
 
 import { clockNow } from './clock.js';
 import { animate, chance, clamp, easeInOut, easeOut, env, lerp, pick, tick } from './core.js';
-import { canSee } from './clickable.js';
-import { baseOf, dressedPose, heightOf, reachOf, roomIn, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
+import { baseOf, edgesIn, heightOf, reachOf, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
 import { can } from './catalog.js';
 import { duelBegins } from './duel.js';
 import { unseen } from './cover.js';
@@ -33,12 +31,10 @@ import * as fx from './particles.js';
 import { killMite, miteTo, pestLeaves } from './pests.js';
 import { calm, clearOf, pointerAt } from './pointer.js';
 import { chase, eyesOn, halfWidth, spotBeside, target } from './pointer-moves.js';
-import { hopHeight } from './travel.js';
 import { SWITCHED, isSwitched } from './play-moments.js';
-import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, roomOf, roundMs, shapeIn, startOf, tipOf, untilNext } from './play-pictures.js';
+import { edgesOf, mirrors, pictureAt, playName, playNow, playOf, plays, playsOf, roomOf, roundMs, shapeIn, startOf, tipOf, untilNext } from './play-pictures.js';
 import { bringPlayer, isPlayName } from './plays-here.js';
 import { buildCompanion } from './rig.js';
-import { roomHere } from './room-here.js';
 export { playNow, playOf, roomOf } from './play-pictures.js';
 
 const PACE = 11;            // its squares per second as it walks, as the walk from the side has it (travel.js)
@@ -446,48 +442,23 @@ async function wholeIn(play, g, minimum, face, active, fault) {
 const winIn = (play, g, face, fault) => wholeIn(play, g, 1500, face, undefined, fault);
 const loseIn = (play, g, face, fault) => wholeIn(play, g, 0, face, undefined, fault);
 
-// Where it plays this one with a pointer at p, beside it: the spot, or null where there is no room for the pictures. box: theirs.
-function besidePointer(me, play, p, box, fault) {
-  const spot = spotBeside(me, p, { reach: Math.max(reachOf(me), box.left, box.right) });
-  return spot && hasRoom(me, play, [placeAt(me, spot)], fault) ? spot : null;
-}
-// Whether it would play one for the pointer where that is now: then it waits until the pointer is close (calls in pointer.js). That is
-// asked in every frame, so the answer is kept for a moment.
-const SAME = 500;
-function pointerHere(me, now, fault) {
-  const play = playNow(me, 'pointer'), last = me.pointerRoom;
-  if (!play) return false;
-  if (last?.play === play && Math.abs(now - last.at) < SAME) return last.is;
-  const p = target(me), box = p && boxIn(me, play, fault), is = !!box && !!besidePointer(me, play, p, box, fault);
-  me.pointerRoom = { play, at: now, is };
-  return is;
-}
-
 // A stationary Show me pointer stays where it first appeared while the companion approaches it.
-// False where there is no room for the pictures beside the pointer: then it plays with it in the ordinary way. (One that somebody asked
-// for plays where it is, too, wherever the pointer is then, on the companion itself as well.)
 async function pointerIn(play, g, { shown }, fault) {
   const me = g.me, pretend = shown ? target(me, true) : null, at = () => pointerAt()?.hover ? target(me, shown) : pretend;
   const allowed = () => shown || (calm() && can(me, 'pointer'));
+  const find = p => spotBeside(me, p, { reach: reachOf(me) * me.s });
   if (!allowed()) return true;
-  const box = boxIn(me, play, fault), reach = box && Math.max(reachOf(me), box.left, box.right);
-  if (!box) return false;
-  let full = false;
-  const find = p => {
-    const spot = besidePointer(me, play, p, box, fault);
-    full = !spot;
-    return spot;
-  };
   const reached = await chase(g, { shown, at: () => (allowed() ? at() : null), find, close: 0.5, until: clockNow() + 6000 });
-  if (!reached && !shown) return !full;
+  if (!reached && !shown) return true;
   const p = at();
   if (!p) return true;
   standHere(me);
-  // (Where somebody asked for it and it has come to the pointer, that may be in front of a picture, only not of the companion.)
   const clear = () => {
-    const q = at(), wide = Math.max(halfWidth(me), shown ? 0 : reach * me.s);
-    if (!allowed() || !q || !(me.anchor && baseOf(me.anchor).geom()) || unseen(me)) return false;
-    return !reached || Math.abs(q.x - me.x) + 1 >= wide + clearOf(me);
+    const q = at(), room = me.anchor && baseOf(me.anchor).geom();
+    if (!allowed() || !q || !room || unseen(me)) return false;
+    const wide = Math.max(halfWidth(me), reachOf(me) * me.s);
+    return me.x - wide >= room.x1 && me.x + wide <= room.x2 && heightOf(me) <= (room.room ?? Infinity)
+      && (Math.abs(q.x - me.x) + 1 >= wide + clearOf(me) || (!reached && (q.y < me.y - heightOf(me) - clearOf(me) || q.y > me.y + clearOf(me))));
   };
   if (!clear()) return true;
   eyesOn(me, p);
@@ -514,29 +485,19 @@ async function hopIn(play, g, arc, fault = () => false) {
   try { return await arc(Object.assign((t, face) => frame(Math.min(t * round, round - 0.001), face), { end: frame.end })); }
   finally { frame.end(); }
 }
-// The one for a hop, where there is room for its pictures: all along its arc, and where it lands (end, at that scale, on that surface).
-// Only the screen counts until it lands: hopTo doesn't know what it leaves.
-function hopHere(me, end, s, onto, fault) {
-  if (!end) return null;
-  const { x, y } = me, high = hopHeight(me, end), way = t => ({ x: lerp(x, end.x, t), y: lerp(y, end.y, t) - 4 * high * t * (1 - t) });
-  return playHere(me, 'hop', [...placesOn(way, me.s, s), { ...end, s, ledge: onto }], fault);
-}
-// Its scale on a way through the air, t from 0 to 1: it changes in the middle of it (as in hopTo).
-const scaleAt = (from, to, t) => Math.round(lerp(from, to, clamp((t - 0.35) / 0.3, 0, 1)));
-// The places it comes by on such a way (way(t): where it is), each with the scale it has there: a smaller one is not as high.
-const placesOn = (way, from, to) => Array.from({ length: 21 }, (_, i) => ({ ...way(i / 20), s: scaleAt(from, to, i / 20), ledge: null }));
 
-// A soft arc at Spark's pace: how high it goes over the straight way, and where it is after t of its time (0 to 1).
-const liftOn = (me, end) => Math.min(7 * me.s, Math.hypot(end.x - me.x, end.y - me.y) * 0.1);
-const arcTo = (from, end, lift, t) => ({ x: lerp(from.x, end.x, easeInOut(t)), y: lerp(from.y, end.y, easeInOut(t)) - Math.sin(Math.PI * t) * lift });
-// The start (on that surface), the way through the air and the landing must have room for all its pictures.
-function travelFits(me, name, spot, start, fault) {
-  const end = placeAt(me, spot), { x, y, s } = me;
-  return !!end && !!playHere(me, name, [{ x, y, s, ledge: start ?? null }, ...placesOn(t => arcTo({ x, y }, end, liftOn(me, end), t), s, end.s), end], fault);
+// The start and landing must have room for the widest picture, in the skin worn.
+function travelFits(me, name, spot, start) {
+  const play = playOf(me, name), end = spotPoint(me, spot);
+  if (!play || !end) return false;
+  const reach = roomOf(play, me.look.design || me.design, edgesIn(me, play));
+  const fits = ({ x, y }, s, room) => x - reach.left * s >= 0 && x + reach.right * s <= env.W
+    && reach.up * s <= Math.min(y, room ?? Infinity);
+  return fits(me, me.s, start?.geom()?.room) && fits(end, spotScale(me, spot), spot.ledge.geom()?.room);
 }
 
-// If the pictures come off, or there is no room for them, keep the same trip and land. start: the surface it leaves.
-async function travelIn(spot, g, name, start, fault = () => false) {
+// A soft arc at Spark's pace. If the pictures come off, keep the same trip and land.
+async function travelIn(spot, g, name, fault = () => false) {
   const me = g.me, { x, y, s } = me;
   let end = spotPoint(me, spot);
   if (!end) return;
@@ -547,19 +508,21 @@ async function travelIn(spot, g, name, start, fault = () => false) {
     spot = standing;
   }
   const switchedOn = can(me, name), scale = spotScale(me, spot), dist = Math.hypot(end.x - x, end.y - y);
-  const ms = clamp(dist / (16 * s), 0.5, 8) * (me.hurry ? 500 : 1000), lift = liftOn(me, end);
+  const ms = clamp(dist / (16 * s), 0.5, 8) * (me.hurry ? 500 : 1000), lift = Math.min(7 * s, dist * 0.1);
   const play = me.design.plays?.find(one => one.as === 'travel' && playName(me.design, one) === name);
   let frame;
   try {
-    if (play && travelFits(me, name, spot, start, fault)) frame = movingPictures(me, play, fault, () => !switchedOn || can(me, name));
+    if (play && travelFits(me, name, spot)) frame = movingPictures(me, play, fault, () => !switchedOn || can(me, name));
   } catch (error) { if (!play || !fault(me, play, error)) throw error; }
   const face = Math.sign(end.x - x) || me.face;
   try {
     frame && frame(0, face);
     await animate(ms, g, t => {
       end = spotPoint(me, spot) || end;
-      Object.assign(me, arcTo({ x, y }, end, lift, t));
-      me.s = scaleAt(s, scale, t);
+      const k = easeInOut(t);
+      me.x = lerp(x, end.x, k);
+      me.y = lerp(y, end.y, k) - Math.sin(Math.PI * t) * lift;
+      me.s = Math.round(lerp(s, scale, clamp((t - 0.35) / 0.3, 0, 1)));
       if (frame) frame(t * ms, face);
     });
   } finally { if (frame) frame.end(); }
@@ -578,90 +541,23 @@ export async function flying(me, trip) {
 }
 
 // ---------- how far they reach ----------
-// What can be seen of it in these poses, [[pose, now], ...], all of them together: { left, right, up, down }, in squares from the middle of
-// its feet. (What hangs from it counts at its widest turn, as in reachOf.)
-function seenIn(me, poses) {
-  const { look } = me, design = look.design || me.design, edges = { left: 0, right: 0, up: 0, down: 0 };
-  const add = (left, right, up, down = 0) => { for (const [side, n] of Object.entries({ left, right, up, down })) edges[side] = Math.max(edges[side], n); };
-  for (const [pose, now] of poses) {
-    const { px, swings = [] } = buildCompanion(design, pose, now), b = seenBox(px, look, now);
-    add(-b.c0, b.c1 + 1, -b.r0, b.r1 + 1);
-    for (const q of swings) if (q.px.some(canSee(look, now))) add(Math.ceil(q.left), Math.ceil(q.right), Math.ceil(q.up));
-  }
-  return edges;
-}
-// Worked out when it is first asked for, and kept as long as it has that look. `of`: a play, or the view of its own drawing.
-const measured = new WeakMap();                                // look -> of -> what it has on -> the edges, or null where they can't be told
-function kept(me, of, { body, head }, measure) {
-  if (!measured.has(me.look)) measured.set(me.look, new Map());
-  const all = measured.get(me.look), on = `${body} ${head} ${me.pose.form ?? ''}`;
-  if (!all.has(of)) all.set(of, new Map());
-  if (!all.get(of).has(on)) all.get(of).set(on, measure());
-  return all.get(of).get(on);
-}
-
-// How far all pictures of a play go with these clothes and this hat on, that is where the head of each picture is. One with a picture that
-// can't be drawn is told to `fault`, once, and null: there is room for it nowhere.
-const NOTHING = { body: 'none', head: 'none' };
-function edgesOn(me, play, worn, fault) {
-  return kept(me, play, worn, () => {
-    try {
-      const design = me.look.design || me.design, pose = { ...dressedPose(me), outfit: worn, view: play.view };
-      return seenIn(me, play.steps.flatMap(([variant], i) => (play.steps.findIndex(([look]) => look === variant) < i ? [] : [[{ ...pose, ...shapeIn(design, play, i), variant }, 0]])));
-    } catch (error) { fault(me, play, error); return null; }
+// What can be seen of each that plays now, in the skin it wears: [[play, { left, right, up, down }], ...], in squares from the
+// middle of its feet. plain: the pose it stands in (reachOf in companion.js).
+function edgesSeen(me, plain) {
+  const { look } = me, design = look.design || me.design;
+  // (Not of those for a fight: only in a duel it is ever so wide, and there it isn't at rest.)
+  return playsOf(me).filter(({ as }) => as !== 'fight').map(play => {
+    const edges = { left: 0, right: 0, up: 0, down: 0 };
+    play.steps.forEach(([variant], i) => {
+      if (play.steps.findIndex(([look]) => look === variant) < i) return;
+      const b = seenBox(buildCompanion(design, { ...plain, ...shapeIn(design, play, i), view: play.view, variant }, 0).px, look, 0);
+      edges.left = Math.max(edges.left, -b.c0);
+      edges.right = Math.max(edges.right, b.c1 + 1);
+      edges.up = Math.max(edges.up, -b.r0);
+      edges.down = Math.max(edges.down, b.r1 + 1);
+    });
+    return [play, edges];
   });
-}
-// The same of the companion itself as it stands there, in every frame of its idle animation: from the front, and from the side where the
-// pictures are.
-function ownEdges(me, { view }) {
-  const pose = dressedPose(me);
-  return kept(me, view, pose.outfit, () => {
-    try {
-      const { cycle } = (me.look.design || me.design).body, times = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-      return seenIn(me, times.flatMap(now => [[pose, now], ...(view === 'side' ? [[{ ...pose, ...me.shapes.side, view }, now]] : [])]));
-    } catch { return { left: 0, right: 0, up: 0, down: 0 }; }  // (it can't be drawn: said where it's drawn)
-  });
-}
-const unasked = () => false;
-// How far the pictures go in the skin it wears, without clothes or a hat (how much one counts for in a mode: mode-rules.js).
-export const edgesIn = (me, play, fault = unasked) => edgesOn(me, play, NOTHING, fault);
-// The room it takes as the companion is dressed now, whichever way it faces: { left, right, up }, or null where that can't be told.
-export function boxIn(me, play, fault = unasked) {
-  const edges = edgesOn(me, play, dressedPose(me).outfit, fault);
-  return edges && roomOf(play, me.look.design || me.design, edges);
-}
-
-// A place as room-here.js has it: a spot it goes to (null when it's gone), and where it is now, on its feet, for whatever begins with
-// standing up. Hanging under something it has no such place: what it does there it does hanging.
-export function placeAt(me, spot) {
-  const at = spotPoint(me, spot);
-  return at && { ...at, s: spotScale(me, spot), ledge: roomIn(spot) };
-}
-function whereItStands(me) {
-  if (!me.anchor) return { x: me.x, y: me.y, s: me.s, ledge: null };
-  const { rest } = me.anchor;
-  return rest === 'hang' ? null : rest === 'stand' ? placeAt(me, me.anchor) : standHere(me, placeAt);
-}
-// The one that plays instead of what it does by itself ('walk'), or the one with that name, if there is room for it at each of these places;
-// else null, and what it does without it comes. A companion's place on a surface is chosen for its body alone, so this is asked each time
-// something is chosen, and never while it plays. What somebody asked for (me.askedFor: a Show me) comes also where there is no room.
-export function playHere(me, what, at = [whereItStands(me)], fault = unasked) {
-  const play = isPlayName(what) ? playOf(me, what) : playNow(me, what);
-  return !play || me.askedFor === what || hasRoom(me, play, at, fault) ? play : null;
-}
-// The one for walking, where there is room at both ends of that way. (Beyond the side of the screen it is on its way out or in, and nobody
-// stays there: that end isn't asked about.)
-const walkHere = (me, ledge, toX, fault) => playHere(me, 'walk', [me.x, toX].filter(x => x >= 0 && x <= env.W).map(x => ({ x, y: me.y, s: me.s, ledge })), fault);
-function hasRoom(me, play, at, fault) {
-  const box = boxIn(me, play, fault), own = roomOf(play, me.look.design || me.design, ownEdges(me, play));
-  return !!box && at.every(place => place && roomHere(box, own, place));
-}
-// Whether one for now and then can begin where it is. Where room is given, or windows cover it, it has to stay as it is meanwhile: it
-// doesn't get up there from a chair or a wall.
-function canBegin(me, name, fault) {
-  const { rest } = me.anchor ?? {}, room = rest && baseOf(me.anchor).geom()?.room;
-  if (rest && (room != null || unseen(me)) && !['stand', 'sit'].includes(rest)) return false;
-  return !!playHere(me, name, undefined, fault);
 }
 
 // ---------- into its design ----------
@@ -677,13 +573,13 @@ export function withPlays(design) {
   registerAbilities(Object.fromEntries(own.map(play => {
     const name = playName(design, play);
     const move = play.as === 'travel' ? {
-      travel: (spot, g, from, fault) => travelIn(spot, g, name, from, fault),
-      goes: (me, spot, from, fault) => travelFits(me, name, spot, from, fault),
-    } : play.as === 'fight' ? {} : { idle: g => idle(g, name), room: (me, fault) => canBegin(me, name, fault) };                 // (a duel asks fightMove)
+      travel: (spot, g, from, fault) => travelIn(spot, g, name, fault),
+      goes: (me, spot, from) => travelFits(me, name, spot, from),
+    } : play.as === 'fight' ? {} : { idle: g => idle(g, name) };                 // (a duel asks fightMove)
     return [name, { label: play.label, ...move }];
   })));
   return { ...design, moves };
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, boxIn, danceIn, dazedIn, edgesIn, fightMove, flying, hopHere, hopIn, loseIn, playHere, playNow, playOf, pointerHere, pointerIn, roundMs, settingsChanged, sleepIn, walkHere, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, danceIn, dazedIn, edgesIn, edgesSeen, fightMove, flying, hopIn, loseIn, playNow, playOf, pointerIn, roomOf, roundMs, settingsChanged, sleepIn, walkIn, winIn });

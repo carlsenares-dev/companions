@@ -18,7 +18,7 @@ import { STILL } from '../engine/activity.js';
 import { ownFight } from '../engine/catalog.js';
 import { clockNow, later } from '../engine/clock.js';
 import { Cancelled, clamp, rand, still, wait } from '../engine/core.js';
-import { applyRest, drawCompanion, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
+import { applyRest, drawCompanion, heightOf, holdIdle, makeCompanion, spotPoint, spotScale } from '../engine/companion.js';
 import { placeOf } from '../engine/hat-place.js';
 import { EVERYONE } from '../engine/made-name.js';
 import { OUTFITS, outfitHere } from '../engine/outfits.js';
@@ -31,7 +31,7 @@ import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
 import { goRound, lookOn } from './stage-loop.js';
 import { STAGE as ID } from './stage-name.js';
-import { createStageWorld, fitStage, highWithPointer, measure, roomFor, sizesFor } from './stage-world.js';
+import { createStageWorld, fitStage, measure, roomFor, sizesFor } from './stage-world.js';
 
 // The tour: Show me keys (those it doesn't have, or that don't fit, are left out), and whether it is to
 // stay on the floor or come down to it.
@@ -403,7 +403,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   }
   function besideIt() {
     const { width, unit } = view(), c = me();
-    return { x: Math.round(width * (c.x < width / 2 ? ACROSS_AT : 1 - ACROSS_AT)), y: Math.round(Math.max(2 * unit, fit.floor.y - highWithPointer(c) - clearOf(c) - OVER * c.s)) };
+    return { x: Math.round(width * (c.x < width / 2 ? ACROSS_AT : 1 - ACROSS_AT)), y: Math.round(Math.max(2 * unit, fit.floor.y - heightOf(c) - clearOf(c) - OVER * c.s)) };
   }
 
   // Once up and down on the spot. One that sits gets up and sits down again. (Show me has none: there it first walks or
