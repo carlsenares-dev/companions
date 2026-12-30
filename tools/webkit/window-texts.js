@@ -77,7 +77,7 @@ async function itself(button, where) {
   one('.ed-itself .ed-tile').click();
   await until(() => !one('.ed-itself-move').inert, 'one of them');
   await visit(`${where}, one of its moves`);
-  await pressed('itself:back', () => !one('.ed-itself'));
+  await pressed(button === 'itself' ? 'itself:back' : 'back', () => !one('.ed-itself'));   // (where one begins it's a page, and the bar has the only way back)
 }
 // Out of an editor: it can have more than one screen.
 async function leaveEditor() { for (let i = 0; one('.companion-maker') && i < 3; i++) { key('back')?.click(); await frames(); } }

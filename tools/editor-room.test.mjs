@@ -1,3 +1,4 @@
+import { click, openPage } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,6 @@ import { createWork } from '../maker/editor/work.js';
 import { textsWith } from '../maker/editor/kit.js';
 import { build } from '../maker/plans/free.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { click, openPage } from './lib/pretend-page.mjs';
 import { assertOpened, companions, filesIn, fixture } from './old-drawings/fixtures.mjs';
 
 const ID = 'my-000000000001', COLOR = '#28aa83';
