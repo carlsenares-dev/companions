@@ -955,6 +955,7 @@
     "one": "{n} Bild",
     "other": "{n} Bilder"
   },
+  "menu.editor.play.moreWays": "Mehr Bewegungen",
   "menu.editor.play.way.bump": "Rempeln",
   "menu.editor.play.way.hop": "Hüpfen",
   "menu.editor.play.way.breathe": "Atmen",
@@ -989,15 +990,18 @@
   "menu.editor.play.slow": "Langsam",
   "menu.editor.play.short": "Kurz",
   "menu.editor.play.long": "Lang",
+  "menu.editor.play.secondsOne": "Sekunden für dieses Bild, {least} bis {most}",
+  "menu.editor.play.secondsAll": "Sekunden pro Bild, {least} bis {most}",
+  "menu.editor.play.unit": "s",
   "menu.editor.play.for": {
     "one": "Für {n} Sekunde sichtbar",
     "other": "Für {n} Sekunden sichtbar"
   },
-  "menu.editor.play.add": "Bild hinzufügen",
+  "menu.editor.play.add": "Duplizieren",
   "menu.editor.play.addHow": "Kopiert dieses Bild. Ändere die Kopie ein wenig, dann bewegt sich dein Begleiter.",
   "menu.editor.play.addRoom": {
-    "one": "Bild hinzufügen (noch {n} möglich)",
-    "other": "Bild hinzufügen (noch {n} möglich)"
+    "one": "Duplizieren (noch {n} möglich)",
+    "other": "Duplizieren (noch {n} möglich)"
   },
   "menu.editor.play.most": "Höchstens {n} Bilder.",
   "menu.editor.play.full": "Neben den anderen Animationen ist kein Platz mehr für weitere Bilder.",
@@ -1018,7 +1022,7 @@
   "menu.editor.play.back": "Hin und zurück",
   "menu.editor.play.backHow": "Danach läuft die Animation rückwärts",
   "menu.editor.play.andBack": "… und zurück",
-  "menu.editor.play.alone": "Füge ein Bild hinzu und ändere es ein wenig. Dann bewegt sich dein Begleiter.",
+  "menu.editor.play.alone": "Dupliziere dieses Bild und ändere die Kopie ein wenig. Dann bewegt sich dein Begleiter.",
   "menu.editor.play.times": {
     "one": "Läuft einmal",
     "other": "Läuft {n}-mal hintereinander"

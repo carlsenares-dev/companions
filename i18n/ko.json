@@ -922,6 +922,7 @@
   "menu.editor.play.pictures": {
     "other": "그림 {n}장"
   },
+  "menu.editor.play.moreWays": "다른 동작 더 보기",
   "menu.editor.play.way.bump": "몸통박치기",
   "menu.editor.play.way.hop": "깡충 뛰기",
   "menu.editor.play.way.breathe": "숨쉬기",
@@ -956,13 +957,16 @@
   "menu.editor.play.slow": "느리게",
   "menu.editor.play.short": "짧게",
   "menu.editor.play.long": "길게",
+  "menu.editor.play.secondsOne": "이 그림을 보여 줄 시간(초), {least}~{most}",
+  "menu.editor.play.secondsAll": "그림마다 보여 줄 시간(초), {least}~{most}",
+  "menu.editor.play.unit": "초",
   "menu.editor.play.for": {
     "other": "{n}초 동안 보여요"
   },
-  "menu.editor.play.add": "그림 추가",
+  "menu.editor.play.add": "복제",
   "menu.editor.play.addHow": "이 그림을 복사해요. 복사본을 조금 바꾸면 움직여요.",
   "menu.editor.play.addRoom": {
-    "other": "그림 추가 ({n}장 더 가능)"
+    "other": "복제 ({n}장 더 가능)"
   },
   "menu.editor.play.most": "그림은 {n}장까지 넣을 수 있어요.",
   "menu.editor.play.full": "다른 애니메이션까지 합치면 그림을 더 넣을 자리가 없어요.",
@@ -982,7 +986,7 @@
   "menu.editor.play.back": "왕복 재생",
   "menu.editor.play.backHow": "끝까지 가면 거꾸로 돌아와요",
   "menu.editor.play.andBack": "…거꾸로 돌아오기",
-  "menu.editor.play.alone": "그림을 한 장 추가하고 조금 바꿔 보세요. 그러면 움직여요.",
+  "menu.editor.play.alone": "이 그림을 복제한 다음 조금 바꿔 보세요. 그러면 움직여요.",
   "menu.editor.play.times": {
     "other": "{n}회 연속 재생"
   },

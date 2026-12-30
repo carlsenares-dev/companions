@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { getEventListeners } from 'node:events';
 import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { setImmediate, setTimeout as delay } from 'node:timers/promises';
@@ -36,6 +37,16 @@ test('ordinary page runs keep their decisions, wake requests and cleanup timing'
   assert.equal(page.cleans(next), true);
 });
 
+// What the made-up page is listened to on. Node 26 ends only the last of several listeners with the same signal once it has cleaned up its memory
+// (a browser ends them all: web/check.mjs counts them after a stop), so this one sees to their end itself.
+class Target extends EventTarget {
+  addEventListener(type, fn, options) {
+    const { signal, ...rest } = Object(options);
+    if (signal?.aborted) return;
+    super.addEventListener(type, fn, typeof options === 'boolean' ? options : rest);
+    signal?.addEventListener('abort', () => this.removeEventListener(type, fn, options), { once: true });
+  }
+}
 test('a built embed waits for mode records and starts normally if the file is unavailable', async t => {
   // The page supplies a canvas and a floor. The bundle runs its own startup, part loading,
   // runtime and frame loop against them.
@@ -56,8 +67,8 @@ test('a built embed waits for mode records and starts normally if the file is un
   });
   const script = join(dirname(parts), 'c.js'), part = pathToFileURL(join(parts, fileOf('modes'))).href;
   const tag = { src: pathToFileURL(script).href, dataset: { autostart: 'false' } };
-  const doc = Object.assign(new EventTarget(), { readyState: 'complete', documentElement: { lang: 'en' }, createElement: () => new Canvas() });
-  Object.setPrototypeOf(doc, Object.create(EventTarget.prototype, {
+  const doc = Object.assign(new Target(), { readyState: 'complete', documentElement: { lang: 'en' }, createElement: () => new Canvas() });
+  Object.setPrototypeOf(doc, Object.create(Target.prototype, {
     currentScript: { get: () => tag },
     scripts: { get: () => [tag] },
   }));
@@ -66,9 +77,9 @@ test('a built embed waits for mode records and starts normally if the file is un
   const requested = Promise.withResolvers();
   let serial = 0, time = performance.now(), attempts = 0, network = 'ready';
   const globals = {
-    document: doc, window: new EventTarget(), matchMedia: () => ({ matches: false }),
+    document: doc, window: new Target(), matchMedia: () => ({ matches: false }),
     modePage: {
-      overlay: { canvas, targets: Object.assign(new EventTarget(), { ownerDocument: doc }), setHidden: noop,
+      overlay: { canvas, targets: Object.assign(new Target(), { ownerDocument: doc }), setHidden: noop,
         label: noop, dropThings: noop, setRegions: noop, destroy: noop },
       world: { snapshot: () => ({ viewport: { width: 900, height: 600, dpr: 1 } }),
         subscribe: () => noop, asked: () => false, quiet: () => false, layout: noop, destroy: noop },
@@ -194,4 +205,6 @@ test('a built embed waits for mode records and starts normally if the file is un
   await setImmediate();
   assert.deepEqual(await trace({}), ordinary);
   assert.equal(attempts, 3, 'an ordinary page never requests modes');
+  for (const target of [doc, globalThis.window, globalThis.modePage.overlay.targets]) for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown'])
+    assert.equal(getEventListeners(target, type).length, 0, `nobody listens for ${type} after the last stop`);
 });

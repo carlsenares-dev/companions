@@ -922,6 +922,7 @@
   "menu.editor.play.pictures": {
     "other": "{n} 张图片"
   },
+  "menu.editor.play.moreWays": "更多动作",
   "menu.editor.play.way.bump": "冲撞",
   "menu.editor.play.way.hop": "跳跃",
   "menu.editor.play.way.breathe": "呼吸",
@@ -956,13 +957,16 @@
   "menu.editor.play.slow": "慢",
   "menu.editor.play.short": "短",
   "menu.editor.play.long": "长",
+  "menu.editor.play.secondsOne": "这张图片显示的秒数，{least} 到 {most}",
+  "menu.editor.play.secondsAll": "每张图片显示的秒数，{least} 到 {most}",
+  "menu.editor.play.unit": "秒",
   "menu.editor.play.for": {
     "other": "显示 {n} 秒"
   },
-  "menu.editor.play.add": "添加图片",
+  "menu.editor.play.add": "复制一张",
   "menu.editor.play.addHow": "复制这张图片。稍微改一改副本，它就动起来了。",
   "menu.editor.play.addRoom": {
-    "other": "添加图片（还能加 {n} 张）"
+    "other": "复制一张（还能加 {n} 张）"
   },
   "menu.editor.play.most": "最多 {n} 张图片。",
   "menu.editor.play.full": "算上它的其他动画，已经放不下更多图片了。",
@@ -982,7 +986,7 @@
   "menu.editor.play.back": "往返播放",
   "menu.editor.play.backHow": "播到最后，再按相反的顺序播回来",
   "menu.editor.play.andBack": "…再倒着播回来",
-  "menu.editor.play.alone": "添加一张图片，稍微改一改，它就动起来了。",
+  "menu.editor.play.alone": "复制这张图片，稍微改一改副本，它就动起来了。",
   "menu.editor.play.times": {
     "other": "连续播放 {n} 次"
   },

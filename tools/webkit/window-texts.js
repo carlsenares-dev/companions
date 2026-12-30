@@ -903,6 +903,9 @@ const PARTS = {
     pop().querySelector('button').click();
     await until(() => one('.ed-begin'), 'how to begin');
     await visit('an animation, how to begin');
+    one('[data-focus="begin:more"]').click();
+    await until(() => !one('[data-focus="begin:more"]'), 'the other movements');
+    await visit('an animation, more movements');
     one('[data-focus="when:change"]').click();
     await until(() => one('.ed-moments'), 'what it can be for');
     await visit('an animation, what it can be for');

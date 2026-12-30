@@ -144,7 +144,6 @@ test('with one deleted the keyboard goes to the one that has its place, never to
 });
 
 test('where none of the moments is the one it was made for, the first is where the keyboard comes in', () => {
-  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(); createMoments(page.body, t, { asks: true, pick() {} }).show({ moments, as }); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
+  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(); createMoments(page.body, t, { pick() {} }).show({ moments, as }); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
   assert.deepEqual(stops('walk'), ['0,false', '-1,false', '-1,false']);
-  assert.deepEqual(stops('attack'), ['-1,false', '0,true', '-1,false']);
 });

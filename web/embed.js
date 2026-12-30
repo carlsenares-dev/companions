@@ -361,7 +361,7 @@ function install() {
       pageRun(me, g => waveAct(g));
       return true;
     }
-    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
+    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, at: me.x, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
 
     // Show me from the sheet (runtime/showme.js). Moving: it plays. Still: it plays, with the
     // moving skins and the drawings' own motion let go for it; then they hold still again, each
@@ -606,8 +606,11 @@ function install() {
       bringSnow: async () => !!await bringSnow(), bringSnowman: () => directed('bringSnowman'),
       snow,
       build: (id, options) => directed('build', options, id),
+      addDesign: async (design, moves) => (await madePart()).add(design, { ...moves }),     // (only these of its plan's moves: made.js)
       endSnowman: async () => need().builds.stop('build')?.remove() ?? true,
       play: async (id, options) => current?.builds.current?.play?.(id, options) ?? false,
+      // It falls that many times as slowly (engine/travel.js: drop), from now on and in the air, too. null: as ever.
+      fallSlowly(id, times) { const me = current?.runtime.inspect.all[id]; if (me) me.slowFall = times; },
       forNow,
     },
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),

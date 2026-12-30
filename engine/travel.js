@@ -538,20 +538,32 @@ export function fallOn(me, now, trips = true) {
   } else if (meets || down) cut(meets ? y : me.y - me.jump);
 }
 
-// Just falling, until its feet are on what is there.
+// Just falling, until its feet are on what is there. A host can have somebody fall more slowly (me.slowFall: that many times as long as any
+// other fall takes, else not set). Set or taken back in the middle of one, it goes on at the new pace from there. In a slow one it paddles.
 export const PULL = 300;                                              // its pixels per second, every second
 async function drop(spot, g) {
-  const me = g.me, p = me.pose, s = me.s, y0 = me.y, t0 = clockNow(), half = PULL / 2 * s, { pace } = me.fall;
+  const me = g.me, p = me.pose, s = me.s, x0 = me.x, y0 = me.y, half = PULL / 2 * s, { pace } = me.fall;
+  let t0 = clockNow(), slow = me.slowFall ?? 1, paddles = false;
   Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });
   for (let last = 0, end = spotPoint(me, me.dest); me.y < end.y;) {
     await tick(g);
-    const t = (clockNow() - t0) / 1000 / (g.tempo ?? 1), left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
+    const now = clockNow(), next = me.slowFall ?? 1;
+    if (next !== slow) { t0 = now - (now - t0) * next / slow; slow = next; }
+    const t = (now - t0) / 1000 / (g.tempo ?? 1) / slow, left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
     end = goesTo(me) || end;
     if (left > 0) me.x += clamp((end.x - me.x) * Math.min(1, (t - last) / left), -120 * s * (t - last), 120 * s * (t - last));
     me.y = Math.min(end.y, y0 + pace * t + half * t * t);
     last = t;
+    if (paddles ||= slow > 1) paddle(me, now / 170 + x0, clamp(left / 0.2, 0, 1));
   }
+  if (paddles) Object.assign(me, { rot: 0, rotAround: 'feet' });
   await touchDown(g);
+}
+// `at`: how far on it is with that (radians). `k`: how much of it, from 1 to 0, when it is upright.
+function paddle(me, at, k) {
+  const swing = Math.sin(at) * k, isBlock = me.design.body.arms?.style === 'block', arm = way => (isBlock ? 2.4 + 0.5 * way * swing : way * swing > 0.3 ? 'side' : 'up');
+  Object.assign(me, { rotAround: 'center', rot: 0.12 * Math.sin(at / 2) * k });
+  Object.assign(me.pose, { armL: arm(1), armR: arm(-1) });
 }
 
 // Its feet are on it: a squash, and over to its place there, if it was caught beside that.

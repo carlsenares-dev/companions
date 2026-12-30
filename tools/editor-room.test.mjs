@@ -307,7 +307,7 @@ test('template capacity at the largest sheet uses its playback frame', t => {
     for (const { as, why } of open(design).moments()) {
       if (why) continue;
       const offered = open(design, { as });
-      for (const view of offered.views()) for (const { id } of offered.ways(view)) {
+      for (const view of offered.views()) for (const { id } of (offered.look(view), offered.ways())) {
         const work = open(design, { as });
         work.begin(id, view);
         const before = saved(work);

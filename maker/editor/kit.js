@@ -38,4 +38,29 @@ export function button({ name, label, title = label, text, cls = 'btn', on, why 
     'aria-pressed': on === undefined ? null : String(on), 'aria-disabled': why ? 'true' : null, onclick: e => press(e, why) }, name && icon(name), text ? h('span', {}, text) : null);
   return el;
 }
+// A field in which the first click takes all there is, so that something else can be typed: it's full, and nothing goes in beside the caret.
+export function takesAll(field) {
+  let entered = false;                                         // whether the click that comes now is the one that went into it
+  field.addEventListener('focus', () => { entered = true; });
+  field.addEventListener('click', () => { if (entered && field.selectionStart === field.selectionEnd) field.select(); entered = false; });
+  return field;
+}
+// Does something when the keyboard leaves a field. If a press is what takes it away, that waits until the press is over, and comes right before its
+// click: whatever it changes is drawn at once, and a button that is taken off the page between press and release, or isn't under the pointer any
+// more, gets no click. (The grid takes the keyboard by itself, before it begins a stroke. Then it's done at once.)
+export function onLeave(field, does) {
+  const page = field.ownerDocument;
+  let isDown = false, isLeft = false;                          // isLeft: the keyboard is gone, and the press isn't over
+  function over() {
+    isDown = false;
+    if (!isLeft) return;
+    isLeft = false;
+    hear(false); does();
+  }
+  // (Let go somewhere else than it began a press has no click, and after a menu of the system or a scroll bar nobody says that it was let go.)
+  const HEARD = { mousedown() { over(); if (field.isConnected) isDown = true; else hear(false); }, click: over, mouseup() { setTimeout(over); }, mousemove(e) { if (isLeft && !e.buttons) over(); } };
+  function hear(on) { for (const [type, heard] of Object.entries(HEARD)) if (on) page.addEventListener(type, heard, true); else page.removeEventListener(type, heard, true); }
+  field.addEventListener('focusin', () => { isLeft = false; hear(true); });
+  field.addEventListener('blur', () => { if (isDown) { isLeft = true; return; } hear(false); does(); });
+}
 export { h, icon };

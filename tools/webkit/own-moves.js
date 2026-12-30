@@ -85,10 +85,9 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
       check('Escape goes back to the companion, on that button, and nothing was told', !me.visits() && me.all('.companion-editor').length === 1 && me.focus() === 'own:make' && !me.told.length && !me.outs() && !me.one('.ed-moves').hidden, { on: me.focus(), told: me.told.length, outs: me.outs() });
 
       // Drawn, and back.
-      await me.click(at('own:make')); await until(() => me.one(at('when:sleep')), 'the moments');
-      await me.click(at('when:sleep')); await me.begins(); await me.dab(RED);
+      await me.click(at('own:make')); await me.begins(); await me.click(at('when:change')); await me.click(at('when:sleep')); await me.dab(RED);
       const drafted = me.told.at(-1).source, [{ id }] = drafted.plays;
-      check('the first edit drafts the companion with the animation, unpicked', me.told.length === 1 && drafted.plays.length === 1 && drafted.plays[0].as === 'sleep' && !drafted.picks.sleep, { told: me.told.length, picks: drafted.picks });
+      check('the first edits, its moment and a stroke, draft the companion with the animation, unpicked', me.told.length === 2 && drafted.plays.length === 1 && drafted.plays[0].as === 'sleep' && !drafted.picks.sleep, { told: me.told.length, picks: drafted.picks });
       await me.back();
       const face = me.one(own(id));
       check('Back: it’s in the row of its moment with its name and its picture, the keyboard on it, and it isn’t on', !!face && me.focus() === `own:${id}` && me.one(at('moment:sleep')).getAttribute('aria-expanded') === 'true' && face.textContent === 'My animation 1' && face.getAttribute('aria-pressed') === 'false' && face.querySelector('canvas').width > 20 && !me.picks().sleep, { on: me.focus(), row: face?.textContent });
@@ -201,8 +200,8 @@ export function ownParts({ open: openAny, check, until: soon, frame, pause, plac
         await me.click(own(id, 'change')); await until(() => me.visits() && me.all('.ed-picture').length, 'its pictures');
         const opened = me.one('.ed-when .ed-for b')?.textContent; await me.dab(ORANGE); await me.back();
         check(`${name}: opened again and changed it is still a dance, and still on`, opened === dance && me.plays()[0].as === 'dance' && me.picks().dance?.join() === id && has(me, 0, ORANGE), { opened, as: me.plays()[0].as, picks: me.picks() });
-        // One from the button on top, chosen there.
-        await me.click(at('own:make')); await until(() => me.one(at('when:dance')), 'the moments'); await me.click(at('when:dance')); await me.begins(); await me.dab(RED); await me.use();
+        // One from the button on top, made a dance beside its pictures.
+        await me.click(at('own:make')); await me.begins(); await me.click(at('when:change')); await me.click(at('when:dance')); await me.dab(RED); await me.use();
         const second = me.plays().at(-1).id;
         check(`${name}: a second one is on beside it`, me.picks().dance?.join() === [id, second].join() && await until(() => me.says('dance') === 'My animation 2 + 1 more' || me.says('dance') === 'My animation 1 + 1 more', 'the row') && me.all('.ed-known.open .ed-own .ed-tile.on').length === 2, { picks: me.picks(), says: me.says('dance') });
         me.close();

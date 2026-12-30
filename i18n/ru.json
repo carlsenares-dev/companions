@@ -1021,6 +1021,7 @@
     "many": "{n} кадров",
     "other": "{n} кадра"
   },
+  "menu.editor.play.moreWays": "Ещё движения",
   "menu.editor.play.way.bump": "Толчок",
   "menu.editor.play.way.hop": "Прыгает",
   "menu.editor.play.way.breathe": "Дышит",
@@ -1055,19 +1056,22 @@
   "menu.editor.play.slow": "Медленно",
   "menu.editor.play.short": "Коротко",
   "menu.editor.play.long": "Долго",
+  "menu.editor.play.secondsOne": "Сколько секунд виден этот кадр, от {least} до {most}",
+  "menu.editor.play.secondsAll": "Сколько секунд виден каждый кадр, от {least} до {most}",
+  "menu.editor.play.unit": "с",
   "menu.editor.play.for": {
     "one": "Кадр виден {n} секунду",
     "few": "Кадр виден {n} секунды",
     "many": "Кадр виден {n} секунд",
     "other": "Кадр виден {n} секунды"
   },
-  "menu.editor.play.add": "Добавить кадр",
+  "menu.editor.play.add": "Дублировать",
   "menu.editor.play.addHow": "Создаёт копию этого кадра. Немного измени копию, и компаньон задвигается.",
   "menu.editor.play.addRoom": {
-    "one": "Добавить кадр (поместится ещё {n})",
-    "few": "Добавить кадр (поместится ещё {n})",
-    "many": "Добавить кадр (поместится ещё {n})",
-    "other": "Добавить кадр (поместится ещё {n})"
+    "one": "Дублировать (поместится ещё {n})",
+    "few": "Дублировать (поместится ещё {n})",
+    "many": "Дублировать (поместится ещё {n})",
+    "other": "Дублировать (поместится ещё {n})"
   },
   "menu.editor.play.most": "Не больше {n} кадров.",
   "menu.editor.play.full": "Из-за других анимаций для новых кадров нет места.",
@@ -1090,7 +1094,7 @@
   "menu.editor.play.back": "Туда и обратно",
   "menu.editor.play.backHow": "В конце кадры идут в обратном порядке",
   "menu.editor.play.andBack": "…и обратно",
-  "menu.editor.play.alone": "Добавь кадр и немного измени его. Тогда компаньон задвигается.",
+  "menu.editor.play.alone": "Дублируй этот кадр и немного измени копию. Тогда компаньон задвигается.",
   "menu.editor.play.times": {
     "one": "Проигрывается {n} раз",
     "few": "Проигрывается {n} раза подряд",

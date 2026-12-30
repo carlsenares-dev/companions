@@ -922,6 +922,7 @@
   "menu.editor.play.pictures": {
     "other": "{n}枚"
   },
+  "menu.editor.play.moreWays": "ほかの動き",
   "menu.editor.play.way.bump": "体当たり",
   "menu.editor.play.way.hop": "跳ねる",
   "menu.editor.play.way.breathe": "呼吸する",
@@ -956,13 +957,16 @@
   "menu.editor.play.slow": "ゆっくり",
   "menu.editor.play.short": "短い",
   "menu.editor.play.long": "長い",
+  "menu.editor.play.secondsOne": "この絵を表示する秒数（{least}〜{most}）",
+  "menu.editor.play.secondsAll": "それぞれの絵を表示する秒数（{least}〜{most}）",
+  "menu.editor.play.unit": "秒",
   "menu.editor.play.for": {
     "other": "{n}秒間表示"
   },
-  "menu.editor.play.add": "絵を追加",
+  "menu.editor.play.add": "複製",
   "menu.editor.play.addHow": "この絵をコピーします。コピーを少し変えると動きます。",
   "menu.editor.play.addRoom": {
-    "other": "絵を追加（あと{n}枚）"
+    "other": "複製（あと{n}枚）"
   },
   "menu.editor.play.most": "絵は{n}枚までです。",
   "menu.editor.play.full": "ほかのアニメーションもあるので、これ以上絵を追加できません。",
@@ -982,7 +986,7 @@
   "menu.editor.play.back": "往復再生",
   "menu.editor.play.backHow": "最後まで再生すると、逆の順に戻ります",
   "menu.editor.play.andBack": "…逆順に戻る",
-  "menu.editor.play.alone": "絵を1枚追加して、少し変えると動きます。",
+  "menu.editor.play.alone": "この絵を複製して、少し変えると動きます。",
   "menu.editor.play.times": {
     "other": "{n}回続けて再生"
   },

@@ -988,6 +988,7 @@
     "many": "{n} imágenes",
     "other": "{n} imágenes"
   },
+  "menu.editor.play.moreWays": "Más movimientos",
   "menu.editor.play.way.bump": "Embestir",
   "menu.editor.play.way.hop": "Saltar",
   "menu.editor.play.way.breathe": "Respirar",
@@ -1022,17 +1023,20 @@
   "menu.editor.play.slow": "Lenta",
   "menu.editor.play.short": "Corta",
   "menu.editor.play.long": "Larga",
+  "menu.editor.play.secondsOne": "Segundos de esta imagen, de {least} a {most}",
+  "menu.editor.play.secondsAll": "Segundos de cada imagen, de {least} a {most}",
+  "menu.editor.play.unit": "s",
   "menu.editor.play.for": {
     "one": "Se muestra durante {n} segundo",
     "many": "Se muestra durante {n} segundos",
     "other": "Se muestra durante {n} segundos"
   },
-  "menu.editor.play.add": "Añadir una imagen",
+  "menu.editor.play.add": "Duplicar",
   "menu.editor.play.addHow": "Copia esta imagen. Cambia un poco la copia para que se mueva.",
   "menu.editor.play.addRoom": {
-    "one": "Añadir una imagen (cabe {n} más)",
-    "many": "Añadir una imagen (caben {n} más)",
-    "other": "Añadir una imagen (caben {n} más)"
+    "one": "Duplicar (cabe {n} más)",
+    "many": "Duplicar (caben {n} más)",
+    "other": "Duplicar (caben {n} más)"
   },
   "menu.editor.play.most": "El máximo es de {n} imágenes.",
   "menu.editor.play.full": "Con las demás animaciones ya no caben más imágenes.",
@@ -1054,7 +1058,7 @@
   "menu.editor.play.back": "Ida y vuelta",
   "menu.editor.play.backHow": "Al final vuelve por el mismo camino",
   "menu.editor.play.andBack": "…y vuelta",
-  "menu.editor.play.alone": "Añade una imagen y cámbiala un poco para que se mueva.",
+  "menu.editor.play.alone": "Duplica esta imagen y cambia un poco la copia para que se mueva.",
   "menu.editor.play.times": {
     "one": "Se reproduce una vez",
     "many": "Se reproduce {n} veces seguidas",

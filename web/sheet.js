@@ -54,11 +54,18 @@ export function createSheet({ root, runtime, nonce, motion, setMotion, showMe, o
   const languages = el('div', 'languages');
   languages.hidden = true;
   languages.setAttribute('role', 'dialog');
+  // Enter and Space activate the button with a click count of zero. Remember
+  // that before the button's own listener picks the language and hides it.
+  let byKey = false;
+  languages.addEventListener('click', e => { byKey = e.detail === 0; }, { capture: true, signal });
   const toggleLanguages = open => {
     languages.hidden = !open;
     globe.setAttribute('aria-expanded', String(open));
     if (open) {
-      languages.replaceChildren(el('h3', '', t('language')), languageList(runtime, () => toggleLanguages(false)));
+      languages.replaceChildren(el('h3', '', t('language')), languageList(runtime, () => {
+        toggleLanguages(false);
+        if (byKey) globe.focus();
+      }));
       languages.querySelector('.lang.on, .lang')?.focus();
     }
   };

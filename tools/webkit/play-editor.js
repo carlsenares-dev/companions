@@ -1,7 +1,9 @@
 // The checks of the editor in which somebody makes an animation for a companion (maker/editor/play-editor.js), run by editor.js in
 // its page:
+//   playStart    the page it begins on: nobody asks what it's for, and the other movements come with one press
 //   plays        a hop with one click, one pixel of it, how fast it is, there and back, Undo, "Use it"
 //   playRow      a picture opened, added, moved with the buttons and by dragging, deleted, and 24 of them
+//   playTime     how long a picture stays, typed, for one and for all of them
 //   playSame     the same in all pictures with one click
 //   playSide     a walk from the side, and begun again from there
 //   playClawd    a hop and a walk for Clawd, whose body is a block and no drawing
@@ -18,7 +20,7 @@ import { SIZES, WIDER, look } from './look.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
-export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along }) {
+export function playParts({ open: openAny, check, until, frame, pause, place, seen, rgb, arrows, along, mouse, ask, hand, pressOn }) {
   const load = async id => (await fetch(`/companions/${id}/design.json`)).json();
   // The editor for a companion, and what is asked of it here.
   async function open(id, more = {}) {
@@ -65,6 +67,95 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
   const undo = { metaKey: true }, arts = me => me.editor.now().out.play.pictures.map(({ art }) => art.join()), text = (me, what) => me.one(what)?.textContent ?? '', cant = (me, what) => me.one(what).getAttribute('aria-disabled') === 'true';
   const count = (me, hex) => { const { out } = me.editor.now(); return out.play.pictures.map(({ art }) => [...art.join('')].filter(ch => out.colors[ch]?.slice(0, 7).toLowerCase() === hex).length); };
 
+  // A time is typed and doesn't count yet, and the next thing is one click with a real mouse. That takes the keyboard from the field before it
+  // comes to the button.
+  async function pressedWhileTyping(times, type, one, all) {
+    const key = name => `[data-focus="${name}"]`, on = me => me.on()?.dataset?.focus, begun = async (more = {}) => { const me = await open('bit', more); if (!more.play) await me.begin('hop'); return me; };
+    place.scrollIntoView();
+    async function press(me, name) {
+      const el = me.one(key(name)); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); await frame();
+      const b = el.getBoundingClientRect(), there = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      if (!el.contains(there)) throw new Error(`a click on ${name} meets ${there?.outerHTML.slice(0, 60)}`);
+      await pressOn(el);
+    }
+    let me = await begun();
+    await type(me, one, '1.5'); await press(me, 'fast:quick');
+    check('one click on Quick for all of them, while a time is typed for one', times(me).every(ms => ms === 100), { times: times(me) });
+    me.close(); me = await begun();
+    await type(me, one, '1.5'); await press(me, 'play:seconds');
+    check('one click into the other field: the time that was typed counts, and the keyboard is in that one', on(me) === 'play:seconds' && times(me)[0] === 1500, { on: on(me), times: times(me) });
+    me.close(); me = await begun();
+    const { play, colors, follows } = me.editor.now().out; me.close(); me = await begun({ play, colors, follows });
+    const was = times(me);
+    await type(me, one, '2.25'); await press(me, 'undo');
+    check('one click on Undo, in an animation that was only opened: the picture keeps the time it had', times(me).join() === was.join() && me.one(one).value === String(was[0] / 1000), { was, times: times(me), says: me.one(one).value });
+    me.close(); me = await begun();
+    await type(me, one, '1.5'); await press(me, 'use'); await until(() => me.done.length, 3000);
+    check('one click on “Use it” takes the time that was typed along', me.done[0]?.play.pictures[0].ms === 1500, { done: me.done.map(({ play }) => play.pictures.map(({ ms }) => ms)) });
+    me.close(); me = await begun();
+    const first = times(me);
+    await type(me, one, '0,13'); if (mouse) me.one(key('row:add')).focus(); else await ask({ key: 'Tab', code: 9 }); await pause(60); await frame();
+    check('the Tab key goes on to the next button, and the time counts', on(me) === 'row:add' && times(me)[0] === 130, { on: on(me), times: times(me) });
+    await type(me, one, '0.41'); await pressOn(me.cards()[1]);
+    check('one click on another picture opens it, and the time stays with the one it was typed for', me.opened() === 2 && times(me).join() === [410, ...first.slice(1)].join(), { opened: me.opened(), times: times(me) });
+    me.close();
+    // (With less motion it stands still until somebody presses Play.)
+    const media = window.matchMedia;
+    window.matchMedia = query => (/reduced-motion/.test(query) ? { matches: true, addEventListener() {}, removeEventListener() {} } : media(query));
+    try {
+      me = await begun(); await me.ready(); await until(() => me.one(key('play:play')));
+      const stood = me.one(key('play:play')).getAttribute('aria-pressed');
+      await type(me, one, '1.5'); await press(me, 'play:play');
+      check('one click on Play plays it', stood === 'false' && me.one(key('play:play')).getAttribute('aria-pressed') === 'true' && times(me)[0] === 1500, { stood, times: times(me) });
+      me.close();
+    } finally { window.matchMedia = media; }
+    me = await begun({ as: 'dance' });
+    await type(me, all, '5'); await me.key('Enter');
+    const danced = times(me), shown = me.one(one).value;
+    await type(me, one, shown.replace('.', ',')); await me.key('Enter');
+    const same = times(me).join() === danced.join(), can = !me.one(key('undo')).disabled; await press(me, 'undo');
+    check('the time that is shown, typed once more with a comma, changes nothing, and is no step of Undo', shown.includes('.') && danced[0] < 5000 && same && can && times(me).join() !== danced.join(), { shown, danced, same, can, times: times(me) });
+    me.close();
+    // Undo and Redo, in an animation in which there is a step to take back, and one to do again.
+    me = await begun(); await press(me, 'pace:slow'); await press(me, 'fast:normal'); await press(me, 'undo');
+    const before = times(me), can_ = () => ['undo', 'redo'].map(name => !me.one(key(name)).disabled).join();
+    for (const name of ['undo', 'redo']) for (const field of [one, all]) {
+      await type(me, field, '2.25'); await press(me, name);
+      check(`one click on ${name} takes back what was typed, and nothing else`, before[0] === 400 && times(me).join() === before.join() && can_() === 'true,true' && me.one(field).value === (field === one ? '0.4' : ''), { field, before, times: times(me), can: can_(), says: me.one(field).value });
+    }
+    await press(me, 'redo'); const again = times(me); await press(me, 'undo'); await press(me, 'undo');
+    check('and the next click is for the steps again', again.every(ms => ms === 200) && times(me).join() === was.join(), { again, times: times(me) });
+    me.close(); me = await begun({ play, colors, follows });
+    const none = can_(); await type(me, one, '2.25'); const typed = can_(); await press(me, 'redo');
+    check('Undo can be pressed as soon as something is typed; a click on Redo takes that back too, also where it has nothing to do', none === 'false,false' && typed === 'true,false' && can_() === none && times(me).join() === was.join() && me.one(one).value === String(was[0] / 1000), { none, typed, now: can_(), times: times(me), says: me.one(one).value });
+    await type(me, one, '2.25'); await me.key('Escape');
+    check('and with Escape there is nothing left to take back', can_() === none, { now: can_() });
+    me.close();
+    // Whatever is pressed: what is drawn anew when the time counts takes no button away before it has its click.
+    const lost = [], small = { size: [760, 560] }, names = async () => { const all = await begun(small), found = all.all('.ed-row-line button, .ed-picture, .ed-play-card button').map(el => el.dataset.focus); all.close(); return found.filter((name, i) => !name.startsWith('picture:') || found.filter(one => one.startsWith('picture:')).indexOf(name) < 2); };
+    const every = await names();
+    for (const [field, value] of [[one, '1.5'], [all, '1.9']]) for (const name of every) {
+      me = await begun(small);
+      const got = [], hears = e => got.push(e.target.closest('[data-focus]')?.dataset.focus);
+      await type(me, field, value); document.addEventListener('click', hears, true);
+      const el = me.one(key(name)); await press(me, name); document.removeEventListener('click', hears, true);
+      const counted = me.begins() || name.startsWith(field === one ? 'pace:' : 'fast:') || name.startsWith('fast:') || name === 'row:trash' || times(me).includes(Number(value) * 1000);
+      if (got.join() !== name || !counted) lost.push({ field, name, got, counted, isThere: el.isConnected });
+      me.close();
+    }
+    check('any button of the row and of the card gets its click while a time is typed, and the time counts', every.length > 14 && !lost.length, { every, lost });
+    // Not only a click: a picture that is dragged, and a stroke.
+    me = await begun(); await type(me, one, '1.5');
+    const cards = me.cards().map(el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + 20 }; });
+    await hand('down', cards[0]); for (const x of [cards[0].x + 10, cards[1].x, cards[2].x + 10]) await hand('move', { x, y: cards[0].y }); await hand('up', { x: cards[2].x + 10, y: cards[0].y });
+    check('a picture that is dragged takes the time along that was typed for it', times(me).join() === [first[1], first[2], 1500, ...first.slice(3)].join(), { first, times: times(me) });
+    await type(me, one, '0.7'); await me.color(RED); await type(me, one, '0.9');
+    const [from, to] = [[2, 2], [6, 2]].map(square => { const { clientX: x, clientY: y } = me.at(square); return { x, y }; }), had = count(me, RED)[2];
+    await type(me, one, '1.1'); await hand('down', from); await hand('move', to); await hand('up', to);
+    check('and a stroke on the grid is whole', count(me, RED)[2] >= had + 5 && times(me)[2] === 1100, { red: count(me, RED), times: times(me) });
+    me.close();
+  }
+
   return {
     async forced() {
       if (!new URLSearchParams(location.search).has('run')) return;   // Chrome emulates forced colors
@@ -84,6 +175,56 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         await me.click('.ed-plus');
         check('both color gradients remain', ['.ed-shades', '.ed-hues'].every(sel => getComputedStyle(me.one(sel)).backgroundImage.includes('linear-gradient')));
       } finally { me.close(); await force('none'); }
+    },
+    async playStart() {
+      const ways = me => me.all('.ed-begin').map(el => el.dataset.focus.slice(6)), more = '[data-focus="begin:more"]', on = me => me.on().dataset?.focus;
+      const sees = el => { const b = el.getBoundingClientRect(), box = place.getBoundingClientRect(); return b.width > 0 && b.top >= box.top && b.bottom <= box.bottom && el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
+      for (const size of [[1040, 720], [760, 560]]) for (const keys of [false, true]) {
+        const me = await open('neko', { size }), how = { size: size.join('x'), keys };
+        await until(() => me.one('.ed-begin'));
+        const first = ways(me); await until(() => on(me) === 'begin:still' && cant(me, '[data-focus="use"]'));
+        check('it begins with how, and nobody is asked what it’s for', first.slice(0, 3).join() === 'still,still:side,hop' && !me.one('.ed-play-start [data-focus^="when:"]') && on(me) === 'begin:still' && cant(me, '[data-focus="use"]'), { ...how, first, on: on(me) });
+        // With the mouse, or with the keyboard alone: the Tab key comes to it, and Enter presses it.
+        const button = me.one(more), found = sees(button) && button.tabIndex === 0;
+        if (keys) { button.focus(); button.click(); await frame(); } else await me.click(more);
+        const all = ways(me), second = first.length;
+        check('“More movements” is in sight at once, brings the others after those, and is gone', found && button.textContent === 'More movements' && all.length > first.length + 3 && all.slice(0, first.length).join() === first.join() && !me.one(more), { ...how, first, all });
+        check('the keyboard is on the first of them, in sight', on(me) === `begin:${all[second]}` && sees(me.on()), { ...how, on: on(me) });
+        const wide = new Set(me.all('.ed-begins:has([data-focus="begin:hop"]) .ed-begin').map(el => Math.round(el.getBoundingClientRect().width)));
+        check('all of the movements are as large as each other, and the page never goes on to the side', wide.size === 1 && me.one('.ed-start').scrollWidth <= me.one('.ed-start').clientWidth, { ...how, wide: [...wide] });
+        // One of them stands still, and plays once when the pointer or the keyboard comes onto it.
+        const tile = me.all('.ed-begin')[second + 1], film = me.canvas(tile), seenIn = async ms => { const all = new Set(); for (const end = performance.now() + ms; performance.now() < end; await pause(30)) all.add(film.toDataURL()); return all.size; };
+        const alone = await seenIn(400); if (keys) await me.key('ArrowRight'); else tile.dispatchEvent(new PointerEvent('pointerenter')); const once = await seenIn(3000);
+        check('one of them stands still, and plays under the pointer or with the keyboard on it', alone === 1 && once > 1 && (!keys || me.on() === tile), { ...how, alone, once, on: on(me) });
+        await me.click('[data-focus="view:side"]');
+        check('they are still there from the side', !me.one(more) && ways(me).includes('bump') && ways(me).length > first.length, { ...how, ways: ways(me) });
+        const bump = me.one('[data-focus="begin:bump"]'); if (keys) { bump.focus(); await me.key('End'); const end = on(me); await me.key('Home'); check('End and Home go to the last of all of them and to the first', end === `begin:${ways(me).at(-1)}` && on(me) === `begin:${ways(me).find(one => !one.startsWith('still'))}`, { ...how, end, on: on(me) }); bump.focus(); bump.click(); await frame(); } else await me.click(bump);
+        await until(() => !me.begins() && me.cards().length);
+        const { play } = me.editor.now().out;
+        check('a bump is for a bug without a word about that, and the card beside it says so', play.as === 'attack' && play.view === 'side' && text(me, '.ed-play-card .ed-for b') === 'When a bug turns up' && me.on() === me.paper(), { ...how, as: play.as, says: text(me, '.ed-play-card .ed-for') });
+        await me.click('[data-focus="play:anew"]');
+        check('begun again it offers all of it once more', ways(me).includes('hop') && !me.one('.ed-play-start [data-focus^="when:"]'), { ...how, ways: ways(me) });
+        await me.click('[data-focus="view:front"]'); await me.begin('hop');
+        check('and a hop is one for now and then', me.editor.now().out.play.as === 'idle' && text(me, '.ed-play-card .ed-for b') === 'Now and then', { ...how, says: text(me, '.ed-play-card .ed-for') });
+        me.close();
+      }
+      // Where somebody has said it, that stands over them.
+      const said = await open('neko', { as: 'sleep' }); await until(() => said.one('.ed-begin'));
+      check('what somebody said it’s for stands there', text(said, '.ed-play-start .ed-for b') === 'When it sleeps' && !ways(said).includes('hop'), { says: text(said, '.ed-play-start .ed-for'), ways: ways(said) });
+      await said.begin('breathe'); check('and it stays that', said.editor.now().out.play.as === 'sleep');
+      said.close();
+      // One whose arms or wings reach out of its pixels can't fly in a picture, from no side: nothing is there to be clicked, also not drawing it oneself.
+      for (const id of ['ghost', 'camelia', 'cupid']) {
+        const me = await open(id, { as: 'fly' }); await until(() => me.one('.ed-play-start'));
+        const foot = text(me, '.ed-begin-foot'), { name } = me.design;
+        check('a moment there is nothing to begin with stays, and one line says so', text(me, '.ed-play-start .ed-for b') === 'When it flies' && !ways(me).length && foot === `${name} is too big for a picture of that.`, { id, when: text(me, '.ed-play-start .ed-for'), ways: ways(me), foot });
+        await me.click('[data-focus="when:change"]'); await me.click('[data-focus="when:sleep"]'); const offered = ways(me); await me.begin('still');
+        check('and another moment can be chosen there', offered.includes('still') && offered.includes('breathe') && me.editor.now().out.play.as === 'sleep', { id, offered, as: me.editor.now().out?.play.as });
+        me.close();
+      }
+      const god = await open('athena'); await until(() => god.one('.ed-begin')); await god.click(more);
+      check('who doesn’t bend their knees isn’t asked to crouch', !ways(god).includes('crouch') && ways(god).includes('stretch'), { ways: ways(god) });
+      god.close();
     },
     async plays() {
       const media = window.matchMedia;
@@ -218,6 +359,45 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       small.close();
     },
 
+    async playTime() {
+      const one = '[data-focus="row:seconds"]', all = '[data-focus="play:seconds"]', times = me => me.editor.now().out.play.pictures.map(({ ms }) => ms);
+      const type = async (me, what, value) => { const field = me.one(what); field.focus(); field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); await frame(); return field; };
+      for (const size of [[1040, 720], [760, 560]]) {
+        const me = await open('bit', { size }), how = { size: size.join('x') };
+        await me.begin('hop');
+        const was = times(me), line = me.one('.ed-row-line'), high = line.offsetHeight, body = me.one('.ed-body');
+        check('the time stands beside Short, Normal and Long, in the same line', me.one(one).value === String(was[0] / 1000) && me.one(all).value === '' && high <= 40 && body.scrollWidth <= body.clientWidth, { ...how, one: me.one(one).value, all: me.one(all).value, high });
+        const words = document.createRange(); words.selectNodeContents(me.one('.ed-fast small')); const said = words.getBoundingClientRect(), paces = me.one('.ed-paces').getBoundingClientRect();
+        check('“Each picture has its own” lies clear of the speeds', said.width > 0 && (said.right <= paces.left || said.bottom <= paces.top + 1), { ...how, said: said.toJSON(), paces: paces.toJSON() });
+        const card = me.cards()[0].outerHTML; await type(me, one, '0,1'); const halfway = me.cards()[0].outerHTML === card; await type(me, one, '0,13'); await me.key('Enter');
+        check('typed with a comma, it counts with Enter and not before', halfway && times(me).join() === [130, ...was.slice(1)].join() && me.one(one).value === '0.13' && me.on() === me.paper(), { ...how, was, halfway, times: times(me), says: me.one(one).value, on: me.on()?.dataset?.focus });
+        await type(me, one, '0.01'); me.cards()[1].focus(); await frame(); const least = times(me)[0];
+        await type(me, one, '99'); await me.click('[data-focus="tool:pencil"]'); me.paper().focus(); await frame();
+        check('left, it counts too, and goes to the nearest there can be', least === 80 && times(me)[0] === 5000 && me.one(one).value === '5', { ...how, least, times: times(me) });
+        for (const nothing of ['', 'soon']) { await type(me, one, nothing); await me.key('Enter'); }
+        check('nothing or a word: the old one stays', times(me)[0] === 5000 && me.one(one).value === '5', { ...how, says: me.one(one).value });
+        await type(me, one, '2'); await me.key('Escape'); const taken = me.one(one).value; await me.key('Escape');
+        check('Escape takes back what was typed, then leaves the field, and the editor stays', taken === '5' && times(me)[0] === 5000 && me.on() !== me.one(one) && !me.outs(), { ...how, taken, on: me.on()?.dataset?.focus });
+        await type(me, all, '0.3'); await me.key('Enter');
+        check('all of them at once', times(me).every(ms => ms === 300) && me.one(one).value === '0.3' && me.one(all).value === '0.3', { ...how, times: times(me) });
+        me.paper().focus(); for (let i = 0; i < 4; i++) await me.key('z', undo);
+        check('each is one step of Undo', times(me).join() === was.join() && me.one(all).value === '', { ...how, was, times: times(me), all: me.one(all).value });
+        // What was typed when the next thing is done.
+        await type(me, one, '1.5'); const slow = me.one('[data-focus="pace:slow"]'); me.paper().focus(); slow.click(); await frame();
+        check('a speed that is pressed right after typing counts', times(me)[0] === 400 && slow === me.one('[data-focus="pace:slow"]'), { ...how, times: times(me) });
+        await me.click(me.cards()[3]); await type(me, one, '1.5'); me.cards()[5].focus(); await me.click(me.cards()[5]);
+        check('one typed before another picture is opened stays with its own', times(me)[3] === 1500 && times(me)[5] === was[5] && me.one(one).value === String(was[5] / 1000), { ...how, times: times(me) });
+        // Deleted with the button, which keeps the keyboard, and with it alone.
+        const keys = me.cards().map(el => el.dataset.focus), trash = '[data-focus="row:trash"]', open_ = () => me.cards()[me.opened() - 1].dataset.focus;
+        await me.click(me.cards()[3]); await me.click(trash); const before = open_(), stays = me.on()?.dataset?.focus;
+        me.one(trash).focus(); me.on().click(); await frame(); const again = open_();
+        await me.click(me.cards()[0]); await me.click(trash);
+        check('after deleting a picture the one before it is open, after the first the next', before === keys[2] && again === keys[1] && open_() === keys[1] && me.cards().length === 3, { ...how, before, again, last: open_(), keys, stays });
+        me.close();
+      }
+      if (mouse || new URLSearchParams(location.search).has('run')) await pressedWhileTyping(times, type, one, all);
+    },
+
     async playSame() {
       const me = await open('bit'), offer = () => me.one('[data-focus="do:everywhere"]');
       await me.begin('hop'); await me.ready(); if (me.one('[data-focus="tool:mirror"]').getAttribute('aria-pressed') === 'true') await me.key('m');
@@ -272,10 +452,13 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     async playKeys() {
       const choices = await open('bit');
       await along(choices, '.ed-begin-some:not([hidden]) .ed-begins button');
-      await along(choices, '.ed-play-start .ed-moments button');
       await choices.begin('hop');
       await along(choices, '.ed-picture');
       choices.close();
+      const said = await open('bit', { as: 'idle' });
+      await said.click('.ed-play-start [data-focus="when:change"]');
+      await along(said, '.ed-play-start .ed-moments button');
+      said.close();
       for (const double of [false, true]) {
         const small = await open('bit', { size: [360, 600], double }), body = small.one('.ed-body');
         const visible = el => {
@@ -345,9 +528,11 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
     async playClawd() {
       const me = await open('clawd');
       await until(() => me.one('.ed-begin'));
-      const names = me.all('.ed-begin b').map(el => el.textContent), moments = me.all('.ed-play-start [data-focus^="when:"]').map(el => el.dataset.focus.slice(5));
-      check('Clawd can be drawn from both sides, and hop, breathe and wave, at any moment but flying', names.join() === 'Front,Side,Hop,Breathe,Wave' && moments.length === 11 && moments.includes('fight') && !moments.includes('fly'), { names, moments });
+      const names = me.all('.ed-begin b').map(el => el.textContent), asked = me.all('.ed-play-start [data-focus^="when:"]').length;
+      check('Clawd can be drawn from both sides, and hop, breathe and wave', names.join() === 'Front,Side,Hop,Breathe,Wave' && !asked, { names, asked });
       await me.begin('hop');
+      await me.click('[data-focus="when:change"]'); const moments = me.all('.ed-play-card .ed-moments [data-focus^="when:"]').map(el => el.dataset.focus.slice(5)); await me.click('[data-focus="when:change"]');
+      check('and that at any moment but flying', moments.length === 11 && moments.includes('fight') && !moments.includes('fly'), { moments });
       const ready = await me.ready(), body = () => me.companion().design.body;
       check('he hops beside the grid, and is still a block', ready && me.cards().length === 6 && await me.moves(1800) >= 3 && body().kind === 'block' && !('side' in body()) && passes(me.editor.now().out, me.design), { ready, pictures: me.cards().length });
       const spot = me.find(me.design.colors.body.toLowerCase(), 9);
@@ -375,7 +560,8 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
         for (const [id, way] of [['bit', 'hop'], ['neko', 'step']]) {
           let me = null;
           try {
-            me = await open(id, { size, as: way === 'step' ? 'walk' : 'idle' }); await until(() => me.one('.ed-begin')); await frame(); seeing(me, `${id}, beginning`);
+            me = await open(id, { size, as: way === 'step' ? 'walk' : undefined }); await until(() => me.one('.ed-begin')); await frame(); seeing(me, `${id}, beginning`);
+            if (me.one('[data-focus="begin:more"]')) { await me.click('[data-focus="begin:more"]'); seeing(me, `${id}, more movements`); }
             await me.begin(way); await frame(); seeing(me, id);
             await me.color(RED); const { art } = me.editor.now().out.play.pictures[0], r = art.findIndex(row => /[^.]{3}/.test(row)), c = art[r].search(/[^.]{3}/); await me.stroke([[c, r], [c + 1, r]]); await until(() => me.one('.ed-offer'), 3000); await frame(); seeing(me, `${id}, a stroke`);
             if (way !== 'hop') continue;

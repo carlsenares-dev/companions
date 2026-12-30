@@ -1,15 +1,17 @@
 // How an animation begins: a page with what the companion can do already, each a small picture of it. One press on one makes its pictures,
-// and somebody changes them from there. Nothing moves by itself: one plays once when the pointer comes onto it, or the keyboard. Over them
-// stands the moment it is for, with a button for another one, and the side it's seen from where there are two. When there are pictures
-// already it says that they go, and there is a way back to them.
+// and somebody changes them from there. Nothing moves by itself: one plays once when the pointer comes onto it, or the keyboard. Nobody is asked
+// what it's for. Where somebody has said that already, the moment stands over them, with a button for another one. The side it's seen from can
+// be chosen where there are two. When there are pictures already it says that they go, and there is a way back to them.
 //
-//   const start = createPlayStart(parent, { t, name, asks, on: { moment(as), look(view), begin(id), stay() } })
-//                        asks: nobody has said yet what it's for, so all the moments are there to choose from
-//   start.show({ ways, moments, as, views, view, says, goes })    ways, moments and views as play-work.js gives them. says: one
-//                        sentence, or null. goes: how many pictures go when one of these is taken, 0 when there are none
+//   const start = createPlayStart(parent, { t, name, on: { moment(as), look(view), begin(id, view), stay() } })
+//   start.show({ ways, free, moments, as, views, view, says, none, goes })    ways to views as play-work.js gives them. as: null, nobody has said
+//                        what it's for. says: one sentence, or null. none: the one for when there is nothing to begin with.
+//                        goes: how many pictures go when one of these is taken, 0 when there are none
+//                        The ways with `more` come with a press on a button beside the name of the templates (under them it would be out of
+//                        sight in a small window), and stay as long as this page is there. Where there are only such they're there at once.
 //   start.focus(), start.hasKeyboard(), start.destroy()
 //
-//   const when = createMoments(place, t, { asks, pick(as), more() })     what it's for, the same wherever it's said (play-card.js, too): the
+//   const when = createMoments(place, t, { pick(as), more() })     what it's for, the same wherever it's said (play-card.js, too): the
 //                        moment that is chosen in one line, with a button for another one. Pressed, all of them are there under it, until
 //                        one is clicked. more(): what else stands in that place
 //   when.show({ moments, as })
@@ -32,18 +34,18 @@ const momentChoice = (t, { moments, as }, pick) => {
   return group;
 };
 
-export function createMoments(place, t, { asks = false, pick, more = () => [] }) {
-  let last = null, isAsked = asks, isOpen = false;
+export function createMoments(place, t, { pick, more = () => [] }) {
+  let last = null, isOpen = false;
   function show(next = last) {
     last = next;
-    const { moments, as } = next, isThere = moments.some(({ as: one }) => one === as), all = isAsked || isOpen || !isThere;
-    redraw(place, isThere && !isAsked && h('div', { class: 'ed-for' }, h('b', {}, t(`when.${as}`)),
+    const { moments, as } = next, isThere = moments.some(({ as: one }) => one === as), all = isOpen || !isThere;
+    redraw(place, isThere && h('div', { class: 'ed-for' }, h('b', {}, t(`when.${as}`)),
       moments.length > 1 && h('button', { type: 'button', class: 'btn', 'data-focus': 'when:change', 'aria-expanded': String(all), 'aria-label': `${t('own.change')}: ${t('play.when')}`, onclick: () => { isOpen = !isOpen; show(); } }, h('span', {}, t('own.change')), icon('down'))),
       all && momentChoice(t, next, choose), ...more());
   }
   function choose(one, isAlong) {
     const folds = !isAlong && !last.moments.find(({ as }) => as === one).why;
-    if (folds) isAsked = isOpen = false; else isOpen = true;
+    isOpen = !folds;
     pick(one);
     if (folds) { show(); place.querySelector('[data-focus="when:change"]')?.focus(); }
   }
@@ -56,7 +58,7 @@ function telling([first, ...others]) {
   return most ? differs.indexOf(most) + 1 : 0;
 }
 
-export function createPlayStart(parent, { t, name, asks = false, on }) {
+export function createPlayStart(parent, { t, name, on }) {
   // Drawing it freely comes first, from each side there is. The templates are below, seen from the side chosen beside their name.
   const head = h('div', { class: 'ed-begin-head' }), foot = h('div', { class: 'ed-begin-foot' }), part = label => h('div', { class: 'ed-begins', role: 'group', 'aria-label': label }), own = part(t('play.free')), ready = part(t('templates'));
   const readyHead = h('div', { class: 'ed-begin-part' }), some = h('div', { class: 'ed-begin-some' }, readyHead, ready), drawsIt = h('div', { class: 'ed-begin-some' }, h('div', { class: 'ed-begin-part' }, h('h2', {}, t('play.free'))), own);
@@ -64,8 +66,9 @@ export function createPlayStart(parent, { t, name, asks = false, on }) {
   parent.append(el);
   for (const one of [own, ready]) oneStop(one);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let last = null, isMore = false;                             // isMore: somebody wants to see the others, too
   let films = [], shown = null, frame = 0, room = [];   // films: { el, canvas, play, colors, part, share, still, from, i }. share: how much of the room it takes; still: the picture it shows; from: when its round began, null while it stands still
-  const when = createMoments(head, t, { asks, pick: on.moment });
+  const when = createMoments(head, t, { pick: on.moment });
 
   // Once round, from the first picture on, and then it stands still again.
   function draw(film, i) { if (film.i !== i) { film.i = i; drawPicture(film.canvas, { ...film, art: film.play.pictures[i].art, room: film.share.map((part, n) => part * room[n]) }); } }
@@ -114,15 +117,29 @@ export function createPlayStart(parent, { t, name, asks = false, on }) {
   const resized = new ResizeObserver(resize);
   resized.observe(el);
 
+  // The others come after the ones that are there. The keyboard goes to the first of them.
+  function others() {
+    const n = films.length;
+    isMore = true;
+    show();
+    films[n]?.el.focus();
+  }
+  function show(next = last) {
+    last = next;
+    const { ways, free = [], moments, as, views, view, says, none, goes } = next, first = ways.filter(one => !one.more), hides = !isMore && first.length > 0 && first.length < ways.length;
+    const all = [...free, ...first, ...hides ? [] : ways.filter(one => one.more)], isSame = shown?.length === all.length && all.every(({ play }, i) => play === shown[i].play);
+    if (!isSame) { const had = [own, ready].some(place => place.contains(el.getRootNode().activeElement)); shown = all; make(all); if (had) films[0]?.el.focus(); }
+    redraw(readyHead, h('h2', {}, t('templates')), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }),
+      hides && button({ label: t('play.moreWays'), text: t('play.moreWays'), cls: 'btn', focus: 'begin:more', press: others }));
+    head.hidden = as === null;
+    if (as !== null) when.show({ moments, as });
+    const words = says ?? (all.length ? null : none);
+    redraw(foot, h('p', { class: words ? 'ed-words' : 'ed-hint', role: 'status' }, words ?? (goes ? t('play.goes', { n: goes }) : t('play.beginHow'))),
+      goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
+  }
+
   return {
-    show({ ways, free = [], moments, as, views, view, says, goes }) {
-      const all = [...free, ...ways], isSame = shown?.length === all.length && all.every(({ play }, i) => play === shown[i].play);
-      if (!isSame) { const had = [own, ready].some(place => place.contains(el.getRootNode().activeElement)); shown = all; make(all); if (had) films[0]?.el.focus(); }
-      redraw(readyHead, h('h2', {}, t('templates')), views.length > 1 && seg({ label: t('view'), focus: 'view', value: view, options: views.map(one => [one, t(one)]), onPick: on.look }));
-      when.show({ moments, as });
-      redraw(foot, h('p', { class: says ? 'ed-words' : 'ed-hint', role: 'status' }, says ?? (goes ? t('play.goes', { n: goes }) : all.length ? t('play.beginHow') : t('play.cant', { name }))),
-        goes > 0 && button({ name: 'undo', label: t('play.stay', { n: goes }), text: t('play.stay', { n: goes }), focus: 'begin:stay', press: () => on.stay() }));
-    },
+    show,
     focus() { (films[0]?.el ?? el.querySelector('button'))?.focus(); },
     hasKeyboard: () => el.contains(el.getRootNode().activeElement),
     destroy() { cancelAnimationFrame(frame); resized.disconnect(); films = []; el.remove(); },

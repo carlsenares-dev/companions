@@ -59,7 +59,7 @@ if (movements) {
   for (const { label, design, colors, floats } of movementBodies()) {
     const seen = new Set();
     for (const view of ['front', 'side']) {
-      const figure = standingFigure(design, view, { colors }), of = { design, view, floats, more: true };
+      const figure = standingFigure(design, view, { colors }), of = { design, view, floats };
       for (const { id, as } of beginnings(figure, of)) if (rows.has(id)) {
         seen.add(id);
         const play = begin(id, figure, { ...of, as: as[0] });
@@ -79,7 +79,7 @@ if (movements) {
     const design = read(id), floats = airborne(design);
     for (const view of ['front', 'side']) {
       const figure = standingFigure(design, view), of = { design, view, floats }, head = figure && headOn(figure, design, view);
-      const rows = beginnings(figure, of).flatMap(({ id: way, as }) => (way === 'still' ? as.filter(one => one === 'fly') : as.filter(one => one !== 'sleep')).map(one => ({ name: `${way} (${one})`, colors: figure.colors, ...withHeads(begin(way, figure, { ...of, as: one }), figure, head) })));
+      const rows = beginnings(figure, of).filter(one => !one.more).flatMap(({ id: way, as }) => (way === 'still' ? as.filter(one => one === 'fly') : as.filter(one => one !== 'sleep')).map(one => ({ name: `${way} (${one})`, colors: figure.colors, ...withHeads(begin(way, figure, { ...of, as: one }), figure, head) })));
       console.log(`${id} ${view}: ${rows.length ? rows.map(row => row.name).join(', ') : 'nothing'}`);
       if (rows.length) fs.writeFileSync(path.join(out, `${id}-${view}.png`), await encodePng(drawn(rows)));
     }

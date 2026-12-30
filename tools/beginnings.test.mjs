@@ -29,10 +29,10 @@ const made = Array.from({ length: Number(process.env.DRAWINGS) || 200 }, (_, see
 
 // The squares of the eyes the engine draws, also those an arm lies over, counted as cellsOf does.
 const eyesOf = (design, view) => { const { lies, lowest } = figureOf(design, view); return new Set(lies.flatMap(own => [...own]).map(at => `${at % 1024 - 512},${Math.floor(at / 1024) - 512 - lowest}`)); };
-// A figure with all that is asked about it. more: `colors` for its letters.
+// A figure with all that is asked about it. all: the first few beginnings, the others have tests of their own. more: `colors` for its letters.
 function stood(design, view, floats, more) {
   const figure = standingFigure(design, view, more), of = { design, view, floats };
-  return { design, view, floats, figure, of, main: mainOf(design, view), get all() { return (this.found ??= beginnings(figure, of)); }, get lies() { return (this.eyes ??= eyesOf(design, view)); }, begin: (id, as) => begin(id, figure, { ...of, as }) };
+  return { design, view, floats, figure, of, main: mainOf(design, view), get all() { return (this.found ??= beginnings(figure, of).filter(one => !one.more)); }, get lies() { return (this.eyes ??= eyesOf(design, view)); }, begin: (id, as) => begin(id, figure, { ...of, as }) };
 }
 const oursIn = (id, view = 'front') => stood(byId(id), view, airborne(byId(id)));
 const madeIn = ({ design, source }, view) => stood(design, view, kindOf(design.body) === 'floats', { colors: source.colors });
@@ -203,7 +203,6 @@ test('a bump hits on its furthest picture and a hop hits as it lands, with eyes 
 
 // ---------- the longer list ----------
 const usual = ['bump', 'hop', 'breathe', 'wave', 'step', 'still'];
-const squaresOf = ({ by, squares, colors, others }) => ({ by, squares, colors, others: others() });
 const rowsOf = (squares, art, bottom) => {
   const left = -Math.floor(art[0].length / 2), top = bottom - art.length + 1, rows = art.map(row => Array(row.length).fill('.'));
   for (const { c, r, ch } of squares.values()) {
@@ -213,28 +212,24 @@ const rowsOf = (squares, art, bottom) => {
   return rows.map(row => row.join('')).join('\n');
 };
 
-test('more movements keep the first list, its order, pictures and paint maps intact', () => {
-  for (const { design, colors, floats } of movementBodies()) for (const view of VIEWS) {
-    const of = { design, view, floats }, figure = standingFigure(design, view, { colors }), first = beginnings(figure, of);
-    const before = first.flatMap(({ id, as }) => as.map(one => begin(id, figure, { ...of, as: one })));
-    const ready = [...readyPictures(design, view, { colors })].map(squaresOf);
-    const longer = beginnings(figure, { ...of, more: true });
-    assert.deepEqual(first.map(one => one.id), usual.filter(id => first.some(one => one.id === id)));
-    assert.deepEqual(longer.filter(one => !extras.includes(one.id)), first);
-    assert.deepEqual([...readyPictures(design, view, { colors, more: true })].slice(0, ready.length).map(squaresOf), ready);
-    assert.deepEqual(beginnings(figure, of), first);
-    assert.deepEqual(first.flatMap(({ id, as }) => as.map(one => begin(id, figure, { ...of, as: one }))), before);
-    assert.deepEqual([...readyPictures(design, view, { colors, more: false })].map(squaresOf), ready);
+test('the first few come first, those after them are marked, and standing still is the last', () => {
+  for (const { design, colors, floats, label } of movementBodies()) for (const view of VIEWS) {
+    const of = { design, view, floats }, figure = standingFigure(design, view, { colors }), list = beginnings(figure, of), ids = list.map(one => one.id), name = [label, view].join(' ');
+    if (!list.length) continue;
+    assert.deepEqual(list.filter(one => !one.more).map(one => one.id), usual.filter(id => ids.includes(id)), name);
+    assert.deepEqual(list.filter(one => one.more).map(one => one.id), extras.filter(id => ids.includes(id)), name);
+    assert.equal(ids.at(-1), 'still', name);
+    for (const { id, as } of list) for (const one of as) assert.ok(begin(id, figure, { ...of, as: one }), [name, id, one].join(' '));
   }
 });
 
 test('every extra movement fits, stays together, has a paint map and plays after saving', () => {
   const counts = {}, samples = movementBodies().slice(6).filter(one => one.source || one.label === 'player');
   for (const { design, colors, floats, label } of [...designs.map(one => ({ design: asDrawing(one), floats: airborne(one), label: one.id })), ...samples]) for (const view of VIEWS) {
-    const of = { design, view, floats, more: true }, figure = standingFigure(design, view, { colors }), list = beginnings(figure, of);
+    const of = { design, view, floats }, figure = standingFigure(design, view, { colors }), list = beginnings(figure, of);
     if (!figure) { assert.deepEqual(list, []); continue; }
     if (view === 'side' && list.some(one => one.id === 'punch')) assert.ok(list.some(one => one.id === 'point'), label);
-    const main = mainOf(design, view), { lowest, rig } = figureOf(design, view), loose = pieces(cellsOf(figure.art)), ready = [...readyPictures(design, view, { colors, more: true })];
+    const main = mainOf(design, view), { lowest, rig } = figureOf(design, view), loose = pieces(cellsOf(figure.art)), ready = [...readyPictures(design, view, { colors })];
     for (const { id, as } of list.filter(one => extras.includes(one.id))) {
       const name = [label, view, id].join(' ');
       counts[id] = (counts[id] ?? 0) + 1;
@@ -297,7 +292,7 @@ test('a landing or stretch tries one row when two would cross the edge, a duck o
 
 test('shortening ears, steam or cargo alone cannot make a crouch or a landing', () => {
   for (const id of ['easter-bunny', 'coffee', 'docker']) for (const view of VIEWS) {
-    const it = oursIn(id, view), list = beginnings(it.figure, { ...it.of, more: true });
+    const it = oursIn(id, view), list = beginnings(it.figure, it.of);
     assert.ok(it.figure, id);
     for (const way of ['crouch', 'land', 'duck']) {
       assert.equal(it.begin(way), null, [id, view, way].join(' '));
@@ -429,7 +424,7 @@ test('a punch or point can turn toward the other companion or pointer on either 
   const tux = byId('tux');
   for (const faces of [undefined, 'right']) {
     const it = stood({ ...tux, body: { ...tux.body, faces } }, 'front', false);
-    const list = beginnings(it.figure, { ...it.of, more: true });
+    const list = beginnings(it.figure, it.of);
     for (const [id, as] of [['point', 'pointer'], ['punch', 'attack']]) {
       assert.equal(!!it.begin(id, as), faces === 'right', id);
       assert.equal(list.some(one => one.id === id), faces === 'right', id);

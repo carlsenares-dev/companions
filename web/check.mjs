@@ -471,6 +471,7 @@ try {
     const page = await openPage('/web/test/bundle.html');
     const up = await page.waitFor('return Companions.regions().length === 2;');
     check(up, 'bundle: companions appear (two hit regions)');
+    check(await page.eval('return Companions.regions().every(r => r.at > r.x && r.at < r.x + r.width);'), 'bundle: and regions() says where the feet are, inside the box');
     check((await page.eval('return Companions.getOptions().companions.join();')) === 'clawd,chrome', 'bundle: data-companions picks who is on screen');
     check(await page.eval('return localStorage.length === 0 && sessionStorage.length === 0;'), 'bundle: nothing is saved before the visitor changes something');
     // The script, then the files of those on screen (and what they share) from its folder: no other
