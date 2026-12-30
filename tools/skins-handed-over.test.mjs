@@ -271,7 +271,7 @@ async function play(kind, move, { at, what, change, hear, extra, reply } = {}) {
     // A draft that the host didn't take away stays until somebody opens it, or until the next start. No list shows it meanwhile.
     disk.hidden(a, 'A');
     disk.hidden(b, 'B');
-    if (reply === 'lost' || (what === 'drafts.remove' && (reply === 'refused' || !hear))) {   // (not heard: the host knows of a newer companion than A)
+    if (reply === 'lost' || what === 'drafts.remove' || (at !== undefined && p.calls.slice(0, at).includes('made.save'))) {   // (B has saved the companion after A)
       disk.restarts();
       const next = await w.restart();
       await tick(5000);
@@ -339,7 +339,8 @@ for (const kind of ['app', 'preview']) {
       assert.equal(ok(await uses(window, source)).became, 'kept');
       await tick(5000);
       await disk.check('used again');
-      assert.deepEqual([disk.made(ID).source.skins.map(({ id }) => id), w.drafts().size], [[TWO], 0]);
+      // (After a start only the draft says whose skins it has. One of them isn't in the companion, so it stays unfinished until somebody discards it.)
+      assert.deepEqual([disk.made(ID).source.skins.map(({ id }) => id), w.drafts().size], [[TWO], Number(isLater)]);
       disk.shown(window, 'the window');
       disk.quiet();
       await disk.lost();

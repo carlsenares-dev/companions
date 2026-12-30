@@ -18,7 +18,7 @@ export const settings = {
   'settings.groups': 'Groups',
   'settings.colors': 'Plain colors as',                 // how the skins of one color are shown: as dots, or as pictures
   'settings.dots': 'Dots',
-  'settings.open': 'Open',                              // a button: it opens a page elsewhere
+  'settings.open': 'Open',                              // a button: it opens a page elsewhere, or a file somebody gave (../../file-answers.js)
   'settings.version': 'Version {version}',
   'settings.look': 'Check for updates',
   'settings.looking': 'Checking…',

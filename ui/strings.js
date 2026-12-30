@@ -228,7 +228,13 @@ export const STRINGS = {
   'made.take.askNewer': 'Something that this version of the app can’t open has its place already.',
   'made.take.keepBoth': 'Keep both',
   'made.take.replace': 'Replace {was}',
+  // before a file is opened that somebody chose, dropped or pasted: one of these, whatever is in it (a color, a companion with animations …)
+  'made.take.trust': 'Only open files from sources you trust.',
+  'made.take.trustWhy': 'Files from others may contain unexpected content, including strong flashing that can trigger seizures.',
+  'made.take.dontAsk': 'Don’t show again',              // a box to tick
   'made.take.cancel': 'Cancel',
+  'made.take.flashes': 'This one flashes a lot.',
+  'made.take.canFlash': 'This one can flash a lot when it moves.',   // a player skin that is a check or narrow stripes all over
   'made.take.replaced': '{name} was replaced.',
   'made.take.inBin': 'The old one is under “Recently deleted”.',
   'made.take.notReplaced': 'The new one is here, and {name} is still here, too.',   // (why it couldn't be deleted comes after it)
@@ -254,7 +260,8 @@ export const STRINGS = {
   'made.draft.no.too-many': 'You have 50 unfinished ones, and that’s the most. Use or discard another one, then this one is saved.',
   'made.draft.no.write-failed': 'It couldn’t be saved. Make sure there’s room on this computer, and leave this window open until then.',
   'made.draft.no.not-saved': 'It couldn’t be saved yet. Leave this window open: it’s tried again.',
-  // … and for turning it into a companion.
+  // … and for “Use it”, also of a skin, an animation and a hat.
+  'made.draft.use.write-failed': 'It couldn’t be saved. What you made is still here. Make sure there’s room on this computer, then try again.',
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
@@ -389,6 +396,8 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
+  lessFlashing: 'Less flashing',                            // a switch, for people whom flashing light bothers or harms
+  lessFlashingIs: 'Leaves out the big attacks and giants, and animations from files you opened',
   overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
   'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',

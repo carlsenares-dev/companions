@@ -29,6 +29,7 @@ export const moves = {
   'moves.own.cannot': 'Can’t play',                     // on one that can't be played as the companion is now
   'moves.own.newer': 'Needs an update',                 // on one from a newer version of the app
   'moves.own.notIn': 'Not in {skin}',                   // on one that isn't played in the skin that is on
+  'moves.own.leftOut': 'Left out with “Less flashing”',  // the same on one from a file that somebody opened, while that switch is on
   'moves.own.no.redrawn': 'Doesn’t fit {name} any more. Open it and click “Use it”.',      // name: of the companion
   'moves.own.no.wrong': 'Something about it doesn’t work. Open it and change it.',
   'moves.own.pushed': { one: '{names} doesn’t fit beside it any more.', other: '{names} don’t fit beside it any more.' },     // names: of other animations

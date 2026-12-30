@@ -345,7 +345,7 @@ different origins. The preview listens on its scene, so empty areas still reach 
 - `getPreference(key, fallback)` / `setPreference(key, string)` store the menu's own preferences:
   `panel.theme` (`system`, `light`, `dark`), `panel.density` (`comfortable`, `compact`),
   `panel.color` (`sky`, `lilac`, `mint`, `rose`, `peach`), `panel.moves` (`tiles`, `groups`), `panel.dots` (`dots`, `pictures`), `panel.known` and `panel.used` (two JSON lists of ids:
-  `ui/menu/README.md` says when they are written). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
+  `ui/menu/README.md` says when they are written), `files.ask` (`false`: nobody is asked any more before a file is opened). Earlier `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread.
 
 ### Companions that come and go
 
@@ -637,7 +637,7 @@ text whose it is. `maker/drafts.js` uses it, for skins with `maker/own-skins.js`
   ("Use it" made its companion or its skin of it): the id of that file and the number it had when the page saw that. The page can be behind,
   so the host looks whether that file is still there with this number, in the same moment in which it takes the draft away: nobody can change
   either in between. If it isn't, nothing is taken away, and it's refused with `changed`, with the draft as it is in `now`. Its number
-  says then that it was the other file; `maker/drafts.js` asks again only once it knows a newer number of that one. `used` is `true` when nothing
+  says then that it was the other file; `maker/drafts.js` never asks twice with the same one. `used` is `true` when nothing
   was left in the draft. In both cases `deleted()` never lists it. Both hosts still have the last one of an id for a while, and bring
   it back for its number (`restore(id, on)`, in the app with its `which`); in the preview it's the first to go when there is no room.
 - `deleted()` is the same. The menu leaves out one that says nothing its companion or its skin doesn't say: the drawing, the name, and that
