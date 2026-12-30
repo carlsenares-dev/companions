@@ -245,7 +245,7 @@ async function sit(t, w, window, { whose = BIT, skins = window.skins, on = [whos
       me.panel.openMake(); await passes(100);
       if (!find('made:bin')) return [];
       await me.press('made:bin');
-      return all$('.bin .tile.gone').map(el => ({ text: text(el), name: text(el.querySelector('.name span')), async back() { el.querySelector('button').click(); await passes(100); } })).filter(one => one.text.includes(name));
+      return all$('.bin .tile.gone').map(el => ({ text: text(el), name: text(el.querySelector('.name span')), canBeBack: !!el.querySelector('button'), async back() { el.querySelector('button').click(); await passes(100); } })).filter(one => one.text.includes(name));
     },
     async finish() { return over(me.panel.finish(), 'the window can close'); },
   });
@@ -1254,7 +1254,7 @@ each('Delete, Discard and Undo are pressed twice: once is what is done', async (
   me.bystanders();
 });
 
-each('A companion somebody made is deleted itself: its deleted skins aren’t listed meanwhile, and are again when it’s back', async (t, kind, whose) => {
+each('A companion somebody made is deleted itself: its deleted skins wait for it without a button meanwhile, and can be brought back when it’s back', async (t, kind, whose) => {
   const me = await begin(t, kind, { whose });
   await has(me.window, whose, 'Sunset', STARTER[7]); await settle();
   const look = keptIn(me, 'Sunset');
@@ -1262,7 +1262,8 @@ each('A companion somebody made is deleted itself: its deleted skins aren’t li
   await me.does('discard', 'Half'); await passes(100);
   await me.does('delete', 'Sunset'); await passes(11000);
   const gone = await goes(me, me.window);
-  assert.deepEqual((await me.bin(words('editor.skin.title', { name: 'Pebble' }))).length, 0);
+  const waiting = await me.bin(words('editor.skin.title', { name: 'Pebble' }));
+  assert.deepEqual(waiting.map(({ name, text, canBeBack }) => [name, text.includes(words('made.bin.first', { name: 'Pebble' })), canBeBack]).sort(), [['Half', true, false], ['Sunset', true, false]]);
   assert.equal((await over(me.window.drafts.restore(ID, gone.rev))).refused, undefined); await settle();
   for (const name of ['Sunset', 'Half']) { const [row] = await me.bin(name); assert.ok(row, name); await row.back(); }
   await me.page(whose);

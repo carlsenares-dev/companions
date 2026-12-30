@@ -4,7 +4,7 @@
 // belong to, and their size goes by the screen's.
 
 import { clockNow } from '../clock.js';
-import { env, density, lerp, clamp, rand, pick, hash, easeOut } from '../core.js';
+import { env, density, lerp, clamp, rand, pick, hash, easeOut, easeInOut } from '../core.js';
 import { props } from '../stage.js';
 import { floorY } from '../world.js';
 import { blit, bounds } from '../pixels.js';
@@ -85,12 +85,12 @@ function slab(h, fire) {
 const SLABS = [[12, 0, 0.2], [24, 1, 0.44], [18, 2, 0.05], [33, 2, 0.68]];
 
 // Tongues of fire standing on the ground at (x, y), out to `n` squares of u to either side, high(c) of them high and `wide` across:
-// white-hot at the root, deep red at the tip.
-const BANDS = [0.14, 0.36, 0.62, 0.85, 1];
+// white-hot at the root, deep red at the tip. They sway from one height to the next: as tall as the screen, they'd flash if they jumped.
+const BANDS = [0.14, 0.36, 0.62, 0.85, 1], SWAYS = 240;           // (ms from one height to the next)
 function tongues(x, y, u, n, high, fire, now, wide = 1) {
-  const ctx = env.ctx, beat = Math.floor(now / 65), to = (c, a, b, k) => { ctx.fillStyle = fire[k]; ctx.fillRect(Math.round(x + (c - wide / 2) * u), y - b * u, u * wide, (b - a) * u); };
+  const ctx = env.ctx, beat = Math.floor(now / SWAYS), on = easeInOut(now / SWAYS - beat), to = (c, a, b, k) => { ctx.fillStyle = fire[k]; ctx.fillRect(Math.round(x + (c - wide / 2) * u), y - b * u, u * wide, (b - a) * u); };
   for (let c = -Math.ceil(n / wide) * wide; c <= n; c += wide) if (x + (c + wide) * u > 0 && x + (c - wide) * u < env.W) {
-    const h = high(c, Math.abs(c)) * (0.86 + 0.14 * Math.sin(c * 0.9 + now / 60) + 0.34 * (hash(c, beat, 3) - 0.5));
+    const h = high(c, Math.abs(c)) * (0.86 + 0.14 * Math.sin(c * 0.9 + now / 150) + 0.34 * (lerp(hash(c, beat, 3), hash(c, beat + 1, 3), on) - 0.5));
     let from = 0;
     BANDS.forEach((part, k) => { const end = Math.round(h * part); if (end > from) { to(c, from, end, k); from = end; } });
     if (from > 3 && hash(c, beat, 5) < 0.3) to(c, from + 1, from + 2, 2);     // a lick that has come off
@@ -126,8 +126,8 @@ function greatBlow(me, seen, fire, size, made, reach) {
   blow.misses = place => { blow.foe = lastSeen(place); blow.missed = true; reach = Math.min(reach, room() / u); };
   // The fire that bursts up as it lands: a pillar, and a crown thrown outward, that fall back again.
   const burst = now => {
-    const t = age(now), up = Math.min(1, t / 90), falls = (from, ms) => up * rows * Math.min(1, Math.exp((from - t) / ms));
-    const pillar = falls(240, 240) * 0.8, crown = falls(180, 300) * (many ? 0.7 : 1), out = rows * (0.07 + 0.19 * easeOut(Math.min(1, t / 420))), rest = 5 * up * clamp((1700 - t) / 900, 0, 1);
+    const t = age(now), up = Math.min(1, t / 130), falls = (from, ms) => up * rows * Math.min(1, Math.exp((from - t) / ms));
+    const pillar = falls(400, 260) * 0.8, crown = falls(340, 300) * (many ? 0.7 : 1), out = rows * (0.07 + 0.19 * easeOut(Math.min(1, t / 420))), rest = 5 * up * clamp((1700 - t) / 900, 0, 1);
     tongues(blow.x, blow.floor, u, Math.ceil(rows * 0.44), (c, d) => pillar * bell(d / half / 0.85) + crown * (0.42 * bell((d - out) / rows / 0.07) + 0.3 * bell(d / rows / 0.14)) + rest * bell(d / rows / 0.2), fire, now, many ? 2 : 1);
   };
   // The light that falls on the foe, narrower and narrower (not drawn by itself: it belongs behind the clouds).
@@ -147,7 +147,7 @@ function greatBlow(me, seen, fire, size, made, reach) {
       const it = made.slabs[which], out = easeOut(clamp((t - 30 - i * 40) / 140, 0, 1)) * (1 - blow.sink ** 2);
       if (out > 0) for (const side of [-1, 1]) it.draw(blow.x + side * (half / 2 + off * rows / 90) * u, blow.floor + 2 * u + (1 - out) * it.tall * 1.1, side * tilt, side < 0);
     });
-    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (t < 0 ? 0 : 0.018 * Math.sin(t / 21) * Math.exp(-t / 300))); }
+    if (blow.peek > 0) { const { x, y } = blow.at(left()); made.spear.draw(x, y, blow.angle + (t < 0 ? 0 : 0.016 * Math.sin(t / 36) * Math.exp(-t / 300))); }
     ctx.restore();
     if (t >= 300 && t < 1700) burst(now);                          // (behind the foe by now: it's to be seen going down)
     if (blow.k > 0) {
@@ -159,8 +159,8 @@ function greatBlow(me, seen, fire, size, made, reach) {
   blow.drawFront = now => {
     const t = age(now), far = reach * t / 620;
     if (t < 0) return;
-    if (t < 300) burst(now);
     if (far < reach) tongues(blow.x, blow.floor, u, Math.ceil(far) + 3, (c, d) => rows * 0.17 * (1 - 0.6 * far / reach) * Math.exp(d > far ? (far - d) / 1.2 : (d - far) / 6), fire, now, many ? 2 : 1);   // the wave along the ground
+    if (t < 300) burst(now);                                       // (over the wave: their fires would flicker in each other)
   };
   // It has landed: the ground shakes and breaks, rocks and sparks fly.
   blow.land = () => {

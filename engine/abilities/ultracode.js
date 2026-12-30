@@ -576,12 +576,14 @@ async function ultracode(g, targets, strike, slips) {
     await until(S.swingAt - 370, now => { all(now); S.giant.look(part(now, opens, 170)); });
     p.armL = p.armR = 'up';
     await until(S.swingAt, now => { all(now); const t = part(now, S.swingAt - 370, 290); S.turn = t < 1 ? lerp(REST, RAISED, easeInOut(t)) : lerp(RAISED, BACKWARD, part(now, S.swingAt - 80, 80)); });
-    // One blow.
+    // One blow. (All of it trembles with that, smoothly: as large as it is, it would flash if it jumped about.)
+    let hit = null;
+    const trembles = now => Math.round(s * Math.sin((now - (hit ??= now)) / 32));
     S.front = true;
     p.armL = p.armR = 'down'; p[arm] = 'hold';
-    await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.struck) ? Math.round(rand(-1, 1) * s) : 0; });
+    await until(S.struckAt, now => { all(now); S.turn = S.armAt(part(now, S.swingAt, SWING)); S.shake = S.hold.some(one => one.struck) ? trembles(now) : 0; });
     const t0 = clockNow(), low = S.turn;
-    await until(t0 + 280, now => { S.shake = Math.round(rand(-1, 1) * s * (1 - part(now, t0, 260))); });
+    await until(t0 + 280, now => { S.shake = Math.round(trembles(now) * (1 - part(now, t0, 260))); });
     S.shake = 0;
     // Done. The giant salutes, and so does Clawd.
     if (S.hold.some(one => one.struck)) strip.done = clockNow();
