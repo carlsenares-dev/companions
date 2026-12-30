@@ -3,8 +3,9 @@
 // one bumps it awake. The bubble gets bigger, and bigger: this will be something really long. Enter! "ok".
 // It's very pleased with how that came out.
 
-import { env, wait, animate, lerp, clamp, easeInOut, rand, isCurrent, readable } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeInOut, rand, isCurrent, readable, may } from '../core.js';
 import { clockNow } from '../clock.js';
+import { blendHex } from '../color.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -32,7 +33,7 @@ function box(ctx, x, y, w, h, u) {
 
 // The bubble over its head: `w`, `h` its size, `k` how far it has popped in, `pace` how fast the dots go (0: they
 // stop), `dots`: each one's own place ({ x, y } off its usual one, `tired` 0..1), or the `text` it says.
-function typingProp(me) {
+function typingProp(me, quiet = false) {
   const prop = { kind: 'typing', owner: me, w: SMALL[0], h: SMALL[1], k: 0, pace: 1, phase: 0, last: clockNow(), text: null, shake: 0,
     dots: COLS.map(() => ({ x: 0, y: 0, tired: 0 })), drawFront(now) {
       prop.phase += (now - prop.last) / 1000 * prop.pace; prop.last = now;
@@ -40,11 +41,20 @@ function typingProp(me) {
       const s = me.s, ctx = env.ctx, y = (me.bbox ? me.bbox.t : me.y - 14 * s) - s, k = prop.k;
       const x = me.x + (prop.shake ? Math.round(Math.sin(now / 17) * prop.shake) * s : 0);
       ctx.save();
-      ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y);
-      if (prop.text) {
+      if (quiet) {
+        ctx.globalAlpha *= k;
+        const { L, T } = box(ctx, x, y, 14, 7, s);
+        prop.dots.forEach((d, i) => {
+          ctx.fillStyle = blendHex(DOT, DOT_LOW, d.tired);
+          ctx.fillRect(L + (2 + COLS[i] + Math.round(d.x)) * s, T + (3 + Math.round(d.y)) * s, 2 * s, (2 - Math.round(d.tired)) * s);
+        });
+      } else {
+        ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y);
+      }
+      if (!quiet && prop.text) {
         const u = Math.max(1, Math.round(readable(s) * 0.5)), { L, T } = box(ctx, x, y, textWidth(prop.text) + 8, 11, u);
         drawText(ctx, prop.text, L + 4 * u, T + 3 * u, u, DOT);
-      } else {
+      } else if (!quiet) {
         const w = Math.round(prop.w), h = Math.round(prop.h), { L, T } = box(ctx, x, y, w, h, s);
         const big = Math.max(1, Math.min(2, Math.floor(h / 8))), c0 = (w - 10 * big) / 2, r0 = (h - 2 * big) / 2;
         prop.dots.forEach((d, i) => {
@@ -57,6 +67,31 @@ function typingProp(me) {
     } };
   props.add(prop);
   return prop;
+}
+
+// Three dots take turns rising, until one dozes and its neighbor leans over to wake it.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const eyes = p.eyes;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const bubble = typingProp(me, true), [, mid, last] = bubble.dots;
+  const lift = (dot, t) => { dot.y = -2 * Math.sin(Math.PI * clamp(t, 0, 1)) ** 2; };
+  try {
+    p.eyes = 'up';
+    await animate(850, g, t => { bubble.k = t; });
+    await animate(4100, g, t => { bubble.dots.forEach((d, i) => lift(d, (4100 * t - i * 1200) / 1700)); });
+    await animate(1050, g, t => { last.tired = easeInOut(t); last.y = 2 * last.tired; });
+    await wait(750, g);
+    await animate(1100, g, t => { mid.x = 2 * easeInOut(t); mid.y = easeInOut(t); });
+    await animate(1300, g, t => { const k = easeInOut(t); last.tired = 1 - k; last.y = 2 * (1 - k); mid.x = 2 * (1 - k); mid.y = 1 - k; });
+    p.eyes = 'closed';
+    await animate(900, g, t => { bubble.k = 1 - t; });
+  } finally {
+    props.delete(bubble);
+    p.eyes = eyes;
+  }
 }
 
 // The keyboard at its front: its keys light up where it hits them (`busy`: how many a second).
@@ -76,8 +111,9 @@ function boardProp(me) {
 
 export default {
   label: 'Types forever',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor || !itsTurn(me, 'typesforages', 2, 5)) return;

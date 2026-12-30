@@ -2,7 +2,8 @@
 // the one that held his arm, and his leg. He has needle and thread, and sews both on again: the leg where the arm was,
 // and the arm where the leg was. It holds. He waves with it. Then he has another look at it, and does it all over again.
 
-import { wait, animate, lerp, isCurrent, easeInOut, easeOut } from '../core.js';
+import { may, env, wait, animate, lerp, isCurrent, easeInOut, easeOut } from '../core.js';
+import { blendHex } from '../color.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -38,10 +39,57 @@ async function sew(g, L, on, angle = 0) {
   pulse(me, 'squash');
 }
 
+// He tucks a loose thread back in with three stitches and flexes his hand.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const seam = { kind: 'thread', owner: me, alpha: 0, length: 5, turn: 0, needle: 0, drawFront(now) {
+    const s = me.s, a = onBody(me, SHOULDER);
+    const x = me.x + Math.floor((a.x - me.x) / s) * s, y = me.y + Math.floor((a.y - me.y) / s) * s;
+    const end = { x: x + Math.round(0.6 * seam.length + seam.needle) * s, y: y + Math.round(0.7 * seam.length + Math.sin(seam.turn)) * s };   // it hangs down
+    const color = blendHex(lookOf(me).color(THREAD, 0, 0, now), '#444164', 0.6);
+    drawThread(me, { x, y }, end, now, 0, { unit: s, color });
+    if (seam.needle > 0) {
+      const ctx = env.ctx;
+      ctx.save();
+      ctx.globalAlpha *= seam.needle;
+      drawNeedle(me, end.x, end.y, 0.75 + seam.turn * 0.4, now, '#6F7586');
+      ctx.restore();
+    }
+  } };
+  props.add(seam);
+  let arm = null;
+  try {
+    p.eyes = 'right';
+    await animate(950, g, t => { seam.alpha = t; });
+    await wait(800, g);
+    await animate(850, g, t => { seam.needle = t; });
+    for (let k = 0; k < 3; k++) {
+      await animate(1600, g, t => {
+        seam.turn = Math.PI * 2 * t;
+        seam.length = Math.max(0, 5 - 2 * (k + easeInOut(t)));
+      });
+    }
+    await animate(1000, g, t => { seam.alpha = 1 - t; seam.needle = 1 - t; });
+    arm = limbProp(me, 'arm', { flex: true });
+    p.armR = 'none';
+    await animate(950, g, t => { arm.angle = -1.65 * easeInOut(t); });
+    await animate(1500, g, t => { arm.bend = -1.25 * Math.sin(Math.PI * t) ** 2; });
+    await animate(950, g, t => { arm.angle = -1.65 * (1 - easeInOut(t)); });
+  } finally {
+    props.delete(seam);
+    if (arm) props.delete(arm);
+    Object.assign(p, { armR: 'side', eyes: 'center' });
+  }
+}
+
 export default {
   label: 'Sews wrong',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

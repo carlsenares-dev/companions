@@ -5,7 +5,7 @@
 // Its design draws the look "puffed", a size of its own.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, rand, pick, lerp } from '../core.js';
+import { may, env, wait, animate, rand, pick, lerp } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -14,6 +14,7 @@ import * as fx from '../particles.js';
 import { wisps } from './woolcloud.js';
 
 const SPARK = ['#FFFFFF', '#FFF3B0', '#FFD84A'];
+const ZIGZAG = [[0, 0], [1, -1], [1, -2], [2, -3]];
 
 // Little sparks crackling over its wool: a zigzag of three or four pixels for a moment here, then there.
 // power 0..1: how many at once.
@@ -27,18 +28,49 @@ function crackle(me) {
     }
     c.sparks = c.sparks.filter(q => q.until > now);
     for (const q of c.sparks) {
-      env.ctx.fillStyle = q.color;
-      for (const [i, j] of [[0, 0], [1, -1], [1, -2], [2, -3]]) env.ctx.fillRect(Math.round(me.x + (q.x + i * q.dx) * s), Math.round(me.y - me.jump + (q.y + j) * s), s, s);
+      for (const [i, j, color] of q.px ?? ZIGZAG) {
+        env.ctx.fillStyle = color ?? q.color;
+        env.ctx.fillRect(Math.round(me.x + (q.x + i * q.dx) * s), Math.round(me.y - me.jump + (q.y + j) * s), s, s);
+      }
     }
   } };
   props.add(c);
   return c;
 }
 
+// One little bolt to look at, [column, row, color]: (0, 0) is where it leaves the wool.
+const BOLT = [[2, -4, '#FFC93C'], [1, -3, '#FFC93C'], [0, -2, '#F2A51E'], [1, -2, '#F2A51E'], [2, -2, '#F2A51E'], [1, -1, '#CC761A'], [0, 0, '#CC761A']];
+
+// The fleece fills out, three little sparks crackle over it and it settles flat.
+async function fluffs(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { target } = me, { eyes } = p;
+  setShape(me, 'normal');
+  const sparks = crackle(me), { bw, bh } = me.shapes.normal;
+  const fill = t => { me.target.bw = bw + Math.round(4 * t); me.target.bh = bh + Math.round(2 * t); };
+  try {
+    await animate(2600, g, fill);
+    for (const [x, y, dx, gaze] of [[-7, -10, -1, 'left'], [6, -11, 1, 'right'], [3, -14, 1, 'up']]) {
+      p.eyes = gaze;
+      sparks.alpha = 0;
+      sparks.sparks = [{ x, y, dx, until: Infinity, px: BOLT }];
+      await animate(2000, g, t => { sparks.alpha = Math.min(1, 1.5 * Math.abs(Math.sin(2 * Math.PI * t))); });      // it comes twice
+    }
+    p.eyes = 'down';
+    await animate(2600, g, t => fill(1 - t));
+  } finally {
+    props.delete(sparks);
+    me.target = target;
+    p.eyes = eyes;
+  }
+}
+
 export default {
   label: 'Electric wool',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return fluffs(g);
     const me = g.me, p = me.pose, s = me.s, body = me.design.body, art = body.variants.puffed.art;
     standHere(me);
     if (!me.anchor) return;

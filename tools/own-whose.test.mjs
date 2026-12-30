@@ -3,6 +3,7 @@
 //   node --test tools/own-whose.test.mjs
 import { colored, settle, skinWindows } from './lib/skin-windows.mjs';   // (first: it brings what the engine needs of a page while it loads)
 import test, { mock } from 'node:test';
+import { isMadeId } from '../engine/made-file.js';
 import assert from 'node:assert/strict';
 import { ID, put, small, tinted, withTinted } from './lib/drawn-skins.mjs';
 import { everyMoment } from './lib/made-plays.mjs';
@@ -21,9 +22,9 @@ const skinFile = (id, of = 'bit') => writeSkin({ for: of, skin: colored(1, id) }
 // What whose() says, held against the list of every companion there is.
 function whose(window, kind) {
   const its = window[kind], every = new Set([...window.runtime.getCompanions(), ...window.drafts.all({ every: true }).map(({ id }) => id), NEWCOMER, 'nobody']);
-  const has = id => Object.values(its.list(id)).some(part => (Array.isArray(part) ? part.length > 0 : !!part)), said = its.whose();
+  const has = id => Object.values(its.list(id)).some(part => (Array.isArray(part) ? part.length > 0 : !!part)), said = its.whose(), isOnItsPage = id => kind === 'animations' && isMadeId(id);   // (those of a companion somebody made are said by its own page alone)
   assert.equal(new Set(said).size, said.length, 'nobody twice');
-  assert.deepEqual([...said].sort(), [...every].filter(has).sort());
+  assert.deepEqual([...said].sort(), [...every].filter(id => !isOnItsPage(id) && has(id)).sort());
   return [...said].sort();
 }
 const both = window => [whose(window, 'skins'), whose(window, 'animations')];
@@ -97,7 +98,7 @@ test('of the companions somebody made, those with a skin; not one that is delete
 });
 
 // ---------- the animations of a companion somebody made ----------
-// They are in its drawing, and nothing in here is for those (its editor is).
+// They are in its file, and whose() doesn't name it for those: its own page has them.
 for (const kind of ['preview', 'app']) test(`a companion somebody made goes with its animations and comes back with all of them, and nothing of them is anywhere else (${kind})`, async t => {
   const w = worldOf(kind), window = await ready(await w.open()), source = everyMoment(small()), file = () => w.made().get(ID);
   t.after(() => { for (const one of [...w.windows]) one.close(); });
@@ -105,7 +106,8 @@ for (const kind of ['preview', 'app']) test(`a companion somebody made goes with
     await put(window, source);
     const before = file(), ids = source.plays.map(play => play.id);
     assert.ok(ids.length >= 4 && ids.every(id => before.includes(id)));
-    assert.deepEqual([both(window), window.animations.list(ID), window.animations.canHave(ID)], [[[], []], { animations: [], drafts: [], missing: [] }, false]);
+    const { animations, drafts, missing } = window.animations.list(ID);
+    assert.deepEqual([both(window), animations.map(({ id }) => id).sort(), drafts, missing, window.animations.canHave(ID)], [[[], []], [...ids].sort(), [], [], false]);
     const { rev } = await window.drafts.remove(ID);
     assert.deepEqual([w.made().size, w.drafts().size, both(window), window.drafts.unfinished()], [0, 0, [[], []], []]);
     const { rows } = await window.drafts.deleted();

@@ -16,7 +16,7 @@ import { travelTo } from '../travel.js';
 import { hooks, standHere, lookAround, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
-import { FILE } from '../props.js';
+import { FILE } from '../game-art.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { drawPill, popIn, unitOf } from './badge.js';

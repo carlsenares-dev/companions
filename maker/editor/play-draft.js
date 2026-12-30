@@ -9,8 +9,9 @@
 //   draft.back()             { source, says, begun }: that, and why it isn't picked any more although it was: "twelve", as below. Else null.
 //                            begun: whether all of its pictures were made since somebody came
 //   draft.problem()          why nobody can go back: no letter left ("colors"), no room ("file") or no draft ("wrong")
-//   draft.used(out)          { source, says, problem, begun }: the companion with it, picked for its moment. out: as play-editor.js's now() gives it,
-//                            for one that was only opened: of that nothing was said. says: null, or why it's in there and not picked: "twelve" (there are as many for now and then, or as many dances, as there can be) or "fileFull" (there's room for
+//   draft.used(out, current) { source, says, problem, begun }: the companion with it, picked for its moment. current: play-editor.js's now(),
+//                            with the state on the grid, even when the draft says something else. Without it, the last draft or out is used.
+//                            says: null, or why it's in there and not picked: "twelve" (there are as many for now and then, or as many dances, as there can be) or "fileFull" (there's room for
 //                            it, but not for playing it, which takes twice as much). With a problem it can't be used as it is
 //   draft.isTold()           whether the host was told anything
 //   draft.isNewest()         whether that is what take() heard of last, and it can stay so
@@ -40,24 +41,26 @@ export function createPlayDraft({ source: start, name, id, tell }) {
   const refused = () => Promise.reject(Object.assign(new Error(problem), { problem }));
   // Why one that was to be picked isn't. (All twelve places for the moment can be taken.)
   const saysOf = got => (got.picked || got.problem ? null : 'twelve');
-  function used(out = null) {
+  function used(out = null, current) {
     // The check can have been for an earlier step.
-    if (unplayable) return { source: now, says: null, problem: problem ?? unplayable, begun };
-    const its = newest ?? out, got = withIt(its, true), asItWas = withIt(its, wasPicked);
-    if (got.problem === 'file' && !asItWas.problem) return { source: asItWas.source, says: 'fileFull', problem: null, begun };
-    return { source: got.source, says: its && saysOf(got), problem: got.problem, begun };
+    const why = current ? current.problem : unplayable && (problem ?? unplayable), madeHere = current?.begun ?? begun;
+    if (why) return { source: now, says: null, problem: why, begun: madeHere };
+    const its = current ? out : newest ?? out, got = withIt(its, true), asItWas = withIt(its, wasPicked);
+    if (got.problem === 'file' && !asItWas.problem) return { source: asItWas.source, says: 'fileFull', problem: null, begun: madeHere };
+    return { source: got.source, says: its && saysOf(got), problem: got.problem, begun: madeHere };
   }
 
   return {
     take(out, why, isBegun = false) {
-      unplayable = why;
-      if (!out && why !== 'none') { problem = why; return refused(); }
+      const opening = !out && (why === 'none' || why === 'opening');
+      unplayable = opening ? null : why;
+      if (!out && !opening) { problem = why; return refused(); }
       newest = out; begun = !!out && isBegun;
       const got = withIt(out, wasPicked), isIn = !got.problem || got.problem === 'file';
       problem = got.problem;
       let answer;
       // (Too large for a file, it's told all the same: whoever closes everything now has it as far as the host can keep it.)
-      if (isIn) { now = got.source; isTold = true; answer = tell(now); }
+      if (isIn && (out || now !== start)) { now = got.source; isTold = true; answer = tell(now); }
       if (!problem) return answer;
       Promise.resolve(answer).catch(() => {});
       return refused();

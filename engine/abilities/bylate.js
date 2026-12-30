@@ -1,7 +1,7 @@
 // What time is it? He holds up his watch, and it says what time it really is, and that is always too late. Off he runs, and loses a glove. He
 // comes back for the glove, runs off, and has lost the watch. He comes back for the watch, has another look at it, and it was yesterday.
 
-import { wait, animate, pick, easeOut, isCurrent } from '../core.js';
+import { wait, animate, pick, easeOut, isCurrent, may, easeInOut } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { standHere } from '../acts.js';
@@ -34,10 +34,49 @@ function lost(me, at, watch) {
 }
 const drops = (o, ms, turn) => t => { o.up = 7 * (1 - Math.min(1, t * ms) ** 2); o.turn = turn * Math.sin(Math.min(1, t * ms) * Math.PI) + (turn > 0.5 ? 0.35 * Math.min(1, t * ms) : 0); };
 
+// He checks the watch, listens to it, checks again and lets out a little sigh.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target, rot } = me, { grip, armR, eyes } = p;
+  const px = itemPx(me, 'watch');
+  let ear = 0;
+  const watch = { kind: 'bigwatch', owner: me, drawFront(now) {
+    const s = me.s, x = 4 + Math.sin(p.armR) + 1.4 * ear, y = -4 + Math.cos(p.armR) - 5.5 * ear;
+    drawTurned(px, me.x + x * s, me.y + y * s, s, 0, me.look, now);
+  } };
+  const hold = (out, up) => {
+    ear = up;
+    p.armR = 1.4 * out + 1.1 * up; me.rot = rot + 0.07 * up;
+  };
+  try {
+    setShape(me, 'normal', 'front');
+    await wait(600, g);
+    p.grip = EMPTY; hold(0, 0); props.add(watch);
+    p.eyes = 'right';
+    await animate(1200, g, t => hold(easeInOut(t), 0));
+    await wait(1000, g);
+    await animate(1400, g, t => hold(1, easeInOut(t)));
+    p.eyes = 'closed';
+    await wait(1600, g);
+    await animate(1300, g, t => hold(1, 1 - easeInOut(t)));
+    p.eyes = 'right';
+    await wait(1000, g);
+    p.eyes = 'closed';
+    await animate(1800, g, t => { me.rot = rot + 0.075 * Math.sin(Math.PI * t); });
+    p.eyes = 'down';
+    await animate(1200, g, t => hold(1 - easeInOut(t), 0));
+  } finally {
+    props.delete(watch);
+    Object.assign(p, { grip, armR, eyes });
+    me.rot = rot; me.target = target;
+  }
+}
+
 export default {
   label: 'Checks the time',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, { s } = me, out = [], put = o => { out.push(o); return o; };
     standHere(me);
     if (!me.anchor) return;

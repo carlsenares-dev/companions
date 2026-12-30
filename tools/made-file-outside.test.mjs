@@ -653,7 +653,7 @@ test('a cut-off picture in a source leaves the drawing usable, and the import re
   assert.equal((await openSkin(skinBytes(cut))).refused?.code, 'damaged');
 });
 
-test('the file limit counts bytes of UTF-8 and deep JSON leaves the design usable', () => {
+test('the file limit counts bytes of UTF-8 and deep JSON is damaged', () => {
   const good = file(courier);
   const padded = good + ' '.repeat(LIMIT - Buffer.byteLength(good));
   assert.equal(Buffer.byteLength(padded), LIMIT);
@@ -668,9 +668,9 @@ test('the file limit counts bytes of UTF-8 and deep JSON leaves the design usabl
   assert.deepEqual(readMade(wide.replace('日', '日x'), readSource), { problem: 'damaged' });
   const deep = '['.repeat(30000) + '0' + ']'.repeat(30000);
   const withSource = good.slice(0, -1) + `,"source":${deep}}`;
-  assert.deepEqual(readMade(withSource, readSource), { design: courier, source: null, locked: true });
+  assert.deepEqual(readMade(withSource, readSource), { problem: 'damaged' });
   const withBody = good.replace('"gap":0.01', `"gap":${deep}`);
-  assert.deepEqual(readMade(withBody, readSource), { problem: 'refused' });
+  assert.deepEqual(readMade(withBody, readSource), { problem: 'damaged' });
 });
 
 test('reading a good file and dense files at the limit takes under 50 ms each', async t => {

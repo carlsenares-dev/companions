@@ -17,6 +17,7 @@ import { bodyPoint } from './snooze.js';
 // carved face dark.
 const LEVELS = {
   full: null,
+  steady: { y: 'Y', E: 'Y', Z: 'Y', x: 'Y', z: 'Y' },
   bright: { Z: 'Y', y: 'Y', E: 'Y', x: 'Y', z: 'y' },                // flaring up: white-hot all through
   low: { Y: 'y', Z: 'y', y: 'z', E: 'z', x: 'z' },                   // burning low
   ember: { Y: 'z', Z: 'z', y: 'r', E: 'r', x: 'r', z: 'r' },         // nearly out: a red glow

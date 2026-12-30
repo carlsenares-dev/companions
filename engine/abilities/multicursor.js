@@ -10,7 +10,7 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, chance, isCurrent, easeOut, easeInOut } from '../core.js';
-import { cast, setShape, snapShape } from '../companion.js';
+import { cast, setShape, snapShape, standingReach, heightOf as dressedHeight } from '../companion.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
 import { props } from '../stage.js';
@@ -168,7 +168,9 @@ export default {
     // With others only now and then (less often, or never, as the screen's pace for getting together says); asked to
     // (a Show me), whenever somebody is about.
     const due = !me.idle || clockNow() - (me.everywhereAt ?? -Infinity) > AGAIN * gatherings().wait;
-    const friends = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s)
+    // The friends copy the squash (one column wider) and tip over about their feet.
+    const friends = due && chance(me.idle ? 0.6 : 1) ? cast.filter(o => free(me, o) && Math.hypot(o.x - me.x, o.y - me.y) < NEAR * me.s
+      && Math.min(o.x, env.W - o.x) >= Math.hypot((standingReach(o) + 1) * o.s, dressedHeight(o)))
       .sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x)).slice(0, FRIENDS) : [];
     if (friends.length && hooks.playWith?.(me, friends, everywhere)) { me.everywhereAt = clockNow(); return; }      // together from here
     await everywhere([g]);

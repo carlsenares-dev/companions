@@ -8,6 +8,7 @@
 // weapons.js); the fire is its outfit's (fire.js).
 
 import { wait, animate, lerp, clamp, rand, pick, easeOut, easeInOut } from '../core.js';
+import { flurry } from './knockback.js';
 import { setShape, pulse } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
@@ -78,6 +79,7 @@ export default {
       fx.star(q.x, q.y - 3 * s, 420);
       slam(me, q.x, base, 0.55, true);
       pulse(me, 'sideSquash');
+      flurry(g, mite, 100, 0.5);
       mite.hit = 1;
       // Pinned: its fire runs down the shaft into the pest.
       await animate(420, g, t => {

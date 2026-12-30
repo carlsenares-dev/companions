@@ -7,11 +7,11 @@
 // and what it guesses goes by the picture's color.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, clamp, pick, isCurrent, easeOut, still } from '../core.js';
-import { cast, setShape, pulse } from '../companion.js';
+import { env, wait, animate, clamp, pick, isCurrent, easeOut, still, may } from '../core.js';
+import { cast, setShape, pulse, rigOf } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { colorOf, bounds } from '../pixels.js';
-import { hexToRgb, rgbToHex, toLab } from '../color.js';
+import { blendHex, hexToRgb, rgbToHex, toLab, opaque } from '../color.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { bubbleOf, saying } from '../speech.js';
@@ -60,6 +60,82 @@ function tintOf(rows) {
   return hue < 25 || hue > 300 ? 'pink' : hue < 105 ? 'warm' : hue < 190 ? 'green' : 'blue';
 }
 
+function pictureRim(box, L, T, W, R, u, foot = 3) {
+  box(L - R - u, T - R, W + 2 * R + 2 * u, W + 2 * R + foot * u, EDGE); box(L - R, T - R - u, W + 2 * R, W + 2 * R + (foot + 2) * u, EDGE);
+  box(L - R, T - R, W + 2 * R, W + 2 * R + foot * u, FRAME);
+}
+
+// Its own portrait comes into focus above its head while the ring turns.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, variant, swap } = p, veil = me.veil;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const rows = portraitOf(me), side = 8, W = side + 4;
+  const loads = [2, 4, side, rows.length].map(n => {
+    const art = coarse(rows, n), edge = i => Math.round(i * side / art.length), cells = [];
+    art.forEach((row, r) => row.forEach((color, c) => {
+      for (let y = edge(r); y < edge(r + 1); y++) for (let x = edge(c); x < edge(c + 1); x++) cells[y * side + x] = color;
+    }));
+    return cells;
+  });
+  const frame = { kind: 'loadingPicture', owner: me, alpha: 0, shown: 0, part: 0, drawFront() {
+    const s = me.s, ctx = env.ctx, x = Math.round(clamp(me.x - W / 2 * s, 0, Math.max(0, env.W - W * s))), y = Math.round((me.bbox?.t ?? me.y - 14 * s) - 13 * s);
+    const box = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x + c * s, y + r * s, w * s, h * s); };
+    ctx.save(); ctx.globalAlpha *= frame.alpha;
+    pictureRim(box, 2, 2, side, 1, 1, 0);
+    const a = loads[frame.shown], b = loads[frame.shown + 1];
+    a.forEach((color, i) => box(2 + i % side, 2 + Math.floor(i / side), 1, 1, b ? blendHex(color, b[i], frame.part) : color));
+    ctx.restore();
+  } };
+  let step = 0, mix = 0;
+  const ring = /^@[RGY]$/;
+  if (!veil) me.veil = (rig, now) => {
+    if (!mix) return null;
+    const { variant, swap } = p;
+    let next;
+    try {
+      ringAt(me, (step + 1) / 12);
+      next = rigOf(me, now);
+    } finally { Object.assign(p, { variant, swap }); }
+    return rig.layers.map((layer, i) => {
+      if (!layer.px) return layer;
+      const to = new Map((next.layers[i]?.px ?? []).filter(([, , tag]) => ring.test(tag)).map(cell => [cell[0] + ',' + cell[1], cell]));
+      return { ...layer, px: layer.px.map(cell => {
+        const [c, r, tag, ink] = cell, other = to.get(c + ',' + r);
+        if (!other || !ring.test(tag)) return cell;
+        const a = colorOf(tag, c, r, now, me.look, ink), b = colorOf(other[2], c, r, now, me.look, other[3]);
+        if (a === b) return cell;
+        const alpha = Math.round(opaque(a) + (opaque(b) - opaque(a)) * mix);
+        return [c, r, blendHex(a, b, mix) + (alpha === 255 ? '' : alpha.toString(16).padStart(2, '0'))];
+      }) };
+    });
+  };
+  props.add(frame);
+  try {
+    p.eyes = 'up';
+    await animate(950, g, t => { frame.alpha = t; });
+    await wait(800, g);
+    for (let i = 0; i < loads.length - 1; i++) {
+      await animate(2600, g, t => {
+        frame.part = easeOut(t);
+        const turn = 4 * (i + t);
+        step = Math.floor(turn); mix = turn - step;
+        ringAt(me, step / 12);
+      });
+      frame.shown++; frame.part = 0;
+    }
+    p.eyes = 'closed';
+    await wait(2000, g);
+    await animate(950, g, t => { frame.alpha = 1 - t; });
+  } finally {
+    props.delete(frame);
+    me.veil = veil;
+    Object.assign(p, { eyes, variant, swap });
+  }
+}
+
 export async function guessing(g, who = null) {
   const me = g.me, p = me.pose, s = me.s;
   standHere(me);
@@ -84,8 +160,7 @@ export async function guessing(g, who = null) {
     const box = (l, t, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(l, t, w, h); };
     const W = SIZE * u, L = -Math.round(W / 2), T = -(SIZE + RIM + 5) * u, R = RIM * u;
     if (place) for (const side of [-1, 1]) box(side * 8 * u - u, -2 * u, 2 * u, 2 * u, EDGE);
-    box(L - R - u, T - R, W + 2 * R + 2 * u, W + 2 * R + 3 * u, EDGE); box(L - R, T - R - u, W + 2 * R, W + 2 * R + 5 * u, EDGE);
-    box(L - R, T - R, W + 2 * R, W + 2 * R + 3 * u, FRAME);
+    pictureRim(box, L, T, W, R, u);
     const paint = (squares, down) => {
       const n = squares.length, e = i => Math.round((i * W) / n);
       squares.forEach((row, r) => { if ((r + 0.5) / n <= down || down >= 1) row.forEach((color, c) => box(L + e(c), T + e(r), e(c + 1) - e(c), e(r + 1) - e(r), color)); });
@@ -160,6 +235,6 @@ export async function guessing(g, who = null) {
 
 export default {
   label: 'Picture quiz',
-  size: 'medium',
-  idle: g => guessing(g),
+  size: 'small',
+  idle: g => (may(g, 'medium') ? guessing(g) : quiet(g)),
 };

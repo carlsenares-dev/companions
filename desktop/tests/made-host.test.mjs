@@ -19,6 +19,45 @@ function setUp(options = {}) {
   return { host, asked, heard, screens, cast: (rev, companions) => host.hear({ type: 'cast', rev, companions }) };
 }
 
+test('the two stores delete only the entry in the confirmation and follow the new problem list', async () => {
+  const file = A + '.damaged.json', problem = { id: A, file, problem: 'damaged', stamp: 'first' };
+  const { host, asked, heard } = setUp({ madeProblems: [problem], draftProblems: [problem] });
+  for (const draft of [false, true]) {
+    const store = draft ? host.drafts : host, command = draft ? 'draft_delete' : 'made_delete';
+    const entry = store.problemEntry(store.problems()[0]);
+    const old = entry.remove();
+    await turn();
+    const request = asked.at(-1);
+    assert.deepEqual([request.command, request.args], [command, { id: A, on: 0, entry: { file, stamp: 'first' } }]);
+    host.hear({ type: 'fileProblems', draft, rev: 5, problems: [{ ...problem, stamp: 'second' }] });
+    request.fail('changed');
+    await assert.rejects(old, { code: 'changed' });
+    const done = store.problemEntry(store.problems()[0]).remove();
+    await turn();
+    assert.equal(asked.at(-1).args.entry.stamp, 'second');
+    asked.at(-1).ok(change(A, 6, null));
+    assert.equal(await done, true);
+    assert.deepEqual(store.problems(), []);
+    assert.deepEqual(heard, []);
+    const numbered = store.problemEntry({ id: A, rev: 8 }).remove();
+    await turn();
+    assert.deepEqual(asked.at(-1).args, { id: A, on: 8, entry: { file: A + '.json', stamp: null } });
+    asked.at(-1).ok({ refused: 'gone' });
+    assert.equal(await numbered, false);
+  }
+});
+
+test('a late problem list cannot bring back a repaired file or suppress a different one', () => {
+  const active = { id: A, file: A + '.json', stamp: 'one', problem: 'damaged' };
+  const aside = { ...active, file: A + '.damaged.json' };
+  const { host } = setUp({ madeProblems: [active] });
+  host.hear({ type: 'madeSaved', id: A, rev: 7, text: 'fixed' });
+  host.hear({ type: 'fileProblems', rev: 6, problems: [active, aside] });
+  assert.deepEqual(host.problems(), [aside]);
+  host.hear({ type: 'fileProblems', rev: 8, problems: [active] });
+  assert.deepEqual(host.problems(), [active]);
+});
+
 test('it lists what the app had, and asks the app for each change', async () => {
   const { host, asked } = setUp();
   assert.deepEqual(await host.list(), START);

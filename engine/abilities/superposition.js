@@ -14,11 +14,10 @@
 // sign.
 
 import { clockNow } from '../clock.js';
-import { may, env, tick, wait, animate, rand, chance, lerp, hash } from '../core.js';
+import { may, env, tick, wait, animate, rand, chance, lerp, hash, easeInOut } from '../core.js';
+import { blendHex } from '../color.js';
 import { cast, pulse } from '../companion.js';
-import { buildCompanion } from '../rig.js';
 import { evilLook } from '../skins.js';
-import { blit } from '../pixels.js';
 import { baseOf, arrive } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
@@ -30,6 +29,9 @@ import * as fx from '../particles.js';
 import { squish, turn, wobble } from './bounce.js';
 import { free } from './company.js';
 import { popIn } from './badge.js';
+import { drawCopy } from './onecopy.js';
+
+export { drawCopy };
 
 // ---------- its quantum looks ----------
 // Its shimmer is drawn with five fills from its |0> color to its |1> color (u to y) and their shades
@@ -44,20 +46,6 @@ const settleAs = (me, state) => { me.pose.swap = state == null ? null : STATE[st
 
 // The color of a state in the look it wears now.
 export const stateColor = (me, state, now = clockNow()) => me.look.color('@' + FILL[state ? 4 : 0], 0, 0, now);
-
-// A copy of it drawn at (x, y) (where its feet would be), as it looks now with `pose` changed (its
-// other colors: { swap: OTHER }, its own eyes) and in `shape` (its own by default), `alpha`
-// see-through. Only a drawing, never a companion.
-export function drawCopy(me, now, { x = me.x, y = me.y, s = me.s, alpha = 1, pose = {}, shape = me.shape } = {}) {
-  if (alpha <= 0) return;
-  const look = me.evil ? evilLook(me.design, me.look) : me.look;
-  const rig = buildCompanion(look.design || me.design, { ...me.pose, ...pose, outfit: me.outfit, eyeColors: look.eyes, extra: look.extra,
-    view: me.view, face: me.face, ...shape }, now);
-  const ctx = env.ctx, a = ctx.globalAlpha;
-  ctx.globalAlpha = a * alpha;
-  blit(rig.px, x, y, s, now, look);
-  ctx.globalAlpha = a;
-}
 
 // Copies of it drawn behind everyone while the prop is on stage: copies() gives a list of drawCopy's
 // options, read as it's drawn.
@@ -163,7 +151,11 @@ export async function twoOfIt(gQ, gF = null) {
   standHere(me);
   if (!me.anchor) return;
   const spot = twinSpot(me);
-  if (!spot || !may(gQ, 'big')) { await snapInto(gQ); return; }                 // no room for two: it only flickers into one
+  if (!spot || !may(gQ, 'big')) {
+    if (may(gQ, 'medium', F ? [F] : [])) await snapInto(gQ);
+    else if (!F) await quiet(gQ);
+    return;
+  }
   const base = baseOf(spot), at = () => (base.geom()?.x1 ?? 0) + spot.dx, s = me.s;
   const twin = { alpha: 0, eyes: 'center', blink: false };
   let copies = null;
@@ -227,10 +219,41 @@ export async function twoOfIt(gQ, gF = null) {
   }
 }
 
+// Its shimmer washes from one color to another and rests there with its eyes shut.
+async function quiet(g) {
+  const me = g.me, tint = me.tint, eyes = me.pose.eyes;
+  if (!me.anchor) return;
+  const wash = (k, strength = 1) => {
+    const look = me.evil ? evilLook(me.design, me.look) : me.look, now = clockNow(), colors = new Map();
+    for (const ramp of [FILL, SHADE]) {
+      const row = [...ramp].map(c => look.color('@' + c, 0, 0, now));
+      const color = blendHex(row[0], row[4], k);
+      for (const c of row) colors.set(c, blendHex(c, color, strength));
+    }
+    me.tint = c => {
+      const color = colors.get(c) ?? c;
+      return tint ? tint(color) : color;
+    };
+  };
+  try {
+    await animate(1250, g, t => wash(0, easeInOut(t)));
+    await wait(650, g);
+    await animate(1450, g, t => wash(0.55 * easeInOut(t)));
+    await animate(1600, g, t => wash(lerp(0.55, 1, easeInOut(t))));
+    me.pose.eyes = 'closed';
+    await wait(1550, g);
+    await animate(1250, g, t => wash(1, 1 - easeInOut(t)));
+  } finally {
+    me.tint = tint;
+    me.pose.eyes = eyes;
+  }
+}
+
 export default {
   label: 'In two places',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

@@ -28,6 +28,7 @@ function onWall(me) {
 export default {
   label: 'Climbs walls',
   size: 'medium',
+  withoutWall: 'leafboat',
   goes: climb.goes,
   async travel(spot, g, from) {
     const me = g.me;

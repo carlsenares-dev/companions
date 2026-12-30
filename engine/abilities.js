@@ -14,11 +14,13 @@
 //     down: true,                                           // ... that only goes down (the baby dragon fluttering)
 //     up: true,                                             // ... that only goes up (a tower tipping over onto a window)
 //     often: 1,                                             // ... that comes only now and then (6: as often as any other)
+//     withoutWall: 'leafboat',                             // ... a climb that can leave over the top of the screen if this other way is enabled
 //     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pestkinds.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },
 //     idle: async g => { ... },                             // something it does now and then on its own
+//     smallTrip: (me, dx, dy) => true,                      // a near trip that has a small way in Ambient and Relaxed
 //     room: me => true,                                     // ... that says itself whether there's room for it where it is, before it is picked (idle-room.js): then
 //                                                           // nobody measures how far it reaches (tools/idle-reach.mjs). It asks the same again as it begins
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump

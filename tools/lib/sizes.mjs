@@ -36,8 +36,7 @@ export async function allAbilities(folder = new URL('../../engine/abilities/', i
   return out;
 }
 
-// What one ability offers, with its sizes: [{ kind, size }]. (The skins' moves have none yet: they count as big.)
-export const sized = name => !name.startsWith('player');
+// What one ability offers, with its sizes: [{ kind, size }].
 export const partsOf = ability => Object.entries(PARTS).filter(([, part]) => part.of(ability)).map(([kind, part]) => ({ kind, size: part.size(ability) }));
 
 // What a design has of its own: [{ kind, name, size }].

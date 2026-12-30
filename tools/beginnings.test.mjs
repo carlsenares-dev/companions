@@ -5,21 +5,26 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { limbColors } from '../engine/arms.js';
-import { airborne } from '../engine/catalog.js';
+import { mainOf } from '../engine/at-rest.js';
+import { asDrawing } from '../engine/block.js';
+import { airborne, possible } from '../engine/catalog.js';
 import { cleanDesign, kindOf } from '../engine/design-check.js';
-import { layPlays } from '../engine/lay-plays.js';
+import { howLaid, layPlays } from '../engine/lay-plays.js';
+import { LONGEST } from '../engine/play-moments.js';
 import { cleanAnimation, cleanPlay, writeAnimation } from '../engine/own-file.js';
-import { roundMs, shapeIn } from '../engine/play-pictures.js';
+import { pictureAt, roundMs, roundOf, shapeIn } from '../engine/play-pictures.js';
 import { colorOf } from '../engine/pixels.js';
 import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { figureOf, standingFigure } from '../engine/standing.js';
-import { begin, beginnings, headIn, headOn, retimed, withHeads } from '../engine/beginnings.js';
+import { begin, beginnings, headIn, headOn, readyPictures, retimed, withHeads } from '../engine/beginnings.js';
 import { build } from '../maker/plans/free.js';
 import { anySource, anyWalker } from './lib/drawn-sources.mjs';
+import { extras, movementBodies } from './lib/movement-bodies.mjs';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
-const ours = read('companions/index.json').map(id => read(`companions/${id}/design.json`)).filter(({ body }) => body.kind === 'art'), byId = id => ours.find(design => design.id === id), VIEWS = ['front', 'side'], ID = 'my-000000000001';
+const designs = read('companions/index.json').map(id => read(`companions/${id}/design.json`));
+const ours = designs.filter(({ body }) => body.kind === 'art'), byId = id => ours.find(design => design.id === id), VIEWS = ['front', 'side'], ID = 'my-000000000001';
 const made = Array.from({ length: Number(process.env.DRAWINGS) || 200 }, (_, seed) => (seed % 2 ? anySource : anyWalker)(seed)).flatMap((source, seed) => { const { design } = build(source); return design ? [{ design, source, seed }] : []; });
 
 // The squares of the eyes the engine draws, also those an arm lies over, counted as cellsOf does.
@@ -27,7 +32,7 @@ const eyesOf = (design, view) => { const { lies, lowest } = figureOf(design, vie
 // A figure with all that is asked about it. more: `colors` for its letters.
 function stood(design, view, floats, more) {
   const figure = standingFigure(design, view, more), of = { design, view, floats };
-  return { design, view, floats, figure, of, main: view === 'side' ? design.body.side?.art : design.body.art, get all() { return (this.found ??= beginnings(figure, of)); }, get lies() { return (this.eyes ??= eyesOf(design, view)); }, begin: (id, as) => begin(id, figure, { ...of, as }) };
+  return { design, view, floats, figure, of, main: mainOf(design, view), get all() { return (this.found ??= beginnings(figure, of)); }, get lies() { return (this.eyes ??= eyesOf(design, view)); }, begin: (id, as) => begin(id, figure, { ...of, as }) };
 }
 const oursIn = (id, view = 'front') => stood(byId(id), view, airborne(byId(id)));
 const madeIn = ({ design, source }, view) => stood(design, view, kindOf(design.body) === 'floats', { colors: source.colors });
@@ -37,6 +42,7 @@ const each = (it, ask) => { for (const { id, as } of it.all) for (const one of a
 // ---------- looking at pictures ----------
 const cellsOf = art => { const left = -Math.floor(art[0].length / 2), top = 1 - art.length; return new Map(art.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[`${c + left},${r + top}`, ch]])))); };
 const split = at => at.split(',').map(Number);
+const rightOf = cells => Math.max(...[...cells.keys()].map(at => split(at)[0]));
 // How many pieces a picture is in (touching at a corner is touching), and which empty squares are closed in.
 function groups(squares, beside) {
   const left = new Set(squares), out = [];
@@ -58,19 +64,21 @@ function sound({ figure, main, lies }, play, id, as, name) {
   // (Flying it lies where its main drawing does: `under` rows higher.)
   const stands = cellsOf(figure.art), up = as === 'fly' ? figure.under : 0, eyes = placed(figure, figure.parts.eyes.flat()), arms = new Set(placed(figure, figure.parts.arms.flat()).map(String));
   const hips = Math.min(...placed(figure, figure.parts.legs.flat()).map(([, r]) => r)), { art: [first], art: { length: high } } = play.pictures[0];
+  const startRight = id === 'bump' ? rightOf(cellsOf(play.pictures[0].art)) : 0;
   assert.equal(first.length % 2, figure.art[0].length % 2, name);
   if (as === 'fly') assert.deepEqual([first.length, high], [main[0].length, main.length], name); else assert.ok(first.length >= figure.art[0].length && high >= figure.art.length, name);
-  for (const { art } of play.pictures) {
+  for (const [i, { art }] of play.pictures.entries()) {
     const cells = new Map([...cellsOf(art)].map(([at, ch]) => { const [c, r] = split(at); return [`${c},${r - up}`, ch]; })), ground = Math.max(...[...cells.keys()].map(at => split(at)[1]));
+    const dc = id === 'bump' ? (i === 1 ? -1 : rightOf(cells) - startRight) : 0;
     assert.ok(cells.size >= 4 && ground <= 0, name);
     assert.ok(pieces(cells) <= pieces(stands), `${name}: a part came off`);
-    assert.ok(!eyes.length || [0, 1, -1, -2].some(by => eyes.every(([c, r]) => cells.get(`${c},${r + by}`) === stands.get(`${c},${r}`))), `${name}: its eyes are whole`);
+    assert.ok(!eyes.length || [0, 1, -1, -2].some(by => eyes.every(([c, r]) => cells.get(`${c + dc},${r + by}`) === stands.get(`${c},${r}`))), `${name}: its eyes are whole`);
     // Where an arm was the body shows, and all the rest is as it was. Else nothing is empty inside it that was filled, there
     // and where it came from. (Between legs that swing it can be.)
     if (id === 'wave') for (const at of stands.keys()) assert.ok(arms.has(at) || cells.has(at), `${name}: ${at} is gone`);
     else {
       const empty = closedIn(cells).map(split).filter(([, r]) => id !== 'step' || r < hips);
-      assert.ok([[0, 1], [-1], [-2]].some(from => empty.every(([c, r]) => from.some(by => !stands.has(`${c},${r - by}`)))), `${name}: a hole`);
+      assert.ok([[0, 1], [-1], [-2]].some(from => empty.every(([c, r]) => from.some(by => !stands.has(`${c - dc},${r - by}`)))), `${name}: a hole`);
     }
   }
   // The first picture is it as it stands (of a step the second), only that no arm lies over an eye the engine draws.
@@ -84,7 +92,7 @@ function shown(design, i, pose) {
   const play = design.plays.at(-1), rig = buildCompanion(design, { view: play.view, face: 1, legs: 'stand', armL: 'side', armR: 'side', eyes: 'center', pace: 0, variant: play.steps[i][0], ...shapeIn(design, play, i), ...pose }, 0), look = lookFor(design);
   return new Map(rig.px.map(([c, r, tag]) => [`${c},${r}`, colorOf(tag, c, r, 0, look)]));
 }
-const looksOf = (design, view) => Object.entries((view === 'side' ? design.body.side : design.body).variants).filter(([key]) => key.startsWith(ID)).map(([, look]) => look);
+const looksOf = (design, view) => { const { body } = asDrawing(design); return Object.entries((view === 'side' ? body.side : body).variants).filter(([key]) => key.startsWith(ID)).map(([, look]) => look); };
 // Lays one in: nothing is left out, and its eyes are alive.
 function layIn(it, play, name) {
   const { design, view, figure } = it, { colors, follows } = figure, { design: laid, left } = layPlays(design, [named(play)], { colors, follows });
@@ -134,9 +142,9 @@ test('made ones by chance: the same, and the check of designs has nothing to say
 });
 
 test('which there are: in their order, for the moments the body has', () => {
-  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'hop', as: ['idle', 'dance', 'pointer', 'win'], view: 'side' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'travel'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'dance', 'walk', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], view: 'side' }]);
+  assert.deepEqual(oursIn('zombie', 'side').all, [{ id: 'bump', as: ['fight', 'attack'], view: 'side' }, { id: 'hop', as: ['idle', 'dance', 'pointer', 'win', 'fight', 'attack'], view: 'side' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'travel'], view: 'side' }, { id: 'step', as: ['walk'], view: 'side' }, { id: 'still', as: ['idle', 'dance', 'walk', 'sleep', 'attack', 'hop', 'travel', 'pointer', 'win', 'lose', 'fight'], view: 'side' }]);
   assert.deepEqual(oursIn('zombie').all.map(({ id }) => id), ['hop', 'breathe', 'wave', 'still']);
-  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle', 'dance', 'pointer', 'win'], view: 'front' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'dance', 'fly', 'sleep', 'attack', 'pointer', 'win', 'lose', 'fight'], view: 'front' }]);
+  assert.deepEqual(oursIn('bee').all, [{ id: 'hop', as: ['idle', 'dance', 'pointer', 'win', 'fight', 'attack'], view: 'front' }, { id: 'breathe', as: ['idle', 'dance', 'sleep', 'fly'], view: 'front' }, { id: 'still', as: ['idle', 'dance', 'fly', 'sleep', 'attack', 'pointer', 'win', 'lose', 'fight'], view: 'front' }]);
   const { figure, of } = oursIn('zombie', 'side');
   for (const [id, as] of [['hop', 'walk'], ['step', 'idle'], ['step', 'dance'], ['still', 'fly'], ['breathe', 'fly'], ['constructor'], ['nothing'], [undefined]]) assert.equal(begin(id, figure, { ...of, as }), null, `${id} ${as}`);
   assert.equal(begin('still', figure, { ...of, floats: true, as: 'walk' }), null);
@@ -145,10 +153,365 @@ test('which there are: in their order, for the moments the body has', () => {
   assert.equal(begin('step', figure, of).as, 'walk');
 });
 
+test('a fight bump is only offered in a view that can turn toward the other companion', () => {
+  for (const design of designs) for (const view of VIEWS) {
+    const it = stood(design, view, airborne(design)), name = `${design.id} ${view}`;
+    const mirror = view === 'side' || design.body.faces === 'right';
+    const room = it.figure && rightOf(cellsOf(it.figure.art)) < Math.ceil(48 / 2) - 1;
+    for (const as of ['attack', 'fight']) {
+      const available = as === 'attack' || possible(design, 'fight.duel');
+      assert.equal(!!it.begin('bump', as), !!(it.figure && mirror && room && available), `${name} ${as}`);
+      assert.equal(!!it.begin('hop', as), available && !!it.begin('hop', 'idle'), `${name} ${as} hop`);
+    }
+  }
+});
+
+test('a bump hits on its furthest picture and a hop hits as it lands, with eyes and a head in each picture', () => {
+  const ground = cells => Math.max(...[...cells.keys()].map(at => split(at)[1]));
+  for (const design of designs) for (const view of VIEWS) {
+    const it = stood(design, view, airborne(design)), { figure } = it;
+    if (!figure) continue;
+    const head = headOn(figure, design, view), still = it.begin('still', 'attack');
+    if (!still) continue;
+    const rest = layIn(it, still, design.id);
+    const open = shown(rest, 0);
+    const blinks = figure.parts.eyes.length && [...shown(rest, 0, { blink: true })].some(([at, color]) => color !== open.get(at));
+    for (const as of ['attack', 'fight']) for (const way of ['bump', 'hop']) {
+      const play = it.begin(way, as);
+      if (!play) continue;
+      const name = `${design.id} ${view} ${as} ${way}`, cells = play.pictures.map(({ art }) => cellsOf(art));
+      const laid = layIn(it, play, name);
+      sound(it, play, way, as, name);
+      for (const [i, { art }] of play.pictures.entries()) {
+        assert.ok(headIn(figure, head, art), `${name} ${i}: head`);
+        if (blinks) assert.notDeepEqual(shown(laid, i, { blink: true }), shown(laid, i), `${name} ${i}: blink`);
+      }
+      if (way === 'bump') {
+        const right = cells.map(rightOf), far = right[2] - right[0];
+        assert.ok(far >= 1 && far <= 3, name);
+        assert.equal(play.hit, right.indexOf(Math.max(...right)), name);
+        assert.deepEqual(right.slice(2), [right[0] + far, right[0] + (far > 1 ? 1 : 0), right[0]], name);
+        const hats = [0, play.hit].map(i => headIn(figure, head, play.pictures[i].art));
+        assert.deepEqual(hats[1], { top: hats[0].top, cols: hats[0].cols.map(c => c + far) }, name);
+      } else {
+        assert.deepEqual(play.pictures, it.begin('hop', 'idle').pictures, name);
+        assert.ok(ground(cells[play.hit - 1]) < 0 && ground(cells[play.hit]) === 0, name);
+      }
+    }
+  }
+});
+
+// ---------- the longer list ----------
+const usual = ['bump', 'hop', 'breathe', 'wave', 'step', 'still'];
+const squaresOf = ({ by, squares, colors, others }) => ({ by, squares, colors, others: others() });
+const rowsOf = (squares, art, bottom) => {
+  const left = -Math.floor(art[0].length / 2), top = bottom - art.length + 1, rows = art.map(row => Array(row.length).fill('.'));
+  for (const { c, r, ch } of squares.values()) {
+    if (!rows[r - top] || c < left || c >= left + art[0].length) return null;
+    rows[r - top][c - left] = ch;
+  }
+  return rows.map(row => row.join('')).join('\n');
+};
+
+test('more movements keep the first list, its order, pictures and paint maps intact', () => {
+  for (const { design, colors, floats } of movementBodies()) for (const view of VIEWS) {
+    const of = { design, view, floats }, figure = standingFigure(design, view, { colors }), first = beginnings(figure, of);
+    const before = first.flatMap(({ id, as }) => as.map(one => begin(id, figure, { ...of, as: one })));
+    const ready = [...readyPictures(design, view, { colors })].map(squaresOf);
+    const longer = beginnings(figure, { ...of, more: true });
+    assert.deepEqual(first.map(one => one.id), usual.filter(id => first.some(one => one.id === id)));
+    assert.deepEqual(longer.filter(one => !extras.includes(one.id)), first);
+    assert.deepEqual([...readyPictures(design, view, { colors, more: true })].slice(0, ready.length).map(squaresOf), ready);
+    assert.deepEqual(beginnings(figure, of), first);
+    assert.deepEqual(first.flatMap(({ id, as }) => as.map(one => begin(id, figure, { ...of, as: one }))), before);
+    assert.deepEqual([...readyPictures(design, view, { colors, more: false })].map(squaresOf), ready);
+  }
+});
+
+test('every extra movement fits, stays together, has a paint map and plays after saving', () => {
+  const counts = {}, samples = movementBodies().slice(6).filter(one => one.source || one.label === 'player');
+  for (const { design, colors, floats, label } of [...designs.map(one => ({ design: asDrawing(one), floats: airborne(one), label: one.id })), ...samples]) for (const view of VIEWS) {
+    const of = { design, view, floats, more: true }, figure = standingFigure(design, view, { colors }), list = beginnings(figure, of);
+    if (!figure) { assert.deepEqual(list, []); continue; }
+    if (view === 'side' && list.some(one => one.id === 'punch')) assert.ok(list.some(one => one.id === 'point'), label);
+    const main = mainOf(design, view), { lowest, rig } = figureOf(design, view), loose = pieces(cellsOf(figure.art)), ready = [...readyPictures(design, view, { colors, more: true })];
+    for (const { id, as } of list.filter(one => extras.includes(one.id))) {
+      const name = [label, view, id].join(' ');
+      counts[id] = (counts[id] ?? 0) + 1;
+      for (const moment of as) {
+        const play = named(begin(id, figure, { ...of, as: moment }));
+        assert.deepEqual(cleanPlay(play, figure.colors), { play, left: false }, name);
+        const { pictures, back, times = 1 } = play, steps = pictures.map(({ ms }) => [null, ms]);
+        assert.ok(roundMs({ steps, back }) * times <= (LONGEST[moment] ?? Infinity), name);
+        if (id === 'crouch') assert.ok(pictures.length <= 5, name);
+        if (id === 'kick' || id === 'punch') assert.equal(play.hit, 2, name);
+        if (moment !== as[0] && moment !== 'fly' && moment !== 'sleep') continue;
+        const bottom = moment === 'fly' ? rig.bottom : lowest;
+        const file = { for: design.id ?? 'example', colors: figure.colors, follows: figure.follows, play,
+          on: { view, art: main, palette: { ...design.body.palette, ...limbColors(design.body) } } };
+        const read = cleanAnimation(JSON.parse(writeAnimation(file)));
+        assert.equal(read?.left, false, name);
+        assert.deepEqual(read.play, play, name);
+        const { design: laid, left } = layPlays(design, [read.play], read);
+        assert.deepEqual(left, [], name);
+        const live = new Map(howLaid(laid).pictures.map(one => [one.name, one]));
+        for (const [i, { art, head }] of pictures.entries()) {
+          assert.ok(head && head.top >= 0 && head.top < art.length && head.cols.every(c => c >= 0 && c < art[0].length), name);
+          if (i) assert.notDeepEqual(art, pictures[i - 1].art, name);
+          const cells = cellsOf(art);
+          assert.ok(pieces(cells) <= loose, name);
+          if (moment !== 'fly' && (id !== 'land' || i >= pictures.length - 2)) assert.match(art.at(-1), /[^.]/, name);
+          const found = ready.find(one => one.squares.size === cells.size && rowsOf(one.squares, art, bottom) === art.join('\n'));
+          assert.ok(found, name + ' picture ' + i);
+          for (const other of found.others()) assert.equal(rowsOf(other, art, bottom), art.join('\n'), name);
+          const [dc, dr] = found.by;
+          for (const [c, r] of figure.parts.eyes.flat()) assert.equal(art[r + art.length - figure.art.length + dr + lowest - bottom]?.[c + (art[0].length - figure.art[0].length) / 2 + dc], figure.art[r][c], name);
+          if (figure.parts.eyes.length) assert.ok(live.get(laid.plays.at(-1).steps[i][0]).eyes, name + ' eyes ' + i);
+          if (['look', 'shake', 'nod'].includes(id) || label === 'largest' && ['crouch', 'duck'].includes(id)) {
+            assert.notDeepEqual(shown(laid, i), shown(laid, i, { blink: true }), name + ' blink ' + i);
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(Object.keys(counts).sort(), [...extras].sort(), JSON.stringify(counts));
+});
+
 // ---------- small bodies to look at ----------
 const COLORS = { K: '#208040', e: '#101010', L: '#d08020', h: '#c02020' };
 const body = (art, more = {}) => ({ name: 'Test', body: { kind: 'art', art, palette: COLORS, eyes: { style: 'none', at: [], closed: { e: 'K' } }, legs: { style: 'none', length: 0 }, ...more } });
 const rows = (it, id, as) => it.begin(id, as).pictures.map(({ art }) => art.map(row => row.replace(/[^.]/g, ch => Object.keys(COLORS).find(own => COLORS[own] === it.figure.colors[ch]))));
+
+test('a landing or stretch tries one row when two would cross the edge, a duck one column', () => {
+  const box = (w, h) => stood(body(Array(h).fill('K'.repeat(w))), 'front', false);
+  for (const id of ['land', 'stretch']) {
+    const play = box(8, 47).begin(id);
+    assert.ok(play);
+    assert.equal(play.pictures[0].art.length, 48);
+    assert.equal(box(8, 48).begin(id), null);
+  }
+  assert.equal(rows(box(46, 6), 'duck')[1][1], 'K'.repeat(46) + '..');
+  assert.equal(box(48, 6).begin('duck'), null);
+  assert.equal(box(48, 6).begin('shiver'), null);
+});
+
+test('shortening ears, steam or cargo alone cannot make a crouch or a landing', () => {
+  for (const id of ['easter-bunny', 'coffee', 'docker']) for (const view of VIEWS) {
+    const it = oursIn(id, view), list = beginnings(it.figure, { ...it.of, more: true });
+    assert.ok(it.figure, id);
+    for (const way of ['crouch', 'land', 'duck']) {
+      assert.equal(it.begin(way), null, [id, view, way].join(' '));
+      assert.ok(!list.some(one => one.id === way));
+    }
+  }
+});
+
+test('a cut above the crown shortens the top of the star without lowering the hat another row', () => {
+  const { pictures } = oursIn('spark').begin('crouch');
+  const standing = pictures[0], low = pictures.find(one => one.ms === 650);
+  assert.equal(standing.head.top, 4);
+  assert.equal(low.art.findIndex(row => /[^.]/.test(row)), 2);
+  assert.equal(low.art[5], standing.art[4]);
+  assert.equal(low.head.top, 5);
+});
+
+test('crouching, ducking and landing share the low pose and pass through it in steps of at most two rows', () => {
+  const depths = { clawd: 1, bit: 2, ghost: 2, tux: 2, template: 2, largest: 6 };
+  for (const { label, design, colors, floats } of movementBodies()) {
+    if (!depths[label]) continue;
+    const it = stood(design, 'front', floats, { colors });
+    const top = art => art.findIndex(row => /[^.]/.test(row)), drop = picture => top(picture.art) - top(it.figure.art) - picture.art.length + it.figure.art.length;
+    const depth = Math.max(...it.begin('crouch').pictures.map(drop));
+    assert.ok(depth >= depths[label] && depth <= 8, label + ' drops ' + depth);
+    for (const way of ['crouch', 'duck', 'land']) {
+      const play = it.begin(way);
+      if (label === 'largest' && way !== 'crouch') { assert.equal(play, null); continue; }
+      assert.equal(Math.max(...play.pictures.map(drop)), depth, label + ' ' + way);
+      if (way === 'crouch') {
+        const path = roundOf({ steps: play.pictures, back: play.back }).map(i => drop(play.pictures[i]));
+        if (depth > 4) assert.equal(play.back, true);
+        assert.equal(path[0], 0);
+        assert.ok(path.every((n, i) => Math.abs(n - (path[i + 1] ?? 0)) <= 2), label);
+      }
+      for (const picture of play.pictures) if (drop(picture) > 0 && drop(picture) < depth) assert.equal(picture.ms, 90);
+      if (depth > 2) assert.ok(play.pictures.some(p => drop(p) === 2));
+    }
+  }
+  for (const id of ['pigeon', 'spider']) assert.equal(oursIn(id, 'side').begin('stretch'), null, id);
+});
+
+test('a rounded hem or wheel can give up a row while the face stays whole', () => {
+  for (const [id, view] of [['ghost', 'side'], ['robot', 'front'], ['robot', 'side']]) {
+    const it = oursIn(id, view), { art } = it.figure, name = id + ' ' + view;
+    const crouch = it.begin('crouch');
+    assert.ok(crouch, name);
+    const [stand, low, up] = crouch.pictures;
+    assert.deepEqual(stand.art, art, name);
+    assert.deepEqual(up.art, art, name);
+    assert.equal(low.head.top, stand.head.top + 1, name);
+    assert.equal(low.art[0], '.'.repeat(art[0].length), name);
+    assert.deepEqual(low.art.slice(1, 10), art.slice(0, 9), name);
+    assert.equal(low.art.at(-1), art.at(-1), name);
+    assert.deepEqual(new Set(low.art.join('')), new Set(art.join('')), name);
+    assert.ok(it.begin('land') && it.begin('duck'), name);
+  }
+});
+
+test('a face without a neck moves together twice and the hat stays still', () => {
+  const marks = { bit: [[2, 8], [6, 8], [7, 8], [11, 8]], ghost: [[1, 7], [2, 7], [6, 7], [10, 7], [11, 7]], robot: [[1, 7], [8, 7], [4, 8], [5, 8]], clawd: [], template: [] };
+  for (const { label, design, colors, floats } of movementBodies()) if (marks[label]) {
+    const it = stood(design, 'front', floats, { colors }), { art, parts, under } = it.figure;
+    const x = Math.floor(art[0].length / 2) - Math.floor(it.main[0].length / 2), y = art.length - under - it.main.length;
+    const features = [...parts.eyes.flat(), ...marks[label].map(([c, r]) => [x + c, y + r])];
+    for (const way of ['nod', 'shake']) {
+      const play = it.begin(way), name = label + ' ' + way;
+      assert.ok(play, name);
+      const { pictures } = play, dr = label === 'robot' ? -1 : 1;
+      const steps = way === 'nod' ? [[0, dr], [0, 0], [0, dr]] : [[-1, 0], [1, 0], [-1, 0], [1, 0]];
+      assert.equal(pictures.length, steps.length + 2, name);
+      for (const [i, [dc, down]] of steps.entries()) {
+        const picture = pictures[i + 1];
+        assert.deepEqual(picture.head, pictures[0].head, name);
+        for (const [c, r] of features) assert.equal(picture.art[r + down][c + dc], art[r][c], name);
+      }
+    }
+  }
+});
+
+test('looking aside needs a single face and room between the eyes and the outline', () => {
+  for (const way of ['look', 'shake', 'nod']) assert.equal(oursIn('cerberus').begin(way), null);
+  for (const { label, design, colors, floats } of movementBodies()) for (const view of VIEWS) {
+    const it = stood(design, view, floats, { colors }), play = it.begin('look');
+    if (label === 'tall' && view === 'side') assert.equal(play, null);
+    if (!play) continue;
+    for (const [i, dc] of [[1, -1], [3, 1]]) for (const [c, r] of it.figure.parts.eyes.flat()) {
+      for (const [x, y] of SIDES) assert.match(play.pictures[i].art[r + y]?.[c + dc + x] ?? '.', /[^.]/, label + ' ' + view);
+    }
+  }
+});
+
+test('a kick turns the whole foot out on contact and a punch reaches furthest on contact', () => {
+  const art = Array(7).fill('KKKKKK');
+  const it = stood(body(art, {
+    arms: { style: 'block', width: 1, row: 3, length: 5, color: COLORS.h },
+    legs: { style: 'block', width: 1, cols: [1, 4], length: 4, color: COLORS.L },
+    side: { art, eyes: [], legs: [1, 4], armCol: 4 },
+  }), 'side', false);
+  for (const way of ['kick', 'punch']) {
+    const play = it.begin(way, 'attack');
+    assert.ok(play, way);
+    // Measure the actual grid. The hand can have a default color outside the test palette.
+    const poses = play.pictures.map(one => one.art), reach = poses.map(art => rightOf(cellsOf(art)));
+    assert.equal(play.hit, reach.indexOf(Math.max(...reach)), way);
+    assert.deepEqual(poses.at(-1), poses[0]);
+    if (way === 'kick') {
+      const leg = ch => it.figure.colors[ch] === COLORS.L;
+      assert.match([...poses[play.hit][7]].map(ch => leg(ch) ? 'L' : '.').join(''), /LLLL/);
+      assert.equal([...poses[play.hit].at(-1)].filter(leg).length, 1);
+      const back = poses[play.hit + 1];
+      assert.equal(back.at(-1), poses[0].at(-1));
+      assert.equal(back[0].search(/[^.]/), poses[0][0].search(/[^.]/) - 1);
+    }
+  }
+});
+
+test('a seated sleeper stays down each time the nap repeats', () => {
+  const bat = oursIn('bat', 'side'), idle = bat.begin('sit', 'idle'), sleep = bat.begin('sit', 'sleep');
+  assert.ok(idle.pictures.length > 1);
+  const { design } = layPlays(bat.design, [named(sleep)], bat.figure), play = design.plays.at(-1);
+  for (const ms of [0, 500, roundMs(play) - 1, roundMs(play), 4000]) {
+    assert.deepEqual(sleep.pictures[pictureAt(play, ms)], idle.pictures.at(-1), ms + ' ms');
+  }
+  assert.equal(sleep.pictures.length, 1);
+});
+
+test('a punch or point can turn toward the other companion or pointer on either side', () => {
+  const tux = byId('tux');
+  for (const faces of [undefined, 'right']) {
+    const it = stood({ ...tux, body: { ...tux.body, faces } }, 'front', false);
+    const list = beginnings(it.figure, { ...it.of, more: true });
+    for (const [id, as] of [['point', 'pointer'], ['punch', 'attack']]) {
+      assert.equal(!!it.begin(id, as), faces === 'right', id);
+      assert.equal(list.some(one => one.id === id), faces === 'right', id);
+    }
+    if (faces === 'right') {
+      const { pictures } = it.begin('point');
+      assert.deepEqual(pictures.map(one => one.ms), [220, 1050]);
+      assert.ok(rightOf(cellsOf(pictures[1].art)) > rightOf(cellsOf(pictures[0].art)));
+    }
+  }
+});
+
+test('every side punch can point with the same arm, hold still and return without a hit', () => {
+  const built = designs.map(one => ({ label: one.id, design: asDrawing(one), floats: airborne(one) }));
+  const samples = movementBodies().filter(one => one.source || one.label === 'player');
+  for (const { label, design, floats, colors } of [...built, ...samples]) {
+    const it = stood(design, 'side', floats, { colors }), punch = it.begin('punch', 'attack');
+    if (!punch) continue;
+    const point = it.begin('point');
+    assert.ok(point, label);
+    assert.ok(!Object.hasOwn(point, 'hit'), label);
+    const { pictures } = point, rest = pictures[0], hold = pictures.at(Math.floor(pictures.length / 2));
+    assert.ok([3, 5].includes(pictures.length), label);
+    assert.deepEqual(pictures.at(-1).art, rest.art, label);
+    assert.deepEqual(cellsOf(rest.art), cellsOf(punch.pictures[0].art), label);
+    for (const picture of pictures) assert.deepEqual(picture.head, rest.head, label);
+    assert.equal(hold.ms, 1050, label);
+    // Compare on the standing grid. A punch advances the entire figure by one or two columns.
+    const hit = punch.pictures[punch.hit], advance = hit.head.cols[0] - punch.pictures[0].head.cols[0];
+    const still = new Map([...cellsOf(hit.art)].map(([at, ch]) => {
+      const [c, r] = split(at);
+      return [[c - advance, r].join(','), ch];
+    }));
+    assert.deepEqual(cellsOf(hold.art), still, label);
+  }
+  const { pictures } = oursIn('tux', 'side').begin('point', 'pointer');
+  assert.deepEqual(pictures.map(one => one.ms), [300, 180, 1050, 180, 320]);
+  assert.deepEqual(pictures[1].art, pictures[3].art);
+  const [down, near, out] = pictures.map(one => rightOf(cellsOf(one.art)));
+  assert.ok(down < near && near < out);
+});
+
+test('a short foot stays down, a long leg can kick from behind its twin and free arms can punch', () => {
+  const bodies = movementBodies();
+  const move = (name, view, id) => {
+    const { design, floats, colors } = bodies.find(one => one.label === name);
+    return stood(design, view, floats, { colors }).begin(id);
+  };
+  assert.equal(move('dog', 'front', 'sit'), null);
+  assert.ok(move('tall', 'front', 'sit'));
+  for (const label of ['pigeon', 'template']) assert.equal(move(label, 'side', 'kick'), null);
+  for (const label of ['player', 'tall']) assert.ok(move(label, 'side', 'kick'), label);
+  for (const label of ['tux', 'player', 'robot', 'clawd']) {
+    assert.equal(move(label, 'front', 'punch'), null, label);
+    const play = move(label, 'side', 'punch');
+    assert.ok(play, label);
+    const [rest, back, hit] = play.pictures.map(one => one.head.cols[0]);
+    assert.equal(back, rest - 1, label);
+    assert.ok(hit > rest && hit <= rest + 2, label);
+    assert.equal(play.hit, 2);
+  }
+});
+
+test('a bump uses the longest stroke that fits and disappears when it has no room', () => {
+  for (const [width, reach] of [[42, 3], [44, 2], [46, 1], [48, 0]]) {
+    const it = stood(body(['K'.repeat(width), 'K'.repeat(width)], { faces: 'right' }), 'front', false);
+    const play = it.begin('bump', 'fight');
+    if (!reach) assert.equal(play, null);
+    else {
+      assert.ok(play, `a bump fits at width ${width}`);
+      assert.deepEqual(play.pictures.map(({ art }) => art[0].length), Array(5).fill(48));
+      assert.equal(rightOf(cellsOf(play.pictures[play.hit].art)) - rightOf(cellsOf(play.pictures[0].art)), reach);
+    }
+  }
+});
+
+test('a view whose eye is clipped at rest keeps the hop and leaves out the bump', () => {
+  const source = anyWalker(14), { design } = build(source);
+  const it = stood(design, 'side', false, { colors: source.colors });
+  assert.ok(it.begin('hop', 'fight'));
+  assert.equal(it.begin('bump', 'fight'), null);
+});
 
 test('a hop: down, up into the air by 1, 2 and 1 rows, and down', () => {
   const legs = { cols: [1, 3], length: 2, color: COLORS.L, style: 'block', width: 1 }, it = stood(body(['.KKK.', 'KeKeK', 'KKKKK'], { legs }), 'front', false), stands = ['.KKK.', 'KeKeK', 'KKKKK', '.L.L.', '.L.L.'], none = '.....';

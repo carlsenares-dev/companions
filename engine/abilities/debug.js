@@ -6,7 +6,7 @@
 //
 // Its nod is its design's look "nod" (its head bowed a little).
 
-import { env, wait, animate, rand, pick } from '../core.js';
+import { env, wait, animate, rand, pick, may, easeInOut } from '../core.js';
 import { aboveHead, fits } from '../companion.js';
 import { CARET, happyHop } from '../acts.js';
 import { travelTo } from '../travel.js';
@@ -98,10 +98,33 @@ async function eureka(g) {
   me.pose.eyes = 'center';
 }
 
+// It leans in to listen until the bulb lights up over its head.
+async function quiet(g) {
+  const { me } = g, { rot, steady } = me;
+  const bulb = { kind: 'bulb', owner: me, alpha: 0, drawFront(now) {
+    const s = me.s, k = Math.max(1, Math.round(s * 0.7)), top = aboveHead(me);
+    blit(ON, (top?.x ?? me.x) - k / 2, (top?.y ?? me.y - 14 * s) - 2 * s, k, now, null);
+  } };
+  try {
+    me.steady = true;
+    await animate(1300, g, t => { me.rot = rot + 0.1 * easeInOut(t); });
+    await wait(2300, g);
+    await animate(1100, g, t => { me.rot = rot + 0.1 * (1 - easeInOut(t)); });
+    props.add(bulb);
+    await animate(1400, g, t => { bulb.alpha = easeInOut(t); });
+    await wait(1800, g);
+    await animate(1300, g, t => { bulb.alpha = 1 - easeInOut(t); });
+  } finally {
+    props.delete(bulb);
+    me.rot = rot; me.steady = steady;
+  }
+}
+
 export default {
   label: 'Listens to you',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     const spot = besideText(me);
     if (spot) await travelTo(spot, g);

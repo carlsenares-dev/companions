@@ -2,7 +2,7 @@
 // runs to and fro far faster than it can. Then slower, and slower, one more step, and one, and it stands there with one
 // foot in the air. Only its eyes still go. An arm creeps up, a tap on its own bell, and it's on time again.
 
-import { tick, wait, animate, clockNow, isCurrent, easeOut, rand } from '../core.js';
+import { may, tick, wait, animate, clockNow, isCurrent, easeOut, easeInOut, rand, env } from '../core.js';
 import { setShape, pulse, pointOf } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
@@ -23,23 +23,74 @@ const keyArt = rows => rows.flatMap((row, r) => [...row].flatMap((ch, c) => (TON
 const ROUND = keyArt(['...LG.', '..L..D', '...GD.', 'DDDG..', '...LG.', '..G..D', '...DD.']), FLAT = keyArt(['...LG.', '..GGGD', 'DDDG..', '..GGGD', '...DD.']), EDGE = keyArt(['DDDGLD']);
 const KEY = [ROUND, FLAT, EDGE, FLAT];
 
+function keyOf(me, smooth = false) {
+  const s = me.s;
+  const key = { kind: 'windKey', owner: me, turn: 0, in: 0, drawFront(now) {
+    if (key.in <= 0 || me.alpha <= 0) return;
+    const q = pointOf(me, [13, 9]);
+    if (smooth) {
+      const ctx = env.ctx, k = Math.cos(key.turn * Math.PI / 2);
+      ctx.save();
+      ctx.globalAlpha *= key.in;
+      ctx.translate(q.x + (1 - key.in) * 1.5 * s - s, q.y);
+      ctx.scale(0.7, 0.18 + 0.52 * Math.abs(k));
+      blit(ROUND, 0, 0, s, now, null);
+      ctx.restore();
+    } else {
+      blit(KEY[((Math.floor(key.turn) % 4) + 4) % 4], q.x + (1 - key.in) * 5 * s, q.y + s / 2, s, now, null);
+    }
+  } };
+  return key;
+}
+
+// The key turns four times, its hands follow, and it takes a contented breath.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { eyes } = p, { bob, target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const key = keyOf(me, true);
+  try {
+    await wait(650, g);
+    p.eyes = 'right';
+    props.add(key);
+    await animate(1400, g, t => { key.in = easeInOut(t); });
+    const from = shownTime(me);
+    for (let n = 0; n < 4; n++) {
+      await animate(2400, g, t => {
+        const turn = n + easeInOut(t);
+        key.turn = 4 * turn;
+        setHands(me, from - HOUR * 0.23 * turn);
+      });
+    }
+    p.eyes = 'closed';
+    await animate(1700, g, t => { me.bob = bob - 0.55 * me.s * Math.sin(Math.PI * t) ** 2; });
+    await animate(1400, g, t => {
+      const f = easeInOut(t);
+      key.in = 1 - f;
+      setHands(me, from - HOUR * 0.92 * (1 - f));
+    });
+  } finally {
+    props.delete(key);
+    realTime(me);
+    p.eyes = eyes;
+    Object.assign(me, { bob, target });
+  }
+}
+
 export default {
   label: 'Winds up',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     if (me.idle && clockNow() - (me.woundAt ?? -Infinity) < AGAIN) return;
+    if (!may(g, 'medium')) return quiet(g);
     standHere(me);
     if (!me.anchor) return;
     me.woundAt = clockNow();
     setShape(me, 'normal', 'front');
     const base = baseOf(me.anchor), dx0 = me.x - base.geom().x1;
     // The key: k quarter turns, how far it's in (0: just coming, 1: in), its fall once it's done.
-    const key = { kind: 'windKey', owner: me, turn: 0, in: 0, drawFront(now) {
-      if (key.in <= 0 || me.alpha <= 0) return;
-      const q = pointOf(me, [13, 9]);
-      blit(KEY[((Math.floor(key.turn) % 4) + 4) % 4], q.x + (1 - key.in) * 5 * s, q.y + s / 2, s, now, null);
-    } };
+    const key = keyOf(me);
     try {
       p.eyes = 'right';
       props.add(key);

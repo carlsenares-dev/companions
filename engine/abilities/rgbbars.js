@@ -35,6 +35,7 @@ const MIXES = { yellow: ['y', 'Y', 'j', 'J'], cyan: ['c', 'C', 'n', 'N'], magent
 // Bar i's own color, and the color of a mix, in a look (its main shade).
 export const barColor = (look, i, now) => look.color('@' + OWN[i][1], 0, 0, now);
 export const mixColor = (look, mix, now) => look.color('@' + MIXES[mix][1], 0, 0, now);
+export const mixLetters = (i, mix) => Object.fromEntries(OWN[i].map((k, j) => [k, MIXES[mix][j]]));
 
 // Where bar i's middle is from the companion's middle, standing together as drawn (its pixels).
 export const homeDx = (me, i) => -Math.floor(me.shapes.normal.bw / 2) + i * (W + GAP) + W / 2;
@@ -47,7 +48,7 @@ export const lookOf = me => (me.evil ? evilLook(me.design, me.look) : me.look);
 // way the rig does), its letters swapped for `mix`, with its eyes.
 function barPixels(me, i, { mix, eyes, w, h }, look) {
   const { body } = look.design || me.design, { art } = body, H = art.length, col0 = i * (W + GAP);
-  const swap = mix ? Object.fromEntries(OWN[i].map((k, j) => [k, MIXES[mix][j]])) : null;
+  const swap = mix ? mixLetters(i, mix) : null;
   const px = [];
   for (let r = 0; r < h; r++) {
     const from = Math.min(H - 1, Math.floor((r + 0.5) * H / h)), row = art[from];

@@ -3,8 +3,8 @@
 // down, pops up somewhere else, and then comes all the way out and shakes off the dirt (see
 // burrow.js). Only on something with room around it; if it sits there, it gets up first.
 
-import { wait, animate, clamp, rand, chance, easeOut } from '../core.js';
-import { insideMargin } from '../companion.js';
+import { may, wait, animate, clamp, rand, chance, easeOut, easeInOut } from '../core.js';
+import { insideMargin, setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
@@ -25,10 +25,44 @@ async function peek(g, mound) {
   p.eyes = 'center';
 }
 
+// It sinks into one hole, peers both ways over the rim, then comes back up.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const { bw, bh, leg } = me.shapes.normal, mound = moundOf(me, { follows: true });
+  const deep = (bh + leg - 9) / (bh + leg);
+  Object.assign(mound, { rows: 2, crater: true, w: 0 });
+  try {
+    p.eyes = 'down';
+    await animate(2200, g, t => {
+      const k = easeInOut(t);
+      me.sink = deep * k;
+      mound.w = (bw + 3) * k;
+    });
+    p.eyes = 'left';
+    await wait(1250, g);
+    p.eyes = 'right';
+    await wait(1250, g);
+    p.eyes = 'center';
+    await animate(2100, g, t => {
+      const k = 1 - easeInOut(t);
+      me.sink = deep * k;
+      mound.w = (bw + 3) * k;
+    });
+  } finally {
+    props.delete(mound);
+    me.sink = 0;
+    p.eyes = 'center';
+  }
+}
+
 export default {
   label: 'Pops up',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, base = me.anchor && baseOf(me.anchor), q = base?.geom(), margin = Math.max(10 * s, insideMargin(me, s));
     if (!q || q.x2 - q.x1 < 2 * margin + 40 * s) return;                // no room here
     standHere(me);

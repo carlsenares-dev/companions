@@ -3,21 +3,34 @@
 // up, and waits. Off it goes again... and snap, this time.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, chance } from '../core.js';
+import { may, env, easeInOut, wait, animate, lerp, chance } from '../core.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
 import { flick, gulp } from './tonguesnap.js';
+import { topAt } from './topof.js';
 import { plainLook } from './ownlook.js';
 
 const BODY = [[-1, 0, '#3A3346'], [0, 0, '#3A3346'], [1, 0, '#6A5E80'], [-1, 1, '#3A3346'], [0, 1, '#544A68']];
 const WINGS = [[[-2, -1, '#CFE9F7'], [0, -2, '#E6F6FF'], [1, -1, '#CFE9F7']], [[-2, 1, '#CFE9F7'], [-1, -1, '#E6F6FF'], [1, 1, '#CFE9F7']]];
 
 // The fly, where it is on screen; still: sitting, its wings folded.
-function flyProp(me, x, y) {
+function flyProp(me, x, y, perch = null) {
   const fly = { kind: 'fly', owner: me, x, y, still: false };
   fly.drawFront = now => {
+    if (perch) {
+      const { x, y } = perch(), feet = BODY.map(([c, r, color]) => [r ? c + fly.rub : c, r, color]);
+      const put = px => blit(px, x + fly.x * me.s, y + fly.y * me.s, me.s, now, null);
+      const ctx = env.ctx, alpha = ctx.globalAlpha;
+      put(feet);
+      ctx.globalAlpha = alpha * (1 - fly.fold);
+      put(WINGS[0].map(([c, r]) => [c, r, '#708CAF']));
+      ctx.globalAlpha = alpha * fly.fold;
+      put([[-2, 0, '#708CAF']]);
+      ctx.globalAlpha = alpha;
+      return;
+    }
     const px = fly.still ? [...BODY, [-2, 0, '#CFE9F7']] : [...BODY, ...WINGS[Math.floor(now / 45) % 2]];
     blit(px, Math.round(fly.x), Math.round(fly.y), me.s, now, null);
   };
@@ -25,10 +38,46 @@ function flyProp(me, x, y) {
   return fly;
 }
 
+// A fly folds its wings on the frog's head and rubs its feet while the frog hardly dares blink.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  const { variant, eyes } = p;
+  plainLook(me);
+  const perch = () => ({ x: me.x - 2 * me.s, y: (topAt(me, -0.3)?.y ?? me.y - 11 * me.s) - 2 * me.s });
+  const fly = flyProp(me, -2, -5, perch);
+  Object.assign(fly, { alpha: 0, rub: 0, fold: 0 });
+  try {
+    p.eyes = 'up';
+    await animate(1800, g, t => {
+      fly.alpha = Math.min(1, t * 2);
+      fly.fold = Math.max(0, 2.5 * t - 1.5);
+      fly.x = Math.round(-2 * (1 - easeInOut(t)));
+      fly.y = Math.round(-5 * (1 - easeInOut(t)));
+    });
+    p.variant = 'hum';
+    await animate(4200, g, t => {
+      fly.rub = Math.round(Math.sin(4 * Math.PI * t));
+      p.eyes = t > 0.53 && t < 0.65 ? 'closed' : 'up';
+    });
+    await animate(1800, g, t => {
+      fly.fold = Math.max(0, 1 - 2.5 * t);
+      fly.x = Math.round(6 * easeInOut(t));
+      fly.y = -Math.round(5 * easeInOut(t));
+      fly.alpha = Math.min(1, (1 - t) * 2);
+    });
+  } finally {
+    props.delete(fly);
+    Object.assign(p, { variant, eyes });
+  }
+}
+
 export default {
   label: 'Catches fly',
-  size: 'big',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'big')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;
