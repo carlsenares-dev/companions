@@ -1,4 +1,4 @@
-// The id and the name of whatever a person made (a companion, a skin, an animation, a drawing they still work on), its mark, and
+// The id and the name of whatever a person made (a companion, a skin, an animation, a drawing they still work on), and
 // the order of keys in its file. In a module of its own, so that what reads one kind of file (own-file.js, made-source.js,
 // design-check.js) needn't ask made-file.js, which reads them all. Pure: nothing from Node or the browser.
 
@@ -50,10 +50,6 @@ export const blockId = choice => (typeof choice === 'string' && choice.startsWit
 // more, a name never is: 6 of them, so that the same letter gets the same one twice in two thousand million times.
 export const isColorName = name => typeof name === 'string' && /^[a-z0-9]{6}$/.test(name);
 export const newColorName = () => byChance(6);
-
-// ---------- its mark ----------
-// Whether this can be the short mark of something, by which it is seen whether that is still the same (markOf in made-file.js).
-export const isMark = text => typeof text === 'string' && /^[a-z0-9]{1,16}$/.test(text);
 
 // ---------- its name ----------
 

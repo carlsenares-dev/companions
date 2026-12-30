@@ -1381,12 +1381,6 @@ fn names_offered_by_the_picker_match_the_shared_cases() {
             "companion-hat" => {
                 json!({ "format": kind, "version": 1, "for": "everyone", "hat": { "name": name } })
             }
-            "companion-object" => {
-                json!({ "format": kind, "version": 1, "for": "everyone", "object": { "name": name } })
-            }
-            "companion-scene" => {
-                json!({ "format": kind, "version": 1, "for": "bit", "scene": { "name": name } })
-            }
             _ => panic!("unknown kind {kind}"),
         };
         save(&app.made, A, &text.to_string());

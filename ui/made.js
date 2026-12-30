@@ -2,7 +2,6 @@
 // choose or drop, to the changes on a companion's page, and to one they delete. The host's `made` does the
 // work (maker/companions.js), file-answers.js and made-card.js draw it; those that were deleted: made-deleted.js.
 import { newMadeId, wordOf } from '../engine/made-name.js';
-import { isShut } from '../engine/scene-gate.js';
 import { t } from './strings.js';
 import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
@@ -521,7 +520,7 @@ export function createMadeMenu(ctx) {
       if (part?.canShow(file)) return [];
       const why = t(part && !all[file.for] ? 'made.no.companion' : 'made.no.editor');
       return [{ kind: wordOf(file.kind), id, for: null, name, noPage: true, focus: `yours:${id}`, locked: why, says: why,
-        does: { ...(!isShut(file.kind) && { save: save(id, file) }), remove: byKey => remove(id, byKey, true, file) } }];
+        does: { save: save(id, file), remove: byKey => remove(id, byKey, true, file) } }];
     });
   }
   function away() {

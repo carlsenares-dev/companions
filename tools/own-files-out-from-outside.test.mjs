@@ -316,7 +316,7 @@ both('Whatever somebody calls a skin or an animation, its file has a name that e
       goodName(file, `.${word}.json`, name);
       assert.equal(text, w.made().get(id));
       const known = cases.find(one => one.name === name && cleanName(name) === name);
-      if (known) assert.equal(file, known.file.replace(/\.(companion|skin|animation|hat|color|block|object|scene)\.json$/, `.${word}.json`).replace(/^(companion|skin|animation|hat|color|block|object|scene)(?=\.)/, known.file.startsWith(`${known.kind.replace('companion-', '')}.`) ? word : '$1'));
+      if (known) assert.equal(file, known.file.replace(/\.(companion|skin|animation|hat|color|block)\.json$/, `.${word}.json`).replace(/^(companion|skin|animation|hat|color|block)(?=\.)/, known.file.startsWith(`${known.kind.replace('companion-', '')}.`) ? word : '$1'));
     }
   }
 }, { timeout: 120000 });

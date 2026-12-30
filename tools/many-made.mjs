@@ -17,8 +17,7 @@ import { build } from '../maker/plans/free.js';
 
 const bit = design('bit'), now = () => performance.now(), rounds = 3;
 // As many of each kind as a person can have. They come in turns, so each part of them has as much of everything.
-// (Not objects and animations with things in them: none can come in so far, engine/scene-gate.js.)
-const { companion: turns, 'companion-skin': skins, 'companion-animation': animations, 'companion-hat': hats, 'companion-color': colors, 'companion-block': blocks } = MOST_OF, total = turns + skins + animations + hats + colors + blocks;
+const total = Object.values(MOST_OF).reduce((a, b) => a + b), { companion: turns, 'companion-skin': skins, 'companion-animation': animations, 'companion-hat': hats, 'companion-color': colors, 'companion-block': blocks } = MOST_OF;
 const each = (n, make) => Array.from({ length: n }, (_, i) => make(i)), isCompanion = ({ text }) => JSON.parse(text).format === 'companion';
 // A hat for everybody, like those the editor begins with, or as large as one can be with every color.
 function hatOf(n, isLarge) {

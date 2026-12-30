@@ -1,8 +1,7 @@
 // The files of what a person made: a companion of their own, a skin or an animation for one of the repo's, a hat, and at the
 // end that of a draft, a drawing somebody still works on. The only place that knows what their texts have in common
 // (readKept) and what may be in a companion's. Pure: nothing from Node or the browser. Beside it: own-file.js, what may
-// be in a skin, an animation and a hat; scene-file.js, what may be in an object and in an animation with things in it; made-name.js,
-// their ids and names.
+// be in a skin, an animation and a hat; made-name.js, their ids and names.
 //
 //   { "format": "companion", "version": 1, "design": { ... }, "built": "…", "source": { ... } }
 //
@@ -22,11 +21,10 @@
 // the paint somebody put over it (ink.js), for a drawing from what the engine can draw (design-check.js).
 
 import { PAINT_LETTERS, cleanDesign, cleanInk } from './design-check.js';
-import { cleanName, EVERYONE, inOrder, isMadeId, isMark, MAX_DEPTH, wordOf } from './made-name.js';
+import { cleanName, EVERYONE, inOrder, isMadeId, MAX_DEPTH, wordOf } from './made-name.js';
 import { cleanSource, MOST, picksOf as drawingPicks, same } from './made-source.js';
 import { LIMBS, followsOf as linksOf, namesOf, cleanAnimation, cleanOwnSkin, cleanPlay, blockParts, colorParts, hatOf, hatParts, isForSome, isPaint, isSolid, skinParts, solidsOf } from './own-file.js';
 import { PLANS } from './plans.js';
-import { objectParts, sceneParts } from './scene-file.js';
 import { PICKED, SWITCHED } from './play-moments.js';
 
 export { cleanName, EVERYONE, inOrder, isMadeId, newMadeId, numbered, wordOf } from './made-name.js';
@@ -45,7 +43,7 @@ export const MOST_MADE = 50;
 //   isShared   there is one list, everybody's, whomever each of them is for (listOf)
 //   read(file, source)      its parts and `left`, or null when it can't be used (readKept)
 //   work(parts), workIn(source), bare(source)      for its drafts: what one has for a source, that source read again (null: it can't be used),
-//              and what it says without the id and the name. A drawing's are no thing's: made-source.js. Without `work` a kind has no drafts
+//              and what it says without the id and the name. A drawing's are no thing's: made-source.js
 export const KINDS = {
   companion: { version: 1, onScreen: true, thing: 'design', most: MOST_MADE, read: companionIn },
   'companion-skin': { version: 1, onScreen: false, thing: 'skin', most: 100, list: 'skins', read: skinParts,
@@ -58,9 +56,6 @@ export const KINDS = {
   'companion-color': { version: 1, onScreen: false, thing: 'color', most: 50, list: 'colors', isShared: true, read: colorParts,
     immutable: true, sameAs: file => !file.locked && file.color.colors[0].toUpperCase() },
   'companion-block': { version: 1, onScreen: false, thing: 'block', most: 50, list: 'blocks', isShared: true, read: blockParts, immutable: true },
-  // (Read whole or not at all, so one of them is never locked: scene-file.js. What the app does with them so far: scene-gate.js.)
-  'companion-object': { version: 1, onScreen: false, thing: 'object', most: 100, list: 'objects', isShared: true, read: objectParts },
-  'companion-scene': { version: 1, onScreen: false, thing: 'scene', most: 50, list: 'scenes', read: sceneParts },
 };
 // Whose list something of this kind is in: the companion's it's for, or everybody's. null when it says none.
 export const listOf = (kind, whose) => (KINDS[kind]?.isShared ? EVERYONE : whose ?? null);
@@ -189,8 +184,6 @@ export const isOtherKind = text => (kindOf(text) ?? FORMAT) !== FORMAT;
 //   { kind: "companion-color", for, color, locked }
 //   { kind: "companion-block", for, block, locked }
 //   { kind: "companion-hat", for, hat, locked }
-//   { kind: "companion-object", for, object, locked }
-//   { kind: "companion-scene", for, scene, locked }
 //   "too-big"  it's longer than a file may be, and wasn't read
 //   "damaged"  it isn't such a file at all (fileIn)
 //   "newer"    a later version of the app wrote it, or it's of a kind that isn't known here
@@ -741,3 +734,4 @@ export function markOf(source) {
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
+const isMark = text => typeof text === 'string' && /^[a-z0-9]{1,16}$/.test(text);

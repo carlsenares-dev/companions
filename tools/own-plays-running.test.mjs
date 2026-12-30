@@ -128,6 +128,18 @@ for (const [as, id] of [['walk', 'bit'], ['walk', 'clawd'], ['sleep', 'cat'], ['
   await stands(live, me);
 }, { errors: 1 }));
 
+for (const [as, id] of [['walk', 'bit'], ['sleep', 'cat'], ['attack', 'zeus'], ['idle', 'bit'], ['dance', 'bit']]) test(`${as}, ${id}: one that can't even be measured rests as soon as it would be chosen, and the companion does it by itself`, () => page([id], async (live, me) => {
+  const play = playAs(me, as), others = me.design.plays.filter(one => one !== play);
+  for (const look of new Set(play.steps.map(([look]) => look))) tears(me.design, look);
+  let pictures = 0;
+  live.runtime.on('drawn', () => { if (pictureOf(me)) pictures++; });
+  const ends = MOMENTS[as].start(live, me);
+  assert.ok(await live.until(() => !playAs(me, as), 400));
+  await ends();
+  await stands(live, me);
+  assert.deepEqual([own(live).at(-1).rests, live.errors.map(({ message }) => message), me.design.plays, pictures], [[{ id: play.id, why: 'wrong' }], ['a torn picture'], others, 0]);
+}, { errors: 1 }));
+
 test('at whichever frame it throws, nobody goes off the screen, and it is told once', async () => {
   for (const [as, id] of [['walk', 'bit'], ['sleep', 'bit'], ['attack', 'bit'], ['fly', 'bee'], ['idle', 'bit'], ['dance', 'bit']]) for (const after of [0, 1, 5, 17, 60]) await page([id], async (live, me) => {
     let left = Infinity;

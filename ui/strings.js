@@ -213,10 +213,6 @@ export const STRINGS = {
   'made.myBlock': 'My block',
   'made.take.keptBlock': 'The block {name} is kept.',
   'made.take.no.too-many-blocks': 'You have 50 blocks of your own, and that’s the most. Delete one, then try again.',
-  'made.object': 'Object',   // a thing somebody draws for their animations to use: a bench, a candle
-  'made.myObject': 'My object',
-  'made.take.keptObject': 'The object {name} is kept.',
-  'made.take.no.too-many-objects': 'You have 100 objects of your own, and that’s the most. Delete one, then try again.',
   'made.block.users': 'Used by {names}',
   'made.block.builders': 'Player skins build with these blocks.',
   'made.block.new': 'New block',

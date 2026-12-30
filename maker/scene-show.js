@@ -9,7 +9,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { can, possible } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
-import { heightOf, holdIdle, snapShape, spotPoint } from '../engine/companion.js';
+import { holdIdle, snapShape, spotPoint } from '../engine/companion.js';
 import { clamp, env, tick } from '../engine/core.js';
 import { loadDesigns } from '../engine/designs.js';
 import { withPlays } from '../engine/plays.js';
@@ -27,7 +27,7 @@ import { placeOutside } from '../runtime/edges.js';
 import { showsHere } from './scene-keys.js';
 import { TWIN, company, friendOf, needsOf, prepare } from './scene-moves.js';
 import { SCENES, createSceneWorld, layOut, rowId, sizeIn } from './scene-world.js';
-import { measure } from './stage-world.js';
+import { highWithPointer, measure } from './stage-world.js';
 
 env.MAX_S = 14;                                                // (larger than on a screen: one alone is to fill the picture. This page has no other runtime)
 const AWHILE = 300;                                            // ms after which a new scene counts as seen, also when nothing is drawn
@@ -487,7 +487,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   }
   // (Over the floor and never over the window at the right: there it would be too low to be under, and nobody goes past one that is.)
   function whereOurs(me) {
-    const { x1, x2: end, y } = FLOOR.geom(), x2 = discoverLedges().find(({ id }) => id === 'low')?.geom()?.x1 ?? end, high = Math.max(6 * env.unit, y - heightOf(me) - OVER * me.s), places = [0.9, 0.2, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
+    const { x1, x2: end, y } = FLOOR.geom(), x2 = discoverLedges().find(({ id }) => id === 'low')?.geom()?.x1 ?? end, high = Math.max(6 * env.unit, y - highWithPointer(me) - OVER * me.s), places = [0.9, 0.2, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
     const time = (clockNow() - began) / (STAYS + MOVES), n = Math.floor(time), way = clamp(((time - n) * (STAYS + MOVES) - STAYS) / MOVES, 0, 1), k = way * way * (3 - 2 * way), from = places[n % places.length];
     return { x: Math.round(from + (places[(n + 1) % places.length] - from) * k), y: Math.round(high - Math.sin(k * Math.PI) * WAVE * me.s) };
   }
