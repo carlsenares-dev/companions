@@ -47,6 +47,7 @@ import { comesOut, intoSight } from './sight.js';
 import { backAgain, comesBack, goesAway, hideAway, isAway, mayComeBack, nowhere } from './keep-free.js';
 import theShows from './showme-source.js';
 import { createEvents } from './mode-events.js';
+import { createWhyNot } from './why-not.js';
 import { createShowMe } from './showme.js';
 import { followOwn } from './follow-own.js';
 import * as weatherSlot from './weather.js';
@@ -1963,6 +1964,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // behind(): whether windows cover anything of anybody, in the world as the host tells it now, before the next frame.
       inspect: { all, cast, state, clocks, get mode() { return modeEvents ? modeOf() : null; }, props, free, keepsGoing, weatherLevel: () => (started ? weather.level() : 'still'), weatherCounts: () => weather.counts(), weatherChoice: () => weather.chosen(),
         ...(!import.meta.companionsEmbed && { inForce: weather.inForce }),
+        // whyNot(id, what, { mode, screen }): why it doesn't do that by itself, for a menu (why-not.js). Not where there are no modes.
+        ...(!import.meta.companionsEmbed && import.meta.companionsModes !== false && { whyNot: createWhyNot({ all, isReady, snowsIn: weather.snowsIn }) }),
         behind: () => started && !destroyed && (refreshWorld(), lookBehind(), cast.some(cutOff)) },
     };
   } catch (e) {

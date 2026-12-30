@@ -187,6 +187,13 @@ export function sizeWith(me, what, others, outer) {
   return joining && size && louder(outer.size, size) ? outer.size : size;
 }
 
+// Whether a mode never has something of that size, whoever does it.
+export function outside(mode, id, size) {
+  const row = MODES[mode];
+  return !size || (id === 'pointer' ? !pointerAllowed(mode, size) : louder(size, row.largest)) ||
+    ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil;
+}
+
 export function modeRefusal(me, what, others, outer, doing, last) {
   const { id } = what;
   const mode = groupMode(me, what, others, outer);
@@ -196,8 +203,7 @@ export function modeRefusal(me, what, others, outer, doing, last) {
   if (forEveryone(key) === false) return 'all';
   const row = MODES[mode];
   const size = sizeWith(me, what, others, outer);
-  if (!size || (id === 'pointer' ? !pointerAllowed(mode, size) : louder(size, row.largest)) ||
-      ['fight.evil', 'hunt', 'flee'].includes(id) && !row.evil) return 'mode';
+  if (outside(mode, id, size)) return 'mode';
   if (id === 'pointer' && screenMode.cast.some(o => o !== me &&
       (mode === 'ambient' || modeOf(o) === 'ambient' || screenMode.mode === 'ambient') &&
       pointerRecord(doing(o)))) return 'turn';
