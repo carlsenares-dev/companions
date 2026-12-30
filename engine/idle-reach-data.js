@@ -5032,7 +5032,7 @@ export const IDLE_REACH = {
       "local": false
     },
     "playergiant": {
-      "up": 147,
+      "up": 145,
       "left": 168,
       "right": 168,
       "solo": true,
