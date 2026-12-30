@@ -17,9 +17,9 @@ for (const dir of ['engine', 'runtime', 'desktop/app', 'preview', 'ui', 'web']) 
 }
 const names = new Set([...sources].filter(([path, text]) => path.startsWith('engine/abilities/') && /(?:^|[,{]\s*)(?:async\s+)?idle\s*[:(,}]/m.test(text))
   .map(([path]) => path.split('/').pop()));
-const common = /\b(?:hideAway|comesBack|appears|firstWords|startRun)\s*\(|\bshowMe\??\.(?:play|run)\b|\bcommands\s*(?:\??\.\s*\w+|\[\s*['"]\w+['"]\s*\])|\b(?:admit|effect|why|during)\s*\(|\bwakeRequest['"]?\s*(?:=|:)\s*true/;
-const engine = /\b(?:may(?=\(g\w*,)|open(?=\(\[)|playWith|takeAlong|napApart|makeRoom|standingBy|startle|shakeEveryone|later|LIVES|runHelper|canHelp)\b|\.(?:idle|travel|snow|play|pointerIn)\s*(?:\?\.)?\s*\(|\b(?!me\b)\w+\.(sleeping|napping)\b|\bwon\s*[:(]/;
-const runtime = /\b(?:run(?:Group|Pair)?|gameChoice|leave|join(?=\(\w+,)|startParty|runDuel|open|hideAway|comesBack|goesAway)\b/;
+const common = /\b(?:hideAway|comesBack|appears|firstWords|startRun)\s*\(|\bshowMe\??\.(?:play|run)\b|\bcommands\s*(?:\??\.\s*\w+|\[\s*['"]\w+['"]\s*\])|\b(?:admit|effect|why|during|bystander|canMakeRoom|canMeet|wayFrom|hasSpace|asksAway)\s*\(|\broomForPair\b|\bwakeRequest['"]?\s*(?:\|\|=|=(?!=)|:)/;
+const engine = /\b(?:may(?=\(g\w*,)|open(?=\(\[)|playWith|takeAlong|napApart|makeRoom|glance|standingBy|startle|shakeEveryone|later|LIVES|runHelper|canHelp)\b|\.(?:idle|travel|snow|play|pointerIn)\s*(?:\?\.)?\s*\(|\b(?!me\b)\w+\.(sleeping|napping)\b|\bwon\s*[:(]/;
+const runtime = /\b(?:makeRoom|takeAlong|standingBy|shakeEveryone|glance|run(?:Group|Pair)?|gameChoice|leave|join(?=\(\w+,)|startParty|runDuel|open|hideAway|comesBack|goesAway)\b/;
 function entries(path, text) {
   const found = [];
   let region = '';
@@ -47,13 +47,15 @@ function entries(path, text) {
     const borrowed = [...line.matchAll(/\b(\w+)\s*\(\s*g\w*\b/g)].map(m => scripts.get(m[1])).find(Boolean);
     const call = imported || borrowed;
     if ((line.startsWith('import ') && !call) || line.startsWith('export {')) continue;
-    if (!region && !call && !common.test(line) && !(path.startsWith('runtime/') && runtime.test(line))
+    const snowRoom = path === 'engine/weather/goingup.js' && /\b(?:clears|makesRoom)\(/.test(line);
+    const spectator = /\b(?:cast|watchers)\b.*\.pose\.\w+\s*=(?!=)/.test(line);
+    if (!region && !call && !snowRoom && !spectator && !common.test(line) && !(path.startsWith('runtime/') && runtime.test(line))
         && !(path.startsWith('engine/') && engine.test(line))) continue;
     const host = line.match(/\b(firstWords)\(|\b(?:commands\??\.|showMe\??\.(?=play|run))(\w+)\(/);
     const action = host?.[1] ?? host?.[2] ?? line.match(/event\(\w+, '([^']+)'/)?.[1] ?? (path === 'runtime/keep-free.js' ? (/comesBack|appears/.test(line) ? 'return' : 'hide') : null);
     const id = action ?? line.match(/open\(\[[^\]]+\], '([^']+)'/)?.[1] ?? line.match(/(?:\b(?:id|what):\s*|(?:during|run|why|event|admit|effect|join|gameChoice)\(\w+,\s*|wish\()'([^']+)'/)?.[1]
       ?? (call ? (borrowed || target).slice(0, -3) : region || (path.startsWith('engine/abilities/') ? path.split('/').pop().slice(0, -3) : 'scene'));
-    const operation = imported ? 'import' : borrowed ? 'script' : line.match(common)?.[0] ?? line.match(path.startsWith('runtime/') ? runtime : engine)?.[0] ?? region;
+    const operation = imported ? 'import' : borrowed ? 'script' : line.match(common)?.[0] ?? line.match(path.startsWith('runtime/') ? runtime : engine)?.[0] ?? (spectator ? 'pose' : snowRoom ? 'makeRoom' : region);
     // Keep an edit to the arguments detectable even when the action name stays the same.
     const stamp = createHash('sha256').update(line).digest('hex').slice(0, 12);
     found.push([path, id, operation.trim().replaceAll(/\s+/g, ' '), stamp].join(' '));
@@ -76,8 +78,14 @@ for (const [name, path, from, to] of [
   ['a bed for another sleeper', 'engine/abilities/playerbed.js', "during(g, { id: 'giveBed', turn: true }, () => give(g, bed, other), [other])", 'give(g, bed, other)'],
   ['a delayed bubble', 'engine/abilities/latereply.js', " || !effect(me, 'lateReply')", ''],
   ['a party without its host record', 'runtime/index.js', "event(host, 'party.host')", 'undefined'],
-  ['a departure without asking', 'runtime/index.js', "const departure = admit(me, 'leave', [], null);", ''],
+  ['a departure without asking', 'runtime/index.js', "const departure = admit(me, plan.size ?", ''],
   ['an assigned wake request', 'engine/acts.js', 'export const SLEEP_AFTER =', 'Object.assign(o, { wakeRequest: true });\nexport const SLEEP_AFTER ='],
+  ['a glance without asking', 'engine/abilities/playerfirework.js', " && bystander(o, 'look')", ''],
+  ['a direct spectator pose', 'engine/abilities/quake.js', '  const shaken', "  for (const o of cast) o.pose.eyes = 'wide';\n  const shaken"],
+  ['a new glance', 'engine/abilities/quake.js', '  const shaken', "  glance(o, 'up');\n  const shaken"],
+  ['a late wake without asking', 'engine/abilities/aroma.js', " && bystander(o, 'wake')) o.wakeRequest", ') o.wakeRequest'],
+  ['a room refusal ignored', 'engine/abilities/race.js', 'if (hooks.makeRoom', 'if (false && hooks.makeRoom'],
+  ['a missing room check', 'engine/abilities/race.js', 'if (!canMakeRoom', 'if (false && !canMakeRoom'],
   ['a louder branch', 'engine/abilities/rewind.js', "may(g, 'big')", 'true'],
   ['a borrowed trip', 'engine/abilities/waddle.js', 'export default', "ability(other).travel(spot, g);\nexport default"],
   ['a borrowed pointer action', 'engine/abilities/nekochase.js', "during(g, 'nekoyawn', yawn)", 'yawn(g)'],

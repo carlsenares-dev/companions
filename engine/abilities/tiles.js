@@ -33,14 +33,14 @@ const PENNANT = [[1, -9, 2], [1, -8, 4], [1, -7, 5], [1, -6, 3], [1, -5, 1]];
 export const drawSmall = (x, y, s, now) => blit(SMALL, Math.round(x), Math.round(y), s, now, null);
 
 // One tile, its bottom's middle at 0, 0: turn 0 (covered) to 1 (turned over), n: its number, mine: there's a small one on it.
-export function drawTile(ctx, s, { turn = 0, n = 0, mine = false, now = 0 } = {}) {
+export function drawTile(ctx, s, { turn = 0, n = 0, mine = false, now = 0, tall = TALL } = {}) {
   const open = turn > 0.5, high = Math.max(0.12, Math.abs(Math.cos(turn * Math.PI))), look = open ? OPEN : COVER;
   ctx.save();
-  ctx.translate(0, -TALL / 2 * s); ctx.scale(1, high); ctx.translate(0, TALL / 2 * s);
-  const box = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(onPixel(c * s), r * s, w * s, h * s); }, l = -TALL / 2;
-  box(l, -TALL + 1, TALL, TALL - 2, look.face);
-  box(l + 1, -TALL, TALL - 2, 1, look.top); box(l + 1, -1, TALL - 2, 1, look.low); box(l, -2, TALL, 1, look.low);
-  if (!open) { box(l + 2, -TALL + 2, 1, 1, look.dot); box(l + 6, -TALL + 2, 1, 1, look.dot); box(l + 2, -4, 1, 1, look.dot); box(l + 6, -4, 1, 1, look.dot); box(l + 4, -TALL + 4, 1, 1, look.dot); }
+  ctx.translate(0, -tall / 2 * s); ctx.scale(1, high); ctx.translate(0, tall / 2 * s);
+  const box = (c, r, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(tall === TALL ? onPixel(c * s) : c * s, r * s, w * s, h * s); }, l = tall === TALL ? -TALL / 2 : -Math.floor(tall / 2);
+  box(l, -tall + 1, tall, tall - 2, look.face);
+  box(l + 1, -tall, tall - 2, 1, look.top); box(l + 1, -1, tall - 2, 1, look.low); box(l, -2, tall, 1, look.low);
+  if (!open) { box(l + 2, -tall + 2, 1, 1, look.dot); box(l + tall - 3, -tall + 2, 1, 1, look.dot); box(l + 2, -4, 1, 1, look.dot); box(l + tall - 3, -4, 1, 1, look.dot); box(l + Math.floor(tall / 2), -tall + Math.floor(tall / 2), 1, 1, look.dot); }
   else if (mine) drawSmall(-s / 2, -s, s, now);
   else if (n) drawText(ctx, String(n), -textWidth(String(n), s) / 2, -7 * s, s, INK[n]);
   ctx.restore();
@@ -111,13 +111,13 @@ export function level(me, h) {
 }
 
 // A flag with its foot at at() (on a tile, or on somebody's head): it flutters a little.
-export function flagProp(me, at) {
+export function flagProp(me, at, { height = 10, flutter = true } = {}) {
   const o = { kind: 'flag', owner: me, at, alpha: 1, rot: 0 };
   o.drawFront = now => {
     const q = o.at(), s = me.s, ctx = env.ctx;
     ctx.save(); ctx.translate(Math.round(q.x), Math.round(q.y)); ctx.rotate(o.rot);
-    ctx.fillStyle = '#4A3B54'; ctx.fillRect(0, -10 * s, s, 10 * s);
-    PENNANT.forEach(([c, r, w], k) => { const f = Math.sin(now / 160 + k) > 0.6 ? 1 : 0; ctx.fillStyle = k === 4 || k === 3 ? '#C92F6B' : '#F0498A'; ctx.fillRect(c * s, r * s, (w - f) * s, s); });
+    ctx.fillStyle = '#4A3B54'; ctx.fillRect(0, -height * s, s, height * s);
+    PENNANT.forEach(([c, r, w], k) => { const f = flutter && Math.sin(now / 160 + k) > 0.6 ? 1 : 0; ctx.fillStyle = k === 4 || k === 3 ? '#C92F6B' : '#F0498A'; ctx.fillRect(c * s, (r + 10 - height) * s, (w - f) * s, s); });
     ctx.restore();
   };
   props.add(o);

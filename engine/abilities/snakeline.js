@@ -126,10 +126,10 @@ export const headOver = dir => flip(0.5, dir < 0) - flip(2.5, dir < 0);
 
 // ---------- a dot ----------
 // The square it's after, blinking; at() is the place it's in.
-export function dotProp(me, at, color = '@R') {
+export function dotProp(me, at, color = '@R', blink = true) {
   const D = { kind: 'dot', owner: me, big: 1, draw(now) {
     const s = me.s, [x, y] = at();
-    if (now % 460 > 360) return;
+    if (blink && now % 460 > 360) return;
     blit(D.big < 1 ? [[0, 0, color]] : SQUARE.map(([c, r]) => [c, r, color]), Math.round(x - s / 2), Math.round(y - s / 2), s, now, me.look);
   } };
   props.add(D);

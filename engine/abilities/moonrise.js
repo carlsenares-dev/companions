@@ -6,15 +6,43 @@
 // when she turns evil.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, rand, easeOut, easeInOut } from '../core.js';
+import { may, wait, animate, rand, easeOut, easeInOut } from '../core.js';
+import { blendHex } from '../color.js';
+import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { moonProp, glint } from './moonlight.js';
 import { fitted } from './anybody.js';
 
+// A little moon rises from behind her head, lingers, then sinks again.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { bw, bh, leg } = me.shapes.normal, high = bh + leg + 2;
+  standHere(me);
+  if (!me.anchor) return;
+  const r = Math.min(4, Math.floor((bw - 2) / 2));
+  const moon = moonProp(me, { x: me.x, y: me.y, r, alpha: 0, glow: 0 });
+  const [, pale, color, shade, deep] = moon.light;
+  moon.light = [pale, color, blendHex(shade, deep, 0.4), shade, deep];            // so small it needs a rim one can see on white
+  const place = (up, alpha) => {
+    moon.x = me.x + me.s / 2;
+    moon.y = me.y - (high - up - 0.5) * me.s;
+    moon.alpha = alpha;
+  };
+  try {
+    p.eyes = 'up';
+    await animate(2700, g, t => { place(Math.round(9 * (1 - easeInOut(t))), Math.min(1, t * 3)); });
+    await animate(2100, g, () => { place(0, 1); });
+    await animate(2500, g, t => { place(Math.round(9 * easeInOut(t)), Math.min(1, 2 * (1 - t))); });
+  } finally {
+    props.delete(moon);
+    p.eyes = 'center';
+  }
+}
+
 export default {
   label: 'Watches moon',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, s = me.s, p = me.pose, side = Math.random() < 0.5 ? -1 : 1;
     // Its middle comes up to the top of the head, and it's a good deal wider than that, for any size of body.
     const { bw, bh, leg } = me.shapes.normal, up = fitted(19, bh + leg, 19, 23), r = Math.round(Math.min(fitted(10, bw, 13, 18), up));

@@ -1,0 +1,35 @@
+[front]
+origin -5 -8
+D..........
+.CCCCCCCC..
+.CACCCFAC..
+.CCCCCCCC.E
+.CCEECCCC..
+.CCCCCCCC..
+..BB..BB...
+..BB..BB...
+A=#243849 B=#3e5b68 C=#5f8b91 D=#9b5b54 E=#d88978 F=#f4e3a8
+
+[left]
+origin -5 -8
+........D
+..CCCCCC.
+..CAFCCA.
+E.CCCCCC.
+..CCCEEC.
+..CCCCCC.
+..BB.BB..
+..BB.BB..
+A=#243849 B=#3e5b68 C=#5f8b91 D=#9b5b54 E=#d88978 F=#f4e3a8
+
+[side]
+origin -4 -8
+D........
+.CCCCCC..
+.ACCFAC..
+.CCCCCC.E
+.CEECCC..
+.CCCCCC..
+..BB.BB..
+..BB.BB..
+A=#243849 B=#3e5b68 C=#5f8b91 D=#9b5b54 E=#d88978 F=#f4e3a8

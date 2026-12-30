@@ -114,7 +114,13 @@ test('an arm that is held out or up keeps its sleeve', () => {
 test('an arm with one pixel of its hand colored anew keeps its sleeve', () => {
   // (With a short sleeve: turned by a quarter it would lie behind the shirt but for its upper end, and nothing speaks against that. Yet it hangs where it was.)
   const figure = figureOf(bare(summer), 'front'), arm = figure.parts.arms.flat(), { c, r } = arm.find(q => q.r === Math.max(...arm.map(one => one.r)));
-  const touch = work => { const { art } = work.row().pictures[0]; work.show(0); work.choose(ANEW); work.press([c + Math.floor(art[0].length / 2), r - figure.lowest + art.length - 1]); };
+  const touch = work => {
+    const { art } = work.row().pictures[0];
+    work.show(0);
+    if (!work.state().mirror) work.mirror();
+    work.choose(ANEW);
+    work.press([c + Math.floor(art[0].length / 2), r - figure.lowest + art.length - 1]);
+  };
   const { design } = made(begun(dressed(summer, inSocks), 'still', 'idle', 'front', touch)), rest = shown(design, ID, 'front'), [now] = pictures(design);
   // (The editor colors both of its hands at once.)
   assert.ok(column(now, ANEW).length === 2 && column(now, ANEW).includes(`${c},${r}`), String(column(now, ANEW)));
@@ -124,7 +130,13 @@ test('an arm with one pixel of its hand colored anew keeps its sleeve', () => {
 test('once a pixel of an eye is colored, the others look as that eye does while it stands', () => {
   // (Bit's mouth has the color of its eyes: painted red, it was in the eyes too.)
   const mouth = ({ key, paint, choose }) => { if (key === 'front') { paint((c, r, ch) => ch === 'K', NOSE); choose('B', '#8fd3a8'); } }, source = dressed(bit, mouth), figure = figureOf(bare(bit), 'front'), eyes = figure.parts.eyes.flat();
-  const touch = work => { const { art } = work.row().pictures[0], q = eyes.at(-1); work.show(0); work.choose(ANEW); work.press([q.c + Math.floor(art[0].length / 2), q.r - figure.lowest + art.length - 1]); };
+  const touch = work => {
+    const { art } = work.row().pictures[0], q = eyes.at(-1);
+    work.show(0);
+    if (!work.state().mirror) work.mirror();
+    work.choose(ANEW);
+    work.press([q.c + Math.floor(art[0].length / 2), q.r - figure.lowest + art.length - 1]);
+  };
   const { design } = made(begun(source, 'still', 'idle', 'front', touch)), rest = shown(design, ID, 'front'), [now] = pictures(design), { c, r } = eyes.at(-1), anew = column(now, ANEW);
   assert.ok(count(rest, NOSE) > 0);
   // (The editor colors both of its halves at once.)

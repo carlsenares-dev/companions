@@ -9,8 +9,8 @@
 // every run token (Packet's first; no sender: its own letter), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, chance } from '../core.js';
-import { cast, pulse } from '../companion.js';
+import { wait, animate, lerp, chance, may, env, easeInOut } from '../core.js';
+import { cast, pulse, setShape } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere, lookAround, happyHop } from '../acts.js';
 import { gatherings } from '../activity.js';
@@ -26,14 +26,20 @@ const AGAIN = 2.5 * 60000;       // at most once in this long (ms), at normal ac
 const LETTER = ['WWWWWWW', 'WfWWWfW', 'WWfrfWW', 'WWWWWWW'];
 const INK = { W: '#FFFFFF', f: '#C9C1B6', r: '#E5484D' };
 const LETTER_PX = LETTER.flatMap((row, r) => [...row].map((ch, c) => [c - 3, r - LETTER.length, INK[ch]]));
+const POST = LETTER_PX.map(([c, r, color]) => [c, r, r === -1 ? '#547189' : color === INK.r ? '#547189' : color === INK.f ? '#8499AC' : '#BCCFDF']);
 
 // The letter, drawn in front of everyone at (x, y) (its bottom middle), `s` big; while it rides
 // somewhere, wherever follow() says.
-function letterProp(me, s) {
-  const prop = { kind: 'letter', owner: me, x: 0, y: 0, on: false, follow: null, drawFront(now) {
+function letterProp(me, s, { art = LETTER_PX, whole = false } = {}) {
+  const prop = { kind: 'letter', owner: me, x: 0, y: 0, on: false, follow: null, alpha: 1, drawFront(now) {
     if (!prop.on) return;
     if (prop.follow) Object.assign(prop, prop.follow());
-    blit(LETTER_PX, prop.x - s / 2, prop.y, Math.max(1, Math.round(s * 0.6)), now, null);
+    if (whole) {
+      const ctx = env.ctx;
+      ctx.save(); ctx.globalAlpha *= prop.alpha;
+      blit(art, prop.x, prop.y, me.s, now, null);
+      ctx.restore();
+    } else blit(art, prop.x - s / 2, prop.y, Math.max(1, Math.round(s * 0.6)), now, null);
   } };
   props.add(prop);
   return prop;
@@ -91,10 +97,54 @@ export async function deliver(gP, gA, gB) {
   }
 }
 
+// A letter lands on Packet, is taken in, and leaves a little green check.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const eyes = p.eyes, { rot, rotAround, bob } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const letter = letterProp(me, me.s, { art: POST, whole: true });
+  let dx = 0, rise = 2, level = 0, check;
+  const header = lightUp(me, 0, () => level);
+  letter.on = true;
+  letter.alpha = 0;
+  letter.follow = () => {
+    const q = headTop(me), s = me.s;
+    return { x: me.x + Math.round(dx) * s, y: q.y - Math.round(rise) * s };
+  };
+  try {
+    header.paint(clockNow());
+    p.eyes = 'up';
+    await animate(1250, g, t => { letter.alpha = t; rise = 2 * (1 - easeInOut(t)); });
+    await animate(950, g, t => { level = 0.75 * easeInOut(t); });
+    me.rotAround = 'feet';
+    await animate(3200, g, t => {
+      dx = t === 1 ? 0 : 2 * Math.sin(2 * Math.PI * easeInOut(t));
+      me.rot = dx * 0.055;
+      const sin = Math.sin(me.rot), cos = Math.cos(me.rot);
+      const low = me.rig?.px.reduce((end, [c, r]) => Math.max(end, (c + (sin > 0 ? 1 : 0)) * sin + (r + 1) * cos), 0);
+      me.bob = -Math.ceil((low ?? Math.abs(sin) * me.shape.bw / 2) * me.s);
+    });
+    await animate(1250, g, t => { rise = -3 * easeInOut(t); letter.alpha = 1 - t; level = 0.75 * (1 - t); });
+    props.delete(letter);
+    p.eyes = 'closed';
+    check = ack(me, { hold: 1250, fade: 750 });
+    await wait(2750, g);
+  } finally {
+    props.delete(letter);
+    if (check) props.delete(check);
+    header.restore();
+    p.eyes = eyes;
+    Object.assign(me, { rot, rotAround, bob });
+  }
+}
+
 export default {
   label: 'Brings letters',
-  size: [null, 'medium'],
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

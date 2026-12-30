@@ -145,12 +145,12 @@ uu.uu
 
 // One of the drawings above as a prop at x, y: `px` which, `dir` the way it faces, `turn` radians about its middle.
 // `front`: in front of everybody, or behind them (seen through a see-through one); it.front changes that.
-export function thing(me, px, x, y, { front = true, owner = me } = {}) {
+export function thing(me, px, x, y, { front = true, owner = me, at = null } = {}) {
   const draw = now => {
-    const ctx = env.ctx, s = it.s, half = it.turn ? Math.max(...it.px.map(([, r]) => -r)) / 2 * s : 0;
+    const ctx = env.ctx, s = at ? me.s : it.s, q = at?.() ?? it, half = it.turn ? Math.max(...it.px.map(([, r]) => -r)) / 2 * s : 0;
     ctx.save();
     it.clip?.(ctx);
-    ctx.translate(Math.round(it.x), Math.round(it.y));
+    ctx.translate(Math.round(q.x), Math.round(q.y));
     if (it.turn) { ctx.translate(0, -half); ctx.rotate(it.turn); ctx.translate(0, half); }
     blit(it.dir < 0 ? mirror(it.px) : it.px, 0, 0, s, now, me.look);
     ctx.restore();

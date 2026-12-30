@@ -3,7 +3,7 @@
 // key among its neighbors as well.
 import { h } from './tree.js';
 import { ICONS } from './icons.js';
-import { radioKeys } from '../dom.js';
+import { continuesPress, radioKeys } from '../dom.js';
 import { t } from '../strings.js';
 import { foundWords } from '../search.js';
 
@@ -22,6 +22,12 @@ export const check = ({ focus, key = focus, on, label, toggle, one = false, lock
 
 // text: a text or a list of an icon and a text. kind: 'primary', 'small', 'new', 'quiet'.
 export const btn = (text, onclick, { focus, key = focus, kind = '', locked = null, ...more } = {}) => h('button', { type: 'button', key, 'data-focus': focus, ...lock(locked), ...more, class: cls('btn', kind, locked && 'locked'), onclick: locked ? null : onclick }, text);
+// Only the buttons of an inline confirmation need to remember when it appeared.
+export function answerButton(text, press, options, since) {
+  if (since == null) return btn(text, press, options);
+  return btn(text, event => { if (!continuesPress(event, since)) press?.(event); },
+    { ...options, onkeydown: event => continuesPress(event, since) });
+}
 export const link = (text, onclick, { focus, key = focus, kind = '', ...more } = {}) => h('button', { type: 'button', key, 'data-focus': focus, ...more, class: cls('link', kind), onclick }, text);
 
 // ---------- small menus ----------

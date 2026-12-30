@@ -24,7 +24,7 @@ const isHot = me => !!(me.look.design || me.design).body.hot;
 // clear things, a hand, a limb: no), which of the rows below the top are filled (a bit for each), and how many rows of snow may lie there.
 const createView = () => ({ l: 0, r: -1, top: new Int16Array(WIDE).fill(NONE), holds: new Uint8Array(WIDE), under: new Uint8Array(WIDE), room: new Uint8Array(WIDE) });
 
-export function createCaps({ kind: { caps: kind, colors } }) {
+export function createCaps({ kind: { caps: kind, colors, clearing } }) {
   let all = new WeakMap(), scratch = createView(), turn = 0, frame = 0, before = null;
   const front = [], spot = { x: 0, y: 0 };                // (who is in front of the one whose snow is being drawn, the first `fronts` of them; a place on the page. Both are used
   let fronts = 0;                                         // again and again: nothing is made in a frame that has to be cleaned up.)
@@ -55,7 +55,7 @@ export function createCaps({ kind: { caps: kind, colors } }) {
   function bare(cap) { cap.got = cap.dry = cap.lies = 0; cap.h.fill(0); cap.from.fill(0); }
 
   // Once a frame, right after the companions are drawn. `snows`: it does now, by the clock. inside(me): none comes down where that one is.
-  function draw(cast, wall, snows, inside) {
+  function draw(cast, wall, snows, inside, until) {
     const went = before === null ? 0 : Math.max(0, wall - before);
     before = wall; frame++;
     for (const me of cast) {
@@ -68,7 +68,11 @@ export function createCaps({ kind: { caps: kind, colors } }) {
       // (What only gets other colors, or can't be seen any more, has the same squares: so now and then it is looked at in any case.)
       if ((cap.px !== me.rig.px && !same(cap, me)) || (cap.lies && Math.abs(wall - cap.looked) >= kind.looks)) { look(me, cap); cap.looked = wall; }
       cap.px = me.rig.px;
-      if (snows) { cap.dry = 0; if (!inside(me)) { cap.got += went; settle(me, cap); } } else { cap.dry += went; thaw(cap); }
+      if (snows) { cap.dry = 0; if (!inside(me)) { cap.got += went; settle(me, cap); } } else {
+        cap.dry += went;
+        if (until) cap.dry = Math.max(cap.dry, kind.lies + kind.melts * (1 - (until - wall) / clearing.heaps));
+        thaw(cap);
+      }
       if (cap.lies) { if (me.behind?.length) paintCut(me, cap, cast); else paint(me, cap, cast); }
     }
   }
@@ -247,6 +251,7 @@ export function createCaps({ kind: { caps: kind, colors } }) {
 
   return {
     draw,
+    has: me => all.get(me)?.lies,
     // Something hit it.
     knock(me) { const cap = all.get(me); if (cap?.lies) fall(cap); if (cap) cap.still = false; },
     clear() { all = new WeakMap(); before = null; },

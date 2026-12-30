@@ -3,8 +3,8 @@
 // moment, not sure about this. Then the air goes out of it: pffft, twice round and down, plop.
 
 import { clockNow } from '../clock.js';
-import { wait, animate, lerp, rand, easeOut, easeInOut } from '../core.js';
-import { pointOf, pulse } from '../companion.js';
+import { may, wait, animate, lerp, rand, easeOut, easeInOut } from '../core.js';
+import { pointOf, pulse, setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
@@ -37,10 +37,53 @@ function throatProp(me) {
 // How high it has to be for its throat not to go into the ground, its pixels.
 const above = (me, r) => Math.max(0, Math.round(2 * Math.ceil(r) + CHIN + 1 - me.shapes.normal.bh));
 
+// The same on a small scale: how many of its pixels it goes to both sides, row by row from its chin down, one time after the other.
+const LITTLE = [[1, 1], [2, 2, 1], [2, 3, 2], [3, 4, 4, 3]];
+
+function littleThroat(me) {
+  const throat = { kind: 'throat', owner: me, r: 0, drawFront(now) {
+    const rows = LITTLE[Math.round(throat.r) - 1], s = me.s;
+    if (!rows) return;
+    const at = pointOf(me, [me.design.body.art[0].length / 2 - 0.5, CHIN]), base = me.look.color('@L', 0, 0, now);
+    const light = blendHex(base, '#FFFFFF', 0.65), edge = blendHex(base, me.look.color('@g', 0, 0, now), 0.45), px = [];
+    rows.forEach((wide, r) => {
+      for (let c = -wide; c <= wide; c++) px.push([c, r, Math.abs(c) === wide || r === rows.length - 1 ? edge : r === 0 && c < 0 ? light : base]);
+    });
+    blit(px, at.x - s / 2, at.y + s / 2, s, now, null);
+  } };
+  props.add(throat);
+  return throat;
+}
+
+// Four little puffs swell under its chin and let the air out slowly.
+async function quiet(g) {
+  const me = g.me, p = me.pose, { variant, eyes } = p, { target } = me;
+  if (!me.anchor) return;
+  setShape(me, 'normal', 'front');
+  const throat = littleThroat(me);
+  try {
+    await wait(700, g);
+    p.variant = 'hum';
+    for (let size = 1; size <= LITTLE.length; size++) {
+      await animate(950, g, t => { throat.r = size * easeInOut(t); });
+      await wait(330, g);
+      await animate(1000, g, t => { throat.r = size * (1 - easeInOut(t)); });
+      await wait(220, g);
+    }
+    p.eyes = 'closed';
+    await wait(550, g);
+  } finally {
+    props.delete(throat);
+    me.target = target;
+    Object.assign(p, { variant, eyes });
+  }
+}
+
 export default {
   label: 'Frog balloon',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor) return;

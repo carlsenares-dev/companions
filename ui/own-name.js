@@ -9,7 +9,7 @@ export function createOwnName(ctx) {
     // The one that is typed last counts.
     async rename(one, name) {
       if (!name.trim() || name.trim() === one.name) return;
-      const give = (to, undo) => during(things.rename(one.for, one.id, to, { history: true, undo }));
+      const give = (to, undo) => during(things.rename(one.for, one.id, to, { history: true, undo, ...one.shown }));
       const saving = give(name);
       let step;
       const reverse = async () => {
@@ -18,6 +18,7 @@ export function createOwnName(ctx) {
         return answer;
       };
       ctx.did?.(saving.then(answer => {
+        if (answer.undo && ctx.restoreStep) return ctx.restoreStep(one, t('moves.own.rename'), answer.undo);
         step = answer.reverse;
         return !answer.refused && step?.untouched() && { name: t('moves.own.rename'), back: reverse, again: reverse, untouched: () => ctx.hasPage(one.for) && step.untouched() };
       }));

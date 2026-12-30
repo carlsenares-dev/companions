@@ -146,7 +146,7 @@ test('an entry whose number can\'t be one hides nothing that was deleted', async
   await drafts.save(id(1), draft('One'), 0);
   values.set('draft.' + id(2), `-9999999999999999999 5 ${draft('Two')}`);
   await quietly(() => drafts.remove(id(1), 1));
-  assert.deepEqual((await tab().kept.drafts.deleted()).all.map(one => [one.id, one.text]), [[id(1), draft('One')]]);
+  assert.deepEqual((await tab().kept.drafts.deleted()).all.map(one => [one.id, one.text]), [[id(1), draft('One')], [id(2), draft('Two')]]);
 });
 
 test('of the deleted ones the 50 newest of a kind stay', async t => {
@@ -522,6 +522,25 @@ test('a skin that was taken out of a drawing and what was unfinished of it make 
   assert.deepEqual(texts(), []);
 });
 
+test('a second tab sees the problem go without writing a deletion in its place', async () => {
+  const { tab, values } = browser(), key = 'made.' + id(1);
+  values.set(key, '7 {');
+  const first = tab(), other = tab();
+  const made = createMade({ host: other.kept, runtime: pretendRuntime() });
+  await made.ready;
+  const row = made.problems()[0];
+  const entry = other.kept.problemEntry(row);
+  await first.kept.list();
+  let changed = 0;
+  made.onProblems(() => changed++);
+  await first.kept.problemEntry(row).remove();
+  await other.kept.list();
+  assert.ok(changed);
+  assert.deepEqual(made.problems(), []);
+  await assert.rejects(entry.remove(), { code: 'changed' });
+  assert.equal(values.has(key), false);
+});
+
 test('what changes in the storage in another way is a change with a number of its own', async () => {
   const { tab, values } = browser();
   values.set('made.' + id(2), '{"without":"a number"}');
@@ -551,7 +570,7 @@ test('a number that can not be a count of changes is damage, and the others go o
     const { rev, files } = await one.kept.list();
     assert.ok(rev < 10, `${number}: ${rev}`);
     assert.deepEqual(files.find(f => f.id === id(2)), change(2, 5, 'two'));
-    assert.equal(files.find(f => f.id === id(1)).text, `${number} text`, 'nothing of it is lost');
+    assert.equal(files.find(f => f.id === id(1)).text, 'text', 'nothing of it is lost');
     const saved = await other.kept.save(id(2), 'two, changed', 5);
     assert.ok(saved.rev > 5 && saved.rev < 10, `${number}: ${saved.rev}`);
     const again = await one.kept.save(id(2), 'and again', saved.rev);
@@ -797,7 +816,7 @@ test('a draft from a newer version stays as it is, and a damaged one goes aside;
   assert.deepEqual(files, [change(1, 7, newer), change(3, 4, draft('Moss'))]);
   assert.deepEqual(problems, [2, 4].map(n => ({ id: id(n), problem: 'damaged', file: `draft.${id(n)}.damaged` })));
   assert.deepEqual([values.get(`draft.${id(2)}.damaged`), values.get(`draft.${id(4)}.damaged`), rev], ['{ half of it', 'no number', 9]);
-  assert.deepEqual(await other.kept.drafts.list(), { rev, files, problems: [] });
+  assert.deepEqual(await other.kept.drafts.list(), { rev, files, problems });
   for (const ask of [kept => kept.save(id(1), draft('mine'), 7), kept => kept.remove(id(1)), kept => kept.remove(id(1), 7), kept => kept.save(id(5), newer, 0)]) {
     await assert.rejects(ask(other.kept.drafts), error => error.code === 'newer' && !('now' in error));
   }

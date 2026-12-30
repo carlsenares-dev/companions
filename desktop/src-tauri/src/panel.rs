@@ -24,7 +24,7 @@ use crate::autostart::Autostart;
 use crate::identity::Identity;
 use crate::installed::Installed;
 use crate::look::Look;
-use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Problem, Refused};
+use crate::made::{asked_by_settings, on_disk, refused, Code, Listing, Now, Refused};
 use crate::overlay::{Failed, Overlays, Shown};
 use crate::save_as::SaveAs;
 use crate::settings::{Settings, WriteStatus};
@@ -72,6 +72,7 @@ pub enum PanelEvent {
     /// The same for a draft (`drafts.rs`), with a number of the drafts' own.
     DraftSaved { id: String, rev: u64, text: String },
     DraftRemoved { id: String, rev: u64 },
+    FileProblems { draft: bool, rev: u64, problems: Vec<crate::kept::ListedProblem> },
     /// A companion stopped with an error on its overlay (`overlay::failed`).
     Failed(Failed),
     /// The window is about to close: the page sends what it hasn't sent yet, then answers with
@@ -140,10 +141,10 @@ pub struct PanelConfig {
     /// The made companions, each one's whole file (changes come as `MadeSaved` and `MadeRemoved`),
     /// and the files found at start that couldn't be used.
     made: Listing,
-    made_problems: Vec<Problem>,
+    made_problems: Vec<crate::kept::ListedProblem>,
     /// The drawings somebody still works on (`drafts.rs`), in the same way.
     drafts: Listing,
-    draft_problems: Vec<Problem>,
+    draft_problems: Vec<crate::kept::ListedProblem>,
     /// Who stopped with an error in this run and wasn't tried again since (later ones come as `Failed`).
     failed: Vec<Failed>,
     /// Whether settings are saved in this run (`Settings::saves`). The page says so when they aren't.
@@ -354,6 +355,10 @@ impl Panel {
     /// A draft was saved: its whole file.
     pub fn draft_saved(&self, id: &str, rev: u64, text: &str) {
         self.send(PanelEvent::DraftSaved { id: id.to_string(), rev, text: text.to_string() });
+    }
+
+    pub fn file_problems(&self, draft: bool, rev: u64, problems: Vec<crate::kept::ListedProblem>) {
+        self.send(PanelEvent::FileProblems { draft, rev, problems });
     }
 
     pub fn draft_removed(&self, id: &str, rev: u64) {
@@ -1033,7 +1038,7 @@ pub async fn settings_attach(
                 present
             },
             made: made.whole(),
-            made_problems: made.problems(),
+            made_problems: made.listed_problems(),
             drafts: Listing::default(),
             draft_problems: Vec::new(),
             failed: overlays.failures(),
@@ -1064,8 +1069,11 @@ pub async fn settings_attach(
             debug: overlays.logging(),
         }
     };
-    config.drafts = drafts.whole();
-    config.draft_problems = drafts.problems();
+    {
+        let _still = drafts.hold();
+        config.drafts = drafts.whole();
+        config.draft_problems = drafts.listed_problems();
+    }
     overlays.logger()(serde_json::json!({
         "kind": "panel", "cast": config.cast.len(), "settings": config.store.len(), "autostart": { "on": config.start_with_windows, "blocked": config.start_blocked },
         "reveal": config.reveal, "accessibility": config.accessibility, "desktop_pictures": config.desktop_pictures,

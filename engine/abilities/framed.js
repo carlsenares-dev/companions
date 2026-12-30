@@ -8,7 +8,7 @@
 // hop). frame() is the scene with their run tokens, its own first; false when there's no room.
 
 import { clockNow } from '../clock.js';
-import { env, wait, chance, isCurrent, still } from '../core.js';
+import { may, animate, easeInOut, env, wait, chance, isCurrent, still } from '../core.js';
 import { cast, heightOf, onScreen, reachOf, setShape, snapShape } from '../companion.js';
 import { baseOf, travelTo } from '../travel.js';
 import { hooks, standHere, happyHop } from '../acts.js';
@@ -17,7 +17,7 @@ import { say } from '../speech.js';
 import * as fx from '../particles.js';
 import { free, sameSurface, beside } from './company.js';
 import { placeOn } from './footing.js';
-import { BODY, CELL, asLine, corners, headOver, into, outOf, spot, stepOf } from './snakeline.js';
+import { BODY, CELL, asLine, corners, headOver, into, outOf, spot, stepOf, turnedNow } from './snakeline.js';
 
 const AGAIN = 7 * 60000;         // a friend at most once in this long (ms), at normal activity
 const NEAR = 120;                // how far it goes for one (its pixels)
@@ -91,10 +91,53 @@ export async function frame([g, gF]) {
   return true;
 }
 
+// Its tail draws a little square around its head and unwinds the way it came.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  if (!me.anchor) return;
+  const { target, tint } = me, { pace, eyes } = p;
+  const dir = turnedNow(me) ? -1 : 1, here = () => me;
+  setShape(me, 'normal', 'front');
+  snapShape(me);
+  p.pace = 0;
+  const line = asLine(me, here), neck = line.way.slice(3, BODY);
+  const at = ([x, y]) => spot(here, 0.5 + dir * x, y, me.s);
+  const path = [[6, -1.5], [-6, -1.5], [-6, -13.5], [6, -13.5], [6, -5.5]].map(q => () => q);
+  const tail = corners(path, 1);
+  line.end = headOver(dir);
+  const curl = (length, lower) => {
+    const n = Math.floor(length / CELL), rest = Math.round(length - n * CELL);
+    const way = tail.slice(0, n).map(q => q());
+    if (rest && n < tail.length) {
+      const [x, y] = way.at(-1) || path[0](), [u, v] = tail[n]();
+      way.push([x + Math.sign(u - x) * rest, y + Math.sign(v - y) * rest]);
+    }
+    line.way = [...way.reverse().map(at), ...neck, at([2, -9.5 + Math.round(3 * lower)])];
+    line.head = line.long = line.way.length - 1;
+  };
+  try {
+    line.eyes = dir > 0 ? 'left' : 'right';
+    await animate(1200, g, t => curl(12 - 8 * easeInOut(t), easeInOut(t)));
+    await animate(5100, g, t => {
+      curl(4 + 40 * t, 1);
+      if (t > 0.35) line.eyes = t < 0.65 ? 'up' : dir > 0 ? 'right' : 'left';
+    });
+    line.eyes = 'center';
+    await wait(2400, g);
+    await animate(4000, g, t => curl(44 - 32 * t, 1 - easeInOut(t)));
+  } finally {
+    line.done();
+    Object.assign(me, { target, tint });
+    Object.assign(p, { pace, eyes });
+  }
+}
+
 export default {
   label: 'Frames friend',
-  size: 'medium',
+  size: ['small', 'medium'],
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;

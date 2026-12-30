@@ -88,8 +88,27 @@ const ready = me => until(() => me.one('.ed-cover').hidden && !me.one('[data-foc
 // What the grid's canvas has in the middle of a square: "r,g,b", or "" for nothing. (It doesn't ask the editor for the
 // drawing: that would end what is open.)
 const seen = (me, [c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), [red, green, blue, a] = canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data; return a ? `${red},${green},${blue}` : ''; };
+// A button whose words only a screen reader has (one pixel wide), and with no picture that says it instead.
+const isBlank = el => !!el.textContent.trim() && !el.querySelector('.ic, svg, canvas, img') && ![el, ...el.querySelectorAll('*')].some(one => [...one.childNodes].some(node => node.nodeType === 3 && node.data.trim()) && one.getBoundingClientRect().width > 1);
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
 const drawingOf = me => me.one('.ed-squares').toDataURL();
+// Where the grid shows something else than it did then: the first few squares, with both colors.
+const gridOf = me => { const canvas = me.one('.ed-squares'), { width, height } = canvas; return { width, height, square: width / Math.round(me.paper().clientWidth / parseFloat(me.paper().style.getPropertyValue('--sq'))), data: canvas.getContext('2d').getImageData(0, 0, width, height).data }; };
+// The color in the middle of each square, however large the squares are.
+function middles({ width, height, square, data }) {
+  const all = [];
+  for (let y = square / 2; y < height; y += square) for (let x = square / 2; x < width; x += square) { const i = 4 * (Math.floor(y) * width + Math.floor(x)); all.push([...data.slice(i, i + 4)].join()); }
+  return all;
+}
+function changedSince(me, then) {
+  const now = gridOf(me), found = new Map(), { width, height, square } = now;
+  if (width !== then.width || height !== then.height) return { was: `${then.width}x${then.height}`, is: `${width}x${height}` };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = 4 * (y * width + x), key = `${Math.floor(x / square)},${Math.floor(y / square)}`;
+    if (!found.has(key) && [0, 1, 2, 3].some(n => now.data[i + n] !== then.data[i + n])) found.set(key, [then, now].map(({ data }) => [...data.slice(i, i + 4)].join()));
+  }
+  return { squares: found.size, first: Object.fromEntries([...found].slice(0, 6)) };
+}
 
 // The smallest editor on the screen they all have: a list of squares and colors, and no companion (tools/lib/squares.js).
 function createOther(root, { onChange, onDone, onBack }) {
@@ -649,7 +668,7 @@ const PARTS = {
     await along(me, '.ed-colors [data-color]');
     await me.click('[data-focus="view:side"]'); const side = keys(me);
     await me.click('[data-focus="view:front"]');
-    check('not on a side that can’t be painted, and again on the front', side === null && !!keys(me), { side, front: keys(me) });
+    check('also on the suggested side, which can be colored right away', side === keys(me) && !!side, { side, front: keys(me) });
     me.close();
     const grid = open({ source: emptySource('legs', 12, 12) });
     if (grid.one('.ed-cursor').hidden) await grid.key('ArrowRight');
@@ -852,12 +871,23 @@ const PARTS = {
     await me.start();
     await figure(me);
     await me.click('[data-focus="view:side"]');
-    const made = drawingOf(me), locked = me.one('[data-focus="tool:pencil"]').getAttribute('aria-disabled');
-    await me.stroke([[1, 1], [5, 1]]);
-    check('a side that is made can be looked at, not drawn on', locked === 'true' && drawingOf(me) === made && same(letters(me), FIGURE), { locked });
-    const steps = me.told.length;
+    const made = drawingOf(me), then = gridOf(me), locked = me.one('[data-focus="tool:pencil"]').getAttribute('aria-disabled'), steps = me.told.length;
+    check('the suggestion has its tools and a way to start empty', locked !== 'true' && me.one('.ed-made') && me.one('[data-focus="do:side-empty"]') && me.one('.ed-tips'), { locked });
+    await me.color(DARK);
+    me.send('pointerdown', [1, 1]); me.send('pointermove', [5, 1]); await frame();
+    check('a held stroke is shown over the suggestion', seen(me, [3, 1]) === rgb(DARK) && me.one('.ed-made') && me.told.length === steps);
+    await me.key('Escape'); me.send('pointerup', [5, 1]); await frame();
+    check('Escape leaves the suggestion and no step', drawingOf(me) === made && me.told.length === steps, { other: changedSince(me, then), told: me.told.length - steps });
+    await me.stroke([[8, 1]]);
+    check('one stroke keeps a side of its own without mirroring', me.now().source.side.from === 'drawn' && letters(me, 'side')[1].replace(/\./g, '').length === 1 && me.told.length === steps + 1);
+    await me.key('z', { metaKey: true });
+    check('one Undo brings back the suggestion', me.now().source.side.from === 'front' && me.one('.ed-made') && drawingOf(me) === made && same(letters(me), FIGURE), changedSince(me, then));
+    await me.key('z', { metaKey: true, shiftKey: true });
+    check('Redo brings both back', me.now().source.side.from === 'drawn' && letters(me, 'side')[1].includes('K'));
+    await me.key('z', { metaKey: true });
+    const beforeOwn = me.told.length;
     await me.click('[data-focus="side:drawn"]');
-    check('drawn by hand it begins as the one that was made', me.now().source.side.from === 'drawn' && drawingOf(me) === made && me.told.length === steps + 1);
+    check('drawn by hand it begins as the one that was made', me.now().source.side.from === 'drawn' && same(middles(gridOf(me)), middles(then)) && me.told.length === beforeOwn + 1, { other: changedSince(me, then), told: me.told.length - beforeOwn });   // (the line over the grid is shorter then, and the squares are larger)
     await me.stroke([[8, 1]]);
     check('now it can be drawn on, and the mirror is off there', letters(me, 'side')[1].replace(/\./g, '').length === 1, { row: letters(me, 'side')[1] });
     const backAt = key => {
@@ -897,7 +927,9 @@ const PARTS = {
     await two.key('z', { metaKey: true });
     check('one step back it is made from the front', two.now().source.side.from === 'front' && two.one('[data-focus="side:new"]') && !says().includes(gone));
     await two.click('[data-focus="side:plain"]');
-    check('where nothing is left without the face it says so, and there is none on the grid', await until(() => says().includes(gone)) && !seen(two, [7, 7]) && two.one('.ed-top').textContent.includes('This is made from the front.') && await ready(two), { says: says(), top: two.one('.ed-top').textContent });
+    check('where nothing is left without the face it says so, and there is none on the grid', await until(() => says().includes(gone)) && !seen(two, [7, 7]) && two.one('.ed-top').textContent.includes('This is a suggestion.') && await ready(two), { says: says(), top: two.one('.ed-top').textContent });
+    await two.color(RED); await two.stroke([[7, 7]]);
+    check('one stroke starts on empty paper', two.now().source.side.from === 'drawn' && letters(two, 'side').join('').replace(/\./g, '') === 'R');
     two.close();
   },
 
@@ -1530,7 +1562,8 @@ const PARTS = {
           const name = `${size.join('x')} ${letters ?? theme} ${when}`, box = place.getBoundingClientRect(), body = me.one('.ed-body');
           for (const el of [place.firstElementChild, ...me.all('*')]) {
             const { overflowY, overflowX } = getComputedStyle(el);
-            if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-film, .ed-hand-of b, .ed-known-head small')) bad.push(`${name}: ${el.className} is ${el.scrollWidth - el.clientWidth} px too wide`);
+            // (one pixel wide: words only a screen reader has)
+            if (overflowX !== 'visible' && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && !el.matches('.ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-film, .ed-hand-of b, .ed-known-head small')) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement?.className}`} is ${el.scrollWidth - el.clientWidth} px too wide`);
             if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work, .ed-about'))) && !el.matches('.ed-colors, .ed-about, .ed-hand')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
           }
           for (const el of me.all('button, input, [role="slider"]')) {
@@ -1538,6 +1571,7 @@ const PARTS = {
             const b = el.getBoundingClientRect();
             if (!b.width || el.closest('.ed-colors')) continue;
             const what = el.dataset.focus || el.className || el.type;
+            if (isBlank(el)) bad.push(`${name}: ${what} shows neither words nor a picture`);
             if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || (!scrolls && (b.top < box.top || b.bottom > box.bottom + 0.5))) bad.push(`${name}: ${what} is outside`);
             const high = (el.closest('label, .seg') ?? el).getBoundingClientRect().height;   // (what takes the click, or the row it's in)
             if (Math.round(high) < (el.getAttribute('role') === 'slider' ? 24 : least)) bad.push(`${name}: ${what} is ${high} px high`);

@@ -17,7 +17,10 @@ import { env, rand, lerp, hash, wait, animate, weighted } from './core.js';
 import { blit, mirror, sprite } from './pixels.js';
 import { mixHex, blendHex, hslToHex } from './color.js';
 import { props } from './stage.js';
-import { baseOf } from './companion.js';
+import { BANG } from './props.js';
+import { overSomebody } from './apart.js';
+import { travelTo } from './travel.js';
+import { baseOf, pulse } from './companion.js';
 import * as fx from './particles.js';
 import { BUG_SIZE } from './pests.js';
 
@@ -274,6 +277,27 @@ function place(p) {
 
 // How it turns up: the bug over the edge, the glitch out of static.
 export const pestAppears = (g, p) => KINDS[p.type].appear(g, p);
+
+// A pest of a kind ('bug' or 'glitch') turns up beside it on its surface. attack: this one, whatever it would do now.
+export async function meetPest(g, spot, type, attack, { attackOf, topOf, placeAside, happyHop }) {
+  const me = g.me, s = me.s, p = me.pose;
+  const mite = spawnPest(g, spot, type);
+  if (!mite) return;
+  await pestAppears(g, mite);
+  // It notices.
+  const side = Math.sign(mite.x - me.x);
+  p.eyes = side > 0 ? 'right' : 'left';
+  fx.emit({ kind: 'sprite', art: BANG, x: me.x, y: Math.min(me.y - 12 * me.s, topOf(me) - 3 * me.s), vy: -3 * s, life: 700, scale: Math.max(1, Math.round(s * 0.8)) });
+  pulse(me, 'stretch');
+  await wait(380, g);
+  await (attack ?? attackOf(me))(g, mite);
+  p.eyes = 'center';
+  await wait(200, g);
+  // (Many an attack carries it to where the pest was, whoever rests there.)
+  const beside = overSomebody(me) && placeAside(me);
+  if (beside) await travelTo(beside, g);
+  await happyHop(g);
+}
 
 // Whether this is here (if not, that sends for it), and what brings it: true once it is. Here with everything else, from the start.
 export const pestsReady = () => true;

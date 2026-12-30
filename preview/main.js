@@ -6,6 +6,7 @@ import * as acts from '../engine/acts.js';
 import * as together from '../engine/together.js';
 import * as fights from '../engine/fights.js';
 import { loadEveryone } from '../engine/designs.js';
+import { order, screenMode } from '../engine/modes.js';
 import { createRuntime } from '../runtime/index.js';
 import { firstFiles, restoreCast } from '../runtime/first-files.js';
 import { createBrowserInput } from '../runtime/input.js';
@@ -85,11 +86,35 @@ const runtime = await createRuntime({ canvas, designs: await loadEveryone(), wor
   input: createBrowserInput({ target: scene }), storage: store, languages,
   weather: () => import('../engine/weather/index.js'),
   clock: timer ? { requestFrame: cb => setTimeout(cb, 16), cancelFrame: clearTimeout } : undefined,
-  options: { companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
+  options: { mode: params.get('mode'), snowByMode: true, companions: starting, waiting: first.keys(), size: 5, topCompanion: 'clawd', language: params.get('lang') ?? undefined,
     initialSpots: { clawd: { surfaceId: 'browser:box0', at: 0.78, rest: 'sit' } } },
 });
 const { all, state, clocks, props } = runtime.inspect, clawd = all.clawd;
 const { run, runPair, runGroup, startParty, startDuel, turnEvil } = runtime.commands;
+
+if (runtime.inspect.mode) {
+  const box = document.createElement('label'), select = document.createElement('select'), next = document.createElement('small');
+  box.id = 'mode';
+  box.append('Mode ', select, next);
+  for (const mode of order) select.add(new Option(mode[0].toUpperCase() + mode.slice(1), mode));
+  document.querySelector('.tools').prepend(box);
+  const names = { party: 'Party', duel: 'Duel', ball: 'Basketball', evil: 'Evil spell', bug: 'Bug', own: 'Own move' };
+  function update() {
+    select.value = runtime.inspect.mode;
+    const opening = screenMode.events.opening;
+    const left = t => t.interval - t.elapsed;
+    const timer = clocks.filter(t => t.possible).sort((a, b) => left(a) - left(b))[0];
+    const kind = opening?.due.values().next().value ?? timer?.kind;
+    const s = opening || !timer ? 0 : Math.ceil(left(timer) / 1000);
+    const when = s <= 0 ? 'due now' : 'in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const text = kind ? names[kind] + ' ' + when : 'No event due';
+    if (next.textContent !== text) next.textContent = text;
+  }
+  on(select, 'change', () => runtime.commands.setMode(select.value));
+  runtime.on('mode', update);
+  runtime.on('frame', update);
+  update();
+}
 const setOnScreen = (me, on) => runtime.setOnScreen(me.design.id, on);
 const restored = restoreCast(runtime, kept, first);
 // Clawd starts on the search bar.
@@ -178,16 +203,27 @@ windows.forEach(win => {
 });
 on(reopen, 'click', () => windows.forEach(w => { w.hidden = false; w.classList.remove('small'); }));
 // Switched on, the snow begins with a shower; while it is on, another click begins the next one. (In the menu the snow is on the page Everyone, too.)
-const snowing = () => runtime.getOptions().weather.kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.getOptions().weather.bottom, overFull = $('snow-over-full'), over = () => runtime.getOptions().weather.overFull;
+const snowChoice = value => runtime.setOptions({ weather: { [runtime.inspect.mode === 'ambient' ? 'calm' : 'kind']: value } });
+const snowing = () => runtime.inspect.inForce().kind === 'snow', thaw = $('thaw'), more = $('more-snow'), bottom = $('snow-bottom'), below = () => runtime.inspect.inForce().bottom, overFull = $('snow-over-full'), over = () => runtime.inspect.inForce().overFull;
 const offerThaw = () => { thaw.hidden = more.hidden = bottom.hidden = overFull.hidden = !snowing(); bottom.textContent = below() ? 'No snow at the bottom' : 'Snow at the bottom, too'; overFull.textContent = over() ? 'No snow over full-screen windows' : 'Snow over full-screen windows'; };
-on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else runtime.setOptions({ weather: { kind: 'snow' } }); });
+on($('snow'), 'click', () => { if (snowing()) runtime.commands.startShower(); else snowChoice('snow'); });
 on(more, 'click', () => runtime.commands.moreSnow());
-on(thaw, 'click', () => runtime.setOptions({ weather: { kind: 'off' } }));
+on(thaw, 'click', () => snowChoice('off'));
 on(bottom, 'click', () => runtime.setOptions({ weather: { bottom: !below() } }));
 on(overFull, 'click', () => runtime.setOptions({ weather: { overFull: !over() } }));
 runtime.on('change', offerThaw);
+runtime.on('mode', offerThaw);
 offerThaw();
 
+const pointerCalm = $('pointer-calm');
+const ambientPointerOn = () => runtime.getOptions().pointer?.calm === 'on';
+function offerPointer() {
+  pointerCalm.hidden = !runtime.inspect.mode;
+  pointerCalm.setAttribute('aria-pressed', ambientPointerOn());
+}
+on(pointerCalm, 'click', () => runtime.setOptions({ pointer: { calm: ambientPointerOn() ? 'off' : 'on' } }));
+runtime.on('change', offerPointer);
+offerPointer();
 
 runtime.on('frame', () => { if (chatOpen) placeChatbar(); });
 

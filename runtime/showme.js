@@ -122,7 +122,11 @@ export function createShowMe(rt, source) {
   // What it answers comes from here: how it went (perform), and with a bare false that the companion
   // or the move isn't there (any more).
   const no = reason => ({ played: false, reason });
-  const play = async (id, key, options) => (await perform(id, key, options)) || no('unknown');
+  const play = async (id, key, options) => {
+    const pending = rt.modeEvents?.show(key);
+    try { return (await perform(id, key, options, pending)) || no('unknown'); }
+    finally { pending?.unused(); }
+  };
   const run = async (id, key, options) => (await play(id, key, options)).played;
   const loading = new AbortController(), file = promise => waitForFile(promise, loading.signal);
   const ready = async id => { try { return await file(rt.ready([id]).then(() => true)); } catch { return false; } };
@@ -134,7 +138,7 @@ export function createShowMe(rt, source) {
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
     : key === 'skywindows' ? sky : onPest(key, me) ? pests : null);
 
-  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}) {
+  async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
     const turn = rt.nextTurn();
     if (rt.destroyed()) return no('paused');
     if (!rt.known(id)) throw new Error('Unknown companion: ' + id);
@@ -151,6 +155,7 @@ export function createShowMe(rt, source) {
     const isPaused = () => rt.destroyed() || (!wake && !rt.started());
     const loaded = await ready(id);                            // its design and moves (a host that brings them later)
     if (isPaused()) return no('paused');
+    if (pending?.over) return no('replaced');
     if (!loaded) return no('failed');
     const me = rt.all[id];
     if (!me || !has(me, key)) return false;                    // (removed meanwhile)
@@ -169,10 +174,11 @@ export function createShowMe(rt, source) {
     if (isPaused()) return no('paused');
     if (roleOf(me, key) !== role) return false;                // (an attack somebody drew for a duel: it can be gone by now, or for another moment)
     if (!here) return no('failed');                            // what plays it, a fight, a game, the sky windows or a pest, and they can't be had
+    if (pending?.over) return no('replaced');
     wake?.();
     if (!rt.started()) return no('paused');
     player ??= plays.code.createPlayer({ ...rt, sessions, skyWindowsFit, file });
-    return player.play({ me, partner, key, what, turn, puff, step, ended });
+    return player.play({ me, partner, key, what, turn, puff, step, ended, pending });
   }
 
   return {

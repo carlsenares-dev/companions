@@ -9,7 +9,7 @@
 //
 // Its look "shipped" is its drawing without the container on top.
 
-import { env, wait, animate, lerp, clamp, easeInOut, easeOut } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeInOut, easeOut, may } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
@@ -28,9 +28,9 @@ const fill = (color, x, y, w, h) => { env.ctx.fillStyle = color; env.ctx.fillRec
 
 // A container's front with its doors `open` (0..1), w by h squares of s pixels from its lower middle, and what `inside`
 // draws in it. Two leaves that fold away to either side, and stand out by a square when they're open.
-function doors({ x, y, w, h, s, open, light, dark, look, now }, inside) {
+function doors({ x, y, w, h, s, open, light, dark, look, now, whole = false }, inside) {
   const ctx = env.ctx, L = Math.round(x) - Math.floor(w / 2) * s, T = Math.round(y) - h * s, color = tag => look.color(tag, 0, 0, now);
-  if (open <= 0) { blit(boxPx(w, h, light, dark), x, y, s, now, look); if (h > 3) fill(EDGE, L + Math.floor(w / 2) * s, T + s, Math.max(1, s / 3), (h - 2) * s); return; }
+  if (open <= 0) { blit(boxPx(w, h, light, dark), x, y, s, now, look); if (h > 3) fill(EDGE, L + Math.floor(w / 2) * s, T + s, whole ? s : Math.max(1, s / 3), (h - 2) * s); return; }
   fill(color(light), L, T, w * s, s); fill(color(dark), L, T + (h - 1) * s, w * s, s);
   fill(color(dark), L, T + s, s, (h - 2) * s); fill(color(dark), L + (w - 1) * s, T + s, s, (h - 2) * s);
   const x0 = L + s, y0 = T + s, W = (w - 2) * s, H = (h - 2) * s;
@@ -40,15 +40,56 @@ function doors({ x, y, w, h, s, open, light, dark, look, now }, inside) {
   inside({ x0, y0, w: W, h: H });
   ctx.restore();
   // The leaves: narrower the further they're open.
-  const leaf = Math.round((W / 2) * (1 - open));
+  const leaf = whole ? Math.round((w - 2) / 2 * (1 - open)) * s : Math.round((W / 2) * (1 - open));
   for (const [lx, ribs] of [[x0, 1], [x0 + W - leaf, -1]]) for (let c = 0; c < leaf; c += s) fill(color(Math.floor(c / s) % 2 ? dark : light), ribs > 0 ? lx + c : lx + leaf - c - s, y0, Math.min(s, leaf - c), H);
-  if (open > 0.6) { fill(color(light), L - s, T + s, s, H); fill(color(light), L + w * s, T + s, s, H); }
+  if (!whole && open > 0.6) { fill(color(light), L - s, T + s, s, H); fill(color(light), L + w * s, T + s, s, H); }
+}
+
+// The box on its back opens on a little whale that tilts with it and peers into its own box.
+async function quiet(g) {
+  const me = g.me, p = me.pose;
+  standHere(me);
+  const { eyes, variant } = p, { rot, rotAround, steady } = me;
+  if (!me.anchor || !me.design.body.variants?.shipped) return;
+  setShape(me, 'normal', 'front');
+  const dir = me.face || 1, shape = { bw: 7, bh: 6, leg: 0 };
+  let size = 0, open = 0, tilt = 0;
+  const scene = { kind: 'boxinbox', owner: me, drawFront(now) {
+    const s = me.s, at = placeOf(me, TOP), w = Math.round(lerp(2, 14, size)), h = Math.round(lerp(2, 9, size));
+    const x = me.x + Math.round(lerp((at.x - me.x) / s, 0, size)) * s, y = me.y + Math.round((at.y - me.y) / s - 2 * size) * s;
+    doors({ x, y, w, h, s, open, light: TOP.light, dark: TOP.dark, look: me.look, now, whole: true }, q => {
+      const by = q.y0 + q.h - s, whale = q.x0 + (dir > 0 ? 4 : 8) * s, box = q.x0 + (dir > 0 ? 10 : 2) * s;
+      fill(GROUND, q.x0, by, q.w, s);
+      doors({ x: box, y: by, w: 4, h: 4, s, open, light: TOP.light, dark: TOP.dark, look: me.look, now, whole: true }, () => {});
+      const mid = by - 3 * s;
+      turnedAbout(whale, mid, 7 * s, tilt, (X, Y) => drawCopy(me, now, { x: X, y: Y + 3 * s, shape, pose: { variant: 'shipped', eyes: dir > 0 ? 'right' : 'left' } }));
+    });
+  } };
+  try {
+    me.steady = true;
+    me.rotAround = 'feet';
+    p.eyes = 'up';
+    p.variant = 'shipped';
+    props.add(scene);
+    await animate(1400, g, t => { size = easeInOut(t); });
+    await animate(1600, g, t => { open = easeInOut(t); });
+    await wait(1450, g);
+    await animate(1600, g, t => { me.rot = tilt = dir * 0.13 * easeInOut(t); });
+    await wait(1050, g);
+    await animate(1500, g, t => { me.rot = tilt = dir * 0.13 * (1 - easeInOut(t)); open = 1 - easeInOut(t); });
+    await animate(1400, g, t => { size = 1 - easeInOut(t); });
+  } finally {
+    props.delete(scene);
+    Object.assign(me, { rot, rotAround, steady });
+    Object.assign(p, { eyes, variant });
+  }
 }
 
 export default {
   label: 'Box in box',
-  size: 'medium',
+  size: 'small',
   async idle(g) {
+    if (!may(g, 'medium')) return quiet(g);
     const me = g.me, p = me.pose, s = me.s;
     standHere(me);
     if (!me.anchor || !me.design.body.variants?.shipped) return;

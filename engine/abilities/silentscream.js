@@ -7,7 +7,7 @@
 // scene with every run token, its own first, for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent, readable } from '../core.js';
+import { env, wait, animate, lerp, clamp, easeOut, easeInOut, isCurrent, readable, may } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -151,10 +151,32 @@ async function alone(g) {
   }
 }
 
+// Hands to cheeks, mouth wide open. It waits, looks both ways and closes it again.
+async function quiet(g) {
+  standHere(g.me);
+  const { me } = g, { pose: p, target } = me, { variant, pace, eyes } = p;
+  try {
+    setShape(me, 'normal', 'front');
+    p.pace = 0;
+    p.variant = 'calm'; await wait(1200, g);
+    p.variant = null; await wait(1100, g);
+    p.variant = 'loud'; await wait(2200, g);
+    p.eyes = 'left'; await wait(1100, g);
+    p.eyes = 'right'; await wait(1100, g);
+    p.eyes = 'center';
+    p.variant = null; await wait(1100, g);
+    p.variant = 'calm'; await wait(1300, g);
+  } finally {
+    Object.assign(p, { variant, pace, eyes });
+    me.target = target;
+  }
+}
+
 export default {
   label: 'Silent scream',
-  size: 'big',
+  size: ['small', 'big'],
   async idle(g) {
+    if (!may(g, 'big')) return quiet(g);
     const me = g.me;
     standHere(me);
     if (!me.anchor) return;
