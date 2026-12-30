@@ -206,24 +206,19 @@ test('chosen while everybody is hidden, it counts when they are shown again', LO
   clean(app);
 });
 
-// Bit does something by itself that is too much for Ambient. What it is at stays in `action`.
-const BUSY = `Promise.all([import('/engine/core.js'), import('/engine/records.js')]).then(([{ startRun, wait }, { during, doing }]) => {
-  const me = __companions.runtime.inspect.all.bit;
-  during(startRun(me), 'bug', g => wait(600000, g))?.catch(() => {});
-  globalThis.action = doing(me);
-  return action?.id ?? null;
-})`;
-test('when Wild runs out by itself everybody finishes what they are at, and when a person chooses it ends', LONG, async t => {
-  const all = await start(t, { store: { mode: AMBIENT } }), { app, overlays: [win] } = all;
-  await win.until('__companions.runtime.inspect.all.bit.idle', 'Bit rests');
-  for (const [ends, isOver] of [[() => app.wildIsOver(), false], [() => app.chooseMode('ambient'), true]]) {
+// How the page tells its companions of another mode. (What becomes of what they are at then: tools/chosen-modes-outside.test.mjs.)
+const TOLD = `void (() => { const { commands } = __companions.runtime, { setMode } = commands; globalThis.told = [];
+  commands.setMode = (mode, how) => { told.push([mode, !!how?.gently]); return setMode(mode, how); }; })()`;
+test('when Wild runs out by itself everybody may finish what they are at, and when a person chooses nobody may', LONG, async t => {
+  const all = await start(t, { store: { mode: AMBIENT } }), { app, overlays } = all;
+  for (const win of overlays) await win.evaluate(TOLD);
+  for (const ends of [() => app.wildIsOver(), () => app.chooseMode('ambient')]) {
     app.chooseMode('wild');
     await agree(all);
-    assert.equal(await win.evaluate(BUSY), 'bug');
     ends();
     await agree(all);
-    assert.equal(await win.evaluate('!!action.over'), isOver);
   }
+  for (const win of overlays) assert.deepEqual(await win.evaluate('told'), [['wild', false], ['ambient', true], ['wild', false], ['ambient', false]], win.label);
   clean(app);
 });
 
@@ -293,7 +288,7 @@ test("Wild and words nobody knows are no companion's own mode", LONG, async t =>
   }
   assert.deepEqual(await Promise.all(pages.map(win => ownIn(win, 'bit'))), pages.map(() => 'ambient'));
   assert.deepEqual([kept.store['mode.bit'], sent(app, 'mode.bit')], ['ambient', []]);
-  clean(app);
+  assert.equal(app.errors.length, 3, 'the page says each of them in its log, and nothing else');
 });
 
 test('Wild or an unknown word that is saved for one counts as none, and stays saved', LONG, async t => {

@@ -138,20 +138,30 @@ export function createHistory({ changed = () => {}, went = () => {}, confirm = c
     add, observe,
     // Changes something that can be read and written: read() gives what this change sets, and nothing beside it; write(value) sets that.
     // accepted() checks whether a successful delayed answer still counts for Undo.
+    // inOrder: reserve the press now, but read and change the setting only after its previous answer.
     // canBe(value): whether it can still be set to that. pull: a key for what is changed in many small steps, a slider: until settle()
     // they are one change. Gives what does() gave.
-    change(name, { read, write, accepted = () => true, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
+    change(name, { read, write, accepted = () => true, inOrder = false, canBe = () => true, pull = null, keys = null, temporary = false }, does) {
       if (keys) observe(keys);
-      const was = read(), done = confirm(does), now = read();
-      if (done === false || done?.refused || (isSame(was, now) && !done?.then)) return done;
+      const waiting = inOrder && keys && before.findLast(one => one.pending && one.keys && overlaps(keys, one.keys))?.pending;
       const last = pull !== null && pulled?.key === pull && before.includes(pulled.entry) ? pulled : null;
-      const change = { name, keys, temporary, was: last ? last.was : was, now, back: () => write(change.was), again: () => write(change.now),
+      const change = { name, keys, temporary, back: () => write(change.was), again: () => write(change.now),
         matches: isBack => { const value = read(); return value === undefined && keys ? undefined : isSame(value, isBack ? change.was : change.now); },
         // (A slider that was pulled and put back where it was is no change either.)
         untouched: isBack => !isSame(change.was, change.now) && canBe(isBack ? change.now : change.was) };
+      let was;
+      function run() {
+        was = read();
+        change.was = last ? last.was : was;
+        const answer = confirm(does);
+        change.now = read();
+        return answer;
+      }
+      const done = waiting ? waiting.then(run) : run();
+      if (done === false || done?.refused || (!done?.then && isSame(was, change.now))) return done;
       const step = done?.then ? done.then(answer => {
         if (answer === false || answer?.refused || !accepted()) return last?.step;
-        if (isSame(was, now)) change.now = read();     // (only visible once the host has answered)
+        if (isSame(was, change.now)) change.now = read();     // (only visible once the host has answered)
         return isSame(was, change.now) ? last?.step : change;
       }) : change;
       const entry = add(step, keys, last?.entry);

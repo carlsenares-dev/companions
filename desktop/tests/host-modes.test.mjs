@@ -21,7 +21,7 @@ function host({ mode, values = {}, takes = () => true } = {}) {
   const modes = createModes({ mode, store, runtime, report, invoke: (command, args) => new Promise((ok, no) => asked.push({ command, args, ok, no: () => no(new Error('refused')) })) });
   let calls = 0;
   const off = modes.calls.on(() => { calls++; });
-  return { ...modes.calls, hear: modes.hear, off, store, asked, told, problems, heard: () => { const n = calls; calls = 0; return n; } };
+  return { ...modes.calls, hear: modes.hear, settled: modes.settled, off, store, asked, told, problems, heard: () => { const n = calls; calls = 0; return n; } };
 }
 
 test('the mode of the start is known at once, and one that is chosen once the app says so', async () => {
@@ -71,6 +71,23 @@ test('whoever listens hears also that Wild stays, and that the mode there is was
   other.asked[0].ok(plain('lively', 1));
   await chosen;
   assert.deepEqual([other.now().chosen, other.heard(), other.told], [true, 1, [['lively', { gently: false, chosen: true }]]]);
+});
+
+test('a window that closes waits for what the app was asked, taken or refused', async () => {
+  const it = host({ mode: plain('lively', 0) });
+  let settled = 0;
+  const wait = () => { settled = 0; it.settled().then(() => { settled = 1; }); return new Promise(done => setImmediate(done)); };
+  await wait();
+  assert.equal(settled, 1, 'nothing is on its way');
+  it.set('wild');
+  it.stay(true);
+  await wait();
+  it.asked[0].ok(wild(1));
+  await new Promise(done => setImmediate(done));
+  assert.equal(settled, 0);
+  it.asked[1].no();
+  await new Promise(done => setImmediate(done));
+  assert.equal(settled, 1);
 });
 
 test("a companion's own mode counts at once, and goes back when it is not saved", async () => {

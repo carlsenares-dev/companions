@@ -331,7 +331,7 @@ function isSettingUnderWay() {
 // retries on its own schedule, even if the page checks much more often.
 let checking = 0, unanswered = false;
 async function settled({ closing }) {
-  await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), ...queues.values()]);
+  await Promise.all([store.allSent(), drawing.flush({ refused: false }), host.settled(), everyone.settled(), modes.settled(), ...queues.values()]);
   if (config.savesSettings === false || (!closing && !unanswered)) return;
   checking++;
   try {

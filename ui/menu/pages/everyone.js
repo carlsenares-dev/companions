@@ -42,14 +42,14 @@ function general(place, does, ids) {
     does.modes ? modeRows(place, does) : levels(does, ids));
 }
 function modeRows(place, does) {
-  const { modes } = does, now = screenChoice(does), { until, back, chosen } = modes.now();
+  const { modes } = does, now = screenChoice(does), { until, back } = modes.now();
   const wild = now === 'wild', left = wild && countdown(until);
   const clock = place.here('everyone:wild', () => ({ timer: null, end() { clearTimeout(this.timer); } }));
   clock.end();
   if (left && does.pageVisible()) clock.timer = setTimeout(does.redraw, left.wait);
   const label = t('everyone.mode');
   return [
-    line(label, seg({ focus: 'mode', label, now, options: ['ambient', 'relaxed', 'lively', 'wild'].map(modeOption), pick: modes.set, repick: !chosen }), { key: 'mode' }),
+    line(label, seg({ focus: 'mode', label, now, options: ['ambient', 'relaxed', 'lively', 'wild'].map(modeOption), pick: modes.set, repick: true }), { key: 'mode' }),
     now === 'still' && line(t('everyone.chooseMode'), null, { key: 'choose' }),
     left && line(t('mode.backIn', { mode: modeName(back), minutes: left.minutes }), null, { key: 'countdown' }),
     wild && line(t('mode.stay'), sw({ focus: 'stay', label: t('mode.stay'), on: until === null, toggle: modes.stay }), { key: 'stay', orElse: 'mode:wild' }),

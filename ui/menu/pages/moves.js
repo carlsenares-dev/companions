@@ -173,7 +173,7 @@ export function activity(place, does) {
     const { modes } = does, label = t('everyone.mode');
     const same = t('moves.sameAsEveryone', { level: modeName(screenChoice(does)) });
     return h('div', { class: 'aside', key: 'mode' }, label, value(does, {
-      focus: 'mode', label, now: modes.of(place.id),
+      focus: 'mode', label, now: modes.of(place.id), repick: true,
       options: [[null, same], null, ...['ambient', 'relaxed', 'lively', 'still'].map(modeOption)],
       pick: mode => modes.setOf(place.id, mode),
     }));

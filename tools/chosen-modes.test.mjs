@@ -91,6 +91,27 @@ test('a party that began by itself ends when its host gets a calmer mode', async
   assert.ok(own.over && !own.asked);
 });
 
+test('a guest who left a party has no say in it any more', async t => {
+  const { w, rt, commands, members } = await desk(t, { mode: 'wild' }), [host] = members;
+  // One that began by itself: what a person asked for ends in no mode.
+  const party = screenMode.events.request('party');
+  assert.ok(party.start(() => rt.run(host, 'party.host', hold)));
+  await w.frame();
+  const guests = members.slice(1);
+  for (const guest of guests) assert.ok(party.start(() => rt.run(guest, { id: 'party.join', by: host }, hold)));
+  await w.frame();
+  assert.deepEqual(party.members(), members);
+  const letGo = w.pickUp(guests[0].design.id);
+  letGo();
+  await w.frame();
+  assert.deepEqual([party.over, party.members()], [false, [host, guests[1]]]);
+  commands.setModeOf(guests[0].design.id, 'ambient');
+  commands.setMode('lively', { gently: true });
+  assert.ok(!party.over, 'the others dance on');
+  commands.setModeOf(guests[1].design.id, 'ambient');
+  assert.ok(party.over, 'one who is still there ends it');
+});
+
 test('Still as its own mode: it stops where it is and takes part in nothing, until it goes by the screen again', async t => {
   const { w, rt, commands, still, members: [a, b] } = await desk(t, { mode: 'lively' });
   rt.runGroup([a, b], BIG, ([g]) => hold(g));
@@ -222,6 +243,9 @@ test('what a page wants of one for now comes before its own mode, until another 
   runtime.forNow('clawd', null);
   assert.deepEqual(still(), ['clawd']);
   runtime.forNow('explorer', { activity: 'still', does: { think: false } });
+  assert.deepEqual(still(), ['clawd', 'explorer']);
+  // An older page saves another activity for it: that counts for nothing with a mode, and ends nothing.
+  runtime.readCompanion('explorer', JSON.stringify({ activity: 'lively' }));
   assert.deepEqual(still(), ['clawd', 'explorer']);
   commands.setModeOf('explorer', 'ambient');
   assert.deepEqual(still(), ['clawd']);

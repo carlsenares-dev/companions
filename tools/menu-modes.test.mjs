@@ -67,7 +67,7 @@ test('refused changes leave the choice and say why', async () => {
   assert.deepEqual(said, Array(3).fill('That didn’t work. Try again.'));
 });
 
-test('a late answer after another click or a menu bar choice makes no step', async () => {
+test('menu clicks wait for each answer, but a menu bar choice supersedes a late answer', async () => {
   for (const outside of [true, false]) {
     const { modes, host, steps, history } = setup();
     const set = host.set;
@@ -78,10 +78,12 @@ test('a late answer after another click or a menu bar choice makes no step', asy
     if (outside) await set('relaxed'); else modes.set('relaxed');
     answer(true);
     await setImmediate();
-    assert.equal(steps(), outside ? 0 : 1);
+    assert.equal(steps(), outside ? 0 : 2);
     assert.equal(modes.now().mode, 'relaxed');
     await history.undo();
     assert.equal(modes.now().mode, outside ? 'relaxed' : 'ambient');
+    await history.undo();
+    assert.equal(modes.now().mode, outside ? 'relaxed' : 'lively');
   }
 });
 
@@ -251,4 +253,181 @@ test('expiry retires a step that expects Wild on either side', async () => {
     assert.equal(await (redo ? history.redo() : history.undo()), null);
     assert.equal(modes.now().mode, redo ? 'ambient' : 'lively');
   }
+});
+
+// The app answers after the click. Its event can reach the menu before the answer.
+const { live } = await import('./lib/live.mjs');
+const { createStore } = await import('../desktop/app/store.js');
+const { createModes } = await import('../desktop/app/modes.js');
+const settle = async () => { for (let i = 0; i < 30; i++) await setImmediate(); };
+
+async function open(t, { kept = {}, options = {}, refuse = () => false } = {}) {
+  const halfHour = 30 * 60000;
+  let state = { mode: 'lively', until: null, back: null, chosen: !!kept.mode, rev: 0, ...JSON.parse(kept.mode ?? '{}') };
+  function change(mode) {
+    state = { until: null, back: null, ...mode, chosen: true, rev: state.rev + 1 };
+    modes.hear(state);
+    return state;
+  }
+  function select(mode) {
+    if (mode !== 'wild') return change({ mode });
+    return state.mode === 'wild' ? state : change({ mode, until: Date.now() + halfHour, back: state.mode });
+  }
+  async function invoke(command, { mode, on }) {
+    await setImmediate();
+    if (refuse(mode)) throw new Error('refused');
+    if (command === 'set_mode') return select(mode);
+    if (command !== 'stay_in_wild' || state.mode !== 'wild') throw new Error('only Wild can stay');
+    return change({ mode: 'wild', back: state.back, until: on ? null : Date.now() + halfHour });
+  }
+  const store = createStore({ values: {}, report() {}, async send(key, value) {
+    await setImmediate();
+    if (refuse(value)) throw new Error('refused');
+  } });
+  const world = await live(['bit', 'clawd', 'tux'], {
+    alive: true, storage: store.storage, weather: () => import('../engine/weather/index.js'),
+    options: { mode: state.mode, modeChosen: state.chosen, snowByMode: true, looks: store.looks(), ...options },
+  });
+  t.after(() => world.close());
+  const { runtime } = world;
+  store.bind(runtime);
+  const modes = createModes({ mode: state, store, runtime, invoke, report() {} });
+  const history = createHistory({ confirm: store.confirm }), said = [];
+  const { does, all } = page(null);
+  const around = { onScreen: me => ({ on: runtime.inspect.cast.includes(me), waits: false }), notices: () => [] };
+  const redraw = () => queueMicrotask(() => history.observe());
+  Object.assign(does, { runtime, around, redraw, pageVisible: () => false, onScreen: () => runtime.getOptions().companions,
+    ...createChanges({ runtime, around, history, say: text => said.push(text), redraw }) });
+  does.has.snow = true;
+  does.modes = menuModes(modes.calls, does);
+  does.modes.on(redraw);
+  runtime.on('change', redraw);
+  const on = focus => button(all(), focus);
+  const line = name => texts(nodes(all()).find(node => node.props?.['data-line'] === name)).join(' ');
+  await settle();
+  return { modes, does, said, on, line, isOn: focus => on(focus)['aria-checked'] === 'true',
+    async press(focus) { on(focus).onclick({ stopPropagation() {} }); await settle(); },
+    async undo() { await does.undo(); await settle(); },
+    async redo() { await does.redo(); await settle(); },
+    async outside(mode) { select(mode); await settle(); },
+  };
+}
+
+const mode = m => m.modes.calls.now().mode;
+const start = to => ({ kept: { mode: JSON.stringify({ mode: to }) } });
+test('two clicks before the first answer: Undo goes back one step, not two', async t => {
+  const m = await open(t, start('ambient'));
+  m.does.modes.set('relaxed'); m.does.modes.set('lively'); await settle();
+  assert.equal(mode(m), 'lively');
+  await m.undo(); assert.equal(mode(m), 'relaxed');
+  await m.undo(); assert.equal(mode(m), 'ambient');
+});
+test('there and back before the first answer: the last click counts', async t => {
+  const m = await open(t, start('ambient'));
+  m.does.modes.set('relaxed'); m.does.modes.set('ambient'); await settle();
+  assert.equal(mode(m), 'ambient');
+});
+test('the arrow keys, right and left again', async t => {
+  const m = await open(t, start('ambient'));
+  m.on('mode:relaxed').onclick(); m.on('mode:ambient').onclick(); await settle();
+  assert.equal(mode(m), 'ambient');
+});
+test('each quick choice of a companion mode has its own Undo, even before the answers', async t => {
+  const m = await open(t);
+  const own = () => m.does.modes.of('bit');
+  m.does.modes.setOf('bit', 'relaxed');
+  m.does.modes.setOf('bit', 'still');
+  m.does.modes.setOf('bit', null);
+  await m.undo(); assert.equal(own(), 'still');
+  await m.undo(); assert.equal(own(), 'relaxed');
+  await m.undo(); assert.equal(own(), null);
+  await m.redo(); assert.equal(own(), 'relaxed');
+});
+
+test('a refused choice between two others is reported and skipped by Undo', async t => {
+  const m = await open(t, { ...start('ambient'), refuse: value => value === 'lively' });
+  for (const own of [false, true]) {
+    const pick = mode => own ? m.does.modes.setOf('bit', mode) : m.does.modes.set(mode);
+    const current = () => own ? m.does.modes.of('bit') : mode(m);
+    pick('relaxed'); pick('lively'); pick('ambient');
+    await settle();
+    assert.equal(current(), 'ambient');
+    assert.equal(m.said.at(-1), 'That didn’t work. Try again.');
+    await m.undo(); assert.equal(current(), 'relaxed');
+    await m.undo(); assert.equal(current(), own ? null : 'ambient');
+  }
+});
+
+test('only the first of two quick choices lets them move without an Undo', async t => {
+  const m = await open(t);
+  m.does.modes.set('ambient'); m.does.modes.set('relaxed');
+  await m.undo(); assert.equal(mode(m), 'ambient');
+  await m.undo(); assert.equal(mode(m), 'ambient');
+});
+
+test('a refused last choice leaves the last accepted one on screen and on the companion', async t => {
+  const m = await open(t, { ...start('ambient'), refuse: value => value === 'lively' });
+  m.does.modes.set('relaxed'); m.does.modes.set('lively');
+  m.does.modes.setOf('bit', 'still'); m.does.modes.setOf('bit', 'lively');
+  await settle();
+  assert.equal(mode(m), 'relaxed');
+  assert.equal(m.does.modes.of('bit'), 'still');
+  assert.deepEqual(m.said, Array(2).fill('That didn’t work. Try again.'));
+  await m.undo(); assert.equal(m.does.modes.of('bit'), null);
+  await m.undo(); assert.equal(mode(m), 'ambient');
+});
+
+test('the marked companion mode can be picked again while another choice waits', async t => {
+  const m = await open(t);
+  const { does, one, place } = page(m.does.modes);
+  does.pop = name => { place.pop = name; };
+  function pick(mode) {
+    place.pop = 'mode';
+    one();
+    does.menu.children.find(node => node.props.key === mode).props.onclick();
+  }
+  pick('relaxed'); pick('still'); pick('relaxed');
+  await settle(); assert.equal(does.modes.of('bit'), 'relaxed');
+  await m.undo(); assert.equal(does.modes.of('bit'), 'still');
+});
+
+test('Undo twice, Redo twice: Stay in Wild is on again', async t => {
+  const m = await open(t, start('lively'));
+  await m.press('mode:wild'); await m.press('stay');
+  await m.undo(); await m.undo(); assert.equal(mode(m), 'lively');
+  await m.redo(); assert.equal(mode(m), 'wild');
+  await m.redo(); assert.equal(m.modes.calls.now().until, null);
+});
+
+test('a fresh Wild from the menu bar does not bring back a waiting Stay', async t => {
+  const m = await open(t, start('lively'));
+  await m.press('mode:wild'); await m.press('stay');
+  await m.undo(); await m.undo();
+  await m.outside('wild');
+  await m.redo();
+  assert.equal(mode(m), 'wild');
+  assert.ok(m.modes.calls.now().until > 0);
+});
+
+test('a new Wild after expiry does not pick up an old Undo of Stay off', async t => {
+  const m = await open(t, start('lively'));
+  await m.press('mode:wild'); await m.press('stay'); await m.press('stay');
+  await m.outside('lively'); await m.outside('wild');
+  await m.undo();
+  assert.equal(mode(m), 'wild');
+  assert.ok(m.modes.calls.now().until > 0);
+});
+
+test('less motion, nobody has chosen: no row says a mode that is marked nowhere', async t => {
+  const m = await open(t, { options: { reducedMotion: true } });
+  assert.match(m.line('choose'), /Choose a mode/);
+  assert.equal(['ambient', 'relaxed', 'lively', 'wild'].some(one => m.isOn('mode:' + one)), false);
+  assert.doesNotMatch(m.line('evil'), /Not in/);
+});
+
+test('less motion allows the row to name Lively once it is chosen', async t => {
+  const m = await open(t, { options: { reducedMotion: true } });
+  await m.press('mode:lively');
+  assert.ok(m.isOn('mode:lively'));
+  assert.match(m.line('evil'), /Not in Lively/);
 });

@@ -28,18 +28,26 @@ export function createModes({ mode, store, runtime, invoke, report }) {
     runtime.commands.setMode(mode, { gently, chosen });
     tell();
   }
-  async function ask(command, args) {
-    try {
-      hear(await invoke(command, args));
-      return true;
-    } catch (e) {
-      report(e);
-      return false;
-    }
+  const asked = new Set();                                   // what the app hasn't answered yet
+  function ask(command, args) {
+    const answer = (async () => {
+      try {
+        hear(await invoke(command, args));
+        return true;
+      } catch (e) {
+        report(e);
+        return false;
+      }
+    })();
+    asked.add(answer);
+    answer.then(() => asked.delete(answer));
+    return answer;
   }
 
   return {
     hear,
+    // Once the app has answered all it was asked: a window that closes waits for that before it has everything saved.
+    settled: () => Promise.all(asked),
     calls: {
       now: () => ({ mode: state.mode, until: state.until, back: state.back, chosen: state.chosen }),
       set: mode => ask('set_mode', { mode }),

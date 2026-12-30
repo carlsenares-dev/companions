@@ -581,7 +581,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // ---------- what changes elsewhere ----------
   on(page.defaultView.matchMedia('(min-resolution: 2dppx)'), 'change', queue);   // half sizes on Everyone
   const off = [
-    ...(modes ? [modes.on(queue)] : []),
+    ...(choices ? [choices.on(queue)] : []),
     runtime.on('change', change => {
       around.heard(change);
       // The keyboard's focus can have been on the row or the page of one that is gone. (A Delete here has its Undo.)

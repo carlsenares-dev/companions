@@ -1136,7 +1136,7 @@ Until then that level counts before its own mode: `still`, or anything else to h
 
 With a mode on the screen the activity levels count for nothing, neither the screen's nor a companion's own, and
 `activity()` in `engine/activity.js` gives `normal`. Neither does the saved `together`, `never` included: the mode has a pace of its
-own, and only the option `gatherings` that a host gives at creation still counts. All of them stay saved. With `reducedMotion` a
+own. Of the option `gatherings` that a host gives at creation only `never` counts, and the rest is the mode's. All of them stay saved. With `reducedMotion` a
 companion keeps still as long as nobody has chosen a mode, for the screen or for that one. The host says whether somebody has:
 `options.modeChosen` at startup, and `chosen` in the second argument of `setMode`, also when the mode stays the same. Left out,
 it is a choice.

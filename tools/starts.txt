@@ -467,6 +467,7 @@ engine/abilities/heel.js sitdown script f63b55527485
 engine/abilities/heel.js heel canMakeRoom( ec95b8878440
 engine/abilities/heel.js heel makeRoom 18c501c95759
 engine/abilities/heel.js heel makeRoom 71202ffe595d
+engine/abilities/helloback.js helloback may ad98c5bdbcc1
 engine/abilities/helpsanta.js company import 7261bc6775b8
 engine/abilities/helpsanta.js gatherflowers import 2b83f0dfefb7
 engine/abilities/helpsanta.js gatherflowers script fc03f429fb8d
@@ -855,8 +856,8 @@ engine/abilities/playerbedshare.js playerarmor script 63966ccfdd11
 engine/abilities/playerbedshare.js playerbedshare napApart 26cb02331ae0
 engine/abilities/playerbedtime.js playerbedtime wakeRequest = af752abe7c8e
 engine/abilities/playerbows.js company import b2370cbf2c08
-engine/abilities/playerbows.js playerbows may 3aa5f6d226e9
-engine/abilities/playerbows.js playerbows may c7949b9f13a6
+engine/abilities/playerbows.js playerbows may 8d56e18a6a6e
+engine/abilities/playerbows.js playerbows may 91a412384bc0
 engine/abilities/playerbows.js playerbows playWith 8a1ab04907e7
 engine/abilities/playerbox.js company import bc668c24dd0b
 engine/abilities/playerbridge.js playerbridge startle 31d3a9136ac0
