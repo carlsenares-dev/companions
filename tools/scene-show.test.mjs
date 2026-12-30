@@ -8,6 +8,9 @@ import { setImmediate } from 'node:timers/promises';
 import { open } from './lib/open-scene.mjs';
 import { animated, MY } from './lib/animated.mjs';
 import { testDesign } from './skin/test-design.mjs';
+import { loadAbilities } from '../engine/abilities.js';
+import { attackMoves } from '../engine/catalog.js';
+import { withPlays } from '../engine/plays.js';
 import { props } from '../engine/stage.js';
 import { WITH_A_FRIEND, friendOf } from '../maker/scene-moves.js';
 
@@ -246,6 +249,61 @@ test('one move of an attack that is made of several is that one, also where anot
     assert.equal((await play('ares', 'attack', { attack: id })).played, true);
   }
   assert.deepEqual([seen, style.attack === attack, me('ares').activity], [[id, id, id, id], true, 'still']);
+});
+
+// A move that needs more room than there is turns into another one, on the screen as well: here it gets what it says it needs
+// (`needs` in engine/abilities.js). What only that one shows, by its thing on the screen (engine/stage.js).
+const SHOWS = { playerbridge: 'blocks', playersave: 'paddlingpool', playertree: 'blocks', playerfirework: 'partyrocket', playerbubble: 'soapbubble', playerpillows: 'pillows', playerrace: 'blocks', playergiant: 'giant' };
+const player = async (t, view) => {
+  const it = await open(t, view, { dpr: 2 }), design = withPlays(testDesign('keeper')), { id } = design;
+  await loadAbilities({ [id]: design });
+  it.put(testDesign('keeper'));
+  await it.shows('wide', [id]); await it.step(5);
+  return { ...it, id, design };
+};
+for (const [size, view] of [['large', [866, 284]], ['small', [586, 202]]]) {
+  for (const [key, kind] of Object.entries(SHOWS)) test(`${key} is itself in the ${size} picture, all of it, and the scene is as it was afterwards`, async t => {
+    const { shows, step, play, me, scenery, id, errors } = await player(t, view), now = () => [me(id).s, JSON.stringify(scenery.boxes)], before = now();
+    let frames = 0, longest = 0, out = 0, sharp = true;
+    const answer = await play(id, key, {}, () => {
+      const { s, bbox } = me(id), n = [...props].filter(one => one.kind === kind).length;
+      frames = n ? frames + 1 : 0; longest = Math.max(longest, frames);
+      sharp &&= Number.isInteger(s * 2);
+      if (bbox) out = Math.max(out, -bbox.t / s, -bbox.l / s, (bbox.r - view[0]) / s);
+    });
+    assert.ok(longest > 40, `${kind} was there for ${longest} frames`);
+    assert.deepEqual([answer.played, answer.moved, errors], [true, true, []]);
+    assert.ok(out < 2, `${out.toFixed(1)} of its pixels are outside`);
+    assert.ok(sharp);
+    // The next move has the usual scene again, and so has the menu when it puts that up, as it does when it hears `moved`.
+    assert.deepEqual([(await play(id, 'near')).moved, now()], [false, before]);
+    await play(id, key); await shows('wide', [id]); await step(5);
+    assert.deepEqual([now(), feet(me(id))[1]], [before, view[1] - 18]);
+  });
+  test(`each weapon of a player skin is that one in the ${size} picture, every time, on somebody who fights`, async t => {
+    const { play, me, cast, id, design } = await player(t, view), { weapons } = await import('../engine/abilities/playerweapons.js'), drawn = [];
+    const theirs = attackMoves(design).filter(({ move }) => move.partner).map(({ move }) => move.id), before = theirs.map(one => weapons[one].ready);
+    theirs.forEach((one, i) => { weapons[one].ready = (...all) => { drawn.push(one); return before[i](...all); }; });
+    t.after(() => theirs.forEach((one, i) => { weapons[one].ready = before[i]; }));
+    assert.deepEqual(theirs, ['mace', 'bow', 'rod', 'blocks']);
+    for (const one of theirs) for (const [key, how] of [[`attack.playerfight.${one}`, {}], ['attack', { attack: one }]]) {
+      const others = new Set(), kinds = new Set();
+      let out = 0;
+      drawn.length = 0;
+      const answer = await play(id, key, how, () => { for (const other of cast()) others.add(other); for (const { kind } of props) kinds.add(kind); if (me(id).bbox) out = Math.max(out, -me(id).bbox.t / me(id).s); });
+      assert.ok(out < 4, `${one}: ${out.toFixed(1)} of its pixels are out of the top`);
+      assert.deepEqual([answer.played, [...new Set(drawn)], others.has('bit'), kinds.has('pest'), kinds.has('cushionbox')], [true, [one], true, false, false], `${key} ${JSON.stringify(how)}`);
+    }
+  });
+}
+// What takes two of a kind: a duel for their beds, and the blocks they swap (which each of them brings, so there are two).
+for (const [key, kind, together] of [['fight.beds', 'bedfight', 1], ['playerswap', 'gift', 2]]) test(`${key}: the other one is another of its kind, and gone afterwards`, async t => {
+  const { play, step, cast, id } = await player(t, [586, 202]), others = new Set();
+  let most = 0;
+  const answer = await play(id, key, {}, () => { for (const other of cast()) if (other !== id) others.add(other); most = Math.max(most, [...props].filter(one => one.kind === kind).length); });
+  assert.deepEqual([answer.played, [...others], most >= together], [true, ['twin'], true]);
+  await step(5);
+  assert.deepEqual(cast(), [id]);
 });
 
 test('a move asked for on another page takes the scene with room, and says that it left it', async t => {

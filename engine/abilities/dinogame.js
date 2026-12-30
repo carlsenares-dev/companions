@@ -309,6 +309,7 @@ async function lowHops(g) {
 export default {
   label: 'Dino game',
   size: 'small',
+  needs: { floor: Math.ceil((AHEAD + 10) / 0.6) },
   async idle(g) {
     const me = g.me;
     standHere(me);

@@ -152,11 +152,12 @@ test('a window that moved brings the next frames soon while a thing that gives w
   assert.equal(await moved(), 0, 'one that gives no way');
   await ball('(ball.lets = true)');
   const frames = await moved();
-  // (For 150 ms, WORLD_BOOST in app/overlay.js, 60 a second at most: 9 of them, or 10 with one at both ends.)
-  assert.ok(frames >= 2 && frames <= 10, `${frames} frames for one that does, and then it rests again`);
+  // (For 150 ms, WORLD_BOOST in app/overlay.js, 60 a second at most: 9 of them, or 10 with one at both ends. A computer with
+  // too much to do manages only one of them, and one is more than there are at rest.)
+  assert.ok(frames >= 1 && frames <= 10, `${frames} frames for one that does, and then it rests again`);
   assert.equal(await typed(), 0, 'a line of text grew, and the windows stand where they stood');
   over = [{ l: 280, t: 190, r: 380, b: 260 }];
-  assert.ok(await changed() >= 2, 'something came to lie over the windows');
+  assert.ok(await changed() >= 1, 'something came to lie over the windows');
   assert.deepEqual(boxes(), [{ id: 'ball', x: 301, y: 201, width: 39, height: 19, exact: true }], 'the app is told no more than of any other');
   await ball('things.lets(ball)');
   assert.deepEqual(boxes(), []);

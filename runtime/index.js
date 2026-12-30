@@ -141,7 +141,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (modeOf() && loadModeRules && !await waitForStart(loadModeRules())) setMode(null, cast);
     }
     // What was chosen about modes. (Whose own mode is given may come later: nothing to warn about.)
-    const chosenModes = import.meta.companionsEmbed ? null : modeOf() && createChosenModes(options, {
+    const chosenModes = import.meta.companionsEmbed || import.meta.companionsModes === false ? null : modeOf() && createChosenModes(options, {
       all, passing, events: () => modeEvents, defaultsToStill: () => defaultsToStill(), again: goesAgain, emit: (name, value) => emit(name, value) });
     const looks = new Map();
     for (const [id, settings] of Object.entries(options.looks || {})) {

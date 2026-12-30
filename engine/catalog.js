@@ -133,6 +133,11 @@ export function attackMoves(design) {
   const style = attackStyle(design), moves = ability(style)?.moves ?? [];
   return moves.length > 1 ? moves.map(move => ({ id: `attack.${style}.${move.id}`, label: move.label ?? move.move.label, move })) : [];
 }
+// Whether a Show me of it is an attack on another companion: one of those that take one, or that somebody drew for its duels. And whether that
+// one has room enough where there is so much over the ground they stand on (pixels at screen size), as its own rule for a duel has it (`fits`).
+export const strikesFoe = (design, id) => ownFight(design).includes(id) || attackMoves(design).some(one => one.id === id && one.move.partner);
+export const APART = 26;                                                      // so far apart the two stand for it
+export const hasRoomFor = (move, high) => move.fits?.({ far: APART, same: true, drop: 0, room: high - 16 }) !== false;
 // One of them by its id. Before its abilities are loaded anything that is called like one: what somebody chose isn't to be
 // lost because it's asked about too early (settings.js).
 function attackBy(design, id) {

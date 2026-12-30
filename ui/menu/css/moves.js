@@ -41,7 +41,7 @@ export default `
 & .movetile .dots { position: absolute; inset-inline-end: -1px; top: calc(var(--move-high) - 1px); width: 24px; height: 24px; color: var(--ink-3); }
 & .movetile.own .play-tile .name { padding-inline-end: 24px; overflow-wrap: anywhere; }
 & :is(.play-tile, .inside .play) small.when { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--ink-3); line-height: 1.2; }
-& .play-tile > small { padding-inline-start: 1px; line-height: 1.25; overflow-wrap: anywhere; }
+& .play-tile > small { padding-inline-start: 1px; color: var(--ink-3); line-height: 1.25; overflow-wrap: anywhere; }
 & .movetile .naming { display: block; width: calc(100% - 22px); margin: 0; min-height: 22px; padding: 0 var(--space-1); font-size: var(--text-small); text-align: start; }
 & .movetile.typed .play-tile { height: auto; }
 & .goes-on { display: grid; place-items: center; flex: none; width: var(--control-low); height: var(--control-low); color: var(--ink-2); }

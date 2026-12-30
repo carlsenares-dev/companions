@@ -14,6 +14,8 @@
 //   failed                    a companion stopped with an error and went off the screen
 //   frames                    how many frames an overlay drew at each rate, every 10 s
 //   host                      an overlay's page was told something (`event`)
+//   attach, mode              an overlay's page got its setup, with the `mode` the screen is in; that is another one now, or Wild's
+//                             end is (`until`, and `back`: what comes then), and who wanted it (`by`)
 //   regions                   where the companions on that overlay take clicks: each one's parts, in desktop units
 //   accept                    that overlay's window begins to take clicks, or lets them through again (`accepting`)
 //   pointer, capture, click   a press came to that overlay's page (`type: "down"`, `hit`: on somebody), who was taken
@@ -304,6 +306,17 @@ export function notStill(lines, ids) {
     if (!line.paused) return 'it was not paused all the time';
     if (!c || !first) return `${id} went missing`;
     if (c.x !== first.x || c.y !== first.y) return `${id} went from ${first.x},${first.y} to ${c.x},${c.y}`;
+  }
+  return null;
+}
+// Whether it stayed where it is all through these lines (one overlay's `where`). Null when it did, else what is wrong.
+export function notInPlace(lines, id) {
+  const first = companionIn(lines[0], id);
+  for (const line of lines) {
+    const c = companionIn(line, id);
+    if (!c) return `${id} went missing`;
+    if (!settled(c)) return `${id} left its place on ${first.on ?? 'its way'}${c.to ? ` for ${c.to}` : ''}`;
+    if (Math.abs(c.x - first.x) > SLACK || Math.abs(c.y - first.y) > SLACK) return `${id} went from ${first.x},${first.y} to ${c.x},${c.y}`;
   }
   return null;
 }

@@ -27,11 +27,12 @@ if (only) {
   ids = everyone.filter(id => only.includes(id) || exercised.includes(id));
 }
 const seed = /^\d{1,9}$/.test(process.env.SEED ?? '') ? Number(process.env.SEED) : Math.floor(Math.random() * 1e9);
+// (mulberry32)
+const random = `{ let a = ${seed}; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }`;
 // What goes wrong, with where in the code (Chrome's log keeps one line of each message) and for whom.
 const inject = `<script>
+${random}
 {
-  let a = ${seed};   // mulberry32
-  Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const { error } = console;
   console.error = (...list) => error.call(console, ...list.map(v => (v instanceof Error ? String(v.stack || v).replaceAll(location.origin, '').replace(/\\s*\\n\\s*/g, ' | ') : v)));
   // Chrome's clock runs ahead whenever nothing is being fetched, also while it still reads the page's code, and
@@ -64,6 +65,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(ROOT + path.sep)) throw Error('outside root');
     let body = await fs.readFile(file);
     if (file === path.join(ROOT, 'preview/index.html')) body = Buffer.from(String(body).replace('<head>', '<head>' + inject));
+    if (file === path.join(ROOT, 'tools/check-runtime.html')) body = Buffer.from(String(body).replace('<title>', `<script>${random}</script><title>`));
     res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
   } catch { res.writeHead(404).end(); }
 });
@@ -88,7 +90,7 @@ try {
   const failures = consoleLines.filter(l => !/HEARTBEAT|EXERCISE|CONTRACT PASS/.test(l));
   const count = Number(dom.match(/data-on-screen="(\d+)"/)?.[1] ?? 0);
   const passed = isContract ? dom.includes('data-check="pass"') : count === ids.length;
-  console.log(`${mode}: ${budget} ms; ${isContract ? `${passed ? 'contract passed' : 'contract failed'}` : `${count}/${ids.length} on screen, seed ${seed}`}`);
+  console.log(`${mode}: ${budget} ms; ${isContract ? `contract ${passed ? 'passed' : 'failed'}` : `${count}/${ids.length} on screen`}, seed ${seed}`);
   console.log(consoleLines.join('\n') || 'no page console output');
   console.log(failures.length ? `${failures.length} page errors` : 'no JavaScript console errors');
   if (!passed || failures.length) { process.exitCode = 1; if (isContract) console.log(dom.match(/<pre>[\s\S]*?<\/pre>/)?.[0] || dom.slice(-1000)); }

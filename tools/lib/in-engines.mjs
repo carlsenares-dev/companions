@@ -21,7 +21,7 @@ import { parseArgs, promisify } from 'node:util';
 import { browserHere } from '../../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..'), run = promisify(execFile);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 export async function checkInEngines({ name, page, script, parts, more = [], asks = [], limit = 240000, file = () => undefined }) {
   const options = Object.fromEntries(['engine', ...asks].map(word => [word, { type: 'string' }]));

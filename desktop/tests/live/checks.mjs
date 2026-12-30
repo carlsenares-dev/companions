@@ -14,11 +14,11 @@ import { colorChoice } from '../../../engine/skins.js';
 import { STARTS } from '../../../maker/editor/hat-starts.js';
 import { looks, STRIPE } from './cast.mjs';
 import { driving, NotTested } from './driving.mjs';
-import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
+import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'modes', 'life', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -70,6 +70,7 @@ export function stableTaskbarTop(tops, bottom) {
 //   windows       windows.mjs openHelper(), and `screen` what it says about the screen
 //   places        places.mjs placesIn()
 //   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
+//   pages         pages.mjs listeningPages(): what a page of the app says of itself. null where none can be asked
 //   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
 //   underFeet     ({ id, body, edge, as }) → { rows } of pixels between a companion's feet and the edge it is on, by a picture that is
 //                 kept `as`, or { why } none can tell (picture.mjs rowsUnder(); `body` and `edge` in the screen's pixels)
@@ -80,7 +81,7 @@ export function stableTaskbarTop(tops, bottom) {
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
 // Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, pages = null, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   // (weather: with no choice it would snow now and then by itself.)
@@ -2312,6 +2313,127 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       });
     } finally { await leavePointer(); }
   });
+
+  // ---------- the modes ----------
+  // How much they do is the app's to know (src-tauri/src/modes.rs), and every page goes by it. Two starts: the first begins in Wild
+  // that ends a minute later. Then the settings window chooses in its page, as the menu does (`pages`), and leaves Wild that is to
+  // stay: that and the modes of their own are there at the second start. Where nobody can ask a page (on macOS), nobody chooses
+  // either, and the second start finds in its settings what the window would have left there.
+  if (only.includes('modes')) {
+    const WILD_FOR = 60000, NOTICED = 10000, OWN = { [ONE]: 'lively', [TWO]: 'still' }, IN_WORDS = JSON.stringify;
+    let inside = null, ends = 0, stays = !pages;   // the pages of the app that runs; when Wild ends; whether Wild is to stay, by the settings
+    const startsWith = async ({ settings, start }) => {
+      inside = await pages?.open() ?? null;
+      return { settings, start, env: { ...both.env, ...inside?.env } };
+    };
+    const overlays = () => [...new Set(app.log.entries.filter(e => e.kind === 'attach').map(e => e.overlay))];
+    // Every overlay's page says `wanted` when it is asked for `what`, soon.
+    async function pagesSay(what, wanted, ...asked) {
+      if (inside) for (const which of overlays()) for (const end = now() + 5000; ; await sleep(200)) {
+        const has = await inside.ask(which, ...asked);
+        if (has === wanted) break;
+        if (now() > end) throw new Error(`${what}: the page of ${which} says ${has}, not ${wanted}`);
+      }
+    }
+    const goBy = mode => pagesSay("the screen's mode", mode, ({ runtime }) => runtime.inspect.mode);
+    async function haveTheirOwn() {
+      for (const [id, mode] of Object.entries(OWN)) await pagesSay(`${id}'s own mode`, mode, ({ runtime }, its) => runtime.inspect.modeOf(its), id);
+    }
+    // What the log says a page was given at its start, and what it goes by then.
+    async function beginIn(mode) {
+      if (!overlays().length) throw new Error('the log does not say what any page was given');
+      for (const which of overlays()) {
+        const given = app.log.last('attach', e => e.overlay === which).mode;
+        if (given !== mode) throw new Error(`the page of ${which} was given ${given} at the start, not ${mode}`);
+      }
+      await goBy(mode);
+    }
+    // The app says that `mode` counts now and that `by` wanted it, and every overlay's page is told and goes by it. Returns the app's
+    // line, and when it was there.
+    async function turnTo(mode, by, from, ms = 5000) {
+      const line = () => app.log.find(e => e.kind === 'mode' && e.mode === mode && e.by === by, from)?.entry;
+      await until(`the app says ${mode}, by ${by}`, () => {
+        const other = app.log.last('mode', () => true, from);
+        return line() ? null : other ? `it says ${other.mode}, by ${other.by}` : 'its log says nothing of another mode';
+      }, ms);
+      const at = now();
+      for (const which of overlays()) {
+        await until(`${mode} on every page`, () => (app.log.find(e => e.kind === 'host' && e.event === 'mode' && e.overlay === which, from) ? null : `the page of ${which} was not told`), 5000);
+      }
+      await goBy(mode);
+      return { ...line(), at };
+    }
+    // (Written a moment later. Exactly that: an end that stays there would count.)
+    const inOrder = fields => IN_WORDS(Object.entries(fields ?? {}).sort());
+    const savedAs = wanted => until('the settings', () => {
+      const has = app.settings().mode ?? null;
+      return inOrder(JSON.parse(has)) === inOrder(wanted) ? null : `have ${has} as the mode, not ${IN_WORDS(wanted)}`;
+    }, NOTICED);
+    // On the floor, where no window carries it away, it stays for `ms`.
+    async function keepsPlace(id, ms) {
+      await home(id);
+      const from = app.log.read();
+      await sleep(ms);
+      app.log.read();
+      const lines = app.log.since(from).filter(e => e.kind === 'where' && e.overlay === label());
+      if (lines.length < ms / 2000) throw new Error('the log stopped saying where anyone is');
+      const problem = notInPlace(lines, id);
+      if (problem) throw new Error(`${problem}, at Still`);
+    }
+    // A choice in the settings window: a call of the menu's `modes` (app/modes.js), which answers whether the app took it.
+    async function chosen(call, ...given) {
+      if (!isOpen()) await openSettings();
+      const from = app.log.read(), took = await inside.ask('settings', ({ modes }, call, given) => modes[call](...given), call, given);
+      if (took !== true) throw new Error(`the settings window answers ${took} to ${call}(${given.join(', ')})`);
+      return from;
+    }
+
+    const first = await startsWith({ start: 1 });
+    ends = now() + WILD_FOR;
+    await run('modes', PLAYERS, { ...first, settings: { ...QUIET, mode: IN_WORDS({ mode: 'wild', until: ends, back: 'relaxed' }) } }, async () => {
+      await check('started with Wild in the settings, every overlay is in Wild', async () => {
+        try { await beginIn('wild'); } catch (e) { throw now() < ends ? e : new NotTested(`the app took longer to start than Wild was to last (${e.message})`); }
+      });
+      await check('when the time of Wild is over the app goes back to Relaxed by itself, with every overlay, and saves just that', async () => {
+        const { at } = await turnTo('relaxed', 'time', 0, Math.max(0, ends - now()) + NOTICED);
+        if (at < ends) throw new Error(`Wild was over ${((ends - at) / 1000).toFixed(1)} s too early`);
+        await savedAs({ mode: 'relaxed' });
+        return `${((at - ends) / 1000).toFixed(1)} s after its end`;
+      });
+      if (!inside) { note('modes: the pages of the app can not be asked on macOS, so nothing is chosen in the settings window there, and only the log says what a page was told'); return; }
+      await check('Ambient chosen in the settings window counts there and on every overlay, and is saved', async () => {
+        await turnTo('ambient', 'settings', await chosen('set', 'ambient'));
+        const has = await inside.ask('settings', ({ modes }) => modes.now().mode);
+        if (has !== 'ambient') throw new Error(`the settings window itself says ${has}`);
+        await savedAs({ mode: 'ambient' });
+      });
+      await check(`a mode of its own for ${ONE} and Still for ${TWO} reach every overlay, and ${TWO} stays where it is`, async () => {
+        for (const [id, mode] of Object.entries(OWN)) await chosen('setOf', id, mode);
+        await haveTheirOwn();
+        await keepsPlace(TWO, 8000);
+      });
+      stays = await check('Wild chosen there has an end, and none any more once it is to stay', async () => {
+        const { until: end, back } = await turnTo('wild', 'settings', await chosen('set', 'wild'));
+        if (!(end > now())) throw new Error(`its end is ${end}`);
+        const { until: none } = await turnTo('wild', 'settings', await chosen('stay', true));
+        if (none !== null) throw new Error(`it is to stay, and the app still says that it ends (${none})`);
+        await savedAs({ mode: 'wild', back });
+      });
+    });
+
+    const left = { ...QUIET, mode: IN_WORDS({ mode: 'wild', back: 'ambient' }), ...Object.fromEntries(Object.entries(OWN).map(([id, mode]) => [`mode.${id}`, mode])) };
+    if (stays) await run('modes', PLAYERS, await startsWith({ start: 2, ...(!pages && { settings: left }) }), async () => {
+      await check(`at the next start it is Wild still${inside ? ', and both have their own modes' : ''}`, async () => {
+        await beginIn('wild');
+        await haveTheirOwn();
+      });
+      await check(`Wild stays, and ${TWO} at Still keeps its place in it`, async () => {
+        await keepsPlace(TWO, 20000);
+        const other = app.log.last('mode');
+        if (other) throw new Error(`it did not stay: ${IN_WORDS(other)}`);
+      });
+    });
+  }
 
   // ---------- a life of their own ----------
   await run('life', FOUR, { settings: { ...QUIET, activity: 'lively' }, env: { COMPANIONS_DEBUG_COMPANIONS: FOUR.join() } }, async () => {
