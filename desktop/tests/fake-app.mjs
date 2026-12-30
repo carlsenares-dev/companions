@@ -80,7 +80,9 @@ function keepDrafts(files) {
 // settingsKeptAside: the name a damaged file was kept under. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
 // the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false }) {
+// modes: the screen has a mode (modes.rs), Lively until kept.store.mode or somebody says another one. Without it the pages get none.
+// No clock ends Wild here: app.wildIsOver() does.
+export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false, modes = false }) {
   const SIZE = { width, height: 800 };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
@@ -100,6 +102,8 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     stretch: 0,                              // how often they went on after that
     starts: false,                           // with the computer
     newer: 'newest',                         // what somebody hears who asks for a newer version: that, 'newer' or 'unknown'
+    modeRev: 0,                              // the changes of the mode so far
+    attached: null,                          // called with a page's label once its config is made, before the page has it
   };
   // Who can be on screen: of what a person made, only the companions.
   const known = id => (id.startsWith('my-') ? kept.files.has(id) && !!KINDS[kindOf(kept.files.get(id))]?.onScreen : true);
@@ -188,6 +192,21 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     }
     tell('settings', { type: 'madeSaved', id, rev, text });
   }
+  // The mode that counts, with its number, and a change of it: saved, counted, and told to every page.
+  const HALF_AN_HOUR = 30 * 60000;
+  function modeNow() {
+    const { mode = 'lively', until = null, back = null } = JSON.parse(kept.store.mode ?? '{}');
+    return { mode, until, back, chosen: kept.store.mode !== undefined, rev: app.modeRev };
+  }
+  function changeMode(next, tell, gently = false) {
+    const text = JSON.stringify(next);
+    if (text !== kept.store.mode) {
+      kept.store.mode = text;
+      app.modeRev++;
+      for (const to of ['overlay-0', 'overlay-1', 'settings']) tell(to, { type: 'mode', ...modeNow(), gently });
+    }
+    return modeNow();
+  }
   const buildsOn = (id, on) => { if (now(id).rev !== on) throw refused('changed', now(id)); };
   const commands = {
     accessibility_state: () => app.config?.accessibility ?? null,   // (the settings window asks every second)
@@ -253,6 +272,17 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
       for (const [to, event] of overlays(on ? { type: 'pause' } : { type: 'resume', stretch: ++app.stretch })) tell(to, event);
       tell('settings', { type: 'paused', on });
     },
+    set_mode({ mode }, tell) {
+      if (!['ambient', 'relaxed', 'lively', 'wild'].includes(mode)) throw 'there is no such mode';
+      const before = modeNow();
+      if (mode !== 'wild') return changeMode({ mode }, tell);
+      return before.mode === 'wild' ? before : changeMode({ mode, until: Date.now() + HALF_AN_HOUR, back: before.mode }, tell);
+    },
+    stay_in_wild({ on }, tell) {
+      const { mode, back } = modeNow();
+      if (mode !== 'wild') throw 'only Wild can stay';
+      return changeMode({ mode, back, ...(!on && { until: Date.now() + HALF_AN_HOUR }) }, tell);
+    },
     set_start_with_windows: ({ on }) => (app.starts = on),
     check_for_updates: () => app.newer,
     // (Every page but the one that changed it hears of it.)
@@ -276,6 +306,10 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   };
   // Everyone is hidden, or shown again, from the tray.
   app.hide = on => commands.set_hidden({ on }, (to, event) => app.windows[to]?.send(event));
+  // The mode is chosen in the tray, or Wild's half an hour is over.
+  const tellAll = (to, event) => app.windows[to]?.send(event);
+  app.chooseMode = mode => commands.set_mode({ mode }, tellAll);
+  app.wildIsOver = () => changeMode({ mode: modeNow().back }, tellAll, true);
   // Changed by somebody else than the settings window. What that hears comes back, to be sent when the test likes.
   app.elsewhere = (id, text) => {
     const events = [];
@@ -295,10 +329,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     const win = await open('settings', 'settings.html', async (self, command, args, tell) => {
       if (command === 'settings_attach') {
         self.ready = true;
-        return { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
+        const config = { page: ++app.settingsPages, version: '0.9.0', store: kept.store, cast: ids(), made: listing(text => text), madeProblems: problems, drafts: drafts.listing(), draftProblems: [],
           failed: [...app.failures].map(([id, what]) => ({ id, ...what })), savesSettings: saves, newerSettings, settingsKeptAside,
           settingsWrite: app.settingsWrite, paused: app.hidden, startWithWindows: app.starts,
-          clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, noInside: [], dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...app.config };
+          clickOpensByDefault: ['bit'], overFullScreenDefault: null, fineScreen: app.pixels.some(n => n >= 2), places: false, noInside: [], dock: true, accessibility: null, desktopPictures: null, show: null, reveal: null, debug: true, ...(modes && { mode: modeNow() }), ...app.config };
+        app.attached?.(self.label);
+        return config;
       }
       return commands[command]?.(args, tell, self.label) ?? null;
     });
@@ -326,10 +362,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.ready = true;
         const floor = { x1: 0, x2: SIZE.width, y: SIZE.height - 40, z: 9, weight: 0.4 };
         self.number = ++app.pages;
-        return { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
+        const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
           ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }),
-          debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden };
+          debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
+        app.attached?.(label);
+        return config;
       }
       if (command === 'first_start') {
         if (i !== 0 || !self.ready || args.page !== self.number) return false;

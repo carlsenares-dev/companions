@@ -97,6 +97,8 @@ const LEFT_OUT = {
   'runtime/keep-free': 'export const isAway = () => false, mayComeBack = isAway, nowhere = isAway, goesAway = isAway, hideAway = null, backAgain = null, comesBack = null;',
   // Skins and animations somebody made come from the files a host keeps, and no website keeps any (web/parts.mjs).
   'runtime/follow-own': WITHOUT_OWN,
+  // Why somebody doesn't do something by itself is said by the app's menu.
+  'runtime/why-not': 'export const createWhyNot = null;',
 };
 // The colors a person chose (engine/paint.js): a part of their own for whoever has some (runtime/paint.js asks for it), and
 // along with the menu, where they are chosen. The script has PAINT_LATER in its place.

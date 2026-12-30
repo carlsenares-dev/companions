@@ -236,7 +236,7 @@ runtime = await createRuntime({
   weather: () => import('../engine/weather/index.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   hinting: () => hinting,
-  options: { companions: [], pixelScale: config.pixelScale || 1, ...store.saved() },
+  options: { companions: [], pixelScale: config.pixelScale || 1, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
 // (Another hat or color is no step of anybody's: a window in which nothing moves draws again for it.)
@@ -481,6 +481,7 @@ function takeWorld(event) {
   if (moved || lostSupport || was || hidesSome()) pacer.boost(WORLD_BOOST, 'fast'); else if (givesWay) pacer.boost(WORLD_BOOST, 'active');
 }
 
+let modeRev = config.mode?.rev ?? 0;   // the number of the screen's mode this page has (src-tauri/src/modes.rs)
 async function hostEvent(event) {
   // A person's own companion is as the app said last before anything happens to it.
   const about = ['arrive', 'appear', 'hold', 'remove', 'vanish', 'wander', 'showMe', 'go'].includes(event.type) ? [event.id] : [];
@@ -545,6 +546,12 @@ async function hostEvent(event) {
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
       break;
     case 'power': pacer.setMode(event.mode); break;
+    case 'mode':
+      // (One on its way when this page got its first state can be older than that.)
+      if (event.rev <= modeRev) break;
+      modeRev = event.rev;
+      runtime.commands.setMode(event.mode, { gently: event.gently, chosen: event.chosen });
+      break;
     // (Paused while it waited for its turn: the app hears that now, not when the pause is over.)
     case 'showMe': if (paused) shown(event, { played: false, reason: 'paused' }); else showMe(event).catch(report); break;
     case 'madeSaved':
@@ -572,8 +579,8 @@ runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
-// world and the end of a grab never wait for a design.
-const AT_ONCE = new Set(['pause', 'resume', 'world']);
+// world, the screen's mode and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode']);
 let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }

@@ -67,6 +67,8 @@ fn main() {
         "save_as_file",
         "set_on_screen",
         "set_hidden",
+        "set_mode",
+        "stay_in_wild",
         "set_start_with_windows",
         "app_icon",
         "installed_apps",

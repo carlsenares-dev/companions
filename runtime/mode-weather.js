@@ -26,10 +26,10 @@ function pause(stop) {
 
 export function modeWeather({ saved, options, inForce, snowsUntil, snowsAlways, snowedBetween, times, stop }) {
   let mode = modeOf();
-  function kind(edit) {
-    const field = mode === 'ambient' ? 'calm' : 'kind';
+  function kind(edit, inMode = mode) {
+    const field = inMode === 'ambient' ? 'calm' : 'kind';
     const value = edit?.[field] ?? saved[field];
-    return value === 'snow' || (!value && MODES[mode].snow) ? 'snow' : 'off';
+    return value === 'snow' || (!value && MODES[inMode].snow) ? 'snow' : 'off';
   }
   let on = kind() === 'snow', until = 0, melt = 0;
   let retired = null, after = 0, restart = 0, previous = options(), lastOften = saved.often;

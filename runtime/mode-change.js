@@ -25,7 +25,7 @@ function allowed(r) {
 
 function permitted(h) {
   if (h.asked || h.hunt) return true;
-  const row = MODES[strictest(h.tokens.keys(), true)];
+  const row = MODES[strictest(h.members(), true)];
   return !!row[h.kind];
 }
 
@@ -110,33 +110,28 @@ export function changes(events, rt) {
     return false;
   }
 
-  function change(mode, { gently = false } = {}) {
-    if (events !== screenMode.events || !order.includes(mode)) return false;
-    if (mode === modeOf()) return true;
-    screenMode.mode = mode;
-    events.revision++;
-    events.reserved = false;
-    events.reset(mode, !gently);
-    weather?.(mode);
+  // Ends what is louder than allowed now, in what everybody does or (`only`) in what this one takes part in. Gently, what they are
+  // in the middle of may finish. wakes: naps end soon, too. Answers whether anything was cut off.
+  function quiet(only, { gently = false, wakes }) {
     // Passive effects can outlive a turn. Only their own cleanup may
     // restore what is still in place, even on a gentle change.
     for (const p of props) {
       const wearer = p.kind === 'worn' ? p.me : p.kind === 'duck' && p.on;
-      if (wearer && !bystander(wearer, 'pose')) props.delete(p);
+      if (wearer && (!only || wearer === only) && !bystander(wearer, 'pose')) props.delete(p);
     }
     const cuts = new Map();
     for (const h of events.active) {
-      if (permitted(h)) continue;
+      if (only && !h.members().includes(only) || permitted(h)) continue;
       if (!gently || !h.record || rt.runs.get(h.parent)?.acting?.n !== h.parent.gen && !h.record.over) h.end();
       else if (h.kind === 'evil') h.retiring = true;
     }
-    for (const me of cast) {
+    for (const me of only ? [only] : cast) {
       if (!bystander(me, 'look')) me.restoreGaze?.();
       if (!bystander(me, 'pose')) me.look.coat?.remove?.();
       if (!bystander(me, 'wake') && (me.wakeRequest === 'noise' || me.wakeRequest?.invited?.has(me))) me.wakeRequest = false;
       if (me.held || me.riding || rt.visitors.has(me) || rt.shown(me)) continue;
       if (me.napState && !doing(me)?.asked) {
-        if (mode === 'wild') {
+        if (wakes) {
           const nap = me.napState;
           nap.wild = !me.sleeping;
           nap.wakeAt = Math.min(nap.wakeAt ?? Infinity, clockNow() + 5000);
@@ -162,17 +157,39 @@ export function changes(events, rt) {
       }
     }
     for (const [me, n] of cuts) if (me.gen === n) cutRun(me, n);
+    return cuts.size > 0;
+  }
+
+  function change(mode, { gently = false } = {}) {
+    if (events !== screenMode.events || !order.includes(mode)) return false;
+    if (mode === modeOf()) return true;
+    screenMode.mode = mode;
+    events.revision++;
+    events.reserved = false;
+    events.reset(mode, !gently);
+    weather?.(mode);
+    const cut = quiet(null, { gently, wakes: mode === 'wild' });
     let overlap = false;
     if (!gently && mode === 'ambient') {
       let first = true;
       overlap = cutPointers(() => { const keep = first; first = false; return !keep; });
     }
-    if (cuts.size || overlap) fx.clear();
+    if (cut || overlap) fx.clear();
     rt.emit('mode', mode);
     return true;
   }
   Object.assign(events, {
     remember, change, stop, beforeWay, revision: 0, setPointer,
+    // This one goes by another mode than before (runtime/chosen-modes.js), and the screen by the same.
+    ...(!import.meta.companionsEmbed && { changeOne(me, { gently = false } = {}) {
+      if (events !== screenMode.events || !cast.includes(me)) return;
+      events.revision++;
+      let cut = quiet(me, { gently, wakes: modeOf(me) === 'wild' });
+      // (With one in Ambient only one of them plays with the pointer.)
+      const plays = o => !!pointerRecord(doing(o));
+      if (!gently && modeOf(me) === 'ambient' && cast.some(o => o !== me && plays(o))) cut = cutPointers(o => o === me) || cut;
+      if (cut) fx.clear();
+    } }),
     pointerOptions: () => ({ pointer: { calm: events.pointerCalm } }),
     pointerInput(now) {
       if (working(now)) cutPointers(me => modeOf(me) === 'ambient');

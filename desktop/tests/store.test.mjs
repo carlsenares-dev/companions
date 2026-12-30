@@ -256,7 +256,7 @@ test("the weather's settings go to the app one after the other, the kind last", 
   await settle();
   assert.deepEqual(sent.splice(0), [['weather.started', '1'], ['activity', 'calm']], 'the others do not wait for it');
   s.set('weather', 'off');
-  s.set('weather', 'snow'); s.set('weather.overFull', 'true'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
+  s.set('weather', 'snow'); s.set('weather.calm', 'snow'); s.set('weather.overFull', 'true'); s.set('weather.bottom', 'true'); s.set('weather.balls', 'false'); s.set('weather.piles', 'fast'); s.set('weather.often', 'often'); s.set('weather.started', '2');   // off and on again meanwhile
   let gone = false;
   s.allSent().then(() => { gone = true; });
   assert.deepEqual(await next(), [['weather.started', '2']]);
@@ -266,6 +266,7 @@ test("the weather's settings go to the app one after the other, the kind last", 
   assert.deepEqual(await next(), [['weather.balls', 'false']]);
   assert.deepEqual(await next(), [['weather.bottom', 'true']]);
   assert.deepEqual(await next(), [['weather.overFull', 'true']]);
+  assert.deepEqual(await next(), [['weather.calm', 'snow']]);
   assert.deepEqual(await next(), [['weather', 'snow']]);
   assert.equal(gone, false);
   await next();
@@ -288,7 +289,7 @@ test('the same value again is sent only when the app did not take it', async () 
 test('weather from another page reaches the runtime as stored, always with its time, and is never sent back', async () => {
   const { s, sent } = store({ 'weather.often': 'rarely' });
   const told = [];
-  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, setOptions: next => told.push(next) });
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readWeather: next => told.push(next) });
   s.apply('weather', 'snow');
   s.apply('weather.started', '1234');
   s.apply('weather.started', '1234');
@@ -300,20 +301,108 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.overFull', 'true');
   s.apply('weather.started', '1234:2345');
   s.apply('weather', 'off');
-  assert.deepEqual(told.map(({ weather }) => weather), [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true' },
+  s.apply('weather.calm', 'snow');
+  s.apply('weather.calm', '');
+  assert.deepEqual(told, [
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: 'snow' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
   ]);
   await settle();
   assert.deepEqual(sent, []);
+});
+
+test('until somebody chose, a refused change of the snow or of the play with the pointer goes back to no choice', async () => {
+  const told = [], s = createStore({ report() {}, send: async () => { throw new Error('refused'); } });
+  s.bind({ getOptions: () => ({ weather: { kind: 'off', often: 'sometimes' } }), getCompanions: () => [], on() {}, readWeather: ({ kind, often, calm }) => told.push({ kind, often, calm }), readPointer: next => told.push(next) });
+  for (const [key, value, back] of [['weather', 'snow', { kind: '', often: undefined, calm: '' }], ['weather.often', 'often', { kind: '', often: '', calm: '' }],
+    ['weather.calm', 'snow', { kind: '', often: '', calm: '' }], ['pointer.calm', 'on', { calm: '' }]]) {
+    assert.equal(await s.confirm(() => s.set(key, value)), false);
+    assert.deepEqual([s.get(key), told.splice(0), s.refused()], ['', [back], []], key);
+  }
+  // (What was saved before is what it goes back to, also a word nobody here knows.)
+  const later = createStore({ values: { 'weather.calm': 'mist' }, report() {}, send: async () => { throw new Error('refused'); } });
+  later.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readWeather: ({ calm }) => told.push(calm) });
+  await later.confirm(() => later.set('weather.calm', 'off'));
+  assert.deepEqual([later.get('weather.calm'), told], ['mist', ['mist']]);
+});
+
+test('the play with the pointer in Ambient, chosen on another page, reaches the runtime, and is never sent back', async () => {
+  const { s, sent } = store(), told = [];
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, readPointer: next => { told.push(next); s.set('pointer.calm', next.calm); } });
+  for (const value of ['on', 'on', 'off', '']) s.apply('pointer.calm', value);
+  assert.deepEqual(told, [{ calm: 'on' }, { calm: 'off' }, { calm: '' }]);
+  await settle();
+  assert.deepEqual(sent, []);
+  // (A runtime without a mode has no such choice.)
+  const plain = store().s;
+  plain.bind({ getOptions: () => ({}), getCompanions: () => [], on() {} });
+  plain.apply('pointer.calm', 'on');
+  assert.equal(plain.get('pointer.calm'), 'on');
+});
+
+// ---------- a companion's own mode ----------
+const MODE = { 'mode.fox': 'ambient', 'mode.cat': 'still', 'mode.owl': '', 'mode.bat': 'wild', 'mode.ant': 'dreamy', mode: '{"mode":"wild"}' };
+// (What the runtime is told of them, and who has asked to hear.)
+function modesTold(s) {
+  const told = [], heard = [];
+  s.bind({ getOptions: () => ({}), getCompanions: () => [], on() {}, commands: { setModeOf: (id, mode) => { told.push([id, mode]); return true; } } });
+  const stop = s.onOwnMode(id => heard.push(id));
+  return { told, heard, stop };
+}
+
+test('the own modes there are: any other word counts as none, Wild too, and stays saved', () => {
+  const { s } = store(MODE);
+  assert.deepEqual(['fox', 'cat', 'owl', 'bat', 'ant', 'nobody'].map(s.ownMode), ['ambient', 'still', null, null, null, null]);
+  assert.deepEqual(s.looks(), { fox: { mode: 'ambient' }, cat: { mode: 'still' } });
+  assert.deepEqual([s.get('mode.bat'), s.get('mode.ant')], ['wild', 'dreamy']);
+  assert.deepEqual(store().s.looks(), {});
+});
+
+test('an own mode is saved under its key, "" for the screen’s, and the runtime hears of each change once', async () => {
+  const { s, sent } = store(MODE), { told, heard, stop } = modesTold(s);
+  s.setOwnMode('fox', 'relaxed');
+  s.setOwnMode('fox', 'relaxed');
+  s.setOwnMode('cat', null);
+  s.setOwnMode('bat', null);                                   // (it had none that counts)
+  s.setOwnMode('my-000000000001', 'still');
+  await s.allSent();
+  assert.deepEqual(sent, [['mode.fox', 'relaxed'], ['mode.cat', ''], ['mode.bat', ''], ['mode.my-000000000001', 'still']]);
+  assert.deepEqual([told, heard], [[['fox', 'relaxed'], ['cat', null], ['my-000000000001', 'still']], ['fox', 'cat', 'my-000000000001']]);
+  for (const bad of ['wild', 'dreamy', '', undefined]) assert.throws(() => s.setOwnMode('fox', bad), /no mode/, String(bad));
+  assert.equal(s.ownMode('fox'), 'relaxed');
+  stop();
+  s.setOwnMode('fox', null);
+  assert.equal(heard.length, 3);
+});
+
+test('an own mode from another page counts here, and is never sent back', async () => {
+  const { s, sent } = store(MODE), { told, heard } = modesTold(s);
+  for (const [id, mode] of [['fox', 'lively'], ['fox', 'lively'], ['cat', 'wild'], ['ant', '']]) s.apply(`mode.${id}`, mode);
+  assert.deepEqual(told, [['fox', 'lively'], ['cat', null], ['ant', null]]);
+  assert.deepEqual(heard, ['fox', 'cat', 'ant']);
+  await settle();
+  assert.deepEqual(sent, []);
+});
+
+test('an own mode the app does not take goes back to what it was', async () => {
+  const s = createStore({ values: MODE, report() {}, send: async () => { throw new Error('refused'); } }), { told } = modesTold(s);
+  for (const [id, was] of [['fox', 'ambient'], ['nobody', null], ['bat', null]]) {
+    assert.equal(await s.confirm(() => s.setOwnMode(id, 'relaxed')), false, id);
+    assert.equal(s.ownMode(id), was, id);
+    assert.deepEqual(told.splice(0), [[id, 'relaxed'], [id, was]], id);
+  }
+  assert.equal(s.get('mode.bat'), 'wild');
+  assert.deepEqual(s.refused(), []);
 });
 
 test('what another page switched for everyone reaches the runtime whole, and is never sent back', async () => {
