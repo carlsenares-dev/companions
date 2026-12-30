@@ -160,18 +160,18 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   // ---------- its pictures, and all that is one for all of them ----------
   function pictures() {
     const { message, as } = work.state(), about = work.now(), at = message?.at === 'row' ? message : null, forMoment = at?.key.startsWith('play.not.'), says = at && t(at.key, at.vars);
-    const row = work.row(), [{ pace }] = row.pictures;
+    const row = work.row(), [{ pace, ms }] = row.pictures, isOne = row.pictures.every(one => one.ms === ms);
     parts.row.show(row, { says: forMoment ? null : says });
-    parts.card.show({ moments: work.moments(), as, hit: row.hit, open: row.open, alone: row.pictures.length < 2, pace: row.pictures.every(one => one.pace === pace) ? pace : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
+    parts.card.show({ moments: work.moments(), as, hit: row.hit, open: row.open, alone: row.pictures.length < 2, pace: isOne ? pace : null, ms: isOne ? ms : null, back: about.back, clock: work.clock(), says: forMoment ? says : null, hidden: !!work.open('color') });
   }
 
   // ---------- how it begins ----------
   let start = null, isChosen = false, isAnew = false;          // isChosen: its pictures were chosen in here; isAnew: “Begin again” led to the choice
   function begins() {
-    const { as, message } = work.state(), n = work.now().pictures.length;
+    const { as, isSaid, message } = work.state(), n = work.now().pictures.length;
     const isNew = !start;
-    start ??= createPlayStart(screen.body, { t, name: design.name, asks: !given.as && !n, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
-    start.show({ ...work.templates(), free: work.free(), moments: work.moments(), as, goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
+    start ??= createPlayStart(screen.body, { t, name: design.name, on: { moment: work.moment, look: work.look, stay: work.stay, begin(id, from) { isChosen = true; work.begin(id, from); parts.grid.focus(); } } });
+    start.show({ ...work.templates(), free: work.free(), moments: work.moments(), as: isSaid ? as : null, goes: n, says: message?.at === 'row' ? t(message.key === 'play.not.size' ? 'play.not.sizeYet' : message.key, message.vars) : null });
     if (isNew) { parts.preview.rest(true); start.focus(); }
   }
 
@@ -217,18 +217,20 @@ export function createPlayEditor(root, { design, check, atHand = () => [], clipb
   }
 
   const parts = screen.begin(work);
-  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
+  Object.assign(parts, { row: createRow(parts.under, { t, on: { open(i) { work.show(i); parts.grid.reveal(); }, add: () => work.add(), shift: work.shift, remove: work.remove, time: work.time, done: toGrid } }), card: createPlayCard(parts.beside, { t, on: { moment: work.moment, hit: work.hit, time: ms => work.time(ms), done: toGrid, back: work.thereAndBack, often: work.often, anew() { isAnew = true; work.anew(); } } }) });
   screen.element.classList.add('ed-play');
   screen.changed(); focus();
 
   function focus() { if (start) start.focus(); else screen.focus(); }
+  function toGrid() { parts.grid.focus({ stays: true }); }
+  function settle() { parts.row.settle(); parts.card.settle(); work.settle(); }
   return {
-    now() { work.settle(); const { out, draft, problem, begun } = work.result(); telling.now(); return { out: out ?? draft ?? null, name: work.now().name, problem, begun }; },
+    now() { settle(); const { out, draft, problem, begun } = work.result(); telling.now(); return { out: out ?? draft ?? null, name: work.now().name, problem, begun }; },
     loss() {
       const about = work.toKeep(work.now());
       return about !== work.opening && work.known(about) && work.result(about).problem === 'wrong' ? t('play.fault') : null;
     },
     using: screen.using, kept(value) { if (!telling.waits()) screen.kept(value); }, focus, back,
-    destroy() { gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
+    destroy() { settle(); gone = true; clearTimeout(waits); clearTimeout(looks); telling.end(); parts.preview.loop(null); screen.destroy(); telling.now(); parts.row.destroy(); start?.destroy(); },
   };
 }

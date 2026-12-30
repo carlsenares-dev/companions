@@ -174,7 +174,12 @@ export const KINDS = {
   'one inside a companion': {
     tab: 'moves', free: BESIDE_MINE, templates: PLAY_WAYS, isPlay: true, id: MINE, isInside: true,
     async open(me) { await finished(me.menu.openDraft(MINE), 'the companion’s editor'); await me.laid(); me.click('tab:moves'); await until(() => me.find('own:make'), 'the way to one of its own'); },
-    async new(me, moment = 'idle') { me.click('own:make'); await until(() => me.find('when:idle'), 'its first question'); me.click(`when:${moment}`); await pause(); },
+    // (The way on top asks nobody what it's for. One for another moment begins in that one's row.)
+    async new(me, moment = 'idle') {
+      const from = moment === 'idle' ? 'own:make' : `own:make:${moment}`;
+      if (!me.find(from)) { me.click(`moment:${moment}`); await until(() => me.find(from), 'the row of its moment'); }
+      me.click(from); await until(() => me.find('begin:still'), 'its first question'); await pause();
+    },
     async old(me, id) { if (!me.find(`own:change:${id}`)) me.click('moment:idle'); await until(() => me.find(`own:change:${id}`), 'its row'); me.click(`own:change:${id}`); await until(() => me.find('row:add'), 'its pictures'); await me.laid(); },
     isOut: me => !me.find('row:add') && !me.keys().some(key => key.startsWith('begin:')) && !!me.find('tab:moves'),
     onDisk(w) {

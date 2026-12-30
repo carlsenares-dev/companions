@@ -18,7 +18,7 @@ const asks = (...names) => { const asked = []; return { asked, on: Object.fromEn
 const way = (id, n, view = 'front') => ({ id, colors: COLORS, play: { as: 'idle', view, back: false, times: 1, pictures: Array.from({ length: n }, (_, i) => picture(i)) } });
 
 function start(t_, more = {}) {
-  const page = openPage(), { asked, on: does } = asks('moment', 'look', 'begin', 'stay'), it = createPlayStart(page.body, { t, name: 'Bit', asks: more.asks, on: does });
+  const page = openPage(), { asked, on: does } = asks('moment', 'look', 'begin', 'stay'), it = createPlayStart(page.body, { t, name: 'Bit', on: does });
   t_.after(() => it.destroy());
   const every = { ways: [way('hop', 6), way('wave', 4)], free: ['front', 'side'].map(view => ({ ...way('still', 1, view), view })), moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }, { as: 'fly', why: 'kind' }], as: 'idle', views: ['front', 'side'], view: 'front', says: null, goes: 0, ...more };
   it.show(every); it.focus();
@@ -51,13 +51,29 @@ test('once somebody has said what it’s for, that stands there in one line, and
   click(opens()); click(opens()); assert.equal(radios(), 0, 'pressed again they go');
 });
 
-test('while nobody has said it all of them are there, until one is clicked', t_ => {
-  const { find, all, focus, asked } = start(t_, { asks: true }), radios = () => all('[role="radio"]').filter(el => el.dataset.focus.startsWith('when:')).length;
-  assert.deepEqual([find('.ed-for'), radios()], [null, 3]);
-  find(at('when:idle')).focus(); press(on(), 'ArrowRight');
-  assert.deepEqual([asked.at(-1), radios(), focus()], [['moment', 'walk'], 3, 'when:walk'], 'the arrow keys go along them');
-  click(find(at('when:walk')));
-  assert.deepEqual([radios(), focus()], [0, 'when:change']);
+test('while nobody has said what it’s for, nothing is asked about that', t_ => {
+  const { it, find, all } = start(t_, { as: null });
+  assert.deepEqual([find('.ed-begin-head').hidden, all('[data-focus]').filter(el => el.dataset.focus.startsWith('when:')).length], [true, 0]);
+  assert.deepEqual(all('.ed-begin').map(el => el.dataset.focus), ['begin:still', 'begin:still:side', 'begin:hop', 'begin:wave']);
+  it.show({ ways: [way('hop', 6)], free: [], moments: [{ as: 'idle', why: null }, { as: 'walk', why: null }], as: 'walk', views: ['front'], view: 'front', says: null, goes: 0 });
+  assert.deepEqual([find('.ed-begin-head').hidden, find('.ed-for b').textContent], [false, t('when.walk')], 'once somebody has, it stands there');
+});
+
+test('the others come with one press on “More movements”, after the first, and stay', t_ => {
+  const more = (id, n) => ({ ...way(id, n), more: true }), first = [way('hop', 6), way('wave', 4)], others = [more('crouch', 5), more('shiver', 8)], ids = () => all('.ed-begin').map(el => el.dataset.focus.slice(6)).join();
+  const every = { free: [{ ...way('still', 1), view: 'front' }], moments: [{ as: 'idle', why: null }], as: null, views: ['front', 'side'], view: 'front', says: null, goes: 0 };
+  const { it, find, all, focus, asked } = start(t_, { ...every, ways: [...first, ...others] }), press_ = () => find(at('begin:more'));
+  assert.deepEqual([ids(), press_().textContent], ['still,hop,wave', 'More movements']);
+  press_().focus(); press(press_(), 'Enter');
+  assert.deepEqual([ids(), press_(), focus()], ['still,hop,wave,crouch,shiver', null, 'begin:crouch'], 'the keyboard is on the first of them');
+  press(on(), 'ArrowRight'); assert.equal(focus(), 'begin:shiver');
+  press(on(), 'Home'); assert.equal(focus(), 'begin:hop', 'all of them are one row for the keys');
+  click(find(at('begin:shiver'))); assert.deepEqual(asked, [['begin', 'shiver', 'front']]);
+  // Another side, and another moment with other tiles.
+  it.show({ ...every, ways: [way('step', 4, 'side'), more('nod', 5)], view: 'side' }); assert.deepEqual([ids(), press_()], ['still,step,nod', null]);
+  // Where there are none of the first few, or no others, there is nothing to press.
+  const only = start(t_, { ...every, ways: others }); assert.deepEqual([only.all('.ed-begin').length, only.find(at('begin:more'))], [3, null]);
+  const none = start(t_, { ...every, ways: first }); assert.deepEqual([none.all('.ed-begin').length, none.find(at('begin:more'))], [3, null]);
 });
 
 test('its pictures stand still, and one plays once when the pointer comes onto it', t_ => {
@@ -79,7 +95,8 @@ test('its pictures stand still, and one plays once when the pointer comes onto i
 });
 
 test('the moment and the side are chosen over them, and the keyboard goes along', t_ => {
-  const { it, all, find, focus, asked } = start(t_, { asks: true });
+  const { it, all, find, focus, asked } = start(t_);
+  click(find(at('when:change')));
   assert.equal(all(`${at('when:fly')}.ed-cant`).length, 1, 'what it can’t be for says so');
   find(at('when:idle')).focus(); press(on(), 'ArrowRight');
   assert.deepEqual([asked.at(-1), focus()], [['moment', 'walk'], 'when:walk']);
@@ -127,8 +144,8 @@ test('a click opens a picture, and the line does what it says with the one that 
 test('how many more pictures fit is said when it’s few, and why there is no more', t_ => {
   const { show, find, asked } = row(t_), add = () => find(at('row:add'));
   const list = Array.from({ length: 24 }, (_, i) => i + 1);
-  show(list.slice(0, 10)); assert.equal(add().textContent, 'Add a picture'); click(add());
-  show(list.slice(0, 22)); assert.equal(add().textContent, 'Add a picture (2 more fit)');
+  show(list.slice(0, 10)); assert.equal(add().textContent, 'Duplicate'); click(add());
+  show(list.slice(0, 22)); assert.equal(add().textContent, 'Duplicate (2 more fit)');
   show(list); click(add());
   assert.deepEqual([asked, add().getAttribute('aria-disabled'), add().getAttribute('title')], [[['add']], 'true', t('play.most', { n: 24 })]);
 });
@@ -150,7 +167,7 @@ test('behind the last picture it says that it goes back, and beside the only one
 
 test('the card has what is one for all pictures', t_ => {
   const page = openPage(), { asked, on: does } = asks('moment', 'time', 'back', 'often', 'anew'), it = createPlayCard(page.body, { t, on: does });
-  const show = more => it.show({ moments: [{ as: 'idle', why: null }, { as: 'sleep', why: null }], as: 'idle', alone: false, pace: null, back: false, clock: { times: 1, most: 3 }, says: null, hidden: false, ...more });
+  const show = more => it.show({ moments: [{ as: 'idle', why: null }, { as: 'sleep', why: null }], as: 'idle', alone: false, pace: null, ms: null, back: false, clock: { times: 1, most: 3 }, says: null, hidden: false, ...more });
   show();
   assert.deepEqual([page.all('.ed-fast .on').length, page.find('.ed-times').textContent], [0, 'Plays once'], 'none is chosen when the pictures differ');
   assert.equal(page.find('.ed-fast small').textContent, t('play.mixed'), 'and it says so');

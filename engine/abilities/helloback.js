@@ -1,41 +1,19 @@
 // How somebody answers a player skin that crouches at them (playerbows.js). Most crouch back, just as fast. The gods
-// don't bend their knees to anyone, and a few others wouldn't either: each of them has a way of its own that suits it.
-// Not an ability itself.
+// don't bend their knees to anyone, and a few others wouldn't either: each of them has a way of its own that suits it, which one
+// is in ../crouches.js. Not an ability itself.
 
 import { may, animate, wait, lerp, rand, easeInOut, easeOut } from '../core.js';
 import { armOf, differ } from '../arms.js';
+import { answerOf } from '../crouches.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { glowProp } from './headglow.js';
-
-// Who doesn't crouch, by what it does instead:
-//   bless   a god: one slow nod in a light of its own, and a few sparks of that come down on whoever greeted it
-//   salute  upright, it raises an arm and lowers it again
-//   nod     upright, one slow nod with its eyes closed
-//   hop     too stiff to bend, it hops, twice
-//   dip     one that floats sinks a little, twice, and comes up again
-//   wink    a picture can't do more than close its eyes for a moment
-//   late    it crouches too, only a good while after
-const WAYS = {
-  bless: ['ares', 'athena', 'poseidon', 'zeus', 'hades', 'artemis', 'hermes', 'apollo', 'aphrodite', 'persephone', 'anubis', 'bastet'],
-  salute: ['nutcracker', 'frankenstein', 'santa', 'robin-hood'],
-  nod: ['anansi', 'medusa', 'midas', 'phoenix', 'cthulhu', 'dracula', 'krampus', 'sherlock', 'humpty-dumpty', 'unicorn', 'pegasus', 'kitsune', 'blue-jackal', 'scream'],
-  hop: ['jiangshi', 'kasa-obake', 'cactus', 'matryoshka', 'chicken-hut', 'mine', 'goldfish', 'lull'],
-  dip: ['cupid'],
-  wink: ['mona-lisa'],
-  late: ['lag'],
-};
-const BY = new Map(Object.entries(WAYS).flatMap(([way, ids]) => ids.map(id => [id, way])));
 
 // The light of each god: its middle, and around it.
 const LIGHT = {
   ares: ['#FFC46B', '#E2572B'], athena: ['#F2F8FF', '#8FB8F0'], poseidon: ['#C9F6FF', '#3FB8E8'], zeus: ['#FFF6B8', '#FFD23F'], hades: ['#B8FFF0', '#2FD6B5'], artemis: ['#F4F7FF', '#AFC0E6'],
   hermes: ['#FFF3C4', '#F2C14E'], apollo: ['#FFF3B0', '#FFC02E'], aphrodite: ['#FFE3EE', '#FF8FB8'], persephone: ['#FBEBFF', '#C58BE0'], anubis: ['#FFE9A8', '#E5A93A'], bastet: ['#FFE9A8', '#E5A93A'],
 };
-
-// By its design: one of the ways above, or 'crouch'.
-export const answerOf = design => BY.get(design.id) || (design.body?.bob ? 'dip' : 'crouch');
-export const crouches = design => ['crouch', 'late'].includes(answerOf(design));
 
 // The arm it raises: the one on the far side of the other one (to: where that one is, 1 right, -1 left).
 function raises({ design: { body: { arms } } }, to) {

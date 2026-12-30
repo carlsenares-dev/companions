@@ -408,10 +408,12 @@ ${chooser}
 & .ed-choice.ed-cant:not(.on) { --fill: transparent; --frame: var(--rule); color: var(--ink-3); }
 & .ed-begins { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 & .ed-begin-some { display: grid; gap: 8px; }
-& .ed-begin-some[hidden] { display: none; }
+& .ed-begin-some[hidden], & .ed-begin-head[hidden] { display: none; }
 & .ed-begin-part { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; min-height: var(--ctl); }
 & .ed-begin-part h2 { font-size: var(--text-head); font-weight: var(--bold); }
 & .ed-begin { flex: 1 1 128px; max-width: 200px; display: grid; justify-items: center; align-content: end; gap: 6px; padding: 8px 8px 9px; --fill: var(--field); color: var(--ink); }
+/* (many of them are all as large as each other, four in a row) */
+& .ed-begins:has(> :nth-child(6)) > .ed-begin { flex: 0 0 max(128px, calc((100% - 36px) / 4)); }
 & .ed-begin-pic { display: grid; place-items: end center; width: 100%; padding: 8px 4px 7px; background: linear-gradient(var(--floor) 0 0) 0 calc(100% - 5px) / 100% 2px no-repeat, var(--stage); clip-path: var(--steps); }
 & .ed-begin-pic canvas { display: block; image-rendering: pixelated; }
 & .ed-begin b { font-size: var(--text); font-weight: var(--bold); }
@@ -455,13 +457,17 @@ ${chooser}
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: var(--text-mid); }
 & .ed-fast .ed-label { flex: 1; font-size: var(--text-mid); color: var(--ink); }
 & .ed-fast .seg { flex: none; }
+& .ed-paces { flex: none; display: inline-flex; align-items: center; max-width: 100%; }
+/* a time that can be typed, beside the speeds */
+& .ed-time { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 4px; color: var(--ink-2); font-size: var(--text-small); }
+& .ed-seconds { width: 58px; padding: 0 8px; font-variant-numeric: tabular-nums; }
 & .ed-fast { flex-wrap: wrap; }   /* (the speeds go under it where they don't fit beside it) */
 & .ed-times > span { flex: 1; }
 & .ed-play-more > .btn { display: flex; width: fit-content; }
 /* (where there is little room: a button whose picture says enough, a shorter offer, and the row alone says which one is open) */
 @container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 10px; } }
 @container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@container editor (min-width: 700px) and (max-width: 899px) { & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 10px; } }
+@container editor (min-width: 700px) and (max-width: 1039px) { & .ed-row-line .ed-time { gap: 2px; margin-inline-start: 0; } & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 10px; } }
 @container editor (max-width: 979px) { & .ed-top .ed-full, & .ed-top .ed-offer .ic { display: none; } & .ed-top .ed-brief { display: inline; } & .ed-top > .ed-offer { padding: 0 11px; } }
 @container editor (min-width: 700px) and (max-width: 759px) { & .ed-top:has(.ed-offer) { gap: 4px; } }
 @container editor (max-width: 759px) { & .ed-larger > .ic { display: none; } & .ed-larger { padding: 0 11px; } & .ed-top:has(.ed-larger) { flex-wrap: nowrap; gap: 6px; } }
@@ -470,7 +476,8 @@ ${chooser}
 @container editor (max-height: 560px) { & .ed-pictures { --pic: 38px; } & .ed-picture { min-width: 56px; padding: 3px 5px 2px; gap: 1px; } }
 /* (six of them stand side by side whatever the language calls how long one stays: its number is in the corner over that, and what is over the row takes one line) */
 @container editor (min-width: 700px) and (max-width: 899px) {
-  & .ed-row-line { gap: 4px; } & .ed-row-line .seg button { padding-inline: 6px; } & .ed-row-line .seg button:lang(ru) { padding-inline: 3px; }   /* (the longest words) */
+  & .ed-row-line { gap: 4px 1px; } & .ed-row-line .seg button { padding-inline: 6px; } & .ed-row-line .seg button:lang(ru) { padding-inline: 2px; font-size: var(--text-small); }   /* (the longest words) */
+  & .ed-row-line .ed-seconds { width: 40px; padding: 0 4px; } & .ed-row-line .ed-small { width: 24px; } & .ed-row-line .ed-add { padding: 0 7px; }
   & .ed-pictures { gap: 2px; } & .ed-picture { min-width: 54px; padding-inline: 3px; }
   & .ed-picture b { position: absolute; top: 3px; inset-inline-end: 4px; padding-inline: 2px; line-height: 14px; background: var(--fill); }
 }

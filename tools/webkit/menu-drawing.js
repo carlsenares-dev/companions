@@ -541,15 +541,16 @@ await part('an animation of its own', async () => {
   check('in the smallest window the way to one is seen at once', { top: Math.round(way.top - card.top), room: Math.round(card.height) }, way.top >= card.top && way.bottom <= card.bottom);
 
   // Keys from the top bar.
-  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
+  await me.click('own:make'); await until(() => me.on('begin:still'), 'its first question');
   const above = () => (me.d.activeElement.blur());     // (without a bar on top the keyboard is nowhere then)
   above(); const first = me.key('Escape'); await pause(60);
   check('Escape from the top bar goes back to the companion, not out', me.focus(), first.defaultPrevented && !me.one('.ed-play') && !!me.editor() && !me.one('.ed-moves').hidden);
-  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
+  await me.click('own:make'); await until(() => me.on('begin:still'), 'its first question');
   me.key('Escape'); await pause(60);
   check('from its first question, too', me.focus(), !me.one('.ed-play') && !!me.editor() && me.focus() === 'own:make' && !plays().length);
-  await me.click('own:make'); await until(() => me.on('when:sleep'), 'its first question');
-  await me.click('when:sleep'); await me.click('begin:still'); await until(isOpen, 'its pictures');
+  await me.click('moment:sleep'); await until(() => me.on('own:make:sleep') && !me.on('own:make:sleep').hasAttribute('aria-disabled'), 'the way to one for its sleep');
+  await me.click('own:make:sleep'); await until(() => me.on('begin:still'), 'its first question');
+  await me.click('begin:still'); await until(isOpen, 'its pictures');
   await color('#e5484d'); await me.stroke([6, 6]); await until(() => inIt('#e5484d'), 'the stroke');
   above(); const undone = me.key('z', { metaKey: true }); await until(() => !inIt('#e5484d'), 'the undo');
   check('Undo from the top bar takes back the first edit and clears the animation draft', me.focus(), undone.defaultPrevented && isOpen() && plays().length === 0);

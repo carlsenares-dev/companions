@@ -38,4 +38,11 @@ export function button({ name, label, title = label, text, cls = 'btn', on, why 
     'aria-pressed': on === undefined ? null : String(on), 'aria-disabled': why ? 'true' : null, onclick: e => press(e, why) }, name && icon(name), text ? h('span', {}, text) : null);
   return el;
 }
+// A field in which the first click takes all there is, so that something else can be typed: it's full, and nothing goes in beside the caret.
+export function takesAll(field) {
+  let entered = false;                                         // whether the click that comes now is the one that went into it
+  field.addEventListener('focus', () => { entered = true; });
+  field.addEventListener('click', () => { if (entered && field.selectionStart === field.selectionEnd) field.select(); entered = false; });
+  return field;
+}
 export { h, icon };

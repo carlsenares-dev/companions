@@ -1,6 +1,7 @@
 // Animations somebody drew for a companion of their own, for tests. playId(n) is an id. animated(source, as, n) is what the editor
 // of animations (maker/editor/play-work.js) answers when somebody begins with one of its beginnings and colors a few squares by
-// chance: { play, colors, follows }, or null where there is nothing to begin with. given(source, ...answers) is the source with
+// chance: { play, colors, follows }, or null where there is nothing to begin with. (Only with one of the first few: with a new color
+// or two in every picture of a longer one a companion soon has no room for another color.) given(source, ...answers) is the source with
 // those, each picked for its moment, put together here from the words of engine/made-source.js: tests of what maker/source.js does
 // can be held against it. everyMoment(source) has one for each moment its kind of body has, two for now and then and two dances.
 // flat(as, more) is a play of plain pictures in letters somebody names, and anyPlays(seed, source) a source with animations by
@@ -26,7 +27,7 @@ export const lettersOf = play => new Set(play.pictures.flatMap(({ art }) => [...
 
 export function animated(source, as, n, { id = playId(n), name = `Animation ${n}`, squares = 2, does } = {}) {
   const design = withoutPlays(build(source, { name: 'Pebble' }).design), { colors, follows = {}, plays = [] } = source, { whole, one, color } = byChance(`animation ${n}`);
-  const work = createPlayWork({ design, colors, follows, reserved: Object.keys(colors), others: { plays, colors, follows }, as, name, id }), ways = work.ways();
+  const work = createPlayWork({ design, colors, follows, reserved: Object.keys(colors), others: { plays, colors, follows }, as, name, id }), ways = work.ways().filter(way => !way.more);
   if (!ways.length) return null;
   work.begin(one(ways).id);
   const { pictures } = work.row();

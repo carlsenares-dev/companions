@@ -371,21 +371,24 @@ const editor = createPlayEditor(root, { design, play, colors, follows, reserved,
 
 | File in `editor/` | What it does |
 |---|---|
-| `play-start.js` | the page it begins on: what the companion can do, each still until the pointer comes onto it, with the moment it's for in one line (all of them while nobody has said it) and the side it's seen from |
+| `play-start.js` | the page it begins on: what the companion can do, each still until the pointer comes onto it, the newer movements after a press on "More movements", the side it's seen from, and the moment it's for in one line once somebody has said it |
 | `play-editor.js` | the screen: the grid with the outline of the picture before, the line over it, what there is to say |
 | `picture-row.js` | the row of pictures under the grid: opening, adding, moving, deleting one, and how long it shows |
+| `seconds.js` | the field for a time in seconds, for one picture and for all of them; it reads a point and a comma |
 | `play-card.js` | the card beside it, for all pictures: when it plays, how fast, there and back, how often, beginning again |
 | `same-squares.js` | where the squares of one picture are in another one, for doing the same in all of them; pure, for tests in Node |
 
 - What comes of a stroke takes up to a third of a second to work out with 24 large pictures. So it's asked for only after the next frame, and when it took long the last time only once somebody pauses; the grid and the small pictures never wait for it. `now()`, "Use it", "Back" and `destroy()` leave no stroke out.
 - "Do this in all pictures" is offered after a stroke, a fill or an eraser's stroke, for as long as somebody goes on coloring that picture. Strokes one after the other are one thing. Where a square is in another picture goes by the letters around it, close and further away, and a little by the whole picture; only the same letter counts, both have to find each other, and a picture with room for less than half of it stays as it is.
 - Whatever it begins with has room around it, to move all of it (`FREE` in `play-work.js`); “More room” gives more.
+- Nobody is asked first what an animation is for. A movement gets the moment it suits: now and then where it can be that, else the first it can be, a bug before a duel. Its small picture and a click on it are made in that same moment. What it's for stands on the card beside the pictures and is changed there. When somebody has said it (in a row of the companion's moves, on that card, or it was opened again), the page has only what can be that. Who doesn't bend their knees (`crouches` in `engine/crouches.js`) isn't offered to crouch.
+- After a picture is deleted the one before it is open, after the first one the new first.
 - Beginning again shows the page over the pictures; they go only with a click on a beginning, and Undo has them again.
 - The preview does the animation over and over (`preview.loop`, [`STAGE.md`](STAGE.md)); with less motion set in the system it stands still until it's asked. A beginning plays once when the pointer comes onto it, or the keyboard, and with less motion not at all.
 - Clawd's body is a block, no drawing, and a picture is one: the pictures are made of the drawing there is of him (`asDrawing` in `engine/block.js`), which looks the same as he stands. He can have one for each moment but flying (hop, breathe, wave, and step from the side). While a picture shows he is that drawing, and however it ends he is the block again in the next frame, with his eyes, arms and legs where a block of that size has them. In the design that comes out he is still the block, with the pictures from the side in `body.sideVariants`. Known limits:
   - From the side the arm behind him, one square, is a darker shade of his color. In a picture that shade is another one than as he stands in each of our skins but his own: lighter in most, in Black darker.
   - An app from before he could be painted shows a painted one in his body's color alone. Opened and kept there it's the same file, but another color for his eyes or body, chosen there and kept, takes the paint out of it.
-- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs plays playRow playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
+- `node --test tools/play-work.test.mjs tools/same-squares.test.mjs tools/picture-row.test.mjs tools/play-screen.test.mjs tools/editor-seconds.test.mjs tools/editor-telling.test.mjs`, and on the page `node tools/check-editor.mjs playStart plays playRow playTime playSame playSide playClawd playKeys playOpened playSizes playSpeed playClose`. `preview/editor.html?play=bit` is for trying it.
 
 ## Keeping it
 

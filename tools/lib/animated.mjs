@@ -1,6 +1,6 @@
 // A companion with animations somebody made for it, for tests of whatever plays them: each from one of the beginnings that the
 // editor offers, and laid in as the editor does it.
-//   animated(design('bit'), 'walk')                     with the first beginning for that moment
+//   animated(design('bit'), 'walk')                     with the first beginning for that moment, of the first few where one of them can be that
 //   animated(design('bit'), ['walk', { way, view, id, change }], ['idle', { id: MY_OTHER }])
 //     way: that beginning (engine/beginnings.js); change(play): the play to lay in, when it is to be another
 //   dotted(play, n)   the same after a click on one more square: the n-th that is colored in its first picture
@@ -17,7 +17,7 @@ export function animated(design, ...wanted) {
   const all = wanted.map(one => {
     const [as, { view = VIEWS[as] ?? 'front', id = MY, way, change = play => play } = {}] = [one].flat();
     const figure = standingFigure(design, view), about = { design, view, floats: airborne(design) };
-    const first = way ?? beginnings(figure, about).find(one => one.as.includes(as))?.id, play = first && begin(first, figure, { ...about, as });
+    const first = way ?? beginnings(figure, about).filter(one => one.as.includes(as)).sort((a, b) => !!a.more - !!b.more)[0]?.id, play = first && begin(first, figure, { ...about, as });
     assert.ok(play, `${design.name} has no beginning for "${as}" from the ${view}`);
     return { figure, play: change({ ...play, id, name: 'Mine' }) };
   });

@@ -955,6 +955,7 @@
     "one": "{n} picture",
     "other": "{n} pictures"
   },
+  "menu.editor.play.moreWays": "More movements",
   "menu.editor.play.way.bump": "Bump",
   "menu.editor.play.way.hop": "Hop",
   "menu.editor.play.way.breathe": "Breathe",
@@ -989,15 +990,18 @@
   "menu.editor.play.slow": "Slow",
   "menu.editor.play.short": "Short",
   "menu.editor.play.long": "Long",
+  "menu.editor.play.secondsOne": "Seconds this picture shows, {least} to {most}",
+  "menu.editor.play.secondsAll": "Seconds each picture shows, {least} to {most}",
+  "menu.editor.play.unit": "s",
   "menu.editor.play.for": {
     "one": "Shows for {n} second",
     "other": "Shows for {n} seconds"
   },
-  "menu.editor.play.add": "Add a picture",
+  "menu.editor.play.add": "Duplicate",
   "menu.editor.play.addHow": "Copies this picture. Change the copy a little, and it moves.",
   "menu.editor.play.addRoom": {
-    "one": "Add a picture ({n} more fits)",
-    "other": "Add a picture ({n} more fit)"
+    "one": "Duplicate ({n} more fits)",
+    "other": "Duplicate ({n} more fit)"
   },
   "menu.editor.play.most": "{n} pictures is the most.",
   "menu.editor.play.full": "No more pictures fit beside its other animations.",
@@ -1018,7 +1022,7 @@
   "menu.editor.play.back": "There and back",
   "menu.editor.play.backHow": "At the end it goes back the same way",
   "menu.editor.play.andBack": "…and back",
-  "menu.editor.play.alone": "Add a picture and change it a little. Then it moves.",
+  "menu.editor.play.alone": "Duplicate this picture and change the copy a little. Then it moves.",
   "menu.editor.play.times": {
     "one": "Plays once",
     "other": "Plays {n} times in a row"
