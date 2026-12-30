@@ -1643,7 +1643,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       // chose anything, whatever was saved for it once: there the page's wish stays.)
       if (now) {
         const { activity: level, does } = settingsOf(me);
-        if (level !== old.activity) delete now.activity;
+        // (With a mode the levels count for nothing, and a companion's own mode ends that wish: chosen-modes.js.)
+        if (level !== old.activity && (import.meta.companionsEmbed || !chosenModes)) delete now.activity;
         for (const action of Object.keys(now.does)) if (hasSwitch(action) && does[action] !== old.does[action]) delete now.does[action];
       }
       behavior(me, now);

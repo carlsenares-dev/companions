@@ -25,7 +25,7 @@ function allowed(r) {
 
 function permitted(h) {
   if (h.asked || h.hunt) return true;
-  const row = MODES[strictest(h.tokens.keys(), true)];
+  const row = MODES[strictest(h.members(), true)];
   return !!row[h.kind];
 }
 
@@ -121,7 +121,7 @@ export function changes(events, rt) {
     }
     const cuts = new Map();
     for (const h of events.active) {
-      if (only && !h.tokens.has(only) || permitted(h)) continue;
+      if (only && !h.members().includes(only) || permitted(h)) continue;
       if (!gently || !h.record || rt.runs.get(h.parent)?.acting?.n !== h.parent.gen && !h.record.over) h.end();
       else if (h.kind === 'evil') h.retiring = true;
     }

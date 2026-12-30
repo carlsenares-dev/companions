@@ -73,7 +73,7 @@ test('all that is against it, in the same order; Still alone', async t => {
   assert.deepEqual(ask('ares', 'warcry'), ['one', 'mode ambient']);
   assert.deepEqual(ask('ares', 'warcry', { mode: 'lively' }), ['one']);
   assert.deepEqual(ask('ares', 'warcry', { mode: 'still' }), ['still']);
-  runtime.setCompanion('ares', { activity: 'still' });
+  runtime.commands.setModeOf('ares', 'still');
   assert.deepEqual([ask('ares', 'warcry'), ask('ares', 'walk'), ask('ares', 'whet')], [['still'], ['still'], ['still']]);
   assert.deepEqual(ask('ares', 'whet', { mode: null }), [], 'about to be like everyone');
 });

@@ -106,6 +106,8 @@ export function createEvents(goOn) {
       h.onEnd?.();
     }
     h.finish = finish;
+    // Who takes part in it now. A guest who left a party has no say in it any more; the other kinds end with any of theirs.
+    h.members = () => [...tokens].filter(([me, member]) => kind !== 'party' || me === h.parent || owns(member)).map(([me]) => me);
     active.add(h);
     return h;
   }
