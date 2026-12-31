@@ -1,8 +1,10 @@
 //! Whether a microphone or a camera is in use anywhere on the computer, as a call has it (`in_call`). Only whether: nothing here opens
-//! either of them, hears or sees anything, or asks which app it is. Reading this needs no permission.
+//! either of them, hears or sees anything, or asks which app it is. Nobody is asked for a permission for it (the system looks up quietly
+//! whether there is one for the microphone, as for every program that has to do with sound).
 //!
-//! The microphone: since macOS 14 the system says of every program that uses sound whether it records. Before that it says only of a whole
-//! device whether it runs, and then sound on a headset with a microphone counts as recording. The camera: of each whether it runs.
+//! The microphone: since macOS 14 the system says of every program that uses sound whether it records. And of each device whether it runs, which
+//! means the same for one that only records. Before macOS 14 one that also plays has to count like that, too, so sound on such a headset is
+//! taken for a recording. The camera: of each whether it runs.
 
 use std::ffi::c_void;
 
@@ -24,6 +26,7 @@ const RUNS_SOMEWHERE: u32 = code(b"gone");
 const STREAMS: u32 = code(b"stm#");
 const EVERYWHERE: u32 = code(b"glob");
 const INPUT: u32 = code(b"inpt");
+const OUTPUT: u32 = code(b"outp");
 /// There is no such object (any more).
 const GONE: i32 = code(b"!obj") as i32;
 /// It doesn't know what is asked.
@@ -109,14 +112,18 @@ fn any(of: Vec<Object>, is: impl Fn(Object) -> Result<bool, i32>) -> Result<bool
 }
 
 fn records() -> Result<bool, i32> {
-    match Kind::Sound.list(PROGRAMS) {
-        Ok(programs) => any(programs, |program| Kind::Sound.is(program, RECORDS)),
-        Err(UNKNOWN) => any(Kind::Sound.list(DEVICES)?, |device| {
-            let inputs = Address { selector: STREAMS, scope: INPUT, element: 0 };
-            Ok(Kind::Sound.size(device, &inputs)? > 0 && Kind::Sound.is(device, RUNS_SOMEWHERE)?)
-        }),
-        Err(status) => Err(status),
+    let program = match Kind::Sound.list(PROGRAMS) {
+        Ok(programs) => Some(any(programs, |program| Kind::Sound.is(program, RECORDS))?),
+        Err(UNKNOWN) => None,
+        Err(status) => return Err(status),
+    };
+    if program == Some(true) {
+        return Ok(true);
     }
+    any(Kind::Sound.list(DEVICES)?, |device| {
+        let has = |scope| Kind::Sound.size(device, &Address { selector: STREAMS, scope, element: 0 }).map(|size| size > 0);
+        Ok(has(INPUT)? && (program.is_none() || !has(OUTPUT)?) && Kind::Sound.is(device, RUNS_SOMEWHERE)?)
+    })
 }
 
 fn films() -> Result<bool, i32> {
@@ -155,7 +162,7 @@ mod tests {
         assert!(since.elapsed() < std::time::Duration::from_secs(5));
     }
 
-    /// Neither the microphone nor the camera permission is even looked up for this: the system would write that down.
+    /// The system may look up quietly whether there is a permission (`preflight=yes`), but nobody is asked for one: it would write that down.
     #[test]
     #[ignore = "reads the system's log; for a Mac at GitHub"]
     fn live_no_permission_is_asked_for() {
@@ -167,11 +174,53 @@ mod tests {
         let log = std::process::Command::new("/usr/bin/log")
             .args(["show", "--last", "2m", "--style", "compact", "--info", "--debug", "--predicate", "subsystem == \"com.apple.TCC\""]).output().unwrap();
         let log = String::from_utf8_lossy(&log.stdout);
-        let mine = std::env::current_exe().unwrap().file_name().unwrap().to_string_lossy().into_owned();
         let asked: Vec<&str> = log.lines().filter(|line| line.contains("kTCCServiceMicrophone") || line.contains("kTCCServiceCamera")).collect();
         println!("{} lines about permissions, {} of them about these two:", log.lines().count(), asked.len());
         asked.iter().for_each(|line| println!("  {line}"));
-        assert!(log.lines().count() > 1, "the log can't be read, so this says nothing");
-        assert!(!asked.iter().any(|line| line.contains(&mine) || line.contains(&format!("pid={}", std::process::id()))));
+        let mine = asked.iter().any(|line| line.contains(&format!("pid:{},", std::process::id())));
+        println!("this process, {}, is among them: {mine}", std::process::id());
+        assert!(mine, "the log doesn't have this look at all, so it says nothing");
+        assert!(asked.iter().any(|line| line.contains("preflight=yes")) && !asked.iter().any(|line| line.contains("preflight=no")));
+    }
+
+    type Heard = extern "C" fn(Object, *const c_void, *const c_void, *const c_void, *mut c_void, *const c_void, *mut c_void) -> i32;
+    #[link(name = "CoreAudio", kind = "framework")]
+    extern "C" {
+        fn AudioDeviceCreateIOProcID(device: Object, heard: Heard, with: *mut c_void, id: *mut *mut c_void) -> i32;
+        fn AudioDeviceDestroyIOProcID(device: Object, id: *mut c_void) -> i32;
+        fn AudioDeviceStart(device: Object, id: *mut c_void) -> i32;
+        fn AudioDeviceStop(device: Object, id: *mut c_void) -> i32;
+    }
+    extern "C" fn drops_it(_: Object, _: *const c_void, _: *const c_void, _: *const c_void, _: *mut c_void, _: *const c_void, _: *mut c_void) -> i32 {
+        0
+    }
+
+    /// A real recording, which is thrown away. (On a person's Mac this would ask for the microphone.)
+    #[test]
+    #[ignore = "records; for a Mac at GitHub"]
+    fn live_a_recording_counts_until_it_stops() {
+        let inputs = Address { selector: STREAMS, scope: INPUT, element: 0 };
+        let devices = Kind::Sound.list(DEVICES).unwrap();
+        let device = *devices.iter().find(|&&device| Kind::Sound.size(device, &inputs).is_ok_and(|size| size > 0)).expect("a device that records");
+        println!("{} sound devices; before: {:?}", devices.len(), records());
+        assert_eq!(records(), Ok(false));
+        let mut id = std::ptr::null_mut();
+        // SAFETY: `drops_it` touches nothing, and the device is let go of again.
+        unsafe {
+            assert_eq!(AudioDeviceCreateIOProcID(device, drops_it, std::ptr::null_mut(), &mut id), 0);
+            assert_eq!(AudioDeviceStart(device, id), 0);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let program = any(Kind::Sound.list(PROGRAMS).unwrap(), |program| Kind::Sound.is(program, RECORDS));
+        println!("while it records: {:?}, by the programs {program:?}, by the device {:?}", records(), Kind::Sound.is(device, RUNS_SOMEWHERE));
+        let during = (records(), in_call());
+        // SAFETY: as above.
+        unsafe {
+            AudioDeviceStop(device, id);
+            AudioDeviceDestroyIOProcID(device, id);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        println!("after: {:?}", records());
+        assert_eq!((during, records()), ((Ok(true), Some(true)), Ok(false)));
     }
 }
