@@ -12,7 +12,7 @@ import { MID } from './waxblobs.js';
 const GLOW = ['#FFE9A8', '#FFC27A', '#FF9A5C'];
 
 // All of it under the cap, or in a heap over the light; `k` from the one (1) to the other (-1), 0: as it drifts.
-export const heaped = k => (b, i) => {
+const heaped = k => (b, i) => {
   const top = [{ x: MID, y: 5.8, r: 2.8, w: 1.1 }, { x: MID, y: 3.2, r: 1.3, w: 1.5 }, { x: MID + 1.6, y: 7.9, r: 1.1 }, { x: MID - 1.5, y: 8.3, r: 1 }, { x: MID + 0.3, y: 10, r: 0.7 }][i];
   const low = [{ x: MID, y: 8.3, r: 2.7, w: 1.25 }, { x: MID, y: 11.4, r: 1.6, w: 2.2 }, { x: MID - 2.6, y: 10.2, r: 1.2 }, { x: MID + 2.6, y: 10.2, r: 1.2 }, { x: MID, y: 11, r: 1.4 }][i];
   const to = k > 0 ? top : low, u = Math.abs(k);

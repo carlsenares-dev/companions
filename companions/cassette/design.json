@@ -172,8 +172,7 @@
     "walk": "tapewalk",
     "hop": "tapewalk",
     "travel": [
-      "fastforward",
-      "tapelower"
+      "fastforward"
     ],
     "attack": "tapelasso",
     "sleep": "tapecase",

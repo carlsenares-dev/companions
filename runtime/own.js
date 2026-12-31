@@ -1,15 +1,17 @@
 // What a person made for one of our companions, laid into its design. Whoever asks keeps the design as it was loaded: skins and
 // animations go into that one every time, never into what came out before.
 //
-//   effective(base, { skins, animations, plays, does }, failed) → { design, again, gone, rests }
+//   effective(base, { skins, animations, scenes, plays, does }, failed, had) → { design, again, gone, rests }
 //
 //   base        the design as it was loaded. One that has "plays" of its own (a companion somebody made) keeps those as they
 //               are: no animation goes in
 //   skins       as cleanOwnSkin (engine/own-file.js) gives them, in the order they are listed in
 //   animations  all there are for this companion, picked or not, each { colors, follows, on, play } as cleanAnimation gives it
+//   scenes      the animations with things in them that there are for it, as sceneParts (engine/scene-file.js) gives each `scene`
 //   plays, does as the settings have them: { walk, fly, sleep, attack }, each the id of an animation, and the switches by the
 //               names of the moves, where one for now and then and a dance have the name playName gives them
 //   failed      called with the error of one that made the fitting throw: only that one is left out
+//   had         the design it has now, where there is one: an animation with things in it that is still the same stays the same object
 //   → design    base with the animations that play (layOwn in engine/own-play.js), those for now and then and the dances among
 //               its moves too (withPlays in engine/plays.js), and each skin under design.skins[id] after ours. Each skin is fitted to
 //               base, without any picture, and then its paint goes on the pictures as well (engine/play-paint.js). With nothing to
@@ -18,7 +20,8 @@
 //   → gone      the ids of the skins that couldn't be fitted: they aren't in the design
 //   → rests     [{ id, why }], the animations that can't play now, whatever is worn, in the order they were given: "redrawn",
 //               "kind", "size", "empty", "room" (engine/own-play.js), or "wrong" with an error. Of one that isn't picked only
-//               "redrawn" (or "wrong") is said, since it isn't laid in. In which of our skins one that plays rests is in design.plays ("notIn")
+//               "redrawn" (or "wrong") is said, since it isn't laid in. In which of our skins one that plays rests is in design.plays ("notIn").
+//               Then those of the scenes, whose ids are the ones their entries would have (sceneId in engine/play-pictures.js)
 //
 //   pushedOut(base, { animations, plays, does }, animation) → { why, out }, asked before it is kept
 //
@@ -39,6 +42,11 @@
 // design.body are new, and each of the others is still the same object in there. A new name goes only where the menu reads it: to
 // the move of that name (withPlays in engine/plays.js registers it).
 //
+// Those with things in them come after all others, by their ids, also in a companion that has "plays" of its own, and need no room among its
+// looks. Each is an entry for now and then with the scene in it (play-pictures.js), and the same object for as long as the scene is, whatever
+// it's called and whether it's switched on. So is design.plays, and design.moves with it, while none of all of them has changed. What the
+// companion's own pictures in it need is in its entry, too ("notIn" and "drawn": fitScene in engine/fit-scene.js). A skin that comes, goes or is changed is put into those, and the entry stays.
+//
 // Nothing given to it is changed, and the same base and set always give the same. What came out for a skin, and what is laid in,
 // is kept with the base: when one of twelve skins changes, the others aren't fitted again.
 //
@@ -47,24 +55,29 @@
 
 import { readyPictures } from '../engine/beginnings.js';
 import { asBlock, asDrawing } from '../engine/block.js';
+import { fitScene } from '../engine/fit-scene.js';
 import { fitPlay, layOwn } from '../engine/own-play.js';
 import { fitSkin } from '../engine/own-skin.js';
 import { paintPictures } from '../engine/play-paint.js';
 import { PICKED, SWITCHED } from '../engine/play-moments.js';
-import { playName } from '../engine/play-pictures.js';
+import { playName, sceneId } from '../engine/play-pictures.js';
 import { withPlays } from '../engine/plays.js';
+import { roundOf } from '../engine/scene-times.js';
+import '../engine/scenes.js';                                  // (it plays those with things in them, and says so to plays.js)
 
 // base -> { fits: a skin as text -> what fitSkin gave, laid: the animations in it (playsOn), alone: one that isn't picked, as
 // text -> why it rests }
 const kept = new WeakMap();
 
-export function effective(base, set, failed) {
-  const { design, ...rest } = laidInto(asDrawing(base), set, failed);
-  return { design: asBlock(base, design), ...rest };
+export function effective(base, { scenes = [], ...set } = {}, failed, had) {
+  const { design, rests, ...rest } = laidInto(asDrawing(base), set, failed), fits = fitsOf(base, scenes, set.skins, failed);
+  return { design: withScenes(asBlock(base, design), scenes.filter(scene => fits.get(scene) && !fits.get(scene).why), fits, had), ...rest,
+    rests: [...rests, ...scenes.flatMap(scene => (fits.get(scene)?.why ? [{ id: sceneId(scene.id), why: fits.get(scene).why }] : []))] };
 }
-function laidInto(base, { skins = [], animations = [], plays = {}, does = {} } = {}, failed = () => {}) {
+// (unnamed: they are laid in to be drawn only, and are nobody's moves.)
+function laidInto(base, { skins = [], animations = [], plays = {}, does = {}, unnamed = false }, failed = () => {}) {
   const before = kept.get(base), fits = new Map(), fitted = {}, again = {}, gone = [];
-  const files = base.plays?.length ? [] : animations, laid = playsOn(base, { animations: files, plays, does }, before?.laid, failed);
+  const files = base.plays?.length ? [] : animations, laid = playsOn(base, { animations: files, plays, does, unnamed }, before?.laid, failed);
   for (const one of skins) {
     const { id } = one, text = JSON.stringify(one), fit = before?.fits.get(text) ?? tried(() => fitOne(one, base), { skin: null, again: [] }, failed);
     fits.set(text, fit);
@@ -72,8 +85,12 @@ function laidInto(base, { skins = [], animations = [], plays = {}, does = {} } =
     if (fit.skin) fitted[id] = onPictures(id, fit.skin, laid, base, failed); else gone.push(id);
   }
   const { design } = laid, alone = new Map(), rests = restingOf(base, files, laid, before?.alone, alone, failed);
+  // Both previews get the skins already fitted. The scene's pictures have only just been added to their drawings.
+  if (unnamed && laid.painted) for (const [id, skin] of Object.entries(design.skins ?? {})) {
+    if (skin.ink && !fitted[id]) fitted[id] = tried(() => paintPictures(design, id, view => readyPictures(base, view)), skin, failed);
+  }
   kept.set(base, { fits, laid, alone });
-  return { design: skins.length ? { ...design, skins: { ...design.skins, ...fitted } } : design, again, gone, rests };
+  return { design: Object.keys(fitted).length ? { ...design, skins: { ...design.skins, ...fitted } } : design, again, gone, rests };
 }
 
 export function pushedOut(base, { animations = [], plays = {}, does = {} }, animation) {
@@ -112,12 +129,12 @@ function playsOn(base, set, was, failed) {
     if (all === was?.all && !was.left.some(({ why }) => why === 'room')) return { ...was, order };
     const { design, left } = laidIn(base, files, failed), out = new Set(left.map(({ id }) => id)), what = asOne(texts.filter((_, i) => !out.has(files[i].play.id)));
     if (what === was?.what) return { ...was, order, all, left };
-    const { moves } = withPlays(design), same = play => (was?.texts?.get(play.id) === byId.get(play.id) ? was.design.plays?.find(({ id }) => id === play.id) : null);
+    const { moves } = set.unnamed ? design : withPlays(design), same = play => (was?.texts?.get(play.id) === byId.get(play.id) ? was.design.plays?.find(({ id }) => id === play.id) : null);
     return { design: design.plays ? { ...design, plays: design.plays.map(play => same(play) ?? play), moves } : design, left, texts: byId, order, all, what, painted: new WeakMap() };
   };
   // (The name each has now, for the menu.)
   const now = laid(), names = new Map(files.map(({ play }) => [play.id, play.name])), { plays } = now.design;
-  if (plays) withPlays({ ...now.design, plays: plays.map(play => ({ ...play, label: names.get(play.id) })) });
+  if (plays && !set.unnamed) withPlays({ ...now.design, plays: plays.map(play => ({ ...play, label: names.get(play.id) })) });
   return now;
 }
 
@@ -144,6 +161,43 @@ function restingOf(base, files, { design, left }, was, now, failed) {
     const { id } = file.play, why = whys.get(id) ?? (playing.has(id) ? null : whyAlone(file));
     return why ? [{ id, why }] : [];
   });
+}
+
+// ---------- animations with things in them ----------
+const texts = new WeakMap();                                   // an entry -> its scene as text, without what changes nothing about how it plays
+const madeOf = new WeakMap();                                  // design.plays with such entries -> the design that they were added to
+function withScenes(design, scenes, fits, had) {
+  const its = [...scenes].sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (!its.length) return design;
+  const before = had?.plays ?? [], entries = its.map(scene => entryOf(scene, fits.get(scene), before)), all = [...(design.plays ?? []), ...entries], from = madeOf.get(before);
+  const isSame = from?.plays === design.plays && from?.moves === design.moves && before.length === all.length && all.every((play, i) => play === before[i]);
+  const plays = isSame ? before : all, off = its.filter(({ off }) => off).map(({ id }) => [playName(design, { id: sceneId(id) }), false]);
+  // (Registered with the name each has now, for the menu. The others are among its moves already.)
+  const { moves } = withPlays({ ...design, plays: entries.map((play, i) => ({ ...play, label: its[i].name })) });
+  if (!isSame) madeOf.set(plays, design);
+  return { ...design, plays, moves: isSame ? had.moves : moves, ...(off.length && { does: { ...design.does, ...Object.fromEntries(off) } }) };
+}
+const textOf = ({ name, off, from, ...its }) => JSON.stringify(its);
+function entryOf(scene, { notIn, drawn }, before) {
+  const id = sceneId(scene.id), text = textOf(scene), same = before.find(play => play.id === id && texts.get(play) === text);
+  const play = same ?? { id, label: scene.name, as: scene.as, view: 'front', steps: [], times: scene.times, ms: roundOf(scene), scene };
+  texts.set(play, text);
+  return drawn ? Object.assign(play, { notIn, drawn }) : play;
+}
+
+// What fitScene says of each that can be played, by the scene. It is kept with the base for as long as the scene is among them, and worked out
+// again only for other skins.
+const fitted = new WeakMap();                                  // base -> a scene as text -> { fit, skins: those it was made with, as text }
+function fitsOf(base, scenes, skins = [], failed = () => {}) {
+  const before = fitted.get(base), now = new Map(), its = JSON.stringify(skins), lay = (own, animations) => laidInto(own, { skins, animations, unnamed: true }, failed);
+  const fits = new Map(scenes.map(scene => {
+    const text = textOf(scene), kept = before?.get(text), isSame = kept && (kept.skins === its || !kept.fit.own);
+    const fit = isSame ? kept.fit : tried(() => fitScene(scene, base, lay, kept?.fit), { why: 'wrong' }, failed);
+    now.set(text, { fit, skins: its });
+    return [scene, fit];
+  }));
+  if (scenes.length) fitted.set(base, now);
+  return fits;
 }
 
 // ---------- skins ----------

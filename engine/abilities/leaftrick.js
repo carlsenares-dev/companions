@@ -29,8 +29,8 @@ const AGAIN = 3 * 60000;         // on its own, at most one trick on a friend in
 
 // The leaf, its stem's foot at (0, 0).
 const LEAF = ['..gG', '.gGG.', 'gGGg.', 'gGg..', '.s...'];
-export const LEAF_COLORS = { G: '#8BCB6E', g: '#55A04E', s: '#8A6440' };
-export const leafPx = () => LEAF.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - LEAF.length + 1, LEAF_COLORS[ch]]])));
+const LEAF_COLORS = { G: '#8BCB6E', g: '#55A04E', s: '#8A6440' };
+const leafPx = () => LEAF.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c - 1, r - LEAF.length + 1, LEAF_COLORS[ch]]])));
 
 // The bush it turns into alone, its bottom middle at (0, 0); e: its eyes, when they peek out.
 const BUSH = [

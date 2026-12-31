@@ -60,6 +60,7 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
   // A login is what every computer has, so it's what a system without places says too (Linux). Only Windows is named.
   const windows = !dock && places;
   return {
+    app: () => [{ key: 'lessFlashing', label: text('lessFlashing'), hint: text('lessFlashingIs'), on: store.lessFlashing(), set: store.setLessFlashing }],
     computer: () => [
       { key: 'start', label: text(windows ? 'startWindows' : 'startMac'), on: start.on(), set: start.set,
         ...(start.blocked?.() && { hint: text('startUnavailable'), off: text('startUnavailable') }) },

@@ -87,7 +87,7 @@
   "moves": {
     "walk": "patter",
     "pace": 1.2,
-    "travel": ["yarnleap", "quickknit"],
+    "travel": ["yarnleap"],
     "no": ["lean"],
     "attack": "sockstomp",
     "sleep": "blanketnap",

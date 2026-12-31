@@ -38,7 +38,7 @@ export { drawCopy };
 // (U to Y): a state draws them all as one end, and its other colors swap the ends around.
 const FILL = 'uvwxy', SHADE = 'UVWXY';
 const all = k => Object.fromEntries([...[...FILL].map(c => [c, FILL[k]]), ...[...SHADE].map(c => [c, SHADE[k]])]);
-export const STATE = [all(0), all(4)];
+const STATE = [all(0), all(4)];
 export const OTHER = { u: 'y', v: 'x', x: 'v', y: 'u', U: 'Y', V: 'X', X: 'V', Y: 'U' };
 
 // It's one state from now on (0 or 1), or shimmering again (null).

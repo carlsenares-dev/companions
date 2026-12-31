@@ -57,6 +57,14 @@ test('each side has letters of its own: what is done to one says nothing about t
   assert.deepEqual(next.pictures.map(one => figures.headFor(next, one)), side.pictures.map(one => figures.headFor(side, one)), 'its hat is where it was');
 });
 
+test('the very same rows seen from the front and from the side: each has its hat where it is seen from there', () => {
+  const figures = createFigurePictures(load('bit')), one = freeze({ art: figures.standing('front').art, finds: true }), front = freeze({ view: 'front', pictures: [one], ...figures.begun('front') }), side = freeze({ ...front, view: 'side' }), others = createFigurePictures(load('bit'));
+  const alone = others.headFor(side, one);
+  assert.deepEqual(figures.headFor(front, one), { cols: [1, 12], top: 0 });
+  assert.deepEqual(figures.headFor(side, one), alone, 'whichever was asked for first');
+  assert.notDeepEqual(alone, figures.headFor(front, one));
+});
+
 test('a hat goes along with what is moved in its picture, and stays where somebody put it', () => {
   const figures = createFigurePictures(load('bit')), sheet = sheetOf(figures, 'front', [4, 4]), [, one] = sheet.pictures, at = figures.headFor(sheet, one);
   const lower = art => ['.'.repeat(art[0].length), ...art.slice(0, -1)], { art } = onPaper(one, [one.art[0].length, one.art.length - 1]), raised = [...art, '.'.repeat(art[0].length)];

@@ -207,7 +207,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "profile",
-    "travel": ["grinlast", "grindown"],
+    "travel": ["grinlast"],
     "no": ["lean"],
     "attack": "grinbite",
     "sleep": "grinsleep",

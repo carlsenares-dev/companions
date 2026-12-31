@@ -41,7 +41,7 @@
   },
   "moves": {
     "walk": "patter", "pace": 1.05,
-    "travel": ["excelfill", "excelflash", "chartslide"],
+    "travel": ["excelfill", "excelflash"],
     "attack": "exceldelete", "sleep": "excelnap",
     "idle": ["excelsum", "excelpattern", "excelerror", "excelchart"]
   },

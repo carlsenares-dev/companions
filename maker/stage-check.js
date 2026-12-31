@@ -1,6 +1,6 @@
 // The check every design goes through before the live preview shows it, in one place: stage.js uses it
 // in the frame, and whoever makes a preview hands it to createStage (stage-link.js) for its own end.
-//   checkDesign(design) → { design, notes }, or it throws an error with a `code`
+//   checkDesign(design, scenes) → { design, notes, scenes }, or it throws an error with a `code`. Without scenes there are none in the answer
 //
 // One that somebody makes goes through the check of designs (engine/design-check.js), as it does when its file is
 // opened: what comes out is new data with everything the check knows, and nothing else gets through. A design with
@@ -12,6 +12,9 @@
 // check of designs knows them. For one of ours, and one made of a player skin, they are taken out first, with their pictures
 // and the letters only those have, and what is left has to be as it was without them. Then they are laid in once more, only
 // as far as the same check lets them through; if it has a word to say about any of it, the design is refused.
+//
+// Animations with things in them (engine/scene-file.js) are no part of a design. They come beside it, each as the `scene` in its file, and
+// each is read as its file is when it's opened: what comes out is made anew, and one that isn't right refuses all of it.
 import { asBlock, asDrawing } from '../engine/block.js';
 import { DesignError, LIMITS, cleanDesign, cleanInk } from '../engine/design-check.js';
 import { loadDesigns } from '../engine/designs.js';
@@ -20,6 +23,7 @@ import { laidOver, withoutPlays } from '../engine/lay-plays.js';
 import { checkPlayer, isMadeId } from '../engine/made-file.js';
 import { PLANS, applyPlan } from '../engine/plans.js';
 import { isPicture } from '../engine/play-pictures.js';
+import { sceneParts } from '../engine/scene-file.js';
 import { lookFor } from '../engine/skins.js';
 
 const refuse = (code, message) => { throw new DesignError(code, message); };
@@ -28,7 +32,18 @@ const plain = value => JSON.stringify(value, (_, v) => (v && typeof v === 'objec
   ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 const shipped = new Map();                                     // id -> its design as shipped, or a promise of it
 
-export async function checkDesign(design) {
+export async function checkDesign(design, scenes) {
+  const checked = await checkAlone(design);
+  return scenes === undefined ? checked : { ...checked, scenes: scenesFor(design.id, scenes) };
+}
+// (One that somebody is still drawing can be without an id. A scene says nothing about whom it's for but that, so any will do.)
+const NOBODYS = 'my-000000000000';
+function scenesFor(id = NOBODYS, scenes) {
+  const read = Array.isArray(scenes) ? scenes.map(scene => sceneParts({ format: 'companion-scene', version: 1, for: id, scene })?.scene) : [null];
+  if (!read.every(Boolean) || new Set(read.map(scene => scene.id)).size < read.length) refuse('scene', 'This is not an animation with things in it.');
+  return read;
+}
+async function checkAlone(design) {
   const id = design?.id;
   if (design?.plan !== undefined && isMadeId(id)) return checkPlanned(design);
   if (id === undefined || isMadeId(id)) return cleanDesign(design, { made: true });

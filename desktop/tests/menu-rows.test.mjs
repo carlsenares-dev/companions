@@ -46,9 +46,9 @@ test('an app’s choice stays without Accessibility, Inside apps or Windows, wit
 
 test('each switch says what is so when it is asked for, and sets that and nothing else', async () => {
   const { rows, sent, store, now } = host({ [PLACES.taskbar]: 'false' });
-  const switches = () => [...rows.computer(), ...rows.walk(), ...rows.size()].filter(row => row.set);
-  assert.deepEqual(switches().map(row => [row.key, row.on]), [['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['keepFree', false], ['extraSharp', false]]);
-  const wrote = { start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, keepFree: KEYS.keepFree, extraSharp: KEYS.extraSharp };
+  const switches = () => [...rows.app(), ...rows.computer(), ...rows.walk(), ...rows.size()].filter(row => row.set);
+  assert.deepEqual(switches().map(row => [row.key, row.on]), [['lessFlashing', false], ['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['keepFree', false], ['extraSharp', false]]);
+  const wrote = { lessFlashing: KEYS.lessFlashing, start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, keepFree: KEYS.keepFree, extraSharp: KEYS.extraSharp };
   for (const { key } of switches()) {
     const old = switches().find(row => row.key === key), was = old.on;
     await old.set(!was);
@@ -63,7 +63,8 @@ test('each switch says what is so when it is asked for, and sets that and nothin
   now.starts = true;
   store.apply(KEYS.overFullScreen, 'true');
   store.apply(KEYS.bigAttacksOver, 'false');
-  assert.deepEqual([...rows.computer(), rows.walk()[0]].map(row => row.on), [true, false, true]);
+  store.apply(KEYS.lessFlashing, 'true');
+  assert.deepEqual([...rows.app(), ...rows.computer(), rows.walk()[0]].map(row => row.on), [true, true, false, true]);
 });
 
 test('a row that has no use at the moment is not there', () => {
@@ -86,6 +87,12 @@ test('Keep text free is off, says what it keeps free, and is there without the A
   now.given = false;
   row().set(true);
   assert.deepEqual([row().on, store.keepFree()], [true, true]);
+});
+
+test('Less flashing is on every system, and says what it leaves out', () => {
+  for (const system of [{}, { dock: false, access: null, pictures: null, overFullScreen: false }, { dock: false, access: null, pictures: null, overFullScreen: false, places: false }]) {
+    assert.deepEqual(host({}, system).rows.app().map(row => [row.key, row.label, row.hint, row.on]), [['lessFlashing', STRINGS.lessFlashing, STRINGS.lessFlashingIs, false]]);
+  }
 });
 
 test('Windows and a system without places have their own rows, in their own words', () => {

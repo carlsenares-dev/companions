@@ -116,7 +116,7 @@
    "mouths": [[8, 10]]
   }
  },
- "moves": {"walk": "eggwaddle", "travel": ["kingshorse", "wallseat"], "attack": "offthewall", "sleep": "eggcup", "idle": ["greatfall", "paysextra", "grinmeets"], "no": ["lean"]},
+ "moves": {"walk": "eggwaddle", "travel": ["kingshorse"], "attack": "offthewall", "sleep": "eggcup", "idle": ["greatfall", "paysextra", "grinmeets"], "no": ["lean"]},
  "outfits": ["head"],
  "skins": {
   "speckled": {"label": "Speckled", "colors": {"S": "#C9DEDC", "d": "#7C6A5C", "L": "#EAF6F3", "s": "#8FB0AE", "P": "#E7A79A", "b": "#5B4A42", "C": "#7A4A8C", "c": "#56306A", "T": "#4E7A5A", "t": "#365940"}},

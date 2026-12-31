@@ -63,7 +63,7 @@
     "attack": "splash",
     "sleep": "dream",
     "idle": ["paintover", "rainbow", "onegap", "paintsback", "pipette"],
-    "travel": ["paintdoor", "wetpaint"]
+    "travel": ["paintdoor"]
   },
   "outfits": ["head", "body"],
   "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true, "scarf": true }

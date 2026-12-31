@@ -940,8 +940,7 @@
     "always": "bowlroll",
     "hop": "bowlroll",
     "travel": [
-      "fishleap",
-      "bellbowl"
+      "fishleap"
     ],
     "no": ["lean"],
     "attack": "surprisespit",

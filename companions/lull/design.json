@@ -1520,7 +1520,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "waxslosh",
-    "travel": ["waxlift", "waxsink"],
+    "travel": ["waxlift"],
     "attack": "waxstare",
     "sleep": "waxcool",
     "idle": ["eyesapart", "waxportrait", "lookintoit"],

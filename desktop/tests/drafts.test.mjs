@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { launchBrowser, ROOT, sleep } from '../../web/test/harness.mjs';
-import { MAX_FILE, MOST_MADE, newMadeId, readDraft, writeDraft } from '../../engine/made-file.js';
+import { KINDS, MAX_FILE, MOST_MADE, newMadeId, objectWork, readDraft, sceneWork, WORKS, writeDraft } from '../../engine/made-file.js';
 import { FREE_BY } from '../../engine/made-source.js';
 import { build } from '../../maker/plans/free.js';
 import { STRINGS } from '../../ui/strings.js';
@@ -25,6 +25,14 @@ test('a draft is the same file for the app as for the page', () => {
   assert.equal(Number(constant(drafts, 'VERSION')), file.version);
   assert.deepEqual(JSON.parse(constant(drafts, 'FIELDS')), Object.keys(file));
   assert.equal(Number(constant(drafts, 'BY')), FREE_BY);
+  // What has drafts of a version of its own (KINDS), and what beside the thing is in there.
+  assert.deepEqual(JSON.parse(constant(drafts, 'APART')), WORKS.filter(plan => KINDS[`companion-${plan}`].draftVersion));
+  for (const [plan, make, name] of [['object', objectWork, 'candle.object'], ['scene', sceneWork, 'up-on-a-block.scene']]) {
+    const its = JSON.parse(writeDraft({ source: make(JSON.parse(read(`tools/scenes/${name}.json`))) }));
+    assert.equal(Number(constant(drafts, 'APART_VERSION')), its.version);
+    assert.equal(Number(constant(drafts, 'APART_BY')), its.source.by);
+    assert.deepEqual([...JSON.parse(constant(drafts, 'APART_FIELDS')), plan].sort(), Object.keys(its.source).sort());
+  }
   const product = constant(kept, 'MAX_FILE').split('*').map(Number);
   assert.equal(product.reduce((a, b) => a * b), MAX_FILE);
   assert.equal(Number(constant(kept, 'MAX_COUNT')), MOST_MADE);

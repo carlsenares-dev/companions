@@ -23,6 +23,8 @@ import { createMade } from '../../maker/companions.js';
 import { createDrafts } from '../../maker/drafts.js';
 import { createAnimations } from '../../maker/own-animations.js';
 import { createBlocks } from '../../maker/own-blocks.js';
+import { createObjects } from '../../maker/own-objects.js';
+import { createScenes } from '../../maker/own-scenes.js';
 import { createColors } from '../../maker/own-colors.js';
 import { createHats } from '../../maker/own-hats.js';
 import { createSkins } from '../../maker/own-skins.js';
@@ -117,7 +119,7 @@ export function skinWindows({ hook = go => go(), tells = give => give(), disk = 
     window.made = createMade({ runtime, host: window.host });
     window.drafts = createDrafts({ host: window.host, made: window.made });
     window.skins = createSkins({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host });
-    for (const [name, create] of [['animations', createAnimations], ['hats', createHats], ['colors', createColors], ['blocks', createBlocks]]) Object.defineProperty(window, name, { get: () => create({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host }) });
+    for (const [name, create] of [['animations', createAnimations], ['hats', createHats], ['colors', createColors], ['blocks', createBlocks], ['scenes', createScenes], ['objects', createObjects]]) Object.defineProperty(window, name, { get: () => create({ runtime, made: { ...window.made, deleted: window.drafts.deleted }, drafts: window.drafts, host: window.host }) });
     window.chosen = id => getCompanion(id).skin;
     window.close = () => { window.closed = true; window.drafts.stop(); bindMade(runtime, window.host).stop(); for (const fn of listeners.destroy) fn(); for (const stop of stops) stop(); };
     windows.push(window);

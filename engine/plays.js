@@ -24,7 +24,7 @@
 import { clockNow } from './clock.js';
 import { animate, chance, clamp, easeInOut, easeOut, env, lerp, pick, tick } from './core.js';
 import { canSee } from './clickable.js';
-import { baseOf, dressedPose, heightOf, reachOf, roomIn, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
+import { baseOf, dressedPose, heightOf, middleRow, reachOf, roomIn, seenBox, setShape, snapShape, spotPoint, spotScale, standHere } from './companion.js';
 import { can } from './catalog.js';
 import { duelBegins } from './duel.js';
 import { unseen } from './cover.js';
@@ -135,10 +135,22 @@ export async function walkIn(play, ledge, toX, g, { stayTurned = false } = {}) {
   return stay();
 }
 
+// ---------- with things in it ----------
+// One with things in it ("scene" in its entry) is played, measured and given room by scenes.js, which only a host that keeps a person's
+// files loads. That says here what it has:
+//   idle(g, play)      plays it
+//   room(me, play, place, fault, asked)   whether there is room for it at that place (placeAt). asked: somebody asked for it, so all it needs is
+//                      a way for its feet
+//   edges(me, play, worn, fault)   how far all that shows goes, with these clothes and this hat on: as edgesOn has it
+//   spot(me, play, fault)   where it goes for one somebody asked for (its anchor, where it can stay), or null
+let scenes = null;
+export const bringScenes = functions => { scenes = functions; };
+
 // ---------- now and then ----------
 async function idle(g, name) {
   const me = g.me, play = playOf(me, name);
   if (play?.as !== 'idle') return;                             // (since it was picked it can be gone, or have become a dance)
+  if (play.scene) return scenes.idle(g, play);
   standHere(me);
   await turnTo(g, play.view);
   const from = beginsAt(me, play);
@@ -580,12 +592,13 @@ export async function flying(me, trip) {
 // ---------- how far they reach ----------
 // What can be seen of it in these poses, [[pose, now], ...], all of them together: { left, right, up, down }, in squares from the middle of
 // its feet. (What hangs from it counts at its widest turn, as in reachOf.)
-function seenIn(me, poses) {
+function seenIn(me, poses, more) {
   const { look } = me, design = look.design || me.design, edges = { left: 0, right: 0, up: 0, down: 0 };
   const add = (left, right, up, down = 0) => { for (const [side, n] of Object.entries({ left, right, up, down })) edges[side] = Math.max(edges[side], n); };
   for (const [pose, now] of poses) {
-    const { px, swings = [] } = buildCompanion(design, pose, now), b = seenBox(px, look, now);
+    const { px, layers, swings = [] } = buildCompanion(design, pose, now), b = seenBox(px, look, now);
     add(-b.c0, b.c1 + 1, -b.r0, b.r1 + 1);
+    more?.(layers, add);
     for (const q of swings) if (q.px.some(canSee(look, now))) add(Math.ceil(q.left), Math.ceil(q.right), Math.ceil(q.up));
   }
   return edges;
@@ -603,7 +616,8 @@ function kept(me, of, { body, head }, measure) {
 // How far all pictures of a play go with these clothes and this hat on, that is where the head of each picture is. One with a picture that
 // can't be drawn is told to `fault`, once, and null: there is room for it nowhere.
 const NOTHING = { body: 'none', head: 'none' };
-function edgesOn(me, play, worn, fault) {
+function edgesOn(me, play, worn, fault, scale) {
+  if (play.scene) return scenes.edges(me, play, worn, fault, scale?.s, scale?.dpr);
   return kept(me, play, worn, () => {
     try {
       const design = me.look.design || me.design, pose = { ...dressedPose(me), outfit: worn, view: play.view };
@@ -613,22 +627,39 @@ function edgesOn(me, play, worn, fault) {
 }
 // The same of the companion itself as it stands there, in every frame of its idle animation: from the front, and from the side where the
 // pictures are.
-function ownEdges(me, { view }) {
+export function ownEdges(me, { view }) {
   const pose = dressedPose(me);
   return kept(me, view, pose.outfit, () => {
     try {
-      const { cycle } = (me.look.design || me.design).body, times = cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0];
-      return seenIn(me, times.flatMap(now => [[pose, now], ...(view === 'side' ? [[{ ...pose, ...me.shapes.side, view }, now]] : [])]));
+      return seenIn(me, timesOf(me).flatMap(now => [[pose, now], ...(view === 'side' ? [[{ ...pose, ...me.shapes.side, view }, now]] : [])]));
     } catch { return { left: 0, right: 0, up: 0, down: 0 }; }  // (it can't be drawn: said where it's drawn)
   });
 }
+// Its own figure alone, turned to the side or not, standing or sitting (its legs hang from it then), with these clothes and this hat on.
+// moved: how its limbs are, a list of what is another in its pose then: all of these together, and never kept.
+export function figureEdges(me, { side, sit }, worn, moved = null, more) {
+  const view = side ? 'side' : 'front', pose = { ...dressedPose(me), ...me.shapes[side ? 'side' : 'normal'], outfit: worn, view, sit: !!sit };
+  if (moved) return seenIn(me, timesOf(me).flatMap(now => moved.map(limbs => [{ ...pose, ...limbs }, now])), more);
+  return kept(me, `${view} ${sit ? 'sits' : 'stands'}`, worn, () => seenIn(me, timesOf(me).map(now => [pose, now])));
+}
+// Picture n of a play alone, with these clothes and this hat on.
+export function pictureEdges(me, play, n, worn) {
+  const [variant] = play.steps[n], pose = { ...dressedPose(me), ...shapeIn(me.look.design || me.design, play, n), outfit: worn, view: play.view, variant };
+  return kept(me, `picture ${variant}`, worn, () => seenIn(me, [[pose, 0]]));
+}
+// How high above its feet the middle of its own figure is that it turns about.
+export function figureMiddle(me, { side, sit }) {
+  const view = side ? 'side' : 'front', pose = { ...dressedPose(me), ...me.shapes[side ? 'side' : 'normal'], view, sit: !!sit };
+  return kept(me, `middle ${view} ${!!sit}`, NOTHING, () => -middleRow(buildCompanion(me.look.design || me.design, pose, 0)));
+}
+function timesOf(me) { const { cycle } = (me.look.design || me.design).body; return cycle ? cycle.variants.map((_, k) => k * cycle.every) : [0]; }
 const unasked = () => false;
 // How far the pictures go in the skin it wears, without clothes or a hat (how much one counts for in a mode: mode-rules.js).
 export const edgesIn = (me, play, fault = unasked) => edgesOn(me, play, NOTHING, fault);
 // The room it takes as the companion is dressed now, whichever way it faces: { left, right, up }, or null where that can't be told.
-export function boxIn(me, play, fault = unasked) {
-  const edges = edgesOn(me, play, dressedPose(me).outfit, fault);
-  return edges && roomOf(play, me.look.design || me.design, edges);
+export function boxIn(me, play, fault = unasked, scale) {
+  const edges = edgesOn(me, play, dressedPose(me).outfit, fault, scale);
+  return play.scene ? edges : edges && roomOf(play, me.look.design || me.design, edges);
 }
 
 // A place as room-here.js has it: a spot it goes to (null when it's gone), and where it is now, on its feet, for whatever begins with
@@ -647,8 +678,11 @@ function whereItStands(me) {
 // something is chosen, and never while it plays. What somebody asked for (me.askedFor: a Show me) comes also where there is no room.
 export function playHere(me, what, at = [whereItStands(me)], fault = unasked) {
   const play = isPlayName(what) ? playOf(me, what) : playNow(me, what);
+  if (play?.scene) return at.every(place => place && scenes.room(me, play, place, fault, me.askedFor === what)) ? play : null;
   return !play || me.askedFor === what || hasRoom(me, play, at, fault) ? play : null;
 }
+// Where it goes for one with things in it that somebody asked for.
+const spotToPlay = (me, play, fault = unasked) => scenes.spot(me, play, fault);
 // The one for walking, where there is room at both ends of that way. (Beyond the side of the screen it is on its way out or in, and nobody
 // stays there: that end isn't asked about.)
 const walkHere = (me, ledge, toX, fault) => playHere(me, 'walk', [me.x, toX].filter(x => x >= 0 && x <= env.W).map(x => ({ x, y: me.y, s: me.s, ledge })), fault);
@@ -686,4 +720,4 @@ export function withPlays(design) {
 }
 
 // What the engine asks for, of a companion that has some.
-bringPlayer({ attackIn, attackTime, boxIn, danceIn, dazedIn, edgesIn, fightMove, flying, hopHere, hopIn, loseIn, playHere, playNow, playOf, pointerHere, pointerIn, roundMs, settingsChanged, sleepIn, walkHere, walkIn, winIn });
+bringPlayer({ attackIn, attackTime, boxIn, danceIn, dazedIn, edgesIn, fightMove, flying, hopHere, hopIn, loseIn, playHere, playNow, playOf, pointerHere, pointerIn, roundMs, settingsChanged, sleepIn, spotToPlay, walkHere, walkIn, winIn });

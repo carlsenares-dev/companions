@@ -358,8 +358,7 @@
     "walk": "patter",
     "pace": 1.4,
     "travel": [
-      "punchoff",
-      "punchstop"
+      "punchoff"
     ],
     "attack": "flashpunch",
     "sleep": "oneeyeopen",

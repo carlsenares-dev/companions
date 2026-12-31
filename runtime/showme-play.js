@@ -139,6 +139,12 @@ export function createPlayer(rt) {
   const drawn = (key, step, own) => async g => {
     const me = g.me, player = playsFor(me.design), what = isPlayName(key) ? key : DRAWN[key], play = what && (isPlayName(what) ? player?.playOf(me, what) : player?.playNow(me, what));
     if (!play || ownTravel(me.design).includes(key)) return step(g);    // (a trip looks for its room itself: travel)
+    // (One with things in it needs a way for its feet, and is nothing without one.)
+    if (play.scene) {
+      const spot = player.spotToPlay(me, play);
+      if (spot && spot !== me.anchor) await to(g, spot);
+      return asked(me, what, () => (player.playHere(me, what) ? step(g) : couldnt(me, 'room')));
+    }
     const box = own || STAYS.includes(key) ? null : player.boxIn(me, play);
     // (A bug or a glitch needs a place beside it, and without one nothing is to be seen: with no room for both anywhere, that comes first.)
     const pest = key.startsWith('pests:') && key.slice(6), comes = () => !pest || !!me.anchor && !!pestPlace(me, me.anchor, pest);

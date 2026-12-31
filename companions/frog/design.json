@@ -178,7 +178,7 @@
   "moves": {
     "walk": "hop",
     "hop": "froghop",
-    "travel": ["lilypads", "croakfloat"],
+    "travel": ["lilypads"],
     "no": ["lean"],
     "attack": "tonguesnap",
     "sleep": "pondpeep",

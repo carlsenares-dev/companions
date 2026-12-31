@@ -10,7 +10,8 @@
 //   frame, and after a glance the frames come quicker for a moment.
 //
 // One that is covered by windows, all of it, asks for no frame while it rests, whatever it does there, nor does anything it
-// has with it. On its way it does (active): it may come out at any moment.
+// has with it. On its way it does (active): it may come out at any moment. And so does one while things are around it (engine/scenes.js):
+// they reach further than itself, and may still show.
 //
 // What a companion has with it (engine/stage.js: props) is drawn at the active rate, at that of drifting while its owner
 // sleeps, unless it says how often it has to be (`redraw`):
@@ -152,7 +153,7 @@ export function createMotion({ inspect, effects = () => null, weather = () => 's
     const sways = (to, reason) => { if (to === 'active') changed(to, reason); else raise(to, reason); };
     const everyone = [], covered = new Set();
     for (const me of inspect.cast) {
-      if (hidden(me)) { covered.add(me); if (me.moving) raise('active', 'moving'); continue; }
+      if (hidden(me) && !me.around) { covered.add(me); if (me.moving) raise('active', 'moving'); continue; }
       everyone.push(me);
       for (const b of me.babies || []) if (b.c) everyone.push(b.c);
     }

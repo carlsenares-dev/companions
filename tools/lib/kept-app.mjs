@@ -12,7 +12,7 @@
 //   app.now                                    // what the clock says, for the next delete
 import { newRuntime } from './two-pages.mjs';                 // (first: it brings what the engine needs of a page while it loads)
 import { createMadeHost, followScreen } from '../../desktop/app/made-host.js';
-import { bytesIn, readDraft, readKept } from '../../engine/made-file.js';
+import { bytesIn, isTooDeep, readDraft, readKept } from '../../engine/made-file.js';
 import { createDrafts } from '../../maker/drafts.js';
 import { createMade } from '../../maker/companions.js';
 
@@ -25,6 +25,12 @@ const isGood = { made: text => !['damaged', 'newer', 'too-big'].includes(readKep
   if (file.version === 2 && file.source?.plan === 'animation' && file.source.by === 2) {
     return file.format === 'companion-draft' && Object.keys(file).every(k => ['format', 'version', 'source', 'name', 'was'].includes(k))
       && [file.name, file.was].every(value => value == null || typeof value === 'string');
+  }
+  // (Of an animation with things in it and of an object the app looks at the envelope only, too.)
+  const { source } = file;
+  if (file.version === 3 && ['scene', 'object'].includes(source?.plan) && source.by === 1) {
+    return file.format === 'companion-draft' && !isTooDeep(text) && Object.keys(file).every(k => ['format', 'version', 'source', 'name', 'was'].includes(k))
+      && [file.name, file.was].every(value => value == null || typeof value === 'string') && typeof source.id === 'string' && source[source.plan]?.id === source.id;
   }
   const { problem, locked } = readDraft(text);
   return !problem && !locked;

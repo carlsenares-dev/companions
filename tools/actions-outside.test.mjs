@@ -627,6 +627,8 @@ both('The drawing and an animation are used at the same moment, in whichever ord
     const answers = [await one1, await other].flat();
     holds.hook = null;
     for (const answer of answers) assert.equal(answer?.became, 'kept', `${first} first, held at ${at}, ${windows}: ${answer?.text ?? answer?.refused?.text}`);
+    // (The companion has been saved again before the drawing's draft could go. So that stays until the next start, which finds nothing of its own in it.)
+    if (at === 'drafts.remove') { assert.equal(w.drafts().size, 1, `${windows}`); await w.restart(); await settle(); }
     const after = sourceOf(w), places = await placesOf(w);
     for (const { n } of [body, it, fresh]) assert.deepEqual(places.get(n), ['companion'], `${first} first, held at ${at}, ${windows}`);
     assert.deepEqual(changed(before, after, { exact: false }).toSorted(), ['33: pictures', 'body', 'choice: sleep', 'new'], `${first}, ${at}, ${windows}`);

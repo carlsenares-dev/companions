@@ -33,9 +33,14 @@ const stepsUntil = ({ steps }, ms) => {
 export const stepAt = (row, ms) => stepsUntil(row, ms).i;
 
 // The number of the step whose values this one has reached when it's over: the next one's when it glides there, else its own.
-function goalOf({ steps }, i) {
+export function goalOf({ steps }, i) {
   const next = (i + 1) % steps.length;
   return steps[i].glide && !steps[next].gone ? next : i;
+}
+// How long it is from then until this row shows something else, ms: 0 while it glides, and Infinity once it stays at the end of its last step.
+export function untilNext(row, ms) {
+  const { i, from } = stepsUntil(row, ms), left = from + row.steps[i].ms - ms;
+  return left <= 0 ? Infinity : goalOf(row, i) === i ? left : 0;
 }
 // Joints only glide between two steps seen from the same side, and where neither shows a drawn picture.
 const isBare = ({ gone, pic }) => !gone && pic === undefined;
@@ -90,10 +95,29 @@ export function pointAt(x, y, { w, h, at = NOWHERE, turn = 0, size, by, self = f
   return [at[0] + middle + right * Math.cos(turn) + up * Math.sin(turn), at[1] + pivot - right * Math.sin(turn) + up * Math.cos(turn)];
 }
 
+// ---------- on the screen ----------
+// A square is a whole number of the canvas's pixels wide and high, and never less than one, or what is made smaller would have gaps and what is made
+// larger seams. So on a screen a size is a little different from what is written: how long a square of a companion at scale s is at size v, in its
+// pixels; dpr: how many of the canvas's go into one of those (density in core.js). At size 1 it is as the companion has it.
+export const squareAt = (s, v, dpr) => (v === 1 ? s : Math.max(1, Math.round(s * v * dpr)) / dpr);
+// The scene with every size as it is there. Whoever plays, draws or measures one takes this, so what has room is what is drawn. It is the same one
+// each time, with the same pictures, and the scene itself where nothing in it has a size.
+const scaled = new WeakMap();                                  // a scene -> "s dpr" -> the same at that scale, or null where nothing has a size
+export function atScale(scene, s, dpr) {
+  if (!scaled.has(scene)) scaled.set(scene, scene.rows.some(({ steps }) => steps.some(({ size }) => size !== undefined)) ? new Map() : null);
+  const all = scaled.get(scene);
+  if (!all) return scene;
+  const key = `${s} ${dpr}`, sizeOf = step => (step.size === undefined ? step : { ...step, size: pair(step.size).map(v => squareAt(s, v, dpr) / s) });
+  if (!all.has(key)) all.set(key, { ...scene, rows: scene.rows.map(row => ({ ...row, steps: row.steps.map(sizeOf) })) });
+  return all.get(key);
+}
+// How large the picture of step i is painted, [wide, high]: each as large as it gets while that lasts.
+export const paintedSize = ({ steps }, i) => { const [a, b] = [steps[i], steps[goalOf({ steps }, i)]]; return [Math.max(WIDE(a), WIDE(b)), Math.max(HIGH(a), HIGH(b))]; };
+
 // ---------- how much ----------
 
 // The picture a step shows, or null: it isn't there, or it's the companion's own figure.
-const pictureOf = (row, { gone, pic, side }) => (gone || pic === undefined ? null : (row.is === 'self' ? row[side ? 'side' : 'front'] : row).pictures[pic]);
+export const pictureOf = (row, { gone, pic, side }) => (gone || pic === undefined ? null : (row.is === 'self' ? row[side ? 'side' : 'front'] : row).pictures[pic]);
 
 // How many squares are painted for a step, at most: its picture (the companion's own figure counts as FIGURE) as large as it gets, and
 // twice when it's turned, which takes a picture of its own.

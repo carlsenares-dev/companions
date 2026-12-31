@@ -10,7 +10,7 @@ globalThis.window ??= { devicePixelRatio: 1 };
 
 const { env, startRun, Cancelled, clamp } = await import('../../engine/core.js');
 const { useClock } = await import('../../engine/clock.js');
-const { makeCompanion, drawCompanion, morph, snapShape, spotPoint, spotScale, cast, resetPose, applyRest } = await import('../../engine/companion.js');
+const { makeCompanion, drawWhole, morph, snapShape, spotPoint, spotScale, cast, resetPose, applyRest } = await import('../../engine/companion.js');
 const { initWorld, refreshWorld, discoverLedges, FLOOR, surfaceBelow } = await import('../../engine/world.js');
 const { arrive, fallDown } = await import('../../engine/travel.js');
 const { props, clearProps, drawStage, drawStageFront } = await import('../../engine/stage.js');
@@ -110,7 +110,7 @@ export function makeStage({ seed = 'a', s = 4, w = 300, h = 160, windows = [], r
           morph(me, t); skinEffects(me, t);
         }
         env.ctx.reset();
-        drawStage(t); for (const me of cast) drawCompanion(me, t); drawStageFront(t);
+        drawStage(t); for (const me of cast) drawWhole(me, t); drawStageFront(t);
         painted?.(env.ctx.bounds);   // bodies and props, before the particles
         fx.draw(t);
         if (env.ctx.stack.length) throw new Error('A drawing left the canvas saved');

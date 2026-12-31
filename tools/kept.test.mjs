@@ -26,7 +26,8 @@ function browser({ room = Infinity } = {}) {
   const values = new Map(), tabs = [];
   const size = () => [...values].reduce((sum, [key, value]) => sum + key.length + value.length, 0);
   // blocked: whatever is written is refused for want of room, or only what is written to that key, or what this says of it.
-  const lines = new Map(), written = [], how = { blocked: false };
+  // quietly(key, value): what is there after a write that says nothing of it, null for nothing at all; the value itself: it worked.
+  const lines = new Map(), written = [], how = { blocked: false, quietly: null };
   const locks = { request(name, job) { const answer = (lines.get(name) ?? Promise.resolve()).then(job); lines.set(name, answer.catch(() => {})); return answer; } };
   function tab({ asleep = false, unlocked = false } = {}) {    // (asleep: it hears of no change in another one. unlocked: a browser without locks)
     const page = new EventTarget(), heard = [], screen = [];
@@ -37,9 +38,11 @@ function browser({ room = Infinity } = {}) {
       getItem: key => values.get(key) ?? null,
       setItem(key, value) {
         if (how.blocked === true || how.blocked === key || (typeof how.blocked === 'function' && how.blocked()) || size() - (values.get(key)?.length ?? 0) + value.length > room) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
-        values.set(key, value);
+        const is = how.quietly ? how.quietly(key, value) : value;
+        if (is === null) return;
+        values.set(key, is);
         written.push(key);
-        others(key, value);
+        others(key, is);
       },
       removeItem(key) { if (values.delete(key)) others(key, null); },
       clear() { values.clear(); others(null, null); },
@@ -211,6 +214,112 @@ test('without room for the time of a deletion the file stays as it was, also aft
   const again = await kept.remove(file.id, back.rev);
   assert.equal((await tab().kept.restore(file.id, again.rev)).text, file.text);
 });
+
+// ---------- a write that isn't there afterwards ----------
+// No error says so: the browser drops it, or keeps only the beginning.
+const LOST = { 'drops it': () => null, 'keeps only the beginning': (key, value) => value.slice(0, Math.floor(value.length / 2)), 'keeps nothing of it': () => '' };
+for (const [what, lost] of Object.entries(LOST)) test(`the browser says yes to a write and ${what}: it’s answered as one that was refused, and all is as it was`, async () => {
+  const { tab, values, how } = browser(), one = tab(), { kept, heard } = one, unfinished = [];
+  kept.drafts.subscribe(change => unfinished.push(change));
+  await kept.save(id(1), 'one', 0);
+  await kept.save(id(2), 'two', 0);
+  await kept.remove(id(2), 2);
+  await kept.drafts.save(id(1), draft('One'), 0);
+  const before = new Map(values), said = [heard.length, unfinished.length];
+  how.quietly = (key, value) => (value === before.get(key) ? value : lost(key, value));    // (what was there can be put back)
+  for (const [ask, now] of [
+    [() => kept.save(id(3), 'a new one', 0), change(3, 0, null)],
+    [() => kept.save(id(1), 'one, changed', 1), change(1, 1, 'one')],
+    [() => kept.remove(id(1), 1), change(1, 1, 'one')],
+    [() => kept.restore(id(2), 3), change(2, 3, null)],
+    [() => kept.drafts.save(id(1), draft('One, changed'), 1), change(1, 1, draft('One'))],
+    [() => kept.drafts.remove(id(1), 1), change(1, 1, draft('One'))],
+    [() => kept.drafts.remove(id(1), 1, true), change(1, 1, draft('One'))],
+    [() => kept.drafts.remove(id(1), 1, { into: id(1), rev: 1 }), change(1, 1, draft('One'))],
+  ]) await assert.rejects(ask(), { code: 'write-failed', now, noRoom: false }, String(ask));
+  await assert.rejects(kept.removeForGood([{ id: id(1), rev: 1 }], { id: id(1), rev: 1 }), { code: 'write-failed' });
+  how.quietly = null;
+  assert.deepEqual(values, before);
+  assert.deepEqual([heard.length, unfinished.length], said, 'nobody heard of a change');
+  // The same number is given again, here and in every other tab.
+  assert.deepEqual(await kept.save(id(1), 'one, changed', 1), change(1, 4, 'one, changed'));
+  assert.deepEqual(await tab().kept.drafts.save(id(1), draft('One, changed'), 1), change(1, 2, draft('One, changed')));
+});
+
+test('only the text of a used draft is dropped: it goes with its number alone, as without room', async () => {
+  const { tab, values, how } = browser(), { drafts } = tab().kept;
+  await drafts.save(id(1), draft('One'), 0);
+  how.quietly = (key, value) => (value.startsWith('-') ? null : value);
+  assert.equal((await drafts.remove(id(1), 1, true)).rev, 2);
+  assert.equal(values.get('draft.' + id(1)), '2');
+});
+
+test('what was deleted gave its text for a write that isn’t there afterwards: it has it again', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1 });
+  for (const quietly of Object.values(LOST)) {
+    const { tab, values, how } = browser({ room: 900 }), { kept } = tab(), place = 'made.' + id(4);
+    for (const n of [1, 2, 3]) { t.mock.timers.setTime(n * 1000); const { rev } = await kept.save(id(n), String(n).repeat(200), 0); await kept.remove(id(n), rev); }
+    const before = new Map(values);
+    how.quietly = (key, value) => (key === place ? quietly(key, value) : value);
+    await assert.rejects(kept.save(id(4), 'x'.repeat(300), 0), { code: 'write-failed' });
+    assert.deepEqual(new Map([...values].sort()), new Map([...before].sort()));
+    assert.deepEqual((await tab().kept.deleted()).all.map(one => one.id), [], 'none of these texts is a file');
+    how.quietly = null;
+    await kept.save(id(4), 'x'.repeat(300), 0);
+    assert.equal(values.get(place), `7 ${'x'.repeat(300)}`);
+    assert.equal(values.get('made.' + id(1)), '2', 'and gives it now');
+  }
+});
+
+test('whoever counts the writes hears last that this one isn’t kept', async () => {
+  const { tab, how } = browser(), { kept, storage } = tab(), { setItem } = storage, said = [];
+  storage.wrote = (worked, key) => said.push([worked, key]);
+  storage.setItem = (key, value) => { setItem(key, value); storage.wrote(true, key); };
+  await kept.save(id(1), 'one', 0);
+  for (const quietly of Object.values(LOST)) {
+    how.quietly = (key, value) => (value === '1 one' ? value : quietly(key, value));
+    await assert.rejects(kept.save(id(1), 'one, changed', 1), { code: 'write-failed' });
+    assert.deepEqual(said.at(-1), [false, 'made.' + id(1)]);
+  }
+});
+
+test('a write leaves something else there: what was there before is again, to the letter, and opens', async () => {
+  const { tab, values, how } = browser(), { kept } = tab();
+  await kept.save(id(1), 'one', 0);
+  await kept.drafts.save(id(1), draft('One'), 0);
+  const before = new Map(values);
+  how.quietly = (key, value) => (value === before.get(key) ? value : value.replace(/ .*/s, ' damaged'));
+  for (const ask of [() => kept.save(id(1), 'one, changed', 1), () => kept.remove(id(1), 1), () => kept.drafts.save(id(1), draft('One, changed'), 1), () => kept.drafts.remove(id(1), 1)]) {
+    await assert.rejects(ask(), { code: 'write-failed' }, String(ask));
+    assert.deepEqual(values, before, String(ask));
+  }
+  const next = tab().kept;
+  assert.deepEqual([(await next.list()).files, (await next.drafts.list()).files], [[change(1, 1, 'one')], [change(1, 1, draft('One'))]]);
+  // It can't be put back either: it says the same.
+  how.quietly = () => '2 damaged';
+  await assert.rejects(kept.save(id(1), 'one, changed', 1), { code: 'write-failed' });
+});
+
+test('where nothing was before, something else that is there after a write stays, and the next change is made on that', async () => {
+  const { tab, values, how } = browser(), { kept, heard } = tab({ unlocked: true });
+  how.quietly = () => '2 theirs';
+  await assert.rejects(kept.save(id(1), 'mine', 0), { code: 'write-failed', now: change(1, 0, null) });
+  how.quietly = null;
+  assert.deepEqual([values.get('made.' + id(1)), heard], ['2 theirs', []]);
+  await assert.rejects(kept.save(id(1), 'mine', 0), { code: 'changed', now: change(1, 2, 'theirs') });
+  assert.deepEqual(await kept.save(id(1), 'mine', 2), change(1, 3, 'mine'));
+});
+
+test('a damaged draft whose copy isn’t there after the write stays where it is', () => quietly(async () => {
+  for (const lost of Object.values(LOST)) {
+    const { tab, values, how } = browser(), place = 'draft.' + id(1);
+    values.set(place, '3 { half of it');
+    how.quietly = (key, value) => (key.includes('.damaged') ? lost(key, value) : value);
+    const { kept } = tab();
+    assert.deepEqual(await kept.drafts.list(), { rev: 3, files: [], problems: [{ id: id(1), problem: 'damaged', file: place }] });
+    assert.deepEqual([...values], [[place, '3 { half of it']]);
+  }
+}));
 
 // The menu's requests, with room for a shorter entry only.
 async function making(t, host) {

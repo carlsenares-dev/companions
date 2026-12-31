@@ -326,7 +326,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "lidwalk",
-    "travel": ["leapin", "halfopen"],
+    "travel": ["leapin"],
     "attack": "lidtrap",
     "sleep": "foursnores",
     "idle": ["nestopen", "playwooden", "findpip"],

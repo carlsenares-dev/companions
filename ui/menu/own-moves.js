@@ -7,6 +7,8 @@
 // and of a skin; what holds for one that is deleted or discarded until it's back, in ../taken-away.js, together with that of a skin.
 //
 // An animation is one of a companion: { for, id, name, as }. In a drawing its id is unique only within that file.
+// One with things in it (isScene) is among them, by an id of its own kind (maker/own-animations.js). It's switched, renamed, deleted and brought back as they are, also
+// of a companion somebody made, whose file has nothing of it. There is no editor for it here, and no copy.
 //
 // Known limits:
 //   - A new one always begins empty: not with a move the companion has, and not with another one of one's own.
@@ -16,7 +18,7 @@ import { isMadeId } from '../../engine/made-name.js';
 import { airborne, can, eventOf } from '../../engine/catalog.js';
 import { hasMoment } from '../../engine/beginnings.js';
 import { isSwitched } from '../../engine/play-moments.js';
-import { playName, plays } from '../../engine/play-pictures.js';
+import { goesWith, isLeftOut, playName, sceneId } from '../../engine/play-pictures.js';
 import { asChosen, wornOf } from '../../engine/settings.js';
 import { lookFor } from '../../engine/skins.js';
 import { companionName, skinName } from '../content.js';
@@ -272,11 +274,13 @@ export function createOwnMoves(ctx) {
   //   shut                     why its mark can't be pressed now, or null
   //   does                     { turn(on) of one with a switch, change(key), discard(byKey), rename(text), save(say), remove(byKey) }: those that aren't there it doesn't have
   function rowOf(me, one, isNew, worn = null, shown = null) {
+    if (one.isScene) shown = null;           // (what a drawing's list was is nothing to it)
     const { id: whose } = me.design, { id, as, on: picked = false, rests = null, locked } = one, its = { for: whose, id, name: one.name || t('made.myAnimation'), as, shown };
-    const moment = as ?? 'idle', alone = () => animations.byItself(whose, one.animation ?? id);
+    const moment = as ?? 'idle', alone = () => animations.byItself(whose, one.isScene && isNew ? one : one.animation ?? id);
     // A pick that isn't in the design yet can still be shown by itself.
     function excluded(design, play = design?.plays?.find(one => one.id === id)) {
-      return play && !plays({ design, look: lookFor(design, worn) }, play) ? t('moves.own.notIn', { skin: skinName(design, worn) }) : null;
+      if (!play) return null;
+      return !goesWith({ design, look: lookFor(design, worn) }, play) ? t('moves.own.notIn', { skin: skinName(design, worn) }) : isLeftOut(design, play) ? t('moves.own.leftOut') : null;
     }
     const laid = me.design.plays?.find(play => play.id === id);
     const skin = !worn || rests || locked ? null : laid ? excluded(me.design, laid) : worn !== 'original' ? excluded(alone().design) : null;
@@ -288,11 +292,11 @@ export function createOwnMoves(ctx) {
     const blocked = shown && picked && switchedOff(me, as, key);
     const words = blocked || (off ? t('moves.offForAll') : locked ? t('moves.own.newer') : skin ? skin : isNew ? t('made.unfinished') : rests ? t('moves.own.cannot') : shut ?? (one.draft ? t('made.unfinishedChanges') : null));
     const when = ['hop', 'travel', 'pointer', 'fight', 'win', 'lose'].includes(as) ? t(`editor.when.${as}`) : null;
-    return { id, label: its.name, as, isNew, isChanged: !isNew && !!one.draft, on, words, when, locked: locked ? t('made.draft.no.locked') : null, shut, isDone: (shut ? picked : on) && !rests && !skin,
+    return { id, label: its.name, as, isNew, isChanged: !isNew && !!one.draft, on, words, when, locked: locked ? t('made.draft.no.locked') : one.isScene ? t('made.no.editor') : null, shut, isDone: (shut ? picked : on) && !rests && !skin,
       local: local(its), canSave: !shown && !isNew && animations.canSave(whose, id), key, how: { own: id },
       still: () => animations.still(whose, one, worn, me.paint),
       show() {
-        if (isNew && !one.animation) return { design: null, text: t('made.draft.no.locked') };
+        if (isNew && !one.animation && !one.isScene) return { design: null, text: t('made.draft.no.locked') };
         const { design, why } = alone();
         return { design, text: why ? (why === 'gone' ? t('made.no.gone') : reason(its, why)) : excluded(design) };
       },
@@ -303,7 +307,7 @@ export function createOwnMoves(ctx) {
         } : !isNew && isSwitched(as) && { turn: next => turn(its, next) }),
         change: key => change(its, key), ...(!locked && { rename: text => rename(its, text) }),
         ...((isNew || one.draft) && (!locked || one.canDiscard) && { discard: byKey => discard(its, isNew, byKey) }),
-        ...(!shown && !isNew && { save: say => save(its, say) }),
+        ...(!shown && !isNew && (!one.isScene || animations.canSave(whose, id)) && { save: say => save(its, say) }),
         ...(!isNew && { remove: byKey => remove(its, byKey) }),
       } };
   }
@@ -381,15 +385,17 @@ export function createOwnMoves(ctx) {
   // For the page with everything somebody made (pages/make-yours.js), as in ../skins-menu.js.
   function theirs() {
     // (Until everything is read nobody can say that a companion isn't here.)
-    const absent = isRead ? (animations.unfinished?.() ?? []).filter(one => one.kind === 'companion-animation' && one.for && isAbsent(one.for)).map(one => one.for) : [];
+    const absent = isRead ? (animations.unfinished?.() ?? []).filter(one => ['companion-animation', 'companion-scene'].includes(one.kind) && one.for && isAbsent(one.for)).map(one => one.for) : [];
     return [...new Set([...animations.whose(), ...away.whose(), ...absent])].filter(id => hasPage(id) || isAbsent(id)).map(whose => {
       const isShown = hasPage(whose), list = isShown ? animations.list(whose) : { animations: [], drafts: isRead ? begunFor(whose) : [] }, { animations: kept, drafts } = list, me = all[whose];
       function without({ id, name, as, locked }) {
         const one = { for: whose, id, name: name || t('made.myAnimation'), as }, why = t(locked ? 'made.draft.no.locked' : 'made.no.companion');
         return { kind: 'animation', id, for: whose, name: one.name, isNew: true, isUnfinished: true, noPage: true, locked: why, says: why, focus: `own:${local(one)}`, does: locked ? {} : { discard: byKey => discard(one, true, byKey) } };
       }
+      // (Its own animations are in the file of a companion somebody made, which has a row of its own. Those with things in them are files beside it.)
+      const isOther = one => isMadeId(one.id), hides = isMadeId(whose) && ![...away.away(whose).map(({ one }) => one), ...away.halves(whose)].some(isOther), shows = one => !hides || !isOther(one);
       const of = isNew => one => { const { id, label: name, isChanged, locked, canSave, does: { change: open, ...does } } = rowOf(me, one, isNew, null, list.moments ? list : null); return { kind: 'animation', id, for: whose, name, isNew, isUnfinished: isNew || isChanged, locked, canSave, focus: `own:${local({ for: whose, id })}`, does: { ...does, open } }; };
-      return { for: whose, lines: away.lines(whose), rows: [...kept.map(of(false)), ...drafts.map(isShown ? of(true) : without),
+      return { for: whose, lines: away.lines(whose), rows: [...kept.filter(shows).map(of(false)), ...drafts.filter(shows).map(isShown ? of(true) : without),
         ...away.away(whose).filter(({ isThere }) => !isThere).map(({ one, undo: back }) => ({ kind: 'animation', id: one.id, for: whose, name: one.name, gone: { text: one.text, undo: back } }))] };
     });
   }
@@ -419,6 +425,8 @@ export function createOwnMoves(ctx) {
   }
   return {
     about, theirs, left,
+    // Whether "Less flashing" leaves that one of a companion's out now.
+    isLeftOut: (me, id) => !!me.design.plays?.some(play => play.id === id && isLeftOut(me.design, play)),
     pictures(me, rows) {
       pictures ??= animations.actionPictures();
       return pictures.show(me.design.id, rows);
@@ -428,6 +436,7 @@ export function createOwnMoves(ctx) {
     // For "Recently deleted" (../made-deleted.js), as in ../skins-menu.js: whether this one could be seen again, its picture, and that it's back.
     canShow: row => hasPage(row.for), pictureOf,
     isBack(row, back, isHere = true) {
+      if (row.kind === 'companion-scene') [row, back] = [row, back].map(one => ({ ...one, ...(one.id && { id: sceneId(one.id) }) }));
       const id = back.id ?? row.id, one = { for: row.for, id, name: row.name || t('made.myAnimation'), as: find({ for: row.for, id })?.as ?? null }, isThere = hasPage(row.for);
       if (isHere && isThere) ctx.show(row.for);
       const isSaid = away.returned(row, one, back);

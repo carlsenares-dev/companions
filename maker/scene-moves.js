@@ -18,8 +18,10 @@ import { attackMoves, ownFight, ownIdle, ownTravel, sleepStyle, strikesFoe } fro
 import { animate, wait } from '../engine/core.js';
 import { hasRoomFor } from '../engine/foe-room.js';
 import { spawnPest } from '../engine/pestkinds.js';
+import { playName } from '../engine/play-pictures.js';
 import { travelTo, wormholeEnds } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
+import { measure } from './stage-world.js';
 
 // Its own things that are done with a friend, whoever that is. (Those that name theirs have `partners`.) One that isn't in here
 // and comes to nothing alone is tried once more with a friend, too.
@@ -45,8 +47,13 @@ export function needsOf(me, key, how = {}) {
   return { scene: key === 'fight.ultra' ? 'storm' : 'wide', beam, needs, guest, visitor: partner === id ? friendOf(id) : partner };
 }
 
-// What it says itself (`needs` in engine/abilities.js).
-function roomOf(me, key) { const { needs = null } = ability(key) ?? {}; return typeof needs === 'function' ? needs(me) : needs; }
+// What it says itself (`needs` in engine/abilities.js). An animation with things in it has the floor alone, and room for all of it there.
+function roomOf(me, key) {
+  const play = me.design.plays?.find(one => one.scene && playName(me.design, one) === key), room = play && measure(me).rooms?.[play.id];
+  if (room) return { bare: true, floor: room.left + room.right, sky: room.up };
+  const { needs = null } = ability(key) ?? {};
+  return typeof needs === 'function' ? needs(me) : needs;
+}
 
 const GENERAL = new Set(['jetpack', 'hook', 'wormhole', 'skywindows']);
 const go = (key, to) => g => travelTo(to, g, key);

@@ -403,8 +403,9 @@ export function spotUnder(me, { ledge, g }, rest = 'stand', x = me.x) {
 const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' : chance(0.7) ? 'sit' : 'stand');
 
 // How it comes down from high up: a way of its own that goes down, else a flier's own way, else the parachute.
-export function wayDown(me) {
-  const ways = readyTravel(me.design).filter(way => can(me, way));
+// `falling`: it is in the air already. Then none of its own, as many of those go up first.
+export function wayDown(me, falling = false) {
+  const ways = falling ? [] : readyTravel(me.design).filter(way => can(me, way));
   return ways.find(way => ability(way)?.down) ?? (/^(fly|none)$/.test(walkStyle(me.design)) && ways.find(way => ability(way)?.travel) || (can(me, 'parachute') ? 'parachute' : 'fall'));
 }
 
@@ -413,9 +414,12 @@ export function wayDown(me) {
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 // `pace`: how fast it goes down as this begins (screen pixels a second). `thrown`: it is thrown off what it was on
 // ({ away, up, turns }: tumble), turned as it is just then around its middle. `inLeap`: out of a jump of its own ({ on, pace }: noteLeap in the
-// runtime), straight back onto its feet, with no way down of its own and no parachute, and onto what it jumped from (homeOf).
+// runtime), straight back onto its feet, with no way down of its own and no parachute, and onto what it jumped from (homeOf). One that is `out` of an
+// animation with things in it (scenes.js) is found on the companion itself (me.inLeap), whoever lets it down: it stands, too, wherever that is, and
+// where what it was on is gone it falls, from high up with its parachute if it uses one, and never goes up first.
 export async function fallDown(g, { dropped = false, byHand = false, inLeap = null, pace = inLeap?.pace ?? 0, thrown = null } = {}) {
   const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
+  if (!import.meta.companionsEmbed && !inLeap && !dropped && !thrown && !me.anchor && me.inLeap?.out) { inLeap = me.inLeap; pace = Math.max(pace, inLeap.pace); }
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
   const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
@@ -433,10 +437,10 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   // A long fall: a flier (or one that can't walk) goes its own way down; the others open a
   // parachute, if they use it. One with its own way down (the baby dragon fluttering) takes it for
   // any fall that isn't tiny.
-  const long = wayDown(me);
+  const long = wayDown(me, !import.meta.companionsEmbed && inLeap?.out);
   // A window can vanish during entry. Any remaining descent stays quiet too.
   const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
-  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
+  const way = thrown ? 'thrown' : (inLeap && (import.meta.companionsEmbed || home || !inLeap.out)) || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;
@@ -544,7 +548,7 @@ export function fallOn(me, now, trips = true) {
   if (own && me.dest === spot && to.ledge === target && y === fall.at.y && shows && me.y >= y - 1 && me.jump < 4 * me.s) { me.fall = null; return; }
   const end = to.ledge === target && spotPoint(me, me.dest);
   if (trip || !end || Math.abs(end.x - fall.x) > 0.5) {
-    me.dest = spotUnder(me, to, to.ledge === target ? me.dest.rest : restOn(me, to.ledge), trip ? me.x : fall.x);
+    me.dest = spotUnder(me, to, to.ledge === target ? me.dest.rest : !import.meta.companionsEmbed && fall.inLeap?.out ? 'stand' : restOn(me, to.ledge), trip ? me.x : fall.x);
     fall.x = to.g.x1 + me.dest.dx; fall.from = undefined;
   } else if (y !== fall.at.y && me.dest === spot) me.dest = { ...spot };
   if (!own) { if (meets) { me.y = y; me.jump = 0; } return; }

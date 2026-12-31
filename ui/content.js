@@ -22,6 +22,9 @@
 //   hat.<key>, clothes.<key>   an outfit                            hat.crown: Crown
 //   block.<key>                what a player skin builds with       block.linen: Linen
 //   pattern.<key>              a parachute's pattern                pattern.dots: Polka dots
+//   object.<id>                a thing that is there to put into    object.bench: Bench         (the one to sit on)
+//                              an animation (maker/objects.json)
+//   objectGroup.<Group>        a group of those things              objectGroup.Outdoors: Outdoors
 //   level.<key>                a behavior level (and still)         level.background: Background
 //   size.<step>                a companion's size next to others    size.-2: Tiny
 //   say.<English>              what a companion says in a bubble    say.Ho ho ho!: Ho ho ho!
@@ -87,6 +90,9 @@ export const hatName = (key, design = null) => (Object.hasOwn(OUTFITS.head, key)
 export const clothesName = (key, design = null) => tr(`clothes.${key}`, OUTFITS.body[key] ?? design?.clothes?.[key] ?? key);
 export const blockName = (key, design) => tr(`block.${key}`, design.blocks[key] ?? key);
 export const patternName = key => tr(`pattern.${key}`, CHUTE_PATTERNS[key] ?? key);
+// A thing of maker/objects.json, as it is there, and the group it says.
+export const objectName = ({ id, object }) => tr(`object.${id}`, object.name);
+export const objectGroupName = group => tr(`objectGroup.${group}`, group);
 export const levelName = key => tr(`level.${key}`, OWN_LEVELS[key]?.label ?? key);
 // The level of everybody without one of their own (options: the runtime's getOptions()). Where the system asks for less motion that is Still
 // until somebody chooses one.

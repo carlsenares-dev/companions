@@ -16,15 +16,6 @@ const DOT = ['.####.', '######', '######', '######', '######', '.####.'];
 const STEP = 15, HIGH = 6;                   // from one dot to the next, and how high it hops (its pixels)
 const LONGEST = 2500;                        // ms for all the hops
 
-export { LIT };
-export function drawDot(ctx, s, color, hop = 0) {
-  DOT.forEach((row, r) => [...row].forEach((ch, c) => {
-    if (ch !== '#') return;
-    ctx.fillStyle = color ? (r === 1 && c === 2 ? '#FFFFFF' : color) : hop > 1 ? '#C9CCD6' : r === 5 || c === 5 ? SHADE : REST;
-    ctx.fillRect((c - 3) * s, (r - 3) * s, s + 0.4, s + 0.4);
-  }));
-}
-
 export default {
   label: 'Three dots',
   size: 'big',
@@ -52,7 +43,11 @@ export default {
         const X = Math.round(x), Y = Math.round(y + 3 * s);
         ctx.save();
         ctx.translate(X, Y); ctx.scale(d.size, d.size);
-        drawDot(ctx, s, d.lit > 0 && d.color, hop);
+        DOT.forEach((row, r) => [...row].forEach((ch, c) => {
+          if (ch !== '#') return;
+          ctx.fillStyle = d.lit > 0 ? (r === 1 && c === 2 ? '#FFFFFF' : d.color) : hop > 1 ? '#C9CCD6' : r === 5 || c === 5 ? SHADE : REST;
+          ctx.fillRect((c - 3) * s, (r - 3) * s, s + 0.4, s + 0.4);
+        }));
         ctx.restore();
       });
     } };

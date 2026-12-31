@@ -163,8 +163,7 @@
   },
   "moves": {
     "travel": [
-      "soundwave",
-      "beatlift"
+      "soundwave"
     ],
     "attack": "bassdrop",
     "sleep": "listen",

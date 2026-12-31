@@ -246,7 +246,7 @@ const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
-  'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches goesTo',
+  'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels CHAIR_SEAT DRINK ITEMS ZED',
   'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',
@@ -304,7 +304,7 @@ const partsPlugin = {
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     // Objects and animations with things in them are only files of the app's so far. Whoever checks a companion that a page brings itself
     // (web/made.js) has the table of all kinds of files, but needs none of what reads those two.
-    build.onLoad({ filter: /[\\/]engine[\\/]scene-file\.js$/ }, () => ({ contents: 'export const objectParts = () => null, sceneParts = objectParts;', loader: 'js' }));
+    build.onLoad({ filter: /[\\/]engine[\\/]scene-file\.js$/ }, () => ({ contents: 'export const objectParts = () => null, sceneParts = objectParts, withNames = objectParts;', loader: 'js' }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {

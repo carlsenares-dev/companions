@@ -202,7 +202,7 @@
   "moves": {
     "walk": "rubberband",
     "hop": "rubberband",
-    "travel": ["rubberband", "lagdrop"],
+    "travel": ["rubberband"],
     "no": ["lean"],
     "attack": "earlyhit",
     "sleep": "buffering",

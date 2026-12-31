@@ -262,7 +262,7 @@
   },
   "moves": {
     "walk": "sleuth",
-    "travel": ["threeyears", "casebelow"],
+    "travel": ["threeyears"],
     "attack": "burningglass",
     "sleep": "cushions",
     "idle": ["footprints", "deduce", "threepipes", "violin"],

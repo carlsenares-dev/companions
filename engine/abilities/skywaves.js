@@ -47,23 +47,22 @@ export function skyProp(me, { wide = 24, tall = 17, heat = 1, at = null, edge = 
 export const skyTo = (g, sky, big, ms) => { const a = sky.big; return animate(ms, g, t => { sky.big = a + (big - a) * easeOut(t); }); };
 
 // A scream: rings that go out from from() (its mouth) as long as `on`, wavy ones. dir: only to that side (1, -1), or all around.
-export function ringsProp(me, { dir = 0, far = 31, from = () => mouthOf(me), down = false } = {}) {
+export function ringsProp(me, { dir = 0, far = 31, from = () => mouthOf(me) } = {}) {
   const o = { kind: 'silentrings', owner: me, on: true, dir, alpha: 1, list: [] };
-  let next = 0, wave = 0;
+  let next = 0;
   o.drawFront = now => {
     const s = me.s, ctx = env.ctx;
-    if (o.on && now > next) { next = now + 130; const q = from(); o.list.push({ ...q, t0: now, k: down ? wave++ : o.list.length }); }
+    if (o.on && now > next) { next = now + 130; const q = from(); o.list.push({ ...q, t0: now, k: o.list.length }); }
     o.list = o.list.filter(q => now - q.t0 < 900);
     ctx.save();
-    const a0 = ctx.globalAlpha, mouth = down && from(), floor = o.floor ?? Infinity;
+    const a0 = ctx.globalAlpha;
     for (const q of o.list) {
-      const t = (now - q.t0) / 900, r = 3 + (far - 3) * t, step = (down ? 0.8 : 1.5) / r, spread = down ? 0.78 : o.dir ? 0.62 : Math.PI;
-      ctx.globalAlpha = a0 * (down ? 1 : 0.8) * (1 - t) * Math.min(1, t * 8);
+      const t = (now - q.t0) / 900, r = 3 + (far - 3) * t, step = 1.5 / r, spread = o.dir ? 0.62 : Math.PI;
+      ctx.globalAlpha = a0 * 0.8 * (1 - t) * Math.min(1, t * 8);
       ctx.fillStyle = q.k % 2 ? '#3F6CA8' : '#E9702B';
       for (let a = -spread; a < spread; a += step) {
         const w = r + 0.9 * Math.sin(a * 9 + now / 70 + q.k), x = Math.cos(a) * w * (o.dir || 1), y = Math.sin(a) * w;
-        if (down) ctx.fillRect(Math.round(mouth.x + y * s), Math.round(Math.min(mouth.y + x * s, floor - 2 * s)), s, 2 * s);
-        else ctx.fillRect(q.x + x * s, q.y + y * s, s * 0.8, s * 0.8);
+        ctx.fillRect(q.x + x * s, q.y + y * s, s * 0.8, s * 0.8);
       }
     }
     ctx.restore();

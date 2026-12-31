@@ -30,7 +30,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
   const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, ownHats = null, ownBlocks = null, ownColors = null, maker = null, icons = null;
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, did, focus: lost, goTo, held: focus.held, sees: frame.sees, seesCard: frame.seesCard,
-    show: frame.show, partFor: kind => ({ 'companion-skin': ownSkins, 'companion-animation': ownMoves, 'companion-hat': ownHats, 'companion-block': ownBlocks, 'companion-color': ownColors })[kind] ?? null, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
+    show: frame.show, partFor: kind => ({ 'companion-skin': ownSkins, 'companion-animation': ownMoves, 'companion-scene': ownMoves, 'companion-hat': ownHats, 'companion-block': ownBlocks, 'companion-color': ownColors })[kind] ?? null, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });
@@ -126,6 +126,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     // changes on their way to the host): to words for what somebody colored and would lose now (visits.js), or to null. Never rejects.
     finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
+    unopened: () => mine?.unopened() ?? [],  // the names of the files that still wait for the word that they may be opened
     destroy() { maker?.destroy(); icons?.left(); ownSkins?.destroy(); ownMoves?.destroy(); ownHats?.destroy(); ownColors?.destroy(); ownBlocks?.destroy(); mine?.destroy(); },
   };
 }

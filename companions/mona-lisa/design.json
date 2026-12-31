@@ -179,8 +179,7 @@
  "moves": {
   "always": "monaeyes",
   "travel": [
-   "monaframe",
-   "nailtonail"
+   "monaframe"
   ],
   "idle": [
    "monamissing",

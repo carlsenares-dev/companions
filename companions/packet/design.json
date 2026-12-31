@@ -122,7 +122,7 @@
     "walk": "zip",
     "hop": "bounce",
     "goo": ["main", "h"],
-    "travel": ["nethops", "unwrap"],
+    "travel": ["nethops"],
     "no": ["lean"],
     "attack": "packetfight",
     "sleep": "queuenap",

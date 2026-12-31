@@ -652,6 +652,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     stopped: around.stopped,
     lock: on => focus.lock(on, { home: 'everyone', inLeftOut: () => !!around.maker?.isOpen && (around.maker.focus(), true) }),
     takeFiles: around.takeFiles,             // files that were dropped before the menu was there
-    finish: around.finish, unsaved: around.unsaved,         // before the host closes it
+    finish: around.finish, unsaved: around.unsaved, unopened: around.unopened,   // before the host closes it
   };
 }

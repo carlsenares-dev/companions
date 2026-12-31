@@ -233,7 +233,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "glidestep",
-    "travel": ["facedown", "nightmantle"],
+    "travel": ["facedown"],
     "no": ["lean"],
     "attack": "enterfreely",
     "sleep": "boxofearth",

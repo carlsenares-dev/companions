@@ -231,7 +231,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "totter",
-    "travel": ["driveslot", "discfall"],
+    "travel": ["driveslot"],
     "attack": "bindit",
     "sleep": "writeprotect",
     "idle": ["savepoint", "clickclack", "finalfinal"],

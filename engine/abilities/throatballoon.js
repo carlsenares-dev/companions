@@ -17,16 +17,16 @@ const CHIN = 6;                    // the row of its front view its throat puffs
 const FULL = 7;                    // how big it gets in the end (its radius, its pixels)
 
 // Its throat, r of its pixels round, right under its chin.
-export function throatProp(me, center) {
+function throatProp(me) {
   const throat = { kind: 'throat', owner: me, r: 0 };
   throat.drawFront = now => {
     const r = throat.r, s = me.s;
     if (r < 1) return;
-    const at = center ? center(r) : pointOf(me, [me.design.body.art[0].length / 2 - 0.5, CHIN]), base = me.look.color('@L', 0, 0, now);
-    const light = blendHex(base, '#FFFFFF', 0.65), dark = mixHex(base, center ? 0.73 : 0.84), px = [], R = Math.ceil(r);
+    const at = pointOf(me, [me.design.body.art[0].length / 2 - 0.5, CHIN]), base = me.look.color('@L', 0, 0, now);
+    const light = blendHex(base, '#FFFFFF', 0.65), dark = mixHex(base, 0.84), px = [], R = Math.ceil(r);
     for (let c = -R; c <= R; c++) for (let k = -R; k <= R; k++) {
       const d = Math.hypot(c, k);
-      if (d <= r + 0.2) px.push([c, center ? k : k + R, Math.hypot(c + r * 0.4, k + r * 0.45) < r * 0.24 ? light : d > r - (center ? 1.4 : 0.9) && c + k > -r * 0.4 ? dark : base]);
+      if (d <= r + 0.2) px.push([c, k + R, Math.hypot(c + r * 0.4, k + r * 0.45) < r * 0.24 ? light : d > r - 0.9 && c + k > -r * 0.4 ? dark : base]);
     }
     blit(px, at.x - s / 2, at.y, s, now, null);
   };

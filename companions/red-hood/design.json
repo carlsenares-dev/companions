@@ -228,8 +228,7 @@
  "moves": {
   "walk": "patter",
   "travel": [
-   "wolfride",
-   "cloakride"
+   "wolfride"
   ],
   "attack": "wolfgulp",
   "sleep": "wolfpillow",

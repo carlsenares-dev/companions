@@ -87,11 +87,14 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     })();
     coming.set(id, mine);
   }
-  const given = new Map();                                     // id -> its design as it came
+  const given = new Map();                                     // id -> its design as it came, with its `scenes` (scene-check.js)
   function putIn(design) {
-    const it = withPlays(design);
+    const { scenes, ...rest } = design;
+    let it = withPlays(rest);
     given.set(it.id, design);
     return inTurn(it.id, async () => {
+      // (The way they go in in the app, which only somebody who has such an animation needs.)
+      if (scenes) { const { effective } = await import('../runtime/own.js'); it = effective(it, { scenes }, undefined, one(it.id)?.design).design; }
       if (!runtime) { beginning ??= begin(it); await beginning; if (one(it.id)) return; }
       if (runtime.getCompanions().includes(it.id)) await runtime.replaceDesign(it.id, it); else await runtime.addDesign(it);
     });
@@ -418,7 +421,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   }
   // Another one of its kind, as it is now and with what it has on.
   async function knowTwin(me) {
-    const { plays, ...design } = given.get(idOf(me));
+    const { plays, scenes, ...design } = given.get(idOf(me));
     await putIn({ ...design, id: TWIN });
     runtime.setCompanion(TWIN, settingsHere(now.cast.find(entry => entry.id === idOf(me))?.settings));
   }

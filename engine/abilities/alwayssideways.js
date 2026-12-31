@@ -16,8 +16,8 @@ const STEP = 60, FADES = 420;                    // ms between two steps, and un
 const REST = Math.PI, OUT = Math.PI / 2;         // its claws: up, as always, and held straight out
 
 // What it walks on: a short line under each step, there only for as long as it takes.
-export function footholds(me, behind = false) {
-  const o = { kind: 'footholds', owner: me, marks: [], [behind ? 'draw' : 'drawFront'](now) {
+function footholds(me) {
+  const o = { kind: 'footholds', owner: me, marks: [], drawFront(now) {
     const ctx = env.ctx, a = ctx.globalAlpha;
     o.marks = o.marks.filter(m => now - m.at < FADES);
     for (const m of o.marks) {

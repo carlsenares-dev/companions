@@ -105,7 +105,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "sneak",
-    "travel": ["scramble", "trashcan", "lidfloat"],
+    "travel": ["scramble", "trashcan"],
     "no": ["lean"],
     "attack": "banditfight",
     "sleep": "boxnap",

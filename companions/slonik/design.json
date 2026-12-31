@@ -97,7 +97,7 @@
   "moves": {
     "walk": "slonikstep",
     "pace": 0.82,
-    "travel": ["slonikstream", "trunkjet"],
+    "travel": ["slonikstream"],
     "attack": "slonikvacuum",
     "sleep": "sloniknap",
     "idle": ["sloniktrumpet", "slonikshower", "slonikmemory"],

@@ -306,7 +306,7 @@
   },
   "moves": {
     "walk": "wavywalk",
-    "travel": ["recoil", "cryfall"],
+    "travel": ["recoil"],
     "attack": "blownaway",
     "sleep": "hushednight",
     "idle": ["silentscream", "inthepainting", "jarscream"],

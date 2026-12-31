@@ -535,7 +535,7 @@
   "does": {"bed": false},
   "moves": {
     "walk": "foxtrot",
-    "travel": ["foxfirewarp", "leafswing"],
+    "travel": ["foxfirewarp"],
     "attack": "kitsunebi",
     "sleep": "curlup",
     "idle": ["ninetails", "leaftrick", "inarishrine"],

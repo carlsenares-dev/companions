@@ -229,7 +229,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "happytrot",
-    "travel": ["zoomies", "earflap"],
+    "travel": ["zoomies"],
     "no": ["lean"],
     "attack": "barkoff",
     "sleep": "dreamrun",

@@ -30,11 +30,6 @@ const things = (window, its, kind, whose = 'bit') => ({
   remove: id => its.remove(whose, id),
   isIn: id => window.made.otherFiles().some(one => one.id === id && one.kind === kind && one.for === whose),
 });
-// One of a kind with no page of its own yet: it's kept, saved as a file and deleted, and nobody works on one.
-const alone = ({ made }, kind, whose) => {
-  const rows = () => made.otherFiles().filter(one => one.kind === kind && one.for === whose), ids = () => rows().map(({ id }) => id);
-  return { list: ids, remove: id => made.removeFile(rows().find(one => one.id === id)), isIn: id => ids().includes(id) };
-};
 const SAMPLES = {
   companion: {
     text: (id, name) => writeMade({ design: { ...DRAWN.design, id, name }, source: DRAWN.source, built: true }),
@@ -62,14 +57,14 @@ const SAMPLES = {
   },
   'companion-object': {
     text: (id, name) => writeObject({ object: { ...CANDLE, id, name } }),
-    keeper: window => alone(window, 'companion-object', EVERYONE),
+    keeper: window => things(window, window.objects, 'companion-object', EVERYONE),
   },
   'companion-scene': {
     text: (id, name) => writeScene({ for: 'bit', scene: { ...BLOCK, id, name } }),
-    keeper: window => alone(window, 'companion-scene', 'bit'),
+    keeper: window => things(window, window.scenes, 'companion-scene'),
   },
 };
-// Read whole or not at all, so never locked; and without drafts so far.
+// Read whole or not at all, so never locked.
 const STRICT = ['companion-object', 'companion-scene'];
 const same = (a, b) => assert.deepEqual(inOrder(JSON.parse(a)), inOrder(JSON.parse(b)));
 
@@ -82,7 +77,7 @@ test('the table has all of each kind, and everything that names the kinds goes b
     for (const key of [called, none, tooMany, ...(isThing ? [kept] : []), ...(isThing && !isShared ? [whose] : [])]) assert.ok(Object.hasOwn(STRINGS, key), `${kind}: ${key}`);
     assert.deepEqual([THING[kind], MOST_OF[kind]], [its.thing, its.most]);
     assert.equal(isThing, !its.onScreen);
-    const isFixed = its.immutable || STRICT.includes(kind);
+    const isFixed = !!its.immutable;
     assert.equal(isThing && !isFixed, WORKS.includes(wordOf(kind)));
     if (isFixed) assert.ok(!its.work && !its.workIn && !its.bare && its.list);
     else if (isThing) assert.ok(its.list && [its.work, its.workIn, its.bare].every(one => typeof one === 'function'), kind);
@@ -93,7 +88,7 @@ test('the table has all of each kind, and everything that names the kinds goes b
 });
 
 for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
-  const { thing } = KINDS[kind], isStrict = STRICT.includes(kind), isFixed = KINDS[kind].immutable || isStrict, text = textOf(A, 'Nova');
+  const { thing } = KINDS[kind], isStrict = STRICT.includes(kind), isFixed = !!KINDS[kind].immutable, text = textOf(A, 'Nova');
 
   test(`${kind}: its file is read, under its id only, and is the same under another one`, () => {
     const read = readKept(text, { id: A, source: true });
@@ -138,7 +133,7 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       if (w.app) assert.deepEqual([out.saved, w.app.savedAs], [true, [changed]]); else assert.deepEqual(out, { id: A, text: changed, file: `${finalName}.${wordOf(kind)}.json` });
 
       // Something calls for it while the window closes: it counts under its name.
-      if (kind !== 'companion' && !isStrict) {
+      if (kind !== 'companion') {
         const heard = [], store = { [KINDS[kind].list]: [{ id: A, name: 'Nova Two' }], drafts: [], missing: null };
         const { calls } = tracked({ list: () => store, use: async () => ({ id: A }), rename: async () => ({}), remove: async () => ({}), restore: async () => ({}), replace: async () => ({}), discard: async () => ({}), undoDiscard: async () => ({}), removeForGood: async () => ({}), wear: async () => ({}), pick: async () => ({}), turn: async () => ({}), unsent: () => [] }, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, { track: (about, job, of) => { heard.push([about, of]); return job; }, text: key => key });
         await calls.remove('bit', A);

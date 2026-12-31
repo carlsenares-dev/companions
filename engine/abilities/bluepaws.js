@@ -43,8 +43,7 @@ export default {
     // (bobWalk asks for the rise of a step every frame.)
     const step = () => {
       const q = ledge.geom(), s = me.s;
-      // On the way off an edge he leaves no trail behind.
-      if (q && !me.fall && me.pose.legs === 'walk' && Math.abs(me.x - last) > APART * s) {
+      if (q && me.pose.legs === 'walk' && Math.abs(me.x - last) > APART * s) {
         last = me.x;
         const trail = trailOn(me, ledge), now = clockNow();
         trail.prints.push({ dx: me.x - q.x1 - me.face * rand(3, 5) * s, at: now, s, face: me.face, color: me.look.color('@I', 0, 0, now) });

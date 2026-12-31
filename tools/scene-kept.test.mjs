@@ -131,7 +131,7 @@ for (const [kind, from] of Object.entries({ 'companion-object': OBJECT, 'compani
     assert.deepEqual([kept(b, A), page.lines()], [null, []]);
   });
 
-  open(`${kind}, on: it is in its list and in no other, and the runtime hears nothing of it`, async t => {
+  open(`${kind}, on: it is in its list and in no other, and the runtime hears of ${kind === 'companion-scene' ? 'it' : 'nothing'}`, async t => {
     const b = browser(), whose = kind === 'companion-scene' ? JSON.parse(from).for : EVERYONE, page = await windowOf(t, b.tab()), files = bindMade(page.runtime, page.kept), told = [], given = [], { setOwn } = page.runtime;
     page.runtime.setOwn = (id, own) => { given.push(Object.values(own).flat()); return setOwn?.call(page.runtime, id, own); };
     files.on(id => told.push(id));
@@ -140,7 +140,7 @@ for (const [kind, from] of Object.entries({ 'companion-object': OBJECT, 'compani
     assert.deepEqual([files.of(whose)[list].map(one => one[thing].id), files.of(whose)[list][0].text, [...new Set(told)]], [[ID], from, [whose]]);
     assert.equal(Object.values(files.of(whose)).flat().length, 1);
     await page.made.removeFile(rowOf(page, ID));
-    assert.deepEqual([files.of(whose)[list], [...new Set(told)], given.flat()], [[], [whose], []]);
+    assert.deepEqual([files.of(whose)[list], [...new Set(told)], given], [[], [whose], kind === 'companion-scene' ? [[JSON.parse(from).scene], []] : []]);
   });
 }
 

@@ -240,8 +240,7 @@
  "moves": {
   "walk": "spikeroll",
   "travel": [
-   "blast",
-   "flagfloat"
+   "blast"
   ],
   "attack": "stepon",
   "sleep": "tilenap",

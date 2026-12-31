@@ -270,7 +270,7 @@
   "outfits": ["head", "body"],
   "moves": {
     "walk": "profile",
-    "travel": ["antennacopter", "rotordown"],
+    "travel": ["antennacopter"],
     "attack": "dismiss",
     "sleep": "antennadroop",
     "idle": [

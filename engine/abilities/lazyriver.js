@@ -17,19 +17,18 @@ const RING = { pink: '#F47FA4', pinkShade: '#D45F87', white: '#FFF6F8', whiteSha
 
 // Its swim ring, a striped ring round its middle: the far half behind it, the near half in front.
 // size: how blown up it is (0..1).
-export function ringProp(me) {
+function ringProp(me) {
   const o = { kind: 'ring', owner: me, size: 0, alpha: 1 };
   const draw = front => now => {
     if (o.size <= 0.05 || me.alpha <= 0) return;
     const s = me.s, A = (me.shape.bw / 2 + 3) * o.size, B = 3.4 * o.size, a = A - 3.6, b = B - 2;
-    const X = Math.round(me.x - s / 2), Y = Math.round(me.y - me.jump + me.bob - (me.shape.leg + (o.turn == null ? 3 : 4)) * s - s / 2), ctx = env.ctx;
+    const X = Math.round(me.x - s / 2), Y = Math.round(me.y - me.jump + me.bob - (me.shape.leg + 3) * s - s / 2), ctx = env.ctx;
     for (let r = -Math.ceil(B); r <= Math.ceil(B); r++) {
       if ((r >= 0) !== front) continue;
       for (let c = -Math.ceil(A); c <= Math.ceil(A); c++) {
         if (Math.hypot(c / A, r / B) > 1 || Math.hypot(c / a, r / Math.max(0.6, b)) < 1) continue;
-        const stripe = Math.floor((Math.atan2(r / B, c / A) + Math.PI + (o.turn ?? 0)) / (Math.PI / 4)) % 2, low = r >= Math.ceil(B) - 1;
-        const shade = o.turn == null ? RING.whiteShade : '#BA849E';
-        ctx.fillStyle = stripe ? (low ? shade : RING.white) : (low ? RING.pinkShade : RING.pink);
+        const stripe = Math.floor((Math.atan2(r / B, c / A) + Math.PI) / (Math.PI / 4)) % 2, low = r >= Math.ceil(B) - 1;
+        ctx.fillStyle = stripe ? (low ? RING.whiteShade : RING.white) : (low ? RING.pinkShade : RING.pink);
         ctx.fillRect(X + c * s, Y + r * s, s, s);
       }
     }

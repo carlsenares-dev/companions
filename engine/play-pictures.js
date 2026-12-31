@@ -12,9 +12,13 @@
 //   times   idle: how many rounds
 //   hit     attack, fight: the number of the picture that hits the bug or the other one, from 0
 //   notIn   the skins it rests in, by their keys
+//
+// One with things in it (scenes.js) is among them, too: it has no pictures of these (steps: []) but "scene", as its file has it, and
+// "ms", how long one round of that is. Its id is that of its file with another beginning (sceneId).
 
 import { atRest } from './at-rest.js';
 import { asDrawing } from './block.js';
+import { leftOut } from './opened.js';
 import { isSwitched } from './play-moments.js';
 import { bringPictures } from './plays-here.js';
 import { headOf } from './rig.js';
@@ -25,27 +29,33 @@ const looksOf = (design, { view }) => { const { body } = asDrawing(design); retu
 // A skin that a person made of another one counts as that one too ("from").
 const rests = ({ look, design }, { notIn }) => !!notIn && [look.key, design.skins?.[look.key]?.from].some(key => notIn.includes(key));
 
-// Whether this one plays for the companion as it is now: it's in its design, doesn't rest in the skin it wears, and that
-// skin has its pictures (one with drawings of its own can lack them). Asked again while it plays, since each of these
-// can change meanwhile.
-export function plays(me, play) {
+// Whether this one goes with the companion as it is now: it's in its design, doesn't rest in the skin it wears, and that
+// skin has its pictures (one with drawings of its own can lack them).
+export function goesWith(me, play) {
   if (!me.design.plays?.includes(play) || rests(me, play)) return false;
   const looks = looksOf(me.look.design || me.design, play);
   return play.steps.every(([look]) => looks[look]?.art);
 }
-export const playsOf = me => (me.design.plays || []).filter(play => plays(me, play));
+// Whether "Less flashing" leaves it out now, as one from a file that somebody opened.
+export const isLeftOut = (design, play) => leftOut(play.id) || leftOut(playName(design, play));
+// Whether it plays, then. Asked again while it plays, since each of these can change meanwhile.
+export const plays = (me, play) => goesWith(me, play) && !isLeftOut(me.design, play);
+// (All that go with it: how much room it can need is the same whether they play now or not.)
+export const playsOf = me => (me.design.plays || []).filter(play => goesWith(me, play));
 
 // The one that plays instead of what it does by itself, or null.
 export const playNow = (me, as) => me.design.plays?.find(play => play.as === as && plays(me, play)) ?? null;
 
 // The name of a switched animation among its moves and for its switch (isPlayName in plays-here.js).
 export const playName = (design, { id }) => `${design.id}.${id}`;
+// The id of one with things in it, by that of its file. So its name is never that of another animation, whatever ids their files have.
+export const sceneId = id => `scene-${id}`;
 export const playOf = (me, name) => me.design.plays?.find(play => isSwitched(play.as) && playName(me.design, play) === name && plays(me, play)) ?? null;
 
 // ---------- which picture shows ----------
 // The numbers of the pictures of one round, one after the other.
 export const roundOf = ({ steps, back }) => { const there = steps.map((_, i) => i); return back ? [...there, ...there.slice(1, -1).reverse()] : there; };
-export const roundMs = play => roundOf(play).reduce((ms, i) => ms + play.steps[i][1], 0);
+export const roundMs = play => play.ms ?? roundOf(play).reduce((ms, i) => ms + play.steps[i][1], 0);
 // The number of the picture that shows `ms` after it began; it repeats.
 export function pictureAt(play, ms) {
   let left = ms % roundMs(play);

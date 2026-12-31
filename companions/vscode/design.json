@@ -190,8 +190,7 @@
   "moves": {
     "travel": [
       "cutpaste",
-      "stepthrough",
-      "stepover"
+      "stepthrough"
     ],
     "attack": "quickfix",
     "sleep": "sleepmode",

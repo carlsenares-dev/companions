@@ -11,7 +11,7 @@ let made = 0;
 export function bird(kind, plays, { odd = false, skins, moves, body = {} } = {}) {
   const w = odd ? 9 : 8, front = {}, side = {}, id = `my-bird${String(++made).padStart(8, '0')}`;
   const all = plays.map(({ as, view = 'front', size: [pw, ph] = [w + 4, 10], ms = [130, 130, 130], ...more }, k) => {
-    const own = `my-play${k}`.padEnd(15, '0');
+    const own = `my-play${String(k).padStart(8, '0')}`;
     ms.forEach((_, i) => { (view === 'side' ? side : front)[`${own}-${i}`] = { art: figure(pw, ph, 'abckm'[i % 5]), ...LOOK, ...(view === 'side' && { tail: false }) }; });
     return { id: own, label: `Play ${k}`, as, view, steps: ms.map((t, i) => [`${own}-${i}`, t]), ...{ walk: { stride: 6 }, idle: { times: 2 }, attack: { hit: ms.length - 1 } }[as], ...more };
   });

@@ -168,7 +168,7 @@
   "moves": {
     "walk": "profile",
     "attack": "linenwrap",
-    "travel": ["desertwind", "sunbarque", "featherfall"],
+    "travel": ["desertwind", "sunbarque"],
     "sleep": "shrinenap",
     "idle": ["weighheart", "soulguide", "templeguard"]
   },

@@ -164,7 +164,7 @@
   "moves": {
     "walk": "notawalk",
     "hop": "notahop",
-    "travel": ["notatiles", "ticksteps"],
+    "travel": ["notatiles"],
     "attack": "notacross",
     "sleep": "notanap",
     "idle": ["notaask", "notagrid", "notaword"],

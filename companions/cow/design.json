@@ -226,7 +226,7 @@
   "moves": {
     "walk": "cowbell",
     "pace": 0.75,
-    "travel": ["overthemoon", "moonrock"],
+    "travel": ["overthemoon"],
     "no": ["lean"],
     "attack": "tailswish",
     "sleep": "moonlamp",

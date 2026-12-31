@@ -716,7 +716,7 @@ function gripLimb(arm, item, which, wrist, upright) {
   const cs = px.map(q => q[0]), rs = px.map(q => q[1]), c0 = Math.min(...cs), r0 = Math.min(...rs);
   const y = arm.n - arm.w, cos = Math.cos(arm.angle), sin = Math.sin(arm.angle);   // y: the middle of the fist, along the arm
   const front = item.front && Math.abs(arm.angle) <= QUARTER + 1e-6;
-  return { kind: 'item', w: Math.max(...cs) - c0 + 1, n: Math.max(...rs) - r0 + 1, px: px.map(([c, r, t]) => [c - c0, r - r0, t]),
+  return { kind: 'item', which, w: Math.max(...cs) - c0 + 1, n: Math.max(...rs) - r0 + 1, px: px.map(([c, r, t]) => [c - c0, r - r0, t]),
     pivot: [arm.pivot[0] - y * sin, arm.pivot[1] + y * cos], ox: c0 - 0.5, oy: r0 - 0.5,
     angle: (upright ? 0 : arm.angle) + flip * (QUARTER + wrist), layer: front ? 'front' : arm.layer };
 }
@@ -743,8 +743,8 @@ export function itemArt(design, name, mirrored = false) {
 // Block legs hang from the hips. Walking in profile swings them back and forth with the stride
 // (p.stride); the old walkA/walkB steps tilt them a little; spread turns them apart, a kick
 // swings them in turn, and sitting lets them hang over the edge. pose.legsTurn (radians) turns all of them on
-// top of that, as pose.tail does a tail: legs that stay upright under a body bent forward. (Not splayed ones,
-// and not legs that aren't blocks.)
+// top of that, as pose.tail does a tail: legs that stay upright under a body bent forward. pose.legTurns has a number
+// for each instead, for those it says one of. (Not splayed ones, and not legs that aren't blocks.)
 //
 // Splayed legs (a crab's, "splay": { "hip": row, "reach": [...] }) come out of the body at the
 // hip row and reach out and down to the ground, each as long as its reach says, its foot on the
@@ -765,7 +765,7 @@ function legLimbs(p, { cols, bottom, leg, now, side, w, foot, footRows, splay, a
     else if (mode === 'walkB') angle = i % 2 ? -amp : amp;
     else if (mode === 'kick') angle = (i + kick) % 2 ? 0.5 : -0.5;
     else if (mode === 'spread') angle = i < half ? 0.3 : -0.3;
-    if (!splay) angle += p.legsTurn || 0;
+    if (!splay) angle += (p.legTurns?.[i] ?? p.legsTurn) || 0;
     if (splay) {
       const reach = splay.reach[i % splay.reach.length];
       n = Math.abs(reach); pivotY = splay.hipY + splay.down;

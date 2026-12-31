@@ -192,8 +192,7 @@
     "walk": "gridwalk",
     "hop": "squarehop",
     "travel": [
-      "rightangles",
-      "gridfall"
+      "rightangles"
     ],
     "no": ["lean"],
     "attack": "boxedin",

@@ -32,7 +32,7 @@
   "outfits": ["head", "body"],
   "moves": {
     "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
-    "travel": ["lettertrain", "newline"]
+    "travel": ["lettertrain"]
   },
   "skins": {
     "black": {
