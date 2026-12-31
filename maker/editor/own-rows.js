@@ -67,7 +67,7 @@ export function createOwnRows({ t, on }) {
 
   // ---------- those of a row, or those that are gone ----------
   function createList(as, label) {
-    const way = as && createWay(as, menu('frame.newOnes')), items = new Map(), box = h('div', { class: 'ed-owns', role: 'group', 'aria-label': label });
+    const way = as && createWay(as, menu('moves.own.new')), items = new Map(), box = h('div', { class: 'ed-owns', role: 'group', 'aria-label': label });
     let shown = [], stop = null;                               // stop: the id of the one the Tab key gets to
     const itemOf = target => shown.find(one => one.el.contains(target)), turn = () => { for (const one of shown) for (const el of one.stops) el.tabIndex = one.id === stop ? 0 : -1; };
     box.addEventListener('focusin', e => { const item = itemOf(e.target); if (item && item.id !== stop) { stop = item.id; turn(); } });

@@ -22,7 +22,7 @@ import { lookFor } from '../../engine/skins.js';
 import { companionName, skinName } from '../content.js';
 import { createOwnName } from '../own-name.js';
 import { lazyPicture } from '../portrait.js';
-import { t } from '../strings.js';
+import { sentences, t } from '../strings.js';
 import { createTakenAway } from '../taken-away.js';
 import { groupWith, movesOf } from './pages/moves-list.js';
 
@@ -104,7 +104,7 @@ export function createOwnMoves(ctx) {
     used(v) {
       if (!ctx.sees(v.for)) ctx.show(v.for);
       if (v.answer.says === 'twelve') undo.say(t('editor.twelve'));
-      else if (v.answer.why) undo.say(`${t('made.skin.saved', { skin: nameOf(v) })} ${reason(find(v) ?? v, v.answer.why)}`);
+      else if (v.answer.why) undo.say(sentences(t('made.skin.saved', { skin: nameOf(v) }), reason(find(v) ?? v, v.answer.why)));
       else if (v.pointer && runtime.getOptions().events?.pointer === false) undo.say(t('moves.offForAll'));
       else undo.say(t(v.answer.on && !noFights(all[v.for], find(v)?.as) ? 'moves.own.plays' : 'made.skin.saved', { name: itsName(v.for), animation: nameOf(v), skin: nameOf(v) }));
       ctx.focus(...wayTo(v));

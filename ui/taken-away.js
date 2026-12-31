@@ -4,7 +4,7 @@
 //
 // `one` is a thing as those two have it: { for, id, name, … }. Its buttons are called (data-focus) `${ctx.button}:undo:…`, `:again:…`,
 // `:delete:…` and `:discard:…`, and behind that what ctx.key(one) says.
-import { t } from './strings.js';
+import { sentences, t } from './strings.js';
 import { askForGood } from './for-good.js';
 
 // ctx: { button, key(one), things (maker/own-skins.js or maker/own-animations.js), visits (the menu's one, from drawing.js), undo (undo.js),
@@ -46,7 +46,7 @@ export function createTakenAway(ctx) {
     if (draft) isHalf(one);
     const its = halves.get(keyOf(one));
     if (its) its.why = null;
-    return its ? `${refused.text} ${t('made.draft.notBack')}` : refused.text;
+    return its ? sentences(refused.text, t('made.draft.notBack')) : refused.text;
   }
 
   // ---------- gone, and back ----------

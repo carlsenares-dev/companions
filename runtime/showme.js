@@ -137,7 +137,7 @@ export function createShowMe(rt, source) {
   const sky = { bring: bringSky }, pests = { bring: bringPests };
   const onPest = (key, me) => /^pests:/.test(key) || (!!me && attackMoves(me.design).some(({ id }) => id === key));
   const partFor = (key, me) => (FIGHTS.has((me ? roleOf(me, key) : ROLES[key]) ?? key) ? rt.fights : TOGETHER.test(key) || (me && ownDance(me.design).includes(key)) ? rt.together
-    : key === 'skywindows' ? sky : key === 'pointer' ? pointerPlay : onPest(key, me) ? pests : null);
+    : key === 'skywindows' || ability(key)?.part === 'sky' ? sky : key === 'pointer' ? pointerPlay : onPest(key, me) ? pests : null);
 
   async function perform(id, key, { with: chosen = null, what = null, elsewhere = [], puff, step, ended, wake } = {}, pending) {
     const turn = rt.nextTurn();
