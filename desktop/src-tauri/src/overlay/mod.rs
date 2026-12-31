@@ -522,8 +522,9 @@ pub enum HostEvent {
     /// pointer since the last one (a key or a click somewhere), which wakes sleepers. `worked`: time since the
     /// person last worked anywhere (`work::Work`).
     Idle { ms: u64, active: bool, worked: u64 },
-    /// Whether nobody else could be watching the screen now, for a page that asks (`cover.rs`): null when that can't be told.
-    Alone { alone: Option<bool> },
+    /// Whether nobody else could be watching the screen now, for a page that asks (`cover.rs`): null when that can't be told. As it was
+    /// at that time (the computer's, in milliseconds since 1970): it can take a while until a page comes to read it.
+    Alone { alone: Option<bool>, at: u64 },
     /// The cursor moved over this overlay while it ignores the mouse (or a companion dragged in
     /// from another monitor follows it); `pressed`: a mouse button is down (a drag, a click).
     Pointer { x: f64, y: f64, pressed: bool },
@@ -692,7 +693,7 @@ struct Overlay {
     /// The last grab its pages spoke of (`press.rs`): their numbers count up.
     grabs: u64,
     /// Its page wants to know whether the person is alone (`cover.rs`).
-    asked: Option<cover::Asked>,
+    asked: cover::Question,
     accepting: bool,
     /// Something fills this monitor (a video, a game), and whose window that is, as far as it is known (`fills`).
     fullscreen: bool,
@@ -731,7 +732,7 @@ impl Overlay {
             answered: None,
             lease: lease::Lease::default(),
             grabs: 0,
-            asked: None,
+            asked: cover::Question::default(),
             accepting: false,
             fullscreen: false,
             filled_by: None,
@@ -1976,7 +1977,7 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
         o.answered = None;
         o.delivery = Delivery::default();
         o.lease.lost();
-        o.asked = None;
+        o.asked = cover::Question::default();
         o.drew = false;
         o.made_revs.clear();
     }
@@ -4078,43 +4079,99 @@ mod tests {
         });
     }
 
+    /// That page asks, once more each time.
+    fn asks_now(d: &Desk<'_>, page: usize, snow: cover::Snow, now: Instant) -> bool {
+        d.lists.set(d.lists.get() + 1);
+        cover::asks(d.shared, &format!("overlay-{page}"), (d.pages[page], d.lists.get()), snow, now).unwrap()
+    }
+
     #[test]
     fn a_page_hears_whether_anybody_could_be_watching_only_as_long_as_it_asks() {
         at_a_desk("alone", |d| {
+            use cover::Snow;
             let start = Instant::now();
-            let ask = |page: usize, number: u64, snow, at| cover::asks(d.shared, &format!("overlay-{page}"), number, snow, at).unwrap();
-            let heard = |page: usize| only(&d.heard[page], &["alone"]).iter().map(|e| e["alone"].clone()).collect::<Vec<_>>();
             let at = |ms: u64| start + Duration::from_millis(ms);
-            assert!(!cover::tell(d.shared, Some(false), start), "nobody asked: nobody looks");
-            assert!(!ask(0, d.pages[0] + 100, cover::Snow::None, start), "from another page");
-            assert!(ask(0, d.pages[0], cover::Snow::None, start), "somebody has to begin to look");
-            assert!(!ask(0, d.pages[0], cover::Snow::None, at(1000)) && !ask(1, d.pages[1], cover::Snow::Comes, at(1000)), "once for all of them");
+            let heard = |page: usize| only(&d.heard[page], &["alone"]).iter().map(|e| e["alone"].clone()).collect::<Vec<_>>();
+            let look = |in_call, ms| cover::goes_on(d.shared, at(ms)) && { cover::tell(d.shared, in_call, 1234, at(ms)); true };
+            let sees = |full: &[&str], monitors: Vec<Monitor>| {
+                d.shared.lock().snapshot = Some(Arc::new(Snapshot { monitors, fullscreen: full.iter().map(|id| id.to_string()).collect(), ..Snapshot::default() }));
+            };
+            let both = d.shared.lock().monitors.clone();
+            sees(&[], both.clone());
+            assert!(!look(Some(false), 0), "nobody asked: nobody looks");
+            assert!(!cover::asks(d.shared, "overlay-0", (d.pages[0] + 100, 1), Snow::None, start).unwrap(), "from another page");
+            assert!(asks_now(d, 0, Snow::None, start), "somebody has to begin to look");
+            assert!(!asks_now(d, 0, Snow::None, at(1000)) && !asks_now(d, 1, Snow::Comes, at(1000)), "once for all of them");
             for (in_call, alone) in [(Some(false), json!(true)), (Some(true), json!(false)), (None, Value::Null)] {
-                assert!(cover::tell(d.shared, in_call, at(1500)));
+                assert!(look(in_call, 1500));
                 assert_eq!((heard(0).last(), heard(1).last()), (Some(&alone), Some(&alone)));
             }
-            // A video on the other monitor counts, whoever asked, and also where the system says nothing about a call.
-            d.shared.lock().overlays[1].fullscreen = true;
+            assert_eq!(only(&d.heard[0], &["alone"])[0]["at"], json!(1234));
+            // Full screen on the other monitor counts, whoever asked, also where the system says nothing about a call, and before the overlays follow.
             for in_call in [Some(false), None] {
-                assert!(cover::tell(d.shared, in_call, at(1500)));
+                d.shared.lock().overlays[1].fullscreen = true;
+                assert!(look(in_call, 1500));
                 assert_eq!(heard(0).last(), Some(&json!(false)));
+                d.shared.lock().overlays[1].fullscreen = false;
+                sees(&["display:9"], both.clone());
+                assert!(look(in_call, 1500));
+                assert_eq!(heard(0).last(), Some(&json!(false)), "on a monitor that has no overlay yet");
+                sees(&[], both.clone());
             }
-            d.shared.lock().overlays[1].fullscreen = false;
-            // Just awake it isn't known yet what is on the screen.
+            // It isn't known what is on the screens: just awake, without any monitor, or while they change.
+            let unknown = |why: &str| {
+                assert!(look(Some(false), 1500));
+                assert_eq!(heard(0).last(), Some(&Value::Null), "{why}");
+                assert!(look(Some(true), 1500));
+                assert_eq!(heard(0).last(), Some(&json!(false)), "{why}, in a call");
+            };
             d.shared.lock().waiting_for_desktop = true;
-            assert!(cover::tell(d.shared, Some(false), at(1500)));
-            assert_eq!(heard(0).last(), Some(&Value::Null));
+            unknown("awake");
             d.shared.lock().waiting_for_desktop = false;
+            sees(&[], Vec::new());
+            unknown("no monitor");
+            sees(&[], both);
+            d.shared.lock().rebuild = true;
+            unknown("another monitor");
+            d.shared.lock().rebuild = false;
+            assert!(look(Some(false), 1500));
+            assert_eq!(heard(0).last(), Some(&json!(true)));
             // One doesn't want to know any more, the other just asks no more. Then nobody looks, until somebody asks again.
-            ask(1, d.pages[1], cover::Snow::Over, at(2000));
+            asks_now(d, 1, Snow::Over, at(2000));
             let before = heard(1).len();
-            assert!(cover::tell(d.shared, Some(false), at(3900)));
+            assert!(look(Some(false), 3900));
             assert_eq!(heard(1).len(), before);
-            assert!(!cover::tell(d.shared, Some(false), at(4000)));
-            assert!(ask(0, d.pages[0], cover::Snow::None, at(4100)));
+            assert!(!look(Some(false), 4000));
+            assert!(asks_now(d, 0, Snow::None, at(4100)));
             // Its page is gone.
             d.parts.overlays.page_lost("overlay-0", "test");
-            assert!(!cover::tell(d.shared, Some(false), at(4200)));
+            assert!(!look(Some(false), 4200));
+        });
+    }
+
+    #[test]
+    fn a_question_that_was_overtaken_changes_nothing_and_each_page_hears_of_the_last_work_once() {
+        at_a_desk("overtaken", |d| {
+            use cover::Snow;
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let look = |ms: u64, typed: u64| cover::work(d.shared, &mut d.shared.lock(), at(ms), || (Some(typed), None));
+            let told = |page: usize| only(&d.heard[page], &["idle"]).iter().map(|e| e["worked"].as_u64().unwrap()).collect::<Vec<_>>();
+            let ask = |page: usize, seq, snow| cover::asks(d.shared, &format!("overlay-{page}"), (d.pages[page], seq), snow, start).unwrap();
+            d.shared.lock().work = work::Work::new(start - Duration::from_secs(60));
+            ask(0, 2, Snow::Comes);
+            ask(0, 1, Snow::None);
+            look(0, 60_000);
+            assert_eq!(told(0), [60_000], "the older one came later");
+            // A key, which the first page hears of. Then the second one begins.
+            look(40, 0);
+            assert_eq!((told(0).len(), told(1).len()), (2, 0));
+            ask(1, 1, Snow::Comes);
+            look(80, 40);
+            assert_eq!(told(1), [40]);
+            ask(1, 2, Snow::Comes);
+            look(120, 80);
+            assert_eq!(told(1).len(), 1, "it goes on, and nothing is new");
         });
     }
 
@@ -4125,7 +4182,7 @@ mod tests {
             let at = |ms: u64| start + Duration::from_millis(ms);
             let look = |ms: u64, typed: Option<u64>, presses: Option<(u32, u64)>| cover::work(d.shared, &mut d.shared.lock(), at(ms), || (typed, presses));
             let told = |page: usize| only(&d.heard[page], &["idle"]).iter().map(|e| e["worked"].as_u64().unwrap()).collect::<Vec<_>>();
-            let ask = |snow| cover::asks(d.shared, "overlay-0", d.pages[0], snow, start).unwrap();
+            let ask = |snow| asks_now(d, 0, snow, start);
             d.shared.lock().work = work::Work::new(start - Duration::from_secs(60));
             ask(cover::Snow::None);
             cover::work(d.shared, &mut d.shared.lock(), start, || panic!("nothing comes yet"));

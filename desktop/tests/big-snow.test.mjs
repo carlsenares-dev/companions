@@ -9,8 +9,8 @@ import { servePages, startApp } from './fake-app.mjs';
 // One on a clock of its own: go(ms) lets time pass and plays what was to come by then.
 function page() {
   let at = 1000, waiting = [];
-  const asked = [], changes = [];
-  const it = createBigSnow({ page: 7, now: () => at, ask: question => asked.push(question.snow), changed: () => changes.push(it.free()),
+  const DAY = 1.8e12, asked = [], numbers = [], changes = [];
+  const it = createBigSnow({ page: 7, now: () => at, wall: () => DAY + at, ask: question => { asked.push(question.snow); numbers.push(question.seq); }, changed: () => changes.push(it.free()),
     later: (fn, ms) => { waiting.push({ fn, due: at + ms }); return waiting.length; } });
   const go = ms => {
     for (const end = at + ms; ;) {
@@ -24,10 +24,10 @@ function page() {
   // Every frame for so long, with the app's answer twice a second.
   const frames = (ms, answer) => {
     let said;
-    for (let t = 0; t < ms; t += 50) { if (answer !== undefined && t % 500 === 0) it.heard(answer); said = it.alone(); go(50); }
+    for (let t = 0; t < ms; t += 50) { if (answer !== undefined && t % 500 === 0) it.heard(answer, DAY + at); said = it.alone(); go(50); }
     return said;
   };
-  return { it, asked, changes, go, frames, timers: () => waiting.length };
+  return { it, asked, numbers, changes, go, frames, timers: () => waiting.length, time: () => DAY + at };
 }
 
 test('nobody asks the app until somebody wants to know, once a second then, and it ends by itself', () => {
@@ -51,15 +51,36 @@ test('nobody asks the app until somebody wants to know, once a second then, and 
 
 test('only true is true, and only for a second and a half', () => {
   for (const [answer, said] of [[true, true], [false, false], [null, null], [undefined, null], ['true', null], [1, null]]) {
-    const { it, go } = page();
+    const { it, go, time } = page();
     it.alone();
-    it.heard(answer);
+    it.heard(answer, time());
     assert.equal(it.alone(), said, String(answer));
     go(1400);
     assert.equal(it.alone(), said, String(answer));
     go(200);
     assert.equal(it.alone(), null, `${answer}, an old answer`);
   }
+});
+
+test('an answer that lay somewhere, or that came before a pause, is none', () => {
+  const { it, go, time, numbers, frames } = page();
+  it.alone();
+  const then = time();
+  go(1600);
+  it.alone();
+  it.heard(true, then);
+  assert.equal(it.alone(), null, 'the page only came to it now');
+  it.heard(true);
+  assert.equal(it.alone(), null, 'nobody knows from when');
+  it.heard(true, time());
+  assert.equal(it.alone(), true);
+  it.forget();
+  assert.equal(it.alone(), null, 'paused in between');
+  it.heard(true, time());
+  assert.equal(it.alone(), true);
+  // Its questions count up, so that one that was overtaken can be told.
+  frames(3000, true);
+  assert.deepEqual(numbers, numbers.map((_, i) => i + 1));
 });
 
 test('the app hears at once when they come and go, and clicks go through only while something lies on the glass', () => {
@@ -107,8 +128,13 @@ test('in an overlay: the weather gets it, the app answers, and with snow on the 
   await win.evaluate('window.asks = setInterval(() => { window.said = window.__companions.bigSnow.alone(); }, 30)');
   await soon(() => questions().includes('none'), 'the app is asked');
   assert.equal(await win.evaluate('window.said'), null);
-  win.send({ type: 'alone', alone: true });
+  win.send({ type: 'alone', alone: true, at: Date.now() });
   await soon(async () => await win.evaluate('window.said') === true, 'its answer is there');
+  // A pause in between: what it heard before is forgotten.
+  win.send({ type: 'alone', alone: true, at: Date.now() + 1000 });
+  win.send({ type: 'pause' });
+  await soon(async () => await win.evaluate('window.said') === null, 'nothing is known after a pause');
+  win.send({ type: 'resume', stretch: 99 });
   await win.evaluate("window.__companions.bigSnow.covers('building')");
   await soon(() => questions().includes('comes'), 'the app hears that they come');
   assert.ok(parts() > 0);

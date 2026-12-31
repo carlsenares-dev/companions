@@ -6,7 +6,7 @@
 //! off can leave such a 0 behind: then it counts as in use until that app uses it again.
 
 use ::windows::core::{HSTRING, PWSTR};
-use ::windows::Win32::Foundation::{ERROR_NO_MORE_ITEMS, ERROR_SUCCESS};
+use ::windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR};
 use ::windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_ENUMERATE_SUB_KEYS, KEY_QUERY_VALUE, RRF_RT_REG_QWORD,
 };
@@ -27,11 +27,11 @@ impl Drop for Key {
 }
 
 impl Key {
-    fn open(under: HKEY, name: &str) -> Option<Key> {
+    fn open(under: HKEY, name: &str) -> Result<Key, WIN32_ERROR> {
         let mut key = HKEY::default();
         // SAFETY: the name lives through the call, `key` is written on success only.
         let code = unsafe { RegOpenKeyExW(under, &HSTRING::from(name), None, KEY_ENUMERATE_SUB_KEYS | KEY_QUERY_VALUE, &mut key) };
-        (code == ERROR_SUCCESS).then_some(Key(key))
+        if code == ERROR_SUCCESS { Ok(Key(key)) } else { Err(code) }
     }
 
     /// The names of the keys in it. None: they can't be read.
@@ -53,26 +53,42 @@ impl Key {
         None
     }
 
-    fn time(&self, app: &str, name: &str) -> Option<u64> {
+    /// One of an app's times. None: it has none.
+    fn time(&self, app: &str, name: &str) -> Result<Option<u64>, WIN32_ERROR> {
         let (mut value, mut size) = (0u64, 8u32);
         // SAFETY: the names live through the call, and there is room for the eight bytes that type has.
         let code = unsafe {
             RegGetValueW(self.0, &HSTRING::from(app), &HSTRING::from(name), RRF_RT_REG_QWORD, None, Some((&mut value as *mut u64).cast()), Some(&mut size))
         };
-        (code == ERROR_SUCCESS && size == 8).then_some(value)
+        match code {
+            ERROR_SUCCESS => Ok(Some(value)),
+            ERROR_FILE_NOT_FOUND => Ok(None),
+            _ => Err(code),
+        }
     }
 
-    /// Whether one of the apps in this list uses it now. (An app without these times has never used it.)
+    /// Whether one of the apps in this list uses it now. (One that never began has never used it.) None: of one that can't be told, and no other does.
     fn in_use(&self) -> Option<bool> {
-        let now = |app: &String| self.time(app, "LastUsedTimeStart").is_some_and(|began| began > 0) && self.time(app, "LastUsedTimeStop") == Some(0);
-        Some(self.names()?.iter().any(now))
+        let mut sure = true;
+        for app in self.names()? {
+            match (self.time(&app, "LastUsedTimeStart"), self.time(&app, "LastUsedTimeStop")) {
+                (Ok(None | Some(0)), _) => {}
+                (Ok(Some(_)), Ok(None | Some(0))) => return Some(true),
+                (Ok(Some(_)), Ok(Some(_))) => {}
+                (Err(_), _) | (_, Err(_)) => sure = false,
+            }
+        }
+        sure.then_some(false)
     }
 }
 
 /// One of the two lists. None: there is none, or it can't be read.
 fn used(lists: &str, what: &str) -> Option<bool> {
-    let list = Key::open(HKEY_CURRENT_USER, &format!(r"{lists}\{what}"))?;
-    super::either(list.in_use(), || Key::open(list.0, PROGRAMS).map_or(Some(false), |programs| programs.in_use()))
+    let list = Key::open(HKEY_CURRENT_USER, &format!(r"{lists}\{what}")).ok()?;
+    super::either(list.in_use(), || match Key::open(list.0, PROGRAMS) {
+        Ok(programs) => programs.in_use(),
+        Err(code) => (code == ERROR_FILE_NOT_FOUND).then_some(false),
+    })
 }
 
 fn in_call_by(lists: &str) -> Option<bool> {

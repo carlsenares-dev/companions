@@ -7,7 +7,7 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use serde_json::json;
@@ -36,11 +36,23 @@ pub enum Snow {
     Over,
 }
 
-/// One page's question.
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Asked {
+/// One page's question: which page, its how manyth, whether snow comes, and until when it holds.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Question {
+    page: u64,
+    seq: u64,
     comes: bool,
-    until: Instant,
+    until: Option<Instant>,
+}
+
+impl Question {
+    fn holds(&self, now: Instant) -> bool {
+        self.until.is_some_and(|until| now < until)
+    }
+
+    fn comes(&self, now: Instant) -> bool {
+        self.comes && self.holds(now)
+    }
 }
 
 /// Of all pages together.
@@ -53,46 +65,50 @@ pub(super) struct Watch {
     told: Option<Instant>,
 }
 
-/// `full_screen`: on any monitor, or a presentation. `in_call` as `system::in_call` has it.
-fn alone(full_screen: bool, in_call: Option<bool>) -> Option<bool> {
-    if full_screen { Some(false) } else { in_call.map(|is| !is) }
-}
-
 fn asked(st: &State, now: Instant) -> bool {
-    st.overlays.iter().any(|o| !o.paused && o.asked.is_some_and(|a| now < a.until))
+    st.overlays.iter().any(|o| !o.paused && o.asked.holds(now))
 }
 
-/// The page of `label` asks. True: somebody has to begin to look.
-pub(super) fn asks(shared: &Shared, label: &str, page: u64, snow: Snow, now: Instant) -> Result<bool, String> {
+/// The page of `label` asks, for the `seq`th time (one can overtake another on its way). True: somebody has to begin to look.
+pub(super) fn asks(shared: &Shared, label: &str, (page, seq): (u64, u64), snow: Snow, now: Instant) -> Result<bool, String> {
     let mut st = shared.lock();
     let i = overlay_index(&st, label)?;
     let o = &mut st.overlays[i];
-    if !o.lease.is_from(page) {
-        return Ok(false); // (from the page before this one)
+    let before = o.asked;
+    if !o.lease.is_from(page) || (before.page == page && seq <= before.seq) {
+        return Ok(false);
     }
-    o.asked = (snow != Snow::Over).then_some(Asked { comes: snow == Snow::Comes, until: now + HOLDS });
+    o.asked = Question { page, seq, comes: snow == Snow::Comes, until: (snow != Snow::Over).then_some(now + HOLDS) };
+    if o.asked.comes(now) && !before.comes(now) {
+        st.watch.told = None; // (it hasn't heard of the last work yet, whoever else has)
+    }
     Ok(asked(&st, now) && !std::mem::replace(&mut st.watch.on, true))
 }
 
-/// Tells whoever asked. False: nobody does any more.
-pub(super) fn tell(shared: &Shared, in_call: Option<bool>, now: Instant) -> bool {
+/// Whether anybody still asks. If not, nobody looks any more.
+pub(super) fn goes_on(shared: &Shared, now: Instant) -> bool {
     let mut st = shared.lock();
-    if !asked(&st, now) || shared.stopping.load(Ordering::SeqCst) {
-        st.watch.on = false;
-        return false;
+    st.watch.on = asked(&st, now) && !shared.stopping.load(Ordering::SeqCst);
+    st.watch.on
+}
+
+/// Tells whoever asks: `in_call` as `system::in_call` had it at the time `at` (the computer's, in milliseconds since 1970).
+pub(super) fn tell(shared: &Shared, in_call: Option<bool>, at: u64, now: Instant) {
+    let st = shared.lock();
+    // (The overlays follow a moment after a snapshot. And with no monitors in it, as while one is plugged in, it says nothing.)
+    let seen = st.snapshot.as_ref().filter(|seen| !seen.monitors.is_empty());
+    let full_screen = st.overlays.iter().any(|o| o.fullscreen) || seen.is_some_and(|seen| !seen.fullscreen.is_empty());
+    let known = seen.is_some() && !st.rebuild && !st.waiting_for_desktop;
+    let alone = if full_screen || in_call == Some(true) { Some(false) } else { in_call.filter(|_| known).map(|_| true) };
+    for o in st.overlays.iter().filter(|o| !o.paused && o.asked.holds(now)) {
+        o.send(HostEvent::Alone { alone, at });
     }
-    let is = alone(st.overlays.iter().any(|o| o.fullscreen), in_call.filter(|_| !st.waiting_for_desktop));
-    for o in st.overlays.iter().filter(|o| !o.paused && o.asked.is_some_and(|a| now < a.until)) {
-        o.send(HostEvent::Alone { alone: is });
-    }
-    true
 }
 
 /// While big snow comes: looks for work, and tells the pages it comes to of any they haven't heard of. `input()`: what the system says of keys and presses
 /// (`system::typed_ms` and `system::presses`).
 pub(super) fn work(shared: &Shared, st: &mut State, now: Instant, input: impl FnOnce() -> (Option<u64>, Option<(u32, u64)>)) {
-    let comes = |a: Option<Asked>| a.is_some_and(|a| a.comes && now < a.until);
-    if shared.config.away || !st.overlays.iter().any(|o| !o.paused && comes(o.asked)) {
+    if shared.config.away || !st.overlays.iter().any(|o| !o.paused && o.asked.comes(now)) {
         (st.watch.looked, st.watch.told) = (None, None);
         return;
     }
@@ -109,20 +125,22 @@ pub(super) fn work(shared: &Shared, st: &mut State, now: Instant, input: impl Fn
     }
     st.watch.told = Some(at);
     let ms = shared.idle_ms();
-    for o in st.overlays.iter().filter(|o| !o.paused && comes(o.asked)) {
+    for o in st.overlays.iter().filter(|o| !o.paused && o.asked.comes(now)) {
         o.send(HostEvent::Idle { ms, active: false, worked: worked.as_millis() as u64 });
     }
 }
 
 /// The page wants to know whether its person is alone, for the next three seconds.
 #[tauri::command]
-pub async fn watch_alone(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, page: u64, snow: Snow) -> Result<(), String> {
-    if !asks(&overlays.shared, window.label(), page, snow, Instant::now())? {
+pub async fn watch_alone(window: WebviewWindow, overlays: tauri::State<'_, Overlays>, page: u64, seq: u64, snow: Snow) -> Result<(), String> {
+    if !asks(&overlays.shared, window.label(), (page, seq), snow, Instant::now())? {
         return Ok(());
     }
     let shared = Arc::clone(&overlays.shared);
     let spawned = std::thread::Builder::new().name("companions-alone".into()).spawn(move || {
-        while tell(&shared, crate::system::in_call(), Instant::now()) {
+        while goes_on(&shared, Instant::now()) {
+            let at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis() as u64);
+            tell(&shared, crate::system::in_call(), at, Instant::now());
             std::thread::sleep(EVERY);
         }
     });

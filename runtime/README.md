@@ -1456,7 +1456,7 @@ call. A host that can tell brings `bigSnow: { alone, covers }`, which the weathe
 
 - `alone()`: true when no microphone and no camera is in use and nothing fills a screen, false when one is, null when the host can't tell, or not yet. The
   first question may only start the look, so it is asked again and again, in every frame from when they begin to get ready until the last snow is gone, and anything but true then ends it.
-- `covers(what)`: `'building'` when they begin, `'glass'` from the first ball that bursts, `false` when all is clear again. Meanwhile the host has to tell of a person's work (its `idle` signal with
+- `covers(what)`: `'building'` when they begin, `'glass'` when the first ball leaves the hand (so that no click is lost once it bursts), `false` when all is clear again. Meanwhile the host has to tell of a person's work (its `idle` signal with
   `worked`) as soon as it sees it, and with `'glass'` nothing on the page takes a click: all of them go to what is below.
 
 The desktop app has this (`desktop/app/big-snow.js`); the preview and a website don't.

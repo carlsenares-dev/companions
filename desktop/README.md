@@ -456,7 +456,7 @@ Known limits of what is kept:
   the system doesn't say, and anything but true means no big snow. Nobody looks unless a page asks, and the look ends three seconds after the last question. It is only whether: neither is ever opened, which app it is isn't
   asked, and nothing is kept or written down. On macOS that comes from Core Audio and Core Media I/O (`system/macos/calls.rs`; before macOS 14 sound on a headset with a microphone counts, too), on Windows from the
   list behind Settings > Privacy & security > Microphone (`system/windows_calls.rs`; Microsoft doesn't describe it). While they get ready and until all is
-  clear again the pages hear of work as soon as it is seen (within about 40 ms), and with snow on the glass no page takes a click. Somebody who shares the screen without a microphone and a camera isn't
+  clear again the pages hear of work as soon as it is seen (within about 40 ms; a press so short that only the system counted it, within 140), and with snow on the glass no page takes a click. Somebody who shares the screen without a microphone and a camera isn't
   noticed.
 - **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
   gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's

@@ -518,6 +518,7 @@ async function hostEvent(event) {
     case 'pause':
       paused = true;
       lease.pause();
+      bigSnow.forget();
       for (const e of asked) shown(e, { played: false, reason: 'paused' });
       asked.clear();
       update();
@@ -558,7 +559,7 @@ async function hostEvent(event) {
       if (event.key === KEYS.extraSharp) sharpen();
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
       break;
-    case 'alone': bigSnow.heard(event.alone); break;
+    case 'alone': bigSnow.heard(event.alone, event.at); break;
     case 'power': pacer.setMode(event.mode); break;
     case 'mode':
       // (One on its way when this page got its first state can be older than that.)

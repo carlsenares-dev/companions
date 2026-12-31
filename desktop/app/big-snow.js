@@ -11,10 +11,11 @@ const AGAIN = 1000;                          // ms: how often the app is asked m
 const FRESH = 1500;                          // ms: an answer that is older than this is none
 const SILENT = 2000;                         // ms: as long as this without a question, and nobody wants to know any more
 
-export function createBigSnow({ page, ask, changed, now = () => performance.now(), later = setTimeout }) {
-  let answer = null, answered = -Infinity, asked = -Infinity, state = false, timer = null;
+// (`wall`: the computer's time. An answer brings its own, since it can lie here a while until the page comes to it, or while the computer sleeps.)
+export function createBigSnow({ page, ask, changed, now = () => performance.now(), wall = () => Date.now(), later = setTimeout }) {
+  let answer = null, from = -Infinity, asked = -Infinity, state = false, timer = null, seq = 0;
   const wanted = () => now() - asked < SILENT;
-  const send = () => ask({ page, snow: !wanted() ? 'over' : state ? 'comes' : 'none' });
+  const send = () => ask({ page, seq: ++seq, snow: !wanted() ? 'over' : state ? 'comes' : 'none' });
   function goesOn() {
     timer = null;
     send();
@@ -32,14 +33,16 @@ export function createBigSnow({ page, ask, changed, now = () => performance.now(
       const first = !wanted();
       asked = now();
       if (first) { answer = null; timer ??= later(goesOn, 0); }
-      return now() - answered < FRESH ? answer : null;
+      return Math.abs(wall() - from) < FRESH ? answer : null;
     },
     covers(what) {
       const before = become(what === 'building' || what === 'glass' ? what : false);
       if (!before !== !state && wanted()) send();
     },
-    // The app's answer.
-    heard(is) { answer = typeof is === 'boolean' ? is : null; answered = now(); },
+    // The app's answer, as it was at that time.
+    heard(is, at) { answer = typeof is === 'boolean' ? is : null; from = at; },
+    // The page stands still from now on: what it knows is old when it goes on.
+    forget() { answer = null; },
     // Whether clicks go to what lies below, whoever stands there.
     free: () => state === 'glass' && wanted(),
   };
