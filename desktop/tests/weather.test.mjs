@@ -228,7 +228,8 @@ test("the app's own hint goes first: until it was said, or can not be said any m
 });
 
 test('a weather that can not be loaded costs nobody anything', { timeout: 120000 }, async t => {
-  const { app, overlays } = await start(t, `throw new Error('no weather today');`, { weather: 'snow' });
+  // (with-big.js, which the app loads, takes createWeather from it: without one it would fail before a line of it runs, with the browser's own words.)
+  const { app, overlays } = await start(t, `export const createWeather = null;\nthrow new Error('no weather today');`, { weather: 'snow' });
   for (const win of overlays) {
     const about = () => win.page.logs.filter(l => JSON.stringify(l).includes('no weather today')).length;
     for (const end = Date.now() + 5000; Date.now() < end && !about(); await sleep(20)) { /* it's on its way */ }
