@@ -114,9 +114,10 @@ export function eachPlace(visit, ms, after, now = clockNow()) {
 }
 // How far it went over the last `ms` (canvas pixels): a lot of it wakes sleepers (the runtime).
 export const travelled = (ms, now = clockNow()) => (pt.here ? way(now - ms) : 0);
-// The person is working with it: typing, clicking, scrolling or dragging just now, or it just
+// The person is busy: typing, clicking, scrolling or dragging just now. They are working with it: that, or it just
 // moved with purpose.
-export const working = (now = clockNow()) => pt.pressed || now - pt.busyAt < BUSY_AFTER || now - pt.hurryAt < PURPOSE_AFTER;
+export const busy = (now = clockNow()) => pt.pressed || now - pt.busyAt < BUSY_AFTER;
+export const working = (now = clockNow()) => busy(now) || now - pt.hurryAt < PURPOSE_AFTER;
 // Their hand alone, on whatever it presses, a thing of ours too (runtime/work.js leaves those out): when it last began to press,
 // and for how long it has let go by now (0 while it holds something).
 export const pressBegan = () => pt.pressAt;

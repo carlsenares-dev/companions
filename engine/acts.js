@@ -21,6 +21,7 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
+import { greeter, canGreet } from './greeter.js';
 import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
@@ -304,8 +305,10 @@ export async function happyHop(g, hops = 2) {
   }
 }
 
+// A happy hop with hearts, or its own way of saying hello.
 export async function clicked(g) {
-  const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
+  const me = g.me, s = me.s, p = me.pose, eyes = p.eyes, hello = canGreet(me) && greeter(me);
+  if (hello) return hello.greets(g, 'click');
   p.eyes = 'closed';
   for (let k = 0; k < 3; k++) later(() => {
     if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
@@ -795,10 +798,18 @@ async function dwell(ms, g, state) {
     else if ((old || r >= 0.52) && r < 0.52 + level.own) await somethingOfItsOwn(g);
     // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
     // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
+    // One with a greeting of its own says hello to a pointer that comes to it.
     let waitingForPointer = false;
+    const hello = greeter(me);
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end && !me.aside;) {
       if (me.restAgain) return null;
       const noticed = hooks.weather?.notice(me);
+      if (!noticed && noticed !== false && hello?.invited(me) && canGreet(me)) {
+        me.idle = false;
+        await during(g, admit(me, 'greet'), g => hello.greets(g, 'near'));
+        if (cleans(g)) me.idle = true;
+        break;
+      }
       const decision = noticed?.decision ?? (noticed ? admit(me, { id: noticed.id, turn: true })
         : noticed !== false && !waitingForPointer && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
       if (decision) {

@@ -16,6 +16,7 @@ import { whileSeen } from './hidden.js';
 import { insideOf } from './inside.js';
 import { riderOf, rides } from './ride.js';
 import { stuck } from './stuck.js';
+import { canGreet, greeter } from '../greeter.js';
 
 const HOP = 4;                       // up to so high (its pixels) it's still on what it walks along, as for the runtime
 const hangs = me => me.anchor?.rest === 'hang';
@@ -107,7 +108,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     const stands = () => { if (mark.sits === rider) mark.sits = null; };
     mark.rides = mark.sits = rider;
     seat.reserve(rider);
-    if (react(me, reaction, { dir, ...afterwards(mark, thrown), seat, rider, leaves, stands }, () => { leaves(); rider.out(); stands(); })) {
+    if (react(me, reaction, { dir, ...afterwards(me, mark, thrown), seat, rider, leaves, stands }, () => { leaves(); rider.out(); stands(); })) {
       rider.runs();
       // (What stuck to one whose eyes look out over the ball is under that with the rest of it, not on its eyes.)
       const { stalks, x, y } = rider.it;
@@ -117,10 +118,12 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     leaves(); stands();
     return false;
   }
-  // What comes after it: with one hit too many it ducks, else it may throw one back.
-  function afterwards(mark, thrown) {
+  // What comes after it: with one hit too many it ducks, else it may throw one back. One with a greeting of its own asks for peace with it after the
+  // person's second.
+  function afterwards(me, mark, thrown) {
     const ducks = mark.times.length >= many && { begin() { mark.times = []; mark.ducks = true; }, over: () => mark.over, end() { mark.ducks = false; } };
-    const last = thrown && !ducks ? mark.back ?? back : null;
+    const hello = mark.times.length === 2 && greeter(me), peace = g => { if (canGreet(me) && !idleIsHeld() && !me.evil && !keepsStill(me)) return hello.greets(g, 'peace'); };
+    const last = thrown && !ducks ? mark.back ?? (hello ? peace : back) : null;
     return { ducks, back: last && whileSeen(last) };
   }
   // What it does about it: the first line that fits. Whether it was bowled over.
@@ -129,7 +132,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     if (flies(me) && !hard) return false;
     const loose = me.sleeping || hangs(me) || flies(me);                                  // (these fall whether they are at Still or not)
     const reaction = hard && (loose || !keepsStill(me)) ? bowled : hangs(me) ? swings : flinches;
-    return react(me, reaction, { by: ball.from, dir, ...afterwards(mark, ball.thrown) }) && reaction === bowled;
+    return react(me, reaction, { by: ball.from, dir, ...afterwards(me, mark, ball.thrown) }) && reaction === bowled;
   }
   // The way there for both: a reaction(g, { kind, contact, off, ...more }) of reactions.js, ride.js or stuck.js. `ends`: also to be put back when it's over.
   function react(me, reaction, { by, ...more } = {}, ends = null) {

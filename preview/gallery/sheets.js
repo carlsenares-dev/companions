@@ -119,7 +119,7 @@ import { hug as cupidHug } from '../../engine/abilities/hugmother.js';
 import { touch as hornTouch } from '../../engine/abilities/hornmagic.js';
 import { trick as leafTrick } from '../../engine/abilities/leaftrick.js';
 import { hug as octoHug } from '../../engine/abilities/bighug.js';
-import { bowToYou, contest } from '../../engine/abilities/playerbows.js';
+import playerbows, { bowToYou, contest } from '../../engine/abilities/playerbows.js';
 import { likeness } from '../../engine/abilities/playerlikeness.js';
 import { sortFew, findOne } from '../../engine/abilities/playerpockets.js';
 import { swap as swapBlocks } from '../../engine/abilities/playerswap.js';
@@ -2333,6 +2333,11 @@ const STRIPS = [
       { design: testDesign('gardener'), label: `${{ crouch: 'Crouching', block: 'Sword up', swing: 'Cutting' }[how]}\n${friend ? `to ${friend.name}` : 'to you'}`, setup: me => { me.demo = { how, back }; },
         scene: { start: [0, friend ? 16 : 28] }, with: friend ? [{ design: friend, start: [0, 40] }] : [] })),
     run: (g, w, [friend]) => (friend ? contest([g, friend], g.me.demo.how, g.me.demo.back) : bowToYou(g, g.me.demo.how)) },
+  // ... and how they answer you.
+  { id: 'player-hello-you', title: 'Player skins: hello to you', S: 3, w: 36, h: 34, frames: 18, wrap: 9, start: [0, 18], blocks: [[0, 36, 6]],
+    about: 'Clicked, it crouches twice and sends a heart. When the pointer comes to it and stays a moment, it looks there and crouches a few times. Hit by the second snowball, it crouches to ask for peace, waits whether another one comes, and is friends again.',
+    rows: () => [['click', 'Clicked'], ['near', 'The pointer\ncame to it'], ['peace', 'Peace, after the\nsecond snowball']].map(([why, label]) => ({ design: testDesign('gardener'), label, setup: me => { me.demo = { why }; } })),
+    run: g => playerbows.toYou.greets(g, g.me.demo.why) },
   // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
   { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
     about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',
