@@ -87,7 +87,7 @@ pub fn in_call() -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ::windows::Win32::System::Registry::{RegDeleteTreeW, RegSetKeyValueW, REG_QWORD};
+    use ::windows::Win32::System::Registry::{RegDeleteTreeW, RegSetKeyValueW, REG_DWORD, REG_QWORD};
 
     /// A list of its own, gone with it.
     struct Made(String);
@@ -131,6 +131,22 @@ mod tests {
         assert!(unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(format!(r"{}\webcam", made.0))) } == ERROR_SUCCESS);
         made.app(r"microphone\an.app_1", 500, 0);
         assert_eq!(made.says(), Some(true));
+    }
+
+    #[test]
+    fn a_time_that_cannot_be_read_is_no_no() {
+        let made = Made(format!(r"Software\CompanionsTest-calls-unread-{}", std::process::id()));
+        for list in ["microphone", "webcam"] {
+            made.app(&format!(r"{list}\NonPackaged\C:#Programs#call.exe"), 100, 200);
+        }
+        assert_eq!(made.says(), Some(false));
+        // (Another type stands for whatever else keeps it from being read.)
+        let key = HSTRING::from(format!(r"{}\microphone\NonPackaged\C:#Programs#call.exe", made.0));
+        let code = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &key, &HSTRING::from("LastUsedTimeStop"), REG_DWORD.0, Some((&5u32 as *const u32).cast()), 4) };
+        assert_eq!(code, ERROR_SUCCESS);
+        assert_eq!(made.says(), None);
+        made.app(r"webcam\an.app_1", 300, 0);
+        assert_eq!(made.says(), Some(true), "another one says enough");
     }
 
     /// (What it says depends on the computer.)
