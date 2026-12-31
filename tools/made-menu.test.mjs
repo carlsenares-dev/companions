@@ -20,8 +20,7 @@ function start(t, made = {}, more = {}) {
   const undo = createUndo({ container, redraw() {} });
   const tell = change => { for (const fn of listeners) fn(change); };
   const menu = createMadeMenu({
-    // (Nobody is asked here before a file is opened: that is in made-trust.test.mjs.)
-    runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), getPreference: () => 'false', on: (type, fn) => { listeners.push(fn); return () => {}; } },
+    runtime: { inspect: { all }, getOptions: () => ({ companions, alive: true }), on: (type, fn) => { listeners.push(fn); return () => {}; } },
     made: { on: () => () => {}, maxBytes: 9, maxFile: 40, isMade: () => true, get: () => ({ source: null, notes: null, locked: false }),
       addSkin: async () => ({ refused: { code: 'size', text: 'No.' } }), change: async id => ({ id }), useFile: async id => ({ id }), remove: async id => { gone(id); return { id }; }, ...made },
     container, undo, redraw() { drawn++; }, focus() {}, goTo() {}, leavePage() {}, hold() {}, seesCard: () => true, show: id => shown.push(id), showMake: () => shown.push('make'), ...more,

@@ -316,7 +316,8 @@
   "moves": {
     "walk": "loosespoon",
     "travel": [
-      "firetail"
+      "firetail",
+      "stackfall"
     ],
     "attack": "bucketcatch",
     "sleep": "toolstand",

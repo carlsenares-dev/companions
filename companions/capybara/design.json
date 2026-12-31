@@ -157,7 +157,7 @@
   "moves": {
     "walk": "profile",
     "pace": 0.6,
-    "travel": ["lazyriver"],
+    "travel": ["lazyriver", "ringfloat"],
     "no": ["lean"],
     "attack": "unbothered",
     "sleep": "loaf",

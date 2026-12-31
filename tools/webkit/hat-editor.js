@@ -26,14 +26,6 @@ export function hatParts({ at: tellAt, open: openAny, check, until, frame, pause
     async hat() {
       const me = await open('bit');
       check('a new hat begins with a choice of hats and nothing else', me.all('.ed-starts .ed-begin').length >= 5 && !me.one('.ed-grid').getClientRects().length && me.hat() === null, { hats: me.all('.ed-starts .ed-begin').length });
-      const narrow = await open('bit', { size: [360, 640] }), cards = narrow.all('.ed-starts .ed-begin');
-      narrow.one('[data-focus="start:wizard"] b').textContent = 'Шляпа волшебника'; await frame(); await frame();
-      const cut = cards.filter(card => {
-        const its = card.getBoundingClientRect(), words = document.createRange(); words.selectNodeContents(card.querySelector('b'));
-        return [...words.getClientRects(), card.querySelector('canvas').getBoundingClientRect()].some(b => b.left < its.left - 0.5 || b.right > its.right + 0.5);
-      });
-      check('in a narrow window the picture and the words of each stay on its card, also long ones', cards.length > 4 && !cut.length, { cut: cut.map(card => card.dataset.focus) });
-      narrow.close();
       await me.click('[data-focus="start:cap"]');
       check('one that is taken is a hat at once, and it’s on the grid', !!hatOf(me.hat()) && !!me.one('.ed-grid').getClientRects().length && me.hat().over === 'bit', me.hat());
       await until(() => /^my-000000000001:/.test(me.wears() ?? ''), 15000);

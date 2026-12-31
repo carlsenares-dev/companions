@@ -356,8 +356,8 @@ test('no two pages have a text of the same name, and each begins with its page',
 });
 
 // One word in English and several in other languages, where “new” follows what is new: new companions (frame.newOnes), a new skin, a new animation;
-// “never” is what nobody does (everyone.never) or where nobody goes (appNever), and “all” is all companions (frame.all) or all apps (all).
-const APART = ['looks.newSkin', 'moves.own.new', 'everyone.never', 'frame.all'];
+// and “never” is what nobody does (everyone.never) or where nobody goes (appNever).
+const APART = ['looks.newSkin', 'moves.own.new', 'everyone.never'];
 test('a sentence that is there already is used, not written again', () => {
   const old = new Map(Object.entries(STRINGS).filter(([key]) => !(key in TEXTS)).map(([key, text]) => [text, key]));
   assert.deepEqual(Object.entries(TEXTS).filter(([key, text]) => old.has(text) && !APART.includes(key)).map(([key, text]) => `${key} is ${old.get(text)}`), []);

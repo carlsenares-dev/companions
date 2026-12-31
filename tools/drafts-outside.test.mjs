@@ -694,8 +694,7 @@ scenario('a rename that comes while Use waits for its answer wins, and the drawi
   assert.equal(madeAt(wire, first).design.name, 'Stone');
   assert.equal(answer.id, first, JSON.stringify(answer));
   assert.deepEqual(madeAt(wire, first).source, edit);
-  const { name, source } = draftAt(wire, first);
-  assert.deepEqual([name, source], ['River', edit], 'the draft stays: the name in it is in no file any more');
+  assert.ok(!live(wire.stores.draft.now(first)), 'nothing unfinished is left: the drawing is the companion’s, the name was changed after it');
 }));
 
 scenario('use cannot remove a newer draft kept by another window before its reply', world(async wire => {

@@ -417,7 +417,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "inchworm",
-    "travel": ["clothesline"],
+    "travel": ["clothesline", "windsock"],
     "attack": "elasticsnap",
     "sleep": "sockball",
     "idle": ["mirrortwin", "sockmatch", "loosethread"],

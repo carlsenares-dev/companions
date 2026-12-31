@@ -2051,6 +2051,26 @@ const JERKED = { S: 3, w: 112, h: 62, frames: 18, wrap: 6, ms: 2700, start: ['dr
   run: async (g, w) => { const { me } = g; if (me.stripRest === 'hang') { arrive(me, hangSpot(me, { near: me })); snapShape(me); } await wait(60000, g); } };
 const TRAVEL_DOWN = { S: 3, w: 64, h: 60, frames: 7, start: [0, 10], blocks: [[2, 26, 40]] };
 
+// Everybody with a way down of its own, by what carries them.
+const DOWN = [
+  ['cover', 'under something', 'Held up or spread out over them: a leaf, a cloak, a loose sheet of paper.',
+    'leprechaun sherlock loose-shadow paint octopus kappa frankenstein blue-jackal nutcracker clippy packet red-hood dracula spider matryoshka'],
+  ['wings', 'wings and rotors', 'Real wings, borrowed ones and what turns fast enough to be one.',
+    'android duo pigeon pegasus hannah hermes origami mail lisp-alien cthulhu word dino zombie clawd'],
+  ['air', 'bubbles, foam and balloons', 'Puffed up, in a bubble or under something light.',
+    'coffee duck sheep tardigrade axolotl frog unread steam slime baku mine teams'],
+  ['ride', 'something to ride on', 'It comes along under them, and most of them balance.',
+    'red-panda hamster heinzel raccoon duke lucky-cat cow capybara nessie slonik kitsune anubis easter-bunny'],
+  ['line', 'hung, held and let down', 'By a rope, a vine, a tape, a tail or somebody else.',
+    'anansi sloth robin-hood cassette notion jiangshi ratatoskr dog hermit-crab firefox clock pinocchio'],
+  ['steps', 'step by step', 'Not in one go: from one thing to the next, or one beat after the other.',
+    'chrome spotify discord nota-bot koro skeleton snake terminal vscode excel obsidian cursor mantis-shrimp mona-lisa'],
+  ['odd', 'falling in a strange way', 'Nothing falls like this, apart from them.',
+    'almost lag qubit rgb kratt scream white-rabbit odd-sock floppy ferris explorer lull cheshire-cat pig'],
+  ['landing', 'it is the landing that counts', 'Down they come. What matters is how it ends.',
+    'ahuizotl chicken-hut fox hedgehog recycle-bin goldfish humpty-dumpty panda gopher'],
+];
+
 // Cupid as his love arrows show him: without his big attack, which has strips of its own.
 const onlyArrows = cupid => ({ ...cupid, fight: { ...cupid.fight, ultra: undefined } });
 
@@ -2245,6 +2265,11 @@ const STRIPS = [
     about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
     run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
+  ...DOWN.map(([id, title, about, who]) => ({
+    id: 'down-' + id, title: 'Ways down: ' + title, about, cast: who.split(' '), S: 2, w: 84, h: 116, frames: 14, start: [0, 18], blocks: [[2, 26, 78]],
+    rows: ds => Object.values(ds).map(design => ({ design, label: design.name })),
+    run: (g, w) => travelTo(floorSpot(60, w), g, g.me.design.moves.travel.find(name => ability(name).down)),
+  })),
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
     rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>

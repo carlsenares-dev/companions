@@ -218,7 +218,7 @@ for (const [what, [does, after]] of Object.entries(CHANGES)) {
     await w.restart();
     assert.deepEqual([shades(w), picture(sourceIn(w)), w.drafts().size], [after, picture(drawn(3)), 0]);
   }, { as: [true] });
-  each(`the same after a start: what is ${what} stays like that, and the draft stays, too, when it still says otherwise`, async (w, window) => {
+  each(`the same after a start: what is ${what} stays like that, and the draft is among the deleted ones when it still says otherwise`, async (w, window) => {
     w.refuse.add('drafts.remove');
     assert.equal((await same(window, drawn(2))).became, 'kept');
     w.refuse.clear();
@@ -230,8 +230,8 @@ for (const [what, [does, after]] of Object.entries(CHANGES)) {
       const { source, name } = await next.drafts.open(ID);
       assert.equal((await next.drafts.use(ID, { source, design: designOf(source), name })).became, 'kept');
     }
-    assert.deepEqual([shades(w), (await w.gone()).drafts], [after, []]);
-    assert.deepEqual([...w.drafts().values()].map(text => readDraft(text).source.skins), isCopy ? [] : [START.skins]);
+    assert.deepEqual([shades(w), w.drafts().size], [after, 0]);
+    assert.deepEqual((await w.gone()).drafts.map(text => readDraft(text).source.skins), isCopy ? [] : [START.skins]);
   }, { as: [true] });
 }
 each('it stops between the companion and its draft, and nothing was changed: the draft goes at the next start', async (w, window) => {

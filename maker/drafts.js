@@ -68,7 +68,6 @@
 import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
-import { lastSave } from '../runtime/made.js';
 import { t } from '../ui/strings.js';
 import { refuse as refuseIn } from './companions.js';
 import { changedActs, drawingMarks } from './drawing-marks.js';
@@ -179,16 +178,12 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   }
   // Takes one away that isn't needed any more, if it's still this one. Only here one can go for good, and only when it's sure that all of it is
   // kept in the companion `into`. What this page knows of that can be old, so the host is told the number of the file it was seen in, and takes
-  // the draft away only while the file still has that one. When it hasn't, the draft stays, and is looked at again at the next start and when
-  // somebody opens it.
-  // Whatever isn't sure stays where it is, unfinished, until somebody uses or discards it. rev: the number this page has read or written itself.
-  // usedIn: { into, rev } from whoever has just written it there, for a draft that doesn't say itself what was used (retiring in useNow).
-  // by: the number that the "Use it" it goes with has got for that file (pressedAt). With another one there by now, it stays.
-  // isEmptied: its editor says that nothing is left of it. The undo of a discard before it is over then, but not that of a deletion.
-  // isNewer: it was never used, and goes on as the draft of `into`, where it is by now. So this one goes as with any deletion, and is among the
-  // deleted ones. Null: it stays, or it's another one by now.
+  // the draft away only while the file still has that one. When it hasn't, this looks there again, and asks once more when something newer is
+  // known of it. Else the draft stays, and the next start looks again.
+  // Whatever isn't sure goes as with any deletion, and is among the deleted ones; or stays where it is (isTidying: nobody has asked for it to
+  // go). isEmptied: its editor says that nothing is left of it. The undo of a discard before it is over then, but not that of a deletion. Null:
+  // it's another one by now, or it can't be taken away.
   const outdated = new Map();                                  // a draft's id -> the `kept` the host has said no to. That number never comes back
-  const isOutdated = (id, { into, rev }) => outdated.get(id)?.into === into && outdated.get(id).rev === rev;
   // A joined body still carries the editor's older copy. Check the whole
   // result of the join, including its palette, before retiring that copy.
   async function joinedIn(id, file, written) {
@@ -202,28 +197,25 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const joined = joinPlays(withSkins(file.source, now.source.skins ?? []), now.source, now.name);
     return joined.source && mark(joined.source) === mark(now.source) ? now.kept : null;
   }
-  async function clear(id, rev, { into = id, written, by, isEmptied = false, usedIn, isNewer = false } = {}) {
-    const file = there(id);
-    if (file?.rev !== rev || isLocked(id)) return null;
-    let used = isEmptied || (usedIn ?? keptIn(id, file, into));
-    if (!used && file.body && id === into) used = await joinedIn(id, file, written);
-    if (by !== undefined && used?.into && used.rev !== by) used = null;
-    if (used ? used.into && isOutdated(id, used) : !isNewer) return null;   // (outdated: nothing newer is known)
-    try {
-      const gone = await store.ask(host.drafts.remove(id, rev, used ?? false));
-      taken.delete(id);
-      outdated.delete(id);
-      return gone;
-    } catch (error) {
-      if (used?.into && error?.code === 'changed' && error.now?.rev === rev) outdated.set(id, used);
-      return null;
+  async function clear(id, rev, { into = id, written, isEmptied = false, isTidying = false } = {}) {
+    for (;;) {
+      const file = there(id);
+      if (file?.rev !== rev || isLocked(id)) return null;
+      let used = isEmptied || keptIn(id, file, into);
+      if (!used && file.body && id === into) used = await joinedIn(id, file, written);
+      const before = outdated.get(id);
+      if (!used && (isTidying || file.source?.pending)) return null;
+      if (used && before && used.into === before.into && used.rev === before.rev) return null;   // (nothing newer is known)
+      try {
+        const gone = await store.ask(host.drafts.remove(id, rev, used ?? false));
+        taken.delete(id);
+        outdated.delete(id);
+        return gone;
+      } catch (error) {
+        if (!used?.into || error?.code !== 'changed' || error.now?.rev !== rev) return null;
+        outdated.set(id, used);
+      }
     }
-  }
-  // Before a "Use it" writes to this one: a function that gives the number it has got for the file then. (Without a write of its own, since
-  // all of that was there already, the one that was known before.) into: that file, where it's known from the beginning.
-  function pressedAt(id, into) {
-    const kept = () => made.drawing(id)?.kept, before = kept()?.rev ?? 0;
-    return () => Math.max(before, lastSave(host.files ?? host, into ?? kept()?.into));
   }
 
   const live = () => [...others.values(), ...[...files].filter(([, file]) => file.text !== null).map(([id, file]) => ({ id, ...file }))];
@@ -241,7 +233,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (file.source?.deleted && !file.locked) await finishDeleted(file);
     }
     if (group && made.hasDrawings?.()) await group.recover();
-    for (const id of files.keys()) if (there(id)) clear(id, there(id).rev);   // (when it can't be done, at the next start)
+    for (const id of files.keys()) if (there(id)) clear(id, there(id).rev, { isTidying: true });   // (when it can't be done, at the next start)
     for (const id of new Set([...left, ...problems.map(one => one.id)])) tell(id);   // (no change ever comes of these)
   })();
 
@@ -255,7 +247,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // ---------- what this page works on ----------
   // id -> { id, state, unsent, ... }. state: what the editor asks the host to keep, and its base once the host confirms it.
   // It can be a drawing { source, name, enablePointer, fromPicture } or a snapshot { source, name, id, text }.
-  // A snapshot with no text asks for this page's draft to go: nothing is left in it, or it was used (usedIn, as for clear). Unsent: the host hasn't confirmed the state yet.
+  // A snapshot with no text asks for this page's draft to go. Unsent: the host hasn't confirmed the state yet.
   //   base { rev, text }: the draft it was painted on (text null: there was none), and the number the next save builds
   //   on. Both are what this page has read or written itself, never only heard of
   //   isEarlier: that draft was there already when it was opened here, so somebody has begun it before
@@ -264,7 +256,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   //   from: the id it had, until it's said that it goes on as a new one (beside)
   //   sending: the save under way, one at a time, of the state `sent`; soon: another one right after it; timer: when the
   //   next one is due; first: the state "Use it" was pressed with, which goes before anything newer
-  //   old: { id, rev, into, by, isNewer } the draft it still has under the id it had, which goes once it's kept under its new one (clearOld). into: the
+  //   old: { id, rev, into } the draft it still has under the id it had, which goes once it's kept under its new one (clearOld). into: the
   //   companion it was used as
   //   retry: that is only because the last one was refused; waiting: who waits for an answer
   //   tried: the texts that were sent and never answered, so the host can have them. (Not those it refused, with a code: when it has the same
@@ -412,10 +404,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       if (rev) kept(w, rev, text);
       else if (code !== 'changed' && code !== 'newer') return refused(w, code, noRoom);
     } else if (text === null && file) {
-      const { usedIn } = state, gone = await clear(w.id, file.rev, usedIn ? { usedIn } : { isEmptied: true });
+      const gone = await clear(w.id, file.rev, { isEmptied: true });
       if (gone) Object.assign(w, { base: { rev: gone.rev, text: null }, isEarlier: false });
-      // (What it was used in has changed since or is gone, so it stays. Asking again would change nothing.)
-      else if (there(w.id)?.rev === file.rev && !(usedIn && isOutdated(w.id, usedIn))) return refused(w, 'not-saved');
+      else if (there(w.id)?.rev === file.rev) return refused(w, 'not-saved');
     }
     return empty;
   }
@@ -461,8 +452,8 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   }
   // As long as nobody has changed it since and it isn't open here again. When that can't be done, after the next save.
   async function clearOld(w) {
-    const { id, rev, ...how } = w.old;
-    if (work.has(id) || there(id)?.rev !== rev || await clear(id, rev, how)) w.old = null;
+    const { id, rev, into } = w.old;
+    if (work.has(id) || there(id)?.rev !== rev || await clear(id, rev, { into })) w.old = null;
   }
   function later(w, ms) {
     clearTimeout(w.timer);
@@ -485,7 +476,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (!w.timer || w.retry) later(w, wait);
     return new Promise(resolve => w.waiting.push(resolve));
   }
-  const emptyDraft = usedIn => ({ source: null, name: null, text: null, usedIn });
+  const emptyDraft = () => ({ source: null, name: null, text: null });
   function pause(w) {
     w.paused = true;
     clearTimeout(w.timer);
@@ -535,7 +526,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       await removing.sending;
       if (removing.state.text === null) { clearTimeout(removing.timer); removing.unsent = false; }
     }
-    if (there(id) && !work.get(id)?.unsent) await clear(id, there(id).rev);
+    if (there(id) && !work.get(id)?.unsent) await clear(id, there(id).rev, { isTidying: true });
     const held = work.get(id), file = there(id), now = made.drawing(id);
     if (held?.unsent && held.state.source) {
       const { state } = held, source = asItGoes(held, state.source);
@@ -570,9 +561,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // ---------- Use it ----------
   // Save the requested draft, then apply what is on screen. A template can supply a separate draft that was already requested by keep or Undo.
   // Capture what is replaced before the caller can send a newer step. Callers must reach use without awaiting first.
-  // Any later request takes precedence for the draft. Once use succeeds, the draft goes if it's still the one from the beginning, and the host
-  // still has what it was used in: as this page knows it with all that the draft says, or for a separate draft with the number that this very
-  // use has got for it (usedIn in the answer of addDrawn and changeDrawn). Where that isn't known, it stays.
+  // Any later request takes precedence for the draft. Once use succeeds, the draft goes if it's still the one from the beginning.
   // A companion that is there keeps the skins it has (changeDrawn in maker/companions.js), and a new one gets the copy in the draft.
   function use(id, what, draft) {
     const w = at(id);
@@ -602,7 +591,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const isAnother = w.was === null && await hasSkinsAlone(draft, source);
     // (The same drawing: a use that was stopped before its draft went. next: what would be kept now.)
     const fits = (now, next = source) => !isAnother && (mark(now) === w.was || mark(now) === mark(next));
-    let into = draft, done, got = pressedAt(into);
+    let into = draft, done;
     const record = w.record && { ...w.record, touched: w.touches === touches ? w.record.touched : touched };
     if (made.drawing(into)) done = await made.changeDrawn(into, { ...drawn, name: called }, fits, record);
     else done = w.was === null ? await made.addDrawn(into, { ...drawn, name: called, fromPicture: state?.fromPicture }) : refuse('gone');
@@ -611,7 +600,6 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const why = done.refused?.code === 'only-there' ? done.refused.text : t('made.draft.usedAsNew');
     if (['changed', 'gone', 'newer', 'only-there'].includes(done.refused?.code) || (done.id && !isHere(into))) {
       into = newId(draft);
-      got = pressedAt(into);
       follows(into, draft);
       done = await made.addDrawn(into, { ...drawn, name: what.name === '' ? null : called ?? w.called, fromPicture: state?.fromPicture });
       if (done.id && !isHere(into)) done = refuse('gone');
@@ -631,17 +619,16 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (done.refused?.code === 'not-picked') return { id: draft, became: 'refused', refused: done.refused };
     if (done.refused) return { id: draft, became: 'refused', ...refuse(done.refused.code, 'failed', done.refused.code === 'too-big' ? 'made.draft.no.' : 'made.draft.use.') };
 
-    const by = got();
     await w.sending;
     w.paused = true;                                           // (what is colored from here on is a draft of the companion as it is now)
     const last = there(draft), replaced = replacement !== undefined && w.state === state && last?.rev === rev && done.onScreen !== false;
     const gone = !replaced && last?.rev === rev && done.onScreen !== false && mark(last.source) === mark(source)
-      ? await clear(draft, rev, { into, by, written: done.joined && done.source }) : null;
+      ? await clear(draft, rev, { into, written: done.joined && done.source }) : null;
     let retiring;
     if (work.get(draft) === w) {
       const left = there(draft);                               // (a newer one, kept meanwhile, or it couldn't be taken away)
-      if (!replaced && into !== draft && left && left.rev === w.base.rev) w.old = { id: draft, rev: left.rev, into, by, isNewer: left.rev !== rev };
-      if (replaced && done.usedIn) retiring = into === draft ? w : Object.assign(blank(draft), { base: { rev, text } });
+      if (!replaced && into !== draft && left && left.rev === w.base.rev) w.old = { id: draft, rev: left.rev, into };
+      if (replaced) retiring = into === draft ? w : Object.assign(blank(draft), { base: { rev, text } });
       if (into !== draft) move(w, into);
       if (into !== draft || gone) Object.assign(w, { base: { rev: gone && into === draft ? gone.rev : 0, text: null }, isEarlier: false });
       // (Given the same name again, the companion keeps the one it has by now.)
@@ -654,7 +641,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       }
       if (retiring) {
         work.set(draft, retiring);
-        request(retiring, emptyDraft(done.usedIn));
+        request(retiring, emptyDraft());
       }
     }
     goOn(w);
@@ -668,14 +655,13 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   // very revision this press saved. Never put a press over a later stroke.
   async function publish(w, state, id, rev, text, pressed) {
     const file = readDraft(text);
-    let unsaved = null;                                        // why the plan couldn't be written to the draft
     async function record(pending) {
       await pause(w);
       try {
         if (w.base.rev !== rev || work.get(id) !== w) return refuse('changed');
         const source = { ...file.source, pending }, next = writeDraft({ ...file, source });
         const saved = await put(id, next, rev);
-        if (!saved.rev) return unsaved = refuse(saved.code, 'not-saved');
+        if (!saved.rev) return refuse(saved.code, 'not-saved');
         rev = saved.rev;
         kept(w, rev, next);
         state.base = w.base;
@@ -683,13 +669,11 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
         w.pending = pending;
       } finally { goOn(w); }
     }
-    const got = pressedAt(id, file.source.for), result = await made.publish(file.source, pressed, record);
-    // (About the draft the words are there already. The companion is what this is about.)
-    if (result.refused) return { id, became: 'refused', ...result, ...(result.refused.code === 'write-failed' && !unsaved && refuse('write-failed', 'failed', 'made.draft.use.')) };
-    const by = got();
+    const result = await made.publish(file.source, pressed, record);
+    if (result.refused) return { id, became: 'refused', ...result };
     await pause(w);
     try {
-      const gone = await clear(id, rev, { by });
+      const gone = await clear(id, rev, { isTidying: true });
       if (gone && w.base.rev === rev) {
         Object.assign(w, { base: { rev: gone.rev, text: null }, isEarlier: false });
       }
@@ -1345,7 +1329,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   function forKind(its, kept) {
     if (kinds.has(its)) throw new Error(`The drafts of this kind are kept already: ${its}.`);
     const list = async () => ({ ...await store.ready, files: [...others.values()], problems: [] });
-    const one = createDrafts({ host: { files: host, removeForGood: host.removeForGood, allDrafts: host.drafts.list, drafts: { ...host.drafts, list } }, made: kept, wait, again, kind: its });
+    const one = createDrafts({ host: { removeForGood: host.removeForGood, allDrafts: host.drafts.list, drafts: { ...host.drafts, list } }, made: kept, wait, again, kind: its });
     kinds.set(its, one);
     if (stopped) one.stop();
     return one;

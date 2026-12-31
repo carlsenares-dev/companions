@@ -14,7 +14,7 @@ import { ACTIONS } from '../../engine/catalog.js';
 import { MADE_MOVES } from '../../engine/made-moves.js';
 import { isSwitched } from '../../engine/play-moments.js';
 import { actionName, attackName, hopName, sleepName, walkName } from '../../ui/content.js';
-import { sentences, t as menu } from '../../ui/strings.js';
+import { t as menu } from '../../ui/strings.js';
 import { GENERAL, STAND } from '../film-moves.js';
 import { createFilms } from './films.js';
 import { h, icon } from './kit.js';
@@ -62,7 +62,7 @@ export function createAnimations(el, { t, on }) {
     if (open === row.as && row.as === 'pointer' && off) return t('pointerOff', { action: actionName(SWITCH), group: menu('moves.free') });
     if (!row.waits.length || !named) return '';
     const [{ id, needs }] = row.waits;
-    return sentences(t(`waits.${needs}`, { move: name(row.as, id) }), !(row.several && row.on.length > 1) && t('untilThen', { move: name(row.as, row.on[0]) }));
+    return `${t(`waits.${needs}`, { move: name(row.as, id) })} ${row.several && row.on.length > 1 ? '' : t('untilThen', { move: name(row.as, row.on[0]) })}`.trim();
   }
 
   // ---------- a row ----------

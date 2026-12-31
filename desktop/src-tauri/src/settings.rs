@@ -63,8 +63,8 @@ const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
 /// the list of apps companions have been in, what macOS allowed, the settings window's look
-/// (`panel::settings_look`), the records of the first-start hint and the notice about flashing (`overlay::first_start`) or the screen's mode (`modes.rs`).
-const NATIVE_ONLY: [&str; 9] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED, crate::overlay::FLASHING_TOLD, crate::modes::KEY, crate::modes::BEGUN];
+/// (`panel::settings_look`), the first-start hint's record (`overlay::first_start`) or the screen's mode (`modes.rs`).
+const NATIVE_ONLY: [&str; 8] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED, crate::modes::KEY, crate::modes::BEGUN];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -1474,7 +1474,6 @@ mod tests {
         assert_eq!(s.set_from_page(crate::places::SEEN, "[]"), Err(Rejected::NativeOnly));
         assert_eq!(s.set_from_page(crate::look::KEY, "{}"), Err(Rejected::NativeOnly), "its look has a command of its own");
         assert_eq!(s.set_from_page(crate::overlay::HINTED, "1"), Err(Rejected::NativeOnly), "the hint has a command of its own");
-        assert_eq!(s.set_from_page(crate::overlay::FLASHING_TOLD, "1"), Err(Rejected::NativeOnly), "and so has the notice about flashing");
         assert_eq!(s.set_from_page(crate::modes::KEY, "{}"), Err(Rejected::NativeOnly), "and the screen's mode, too");
         assert_eq!(s.set_from_page(crate::modes::BEGUN, "1"), Err(Rejected::NativeOnly));
         let fresh = Folder::new("bounds-places");

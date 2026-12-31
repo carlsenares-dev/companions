@@ -281,17 +281,6 @@ const unfit = async mayScroll => {
     if (el.matches('.ed-view') && (b.width < 120 || b.height < 100)) bad.push('only ' + Math.round(b.width) + ' by ' + Math.round(b.height) + ' px for a picture');
     if (el.matches('button, input') && !(el.closest('label') ?? el).contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))) bad.push(what + ' is under ' + document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.className);
   }
-  // What stands in the middle: the page's question (a narrow page has it at the start), and all there is in the place for a picture.
-  const middle = b => b.left + b.width / 2, words = document.createRange(), heading = start.querySelector('.ed-way-head h1'), drop = start.querySelector('.drop');
-  if (heading && page.width >= 700) {
-    words.selectNodeContents(heading);
-    const off = middle(words.getBoundingClientRect()) - middle(heading.parentElement.getBoundingClientRect());
-    if (Math.abs(off) > 1) bad.push('the question is ' + Math.round(off) + ' px beside the middle');
-  }
-  for (const one of drop?.children ?? []) {
-    const off = middle((one.querySelector('svg') ?? one).getBoundingClientRect()) - middle(drop.getBoundingClientRect());
-    if (Math.abs(off) > 1) bad.push((one.className || one.tagName) + ' is ' + Math.round(off) + ' px beside the middle');
-  }
   // (As in every other size check of the editor: only narrow and low pages may scroll.)
   if (!mayScroll) for (const el of [start, document.querySelector('.ed-body')]) if (el.scrollHeight > el.clientHeight + 1) bad.push(el.className + ' scrolls ' + (el.scrollHeight - el.clientHeight) + ' px');
   const under = [...start.querySelectorAll('.ed-beneath')], does = start.querySelector('.ed-picture-work > .ed-way-does');

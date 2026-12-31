@@ -13,12 +13,12 @@ export const settings = {
   'settings.rose': 'Rose',
   'settings.peach': 'Peach',
   'settings.compact': 'Compact list',                   // the rows in the side bar are lower
-  'settings.moves': 'Show moves as',                    // how a companion's moves are shown: as tiles with pictures, or in groups
+  'settings.moves': 'Moves as',                         // how a companion's moves are shown: as tiles with pictures, or in groups
   'settings.tiles': 'Tiles',
   'settings.groups': 'Groups',
   'settings.colors': 'Plain colors as',                 // how the skins of one color are shown: as dots, or as pictures
   'settings.dots': 'Dots',
-  'settings.open': 'Open',                              // a button: it opens a page elsewhere, or a file somebody gave (../../file-answers.js)
+  'settings.open': 'Open',                              // a button: it opens a page elsewhere
   'settings.version': 'Version {version}',
   'settings.look': 'Check for updates',
   'settings.looking': 'Checking…',

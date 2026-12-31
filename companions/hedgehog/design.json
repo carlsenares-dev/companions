@@ -226,7 +226,7 @@
   "moves": {
     "walk": "patter",
     "pace": 0.9,
-    "travel": ["curlroll"],
+    "travel": ["curlroll", "leafroll"],
     "no": ["lean"],
     "attack": "spikeball",
     "sleep": "leafnap",

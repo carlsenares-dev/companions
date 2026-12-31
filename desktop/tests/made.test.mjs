@@ -584,58 +584,6 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   await app.close();
 });
 
-test('closing the window loses nothing of a file that is still being read or asked about', { timeout: 120000 }, async () => {
-  const files = await twoFiles(), [id] = files.keys(), had = files.size, app = await start({ files, cast: ['bit', id] }), count = () => app.kept.files.size;
-  const soon = async (is, what) => { for (const end = Date.now() + 10000; !is(); await sleep(20)) if (Date.now() > end) assert.fail(what); };
-  // Each reading of a real file takes this long.
-  const slow = async ms => {
-    const win = app.settings = app.windows.settings ?? await app.openSettings();
-    await win.evaluate(`File.prototype.slice = function (...range) {
-      const part = Blob.prototype.slice.apply(this, range);
-      return { arrayBuffer: () => new Promise(done => setTimeout(done, ${ms})).then(() => part.arrayBuffer()) };
-    }`);
-    return win;
-  };
-  const text = withId(files.get(id), 'my-000000000060');
-  const give = win => win.evaluate(`(() => {
-    const files = new DataTransfer();
-    files.items.add(new File([${JSON.stringify(text)}], 'friend.json', { type: 'application/json' }));
-    for (const type of ['dragenter', 'dragover', 'drop']) document.documentElement.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files }));
-  })()`);
-  const says = what => app.settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(what)})`, what);
-  const press = at => app.settings.evaluate(`document.querySelector('.answer [data-focus$=":${at}"]').click()`);
-  // A picture: longer than the window waits. It stays, and once the picture is a companion of theirs there is nothing to say any more.
-  let settings = await slow(500);
-  await drop(settings, 'keeper', 'slow.png');
-  assert.equal(await app.closeSettings(), false, 'a picture that is still being read');
-  await soon(() => count() === had + 1 && !app.stayed, 'the picture never came, or the app never heard that all is saved');
-  assert.equal(await app.closeSettings(), true);
-  // One that this app made: it is read in time, but nobody has said yet whether it may be opened. Cancel: nothing is left to lose.
-  settings = await slow(200);
-  await give(settings);
-  assert.equal(await app.closeSettings(), false, 'a file that waits for an answer');
-  await says('friend.json');
-  assert.equal(count(), had + 1, 'nothing of it is kept yet');
-  await press('no');
-  await soon(() => !app.stayed, 'the app never heard that nothing waits any more');
-  assert.equal(await app.closeSettings(), true);
-  // Open: it's kept, and the window closes.
-  settings = await slow(0);
-  await give(settings);
-  await settings.until(`!!document.querySelector('.answer [data-focus$=":first"]')`, 'the question');
-  assert.equal(await app.closeSettings(), false);
-  await press('first');
-  await soon(() => count() === had + 2 && !app.stayed, 'the file never came, or the app never heard that all is saved');
-  assert.equal(await app.closeSettings(), true);
-  // Said once: the next time it closes, whether there is an answer or not.
-  settings = await slow(0);
-  await give(settings);
-  assert.equal(await app.closeSettings(), false);
-  assert.equal(await app.closeSettings(), true);
-  assert.deepEqual([app.timeWasUp, app.errors], [undefined, []]);
-  await app.close();
-});
-
 test('saved as a file: to the letter, and nothing waits while the system asks where', { timeout: 60000 }, async () => {
   const files = await twoFiles(), [id] = files.keys(), app = await start({ files, cast: ['bit', id] });
   const { settings } = app;

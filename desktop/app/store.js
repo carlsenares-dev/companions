@@ -7,12 +7,10 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // Only the desktop saves the size. Leave any saved pause alone.
 
-import { setLessFlashing } from '../engine/less-flashing.js';
-import { OPENED, setOpened } from '../engine/opened.js';
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree', lessFlashing: 'desktop.lessFlashing' };
+  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -75,10 +73,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   const cache = new Map(Object.entries(values));
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let runtime = null, options = null, applying = 0;
-  // What the engine asks for itself. It has it before anybody comes, and at every change.
-  const tells = { [KEYS.lessFlashing]: value => setLessFlashing(value === 'true'), [OPENED]: setOpened };
-  const tell = key => { if (Object.hasOwn(tells, key)) tells[key](cache.get(key)); };
-  Object.keys(tells).forEach(tell);
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
   // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other, and so do
@@ -222,7 +216,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
       const was = cache.get(key) ?? taken.get(key) ?? '';
       cache.set(key, value);
-      tell(key);
       if (asking && !clicks?.isPartOf(key)) asking.push({ key, value, was, answer: new Promise(answer => push(key, value, [answer])) });
       else push(key, value);
     },
@@ -282,7 +275,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     applying++;
     try {
       cache.set(key, value);
-      tell(key);
       if (!runtime) return;
       if (key.startsWith('companion.')) {
         const id = key.slice('companion.'.length);
@@ -425,12 +417,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
-  // "Less flashing" (engine/less-flashing.js). Off until somebody switches it on.
-  const lessFlashing = () => cache.get(KEYS.lessFlashing) === 'true';
-  function chooseLessFlashing(on) {
-    storage.set(KEYS.lessFlashing, String(Boolean(on)));
-  }
-
   // Whether nobody stays over text and controls (`keepFree` in the overlays' world). Off until somebody switches it on.
   const keepFree = () => cache.get(KEYS.keepFree) === 'true';
   function setKeepFree(on) {
@@ -509,6 +495,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, lessFlashing, setLessFlashing: chooseLessFlashing, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

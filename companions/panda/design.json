@@ -173,7 +173,7 @@
   "moves": {
     "walk": "patter",
     "pace": 0.75,
-    "travel": ["somersault"],
+    "travel": ["somersault", "backbounce"],
     "no": ["lean"],
     "attack": "timber",
     "sleep": "bellyup",

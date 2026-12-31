@@ -165,7 +165,7 @@
   "moves": {
     "walk": "waddle",
     "hop": "squeak",
-    "travel": ["bubble"],
+    "travel": ["bubble", "soapdrop"],
     "no": ["lean"],
     "attack": "bathwave",
     "sleep": "headtuck",

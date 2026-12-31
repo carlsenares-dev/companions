@@ -17,8 +17,6 @@ export default `
 & .of-looks [role="tab"].on::before { content: ""; position: absolute; inset-block: 4px; inset-inline-start: 0; width: 4px; background: var(--set); }
 /* where there is no room for that it stands above, side by side, and stays there: not where it would take most of the height */
 & .under > .of-looks { display: flex; flex-wrap: wrap; margin-top: calc(-1 * var(--above)); padding-block: var(--above) var(--space-3); background: var(--sheet); }
-/* (as wide as what goes by under it: the edge of a color's dot is outside of the dot) */
-& .under > .of-looks { margin-inline: -2px; padding-inline: 2px; }
 & .under > .of-looks [role="tab"] { padding-block: var(--space-1); padding-inline: var(--space-2) var(--space-3); }
 @container menu (height >= 36em) { & .under > .of-looks { position: sticky; top: calc(-1 * var(--above)); z-index: 4; } }
 

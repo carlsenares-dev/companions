@@ -10,6 +10,7 @@ import { drawTurned } from './weapons.js';
 // Upright, the back of the hand toward you; the wrist is the middle of the last row's lower edge.
 const LOOKS = {
   open: ['..H.H.H', '..H.H.H', '..HHHHH', '.HHHHHq', '...HHq.'],
+  flat: ['....H...', '..H.H.H.', '..H.H.H.', '..H.H.H.', '..qHHHH.', '..qHHHH.', '..qHHHHH', '..qHHHHH', '..qHHHH.', '...qHH..'],
   two: ['.HH..HH', '.HH..HH', '.HH..HH', '..HHHHH', '.HHHHHq', '...HHq.'],
   point: ['...HH..', '...HH..', '...HH..', '..HHqHq', '.HHHHHq', '...HHq.'],
   fist: ['..HqHqH', '.HHHHHq', '...HHq.'],

@@ -218,7 +218,7 @@
   "moves": {
     "walk": "talaria",
     "pace": 1.65,
-    "travel": ["talaria", "crossroads"],
+    "travel": ["talaria", "crossroads", "airsteps"],
     "attack": "caduceus",
     "sleep": "waysidenap",
     "idle": ["heraldletter", "tortoiselyre", "cattletrick", "soulguide"]

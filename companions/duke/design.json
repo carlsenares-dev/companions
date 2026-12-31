@@ -58,7 +58,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "patter", "pace": 1.15,
-    "travel": ["dukesurf"], "attack": "dukegc", "sleep": "dukenap",
+    "travel": ["dukesurf", "airsurf"], "attack": "dukegc", "sleep": "dukenap",
     "idle": ["dukehello", "dukejuggle", "dukecoffee"]
   },
   "evil": { "colors": { "B": "#321E33", "h": "#65405E", "W": "#DFD4E7", "R": "#C80035", "r": "#780D36", "H": "#FF6083" } },

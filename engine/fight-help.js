@@ -427,13 +427,13 @@ export default function helpers({
     Object.assign(me, { rot: 0, bob: 0 });
   }
   async function exchange(D) {
-    const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser), big = winner === god && !D.plain;
+    const { god, winner } = D.favor, loser = foeOf(D, winner), f = fighterOf(D, loser);
     await both(...D.fighters.map(theirs(me => readyToFinish(D, me))));
     if (!D.live()) return false;
     D.favor.lastHit = false;
     D.rest = false;
     if (D.help) return helpedExchange(D);
-    const pair = big && godTogether(D);
+    const pair = winner === god && godTogether(D);
     if (pair) {
       if (await pair) return true;
       if (!D.live()) return false;
@@ -442,7 +442,7 @@ export default function helpers({
     if (gods) await triesFirst(D, D.gods.saved ??= saves(D, loser));
     if (!D.live()) return false;
     const takeIt = async () => {
-      if (big) await awe(D, f.g);
+      if (winner === god) await awe(D, f.g);
       else {
         f.high = Infinity;
         while (!D.rest && f.hp > 0) {
@@ -456,7 +456,7 @@ export default function helpers({
       await reactToLoss(D, f);
     };
     const reply = async g => {
-      if (big) return unleash(D, g);
+      if (winner === god) return unleash(D, g);
       await lastCounter(D, g);
       if (D.friendly && f.hp <= 0) {
         const by = clockNow() + 2600;
@@ -465,7 +465,7 @@ export default function helpers({
       }
     };
     await both(
-      theirs(me => perform(D, me, big ? 'last stand' : 'counter', reply, true))(winner).finally(() => { D.rest = true; }),
+      theirs(me => perform(D, me, winner === god ? 'last stand' : 'counter', reply, true))(winner).finally(() => { D.rest = true; }),
       theirs(takeIt)(loser),
     );
     if (gods && !D.help) await lies(D, loser);

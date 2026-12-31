@@ -9,7 +9,7 @@ import { ALWAYS, WEATHER_OFTEN, WEATHER_PILES, isAlways, oftenFor, ownTimes } fr
 import { snowToStop } from '../../../engine/weather/showers.js';
 import { SCREEN_LEVELS, actionName, companionName, levelForAll, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
-import { sentences, t } from '../../strings.js';
+import { t } from '../../strings.js';
 import { allBut } from '../few.js';
 import { hostRows } from '../host-rows.js';
 import { countdown, modeName, modeOption, notInMode, screenChoice } from '../modes.js';
@@ -106,7 +106,7 @@ function weather(place, does) {
     !ambient && on && isOwn ? [chosen('every', everySteps, withEvery), chosen('lasts', lastsSteps, withLasts)] : null,
     !ambient && on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), seg({ focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
-      turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, sentences(t('weather.ballsAbout'), t('weather.rub')), t('everyone.ballsIs'))] : null] : null);
+      turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs'))] : null] : null);
 }
 // It snows in the picture for a while, or not any more.
 function look(place, does, on) {

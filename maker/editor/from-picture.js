@@ -5,7 +5,6 @@
 import { labeledSwitch } from '../../ui/dom.js';
 import { bytesOf, takeDrops } from '../../ui/files.js';
 import { whenLost } from '../../ui/lost.js';
-import { sentences } from '../../ui/strings.js';
 import { nameFromFile } from '../companions.js';
 import { openPicture } from '../picture-file.js';
 import { createReader } from '../picture-reader.js';
@@ -65,7 +64,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
     opens = file; why = null; goes = false;
     unused = others.map(({ name }) => name);
     parts?.waits(false);
-    show(); say(sentences(t('picture.opening'), ...unusedWords()));
+    show(); say([t('picture.opening'), ...unusedWords()].join(' '));
     const { picture, refused } = await open(file);
     const skin = picture && await isSkin(file);
     if (gone || mine !== opening) return;
@@ -109,7 +108,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
   function wordsNow() {
     if (its.problem) return problemWords();
     const { kept } = its.drawing;
-    return sentences(kept.as !== 'small' && t('picture.isPixels', { w: kept.width, h: kept.height }), t('picture.now', { w: kept.width, h: kept.height, n: kept.colors }));
+    return [kept.as !== 'small' && t('picture.isPixels', { w: kept.width, h: kept.height }), t('picture.now', { w: kept.width, h: kept.height, n: kept.colors })].filter(Boolean).join(' ');
   }
   function go() {
     if (opens) return;                                        // (they wanted another one, and that is seen first)
@@ -122,7 +121,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
   function focusOn(...keys) { for (const key of keys) { const one = place.querySelector(`[data-focus="${key}"]`); if (one) { one.focus(); return; } } }
   const button = (key, text, press, cls = 'btn') => h('button', { type: 'button', class: cls, 'data-focus': key, onclick: press }, text);
   const unusedWords = () => (unused.length ? [t('picture.onlyOne', { names: [...unused.slice(0, NAMED), ...unused.length > NAMED ? ['…'] : []].join(', ') })] : []);
-  const whyWords = () => sentences(why && t(`picture.no.${why}`), ...unusedWords());
+  const whyWords = () => [...why ? [t(`picture.no.${why}`)] : [], ...unusedWords()].join(' ');
   const whyNot = () => { const words = whyWords(); return words ? h('p', { class: 'ed-why' }, words) : null; };
   // One of three: the place for a picture, the question whether it's a skin, the picture with its drawing.
   function show(next) {
@@ -133,7 +132,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
   }
   const empty = () => h('div', { class: 'drop' }, icon('picture', 'drop-ic'), whyNot(),
     button('picture:choose', opens ? t('picture.opening') : t('picture.choose'), choose),
-    h('p', {}, t('picture.orDrop', { keys: PASTE })), h('p', { class: 'hint' }, sentences(t('picture.kinds'), t('picture.stays'))));
+    h('p', {}, t('picture.orDrop', { keys: PASTE })), h('p', { class: 'hint' }, t('picture.kinds'), ' ', t('picture.stays')));
   function skin() {
     const { file, picture } = asks;
     return h('div', { class: 'ed-is-skin' }, h('span', { class: 'ed-skin-pic' }, canvasOf(picture)), h('p', { class: 'ed-says' }, t('picture.skin')), whyNot(), onSkin ? null : h('p', { class: 'ed-hint' }, t('picture.skinWhere')),
@@ -163,7 +162,7 @@ export function createFromPicture({ t, onStart, onSkin = null, title = () => {},
       drawAgain() { if (shown) paint(drawn, shown); },
       waits(on) { if (on) next.setAttribute('aria-busy', 'true'); else next.removeAttribute('aria-busy'); },
       busy(on) { busy.hidden = !on; drawn.classList.toggle('ed-old', on); },
-      note() { note.textContent = sentences(opens && t('picture.opening'), whyWords()); note.hidden = !note.textContent; },
+      note() { note.textContent = [opens ? t('picture.opening') : '', whyWords()].filter(Boolean).join(' '); note.hidden = !note.textContent; },
       update() {
         const { drawing, problem, part } = its, kept = drawing?.kept, small = kept?.as === 'small';
         how.hidden = !!part; how.textContent = t(small && kept.background === 'mixed' ? 'picture.partClose' : 'picture.partHow'); whole.hidden = !part;

@@ -6,7 +6,6 @@ import { flat } from './lib/made-plays.mjs';
 import { filesIn, thingAt } from './old-drawings/fixtures.mjs';
 import { EVERYONE, readDraft, readKept } from '../engine/made-file.js';
 import { begun, changeColor, keepPlay, paint, pickMove, removePlay, renamePlay, setPart, shownColors } from '../maker/source.js';
-import { STRINGS } from '../ui/strings.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -47,21 +46,6 @@ for (const host of ['app', 'preview']) {
     assert.equal((await old.open()).from, 'draft');
     await put(window, small(), { isNew: true });
     assert.equal((await window.animations.open(ID)).refused.text, 'Use the companion first.');
-  });
-
-  test(host + ' Use that can’t be saved leaves the draft and says which of the two it was, and the next one works', async t => {
-    const { disk, win } = await start(t, host), data = await add(win), before = [...disk.made()];
-    await keep(win, data);
-    for (const [what, says] of [['drafts.save', 'made.draft.no.write-failed'], ['made.save', 'made.draft.use.write-failed'], ['made.save', 'made.draft.use.write-failed']]) {
-      disk.refuse.add(what);
-      const { became, refused } = await quietly(() => use(win, data));
-      disk.refuse.clear();
-      assert.deepEqual([became, refused], ['refused', { code: 'write-failed', text: STRINGS[says] }]);
-      assert.deepEqual([...disk.made()], before);
-      assert.deepEqual([...disk.drafts().values()].map(text => readDraft(text).source.play), [data.play]);
-    }
-    assert.equal((await use(win, data)).refused, undefined);
-    assert.deepEqual([sourceIn(disk).plays.length, disk.drafts().size], [1, 0]);
   });
 
   test(host + ' restart at every write of Use, with and without a lost answer', async t => {
@@ -199,7 +183,7 @@ for (const host of ['app', 'preview']) {
     assert.equal(current.colors[C], '#ab1234');
   });
 
-  test(host + ' a companion changed by another window before the draft goes: it stays, and goes when it’s opened only with nothing of its own', async t => {
+  test(host + ' a changed companion during removal has to prove the whole result again', async t => {
     for (const change of [true, false]) {
       const { disk, win } = await start(t, host), data = await add(win);
       const other = await disk.open();
@@ -207,11 +191,8 @@ for (const host of ['app', 'preview']) {
       await crossing(win, () => use(win, data), 'drafts.remove', () => change
         ? other.animations.rename(ID, data.play.id, 'Somebody else')
         : other.made.changeActs(ID, s => ({ source: { ...s, firm: true } })));
-      assert.equal(disk.drafts().size, 1);
-      assert.equal(sourceIn(disk).plays[0].name, change ? 'Somebody else' : 'Nap');
-      await settle();
-      await win.animations.open(ID, { animation: data.play.id });
       assert.equal(disk.drafts().size, change ? 1 : 0);
+      assert.equal(sourceIn(disk).plays[0].name, change ? 'Somebody else' : 'Nap');
     }
   });
 

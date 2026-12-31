@@ -31,9 +31,6 @@
 // written, however long ago it was deleted: a deletion or an undo takes several writes, and what one of them gave up the next could need.
 // Where that isn't enough the write is refused, and all is as it was. One that was used takes nobody's place.
 //
-// A write counts once the very entry can be read there again. Some browsers drop one without an error (in private windows, for example): that is
-// answered like one that was refused ("write-failed"), before any number goes up and before a page hears of it.
-//
 // A draft is looked at before it's kept, and when it's found: one that a newer version wrote stays exactly as it is
 // ("newer"), and a damaged one goes aside, to an entry whose key ends with ".damaged", and is named in the list.
 import { LIMITS, bytesIn, isMadeId, isTooDeep, isTooLong, listOfWork, markLockedDraft, MAX_FILE, MOST_MADE, problemLabel, readDraft, readKept, readTaken } from '../engine/made-file.js';
@@ -91,20 +88,6 @@ function overFor(storage, key, { text, was }) {
   const { names } = whoseIs(key, was?.text ?? text);
   return goneIn(storage).filter(one => !one.keys.includes(key) && !one.names.some(name => names.includes(name)));
 }
-// Writes an entry and looks whether it's there. When it isn't, what was there before is again, as after a write that was refused. Where nothing
-// was before, only a beginning of this very entry is taken away: anything else another tab can have put there (where there are no locks).
-function writeTo(storage, key, entry) {
-  const before = storage.getItem(key);
-  storage.setItem(key, entry);
-  const now = storage.getItem(key);
-  if (now === entry) return;
-  const error = new Error(`What was written to ${key} isn't there.`);
-  if (now !== before) try {
-    if (before !== null) storage.setItem(key, before); else if (entry.startsWith(now)) storage.removeItem(key);
-  } catch (e) { console.error(e); }
-  storage.wrote?.(false, key, error);
-  throw error;
-}
 const withoutText = (storage, key) => storage.setItem(key, write({ ...read(storage.getItem(key)), was: null }));
 const quota = error => /quota/i.test(error?.name);
 // Writes an entry, where the storage is full in the place of what is over. When that isn't enough either, that stays.
@@ -112,7 +95,7 @@ function put(storage, key, file) {
   const entry = write(file), out = [];
   let left = null;
   for (;;) {
-    try { return writeTo(storage, key, entry); } catch (error) {
+    try { return storage.setItem(key, entry); } catch (error) {
       try {
         if (!quota(error)) throw error;
         left ??= overFor(storage, key, file);
@@ -123,7 +106,7 @@ function put(storage, key, file) {
           out.push([one, was]);
         }
       } catch {
-        for (const [its, was] of out) try { writeTo(storage, its, was); } catch (e) { console.error(e); }
+        for (const [its, was] of out) try { storage.setItem(its, was); } catch (e) { console.error(e); }
         if (out.length) storage.wrote?.(false, key, error);    // (putting them back worked, and this didn't)
         throw error;
       }
@@ -207,10 +190,10 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     }
     const file = { rev: written, text, was };
     if (storage) try {
-      if (text === null && !was) writeTo(storage, KEY + id, write(file));
+      if (text === null && !was) storage.setItem(KEY + id, write(file));
       else if (was?.at !== 0) put(storage, KEY + id, file);
       // (One that was used takes nobody's place. Without room it's only here until the page is loaded again.)
-      else try { writeTo(storage, KEY + id, write(file)); } catch { file.was = null; writeTo(storage, KEY + id, write(file)); }
+      else try { storage.setItem(KEY + id, write(file)); } catch { file.was = null; storage.setItem(KEY + id, write(file)); }
     } catch (error) { throw Object.assign(no('write-failed', String(error), id), { noRoom: quota(error) }); }
     last = rev;
     const raw = write(file);
@@ -238,7 +221,7 @@ function createStore({ key: KEY, storage, page, locks, limits, wrongIn = null, a
     const at = Array.from({ length: MOST_ASIDE }, (_, n) => `${KEY}${id}.damaged${n ? `-${n + 1}` : ''}`).find(key => storage.getItem(key) === null);
     try {
       if (!at) throw new Error(`There are ${MOST_ASIDE} damaged ones of ${id} already.`);
-      writeTo(storage, at, text);
+      storage.setItem(at, text);
       try { keep(id, null); } catch (error) { storage.removeItem(at); throw error; }
       damaged.delete(KEY + id);
       damaged.set(at, id);

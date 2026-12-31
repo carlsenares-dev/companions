@@ -31,7 +31,7 @@ import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
-import { createOffer, PRESENT_MS, SAY_FOR } from './offer.js';
+import { createOffer, SAY_FOR } from './offer.js';
 import { motionMargins, toRegions } from './regions.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
@@ -235,7 +235,7 @@ runtime = await createRuntime({
   languages,
   weather: () => import('../engine/weather/index.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
-  hinting: () => toSay.size > 0,
+  hinting: () => hinting,
   options: { companions: [], pixelScale: config.pixelScale || 1, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
@@ -308,8 +308,8 @@ const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping &
 const firstStart = (kind, shown = false) => invoke('first_start', { page: config.page, kind, shown });
 
 const firstWords = (me, script) => runtime.commands.run(me, script, { what: 'firstWords' });
-async function sayFirst(g, text, ms, shown, how) {
-  const bubble = await speak(g, text, how);
+async function sayFirst(g, text, ms, shown) {
+  const bubble = await speak(g, text);
   const off = runtime.on('drawn', () => {
     if (paused || lost || !isCurrent(g) || !showsHere(g.me) || !runtime.inspect.props.has(bubble)) return;
     off();
@@ -319,39 +319,33 @@ async function sayFirst(g, text, ms, shown, how) {
   await bubble.close();
 }
 
-// Something one of them says once, and that is remembered: once a companion here has been on screen a few seconds and nothing
-// is to be said before it (`waits`). `words(opener)`: what it says, by whether a click on it opens the settings.
-const SAY_AFTER = 3500, HINT_FOR = 7000;
-const toSay = new Set();   // what is still to come or being said, by its kind
-function sayOnce(kind, words, ms, { waits = () => false, how } = {}) {
-  if (toSay.has(kind)) return;
+// At the app's first start: once a companion here has been on screen a few seconds, it says once
+// how to find the settings, and that is remembered. One whose click opens them invites the click;
+// if no one's does, one says where the tray icon is (where Windows hides new ones).
+const HINT_AFTER = 3500, HINT_FOR = 7000;
+let hinting = false;   // the hint is still to come or being said
+function hintOnce(hint) {
+  if (hinting) return;
   let since = null;
-  toSay.add(kind);
+  hinting = true;
   const off = runtime.on('frame', now => {
-    if (waits()) { since = null; return; }
     since ??= now;
-    if (now - since < SAY_AFTER) return;
+    if (now - since < HINT_AFTER) return;
     if (!freeHere().length) return;
     off();
-    const done = () => { toSay.delete(kind); };
-    firstStart(kind).then(wanted => {
+    const done = () => { hinting = false; };
+    firstStart('hint').then(wanted => {
       const free = wanted && !paused ? freeHere() : [], opener = free.find(c => store.opensSettings(c.design.id));
-      const me = opener ?? free[0], text = words(!!opener);
+      const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
       if (!me) { done(); return; }
       firstWords(me, async g => {
-        try { await sayFirst(g, text, ms, () => firstStart(kind, true).catch(report), how); } finally { done(); }
+        try { await sayFirst(g, text, HINT_FOR, () => firstStart('hint', true).catch(report)); } finally { done(); }
       });
       me.running.then(done, done);                             // (it may never get to say it)
-      debug?.({ kind, id: me.design.id, text });
+      debug?.({ kind: 'hint', id: me.design.id, text });
     }).catch(e => { done(); report(e); });
   });
 }
-// At the app's first start: how to find the settings. One whose click opens them invites the click; if no one's does, one says
-// where the tray icon is (where Windows hides new ones).
-const hintOnce = hint => sayOnce('hint', opener => (opener ? hint.click : hint.tray), HINT_FOR);
-// Once for everybody, also who has had the app for long: that some animations flash, and what can be switched on. After the hint,
-// when somebody is at the computer, and in a wide bubble with large letters: it is longer than what they say otherwise, and has to be read.
-const noticeOnce = notice => sayOnce('flashing', () => notice, SAY_FOR, { waits: () => toSay.has('hint') || idleMs >= PRESENT_MS, how: { letters: 26, hint: true } });
 
 // macOS: a while after the companions appear, one offers once in a run what the settings window's part
 // `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
@@ -363,7 +357,7 @@ function offerOnce({ text, afterMs, part }) {
   const plan = createOffer({ after: afterMs });
   offer = { plan, part };
   const off = runtime.on('frame', now => {
-    if (!plan.due(now, { idleMs, busy: toSay.size > 0 || !freeHere().length })) return;
+    if (!plan.due(now, { idleMs, busy: hinting || !freeHere().length })) return;
     off();
     firstStart('accessibility').then(wanted => {
       const me = wanted && !paused ? freeHere()[0] : null;
@@ -378,9 +372,8 @@ function offerOnce({ text, afterMs, part }) {
     }).catch(e => { plan.answer(null, clockNow()); report(e); });
   });
 }
-function firstStartMessages({ hint, notice, offer }) {
+function firstStartMessages({ hint, offer }) {
   if (hint) hintOnce(hint);
-  if (notice) noticeOnce(notice);
   if (offer) offerOnce(offer);
 }
 
