@@ -14,7 +14,7 @@ import { SWITCHED } from '../engine/play-moments.js';
 import { checkDesign } from './stage-check.js';
 
 export async function checkInScene(given) {
-  const { scenes, ...its } = asInFile(given) ?? {}, checked = await checkDesign(its, scenes), { id } = given, design = { ...checked.design, ...(checked.scenes && { scenes: checked.scenes }) };
+  const inFile = asInFile(given), { scenes, ...its } = inFile ?? {}, checked = await checkDesign(inFile && its, scenes), { id } = given, design = { ...checked.design, ...(checked.scenes && { scenes: checked.scenes }) };
   // (One somebody drew comes out without its id: a file doesn't say it. Here several stand beside each other, each known by its own.)
   return design.id === undefined && isMadeId(id) ? { id, ...design } : design;
 }

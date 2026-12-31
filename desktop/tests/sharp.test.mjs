@@ -92,9 +92,8 @@ test('it looks the same with half the pixels, square for square, and takes click
   const picture = (blink = false) => fine.evaluate(`new Promise(done => {
     const { runtime, pacer } = __companions, me = runtime.inspect.all.bit;
     // The first candidate at half resolution lands in a blink. Its next frame is past the blink.
-    if (${blink}) {
-      const once = runtime.on('draw', () => { once(); me.pose.blink = true; me.nextBlink = -1000; });
-    }
+    // (Where it took clicks before it goes on taking them for 12 seconds, engine/clickable.js: here only what it shows now counts.)
+    const once = runtime.on('draw', () => { once(); me.hit = null; if (${blink}) { me.pose.blink = true; me.nextBlink = -1000; } });
     let skipped = 0;
     const off = runtime.on('drawn', () => {
       if (me.pose.blink) { skipped++; pacer.boost(100); return; }
@@ -112,10 +111,10 @@ test('it looks the same with half the pixels, square for square, and takes click
     pacer.boost(100);
   })`);
   const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions');
-  const half = await picture(true);
+  const told = regions().length, half = await picture(true);
   // (Where it takes clicks is told a moment after it moved: on a slow computer the last that was told can still be of a step.
   // Standing still it says so again about once a second: until it was the same three times.)
-  const last = () => regions().slice(-3).map(({ args }) => JSON.stringify(args.regions));
+  const last = () => regions().slice(told).slice(-3).map(({ args }) => JSON.stringify(args.regions));
   for (const end = Date.now() + 20000; (last().length < 3 || new Set(last()).size > 1) && Date.now() < end;) await sleep(100);
   const before = regions();
   assert.ok(half.skipped > 0, 'the first picture waited for open eyes');

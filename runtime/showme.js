@@ -5,9 +5,10 @@
 // home and coming out (where the world has a home) and the games. Keys are stable strings without
 // interface text: the menu has their labels. runtime/README.md documents the API:
 //
-//   list(id)                → [{ key, action, partner? }]: action is the catalog action it belongs
+//   list(id)                → [{ key, action, partner?, way? }]: action is the catalog action it belongs
 //                             to (catalog.js; null for what has no switch), partner: true when it
-//                             needs another companion the person may pick (a duel's foe)
+//                             needs another companion the person may pick (a duel's foe), way: true for
+//                             a way to travel, 'down' for one that only goes down
 //   partners(id, key)       → the ids that could take part in one with a partner, best first: on
 //                             screen and free, then on screen, then the others
 //   partner(id, key)        → the one it takes when none is asked for, also the one an own thing of
@@ -78,7 +79,7 @@ export function createShowMe(rt, source) {
     for (const a of actionsFor(me.design)) {
       if (a.id === 'weather' && !rt.weather) continue;
       if (a.id !== 'pests') {
-        add(a.id, a.id, a.group === 'travel');
+        add(a.id, a.id, a.group === 'travel' && (ability(a.id)?.down ? 'down' : true));
         if (a.id === 'fight.duel' && readyUltras(me.design).length) add('fight.ultra', null);   // (its last resort, which comes in a duel and has no switch)
         if (a.id === 'fight.duel' && withBeds(me.design) && candidates(me, 'fight.beds').length) add('fight.beds', null);   // (as that; only with another one it could do it with)
         continue;
