@@ -174,6 +174,7 @@ export function createWeatherSlot({ controls, bigSnow = null, load, store, idle,
   // Each frame, once the world was read and before anybody moves.
   function step(now) {
     if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
+    else if (it && !cast.length) it.nobody?.();
     if (!load || failed || !cast.length || !(it || wanted())) return;
     const wall = Date.now(), ended = endAt(wall), clearing = clears(wall, ended), newStop = ended > 0 && ended !== toldEnd;
     if (!it && clearing) return;

@@ -76,11 +76,40 @@ test('an answer that lay somewhere, or that came before a pause, is none', () =>
   assert.equal(it.alone(), true);
   it.forget();
   assert.equal(it.alone(), null, 'paused in between');
+  it.forget();
+  it.heard(true, time());
+  assert.equal(it.alone(), null, 'so short a pause that the next answer is there before the next frame');
   it.heard(true, time());
   assert.equal(it.alone(), true);
   // Its questions count up, so that one that was overtaken can be told.
   frames(3000, true);
   assert.deepEqual(numbers, numbers.map((_, i) => i + 1));
+});
+
+test('a no is heard, however soon a yes follows, and an older answer never wins over a newer one', () => {
+  for (const no of [false, null]) {
+    const { it, go, time } = page();
+    it.alone();
+    it.heard(true, time());
+    assert.equal(it.alone(), true);
+    // Both come before the page's next frame.
+    it.heard(no, time()); go(10); it.heard(true, time());
+    assert.equal(it.alone(), no);
+    assert.equal(it.alone(), true, 'and then it is so again');
+    const then = time();
+    go(200);
+    it.heard(no, time());
+    it.heard(true, then);
+    assert.deepEqual([it.alone(), it.alone()], [no, no], 'the older one came later');
+  }
+  // After the computer's clock was set back, the next look begins anew.
+  const { it, go, time } = page();
+  it.alone();
+  it.heard(true, time() + 3600000);
+  go(5000);
+  it.alone();
+  it.heard(true, time());
+  assert.equal(it.alone(), true);
 });
 
 test('the app hears at once when they come and go, and clicks go through only while something lies on the glass', () => {
@@ -121,8 +150,9 @@ test('in an overlay: the weather gets it, the app answers, and with snow on the 
   t.after(() => app.close());
   const win = await app.openOverlay(0);
   await soon(() => win.evaluate('Boolean(window.__companions.bigSnow)'), 'the page has it');
+  await soon(() => win.evaluate("performance.getEntriesByType('resource').some(r => r.name.endsWith('/engine/weather/big.js'))"), 'and the weather that has the big ones');
   const questions = () => app.asked.filter(a => a.command === 'watch_alone' && a.from === 'overlay-0').map(a => a.args.snow);
-  const parts = () => app.asked.filter(a => a.command === 'set_hit_regions' && a.from === 'overlay-0').at(-1)?.args.regions.length ?? 0;
+  const list = () => app.asked.filter(a => a.command === 'set_hit_regions' && a.from === 'overlay-0').at(-1)?.args, parts = () => list()?.regions.length ?? 0;
   await soon(() => parts() > 0, 'bit takes clicks');
   assert.deepEqual(questions(), [], 'nobody asked for anything');
   await win.evaluate('window.asks = setInterval(() => { window.said = window.__companions.bigSnow.alone(); }, 30)');
@@ -135,6 +165,7 @@ test('in an overlay: the weather gets it, the app answers, and with snow on the 
   win.send({ type: 'pause' });
   await soon(async () => await win.evaluate('window.said') === null, 'nothing is known after a pause');
   win.send({ type: 'resume', stretch: 99 });
+  await soon(() => list()?.stretch === 99 && parts() > 0, 'bit takes clicks again after it');
   await win.evaluate("window.__companions.bigSnow.covers('building')");
   await soon(() => questions().includes('comes'), 'the app hears that they come');
   assert.ok(parts() > 0);

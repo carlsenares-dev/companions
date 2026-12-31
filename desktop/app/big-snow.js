@@ -14,6 +14,7 @@ const SILENT = 2000;                         // ms: as long as this without a qu
 // (`wall`: the computer's time. An answer brings its own, since it can lie here a while until the page comes to it, or while the computer sleeps.)
 export function createBigSnow({ page, ask, changed, now = () => performance.now(), wall = () => Date.now(), later = setTimeout }) {
   let answer = null, from = -Infinity, asked = -Infinity, state = false, timer = null, seq = 0;
+  let no;                                    // a no that nobody has heard yet: a yes can follow before the next frame
   const wanted = () => now() - asked < SILENT;
   const send = () => ask({ page, seq: ++seq, snow: !wanted() ? 'over' : state ? 'comes' : 'none' });
   function goesOn() {
@@ -32,7 +33,8 @@ export function createBigSnow({ page, ask, changed, now = () => performance.now(
     alone() {
       const first = !wanted();
       asked = now();
-      if (first) { answer = null; timer ??= later(goesOn, 0); }
+      if (first) { answer = null; from = -Infinity; no = undefined; timer ??= later(goesOn, 0); }
+      if (no !== undefined) { const unheard = no; no = undefined; return unheard; }
       return Math.abs(wall() - from) < FRESH ? answer : null;
     },
     covers(what) {
@@ -40,9 +42,13 @@ export function createBigSnow({ page, ask, changed, now = () => performance.now(
       if (!before !== !state && wanted()) send();
     },
     // The app's answer, as it was at that time.
-    heard(is, at) { answer = typeof is === 'boolean' ? is : null; from = at; },
+    heard(is, at) {
+      if (at < from) return;                 // (overtaken)
+      answer = typeof is === 'boolean' ? is : null; from = at;
+      if (answer !== true) no = answer;
+    },
     // The page stands still from now on: what it knows is old when it goes on.
-    forget() { answer = null; },
+    forget() { answer = no = null; },
     // Whether clicks go to what lies below, whoever stands there.
     free: () => state === 'glass' && wanted(),
   };

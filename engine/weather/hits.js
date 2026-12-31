@@ -30,7 +30,7 @@ export const stands = me => !hangs(me) && !flies(me) && me.anchor?.ledge.kind !=
 const onSomebody = me => me.anchor?.ledge.kind === 'top';
 
 // `host`: whom it can hit and how (runtime/README.md, Hitting a companion); without one that knows, nobody. back(g): how one hit by the person's throw throws
-// one back, as the last part of what it does about it (throwback.js). snowed(me): snow came down on it or hit it, struck(me): the ball did, whatever it does about that. calm(): there is to be less motion.
+// one back, as the last part of what it does about it (throwback.js). snowed(me): snow came down on it or hit it, struck(me, thrown): the ball did, whatever it does about that (thrown: the person's own). calm(): there is to be less motion.
 export function createHits({ kind, host: { cast, hittable = () => 'no', strike = () => false }, back = null, snowed = () => {}, struck = () => {}, interrupt = () => false, calm = () => false }) {
   const { hits: { middle, large, again, many, within, wakes, aslant }, inside: { most, sticks } } = kind;
   const marks = new WeakMap();       // a companion -> { at: when it was last hit, times: of its hits lately, ducks, over: when one last flew over it, snow, rides: in which ball's seat it is, sits: the rider it is in a ball, until it is out of that and stands there again, caught: the last middle one caught it }
@@ -60,7 +60,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     mark.at = now;
     mark.times = [...mark.times.filter(then => now - then < within), now];
     stick(me, ball.x, ball.y, size);
-    struck(me);
+    struck(me, !!ball.thrown);
     if (how === 'yes' && big) return goesOver(me, mark, ball);
     if (how === 'yes' && size >= middle && size < large) { const way = catches(me, mark, ball, size); if (way) return way; }
     if (how === 'yes') takes(me, mark, away(me, ball), size >= middle, ball);

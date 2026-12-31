@@ -238,7 +238,7 @@ runtime = await createRuntime({
   input: input(),
   clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
-  weather: () => import('../engine/weather/index.js'),
+  weather: () => import('../engine/weather/with-big.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   hinting: () => toSay.size > 0,
   bigSnow,
