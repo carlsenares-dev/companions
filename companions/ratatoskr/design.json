@@ -304,7 +304,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "scurry",
-    "travel": ["trunkrun"],
+    "travel": ["trunkrun", "brushglide"],
     "hop": "trunkrun",
     "no": ["lean"],
     "attack": "grawlix",

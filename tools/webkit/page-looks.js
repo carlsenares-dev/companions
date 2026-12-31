@@ -1,4 +1,4 @@
-// page-looks: 66 checks, on the preview
+// page-looks: 67 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): the looks of one companion, the first tab of its page: the list of kinds
 // and the one that is open, what is tried on, what is pressed, how large it is, and what somebody made themselves, which must never get lost. What stands around it is
 // page-frame.js; a person's own skins from the first stroke on are menu-skins.js, what takes a color menu-colors.js.
@@ -364,6 +364,9 @@ await part('the list where there is little room', async () => {
   // Scrolled down, the list above is still there, and what the keyboard reaches isn't behind it.
   me.close(); me = await listens(await openFresh([360, 640]));
   me.panel.choose('clawd'); await pause(80);
+  // (Of a dot its edge counts, too: a shadow around it.)
+  const edge = me.one('.marks .dot i'), reach = Math.max(...[...getComputedStyle(edge).boxShadow.matchAll(/(-?[\d.]+)px/g)].map(([, n]) => Math.abs(n))), ends = [me.one('.of-looks'), edge].map(el => el.getBoundingClientRect().left);
+  check('what goes by under it when somebody scrolls is never seen beside it', { list: ends[0], dot: ends[1], reach }, reach === 2 && ends[0] <= ends[1] - reach);
   await me.kind('clothes');
   const list = me.one('.of-looks'), body = me.one('.body'), top = () => Math.round(list.getBoundingClientRect().top - body.getBoundingClientRect().top), hidden = [], those = me.all('.kind .choice');
   body.scrollTop = body.scrollHeight; await pause(60);

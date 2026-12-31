@@ -87,7 +87,8 @@
       "newrole"
     ],
     "travel": [
-      "dothop"
+      "dothop",
+      "dotbounce"
     ]
   },
   "outfits": [

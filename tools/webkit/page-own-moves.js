@@ -65,11 +65,11 @@ await part('a new one', async () => {
   dance.textContent = title;
   const add = me.on('moves:new:walk'), beside = box(me.group(STRINGS['moves.walk']).querySelector('.movetile')), its = box(add);
   check('it stands beside the others, and is narrower', [its, beside], Math.abs(its.top - beside.top) < 1 && its.left >= beside.right && its.width < beside.width);
-  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['moves.walk'] }) && add.textContent.trim() === STRINGS['frame.newOnes']);
+  check('and says for what it is', add.getAttribute('aria-label'), add.getAttribute('aria-label') === text('moves.own.newIn', { group: STRINGS['moves.walk'] }) && add.textContent.trim() === STRINGS['moves.own.new']);
   const label = add.querySelector('span:not(.ic)');
-  label.textContent = 'Nouveaux';
+  label.textContent = 'Nouvelle';
   check('a longer word fits on New beside the move', box(add), isIn(box(label), box(add)) && box(add).top === beside.top);
-  label.textContent = STRINGS['frame.newOnes'];
+  label.textContent = STRINGS['moves.own.new'];
   await me.click('moves:new:walk');
   await me.click(me.one('.pop button'));
   await until(() => me.one('.ed-begin'), 'the editor, with how to begin');

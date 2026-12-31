@@ -19,19 +19,19 @@ const SHEEN = ['#FF9AD5', '#FFE27A', '#8FF0C8', '#8FCBFF', '#C9A2FF'];
 // The bubble as a prop in front of it: b = { r (its radius in its pixels, 0 while it's not there) },
 // around the middle of its body. A ring that shimmers through the rainbow and wobbles, a faint
 // sheen inside and a bright highlight at its upper left.
-function bubbleOf(me) {
-  const b = { kind: 'bubble', owner: me, r: 0 };
+export function bubbleOf(me) {
+  const b = { kind: 'bubble', owner: me, r: 0, up: 0, wrap: null };
   b.drawFront = now => {
     if (b.r < 1) return;
-    const ctx = env.ctx, s = me.s, cx = me.x, cy = me.y - me.jump - (me.shape.bh + me.shape.leg) / 2 * s, R = b.r, n = Math.ceil(R) + 1;
+    const ctx = env.ctx, s = me.s, cx = me.x, cy = me.y - me.jump - ((me.shape.bh + me.shape.leg) / 2 + b.up) * s, R = b.r, n = Math.ceil(R) + 1;
     for (let r = -n; r < n; r++) for (let c = -n; c < n; c++) {
       const x = c + 0.5, y = r + 0.5, d = Math.hypot(x, y), a = Math.atan2(y, x);
       const edge = R + 0.35 * Math.sin(3 * a + now / 160) + 0.25 * Math.sin(2 * a - now / 230);   // it wobbles
-      if (d > edge + 0.5) continue;
+      if (d > edge + 0.5 || (b.wrap !== null && y < R * (1 - 2 * b.wrap) - 1)) continue;
       const rim = d > edge - 0.6, glint = rim && a < -1.7 && a > -2.6;
       if (rim) {
-        ctx.globalAlpha = glint ? 0.95 : 0.7;
-        ctx.fillStyle = glint ? '#FFFFFF' : `hsl(${Math.round((a * 180 / Math.PI + now * 0.12) % 360 + 360) % 360} 90% 78%)`;
+        ctx.globalAlpha = glint ? 0.95 : b.wrap === null ? 0.7 : 1;
+        ctx.fillStyle = glint ? '#FFFFFF' : `hsl(${Math.round((a * 180 / Math.PI + now * 0.12) % 360 + 360) % 360} 90% ${b.wrap !== null && y > 0 ? 65 : 78}%)`;
       } else {
         ctx.globalAlpha = 0.12;
         ctx.fillStyle = '#E8F6FF';
@@ -45,15 +45,15 @@ function bubbleOf(me) {
 }
 
 // How big the bubble has to be, its pixels: around all of it, with room, also round the corners of a square one.
-function radiusOf(me) {
+export function radiusOf(me) {
   const { bw, bh, leg } = me.shapes.normal, H = bh + leg;
   const far = (me.design.body.art || []).flatMap((row, r) => [...row].map((ch, c) => (ch === '.' ? 0 : Math.hypot(Math.abs(c + 0.5 - bw / 2) + 0.5, Math.abs(r + 0.5 - H / 2) + 0.5))));
   return Math.max(Math.max(bw, H) / 2 + 2, ...far.map(d => d + 0.5));
 }
 
 // Pop: droplets flying off all round, a few sparkles in the rainbow's colors.
-function pop(me, b) {
-  const s = me.s, cx = me.x, cy = me.y - (me.shape.bh + me.shape.leg) / 2 * s;
+export function pop(me, b) {
+  const s = me.s, cx = me.x, cy = me.y - (b.wrap === null ? 0 : me.jump) - ((me.shape.bh + me.shape.leg) / 2 + b.up) * s;
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * 2 * Math.PI;
     fx.emit({ kind: 'square', x: cx + Math.cos(a) * b.r * s, y: cy + Math.sin(a) * b.r * s, vx: Math.cos(a) * rand(10, 18) * s, vy: Math.sin(a) * rand(10, 18) * s,

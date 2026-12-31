@@ -422,7 +422,8 @@
  "moves": {
   "walk": "patter",
   "travel": [
-   "robinrope"
+   "robinrope",
+   "ropeslide"
   ],
   "attack": "robinshots",
   "sleep": "robinnap",

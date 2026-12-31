@@ -112,7 +112,15 @@ test('it looks the same with half the pixels, square for square, and takes click
     pacer.boost(100);
   })`);
   const regions = () => app.asked.filter(a => a.from === 'overlay-0' && a.command === 'set_hit_regions');
-  const half = await picture(true), before = regions();
+  const half = await picture(true);
+  // (Where it takes clicks is told a moment after it moved: on a slow computer the last that was told can still be of a step.)
+  let before = regions();
+  for (let same = 0, end = Date.now() + 10000; same < 5 && Date.now() < end;) {
+    await sleep(100);
+    const now = regions();
+    same = now.length === before.length ? same + 1 : 0;
+    before = now;
+  }
   assert.ok(half.skipped > 0, 'the first picture waited for open eyes');
   assert.ok(before.at(-1).args.regions.length, 'it takes clicks');
   await click(settings); await has(fine, 2 * W);

@@ -195,7 +195,7 @@
   "moves": {
     "walk": "runner",
     "hop": "runner",
-    "travel": ["endlessrun", "bigjump"],
+    "travel": ["endlessrun", "bigjump", "pterolift"],
     "no": ["lean"],
     "attack": "dinostomp",
     "sleep": "flatnap",

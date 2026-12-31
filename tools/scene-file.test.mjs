@@ -287,7 +287,8 @@ test('the fullest one is read as well, and quickly', () => {
   for (const row of small) for (const wide of [40, 24]) { const more = { ...row.pictures[0], art: Array(wide).fill('ab'.repeat(wide / 2)) }; if (row.pictures.length < 24 && room() > 4000) row.pictures = [...row.pictures, more, more].slice(0, 24); }
   assert.ok(room() >= 0 && room() < 80000, `${room()} bytes are left`);
   const times = Array.from({ length: 10 }, () => { const from = performance.now(); assert.ok(sceneParts(JSON.parse(JSON.stringify(longest)))); return performance.now() - from; });
-  assert.ok(Math.min(...times) < 20, `${Math.min(...times)} ms`);
+  // (A few ms; 22 on one of GitHub's computers with much else to do. One that grows much faster than its file would take far longer.)
+  assert.ok(Math.min(...times) < 100, `${Math.min(...times)} ms`);
 });
 
 // ---------- by chance ----------

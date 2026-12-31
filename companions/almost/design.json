@@ -321,7 +321,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "fillup",
-    "travel": ["transfer"],
+    "travel": ["transfer", "lastdrop"],
     "attack": "lastpercent",
     "sleep": "fillsnore",
     "idle": ["stuck99", "timeleft", "needapush", "fullatlast"],

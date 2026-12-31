@@ -183,7 +183,7 @@
   },
   "moves": {
     "walk": "tapstep",
-    "travel": ["bonehop"],
+    "travel": ["bonehop", "downscale"],
     "attack": "ribriff",
     "sleep": "boneheap",
     "idle": ["ribtune", "softshoe", "dansemacabre"],

@@ -13,7 +13,7 @@
 // All of it is one thing on the stage: it steps and is drawn with the frames there are. Once the snowman stands and its face has come to rest nothing is worked out any more: its pictures are put where its foot is.
 import { env, clamp, wait, asOne } from '../core.js';
 import { clockNow, later } from '../clock.js';
-import { arrive, baseOf, cast, marginOn } from '../companion.js';
+import { arrive, baseOf, cast, marginOn, spotPoint } from '../companion.js';
 import { chooseSpot, goNear } from '../acts.js';
 import { hooks } from '../hooks.js';
 import { duelOn } from '../duel.js';
@@ -233,7 +233,9 @@ export function build({ who, ledge, x, foot, within = () => null, size = null, h
   // Nothing is rolled yet, and one of them does something else. Whoever only comes down, or goes to what they build on, because the page has just laid that under both, is still with it: once both are on their feet and free
   // they begin anew. Not the one that is held, has left or is sent somewhere else, and nobody waits for long.
   function again(now) {
-    const goesTo = me => (isFree(me) || !me.dest ? null : baseOf(me.dest).id), isComing = me => (me.fall && me.fall.from === undefined) || goesTo(me) === ledge.id;
+    const goesTo = me => (isFree(me) || !me.dest ? null : baseOf(me.dest).id), isComing = me => (me.fall && me.fall.from === undefined) || goesTo(me) === ledge.id || landing(me);
+    // (Down already, and it still puts away what it came down with.)
+    const landing = me => { const at = goesTo(me) && spotPoint(me, me.dest); return !!at && Math.hypot(at.x - me.x, at.y - me.y) < 1; };
     const isAway = me => !cast.includes(me) || me.held || me.atHome || me.evil || !!duelOn()?.fighters.includes(me);
     if (apart === null || who.some(isComing)) { apart = now; tried = -Infinity; }
     if (now - apart > (who.some(goesTo) ? LOOKS : WAITS) || who.some(isAway)) return false;

@@ -13,7 +13,7 @@ export const settings = {
   'settings.rose': 'Rose',
   'settings.peach': 'Peach',
   'settings.compact': 'Compact list',                   // the rows in the side bar are lower
-  'settings.moves': 'Moves as',                         // how a companion's moves are shown: as tiles with pictures, or in groups
+  'settings.moves': 'Show moves as',                    // how a companion's moves are shown: as tiles with pictures, or in groups
   'settings.tiles': 'Tiles',
   'settings.groups': 'Groups',
   'settings.colors': 'Plain colors as',                 // how the skins of one color are shown: as dots, or as pictures

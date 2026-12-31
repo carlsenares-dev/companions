@@ -157,7 +157,7 @@
   }
  },
  "items": {"watch": {"art": ["..g..", ".GGG.", "GLKLG", "GLKKG", "GLLLG", ".GGG."], "grip": [0, 4], "front": true, "reads": [0, 0, 5, 6]}},
- "moves": {"walk": "hurry", "travel": ["downwell"], "attack": "eatme", "sleep": "umbrellanap", "idle": ["bylate", "fallin", "herald"], "no": ["lean"]},
+ "moves": {"walk": "hurry", "travel": ["downwell", "wellfall"], "attack": "eatme", "sleep": "umbrellanap", "idle": ["bylate", "fallin", "herald"], "no": ["lean"]},
  "outfits": ["head"],
  "skins": {
   "court": {"label": "Court herald", "colors": {"J": "#FBF3E4", "j": "#D8344A", "V": "#F2C84B", "T": "#2B2430", "t": "#17131B"}},

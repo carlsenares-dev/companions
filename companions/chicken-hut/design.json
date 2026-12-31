@@ -309,7 +309,8 @@
     "walk": "strut",
     "pace": 0.9,
     "travel": [
-      "longlegs"
+      "longlegs",
+      "stiltdrop"
     ],
     "no": ["lean"],
     "attack": "hutsit",

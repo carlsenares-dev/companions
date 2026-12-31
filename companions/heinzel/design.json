@@ -269,7 +269,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "onthesly",
-    "travel": ["capdive"],
+    "travel": ["capdive", "dustride"],
     "attack": "peas",
     "sleep": "nightshift",
     "pointer": "capleft",

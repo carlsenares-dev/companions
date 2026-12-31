@@ -636,7 +636,8 @@
   "moves": {
     "walk": "skip",
     "travel": [
-      "rainbowslide"
+      "rainbowslide",
+      "luckyfloat"
     ],
     "attack": "mischief",
     "sleep": "potnap",

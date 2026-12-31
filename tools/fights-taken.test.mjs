@@ -140,7 +140,7 @@ test('whoever watches and is put right below a window while a big attack has it 
     assert.deepEqual([up, C.y], [160, 460]);
     const at = 520, was = [];
     runtime.commands.drop(C.design.id, { x: C.x, y: at - bodyHeight(C) });
-    for (let k = 0; k < 90; k++) { was.push(feet(C)); await world.frame(); }
+    for (let k = 0; k < 330; k++) { was.push(feet(C)); await world.frame(); }   // (the duck takes about 4 seconds, in its bubble)
     assert.ok(Math.min(...was) >= at - 6, `it goes up to ${Math.min(...was)}`);
     assert.deepEqual([C.anchor?.ledge.id, C.y], ['floor', floorY]);
   }, { ultra: lifts });

@@ -27,7 +27,7 @@ export const STRINGS = {
   findNone: 'No companion found for “{q}”',
   foundInAbout: 'Found in the description',
   showAll: 'Show all',
-  all: 'All',
+  all: 'All',                                            // the apps: companions may go to every one of them (the companions: frame.all)
   putOn: 'Put {name} on screen',
   takeOff: 'Take {name} off screen',
   listAsPictures: 'Pictures',
@@ -292,6 +292,9 @@ export const STRINGS = {
   'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
   'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
   'made.hat.no.unfinished': 'Finish {name} first.',
+  // A color of somebody's own (colors-menu.js).
+  'made.color.others': { one: 'Used by one other', other: 'Used by {n} others' },                  // beside Save as a file and Delete, for the companion that has it on
+  'made.color.usedBy': { one: 'Used by one', other: 'Used by {n}' },   // … in the list of everything somebody made
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.no.only-there': 'That would lose a part of the companion, so nothing was changed.',
@@ -956,7 +959,7 @@ export const STRINGS = {
   'editor.itself.back': 'Back to yours',                 // to the animation somebody is making
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
-  'editor.play.free': 'Draw it yourself',
+  'editor.play.free': 'Color it yourself',
   'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
@@ -1093,3 +1096,7 @@ export const STRINGS = {
 
 // A menu text in the current language.
 export const t = (key, vars) => tr('menu.' + key, STRINGS[key], vars);
+// Sentences one after the other, without those that aren't there. gap(before): what comes between that one and the next. (The marks that
+// end a sentence in Japanese and Chinese bring their space with them.)
+export const gap = before => (!before || /[。？！]$/.test(before) ? '' : ' ');
+export const sentences = (...all) => all.filter(Boolean).reduce((said, next) => said + gap(said) + next, '');

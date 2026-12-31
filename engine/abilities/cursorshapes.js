@@ -47,6 +47,10 @@ export function clickRing(x, y, s, { double = false } = {}) {
 // moment ago, fading. leave(me) adds one where it is now; they go by themselves.
 const LIFE = 260;                // ms an afterimage lasts
 const trails = new WeakMap();
+export function clearTrail(me) {
+  props.delete(trails.get(me));
+  trails.delete(me);
+}
 export function leaveTrail(me) {
   let t = trails.get(me);
   if (!t || !props.has(t)) {

@@ -359,7 +359,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "lochglide",
-    "travel": ["dipaway", "lochcoaster"],
+    "travel": ["dipaway", "lochcoaster", "lochfalls"],
     "hop": "lochleap",
     "attack": "pullunder",
     "sleep": "onehump",

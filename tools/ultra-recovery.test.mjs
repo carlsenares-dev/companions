@@ -42,7 +42,6 @@ test('an interrupted attack restores unstruck spectators and drops them from whe
     await world.until(() => C.alpha === 1 && C.tint === tint, 1000);
     assert.ok(C.y < floorY && C.y >= 650 && C.moving, 'still falling from its visible height');
     assert.equal(C.rot, 0);
-    assert.equal(C.rotAround, 'feet');
     assert.equal(C.s, own.get(C).s);
     assert.equal(C.look.color, own.get(C).color);
     assert.equal(C.shape.bh, own.get(C).front.bh);
@@ -51,6 +50,7 @@ test('an interrupted attack restores unstruck spectators and drops them from whe
     assert.equal(E.anchor?.ledge.id, 'floor');
     await world.until(() => !D.ultra.on && C.anchor?.ledge.id === 'floor');
     assert.equal(C.y, floorY);
+    assert.equal(C.rotAround, 'feet');                        // (on its way down it turns as that way has it)
     assert.deepEqual(world.errors, []);
   }, {
     prepare: ({ runtime, C }) => {

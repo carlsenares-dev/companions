@@ -515,7 +515,8 @@
     "walk": "hop",
     "travel": [
       "paperplane",
-      "magnet"
+      "magnet",
+      "pagesail"
     ],
     "attack": "assist",
     "sleep": "papernap",

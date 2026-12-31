@@ -69,6 +69,21 @@ test('Done works again after a rejected save', async t => {
   assert.ok(colorId(window.chosen('bit')));
 });
 
+test('without a color of one’s own there is no empty place for its line, and with one there is', async t => {
+  const window = await world('preview').open(), page = skinsPage(t, window, { colors: window.colors, choose: chooseColor }), place = () => page.row.querySelectorAll('.own-colors').length;
+  t.after(() => { window.close(); bringColors([]); });
+  window.runtime.setColors = bringColors;
+  assert.equal(place(), 0);
+  await page.click('colors:make');
+  assert.equal(place(), 1, 'where one is chosen');
+  type(page.find('code'), '#FF6FA8');
+  await page.click('chooser:done');
+  assert.equal(place(), 1);
+  window.runtime.setCompanion('bit', { skin: 'blue' });
+  await page.again();
+  assert.equal(place(), 1, 'nothing moves when another one is worn');
+});
+
 test('an outside dot stays put until the click and gets that very click', async t => {
   const { window, page } = await choosing(t), dot = page.find('skin:red');
   send(dot, 'pointerdown');
@@ -138,8 +153,11 @@ for (const dots of ['dots', 'pictures']) test('choose, cancel, wear and bring ba
   assert.deepEqual(page.lines()[0].buttons, ['Save as a file', 'Delete']);
   runtime.setCompanion('ghost', { parachute: { color: skin } });
   page.redraw(); await settle();
-  assert.match(page.lines()[0].text, /Worn by one other/);
-  assert.deepEqual(Object.keys(page.colors.theirs()[0].rows[0].does), ['save', 'remove']);
+  assert.match(page.lines()[0].text, /Used by one other/);
+  const [its] = page.colors.theirs()[0].rows, colorOf = picture => picture?.children[0]?.style.background;
+  assert.deepEqual(Object.keys(its.does), ['save', 'remove']);
+  assert.deepEqual([colorOf(its.picture()), colorOf(page.colors.pictureOf({ id: its.id, value: '#FF6FA8' })), page.colors.pictureOf({ id: 'my-000000000009', value: false })], ['#FF6FA8', '#FF6FA8', null],
+    'its tile shows the color, among the deleted ones too, and nothing of one that only a newer version knows');
   await page.click('colors:save:' + id);
   assert.ok(page.log.some(text => text.includes('companion-color')));
   await page.key('colors:delete:' + id);

@@ -61,11 +61,10 @@ export function flash(me, x, y, size = 1) {
   return prop;
 }
 
-// The blow itself, at `at` (a point): the club is out there for less than a tenth of a second, and back.
-export async function strike(g, at, size = 1) {
-  const me = g.me, s = me.s, p = me.pose, from = shoulder(me);
+export function punchArm(me, at) {
+  const s = me.s, from = shoulder(me);
   const color = k => me.look.color('@' + k, 0, 0, clockNow());
-  const arm = { kind: 'punch', owner: me, alpha: 1, drawFront() {
+  return { kind: 'punch', owner: me, alpha: 1, drawFront() {
     const ctx = env.ctx, d = Math.hypot(at.x - from.x, at.y - from.y), n = Math.max(1, Math.ceil(d / s));
     for (let i = 0; i <= n; i++) {            // the streak it leaves
       ctx.fillStyle = RAINBOW[Math.min(6, Math.floor(i / n * 7))];
@@ -74,6 +73,11 @@ export async function strike(g, at, size = 1) {
     }
     for (const [r, row] of CLUB.entries()) for (const [c, k] of [...row].entries()) if (k !== '.') { ctx.fillStyle = color(k); ctx.fillRect(Math.round(at.x) + (me.face > 0 ? c - 4 : -c) * s, Math.round(at.y) + (r - 2) * s, s, s); }
   } };
+}
+
+// The blow itself, at `at` (a point): the club is out there for less than a tenth of a second, and back.
+export async function strike(g, at, size = 1) {
+  const me = g.me, p = me.pose, arm = punchArm(me, at);
   try {
     p.variant = 'armless';
     props.add(arm);
