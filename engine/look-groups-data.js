@@ -67,6 +67,8 @@ export const LOOK_GROUPS = {
     ["front", "front.juggle", "front.throwL", "front.throwR"],
     ["side", "side.slide"],
     ["side.float", "side.floatup", "side.kelp", "side.reach"]],
+  "capybara": [
+    ["front", "front.bliss"]],
   "sloth": [
     ["side", "side.chew"]],
   "panda": [
@@ -202,7 +204,7 @@ export const LOOK_GROUPS = {
   "dino": [
     ["front", "front.dead", "front.duck", "front.duck2", "front.lie", "front.run1", "front.run2"]],
   "ziggy": [
-    ["front", "front.bliss", "front.munch"],
+    ["front", "front.bliss", "front.bristle", "front.munch"],
     ["side", "side.bristle", "side.curl", "side.knead", "side.knead2", "side.lashdown", "side.lashup", "side.sit", "side.stretch", "side.swish", "side.swish2"]],
   "lisp-alien": [
     ["front", "front.shut1", "front.shut2", "front.shut3", "front.shut4", "front.wink1", "front.wink2", "front.wink3", "front.wink4", "front.wink5"]],
