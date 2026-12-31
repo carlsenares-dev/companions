@@ -615,7 +615,7 @@ Object.assign(cases, {
       m.click('use');
       await until(() => no.called, 'first save request');
       no.release();
-      const refused = [words['made.draft.no.write-failed'], words['made.draft.use.write-failed'], words['made.draft.use.not-shown'], words['made.draft.no.not-saved'], words['made.no.write-failed']].filter(Boolean);
+      const refused = [words['made.draft.no.write-failed'], words['made.draft.use.not-shown'], words['made.draft.no.not-saved'], words['made.no.write-failed']].filter(Boolean);
       const failures = () => refused.reduce((sum, text) => sum + m.count(text), 0);
       await until(() => failures(), () => `Use it refusal; words ${visit.place.innerText}`);
       equal(failures(), 1, 'one visible refusal');

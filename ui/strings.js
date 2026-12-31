@@ -27,7 +27,7 @@ export const STRINGS = {
   findNone: 'No companion found for “{q}”',
   foundInAbout: 'Found in the description',
   showAll: 'Show all',
-  all: 'All',                                            // the apps: companions may go to every one of them (the companions: frame.all)
+  all: 'All',
   putOn: 'Put {name} on screen',
   takeOff: 'Take {name} off screen',
   listAsPictures: 'Pictures',
@@ -228,13 +228,7 @@ export const STRINGS = {
   'made.take.askNewer': 'Something that this version of the app can’t open has its place already.',
   'made.take.keepBoth': 'Keep both',
   'made.take.replace': 'Replace {was}',
-  // before a file is opened that somebody chose, dropped or pasted: one of these, whatever is in it (a color, a companion with animations …)
-  'made.take.trust': 'Only open files from sources you trust.',
-  'made.take.trustWhy': 'Files from others may contain unexpected content, including strong flashing that can trigger seizures.',
-  'made.take.dontAsk': 'Don’t show again',              // a box to tick
   'made.take.cancel': 'Cancel',
-  'made.take.flashes': 'This one flashes a lot.',
-  'made.take.canFlash': 'This one can flash a lot when it moves.',   // a player skin that is a check or narrow stripes all over
   'made.take.replaced': '{name} was replaced.',
   'made.take.inBin': 'The old one is under “Recently deleted”.',
   'made.take.notReplaced': 'The new one is here, and {name} is still here, too.',   // (why it couldn't be deleted comes after it)
@@ -260,8 +254,7 @@ export const STRINGS = {
   'made.draft.no.too-many': 'You have 50 unfinished ones, and that’s the most. Use or discard another one, then this one is saved.',
   'made.draft.no.write-failed': 'It couldn’t be saved. Make sure there’s room on this computer, and leave this window open until then.',
   'made.draft.no.not-saved': 'It couldn’t be saved yet. Leave this window open: it’s tried again.',
-  // … and for “Use it”, also of a skin, an animation and a hat.
-  'made.draft.use.write-failed': 'It couldn’t be saved. What you made is still here. Make sure there’s room on this computer, then try again.',
+  // … and for turning it into a companion.
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
@@ -292,9 +285,6 @@ export const STRINGS = {
   'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
   'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
   'made.hat.no.unfinished': 'Finish {name} first.',
-  // A color of somebody's own (colors-menu.js).
-  'made.color.others': { one: 'Used by one other', other: 'Used by {n} others' },                  // beside Save as a file and Delete, for the companion that has it on
-  'made.color.usedBy': { one: 'Used by one', other: 'Used by {n}' },   // … in the list of everything somebody made
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.no.only-there': 'That would lose a part of the companion, so nothing was changed.',
@@ -399,8 +389,6 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
-  lessFlashing: 'Less flashing',                            // a switch, for people whom flashing light bothers or harms
-  lessFlashingIs: 'Leaves out the big attacks and giants, and animations from files you opened',
   overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
   'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',
@@ -959,7 +947,7 @@ export const STRINGS = {
   'editor.itself.back': 'Back to yours',                 // to the animation somebody is making
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
-  'editor.play.free': 'Color it yourself',
+  'editor.play.free': 'Draw it yourself',
   'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
@@ -1096,7 +1084,3 @@ export const STRINGS = {
 
 // A menu text in the current language.
 export const t = (key, vars) => tr('menu.' + key, STRINGS[key], vars);
-// Sentences one after the other, without those that aren't there. gap(before): what comes between that one and the next. (The marks that
-// end a sentence in Japanese and Chinese bring their space with them.)
-export const gap = before => (!before || /[。？！]$/.test(before) ? '' : ' ');
-export const sentences = (...all) => all.filter(Boolean).reduce((said, next) => said + gap(said) + next, '');

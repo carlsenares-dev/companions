@@ -24,7 +24,7 @@ const tools = {
   picture: ['xxxxxxxx', 'x......x', 'x.xx...x', 'x.xx.x.x', 'x...xxxx', 'x.xxxxxx', 'xxxxxxxx', '........'],
   behind: ['..xxxxxx', '..x....x', 'xxx....x', '..x....x', 'x.x....x', 'x.xxxxxx', '.....x..', 'xx.xx...'],
   minus: ['........', '........', '........', '.xxxxxx.', '.xxxxxx.', '........', '........', '........'],
-  right, downwards: turn(right), left: turn(turn(right)), up: turn(turn(turn(right))), across, over: turn(across),   // (`down` is the menu's: what opens)
+  right, left: turn(turn(right)), up: turn(turn(turn(right))), across, over: turn(across),
   'eyes-round': ['........', '........', 'xxx..xxx', 'x.x..x.x', 'xxx..xxx', 'xxx..xxx', '........', '........'],
   'eyes-bead': ['........', '........', '.xx..xx.', '.xx..xx.', '.xx..xx.', '.xx..xx.', '........', '........'],
   'eyes-dot': ['........', '........', '........', '.xx..xx.', '.xx..xx.', '........', '........', '........'],

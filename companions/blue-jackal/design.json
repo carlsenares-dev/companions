@@ -284,7 +284,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "bluepaws",
-    "travel": ["dyevat"],
+    "travel": ["dyevat", "dyeline"],
     "no": ["lean"],
     "attack": "jackalpack",
     "sleep": "crowncurl",

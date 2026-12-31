@@ -14,8 +14,6 @@ import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { LIMIT, copyOf } from '../maker/copy.js';
 import { canCopy, NOT_COPIED } from '../maker/editor/from-companion.js';
-import { settled } from '../maker/editor/marks.js';
-import { known } from '../maker/editor/words.js';
 import { build } from '../maker/plans/free.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)));
@@ -111,8 +109,7 @@ test('its mouth is marked where the design says it is', () => {
   for (const { id, was, got: { source }, design } of drawn) for (const view of ['front', 'side']) {
     const of = one => (view === 'side' ? one.body.side : one.body), places = of(was)?.mouths, mouth = source[view]?.mouth;
     if (!source[view]?.art) continue;
-    // (What the design doesn't say is at most found, as in every drawing in the editor.)
-    if (places?.length !== 1) { if (!of(was).mouth) assert.ok(mouth === undefined || mouth.how === 'auto', `${id} ${view}`); continue; }
+    if (places?.length !== 1) { if (!of(was).mouth) assert.equal(mouth, undefined, `${id} ${view}`); continue; }
     if (!mouth) { const [c, r] = places[0]; assert.equal(mainOf(was, view)[r]?.[Math.floor(c)] ?? '.', '.', `${id} ${view}: beside its drawing`); continue; }
     // (What the engine knows of it is one point: the middle of what is marked, here from the middle of the drawing and the ground up.)
     const from = (one, [c, r]) => [c - Math.floor(mainOf(one, view)[0].length / 2), r - mainOf(one, view).length - standsAtRest(one, view).pose.leg], [c, r] = from(was, places[0]), [x, y] = from(design, of(design).mouths[0]);
@@ -173,12 +170,6 @@ test('drawn eyes get a frame each, and shut', () => {
   const art = ['KKKKKKKK', 'KegKKegK', 'KeeKKeeK', 'KKKKKKKK'], { source, lost } = same(plain(art, { ...K, e: '#101010' }, { eyes: { style: 'none', at: [], closed: { e: 'K', g: 'e' } } }));
   assert.deepEqual(source.front.eyes, { how: 'painted', boxes: [[1, 1, 2, 2], [5, 1, 6, 2]] });
   assert.deepEqual(lost, ['blink']);
-});
-
-test('a mouth the design doesn’t name is known from the beginning, not only after the first step', { skip: !!only }, () => {
-  const { got: { source } } = drawn.find(({ id }) => id === 'bit');
-  assert.deepEqual(known(source, 'front', 'mouth'), { key: 'has.found', n: 1 });
-  for (const { id, got: { source } } of drawn) assert.deepEqual(settled(source), source, `${id}: a first step finds nothing more`);
 });
 
 test('its mouth is what is painted there, with the corners of a smile and without a nose', () => {

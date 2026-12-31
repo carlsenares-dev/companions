@@ -1,10 +1,8 @@
 // What the desktop app and the website give the menu (ui/menu/README.md), as the preview has it: everyone can be hidden for a while,
-// "Less flashing" is a real switch, and the rest is made up, in the words of the app on a Mac, so that every page can be looked at and tried here. Nothing of the
-// made-up part is saved. (Whom the menu has known is written at once, as in the app.)
-import { lessFlashing } from '../engine/less-flashing.js';
+// and the rest is made up, in the words of the app on a Mac, so that every page can be looked at and tried here. Nothing of the made-up part is saved. (Whom the menu has
+// known is written at once, as in the app.)
 import { versionRow } from '../ui/menu/host-rows.js';
 import { t } from '../ui/strings.js';
-import { LESS_FLASHING } from './less-flashing.js';
 
 export function menuHost({ runtime, canvas }) {
   let isHidden = false;
@@ -46,7 +44,6 @@ export function menuHost({ runtime, canvas }) {
   }
   const settings = {
     size: () => [row('sharp', t('extraSharp'), { hint: t('extraSharpCosts') })],
-    app: () => [{ key: 'lessFlashing', label: t('lessFlashing'), hint: t('lessFlashingIs'), on: lessFlashing(), set: on => runtime.setPreference(LESS_FLASHING, String(on)) }],
     computer: () => [row('login', t('startMac')), row('attacks', t('bigAttacksOver'), { hint: t('bigAttacksOverAbout') })],
     walk: () => [row('full', t('overFullScreen')), row('icons', t('placeIconsMac')), row('dock', t('placeDock')), row('windows', t('placeWindows')),
       ...(now.windows ? [row('inside', t('placeApps'))] : []), { key: 'apps', label: t('chooseApps'), says: summary(), rows: () => APPS.map(app) },

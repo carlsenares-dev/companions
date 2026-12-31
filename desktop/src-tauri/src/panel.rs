@@ -131,8 +131,6 @@ const PARTS: &[&str] = &[];
 /// What a companion whose click opens the settings says once at the app's first start (the
 /// pixel font is small: keep it short).
 pub const CLICK_HINT: &str = "Click me for settings";
-/// What a companion says once to everybody, also to who has had the app for long (`overlay::FLASHING_TOLD`).
-pub const FLASHING_NOTICE: &str = "Some animations contain flashing light, which may affect photosensitive people. You can turn on “Less flashing” in Settings.";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

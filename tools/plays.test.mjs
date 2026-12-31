@@ -27,9 +27,6 @@ const { sizeOf: actionSize, MODES } = await import('../engine/mode-rules.js');
 const { trips } = await import('../engine/mode-trips.js');
 const { admit, during, refusal } = await import('../engine/records.js');
 const { playsFor } = await import('../engine/plays-here.js');
-const { MOMENTS: PLAY_MOMENTS, isSwitched } = await import('../engine/play-moments.js');
-const { setLessFlashing } = await import('../engine/less-flashing.js');
-const { setOpened } = await import('../engine/opened.js');
 await importMoves(Object.values(MADE_DEFAULTS).map(moves => ({ moves: { ...moves, travel: ['fly', 'waft'] } })));
 
 // ---------- playing ----------
@@ -483,40 +480,6 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
   assert.deepEqual(now('bare'), [false, false, false], 'a skin without its pictures');
   assert.equal(playNow(me, 'sleep'), null);
   stage.done();
-});
-
-test('one from an opened file is left out in every moment while Less flashing is on, and one of their own plays, on the same companion', async t => {
-  t.after(() => { setLessFlashing(false); setOpened(null); });
-  const [OPENED, OWN] = [0, 1], every = PLAY_MOMENTS.flatMap(as => [{ as }, { as }]), design = bird('legs', every), { stage, me } = scene(design);
-  const ids = as => me.design.plays.filter(play => play.as === as).map(({ id }) => id), namesOf = as => ids(as).map(id => `${design.id}.${id}`);
-  const plays = as => (isSwitched(as) ? namesOf(as).filter(name => playOf(me, name)).map(name => name.split('.')[1]) : [playNow(me, as)?.id]);
-  setOpened(JSON.stringify(PLAY_MOMENTS.map(as => ids(as)[OPENED])));
-  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), isSwitched(as) ? ids(as) : [ids(as)[OPENED]], `${as}, off`);
-  setLessFlashing(true);
-  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), [ids(as)[OWN]], `${as}, on`);
-  setOpened(JSON.stringify(me.design.plays.map(({ id }) => `${design.id}.${id}`)));
-  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as).filter(Boolean), [], `${as}, on: those that were in the file of a companion`);
-  setLessFlashing(false);
-  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), isSwitched(as) ? ids(as) : [ids(as)[OPENED]], `${as}, off again`);
-  stage.done();
-});
-
-test('Less flashing: a companion walks, sleeps and fights a bug by itself in the place of an animation from a file, also when it is switched on while that plays', async t => {
-  t.after(() => { setLessFlashing(false); setOpened(null); });
-  for (const as of ['walk', 'sleep', 'attack']) for (const halfway of [false, true]) {
-    const design = bird('legs', [{ as }]), { stage, me } = scene(design), its = design.plays[0].id;
-    setOpened(JSON.stringify([its]));
-    setLessFlashing(!halfway);
-    let at = 0, after = 0;
-    stage.run(me, MOMENTS[as](me, stage));
-    await stage.play(30000, () => {
-      if (me.pose.variant?.startsWith(its)) { at++; if (halfway && at === 5) setLessFlashing(true); else if (at > 5 || !halfway) after++; }
-      return !me.busy;
-    });
-    assert.ok(!me.busy, `${as} comes to its end`);
-    assert.deepEqual([at > 0, after <= 1, stage.errors], [halfway, true, []], `${as}, ${halfway ? 'switched on while it plays' : 'on from the beginning'}`);
-    stage.done();
-  }
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {

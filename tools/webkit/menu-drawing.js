@@ -131,8 +131,6 @@ await part('every way out', async () => {
     'the menu closed': { go: () => { me.panel.hide(); me.panel.show(); }, to: () => me.seen(me.one('.list')) && me.title() === 'Nova' },
     'a new one, asked for by the host': { go: async () => { me.panel.openMake({ draw: true }); if (me.focus() !== 'start:empty') wrong.push(`the host's way to a new one is at ${me.focus()}`); await me.click('back'); }, to: () => me.title() === STRINGS['make.new'] && me.focus() === 'made:color' },
     'a skin dropped on the preview': { go: async () => { await me.canUse(); await dropOn(me.one('.ed-stage iframe'), await skin('Fern.png')); }, to: () => me.title() === 'Fern' },
-    // (One of this app's own files is asked about first, and then nothing of it has been read.)
-    'a file from this app dropped on the preview': { go: async () => { await me.canUse(); await dropOn(me.one('.ed-stage iframe'), new File(['{'], 'given.json')); }, to: () => me.title() === 'Make your own' && !!me.one('.answer [role="checkbox"]') },
   };
   for (const [name, { go, to, takesBack }] of Object.entries(ways)) {
     me.panel.choose(id); await pause(60);
@@ -147,7 +145,6 @@ await part('every way out', async () => {
     if (!to()) wrong.push(`${name}: it’s at ${me.title()}`);
     if (me.w.document.querySelector('[data-maker]') || !me.seen(me.one('.page'))) wrong.push(`${name}: the page isn’t back`);
   }
-  me.one('.answer [data-focus$=":no"]')?.click();
   check('whichever way somebody leaves, the last stroke is kept and the page is the right one', wrong, !wrong.length);
   me.panel.choose(id); await pause(60);
   await me.click(`continue:${id}`); await until(() => me.one('.ed-paper'), 'the grid');

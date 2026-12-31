@@ -241,7 +241,8 @@
    "lean"
   ],
   "travel": [
-   "noseride"
+   "noseride",
+   "strings"
   ],
   "attack": "nosepoke",
   "sleep": "stringnap",

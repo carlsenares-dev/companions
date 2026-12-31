@@ -11,14 +11,14 @@ import { arcHeight } from './bounce.js';
 import * as fx from '../particles.js';
 import { onSpot, placeOn, settingOff } from './footing.js';
 
-const DOT = sprite(`
+export const DOT = sprite(`
 .rrr.
 rorrr
 rrrrr
 rrrrR
 .rRR.
 `, { r: '#E51400', o: '#FF8A7A', R: '#B31000' }, -2, -2);
-const RING = sprite(`
+export const RING = sprite(`
 ..rrr..
 .r...r.
 r.....r
@@ -27,7 +27,7 @@ r.....r
 .r...r.
 ..rrr..
 `, { r: '#FF8A7A' }, -3, -3);
-const GO = sprite(`
+export const GO = sprite(`
 g...
 ggg.
 gggg

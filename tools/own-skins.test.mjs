@@ -301,7 +301,7 @@ test('use: when the file can\'t be saved, or the choice can\'t, the draft stays 
   const world = skinWindows(), window = await world.start(), { skins } = window, before = await made(window, 9, 'Before'), { id } = await skins.open('bit'), skin = colored(1, id);
   window.hook = failing('made.save');
   const unsaved = await quietly(() => skins.use('bit', id, { skin, name: 'Sunset' }));
-  assert.deepEqual([unsaved.became, unsaved.refused], ['refused', { code: 'write-failed', text: STRINGS['made.draft.use.write-failed'] }]);
+  assert.deepEqual([unsaved.became, unsaved.refused], ['refused', { code: 'write-failed', text: STRINGS['made.no.write-failed'] }]);
   assert.deepEqual([world.files.made.size, inDraft(world.files.drafts.get(world.draftOf(id).id)), world.chosen('bit'), window.chosen('bit')], [1, 1, before, before]);
   window.hook = failing('settings.save');
   const unworn = await skins.use('bit', id, { skin, name: 'Sunset' });

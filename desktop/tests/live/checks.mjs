@@ -85,7 +85,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   // (weather: with no choice it would snow now and then by itself.)
-  const QUIET = { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off' };
+  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off' };
   const STILL = { ...QUIET, ...Object.fromEntries(PLAYERS.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) };
 
   // ---------- results ----------

@@ -96,7 +96,7 @@ test('the last resort is there where it can be shown, and has no switch', async 
   const world = await live(['ares', 'bit']), { runtime } = world;
   t.after(() => world.close());
   const last = (id, its = runtime) => movesOf(its, runtime.inspect.all[id]).find(({ key }) => key === 'attacks').rows.at(-1);
-  assert.deepEqual([last('ares').key, last('ares').special, !!last('ares').isSwitch, last('ares').words], ['fight.ultra', true, false, 'When it’s losing']);
+  assert.deepEqual([last('ares').key, last('ares').special, !!last('ares').isSwitch, last('ares').words], ['fight.ultra', true, false, 'When losing']);
   assert.ok(last('ares').label !== designs.ares.fight.ultra, 'by its name');
   assert.equal(last('bit').id, 'fight.duel');
   const without = { ...runtime, showMe: { ...runtime.showMe, list: id => runtime.showMe.list(id).filter(({ key }) => key !== 'fight.ultra') } };
@@ -206,22 +206,6 @@ test('as tiles and as groups it’s the same moves, and Basics is closed at firs
   assert.equal(textOf(on(tree(), 'moves:free')), `Free time${free.filter(row => row.on).map(({ label }) => label).join(', ')}${free.filter(row => row.on).length} of ${free.length}`);
   assert.equal(textOf(on(tree(), 'moves:walk')), 'MovementWobbles', 'nothing to count where there is nothing to choose');
   assert.ok(!place.isOpen('moves:walk'));
-});
-
-test('the names beside a group are of the moves its count is about, also those that have no switch', async t => {
-  const { tree, as } = await begin(t, ['clawd', 'bit'], 'clawd', { rows: () => [{ group: 'idle', label: 'Chats with you', buttons: [{ label: 'Chat', run() {} }] }] });
-  as('groups');
-  const said = key => ['what', 'count'].map(name => textOf(every(on(tree(), `moves:${key}`), isClass(name))[0]));
-  const holds = () => { for (const key of ['travel', 'free', 'dances', 'attacks']) { const [names, count] = said(key); assert.equal(names.split(', ').length, Number(count.split(' ')[0]), `${key}: ${names}, ${count}`); } };
-  holds();
-  assert.deepEqual(said('attacks'), ['Sword swing, Fights others, Ultracode', '3 of 3']);
-  const [before, all] = said('free')[1].split(' of ').map(Number);
-  press(tree(), 'moves:free');
-  press(tree(), 'does:babies');
-  press(tree(), 'moves:free');
-  holds();
-  assert.equal(said('free')[1], `${before - 1} of ${all}`);
-  assert.ok(said('free')[0].endsWith('Chats with you') && !said('free')[0].includes('babies'));
 });
 
 test('a check mark changes that one switch, says so and has its Undo, and back as it was nothing is kept', async t => {

@@ -50,7 +50,7 @@ ${CONTROLS}
 & .ed-bar { flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; }
 @media (pointer: coarse) { & .ed-bar { height: 52px; } }
 & [dir="rtl"] .ed-back .ic, &:dir(rtl) .ed-back .ic { transform: scaleX(-1); }
-& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
+& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); }
 & .ed-name::placeholder { color: var(--ink-3); opacity: 1; font-style: italic; font-weight: normal; }
 & .ed-undo { flex: none; display: flex; gap: 2px; }
 & .ed-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--text-detail); }
@@ -640,10 +640,6 @@ ${chooser}
   & .ed-on-others { order: 8; }
   & .ed-bar > .ed-whose { flex: 1 1 calc(100% - 180px); margin-inline-start: 8px; }   /* (on a line of its own, beside the button at the end, which is never wider than what is left of it) */
   &.ed-hat-maker .ed-use { max-width: 160px; }
-  /* (the hats to begin with: three beside each other, each at least as wide as its word. Over the grid they stand in one row, without words) */
-  &.ed-first .ed-starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(6.5em, 30%), 1fr)); gap: 8px; }
-  &.ed-first .ed-starts .ed-begin { padding: 10px 6px 9px; overflow-wrap: anywhere; }
-  &.ed-first .ed-starts canvas { max-height: 96px; }
   & .ed-tabbed, & .ed-chooser { order: 6; flex: none; overflow: visible; }
   &.ed-play .ed-under { order: 3; }   /* (the row belongs to the grid) */
   & .ed-row-line > p { flex-basis: 180px; }
@@ -683,9 +679,6 @@ ${chooser}
   & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px + var(--way, 0px)); scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
   & .ed-preview { position: sticky; top: -10px; z-index: 3; }
   & .ed-top { position: sticky; top: calc(var(--over) - 10px); z-index: 2; margin: -10px -12px; padding: 10px 12px; background: var(--sheet); }
-  /* (with a suggestion in it that line is two or three high, and the grid wouldn't fit any more: then it scrolls along) */
-  & .ed-top.ed-suggest { position: static; }
-  & .ed-body:has(.ed-suggest) { scroll-padding-top: calc(var(--over) + 6px); }
 }
 `;
 export const EDITOR_CSS = `.companion-editor { ${EDITOR_VALUES} }\n${rules.replaceAll('&', '.companion-editor')}`;

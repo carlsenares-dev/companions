@@ -58,7 +58,7 @@ function squares({ wide, high, limp, dir }, now) {
 
 // wide, high: how full it is each way (1: full). limp: 0..1, how far it hangs over, to `dir`. gone: 0..1 how much of it has
 // come apart again.
-function balloonProp(me) {
+export function balloonProp(me) {
   const o = { kind: 'steamballoon', owner: me, wide: 0, high: 0, limp: 0, dir: 1, gone: 0, dx: 0, drawFront(now) {
     if (TALL * o.high < 2) return;
     const s = me.s, ctx = env.ctx, a = ctx.globalAlpha, at = brim(me), [milky, , coffee] = brew(me), cream = blendHex(FOAM, milky, 0.34), edge = blendHex(FOAM, coffee, 0.42);

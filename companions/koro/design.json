@@ -374,7 +374,7 @@
     "walk": "lope",
     "pace": 1.1,
     "hop": "pronk",
-    "travel": ["pronk"],
+    "travel": ["pronk", "airpronk"],
     "no": ["lean"],
     "attack": "spit",
     "sleep": "kush",

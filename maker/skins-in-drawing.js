@@ -70,7 +70,7 @@ export function theirPlace({ drafts, files, host }) {
     const { refused } = await drafts.changeSkins(id, make);
     if (refused) throw rejects(refused.code, refused.text, { refused: NOT_SHOWN.includes(refused.code) ? no(refused.code, t(`made.draft.use.${refused.code}`)).refused : refused });
   }
-  // Writes this skin and resolves to { its }, the skin as it's in there then. isIt(now, source): whether it can go in, or an answer that says why not.
+  // Writes this skin and resolves to it as it's in there then. isIt(now, source): whether it can go in, or an answer that says why not.
   async function put(id, skin, isIt, after) {
     let its;
     await write(id, source => {
@@ -81,7 +81,7 @@ export function theirPlace({ drafts, files, host }) {
       const next = is ? replaceSkin(source, skin) : addSkin(source, skin, after);
       return next === source ? no('failed') : next;
     });
-    return { its };
+    return its;
   }
   const isFull = (id, { skins = [] }) => (skins.length < MOST.skins ? null : no('too-many', t('made.skin.no.too-many', { name: drafts.holding(id)?.name ?? t('made.myDrawing'), n: MOST.skins })));
   const hasId = ({ skins = [], plays = [] }, id) => [...skins, ...plays].some(one => one.id === id);

@@ -57,16 +57,6 @@ const nextTurn = () => new Promise(done => {
   port2.postMessage(null);
 });
 
-// The number that this page's own last save of a file has got, 0 without one. (`rev` and `kept` can be further by the time a save is answered.)
-// By the host's `save`, which stays the same one in whatever object a page hands the host on.
-const saves = new WeakMap();
-export const lastSave = (host, id) => saves.get(host.save)?.get(id) ?? 0;
-function saved(save, id, rev) {
-  if (!saves.has(save)) saves.set(save, new Map());
-  saves.get(save).set(id, rev);
-  return rev;
-}
-
 export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } = {}) {
   const before = bindings.get(runtime);
   if (before?.host === host) return before.made;
@@ -280,7 +270,7 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       return problem ? [one] : unshown.has(id) ? [{ ...one, error: unshown.get(id) }] : [];
     })],
     settled,                                                   // resolves once all that was heard of it so far has reached the runtime; never rejects
-    save: (id, text, on) => { const { save } = host; return ask(id, host.save(id, text, on)).then(rev => saved(save, id, rev)); },
+    save: (id, text, on) => ask(id, host.save(id, text, on)),
     remove: (id, on = made.rev(id), together = false) => ask(id, together ? host.remove(id, on, false, true) : host.remove(id, on)),
     restore: (id, on, ...which) => ask(id, host.restore(id, on, ...which)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded

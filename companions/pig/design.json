@@ -166,7 +166,7 @@
   "moves": {
     "walk": "patter",
     "pace": 0.9,
-    "travel": ["tailcopter"],
+    "travel": ["tailcopter", "tailsink"],
     "no": ["lean"],
     "attack": "tailspring",
     "sleep": "curlnap",

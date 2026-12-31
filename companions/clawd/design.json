@@ -71,7 +71,8 @@
       "mayi"
     ],
     "travel": [
-      "todosteps"
+      "todosteps",
+      "thinkspin"
     ]
   },
   "does": { "party.host": true },

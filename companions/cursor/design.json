@@ -311,7 +311,8 @@
     "walk": "pointertrail",
     "travel": [
       "pointerwarp",
-      "marquee"
+      "marquee",
+      "boxlift"
     ],
     "no": [
       "lean",

@@ -13,7 +13,7 @@ import { h } from './tree.js';
 // first. One that nobody belongs to isn't there, but for All.
 export function kindsAmong(all, more = []) {
   const ids = Object.keys(all), kind = ([key, title, which]) => ({ key, title, ids: which.filter(id => Object.hasOwn(all, id)) });
-  return [['all', t('frame.all'), ids], ...more, ...[...new Set([...GROUP_ORDER, ...ids.map(id => groupOf(all[id].design))])].map(group => [`group:${group}`, groupName(group), ids.filter(id => groupOf(all[id].design) === group)])]
+  return [['all', t('all'), ids], ...more, ...[...new Set([...GROUP_ORDER, ...ids.map(id => groupOf(all[id].design))])].map(group => [`group:${group}`, groupName(group), ids.filter(id => groupOf(all[id].design) === group)])]
     .map(kind).filter(({ key, ids: its }) => key === 'all' || its.length);
 }
 // What is to be seen, in the same form: what the search finds, those with it in their name first (why: what else it was, find.js); one kind; or everybody, the new ones

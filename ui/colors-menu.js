@@ -110,7 +110,7 @@ export function createColorsMenu(ctx) {
 
   function worn(wearers, id, except) {
     const n = (wearers.get(id) ?? []).filter(who => who !== except).length;
-    return n ? t(except ? 'made.color.others' : 'made.color.usedBy', { n }) : null;
+    return n ? t(except ? 'made.hat.others' : 'made.hat.wornBy', { n }) : null;
   }
   function about(me) {
     const whom = me.design.id, id = colorId(runtime.getCompanion(whom).skin), one = id && find({ id }), lines = [];
@@ -120,26 +120,13 @@ export function createColorsMenu(ctx) {
     ] });
     for (const { one, undo: back } of away.away(EVERYONE)) lines.push({ key: 'gone ' + one.id, name: one.name, text: one.text,
       buttons: back ? [{ ...back, text: t('undo'), sign: 'undo', kind: 'undo' }] : [] });
-    return { lines: lines.length || colors.list().colors.length ? lines : null, room: !lines.length };
-  }
-  // On its tile in Make your own: the dot it is in Looks. (A color never changes, so an id has one element.)
-  const dots = new Map();
-  function dotOf({ id }, hex) {
-    if (!hex) return null;                                     // (what a newer version made of it, only that knows)
-    if (!dots.has(id)) {
-      const dot = document.createElement('span'), color = document.createElement('i');
-      dot.className = 'dot';
-      color.style.background = hex;
-      dot.append(color);
-      dots.set(id, dot);
-    }
-    return dots.get(id);
+    return { lines, room: !lines.length };
   }
   function theirs() {
     const wearers = colors.wearers();
-    const rows = colors.list().colors.map(({ id, colors: [hex] }) => {
+    const rows = colors.list().colors.map(({ id }) => {
       const one = find({ id });
-      return { ...one, kind: 'color', noPage: true, focus: `yours:${id}`, says: worn(wearers, id), canSave: true, picture: () => dotOf(one, hex),
+      return { ...one, kind: 'color', noPage: true, focus: `yours:${id}`, says: worn(wearers, id), canSave: true,
         does: { save: say => save(one, say), remove: by => away.remove(one, by) } };
     });
     for (const { one, undo } of away.away(EVERYONE)) rows.push({ ...one, kind: 'color', gone: { text: one.text, undo } });
@@ -165,7 +152,7 @@ export function createColorsMenu(ctx) {
       }
       return [...ids].map(id => trial?.id === id ? trial : colors.get(id)).filter(Boolean);
     },
-    canShow: () => true, pictureOf: row => dotOf(row, row.value),
+    canShow: () => true, pictureOf: () => null,
     isBack(row, back) { return away.returned(row, find(back) ?? row, back); },
     destroy() { left(); off(); },
   };

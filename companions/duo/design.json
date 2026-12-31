@@ -221,7 +221,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "strut",
-    "travel": ["owlflight"],
+    "travel": ["owlflight", "owlglide"],
     "no": ["parachute"],
     "attack": "outofhearts",
     "sleep": "onelegnap",

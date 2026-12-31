@@ -29,7 +29,7 @@ test('it asks what the companion should do, the keyboard on the first, and one c
   const { find, all, focus, asked } = start(t_);
   assert.deepEqual([find('h1').textContent, focus()], [t('play.begin', { name: 'Bit' }), 'begin:still']);
   assert.deepEqual(all('.ed-begin').map(el => [el.querySelector('b').textContent, el.querySelector('small')?.textContent]), [['Front', undefined], ['Side', undefined], ['Hop', '6 pictures'], ['Wave', '4 pictures']]);
-  assert.deepEqual(all('h2').map(el => el.textContent), ['Color it yourself', 'Templates']);
+  assert.deepEqual(all('h2').map(el => el.textContent), ['Draw it yourself', 'Templates']);
   press(on(), 'ArrowRight');
   assert.equal(focus(), 'begin:still:side', 'the arrows go along them');
   click(find(at('begin:still:side')));

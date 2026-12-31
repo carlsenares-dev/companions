@@ -42,7 +42,6 @@ import { buildCompanion } from '../engine/rig.js';
 import { lookFor } from '../engine/skins.js';
 import { figureOf } from '../engine/standing.js';
 import { alone, apart, asideOf, together } from './arms.js';
-import { mouthAgain } from './editor/marks.js';
 import { build } from './plans/free.js';
 import { apart as unlike } from './shades.js';
 
@@ -312,8 +311,7 @@ function wrongOf(drawings, colors) {
 // ---------- what comes out ----------
 // The copy, once it is built with its moves and seen from every side: { source, lost }, { wrong } (as above) or null.
 function finished(design, views, { source: bare, design: { body }, drawings }, how) {
-  // (A mouth that the design doesn't name is looked for, as the editor does after every step.)
-  const source = cleanSource(mouthAgain({ ...bare, picks: picksOf(design, body) })), { design: copy } = build(source), different = new Set();
+  const source = cleanSource({ ...bare, picks: picksOf(design, body) }), { design: copy } = build(source), different = new Set();
   if (kindOf(copy.body) !== kindOf(design.body)) return null;
   for (const { name, L0, placed: [dx], copy: { L0: there } } of drawings) for (const face of [1, -1]) {
     // (Facing left, all but a front that doesn't face a way is mirrored.)

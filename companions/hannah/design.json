@@ -456,7 +456,8 @@
   "moves": {
     "walk": "strut",
     "travel": [
-      "flitahead"
+      "flitahead",
+      "flitdown"
     ],
     "no": [
       "parachute"

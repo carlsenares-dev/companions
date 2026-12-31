@@ -207,7 +207,7 @@
   "moves": {
     "walk": "patter",
     "pace": 0.4,
-    "travel": ["dustdrift"],
+    "travel": ["dustdrift", "tundrift"],
     "no": ["lean"],
     "attack": "boingback",
     "sleep": "drydown",

@@ -15,8 +15,7 @@ the runtime has. A host that loads them on demand can bring the designs first wi
 
 - `panel.show()` and `panel.hide()` control visibility. `panel.destroy()` releases the menu and its listeners.
 - `panel.choose(id)`, `panel.openApp(key)` and `panel.openMake()` open a companion's page, Settings or Make your own.
-- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window;
-  `panel.unopened()` then names the files that still wait for somebody's word that they may be opened.
+- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window.
 - Pass `themeRoot` to share the menu's look with its surroundings and `nonce` for a Content Security Policy that requires one on styles.
 
 See [host options](#host-options-hasjs) and the parameters on [`mountSettings`](menu.js). For a compact grid with just the companion choices,
@@ -111,10 +110,9 @@ Ask when you draw, and keep nothing:
 **Whoever only looks around leaves nothing behind:** opening the menu, going through its pages, searching and trying on save nothing, because
 a website promises its visitors that. What somebody chooses is saved at once, by the runtime. The menu itself keeps, through
 `runtime.setPreference`: `panel.theme`, `panel.color`, `panel.density`, `panel.moves` and `panel.dots` (how it looks, each when it's chosen), `panel.known`
-(the companions that aren't new any more), `panel.used` (those that were ever on the screen) and `files.ask` (`false` once somebody
-opened a file with "Don't show again" ticked: `ui/made.js`).
+(the companions that aren't new any more) and `panel.used` (those that were ever on the screen).
 
-`panel.known` and `panel.used` are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
+Those last two are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
 from then on. Until that they are only remembered: whoever comes a second time without having changed anything comes for the first time again,
 and nobody is New to them. A host on a person's own computer can say `storesAtOnce: true`: there the lists are written at the first
 drawing, so that also somebody who never changed anything sees who is New in a later version.
