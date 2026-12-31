@@ -1078,7 +1078,8 @@ element there (`backgroundAt` in `web/page-scan.js`, skipping its own overlay). 
 a snapshot each frame, so live geometry keeps up with moving windows. A floor is always
 available, by default at viewport height minus six pixels. Its `weight` (1.2 by default) is how
 much companions like it next to the surfaces' weights; a world whose floor lies over content (a
-web page) gives it less. Without a home the whole width is
+web page) gives it less. Between them chance decides, and a place counts less the closer others are to
+it or are going to be (`roomAround` in `engine/apart.js`), so they spread over the screen. Without a home the whole width is
 available and the sandcastle is absent. `goHome` does nothing; companions still roam normally.
 
 Optional `world.writing` supplies `{ ownerId, caret, answer(text, runToken) }`. `caret` is a ledge

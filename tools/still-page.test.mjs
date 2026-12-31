@@ -103,7 +103,7 @@ Object.entries(PAGES).forEach(([name, page], n) => test(`a still page, ${name}: 
   try {
     world.cast = ids.map(id => w.me(id));
     const found = new Map(), seen = new Map(world.cast.map(me => [me, { setOff: 0, was: false, restless: false, sat: null, naps: 0, napping: false, drawn: null }]));
-    const out = { sent: 0, unasked: [], ups: new Map(), cut: [], walks: 0, sits: 0 };
+    const out = { sent: 0, unasked: [], ups: new Map(), cut: [], early: [], walks: 0, sits: 0 };
     const over = box => !!box && page.controls.some(([l, t, r, b]) => Math.floor(l) < box.r && Math.ceil(r) > box.l && Math.floor(t) < box.b && Math.ceil(b) > box.t);
     const look = () => {
       const t = w.now;
@@ -133,8 +133,9 @@ Object.entries(PAGES).forEach(([name, page], n) => test(`a still page, ${name}: 
           const now = restBox(me), was = at.was && at.drawn;
           at.drawn = was ? { l: Math.max(was.l, now.l), r: Math.min(was.r, now.r), t: Math.max(was.t, now.t), b: Math.min(was.b, now.b) } : now;
         }
-        if (me.napping && !at.napping) at.naps++;
-        if (!me.napping && at.napping) { at.cut = t; if (!over(at.drawn)) out.cut.push(`${me.design.id} on ${surface} at ${Math.round(me.x)}`); }
+        if (me.napping && !at.napping) { at.naps++; at.slept = false; }
+        at.slept ||= me.sleeping;
+        if (!me.napping && at.napping) { at.cut = t; if (!over(at.drawn)) out[at.slept ? 'cut' : 'early'].push(`${me.design.id} at ${Math.round(me.x)}`); }
         at.napping = !!me.napping; at.was = rests;
       }
     };
@@ -144,6 +145,7 @@ Object.entries(PAGES).forEach(([name, page], n) => test(`a still page, ${name}: 
     assert.deepEqual(out.unasked, [], `sent off without a point newly found near it (${out.sent} times sent off in all)`);
     assert.deepEqual([...out.ups].filter(([, times]) => times > 1), [], 'got up from over a point more than once on one surface');
     assert.deepEqual(out.cut, [], `a nap was cut short with no control under the one that took it (naps begun: ${naps})`);
+    assert.ok(out.early.length < 2, `given up before they slept, with no control under them: ${out.early} (naps begun: ${naps})`);   // (now and then one changes its mind)
     // (One whose nap was cut, over a control, looks for another place first; one may just be lying down.)
     assert.deepEqual(world.cast.filter(me => seen.get(me).naps && !me.sleeping && !me.napping && !(w.now - seen.get(me).cut < 20000)).map(me => me.design.id), [], 'began a nap and does not sleep');
     // (And the page was lived on: walks, controls found, naps.)

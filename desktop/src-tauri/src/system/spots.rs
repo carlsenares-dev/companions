@@ -483,7 +483,23 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
             keep[i] = *n <= if guess { MAX_GUESSES } else { MAX_BY_HAND };
         }
     }
-    spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect()
+    let mut kept: Vec<Spot> = spots.into_iter().zip(keep).filter_map(|(s, k)| k.then_some(s)).collect();
+    share_inside(&mut kept);
+    kept
+}
+
+/// The places inside one window share `WEIGHT_INSIDE`: a window full of text has many of them, and if each counted in full,
+/// nearly everybody would be in that one window. What they weigh next to each other stays as it is.
+fn share_inside(spots: &mut [Spot]) {
+    let mut sums: HashMap<On, f64> = HashMap::new();
+    for s in spots.iter().filter(|s| matches!(s.on, On::Window(_)) && s.free()) {
+        *sums.entry(s.on).or_default() += s.weight;
+    }
+    for s in spots.iter_mut().filter(|s| s.free()) {
+        if let Some(sum) = sums.get(&s.on) {
+            s.weight *= (WEIGHT_INSIDE / sum).min(1.0);
+        }
+    }
 }
 
 /// Whether somebody there may be on this line. While its window is dragged the line is a few pictures ahead of them, so that is more
@@ -1007,6 +1023,8 @@ pub const WEIGHT_FIELD: f64 = 2.0;
 #[cfg_attr(target_os = "macos", allow(dead_code))] // only Windows has a search box in its taskbar
 pub const WEIGHT_BAR: f64 = 1.4;
 pub const WEIGHT_LINE: f64 = 0.8;
+/// Shared by all the places inside one window (`share_inside`); its own top has 2.
+pub const WEIGHT_INSIDE: f64 = 4.0;
 /// Shared by the desktop's icons that show, at most 1.2 each.
 pub const WEIGHT_ICONS: f64 = 8.0;
 /// Shared by a taskbar's icons (the Dock's), at most 1.0 each.
@@ -2087,6 +2105,26 @@ mod tests {
         assert_eq!(kept.len(), 6 + 3 + 10 + 200);
         // Without those by hand they are gone.
         assert_eq!(choose(kept, &rules.with_keep_free(true), &[]).len(), 6 + 10 + 200);
+    }
+
+    #[test]
+    fn the_places_inside_one_window_share_a_weight() {
+        let weights = |kept: &[Spot], on: On| kept.iter().filter(|s| s.on == on).map(|s| s.weight).collect::<Vec<_>>();
+        let (full, small) = (On::Window(7), On::Window(8));
+        let mut spots: Vec<_> = (0..10).map(|i| spot(&format!("l{i}"), full, SpotKind::Line, WEIGHT_LINE, "a.exe")).collect();
+        spots.push(spot("search", full, SpotKind::Edge, WEIGHT_SEARCH, "a.exe"));
+        spots.push(Spot { by_hand: true, ..spot("hand", full, SpotKind::Edge, 0.0, "a.exe") });
+        spots.extend((0..3).map(|i| spot(&format!("s{i}"), small, SpotKind::Line, WEIGHT_LINE, "b.exe")));
+        spots.extend((0..20).map(|i| spot(&format!("i{i}"), On::Desktop, SpotKind::Edge, 0.4, "explorer.exe")));
+        let kept = choose(spots, &SpotRules::default(), &[]);
+        let inside = weights(&kept, full);
+        assert!((inside.iter().sum::<f64>() - WEIGHT_INSIDE).abs() < 1e-9, "{inside:?}");
+        // A search box is still liked as much more than a line, and what is by hand only stays that.
+        assert!((inside[10] / inside[0] - WEIGHT_SEARCH / WEIGHT_LINE).abs() < 1e-9);
+        assert_eq!(inside[11], 0.0);
+        // A window with little in it, and the desktop's icons, which share theirs already: as they were.
+        assert_eq!(weights(&kept, small), [WEIGHT_LINE; 3]);
+        assert_eq!(weights(&kept, On::Desktop), [0.4; 20]);
     }
 
     #[test]

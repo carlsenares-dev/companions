@@ -37,7 +37,7 @@ async function clean(w, when) {
   await w.play(3200);
   assert.deepEqual(w.errors, [], when);
   assert.deepEqual(kinds(w), [], `${when}: left behind`);
-  for (const me of w.runtime.inspect.cast) assert.deepEqual(crooked(me), [], `${when}: ${me.design.id} stands straight`);
+  for (const me of w.runtime.inspect.cast) if (me.anchor?.rest !== 'lean') assert.deepEqual(crooked(me), [], `${when}: ${me.design.id} stands straight`);
 }
 // (Picked up where it shows: halfway down onto the pillow that isn't the middle of its box.)
 async function grab(w, id) {
@@ -302,7 +302,8 @@ test('who gets out never lands on somebody, nor beside the window or the screen'
         who.wakeRequest = true;
         if (!both || k) await w.until(() => all.slice(0, k + 1).every(one => one.idle), 12000);
       }
-      const spots = [...w.runtime.inspect.cast].map(one => [one.x - one.shape.bw / 2 * S, one.x + one.shape.bw / 2 * S]).sort((a, b) => a[0] - b[0]);
+      // (With no room for it on the window one goes somewhere else altogether, to lean on the screen's edge, say.)
+      const spots = [...w.runtime.inspect.cast].filter(one => one.anchor.ledge.id === 'window').map(one => [one.x - one.shape.bw / 2 * S, one.x + one.shape.bw / 2 * S]).sort((a, b) => a[0] - b[0]);
       for (const [k, [l, r]] of spots.entries()) assert.ok(l >= Math.max(x1, 0) && r <= Math.min(x2, 1600) && (!k || l >= spots[k - 1][1]), `${when}: ${JSON.stringify(spots)}`);
       await clean(w, when);
     } finally { await w.close(); }

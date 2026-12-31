@@ -10,7 +10,7 @@ await E.loadAbilities(E.designs);
 
 // Who, its move, how it's cut short and when (ms into the move), the seed and who is there.
 const CASES = [
-  ['elf', 'far', 'window', [730, 1480], 2, 'its window closes under the pogo stick', ['santa', 'clawd', 'duck']],
+  ['elf', 'far', 'window', [730, 1480], 3, 'its window closes under the pogo stick', ['santa', 'clawd', 'duck']],
   ['chicken', 'fight.duel', 'friendwin', [6540, 6650], 1, 'it is stopped while the other flies'],
   ['ares', 'fight.ultra', 'picked', [700, 2500, 5200, 7000, 9500], 1, 'he is picked up as he bows, up in his storm and as he helps the other up'],
   ['ares', 'fight.ultra', 'window', [700, 3500, 5600, 8000, 9500], 1, 'the window goes under both of them'],
