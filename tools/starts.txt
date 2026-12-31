@@ -1498,6 +1498,7 @@ engine/paint-squares.js scene later 88e2b7cc5943
 engine/paint-squares.js scene later 1e8618fb483b
 engine/paint-squares.js scene later 9b1cd8c2814f
 engine/paint-squares.js scene later 2b9ab78f04c8
+engine/plays.js scene .idle( c17933967179
 engine/pointer-play.js scene .pointerIn( c27dfe1a623a
 engine/pointer-play.js scene .play( b274cc4d8086
 engine/records.js scene makeRoom 825b623ae2d4

@@ -1,7 +1,8 @@
 // How the live preview plays one of a design's own animations ("plays": engine/play-pictures.js) over and over, on the
 // floor. stage-show.js says which one and when it's over. Every round is what the engine makes of it on the screen
 // (engine/plays.js), with nothing played beside it:
-//   now and then  one turn, its `times` counted, then a rest
+//   now and then  one turn, its `times` counted, then a rest. One with things in it (engine/scenes.js) always begins at the same place, in
+//                 the middle of all it takes. It rests where it ended, and then goes back there
 //   walking       along the floor, at its end it turns and comes back
 //   flying        the companion's own way through the air, the first on which it's seen from the view of its pictures
 //                 (ways-seen.js). Some are seen from the front only straight up and down, so there it goes up and down. Many
@@ -22,6 +23,9 @@
 //   at.from { x, y, view, face }: where the design before this one was with the same animation, or null. Then the next round
 //           begins there, turned as it is, awake or asleep as it was, and with a picture at once
 //   at.over the rows there are above its head on the floor
+//   at.room of one with things in it: how much it takes (roomsOf in stage-world.js)
+//   at.turn of one with things in it: { began, ms }, when the turn that is on began, or would have from its beginning, and how long its round
+//           is. With the next design it goes on from there, if a round of that is as long. paused: when a skin put it to rest
 //   at.up   whether it flies straight up and down, for the view and the way in at.flies
 //   at.flew how far into a round the last flight ended, in ms
 //   at.bug  how the last bug looked: with the next design it's the same one
@@ -33,11 +37,11 @@ import { ability } from '../engine/abilities.js';
 import { attackOf, sleep } from '../engine/acts.js';
 import { clockNow, frame } from '../engine/clock.js';
 import { arrive, marginOn, setShape, snapShape } from '../engine/companion.js';
-import { Cancelled, clamp, isCurrent, tick, wait, stoppable } from '../engine/core.js';
+import { Cancelled, clamp, env, isCurrent, tick, wait, stoppable } from '../engine/core.js';
 import { clear, star } from '../engine/particles.js';
 import { pestAppears, spawnPest } from '../engine/pestkinds.js';
 import { edgesOf, mirrors, playName, plays, roundMs, startOf } from '../engine/play-pictures.js';
-import { boxIn, danceIn } from '../engine/plays.js';
+import { boxIn, danceIn, playHere } from '../engine/plays.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
 import { BPM } from '../engine/together.js';
@@ -62,7 +66,10 @@ export async function goRound(g, play, at) {
   at.from = null;
   at.way ??= c.x < middle() ? 1 : -1;
   Object.assign(at, { tried: false, enough: false, flown: [], flew: 0 });
-  if (from) takeUp(c, from, play, at);
+  // A skin the scene cannot play in has no room measured for it. Keep its place in the round until it can play again.
+  if (play.scene && !plays(c, play)) {
+    if (at.turn) at.turn.paused ??= clockNow();
+  } else if (from) takeUp(c, play.scene ? { ...from, x: beginning(c, at) } : from, play, at);
   if (play.as !== 'fly' && c.anchor?.ledge !== FLOOR) await fallDown(g);
   // (It is asked for here: it plays, and never what the engine would have in its place where there is too little room.)
   const asked = isSwitched(play.as) ? playName(c.design, play) : play.as;
@@ -70,12 +77,21 @@ export async function goRound(g, play, at) {
     for (let first = true; ; first = false) {
       // In a skin it rests in there is nothing to play, for as long as that is worn.
       for (; !plays(c, play); await tick(g)) if (!c.anchor) await fallDown(g);
-      if (!from && first) await comesIn(g, play);
+      if (!from && first && !play.scene) await comesIn(g, play);
       c.askedFor = asked;
       const why = await ROUND[play.as](g, play, at, !!from && first);
       if (why) return why;
     }
   } finally { if (c.askedFor === asked) c.askedFor = null; }
+}
+
+// What its playFrom is for that picture, or undefined where the animation has none like that. One with things in it is told by a row and a step
+// of that, { row, step }, both from 0, and begins at the time when that step does.
+export function beginsWith({ steps, scene }, picture) {
+  const isOf = (n, all) => Number.isInteger(n) && n >= 0 && n < all.length;
+  if (!scene) return isOf(picture, steps) ? picture : undefined;
+  const row = isOf(picture?.row, scene.rows) && scene.rows[picture.row];
+  return row && isOf(picture.step, row.steps) ? { ms: row.steps.slice(0, picture.step).reduce((ms, step) => ms + step.ms, 0) } : undefined;
 }
 
 // (In the air a look that its way of flying has itself goes before the pictures: artBody in rig.js.)
@@ -93,6 +109,8 @@ export function ends(c, play) {
   return [geo.x1 + half, geo.x2 - half];
 }
 const onFloor = x => ({ ledge: FLOOR, dx: x - FLOOR.geom().x1, rest: 'stand' });
+// Where one with things in it begins: so that all it takes is in the middle of the frame.
+const beginning = ({ s }, { room: { left, right } }) => Math.floor((env.W - (left + right) * s) / 2) + left * s;
 // From an end of the floor to where there is room for it, as it gets about without it. (One that flies or plays with the pointer finds its
 // own place.)
 async function comesIn(g, play) {
@@ -103,8 +121,8 @@ async function comesIn(g, play) {
 // Where the one before it was, turned the same way. (In the air no higher than a flight can begin: each new design begins one
 // of its own, and those would go up and up.)
 function takeUp(c, { x, y, view, face }, play, at) {
-  const ground = FLOOR.geom().y, to = clamp(x, ...ends(c, play));
-  if (ground - y > 2) Object.assign(c, { x: to, y: play.as === 'fly' ? Math.max(y, ground - Math.max(0, highest(c, play, at)) * c.s) : y, anchor: null });
+  const ground = FLOOR.geom().y, to = play.scene ? x : clamp(x, ...ends(c, play));
+  if (ground - y > 2 && !play.scene) Object.assign(c, { x: to, y: play.as === 'fly' ? Math.max(y, ground - Math.max(0, highest(c, play, at)) * c.s) : y, anchor: null });
   else arrive(c, onFloor(to));
   turned(c, view, face);
 }
@@ -193,7 +211,8 @@ const ROUND = {
     await wait(REST, g);
   },
 
-  async idle(g, play) {
+  async idle(g, play, at, goesOn) {
+    if (play.scene) return withThings(g, play, at, goesOn);
     await ability(playName(g.me.design, play)).idle(g);
     await wait(REST, g);
   },
@@ -278,6 +297,20 @@ const ROUND = {
     Object.assign(at, { tried: true, up: !at.up, flown: [] });
   },
 };
+
+// One turn of an animation with things in it. (During the rest of the one before there is nothing to go on with.)
+async function withThings(g, play, at, goesOn) {
+  const c = g.me, name = playName(c.design, play), x = beginning(c, at), all = play.ms * play.times;
+  if (c.anchor?.ledge !== FLOOR || Math.abs(c.x - x) >= 1) await travelTo(onFloor(x), g);
+  if (!playHere(c, name)) return 'room';
+  const passed = goesOn && at.turn?.ms === play.ms ? (at.turn.paused ?? clockNow()) - at.turn.began : all;
+  if (passed < all) c.playFrom ??= { ms: passed };
+  const from = c.playFrom;
+  at.turn = { began: clockNow() - (from?.ms ?? 0), ms: play.ms };
+  // (Cut short, it can have been told already where the next one is to begin.)
+  try { await ability(name).idle(g); } finally { if (c.playFrom === from) c.playFrom = undefined; }
+  await wait(REST, g);
+}
 
 // Counts the frames of a flight from now on, and those of them that show it in a picture: shown() ends that and gives
 // { on: with one, all, ms: how long the pictures went on until the last that was seen }.

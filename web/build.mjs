@@ -304,7 +304,7 @@ const partsPlugin = {
     build.onLoad({ filter: /[\\/]web[\\/]made-moves\.js$/ }, () => ({ contents: made.moves, loader: 'js', resolveDir: ROOT }));
     // Objects and animations with things in them are only files of the app's so far. Whoever checks a companion that a page brings itself
     // (web/made.js) has the table of all kinds of files, but needs none of what reads those two.
-    build.onLoad({ filter: /[\\/]engine[\\/]scene-file\.js$/ }, () => ({ contents: 'export const objectParts = () => null, sceneParts = objectParts;', loader: 'js' }));
+    build.onLoad({ filter: /[\\/]engine[\\/]scene-file\.js$/ }, () => ({ contents: 'export const objectParts = () => null, sceneParts = objectParts, withNames = objectParts;', loader: 'js' }));
     build.onLoad({ filter: /[\\/]ui[\\/].*\.js$/ }, a => (Object.hasOwn(MENU_WITHOUT, relative(a.path)) ? { contents: MENU_WITHOUT[relative(a.path)], loader: 'js' } : null));
     build.onLoad({ filter: /[\\/]ui[\\/]menu[\\/]stills\.js$/ }, async a => ({ contents: besideTheParts(await fs.readFile(a.path, 'utf8')), loader: 'js', resolveDir: path.dirname(a.path) }));
     build.onResolve({ filter: /\.js$/ }, a => {

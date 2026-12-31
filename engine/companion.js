@@ -27,6 +27,7 @@ const restPose = () => ({ sit: false, tilt: 0, legs: 'stand', armL: 'side', armR
   pace: 1,     // pace: how fast its idle animation ("cycle") runs, 1 as designed (a sinking ghost's hem ripples faster)
   tail: 0,     // tail: how much further its tail turns, in radians (a wag; needs "tail" in its side view)
   legsTurn: 0, // legsTurn: how far its block legs turn on top of how they stand or walk, in radians (upright legs under a bent body)
+  legTurns: null, // legTurns: the same for each of them by itself, [radians, ...]: one that has no number here turns with the others
   armsFront: false,   // armsFront: both block arms drawn over the body (fists on its chest)
   apart: null,        // apart: { L, R, legs }: its arms so much further out and its legs so much further down than they are, with something over what is between (a snowball it is in)
   grip: null, wrist: 0 });   // grip: an item in its block hand that turns with the arm (a sword), wrist: turned that much further
@@ -57,6 +58,7 @@ export function makeCompanion(design, s) {
     atIt: 0,                                            // the run (gen) in which it does one of its own things just now (acts.js)
     evil: null,                                         // while it's evil: { until, chased } (fights.js)
     chute: 0,
+    ...(!import.meta.companionsEmbed && { around: null }),   // while an animation with things in it plays: { play, draw, end } (scenes.js)
     bbox: null,                                         // the box around everything it was drawn with, seen or not
     hit: null,                                          // what of it takes clicks (clickable.js)
     // What was chosen for it (settings.js). `look` and `outfit` above and the parachute below are what it wears of that: a
@@ -584,9 +586,9 @@ const off = document.createElement('canvas'), offCtx = off.getContext('2d');
 
 const HANGS = new Set(['arm', 'item', 'tail']);             // (limbs: rig.js)
 
-export function drawCompanion(me, now) {
+export function drawCompanion(me, now, enlarged = false) {
   if (standsStill(me)) now = 0;
-  const before = me.hit;
+  const before = import.meta.companionsEmbed ? me.hit : me.hit?.upright ?? me.hit;
   me.bbox = me.hit = null;
   if (me.alpha <= 0) return;
   const ctx = env.ctx, s = me.s, look = lookNow(me), drawing = drawingOf(me, now), { rig, box: b } = drawing;
@@ -608,7 +610,7 @@ export function drawCompanion(me, now) {
   const paint = layers => {
     if (turned) return drawTurned({ layers, whole: drawing.whole }, at, s, now, look, me);
     if (dy) { ctx.save(); ctx.translate(0, dy); }
-    paintLayers(ctx, layers, X, Y, s, now, look, me.tint);
+    paintLayers(ctx, layers, X, Y, s, now, look, me.tint, enlarged);
     if (dy) ctx.restore();
   };
   // In snow nothing of it shows below the edge it is on (engine/weather/heaps.js), but what hangs down there from it.
@@ -632,6 +634,9 @@ export function drawCompanion(me, now) {
   me.rig = rig;
 }
 
+// It and all that is around it in an animation with things in it.
+export const drawWhole = (me, now) => (me.around ? me.around.draw(now) : drawCompanion(me, now));
+
 // Where its (0, 0) is put on the screen, and how far down the screen the point is it's turned around (rotAround): its
 // top, its feet, or its middle, which is the point that stays where it is when something in it stays level.
 export function putAt(me, rig, X, Y) {
@@ -654,10 +659,10 @@ function turnedBox(box, rot, at) {
 
 // Paints the layers in order: pixels, and block limbs turned to an angle off the pixel grid.
 // (x, y) is the companion's (0, 0).
-function paintLayers(ctx, layers, x, y, s, now, look, tint) {
+function paintLayers(ctx, layers, x, y, s, now, look, tint, enlarged) {
   for (const layer of layers) {
     if (layer.px) blit(layer.px, x, y, s, now, look, tint, ctx);
-    else drawLimb(ctx, layer.limb, x, y, s, now, look, tint);
+    else drawLimb(ctx, layer.limb, x, y, s, now, look, tint, enlarged);
   }
 }
 
@@ -670,10 +675,11 @@ function paintLayers(ctx, layers, x, y, s, now, look, tint) {
 // (`named`: what a limb's squares are called there, { s, dpr, color, key }, so one that comes again needs no new name.)
 const LIMBS_KEPT = 300, limbs = new Map(), spareLimb = document.createElement('canvas'), named = new WeakMap();
 keeps(() => limbs.clear());
-function limbPicture(limb, s, now, look, tint) {
-  const dpr = density(), moves = tint || look.fx;
+function limbPicture(limb, s, now, look, tint, enlarged) {
+  const dpr = density();
   let key = '', canvas = spareLimb;
-  if (!moves) {
+  // A growing figure can pass through many large sizes in a single glide. Reuse the spare for all of them.
+  if (!enlarged && !tint && !look.fx) {
     const name = named.get(limb.px), { color } = look;
     if (name && name.s === s && name.dpr === dpr && name.color === color && look.steady === color) key = name.key;
     else {
@@ -694,8 +700,8 @@ function limbPicture(limb, s, now, look, tint) {
   blit(limb.px, 0, 0, s, now, look, tint, limbCtx);
   return canvas;
 }
-function drawLimb(ctx, limb, x, y, s, now, look, tint) {
-  const picture = limbPicture(limb, s, now, look, tint);
+function drawLimb(ctx, limb, x, y, s, now, look, tint, enlarged) {
+  const picture = limbPicture(limb, s, now, look, tint, enlarged);
   ctx.save();
   ctx.translate(Math.round(x) + limb.pivot[0] * s, Math.round(y) + limb.pivot[1] * s);
   ctx.rotate(limb.angle);

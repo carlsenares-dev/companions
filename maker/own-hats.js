@@ -48,15 +48,8 @@ export function createHats({ runtime, made, drafts, host }) {
   const files = bindMade(runtime, host), { all } = runtime.inspect, things = new WeakMap();                  // things: a file, or a draft's source -> the hat in it, always the same object
   const once = (from, make) => { if (!things.has(from)) things.set(from, make(from)); return things.get(from); };
   const thingIn = file => once(file, () => ({ ...file.hat, for: file.for })), begunIn = source => once(source, HAT.inWork);   // (a menu keeps a picture for as long as the hat is the same)
-  const place = ourPlace(runtime, files, { format: HAT.format, idOf: HAT.idOf, thingIn, write(_, given) { const { for: whose, ...hat } = bare(given); return writeHat({ for: whose, hat }); },
-    others: { isFor: id => id === EVERYONE, canHave: () => true, nameOf: () => t('hat'), async prepare() {}, bare: () => all, noWayBack: () => place.noMore(), restore: (id, one, rev, which) => bringBack(one, rev, which) } });   // (it's drawn on nobody's design: `open` says over whose head)
-  // (One that comes back needs room among them, like a new one. noWayBack is asked before what is unfinished of it is brought back, and this right before
-  // the hat itself.)
-  async function bringBack(one, ...how) {
-    const refused = place.noMore();
-    if (refused) throw Object.assign(new Error('There are as many of them as there may be.'), { code: refused.code, refused });
-    return files.restore(one, ...how);
-  }
+  const place = ourPlace(runtime, files, { format: HAT.format, idOf: HAT.idOf, thingIn, write(_, given) { const { for: whose, ...hat } = bare(given); return writeHat({ for: whose, hat }); }, needsRoom: true,
+    others: { isFor: id => id === EVERYONE, canHave: () => true, nameOf: () => t('hat'), async prepare() {}, bare: () => all } });   // (it's drawn on nobody's design: `open` says over whose head)
   const wears = id => !!all[id]?.design.outfits?.includes('head');
   const mayWear = (id, { for: whose }) => wears(id) && [EVERYONE, id].includes(whose);
   const notOn = new Set();                                     // the ids of new ones that are kept and couldn't be put on yet

@@ -4,6 +4,7 @@
 import { tabs } from './lib/two-pages.mjs';                   // (first: it brings what the engine needs of a page while it loads)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { flat, given } from './lib/made-plays.mjs';
 import { ROWS, small } from './lib/drawn-skins.mjs';
 import { ANIMATION, SKIN } from './lib/own-files.mjs';
@@ -14,7 +15,9 @@ import { setLessFlashing } from '../engine/less-flashing.js';
 import { readKept, writeMade } from '../engine/made-file.js';
 import { OPENED, leftOut, openedIn, setOpened } from '../engine/opened.js';
 import { writeAnimation, writeColor, writeSkin } from '../engine/own-file.js';
-import { playNow, playOf } from '../engine/play-pictures.js';
+import { playNow, playOf, sceneId } from '../engine/play-pictures.js';
+import { openScenes } from '../engine/scene-gate.js';
+import { writeScene } from '../engine/scene-file.js';
 import { lookFor } from '../engine/skins.js';
 import { withPlays } from '../engine/plays.js';
 import { createOpened } from '../maker/opened.js';
@@ -219,4 +222,33 @@ test('an animation somebody adds to a companion from a file later is their own',
   setLessFlashing(true);
   assert.deepEqual([playNow(me, 'sleep'), playOf(me, `${A}.${SPIN}`)?.id], [null, SPIN]);
   assert.equal(leftOut(A), true);
+});
+
+test('an animation with things in it is on it under the name it plays by, and leaves it with its file', async () => {
+  const { runtime } = await tabs().open(), opened = createOpened(runtime), scene = { kind: 'companion-scene', scene: { id: A } };
+  opened.add({ kind: 'companion-animation', play: { id: B } });
+  const takeBack = opened.add(scene);
+  assert.deepEqual(openedIn(runtime.getPreference(OPENED)), [B, sceneId(A)]);
+  assert.deepEqual(opened.all(), [B, A], 'the ids are those of the files');
+  opened.forget([B]);
+  assert.deepEqual(opened.all(), [A]);
+  opened.forget([A]);
+  assert.deepEqual(opened.all(), []);
+  opened.add(scene);
+  takeBack();
+  assert.deepEqual(opened.all(), []);
+  setOpened(JSON.stringify([sceneId(A)]));
+  try {
+    setLessFlashing(true);
+    assert.deepEqual([leftOut(sceneId(A)), leftOut(sceneId(B)), leftOut(A)], [true, false, false]);
+  } finally { setLessFlashing(false); setOpened('[]'); }
+});
+
+test('opening a scene file records it for Less flashing', async t => {
+  openScenes(true);
+  t.after(() => openScenes(false));
+  const page = await tabs().open();
+  const { scene } = JSON.parse(readFileSync(new URL('./scenes/ball-plain.scene.json', import.meta.url), 'utf8'));
+  const answer = await page.made.takeIn(writeScene({ for: 'bit', scene: { ...scene, id: A } }));
+  assert.deepEqual([answer.id, answer.kind, listOf(page)], [A, 'companion-scene', [sceneId(A)]]);
 });

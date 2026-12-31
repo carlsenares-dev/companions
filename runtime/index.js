@@ -3,7 +3,7 @@ import { env, clamp, rand, pick, Cancelled, frame, startRun, isCurrent, tick, th
 import { open, close, during, doing, handOn, apart, admit, why, effect, canMakeRoom, settling as takesOver } from '../engine/records.js';
 import { skinEffects, skinsFor } from '../engine/skins.js';
 import { bringHats, wardrobe } from '../engine/outfits.js';
-import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
+import { ledgesFor, cast, makeCompanion, bodyAt, morph, drawCompanion, drawWhole, spotPoint, spotScale, scaleOf, fits, fitsHere, landsOn, heightOf, marginOn, restOnScreen, applyRest, followRest, resetPose, snapShape, setShape, letGo } from '../engine/companion.js';
 import { createLooks, freeBeside, stays } from '../engine/apart.js';
 import { pace, forAll, ACTIVITY, OWN_LEVELS, GATHERINGS, STILL, directorPace, activity, keepsStill } from '../engine/activity.js';
 import { modeOf, modesAvailable, setMode } from '../engine/modes.js';
@@ -384,7 +384,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     function noteLeap(me, now) {
       const y = me.y - me.jump, was = me.inLeap, shows = !me.held && !me.atHome && !me.riding && me.alpha > 0 && me.anchor?.rest !== 'hang';
       // (Falling out of it, or between a fall that has been cut short and the next run, which hasn't settled it yet.)
-      const falls = shows && was && (me.fall ? me.fall.inLeap : me.gen !== runs.get(me).acting?.n && inTheAir(me));
+      // (One that is `out` of an animation with things in it: until somebody has let it down.)
+      const falls = shows && was && (me.fall ? me.fall.inLeap : me.gen !== runs.get(me).acting?.n && inTheAir(me)) || !import.meta.companionsEmbed && shows && was?.out && !me.anchor;
       const pace = was ? Math.max(0, (y - was.y) * 1000 / (now - was.at || 1)) : 0;
       if (falls) me.inLeap = { ...was, y, at: now, pace };
       // (On its way down it goes on falling as fast as it was; one that a move puts lower in one go doesn't.)
@@ -901,6 +902,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const offFloor = floorJumped && alive && (me.along || (resting && baseOf(me.anchor))) === FLOOR;
       if ((resting && (!pt || (slips > 1 && !shake.carries(baseOf(me.anchor).ownerId, slips)))) || groundGone(me) || offFloor || tooHigh(me)) {
         const previous = me.anchor || me.dest, up = hang ? null : overTop.placeOn(me);
+        if (!import.meta.companionsEmbed) me.around?.end(true);   // (before its place goes: that says how high up its feet are)
         if (hang) letGo(me); else me.anchor = null;
         me.y -= me.jump;                                       // (in the middle of a hop)
         me.jump = 0; me.dest = me.along = null;
@@ -991,12 +993,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       const letUp = shake.braces();                            // (for as long as all of this is drawn)
       modeEvents?.drawn();
       emit('draw', now);
-      // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
-      // left this one clipped or turned).
-      let drawn = draw(now);
-      for (let left = cast.length + props.size + 2; !drawn && left > 0; left--) {
-        canvas.width = 0; resizeCanvas(); drawn = draw(now);
-      }
+      const drawn = drawAll(now);
       letUp();
       // A lost context can accept all the drawing calls without painting a single pixel.
       const picture = drawn && !env.ctx.isContextLost?.();
@@ -1007,7 +1004,16 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // When the browser has lost its pictures (engine/lost.js): on a fresh canvas, as in WebKit this one goes on without its
     // settings (smoothing, the color last used), and at once, as no next frame comes while everything is paused.
-    const drawAgain = () => { if (everStarted && !destroyed) { canvas.width = 0; resizeCanvas(); draw(clockNow()); } };
+    const drawAgain = () => { if (everStarted && !destroyed) { canvas.width = 0; resizeCanvas(); drawAll(clockNow()); } };
+    // Whatever can't be drawn is taken away and the rest drawn again, on a fresh canvas (it may have
+    // left this one clipped or turned).
+    function drawAll(now) {
+      let drawn = draw(now);
+      for (let left = cast.length + props.size + 2; !drawn && left > 0; left--) {
+        canvas.width = 0; resizeCanvas(); drawn = draw(now);
+      }
+      return drawn;
+    }
     const drawBehind = now => weather.draw('drawBehind', now);
     // The order they're drawn in: as they came, and the host's topCompanion in front of all.
     const backToFront = () => [...cast].sort((a, b) => (a.design.id === options.topCompanion) - (b.design.id === options.topCompanion));
@@ -1018,7 +1024,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
         env.ctx.clearRect(0, 0, env.W, env.H);
         drawStage(now, drawBehind);
         for (const me of cast) for (const b of me.babies) { who = me; cut(me.behind, () => drawCompanion(b.c, now)); }
-        for (const me of backToFront()) { who = me; cut(me.behind, () => drawCompanion(me, now), drawnIn(me)); }
+        // (What is around one in an animation with things in it can reach further than itself: there every window in front counts.)
+        for (const me of backToFront()) { who = me; cut(me.behind, () => (import.meta.companionsEmbed ? drawCompanion : drawWhole)(me, now), !import.meta.companionsEmbed && me.around ? null : drawnIn(me)); }
         who = null;
         weather.draw('drawFeet', now);
         drawStageFront(now);
@@ -1408,6 +1415,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (!on) {
         cast.splice(cast.indexOf(me), 1);                      // first: whatever is wrong with it, it's off
         trips?.off(me);
+        if (!import.meta.companionsEmbed) me.around?.end();
         me.placedIn = me.gen; me.inLeap = null;                // (when it comes back it has a new place: putSince in core.js)
         if (!visit) request([me]);                            // a visitor leaving on its own can come for the next Show me
         const puff = !quiet && !unseen(me) && !isAway(me);
@@ -1575,19 +1583,20 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       if (import.meta.companionsEmbed) return;
       const at = cast.indexOf(old), member = at >= 0 && !visitors.has(old);
       if (busy.has(old)) { setBusy(old, false); setBusy(me, true); }
+      old.around?.end();
       letGo(old);                                              // hanging by its feet: upright where its body is
-      const { moving } = old;                                  // (it goes with its action)
+      const { moving, inLeap } = old;                          // (they go with its action)
       updateOnScreen(old, false, { quiet: true, swap: member });
       if (!member) return;
       updateOnScreen(me, true, { quiet: true, swap: true });
       cast.splice(at, 0, cast.pop());
-      Object.assign(me, { x: old.x, y: old.y, atHome: old.atHome, alpha: old.atHome ? 0 : 1, put: old.put });
+      Object.assign(me, { x: old.x, y: old.y, atHome: old.atHome, alpha: old.atHome ? 0 : 1, put: old.put, inLeap: inLeap?.out ? inLeap : null });
       if (isAway(old)) goesAway(me);
       const a = old.anchor, rests = a && !moving && a.ledge === baseOf(a) && a.rest !== 'lean' && a.ledge.kind !== 'top'
         && (a.ledge.kind !== 'air' || airborne(me.design)) && fits(me, a.ledge) && spotPoint(me, a);
       const below = under(me, { ok: fits });
       if (rests) arrive(me, { ledge: a.ledge, dx: a.dx, rest: ['sit', 'air'].includes(a.rest) ? a.rest : 'stand' });   // (not on its chair)
-      else if (!me.atHome && below.g.y - me.y < 2 * env.S) arrive(me, { ledge: below.ledge, dx: me.x - below.g.x1, rest: 'stand' });
+      else if (!me.atHome && !me.inLeap && below.g.y - me.y < 2 * env.S) arrive(me, { ledge: below.ledge, dx: me.x - below.g.x1, rest: 'stand' });
       if (me.anchor || me.atHome) run(me, 'settle'); else run(me, 'fall', g => fallDown(g), { snap: false });
     }
 

@@ -12,6 +12,9 @@
 //   times   idle: how many rounds
 //   hit     attack, fight: the number of the picture that hits the bug or the other one, from 0
 //   notIn   the skins it rests in, by their keys
+//
+// One with things in it (scenes.js) is among them, too: it has no pictures of these (steps: []) but "scene", as its file has it, and
+// "ms", how long one round of that is. Its id is that of its file with another beginning (sceneId).
 
 import { atRest } from './at-rest.js';
 import { asDrawing } from './block.js';
@@ -45,12 +48,14 @@ export const playNow = (me, as) => me.design.plays?.find(play => play.as === as 
 
 // The name of a switched animation among its moves and for its switch (isPlayName in plays-here.js).
 export const playName = (design, { id }) => `${design.id}.${id}`;
+// The id of one with things in it, by that of its file. So its name is never that of another animation, whatever ids their files have.
+export const sceneId = id => `scene-${id}`;
 export const playOf = (me, name) => me.design.plays?.find(play => isSwitched(play.as) && playName(me.design, play) === name && plays(me, play)) ?? null;
 
 // ---------- which picture shows ----------
 // The numbers of the pictures of one round, one after the other.
 export const roundOf = ({ steps, back }) => { const there = steps.map((_, i) => i); return back ? [...there, ...there.slice(1, -1).reverse()] : there; };
-export const roundMs = play => roundOf(play).reduce((ms, i) => ms + play.steps[i][1], 0);
+export const roundMs = play => play.ms ?? roundOf(play).reduce((ms, i) => ms + play.steps[i][1], 0);
 // The number of the picture that shows `ms` after it began; it repeats.
 export function pictureAt(play, ms) {
   let left = ms % roundMs(play);

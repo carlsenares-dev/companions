@@ -331,12 +331,12 @@ export function createFigurePictures(design, { follows: given = {}, shared: othe
     const under = ch => Object.keys(lies[ch] ?? {}).find(on => on !== '.' && lies[ch][on] * 2 > squaresOf(sheet).get(ch));
     return Object.fromEntries(Object.keys(shown).flatMap(ch => { const one = its.find(f => sheet.follows[ch] && figure.follows[f] === sheet.follows[ch]) ?? under(ch) ?? its.find(f => solid(figure.colors[f]) === shown[ch]); return one ? [[ch, one]] : []; }));
   });
-  const heads = new WeakMap();                                 // rows -> { was, head }
+  const heads = new WeakMap();                                 // rows -> { view, was, head }. (Both sides can have the very same rows.)
   // (Letters with one color count as one, so nothing is found somewhere else when two have become one.)
   function headFound(sheet, art, was = wasIn(sheet)) {
     const { plain, head, alike } = basis(sheet.view);
     if (!plain) return null;
-    if (heads.get(art)?.was !== was) heads.set(art, { was, head: headIn(plain, head, art.map(row => row.replace(/[^.]/g, ch => alike[was[ch]] ?? '?'))) });
+    if (heads.get(art)?.was !== was || heads.get(art).view !== sheet.view) heads.set(art, { view: sheet.view, was, head: headIn(plain, head, art.map(row => row.replace(/[^.]/g, ch => alike[was[ch]] ?? '?'))) });
     return heads.get(art).head;
   }
   const found = once(() => new WeakMap());                     // sheet -> a picture's rows -> its line

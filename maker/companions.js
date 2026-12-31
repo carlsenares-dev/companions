@@ -678,6 +678,9 @@ export function createMade({ runtime, host }) {
       if (isBack()) return { id, kind };
       if (kind && files.kept(id)) return refuse('gone');
       if (!files.kept(id)) {
+        // (What is a file of its own for whoever it's for needs room among its kind, like a new one.)
+        const its = kind ?? kindOf(was?.text ?? '');
+        if (KINDS[its]?.isApart && count(its) >= MOST_OF[its]) return { refused: { code: 'too-many', text: t(wordsFor(its).tooMany) } };
         try { await files.restore(id, rev, which); } catch (error) {
           console.error(error);
           // (not-found: somebody else had deleted it already, and only there it can be brought back; changed: somebody

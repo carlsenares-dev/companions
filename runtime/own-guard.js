@@ -63,6 +63,7 @@ bringPlayer({
   playOf: (me, name) => safely(me, first(me, play => playName(me.design, play) === name), () => player.playOf(me, name)),
   // (One that can't be measured has room nowhere.)
   playHere: (me, what, at) => safely(me, first(me, play => play.as === what || playName(me.design, play) === what), () => player.playHere(me, what, at, fault)),
+  spotToPlay: (me, play) => safely(me, play, () => player.spotToPlay(me, play, fault)),
   walkHere: (me, ledge, toX) => safely(me, first(me, play => play.as === 'walk'), () => player.walkHere(me, ledge, toX, fault)),
   hopHere: (me, end, s, onto) => safely(me, first(me, play => play.as === 'hop'), () => player.hopHere(me, end, s, onto, fault)),
   pointerHere: (me, now) => safely(me, first(me, play => play.as === 'pointer'), () => player.pointerHere(me, now, fault), false),

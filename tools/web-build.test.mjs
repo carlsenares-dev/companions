@@ -252,7 +252,7 @@ test('the script leaves out what only some companions or hosts need, and says so
 });
 
 test('nothing of what somebody makes in the app is in any file of the website: neither how it is kept nor what lays it into a companion', t => {
-  const { files, sources } = buildWith(t, [], ['bit', 'cat']), all = ['c.js', ...files].flatMap(file => sources(file).map(source => [file, source]));
+  const { parts, files, sources } = buildWith(t, [], ['bit', 'cat']), all = ['c.js', ...files].flatMap(file => sources(file).map(source => [file, source]));
   assert.ok(all.some(([, source]) => source === 'runtime/index.js'), 'what is in them is known');
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-blocks.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
@@ -260,6 +260,10 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/hats-menu.js', 'ui/colors-menu.js', 'ui/blocks-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
+  // Nor are the names of the things to put into an animation (maker/objects.json), in no language.
+  const isNamed = file => /["']object(Group)?\.[\w-]+["']/.test(readFileSync(file, 'utf8'));
+  assert.ok(isNamed(path.join(ROOT, 'i18n/de.json')) && files.some(file => file.startsWith('lang-de-menu-')), 'there are some to be left out');
+  assert.deepEqual(files.filter(file => isNamed(path.join(parts, file))), []);
 });
 test('the settings sheet brings the menu without the editor styles', t => {
   const { files, sources } = buildWith(t, [], ['bit']);
@@ -353,6 +357,7 @@ test("the companions a page brings itself have files of their own, and one that 
     for (const m of text.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
   }
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.ok(!script.includes(inFiles), 'the main script reads no animation with things in it');
   const letters = name => name.slice(-11, -3);                // (what the script has of a file's name)
   assert.deepEqual(theirs.filter(name => script.includes(letters(name))), entry, 'the script knows the name of the first, and that of no move');
 

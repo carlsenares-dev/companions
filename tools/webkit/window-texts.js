@@ -1078,7 +1078,8 @@ const PARTS = {
   // About something that couldn't be opened, kept, used or brought back. (A counted text for one and for several, and every name as long as it can be.)
   async above() {
     const name = longest(), vars = { name, animation: name, skin: name, was: name, which: `${name}, …`, names: `${name}, ${name}`, n: 12 }, heardOnly = /\.(make|list|wears|saved|yes|ask|plays)$/;
-    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)), 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving', 'newerSettings', 'settingsKeptAside'];
+    const keys = [...keysOf('made.draft.', 'made.skin.', 'made.play.', 'made.since', 'moves.own.no.', 'moves.own.lost', 'moves.own.since').filter(key => !heardOnly.test(key)),
+      'made.object.apart', 'made.object.usedAsNew', 'made.noCopy', 'made.isBack', 'made.bin.no.not-shown', 'made.problemNewer', 'listNotSaved', 'notSaving', 'newerSettings', 'settingsKeptAside'];
     await aboveAll('said above the pages', ...keys.flatMap(key => (typeof STRINGS[key] === 'object' ? [1, 2] : [1]).map(n => t(key, { ...vars, ...(typeof STRINGS[key] === 'object' && { n }) }))));
   },
   // For a moment at the bottom: what Undo did, why something can't be done, and what became of it.

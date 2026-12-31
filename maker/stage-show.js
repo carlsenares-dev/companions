@@ -12,6 +12,7 @@
 //
 // While it rests no design is looked at: the newest is, once the rest is over.
 import { createRuntime } from '../runtime/index.js';
+import { effective } from '../runtime/own.js';
 import { ability } from '../engine/abilities.js';
 import { loadDesigns } from '../engine/designs.js';
 import { STILL } from '../engine/activity.js';
@@ -29,9 +30,9 @@ import { clearOf } from '../engine/pointer.js';
 import { holdSkins } from '../engine/skins.js';
 import { arrive, fallDown, hopTo, travelTo } from '../engine/travel.js';
 import { FLOOR } from '../engine/world.js';
-import { goRound, lookOn } from './stage-loop.js';
+import { beginsWith, goRound, lookOn } from './stage-loop.js';
 import { STAGE as ID } from './stage-name.js';
-import { createStageWorld, fitStage, highWithPointer, measure, roomFor, sizesFor } from './stage-world.js';
+import { createStageWorld, fitStage, highWithPointer, measure, roomFor, sizesFor, spaceOf } from './stage-world.js';
 
 // The tour: Show me keys (those it doesn't have, or that don't fit, are left out), and whether it is to
 // stay on the floor or come down to it.
@@ -50,13 +51,13 @@ const TRIES = 2;                                               // other places o
 const PARTNERS = { 'fight.duel': 'bit', 'party.join': 'bit', 'basketball.catch': 'clawd', 'basketball.throw': 'recycle-bin' };
 
 // canvas; view(): the frame now, { width, height, dpr, unit } in canvas pixels; scenery(fit): draws the floor and
-// the shelves; pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the
-// editor; check(design): { design, notes } or an error with a `code`. bring(ids): our own companions' designs; clock: the
+// the shelves, and shows the canvas so much smaller as the fit says (`zoom`); pretend(at): shows a pointer of ours with its tip there, or none (null); tell(type, data): a message to the
+// editor; check(design, scenes): { design, notes, scenes } or an error with a `code`. bring(ids): our own companions' designs; clock: the
 // runtime's (tests).
 export function createShow({ canvas, view, scenery, pretend = () => {}, tell, check, bring = ids => loadDesigns(ids), clock }) {
   const world = createStageWorld(), worn = { block: null, blocks: [], skin: 'original', head: 'none', made: null };       // made: the hat that somebody makes, when it has that on
   let runtime = null, sizes = null, fit = null;
-  let current = null, good = null;                             // { n, design, notes, begins, shown, off, broken }: on the stage, and the last good one
+  let current = null, good = null;                             // { n, design, scenes, notes, begins, shown, off, broken }: on the stage, and the last good one
   let next = null, back = null, working = null;                // a design that came, one to bring back, and the work on them
   let resting = false, calm = false, tourWanted = null, asked = false, gone = false;
   let playing = null, turns = 0;                               // the Show me under way (or HOP), and how many aren't over
@@ -73,11 +74,15 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
 
   // ---------- designs ----------
   // As it runs in here: under its id here, with the animations somebody drew for it among its moves. (The frame is a page
-  // of its own, so nobody else loads what plays them: engine/plays-here.js.)
-  const running = design => withPlays({ ...design, id: ID });
+  // of its own, so nobody else loads what plays them: engine/plays-here.js.) Those with things in them go in the way they do in the app.
+  function running({ design, scenes = [] }) {
+    const its = withPlays({ ...design, id: ID });
+    return scenes.length ? effective(its, { scenes }, undefined, me()?.design).design : its;
+  }
   // The latest one counts: what came before it and hasn't been looked at yet is left out.
-  // begins: { id, picture }, the picture one of its animations is to begin with if it goes on with that, or null.
-  function show(n, text, begins = null) { next = { n, text, begins }; take(); }
+  // begins: { id, picture }, the picture one of its animations is to begin with if it goes on with that, or null. scenes: its animations with
+  // things in them, as a text too, if there are any.
+  function show(n, text, begins = null, scenes = undefined) { next = { n, text, begins, scenes }; take(); }
   function take() {
     if (working || resting || !(next || back)) return;         // (with nothing to do it would be over before `working` is set, for good)
     working = (async () => {
@@ -89,13 +94,13 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       working = null;
     })();
   }
-  async function read({ n, text, begins }) {
+  async function read({ n, text, begins, scenes }) {
     let checked;
-    try { checked = await check(JSON.parse(text)); }
+    try { checked = await check(JSON.parse(text), ...(scenes === undefined ? [] : [JSON.parse(scenes)])); }
     catch (e) { tell('refused', { design: n, code: String(e?.code ?? 'unreadable'), text: String(e?.message ?? e), notes: [] }); return; }
     if (next) return;                                          // a newer one came meanwhile
-    if (resting) { next = { n, text, begins }; return; }       // ... or the rest began
-    await putOn({ n, design: checked.design, notes: checked.notes ?? [], begins, broken: new Set() });
+    if (resting) { next = { n, text, begins, scenes }; return; }       // ... or the rest began
+    await putOn({ n, design: checked.design, scenes: checked.scenes, notes: checked.notes ?? [], begins, broken: new Set() });
   }
   let arriving = null, settled = null;                         // the one that takes the stage now; done once it wears and measures what it's to
   async function putOn(entry) {
@@ -107,7 +112,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     entry.shown = entry.off = false;
     arriving = entry;
     try {
-      if (runtime) await runtime.replaceDesign(ID, running(entry.design)); else await begin(entry);
+      if (runtime) await runtime.replaceDesign(ID, running(entry)); else await begin(entry);
     } catch (e) {                                              // (its moves can't be had: whoever was there still is)
       tell('failed', { design: entry.n, key: null, text: String(e?.message ?? e), empty: !onStage() && !back });
       return;
@@ -124,7 +129,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   async function begin(entry) {
     sizes = sizesFor(view().unit);
     world.set(view(), { floor: { x1: 0, x2: view().width, y: view().height }, shelves: [] });
-    runtime = await createRuntime({ canvas, world, input, clock, designs: { [ID]: running(entry.design) },
+    runtime = await createRuntime({ canvas, world, input, clock, designs: { [ID]: running(entry) },
       options: { companions: [ID], pixelScale: sizes.pixelScale, gatherings: 'never', language: 'en' } });   // (what is built in: nobody loads a language here)
     if (gone) { runtime.destroy(); return; }
     runtime.setBlocks(worn.blocks);
@@ -182,7 +187,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
       return;
     }
     fit = fitStage(space, body, sizes);
-    world.set(space, fit);
+    world.set(spaceOf(space, fit), fit);
     if (loop && playOf(me(), loop.id)?.as !== 'travel') world.offer([]);
     draw();
     runtime.setOptions({ size: sizes.option(fit.size) });
@@ -212,7 +217,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   const keys = () => runtime.showMe.list(ID).map(entry => entry.key);
   function report() {
     const all = keys();
-    tell('shown', { design: current.n, notes: current.notes, still: fit.still, size: fit.size / view().unit, keys: all,
+    tell('shown', { design: current.n, notes: current.notes, still: fit.still, size: fit.size / spaceOf(view(), fit).unit, keys: all,
       noRoom: all.filter(key => !roomFor(fit, me(), key)) });
   }
 
@@ -290,7 +295,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     const play = playOf(me(), id), why = !play ? 'unknown' : current.broken.has(id) ? 'failed' : fit.still ? 'room' : !plays(me(), play) ? 'skin' : null;
     if (why) { answer(why); return; }
     asks++;
-    const isNew = pictureOf(play, picture) !== undefined && current.begins?.id !== id;
+    const isNew = beginsWith(play, picture) !== undefined && current.begins?.id !== id;
     if (isNew) current.begins = { id, picture };
     if (loop?.id !== id) {
       const way = loop?.way;
@@ -307,8 +312,6 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     if (loop.told && loop.seen) answer(); else loop.call = call;
   }
   const playOf = ({ design }, id) => design.plays?.find(play => play.id === id);
-  // That picture, if the animation has one with that number.
-  const pictureOf = ({ steps }, i) => (Number.isInteger(i) && i >= 0 && i < steps.length ? i : undefined);
   // Whoever waits hears that it's seen, or why it won't be.
   function tellCaller(reason = null) {
     const { call } = loop;
@@ -322,7 +325,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     if (!c) return;
     if (loop.c !== c || !loop.run || loop.picture !== undefined) { goOn(); return; }
     const on = lookOn(c, loop);
-    if (on && !loop.seen) {
+    if ((on || c.around?.play.id === loop.id) && !loop.seen) {
       loop.seen = true;
       tellCaller();
       if (!loop.told) tell('looping', { key: loop.id, reason: null });
@@ -342,13 +345,13 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
   // one's were too, also when it was turning just then. (After one that hadn't begun yet: where the one before that was.)
   function goOn() {
     const mine = loop, c = me(), was = mine.c, play = playOf(c, mine.id), ready = settled;
-    if (was !== c || mine.picture !== undefined) c.playFrom = pictureOf(play, mine.picture);
+    if (was !== c || mine.picture !== undefined) c.playFrom = beginsWith(play, mine.picture);
     const view = was && (playOf(was, mine.id)?.view === play.view ? play.view : was.view);
     Object.assign(mine, { picture: undefined, c, seen: mine.seen && was === c, from: was && (mine.from ?? { x: was.x, y: was.y, view, face: was.face }) });
     runtime.commands.run(c, async g => {
       await ready;
       still(g);
-      mine.over = fit.over;
+      Object.assign(mine, { over: fit.over, room: fit.rooms?.[mine.id] });
       shelves(play.as === 'travel');
       world.offer(play.as === 'travel' ? null : []);
       if (play.as === POINTER) {
@@ -402,7 +405,7 @@ export function createShow({ canvas, view, scenery, pretend = () => {}, tell, ch
     pretend(null);
   }
   function besideIt() {
-    const { width, unit } = view(), c = me();
+    const { width, unit } = spaceOf(view(), fit), c = me();
     return { x: Math.round(width * (c.x < width / 2 ? ACROSS_AT : 1 - ACROSS_AT)), y: Math.round(Math.max(2 * unit, fit.floor.y - highWithPointer(c) - clearOf(c) - OVER * c.s)) };
   }
 

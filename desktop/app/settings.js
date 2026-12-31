@@ -35,6 +35,8 @@ import { createAnimations } from '../maker/own-animations.js';
 import { createBlocks } from '../maker/own-blocks.js';
 import { createColors } from '../maker/own-colors.js';
 import { createHats } from '../maker/own-hats.js';
+import { createObjects } from '../maker/own-objects.js';
+import { createScenes } from '../maker/own-scenes.js';
 import { createSkins } from '../maker/own-skins.js';
 import { copyOf } from '../maker/copy.js';
 import { createEditor } from '../maker/editor/editor.js';
@@ -131,6 +133,7 @@ const made = { ...making,
   addSkin: (bytes, file, how) => closing.track(file, making.addSkin(bytes, file, how)),
   addDrawn: (id, what) => closing.track(what.name ?? t('made.myDrawing'), making.addDrawn(id, what)),
   takeIn: (text, how) => closing.track(nameIn(text) ?? how?.file ?? t('made.myDrawing'), making.takeIn(text, how)),
+  removeFile: row => closing.track(row.name ?? t(wordsFor(row.kind).unnamed), drawing.removeFile(row), `${row.for} ${row.id}`),
   deleted: () => drawing.deleted(),
   restoreDeleted: row => closing.track(row.name ?? t(wordsFor(row.kind).unnamed), drawing.restoreDeleted(row), row.for ? `${row.for} ${row.id}` : row.id) };
 // What a file from somebody is called: by the name in it, else by what is in it. Null for one that can't be read.
@@ -152,11 +155,12 @@ for (const what of ['remove', 'restore']) made[what] = (id, ...how) => closing.t
 const drafts = { ...drawing };
 for (const what of ['use', 'discard', 'undoDiscard']) drafts[what] = (id, ...how) => closing.track(draftName(id), drawing[what](id, ...how), id);
 const draftName = id => drawing.all().find(one => one.id === id)?.name ?? (making.drawing(id) ? nameOf(id) : t('made.myDrawing'));
-// The same for skins, animations and hats, by the name of each.
+// The same for skins, animations, hats and what is a file of its own for animations with things in them, by the name of each.
 const own = { runtime, made: making, drafts: drawing, host }, words = { track: (...about) => closing.track(...about), text: t };
 const choices = choicesOf(runtime);        // (the ones they use, both)
 const its = (things, kind) => tracked(things, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, words);
-const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat'), blocks = its(createBlocks(own), 'companion-block'), colors = its(createColors(own), 'companion-color');
+const skins = its(createSkins(own), 'companion-skin'), animations = its(createAnimations(own), 'companion-animation'), hats = its(createHats(own), 'companion-hat'), blocks = its(createBlocks(own), 'companion-block'), colors = its(createColors(own), 'companion-color'),
+  scenes = its(createScenes(own), 'companion-scene'), objects = its(createObjects(own), 'companion-object');
 
 await making.ready;
 follow();                                  // everyone, now that all of them are known
@@ -316,7 +320,7 @@ const panel = mountSettings({ root: document.getElementById('panel'), runtime, s
   notices: menuNotices });
 followLook({ root: document.documentElement, grounds: groundsOf, tell: look => invoke('settings_look', look), report });
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, panel, everyone, modes: modes.calls, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls };
+if (debug) window.__companions = { runtime, store, config, panel, everyone, modes: modes.calls, opens: store.opens, settings, made, drafts, skins: skins.calls, animations: animations.calls, hats: hats.calls, colors: colors.calls, blocks: blocks.calls, scenes: scenes.calls, objects: objects.calls };
 
 // These rows draw their own texts: again when the language changes.
 runtime.on('change', change => { if (change.type === 'options') { access?.retext(); pictures?.retext(); } });
@@ -347,7 +351,7 @@ const closing = createClosing({ menu: panel,
   sendNow: () => { drawing.flush(); },
   settled,
   notSaved: () => [...(store.refused().length || write.failed || unanswered ? [{ why: t('closing.setting') }] : []),
-    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(), ...hats.notKept(),
+    ...drawing.unsent().filter(({ kind }) => !kind).map(({ id, text }) => ({ about: draftName(id), why: text, of: id })), ...skins.notKept(), ...animations.notKept(), ...scenes.notKept(), ...objects.notKept(), ...hats.notKept(),
     ...panel.unopened().map(file => ({ about: file, why: null })),
     ...(checking || isSettingUnderWay() ? [{ why: t('closing.settings') }] : [])],
   answer: ({ ticket, stay }) => invoke('settings_sent', { ticket, stay }),

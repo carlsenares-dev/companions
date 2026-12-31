@@ -14,7 +14,7 @@ import { choicesOf, lookFor, skinsFor, skinEffects, usualIn } from '../../engine
 import { choose } from '../../engine/paint.js';
 import { colorGroups } from '../../ui/colorgroups.js';
 import { wardrobe } from '../../engine/outfits.js';
-import { cast, makeCompanion, drawCompanion, rigOf, morph, scaleOf, spanOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
+import { cast, makeCompanion, drawCompanion, drawWhole, rigOf, morph, scaleOf, spanOf, spotPoint, setShape, snapShape, applyRest, resetPose, holdIdle, LEAN_ROT } from '../../engine/companion.js';
 import { createPreviewWorld } from '../world.js';
 import { initWorld, refreshWorld, discoverLedges, FLOOR, floorY } from '../../engine/world.js';
 import { drawStage, drawStageFront, props } from '../../engine/stage.js';
@@ -41,7 +41,8 @@ import { loadDesigns as load } from '../../engine/designs.js';
 import { applyPlan } from '../../engine/plans.js';
 import { playNow, withPlays } from '../../engine/plays.js';
 import { playsFor } from '../../engine/plays-here.js';
-import { shapeIn } from '../../engine/play-pictures.js';
+import { playName, shapeIn } from '../../engine/play-pictures.js';
+import { sceneParts } from '../../engine/scene-file.js';
 import { openColoring } from '../../maker/coloring.js';
 import { createPlayWork } from '../../maker/editor/play-work.js';
 import { build } from '../../maker/plans/free.js';
@@ -1822,7 +1823,7 @@ async function play(strip, row, onFrame) {
   const draw = ctx => {
     const letUp = shake?.braces();
     env.ctx = ctx; drawWorld(ctx, world); drawStage(clock.now());
-    for (const c of everyone) drawCompanion(c, clock.now());
+    for (const c of everyone) drawWhole(c, clock.now());
     drawStageFront(clock.now()); fx.draw(clock.now());
     letUp?.();
   };
@@ -1866,7 +1867,7 @@ async function recordRow(sheet, r, strip, row, n, per = n) {
 // A strip: one row per companion that can do it, each frame labelled with its time. A long one
 // wraps its frames onto several rows (`wrap`: frames to a row).
 async function stripSheet(strip, designs, file = `animations/${strip.id}.png`) {
-  const rows = strip.rows ? strip.rows(designs) : Object.values(designs).map(design => ({ design, label: design.name }));
+  const rows = strip.rows ? await strip.rows(designs) : Object.values(designs).map(design => ({ design, label: design.name }));
   await importMoves(rows.map(row => row.design).filter(Boolean));           // (a test skin is in no folder: its moves come here)
   const per = strip.wrap || strip.frames, lines = Math.ceil(strip.frames / per);
   const sheet = makeSheet({
@@ -2121,8 +2122,33 @@ const quietStrips = QUIET.map(([id, title, list]) => ({ S: 4, w: 40, h: 36, fram
   cast: [...new Set(list.map(([who]) => who))], about: 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.',
   rows: ds => list.map(([who, thing]) => ({ design: ds[who], label: ds[who].name, setup: me => { me.stripMove = thing; } })), run: g => ability(g.me.stripMove).idle(g) }));
 
+// The same files play on the screen and in the editor. Choose moments on both sides of each change of view.
+async function sceneRows(designs) {
+  const moments = {
+    tower: [120, 280, 400, 530, 650, 800, 960, 1280],
+    bench: [100, 220, 350, 480, 560, 900, 1450, 1700],
+    ball: [100, 200, 320, 500, 650, 810, 980, 1280],
+    'up-on-a-block': [150, 400, 650, 870, 1200, 1660, 1880, 2380],
+    spear: [130, 410, 830, 1080, 1420, 1880, 2420, 2850],
+  };
+  return Promise.all(Object.entries(moments).map(async ([name, times]) => {
+    const file = await (await fetch(new URL(`../../tools/scenes/${name}.scene.json`, import.meta.url))).json();
+    const { scene } = sceneParts(file), { design, rests } = effective(designs[file.for], { scenes: [scene] }, error => { throw error; });
+    if (rests.length) throw new Error(`${name} rests: ${rests[0].why}`);
+    const start = { ball: 13, bench: 25, 'up-on-a-block': 24 }[name] ?? 30;
+    return { design, label: scene.name, scene: { start: ['floor', start] }, moments: () => times };
+  }));
+}
+
 const STRIPS = [
   ...quietStrips,
+  { id: 'scenes', title: 'Animations with objects', cast: ['ares', 'gingerbread'], S: 4, w: 60, h: 48, frames: 8,
+    about: 'Ares climbs, sits and follows a bouncing ball. Gingerbread jumps onto a block. Ares raises his spear in salute.',
+    rows: sceneRows, run(g) {
+      const { design } = g.me, name = playName(design, design.plays.find(play => play.scene));
+      g.me.askedFor = name;
+      return ability(name).idle(g);
+    } },
   // What an app's icon does, for any companion: a badge that counts up (abilities/redbadge.js), and jiggling (abilities/jiggle.js).
   { ...ACT, id: 'icon-moves', title: 'Like an app\'s icon', S: 4, w: 40, h: 28, frames: 16, wrap: 8, start: ['floor', 16], cast: ['clawd', 'chrome', 'terminal'],
     about: 'A red badge pops up on its corner and counts up, faster and faster, till it shakes it off. And it jiggles, as icons do while they are arranged, doesn\'t like the cross at all, and pokes it away.',

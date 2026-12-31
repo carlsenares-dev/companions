@@ -27,7 +27,7 @@ const PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];   // how every PNG
 //   page "Make your own", leavePage(id) goes from a deleted one's page to its row in the list, focus(key) puts the
 //   keyboard's focus on a control when it was on one that is gone, goTo(key) also when it was on another one of the
 //   menu's, hold(on) keeps the page from being drawn, partFor(kind) gives the part for things of that kind ("companion-skin": skins-menu.js,
-//   "companion-animation": menu/own-moves.js), or null,
+//   "companion-animation" and "companion-scene": menu/own-moves.js), or null,
 //   tell(text) says it above the menu until it's closed, sees(page) whether that page can be seen now: a companion's id, "make", or
 //   "bin" for where what was deleted lately stands, seesCard(id) the same for the card of one of them, on its page,
 //   openApps(app) opens the page where a companion is made of an app's icon (app-icons.js), with that app if one is given,
@@ -499,7 +499,13 @@ export function createMadeMenu(ctx) {
     undo.drop(`deleted:${id}`);
     state.deleted.delete(id);
     bin.load();
-    if (file) { redraw(); if (here()) ctx.focus(`yours:${id}`); return 'back'; }
+    if (file) {
+      const words = aboutDraft(back);
+      if (words) undo.say(words);
+      redraw();
+      if (here()) ctx.focus(`yours:${id}`);
+      return words ? 'said' : 'back';
+    }
     if (wasOn || back.unsaved) tellScreen(id, back);
     const words = tellDraft(id, back);
     if (!here()) redraw();
@@ -512,9 +518,10 @@ export function createMadeMenu(ctx) {
   });
   // Its unfinished drawing can stay away when it comes back, or when it couldn't be deleted (asked for again, only that is
   // brought back), or go on as one of its own. Gives what there was of that to say, or null.
-  function tellDraft(id, { draft, beside }) {
-    const words = (draft ? t(draft.code === 'more' ? 'made.draft.more' : 'made.draft.notBack') : beside?.text) ?? null;
-    if (draft) state.halfBack.set(id, words); else state.halfBack.delete(id);
+  const aboutDraft = ({ draft, beside }) => (draft ? t(draft.code === 'more' ? 'made.draft.more' : 'made.draft.notBack') : beside?.text) ?? null;
+  function tellDraft(id, answer) {
+    const words = aboutDraft(answer);
+    if (answer.draft) state.halfBack.set(id, words); else state.halfBack.delete(id);
     if (words) undo.say(words);
     return words;
   }

@@ -51,6 +51,7 @@ export const readable = (s = env.S) => { const least = Math.round(env.READ_S * e
 export class Cancelled extends Error {}
 const runs = new WeakMap();
 export function startRun(me) {
+  if (!import.meta.companionsEmbed) me.around?.end();          // (an animation with things in it: scenes.js)
   cut(me);
   const old = runs.get(me);
   me.gen = (me.gen || 0) + 1;

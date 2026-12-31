@@ -397,15 +397,22 @@ Known limits:
 
 ### Skins and animations somebody made for a companion
 
-`setOwn(id, { skins, animations })` gives a companion what a person made for it: all of each kind, as `cleanOwnSkin` and
+`setOwn(id, { skins, animations, scenes })` gives a companion what a person made for it: all of each kind, as `cleanOwnSkin` and
 `cleanAnimation` (`engine/own-file.js`) give them, the skins in the order they are to be listed in and of an animation
-`{ colors, follows, on, play }`. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
+`{ colors, follows, on, play }`, and as `sceneParts` (`engine/scene-file.js`) gives each `scene`: an animation with things in it. They are fitted to the companion as it is drawn today (`effective` in `runtime/own.js`), always
 into the design as it was loaded or replaced last; the skins come after ours. Each list takes the place of the one before: `[]`
 takes them all away, and a kind that is left out stays as it was.
 Clawd, whose body is a block, gets them on the drawing there is of him (`engine/block.js`). His design stays a block, without a
 `side`, and is drawn as one whenever no picture is on.
-A companion somebody made has both in its own design and needs no `setOwn`: `setSkins` (above) changes its skins, and with
-animations in its design it takes none here.
+A companion somebody made has skins and animations in its own design and needs no `setOwn` for them: `setSkins` (above) changes its skins, and with
+animations in its design it takes none here. Those with things in them it gets here like everybody.
+An animation with things in it is one for now and then: an entry at the end of the design's `plays`, `scene-` and its file's id by name
+(`ares.scene-my-…` among its moves and for its switch). `getOwn` and `change` call it by the id of its file. What somebody drew of the companion for one is laid into a design of its own
+(`engine/fit-scene.js`), so it takes no room from the animations; when those pictures don't go with the companion as it is drawn today, the
+whole of it rests, and `rests` says why as for any other.
+It plays by itself only where all of it has room. A Show me goes to the nearest place that has, and is content with a way for the companion's feet
+where none has; without that it answers `room`. However it ends (`me.around.end()`: whoever moves a companion by itself calls that first,
+as `end(true)` when what it stands on is gone), the companion comes down once from where its feet were seen, and stands.
 `runtime/follow-own.js` does all this. The website's script has none of it, nor `setOwn` and `setSkins`, because no website
 keeps such files. A choice of a skin or an animation that isn't here is kept there too. (Try it brings it with the first set somebody
 has. Until then `setSkins` answers `false` there, so a companion somebody made is replaced when its skins change and begins anew.)
@@ -590,8 +597,9 @@ by its number even when the file is omitted from the list of deleted ones.
 For skins and animations there are `of(companionId)`: `{ skins, animations, scenes }` (scenes: animations with things in them), lists of `{ rev, text, kind, for, locked }`
 with the parts of each file, in the order of their ids, the same objects until something about them changes; and `on(fn)`:
 `fn(companionId)` hears whose have changed. `file(id)` gives one file of any kind. One for a companion that isn't here
-lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks, objects }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts. Scenes and objects (`engine/scene-file.js`) are only kept so far: the runtime isn't told of
-them, and `engine/scene-gate.js` holds their files back, in and out.
+lies under that one's id all the same. The hats, blocks and colors lie under `EVERYONE`, whomever each is for. `of(EVERYONE)` gives `{ hats, colors, blocks, objects }`. Starting companions wait for their hats and colors. Blocks can arrive later. Colors and blocks have no drafts. Scenes go to the runtime with the
+other animations. Objects (`engine/scene-file.js` has both) are only kept: whoever puts one into a scene takes a copy. `engine/scene-gate.js` holds the files
+of both back, in and out.
 
 What the host has now and what is used of it are two things. When a change can't be read, the file before it goes on being
 shown, with its own `rev` and `text`; `now(id)` is what is there, `{ rev, text, kind, problem }`, and `rev(id)` its number, also

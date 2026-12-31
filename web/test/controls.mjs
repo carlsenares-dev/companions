@@ -387,7 +387,8 @@ async function appears() {
     // when it had them last. Most go at once; some ways away take a run-up of two or three seconds on the spot, and one in bed gets up first.)
     say(r.times.length === 8 && Math.max(...r.clicks) < 1900 && Math.max(...r.clicks) > 0, 'appears: a button that appears under one that rests lacks its clicks for less than 1.9 s', `it lacked them for ${r.clicks.map((ms, i) => `${ms} (${r.who[i]})`).join(', ')} ms`);
     say(r.times.length === 8 && r.times.filter(t => t < 1900).length >= 6, 'appears: and nearly all have gone by then', `after ${r.times.join(', ')} ms`);
-    say(r.far < 40, 'appears: it goes on its way, without a jump', `${r.far} px in one frame at most`);
+    // (A hop up to a high place begins with 40 px in a frame of 33 ms and gets slower from there.)
+    say(r.far < 60, 'appears: it goes on its way, without a jump', `${r.far} px in one frame at most`);
     say(!page.errors().length, 'appears: no error', page.errors().join('; '));
   } finally { await page.close(); }
 }

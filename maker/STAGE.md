@@ -8,6 +8,7 @@ import { checkDesign } from './maker/stage-check.js';
 
 const stage = createStage(element, { check: checkDesign, onRefused, onFailed, onState, label: 'Live preview' });
 stage.show(design);                       // as often as it changes: at most one every 150 ms is sent, always the last
+stage.show(design, { scenes: [scene] });  // with its animations that have things in them, each the `scene` in its file
 stage.drop();                             // the newest can't be shown: none that is still on its way comes, the one in the frame goes on
 await stage.play('fight.duel');           // { played, reason }: the keys and reasons of the runtime's Show me, and 'hop'
 await stage.play('hop', { design: stage.show(design) });   // once, as soon as that design is there
@@ -81,6 +82,16 @@ Somebody changes something and is to see it once: `play(key, { design })` with t
 - Which picture is on is said with `picture`, each time it's another one and only then, so at most once a frame: between two rounds, in a turn and once it's over that is `null`. A newer design says nothing when it goes on with the picture that was on. Two pictures that are the same have one look.
 - With the tour off it stands there afterwards, else the tour goes on. With less motion set in the system it's played all the same, because somebody asked. During a rest one that is asked for waits, and one that goes on goes on after it.
 
+## Animations with things in them
+
+They are no part of a design (`checkDesign` lets nothing through that it doesn't know), so they come beside it: `show(design, { scenes })`. Both ends read each as its file is read when it's opened (`sceneParts` in [`engine/scene-file.js`](../engine/scene-file.js)), and one that isn't right refuses the whole design: `scene`. In the frame they are laid in by the same function as in the app (`effective` in [`runtime/own.js`](../runtime/own.js)) and played by the same player ([`engine/scenes.js`](../engine/scenes.js)). One that this can't play yet (`isPlain` there) isn't laid in, so `loop()` answers `unknown`.
+
+- **Its id** for `loop()`, and in `looping` and `onFailed`, is `sceneId(scene.id)` ([`engine/play-pictures.js`](../engine/play-pictures.js)): an animation of the other kind can have the same id in its file.
+- **A round** is one turn, its `times` counted, then 0.7 seconds of rest where it ended. From the air it comes down in that rest, as on the screen. Then it goes back to where it began.
+- **Room:** all of it is in the frame: everything that is there at any time, and the companion wherever it goes. That decides how large its squares are, how high the floor lies, and where it begins, so that all of that together is in the middle. There are no shelves then. It can get down to one pixel of the frame for a square, which is less than the runtime's smallest size: then the world has twice as many pixels to each side as the frame, or three times, and is shown so much smaller (`zoom` in `fitStage`). `size` in `shown` says how large a square is, so the page can give it more room. What doesn't fit even so stands still (`still`), and `loop()` answers `room`.
+- **`picture`** is `{ row, step }`, both from 0. The first turn begins when that step does. Without a selected step, a new version continues where the previous one was if the round lasts as long. Otherwise it starts over. Selecting a step or continuing a round skips the fade-in.
+- `picture` in `onState` says nothing about it: each of its rows has a picture of its own.
+
 ## Files
 
 | File | What it does |
@@ -107,7 +118,7 @@ Every message has `stage`, the frame's number (a new one each time it's loaded),
 
 | To the frame | | From the frame | |
 |---|---|---|---|
-| `design` | `text`: the design as JSON, `begins`: `{ id, picture }` when an animation of it is to go on from there | `ready` | its code is loaded |
+| `design` | `text`: the design as JSON, `begins`: `{ id, picture }` when an animation of it is to go on from there, `scenes`: its animations with things in them as JSON, only when there are any | `ready` | its code is loaded |
 | `play` | `key`, `call` | `beat` | every second, unless it rests |
 | `loop` | `id` (`null`: no more), `call`, `design`: the one it's for, `picture`: the one to begin with, if any | `looping` | `key`, `reason`: an animation goes on over and over now, or it's over |
 | | | `picture` | `look`: another picture of it is on now, or none (`null`) |

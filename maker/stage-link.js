@@ -3,7 +3,8 @@
 // only one. This is the end that sends it the designs and asks for moves; frame-link.js makes the frame and watches that it lives.
 //
 //   const stage = createStage(element, { check, onRefused, onFailed, onState, label })
-//   stage.show(design)             returns the design's number, which the answers name
+//   stage.show(design, { scenes }) returns the design's number, which the answers name. scenes: the animations with things in them that
+//                                  it has, each the `scene` in its file (engine/scene-file.js). They are no part of a design
 //   stage.drop()                   the newest one can't be shown: those that aren't in the frame yet don't come any more,
 //                                  and the one that is there goes on. Returns that one's number (0: none is)
 //   stage.play(key, { design })    a move now (a Show me key, or 'hop': once on the spot): resolves to { played, reason }.
@@ -11,7 +12,8 @@
 //                                  when it never will be: a newer one came, drop() was called, or it couldn't be shown.
 //                                  Only the last move that was asked for counts
 //   stage.loop(id, { design, picture })
-//                                  one animation of a design over and over, by its id in the design's "plays", until
+//                                  one animation of a design over and over, by its id in the design's "plays" (one with things in
+//                                  it: sceneId of its own, engine/play-pictures.js), until
 //                                  loop(null), a play() that comes to pass, or a newer design without it. With the number of a
 //                                  design it begins as soon as that one is there, without one with whichever is, once nothing
 //                                  newer is on its way; a newer one with the same animation goes on with it, also when it
@@ -28,7 +30,7 @@
 //                                  that come only the newest is taken up, once the rest is over
 //   stage.destroy()                for good: whatever is asked of it after that does nothing
 //
-// check(design) → { design, notes }, or it throws an error with a `code` (maker/stage-check.js). Without
+// check(design, scenes) → { design, notes, scenes }, or it throws an error with a `code` (maker/stage-check.js). Without
 // one there is no preview. The answers are about the newest design only (but for the first 'shown' of a frame
 // that had to be loaded again, which names the design that is back):
 //   onRefused({ design, code, text, notes })     the check didn't let it through
@@ -40,16 +42,20 @@
 //       goes on over and over now, or null and the reason it's over), 'picture' (with look, that of the picture of it that is on
 //       now, or null: only when that's another one) or 'empty'
 import { isMadeId } from '../engine/made-name.js';
+import { sceneId } from '../engine/play-pictures.js';
 import { createFrameLink } from './frame-link.js';
 
 const SPACING = 150;                                           // ms between two designs at least
 const PAGE = new URL('./stage.html', import.meta.url);
+const SCENE = sceneId('');
+// The id of an animation in a design, also of one with things in it.
+const isPlayId = id => isMadeId(id) || (typeof id === 'string' && id.startsWith(SCENE) && isMadeId(id.slice(SCENE.length)));
 
 export function createStage(parent, { check, onRefused = () => {}, onFailed = () => {}, onState = () => {}, label = '' } = {}) {
   if (typeof check !== 'function') throw new Error('A preview needs a check for the designs it is given.');
   let gone = false;
   let count = 0, answered = 0;                                 // the newest design's number, and the last one with an answer
-  let waiting = null, sending = false, sentAt = -SPACING;      // the design to send next: { n, text }, and once it's checked `plays`, how many pictures each of its animations has, by their ids
+  let waiting = null, sending = false, sentAt = -SPACING;      // the design to send next: { n, text, scenes }, scenes a text too, or undefined. And once it's checked `plays`: by the id of each of its animations how many pictures that has, or of one with things in it how many steps each of its rows has
   let checking = null;                                         // the one that is being checked, as long as it's wanted
   let onIt = null, good = null, again = null;                  // what this frame has, what was drawn, and what to begin with
   let bringing = 0;                                            // the number of the one it begins with, until that has its answer
@@ -116,7 +122,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       if (next !== on) onState({ state: 'picture', look: on = next });
     },
     looping({ design, key, reason }) {
-      looping = isMadeId(key) ? key : null;
+      looping = isPlayId(key) ? key : null;
       if (looping) onState({ state: 'looping', design, key: goes = looping, reason }); else isOver(reason, design);
     },
     played({ call, played, reason }) {
@@ -150,13 +156,13 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
   }
 
   // ---------- designs ----------
-  function show(design) {
+  function show(design, { scenes } = {}) {
     if (gone) return 0;
     if (asked?.id && asked.design) asked.design++; else unasked(count);   // (an animation goes over to the newer one)
     const n = ++count;
-    let text;
-    try { text = JSON.stringify(design); } catch { /* not data: it goes on as nothing, which no check lets through */ }
-    waiting = { n, text: text ?? 'null' };
+    let text, beside;
+    try { text = JSON.stringify(design); beside = scenes?.length === 0 ? undefined : JSON.stringify(scenes); } catch { text = undefined; /* not data: it goes on as nothing, which no check lets through */ }
+    waiting = { n, text: text ?? 'null', scenes: beside };
     if (!link.there) load(null);
     pump();
     return n;
@@ -177,9 +183,9 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
       const next = checking = waiting, at = link.number;
       waiting = null;
       try {
-        const checked = await check(JSON.parse(next.text));
+        const checked = await check(JSON.parse(next.text), ...(next.scenes ? [JSON.parse(next.scenes)] : []));
         if (checking !== next || waiting) { /* it isn't the newest any more */ }
-        else if (at === link.number && open()) send({ n: next.n, text: JSON.stringify(checked.design), plays: new Map((checked.design?.plays ?? []).map(({ id, steps }) => [id, steps?.length ?? 0])) });
+        else if (at === link.number && open()) send({ n: next.n, text: JSON.stringify(checked.design), ...(checked.scenes?.length && { scenes: JSON.stringify(checked.scenes) }), plays: picturesOf(checked) });
         else waiting ??= next;                                 // (another frame meanwhile, or a rest: after that)
       } catch (e) {
         if (!gone && checking === next) {
@@ -198,10 +204,14 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     sent.set(design.n, design);
     // (The one that goes on with the animation begins with that picture as it comes, before anything else of it is seen.)
     const picture = asked?.id && !bringing && (asked.design || count) === design.n ? pictureIn(design, asked) : undefined;
-    put('design', { design: design.n, text: design.text, ...(picture !== undefined && { begins: { id: asked.id, picture } }) });
+    put('design', { design: design.n, text: design.text, ...(design.scenes && { scenes: design.scenes }), ...(picture !== undefined && { begins: { id: asked.id, picture } }) });
   }
-  // The picture that is asked for, if that animation of the design has one with that number.
-  const pictureIn = ({ plays }, { id, picture }) => (Number.isInteger(picture) && picture >= 0 && picture < plays.get(id) ? picture : undefined);
+  const picturesOf = ({ design, scenes = [] }) => new Map([...(design?.plays ?? []).map(({ id, steps }) => [id, steps?.length ?? 0]), ...scenes.map(({ id, rows }) => [sceneId(id), rows.map(({ steps }) => steps.length)])]);
+  // The picture that is asked for, if that animation of the design has it.
+  function pictureIn({ plays }, { id, picture }) {
+    const has = plays.get(id), isOf = (n, all) => Number.isInteger(n) && n >= 0 && n < all;
+    return (Array.isArray(has) ? isOf(picture?.row, has.length) && isOf(picture.step, has[picture.row]) : isOf(picture, has)) ? picture : undefined;
+  }
 
   // ---------- what it does and wears ----------
   function keep(type, data) { if (gone) return; kept.set(type, data); if (link.ready) put(type, data); }
@@ -219,7 +229,7 @@ export function createStage(parent, { check, onRefused = () => {}, onFailed = ()
     return new Promise(answer => {
       const no = reason => answer({ played: false, reason });
       if (gone) { no('paused'); return; }
-      if (id !== null && !isMadeId(id)) { no('unknown'); return; }
+      if (id !== null && !isPlayId(id)) { no('unknown'); return; }
       if (id === null) {
         if (asked?.id) { asked.answer({ played: false, reason: 'stopped' }); asked = null; }
         looping = resume = null;                               // (a frame that is lost can't say that it has stopped)

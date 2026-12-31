@@ -15,7 +15,7 @@ function open([width, height] = SIZES[0], check = async design => ({ design, not
   Object.assign(place.style, { width: `${width}px`, height: `${height}px` });
   places.append(place);
   const stage = createStage(place, { check, onRefused: data => said.push({ type: 'refused', ...data }), onFailed: data => said.push({ type: 'failed', ...data }),
-    onState: ({ state, ...data }) => said.push({ type: state, ...data }) });
+    onState: ({ state, ...data }) => said.push({ type: state, ...data, received: performance.now() }) });
   const last = type => said.findLast(s => s.type === type);
   return { stage, place, said, last, frame: () => place.querySelector('iframe'), win: () => place.querySelector('iframe')?.contentWindow,
     me: () => place.querySelector('iframe')?.contentWindow.cast?.[0],
@@ -25,6 +25,73 @@ function open([width, height] = SIZES[0], check = async design => ({ design, not
 const brief = said => said.map(({ type, design, code, key, empty }) => [type, design, code, key, empty].filter(v => v !== undefined && v !== null).join(' ')).join(', ');
 
 const PARTS = {
+  async scenes() {
+    const { checkDesign } = await import('/maker/stage-check.shipped.js');
+    const { loadDesigns } = await import('/engine/designs.js');
+    const { sceneId } = await import('/engine/play-pictures.js');
+    const { fullScene } = await import('/tools/lib/made-up-scenes.mjs');
+    const companions = await loadDesigns(['ares', 'gingerbread'], { abilities: false });
+    for (const name of ['tower', 'bench', 'ball', 'up-on-a-block', 'spear']) {
+      const { scene, for: who } = await (await fetch(`/tools/scenes/${name}.scene.json`)).json();
+      await Promise.all([...SIZES, [640, 440]].map(async size => {
+        const view = open(size, checkDesign), { stage, last } = view;
+        try {
+          stage.tour(false);
+          const n = stage.show(companions[who], { scenes: [scene] });
+          if (!await view.shown(n)) throw new Error(`${name} was not shown: ${JSON.stringify(last('refused') ?? last('failed'))}`);
+          const win = view.win(), canvas = win.document.getElementById('canvas'), ctx = canvas.getContext('2d');
+          let out = 0, pictures = 0, frames = 0;
+          // Check every paint in canvas pixels, including the corners of a rotated object.
+          for (const method of ['fillRect', 'drawImage', 'clearRect']) {
+            const paint = ctx[method];
+            ctx[method] = function (...args) {
+              if (win.cast?.[0]?.around) {
+                if (method === 'clearRect') frames++;
+                else {
+                  if (method === 'drawImage') pictures++;
+                  const [x, y, w = args[0].width, h = args[0].height] = method === 'fillRect' ? args : args.slice(args.length === 9 ? 5 : 1);
+                  const { a, b, c, d, e, f } = ctx.getTransform();
+                  for (const u of [x, x + w]) for (const v of [y, y + h]) {
+                    const X = a * u + c * v + e, Y = b * u + d * v + f;
+                    out = Math.max(out, -X, -Y, X - canvas.width, Y - canvas.height);
+                  }
+                }
+              }
+              return paint.apply(ctx, args);
+            };
+          }
+          const answer = await stage.loop(sceneId(scene.id), { design: n });
+          const ended = answer.played && await until(() => frames && !view.me()?.around);
+          check(`${name} stays inside ${size.join('x')}`, ended && pictures && out < 0.01 && !last('failed'),
+            { answer, out, frames, pictures, failed: last('failed') });
+        } finally { view.close(); }
+      }));
+    }
+
+    const view = open([640, 440], checkDesign), { stage, last } = view;
+    try {
+      stage.tour(false);
+      const { scene } = fullScene(), show = scene => stage.show(companions.ares, { scenes: [scene] });
+      const answer = await stage.loop(sceneId(scene.id), { design: show(scene) });
+      await pause(250);
+      // The player can reuse an entry when only its name changes. Repaint a row of the large scene.
+      const change = a => {
+        const rows = [...scene.rows];
+        rows[1] = { ...rows[1], colors: { ...rows[1].colors, a } };
+        return show({ ...scene, rows });
+      };
+      const color = () => view.me()?.around?.play.scene.rows[1].colors.a;
+      const start = performance.now(), n = change('#112233');
+      const there = await view.shown(n), ms = there ? last('shown').received - start : null;
+      check('a full scene changes in under 150 ms', answer.played && there && ms < 150 && color() === '#112233', { ms, answer, there });
+      let newest;
+      for (let i = 0; i < 200; i++) newest = change(`#123${String(i).padStart(3, '0')}`);
+      check('the last of 200 changes plays', await view.shown(newest) && color() === '#123199', { failed: last('failed') });
+      const bad = show({ ...scene, rows: [] });
+      check('a refused scene leaves the previous design on the stage', await until(() => last('refused')?.design === bad) && last('shown').design === newest);
+    } finally { view.close(); }
+  },
+
   // The tour, each in the three sizes, all at once: it gets about and never leaves the picture. (Up to a
   // shelf and down takes a slow one longer than this looks: stage.test.mjs.)
   async walk() {

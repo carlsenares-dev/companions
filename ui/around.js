@@ -30,7 +30,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
   const hasApps = !!(made && apps && appIcons), { lost, goTo } = focus;
   let ownSkins = null, ownMoves = null, ownHats = null, ownBlocks = null, ownColors = null, maker = null, icons = null;
   const mine = made && createMadeMenu({ made, runtime, container, undo, redraw, hold, did, focus: lost, goTo, held: focus.held, sees: frame.sees, seesCard: frame.seesCard,
-    show: frame.show, partFor: kind => ({ 'companion-skin': ownSkins, 'companion-animation': ownMoves, 'companion-hat': ownHats, 'companion-block': ownBlocks, 'companion-color': ownColors })[kind] ?? null, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
+    show: frame.show, partFor: kind => ({ 'companion-skin': ownSkins, 'companion-animation': ownMoves, 'companion-scene': ownMoves, 'companion-hat': ownHats, 'companion-block': ownBlocks, 'companion-color': ownColors })[kind] ?? null, tell: text => (maker ? maker.visits.tell(text) : undo.say(text)),
     openApps: hasApps ? frame.openApps : null,
     named: hasApps ? file => apps.named(file) : null,
     showMake: frame.showMake, leavePage: frame.leavePage });

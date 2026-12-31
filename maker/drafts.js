@@ -65,7 +65,7 @@
 //                       it is given.)
 //   asNow(id, file)     what that file says of the thing the draft is about now, or null: as it's written
 //   unnamed()           what one is called that has no name
-import { bareWork, cleanName, isMadeId, isTooLong, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
+import { bareWork, cleanName, goesWith, isMadeId, isTooLong, KINDS, listOfWork, markLockedDraft, markOf, MOST_MADE, newMadeId, problemLabel, readDraft, skinWork, WORKS, writeDraft } from '../engine/made-file.js';
 import { same } from '../engine/made-source.js';
 import { follow } from '../runtime/follow.js';
 import { lastSave } from '../runtime/made.js';
@@ -134,7 +134,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     left.delete(id);
     // (Its number isn't known here, so nothing can be saved in its place.)
     if (isOther) {
-      const shown = file => file?.locked || (file?.kind === 'animation' && file.source?.by === 2);
+      const shown = file => file?.locked || file?.kind === 'scene' || (file?.kind === 'animation' && file.source?.by === 2);   // (animationsAlone)
       const changed = had || (!kind && (shown(read) || shown(others.get(id))));
       others.set(id, { id, rev, text, ...read });
       files.delete(id);
@@ -162,8 +162,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     return (mark(now.source) === mark(source) || mark(now.source) === mark(asUsed(into, source))) && hasSkinsOf(into, { id, source, was }) ? now.kept : null;
   }
   // Whether what has this name now is called as a draft says. (One without a name of its own is called what its companion or its thing is
-  // called. So is a thing with the name that any of them has at first: "Use it" gives it one of its own then.)
-  const isCalled = (name, now) => name === null || name === now || name === made.unnamed?.();
+  // called. So is a thing with the name that any of them has at first: "Use it" gives it one of its own then. Not one that is a file of its
+  // own: whatever name somebody has given that, it's called so.)
+  const isCalled = (name, now) => name === null || name === now || (!KINDS[format]?.isApart && name === made.unnamed?.());
   // Whether the companion `into` has all skins of the draft with this id, or they are only a copy of those its own companion has. (Of one that
   // never was a companion's, or whose companion is gone, they can be the only ones.)
   const hasSkinsOf = (into, { id, source, was }) => !!kind || (was !== null && !!made.drawing(id)?.source) || hasAll(made.drawing(into).source, source);
@@ -334,16 +335,16 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
       return error?.now?.text === text ? { rev: error.now.rev } : { code: error?.code, now: error?.now, noRoom: error?.noRoom };   // (it's there: only the answer was lost)
     }
   }
-  // Whether somebody has only given this thing's draft another name: it's still the same one, and is called as whoever goes on
-  // with it calls it. Or whether only the skins of this drawing are others: it's still the same drawing, and gets them.
+  // A new name on a scene or object draft is a change to the work. For a drawing, changes to its skins can be carried forward.
   function isSameWork(text, last) {
     if (!text || !last) return false;
     const now = readDraft(text), was = readDraft(last);
     if (kind === 'animation' && was.source?.by === 2) return !now.locked && markOf(now.source) === markOf(was.source) && now.name === was.name;
+    const sameName = kind && kind !== 'scene' && kind !== 'object' || now.name === was.name;
     return now.kind === kind && !now.problem && !now.locked && now.was === was.was
       && now.body === was.body && now.acts === was.acts && now.touched === was.touched && mark(now.source) === mark(was.source)
       && (kind || was.was !== null || same(now.source.skins, was.source.skins))
-      && now.enablePointer === was.enablePointer && now.fromPicture === was.fromPicture && (!!kind || now.name === was.name);
+      && now.enablePointer === was.enablePointer && now.fromPicture === was.fromPicture && sameName;
   }
   // noRoom: whether that was because the browser has no more room.
   function refused(w, code, noRoom = false) {
@@ -904,11 +905,12 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     });
     return { ...failed, forGood };
   }
-  // A separate animation outlives a missing drawing. It has no editor there,
+  // A separate animation outlives a missing drawing, and so does one with things in it whose companion was deleted. They have no editor there,
   // but the list can still discard this exact draft and undo that discard.
-  const alone = file => !file.locked && file.kind === 'animation' && file.source?.by === 2 && !file.source.deleted && !made.drawing(file.source.for)?.source;
+  const isAlone = { animation: ({ by, for: whose }) => by === 2 && !made.drawing(whose)?.source, scene: ({ for: whose }) => isMadeId(whose) && !made.isMade(whose) };
+  const alone = ({ locked, kind: its, source }) => !locked && !!source && !source.deleted && !!isAlone[its]?.(source);
   const animationsAlone = () => [...others.values()].filter(alone).map(({ id, name, rev, source }) =>
-    ({ id, rev, name: name || source.play.name || t('made.myAnimation'), animation: true, new: true }));
+    ({ id, rev, name: name || source.play?.name || made.nameOf(source.id) || t('made.myAnimation'), animation: true, new: true }));
   const discardAlone = ({ id, rev }) => inTurn(id, async () => {
     const unchanged = () => others.get(id)?.rev === rev && alone(others.get(id));
     if (!unchanged()) return refuse('changed');
@@ -1003,8 +1005,9 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   if (!kind) made.watchDrafts?.(version);
 
   // Keep the last stroke before taking the files. A refused save leaves the whole group here.
-  const pending = id => [...work.values()].filter(w => w.unsent && (kind ? listOfWork(w.state.source) === id : w.id === id));
-  const unfinishedFor = id => [...others.values()].filter(file => !file.source?.deleted && listOfWork(file.owner ?? file.source) === id);
+  // (What is a file of its own stays when its companion goes, and so does what is unfinished of it: goesWith.)
+  const pending = id => [...work.values()].filter(w => w.unsent && (kind ? goesWith(w.state.source) === id : w.id === id));
+  const unfinishedFor = id => [...others.values()].filter(file => !file.source?.deleted && goesWith(file.owner ?? file.source) === id);
   const isWaitedFor = id => [...kinds.values()].some(one => one.pendingFor(id));
   // on: what somebody was asked about. What waited of that drawing (held) then is kept by now, under the number that its own save got: another
   // window can have written over it since, and nobody was asked about that.
@@ -1272,7 +1275,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     const isWhole = !!ones && !!drafts && !ones.more && !drafts.more;
     function waiting(row) {
       const { for: whose } = row;
-      if (!row.kind || !isMadeId(whose) || made.isMade(whose) || !(row.isInDrawing || row.rev === null)) return [row];
+      if (!row.kind || KINDS[row.kind]?.isApart || !isMadeId(whose) || made.isMade(whose) || !(row.isInDrawing || row.rev === null)) return [row];
       const canCome = !isWhole || isKept(whose) || isLocked(whose) || rows.some(one => !one.kind && one.id === whose), its = insideOf(row, rows);
       // (Unfinished changes of a skin that say just what comes back with the companion, its name too: nothing would come back with them.)
       if (its && !row.isInDrawing && row.kind === 'companion-skin' && (row.name ?? its.name) === its.name && mark(skinWork({ for: whose, skin: its })) === mark(row.source)) return [];
@@ -1286,6 +1289,14 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
     if (row.draft?.source?.deleted) return returnDeleted(row.draft);
     if (row.kind && !kind) return (kinds.get(WORKS.find(one => row.kind === `companion-${one}`)) ?? made).restoreDeleted(row);
     return rowBack(row, row.draft?.id ?? row.id, row.rev === null ? null : standIn(row)).then(answer => made.named?.(answer) ?? answer);
+  }
+  // A file that has no page, by its row (otherFiles in maker/companions.js). When what is unfinished of it is kept here, too, that goes with it
+  // and comes back with it (restoreDeleted), as on a page.
+  function removeFile(row) {
+    if (kind) return remove(standIn(row)).then(answer => made.named?.(answer) ?? answer);
+    const keeper = KINDS[row.kind]?.isApart && kinds.get(WORKS.find(one => row.kind === `companion-${one}`));
+    const isAsShown = () => made.otherFiles().some(one => one.id === row.id && one.kind === row.kind && one.rev === row.rev);
+    return (keeper && isAsShown() ? keeper : made).removeFile(row);
   }
   // id: the draft's. asked: what its owner is asked for by, null for a drawing alone.
   const rowBack = ({ rev, which, name, draft }, id, asked) => inTurn(asked ?? id, async () => {
@@ -1352,7 +1363,7 @@ export function createDrafts({ host, made, wait = WAIT, again = AGAIN, kind }) {
   }
 
   return {
-    ready, open, keep, use, discard, undoDiscard, remove, restore, deleted, restoreDeleted, all, unfinished, unsent, forKind, addDeleted, changeSkins,
+    ready, open, keep, use, discard, undoDiscard, remove, restore, deleted, restoreDeleted, removeFile, all, unfinished, unsent, forKind, addDeleted, changeSkins,
     isKept, pendingFor: id => pending(id).length > 0, sendFor: id => Promise.all(pending(id).map(send)),
     isHere: id => !!there(id) || work.has(id),                 // the same, or this page has it open
     isEarlier: id => !!work.get(id)?.isEarlier,                // whether this page has it open, and it was there before that

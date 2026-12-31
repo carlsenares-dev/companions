@@ -49,7 +49,10 @@ export function changes(events, rt) {
 
   function stop(me) {
     if (me.held || me.riding || me.atHome || rt.visitors.has(me)) return;
-    const point = seen.get(me) ?? { x: me.x, y: me.y - me.jump + me.bob };
+    // (Out of an animation with things in it: it is where its feet were seen then.)
+    const amid = !import.meta.companionsEmbed && me.around;
+    if (amid) amid.end();
+    const point = amid ? { x: me.x, y: me.y } : seen.get(me) ?? { x: me.x, y: me.y - me.jump + me.bob };
     const by = clockNow() + 2000;
     rt.run(me, 'stop', async g => {
       Object.assign(me, point, { anchor: null, inLeap: null, rot: 0, rotAround: 'feet', tint: null });

@@ -5,7 +5,7 @@
 //   opened.add(file)       a file as readKept gives it with its source, and with the id it is kept under. Gives a function that takes back what was new of it
 //   opened.forget(ids)     what was deleted for good, and with a companion its animations
 //   opened.all()           the ids of what is on it, without a companion's animations
-import { playName } from '../engine/play-pictures.js';
+import { playName, sceneId } from '../engine/play-pictures.js';
 import { OPENED, openedIn } from '../engine/opened.js';
 
 const MOST = 16000;                                            // letters: a host can have a limit for one value (the app: 16 KiB). The oldest go first
@@ -14,8 +14,11 @@ const NAMES = {
   companion: ({ design, source }) => [design.id, ...new Set([...(design.plays ?? []), ...(source?.plays ?? [])].map(play => playName(design, play)))],
   'companion-skin': ({ skin }) => [skin.id],
   'companion-animation': ({ play }) => [play.id],
+  'companion-scene': ({ scene }) => [sceneId(scene.id)],       // (the player's id; an ordinary animation in a drawing can share the file id)
 };
-const whose = name => name.split('.')[0];
+// The file one is of.
+const SCENE = sceneId('');
+const whose = name => { const [id] = name.split('.'); return id.startsWith(SCENE) ? id.slice(SCENE.length) : id; };
 
 export function createOpened(runtime) {
   const read = () => openedIn(runtime.getPreference?.(OPENED));

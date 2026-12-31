@@ -8,7 +8,8 @@ window.say = message => { parent.postMessage(message, location.origin); };   // 
 import('/engine/companion.js').then(({ cast }) => { window.cast = cast; });
 import('/engine/stage.js').then(({ props }) => { window.things = props; });
 
-export async function checkDesign(design) {
+export async function checkDesign(design, scenes) {
+  if (scenes) return (await import('/maker/stage-check.shipped.js')).checkDesign(design, scenes);
   if (design?.refuse) throw Object.assign(new Error('not this one'), { code: 'test' });
-  return { design, notes: [] };
+  return { design, notes: [], scenes };
 }

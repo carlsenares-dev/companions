@@ -3,7 +3,8 @@
 // lives: the menu's own (ui/strings.js); the companions' names, descriptions and own skins (their
 // design.json); the catalog's actions, the labels of the abilities they use and of those a companion
 // made in the editor can have (engine/made-moves.js), those of each move of an attack, the shared skins, outfits, parachute patterns,
-// behavior levels and sizes (the keys ui/content.js lists); and what companions say
+// behavior levels and sizes (the keys ui/content.js lists); the things that are there to put into an animation
+// (maker/objects.json) and their groups; and what companions say
 // (engine/speech.js: the words in say() and speak() calls, in saying() and spoken(), and the desktop
 // app's bubbles). It writes them as i18n/source/en.json, the English the translators work from, in
 // the menu's order and then companion by companion (so each text stands near what it belongs to),
@@ -326,6 +327,9 @@ export async function collect() {
   for (const [key, label] of Object.entries(OUTFITS.head)) put(`hat.${key}`, label, 'shared');
   for (const [key, label] of Object.entries(OUTFITS.body)) put(`clothes.${key}`, label, 'shared');
   for (const [key, label] of Object.entries(CHUTE_PATTERNS)) put(`pattern.${key}`, label, 'shared');
+  const objects = readJson(path.join(ROOT, 'maker/objects.json'));
+  for (const { group } of objects) put(`objectGroup.${group}`, group, 'shared');
+  for (const { id, object } of objects) put(`object.${id}`, object.name, 'shared');
   for (const a of ACTIONS) if (hasSwitch(a.id)) put(`action.${a.id}`, a.label, 'shared');
   for (const [kind, styles] of Object.entries(STYLES)) {
     for (const [key, label] of Object.entries(styles)) put(`style.${kind}.${key}`, label, 'shared');

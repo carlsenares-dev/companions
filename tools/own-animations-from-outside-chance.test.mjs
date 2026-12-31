@@ -286,6 +286,7 @@ async function byChance(seed, clocks, setIds) {
       await calmDown();
       assert.equal((await pending).refused, undefined);
       const wanted = structuredClone(before), its = `${companion}.${row.id}`;
+      if (as === 'pointer') wanted.does.pointer = true;          // (choosing one switches the play with the pointer on)
       if (!isSwitched(as)) wanted.plays[as] = row.id; else if (row.on) wanted.does[its] = false; else delete wanted.does[its];
       assert.deepEqual([window.valueOf(companion), world.settings.get(companion) ?? wanted], [wanted, wanted], `${companion}: ${as} was chosen`);
     }

@@ -299,6 +299,10 @@ fn problem_label(path: &Path) -> Option<(Option<String>, Option<String>)> {
     if format.as_deref() == Some("companion-draft") {
         let own = name(&fields);
         if let Some(source) = fields.get("source").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok()) {
+            // (Of an animation with things in it, also one of the app's own companions: it's a file of its own for each.)
+            if string(&source, "plan").as_deref() == Some("scene") {
+                return Some((own, string(&source, "for").filter(|id| is_id(id) || is_ours(id))));
+            }
             if string(&source, "plan").as_deref() == Some("animation") {
                 let play = source.get("play").and_then(|raw| serde_json::from_str::<Fields>(raw.get()).ok());
                 let label = own.or_else(|| play.as_ref().and_then(name))
@@ -406,6 +410,12 @@ pub struct Deleted {
 /// own has such an id.)
 pub fn is_id(id: &str) -> bool {
     id.strip_prefix("my-").is_some_and(|rest| rest.len() == 12 && rest.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
+}
+
+/// Whether it can be the id of one of the app's own companions (`isForSome` in `engine/own-file.js`), not the word for all of them.
+fn is_ours(id: &str) -> bool {
+    id != "everyone" && !is_id(id) && id.len() <= 24 && id.starts_with(|c: char| c.is_ascii_lowercase())
+        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// An id that passed the test: the only thing a file's name is built from.
