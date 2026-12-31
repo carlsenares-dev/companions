@@ -1657,7 +1657,7 @@ engine/weather/fight.js snowballfight script 95279dea62dd
 engine/weather/fight.js snowballfight script 3b476123eaf6
 engine/weather/fight.js snowballfight script 83c6fbb0155d
 engine/weather/fight.js snowballfight script 04bc701b8d0e
-engine/weather/fight.js snowballfight script adaf0290039f
+engine/weather/fight.js snowballfight script 9771993ba29e
 engine/weather/fight.js snowballfight script d4d985728242
 engine/weather/goingup.js company import 52c2ac2c4319
 engine/weather/goingup.js snowballfight import 9a3c1be61c99

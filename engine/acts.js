@@ -54,8 +54,7 @@ export function chooseSpot(me, options = {}) {
   return anyOf(me, list);
 }
 // One of them by chance: the more it likes the surface the likelier, and the less room there is around the place the less (roomAround).
-function anyOf(me, list) {
-  const likes = roomAround(me);
+function anyOf(me, list, likes = roomAround(me)) {
   return weighted(list, c => c.w * likes(c.x, c.y))?.spot ?? null;
 }
 // Those of them with room for all of it, if there are any.
@@ -104,6 +103,7 @@ function inReach(me, cands) {
   return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
+const LOOKS = 4;               // so many places anywhere on a surface, while others are near them or something is over them
 // A place for its middle between lo and hi on a surface, { x, tight }, or null: where it has room for all of it beside the
 // others, else (tight) where it only isn't too close to them. A few looks before the surface is left out: a window over
 // one place, or something of the world's own under it (bodyAt, at the size it has there), doesn't mean that of all of it.
@@ -115,11 +115,15 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes 
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
     const free = last => stretches.flatMap(([a, b]) => clear(me, l, g.y, own, ...restOnScreen(me, own, a, b, half, last))).flatMap(([a, b]) => besides(a, b, g.y, s, body));
     let pieces = lo < hi ? free(false) : null;
-    for (let tries = lo === hi ? 1 : near ? 2 : 4; tries > 0; tries--) {
-      if (tries === 1) pieces = free(true);
-      const x = spotIn(pieces, near, likes && (x => likes(x, g.y)));
+    let found = null;                // where it could be, but others are near: it looks on for a place it likes better
+    for (let tries = lo === hi ? 1 : near ? 2 : LOOKS + 1; tries > 0; tries--) {
+      if (tries === 1) { if (found) return found; pieces = free(true); }
+      const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own), l)) return { x, tight: !body };
+      if (x === null || !visibleOn(l, x, g.y, own, wins) || hiddenOn(me, l, x) || busyIn(bodyAt(me, x, g.y, own), l)) continue;
+      found = { x, tight: !body };
+      const much = likes && tries > 1 ? likes(x, g.y) : 1;
+      if (much === 1 || chance(much)) return found;
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)
@@ -131,15 +135,12 @@ function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes 
 // (floor.rest), keeping its margin from their ends.
 const stretchesOf = (l, lo, hi, half) => (l === FLOOR && floorFree()
   ? floorStretches(lo - half, hi + half, 2 * half).map(([a, b]) => [a + half, b - half]) : [[lo, hi]]);
-// A place in one of these pieces: anywhere, rather where likes(x) is more, or as close as it gets to `near`; null when there are none.
-function spotIn(pieces, near, likes) {
+// A place in one of these pieces: anywhere, or as close as it gets to `near`; null when there are none.
+function spotIn(pieces, near) {
   if (near || !pieces.length) return closestIn(pieces, near?.x);
-  for (let looks = LOOKS; ; looks--) {
-    const [a, b] = pieces.length === 1 ? pieces[0] : weighted(pieces, ([p, q]) => q - p + 1), x = a < b ? rand(a, b) : a, much = looks > 1 ? likes(x) : 1;
-    if (much === 1 || chance(much)) return x;
-  }
+  const [a, b] = pieces.length === 1 ? pieces[0] : weighted(pieces, ([p, q]) => q - p + 1);
+  return a < b ? rand(a, b) : a;
 }
-const LOOKS = 4;               // places it looks at on one surface at most, when others are near the first ones
 
 // The box one that rests is drawn in just now, with all it has on and holds up: standing it ends at its feet; sitting, its
 // legs hang over the edge. For a host that asks what is under it and whose clicks it takes (the website); whether it may stay
@@ -178,7 +179,7 @@ export const spots = {
     const all = findSpots(me, { filter: notHere(me) }), near = inReach(me, all), roomy = list => list.filter(c => !c.tight), likes = roomAround(me);
     if (!near.length) return null;
     const best = Math.max(...near.map(c => likes(c.x, c.y))), farther = best < 1 && !chance(best);
-    return anyOf(me, [farther ? [] : roomy(near), roomy(all), near].find(list => list.length));
+    return anyOf(me, [farther ? [] : roomy(near), roomy(all), near].find(list => list.length), likes);
   },
   far: me => chooseSpot(me, { filter: notHere(me) }),
 };

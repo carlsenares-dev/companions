@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, designs } from './lib/live.mjs';
 import { liftOf } from '../engine/companion.js';
+import { freeBeside } from '../engine/apart.js';
 import { clickBoxes } from '../engine/clickable.js';
 import { crooked } from './lib/pretend-stage.mjs';
 import { testDesign } from './skin/test-design.mjs';
@@ -305,6 +306,7 @@ test('who gets out never lands on somebody, nor beside the window or the screen'
       // (With no room for it on the window one goes somewhere else altogether, to lean on the screen's edge, say.)
       const spots = [...w.runtime.inspect.cast].filter(one => one.anchor.ledge.id === 'window').map(one => [one.x - one.shape.bw / 2 * S, one.x + one.shape.bw / 2 * S]).sort((a, b) => a[0] - b[0]);
       for (const [k, [l, r]] of spots.entries()) assert.ok(l >= Math.max(x1, 0) && r <= Math.min(x2, 1600) && (!k || l >= spots[k - 1][1]), `${when}: ${JSON.stringify(spots)}`);
+      for (const one of w.runtime.inspect.cast) if (one.anchor.ledge.id !== 'window') assert.ok(one.x >= 0 && one.x <= 1600 && freeBeside(one)(one.x, one.x, one.y, one.s).length, `${when}: ${one.design.id} on ${one.anchor.ledge.id}, at ${one.x}`);
       await clean(w, when);
     } finally { await w.close(); }
   }

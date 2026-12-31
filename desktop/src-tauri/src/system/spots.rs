@@ -489,7 +489,8 @@ pub fn choose(mut spots: Vec<Spot>, rules: &SpotRules, bodies: &[Rect]) -> Vec<S
 }
 
 /// The places inside one window share `WEIGHT_INSIDE`: a window full of text has many of them, and if each counted in full,
-/// nearly everybody would be in that one window. What they weigh next to each other stays as it is.
+/// nearly everybody would be in that one window. What they weigh next to each other stays as it is. (Leaning on the side of a
+/// window in front of them is the engine's, and counts by itself.)
 fn share_inside(spots: &mut [Spot]) {
     let mut sums: HashMap<On, f64> = HashMap::new();
     for s in spots.iter().filter(|s| matches!(s.on, On::Window(_)) && s.free()) {

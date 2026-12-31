@@ -62,7 +62,15 @@ export function leftFree(me, lo, hi, y, body, { own = null, ...how } = {}) {
 // windows don't count: nobody sees them there. Who goes to somebody on purpose doesn't ask.)
 export function roomAround(me) {
   const others = cast.filter(o => o !== me && takesPlace(o) && !unseen(o)).map(o => (o.dest && spotPoint(o, o.dest)) || { x: o.x, y: o.y });
-  return (x, y) => Math.max(CROWDED, others.reduce((likes, o) => likes * Math.min(1, Math.hypot(o.x - x, o.y - y) / (NEAR * env.S)) ** 2, 1));
+  return (x, y) => {
+    let likes = 1;
+    for (const o of others) {
+      const near = Math.hypot(o.x - x, o.y - y) / (NEAR * env.S);
+      if (near < 1) likes *= near ** 2;                        // (whoever is nowhere, NaN, is not near)
+      if (likes <= CROWDED) return CROWDED;
+    }
+    return likes;
+  };
 }
 // The place in such stretches that is closest to x, or null.
 export const closestIn = (free, x) => free.reduce((best, [a, b]) => {

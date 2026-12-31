@@ -80,6 +80,30 @@ test('they spread over the screen by chance: seldom close together, and still no
   assert.ok(close > 0.05, `${(100 * close).toFixed(1)} %: as if they had places of their own`);
 }, { surfaces: [{ id: 'window', kind: 'edge', ownerId: 'window', x1: 300, x2: 1200, y: 160 }, ...LINES], size: 3 }));
 
+test('a window half behind another one is as good as before with somebody on its free half: the place that shows is taken', () => screen(['clawd', 'bit'], async world => {
+  const clawd = world.me('clawd'), edge = () => acts.chooseSpot(clawd, { only: 'edge' }), usual = Math.random;
+  world.place('clawd', 'floor', 100); world.place('bit', 'window', 260);
+  try {
+    // (Near the other one, so it looks on; and all it finds after that is behind the window in front.)
+    const drawn = [0.145, 0.9]; Math.random = () => drawn.shift() ?? 0.8;
+    const spot = edge();
+    assert.ok(spot && spotPoint(clawd, spot).x < 750, `${spot && spotPoint(clawd, spot).x}`);
+  } finally { Math.random = usual; }
+  let none = 0;
+  for (let i = 0; i < 1000; i++) { const spot = edge(); if (!spot) none++; else assert.ok(spotPoint(clawd, spot).x < 750); }
+  assert.ok(none < 40, `${none} times of 1000 it found nothing there (25 when it doesn't matter who is near)`);
+}, { surfaces: [{ id: 'window', kind: 'edge', ownerId: 'window', x1: 200, x2: 1400, y: 400 }], occluders: [{ id: 'window', l: 200, r: 1400, t: 400, b: 700, z: 1 }, { id: 'front', l: 750, r: 1500, t: 200, b: 700, z: 2 }] }));
+
+test('one on its way to a place that is nowhere minds nobody', () => screen(['clawd', 'bit'], async world => {
+  const [clawd, bit] = ['clawd', 'bit'].map(world.me);
+  world.place('clawd', 'floor', 100); world.place('bit', 'window', 800);
+  for (const wrong of [{ x1: 0, x2: 10, y: NaN }, { x1: NaN, x2: NaN, y: 500 }]) {
+    bit.dest = { ledge: { id: 'gone', geom: () => wrong }, dx: 0, rest: 'stand' }; bit.moving = true;
+    assert.equal(roomAround(clawd)(300, 500), 1);
+  }
+  bit.dest = null; bit.moving = false;
+}, { alive: false }));
+
 test('the stretches the others leave free, by how large each of them is, and where it is going', () => screen(['clawd', 'bit', 'ferris', 'camelia'], async world => {
   const [clawd, bit, ferris, camelia] = ['clawd', 'bit', 'ferris', 'camelia'].map(world.me);
   for (const id of ['clawd', 'ferris', 'camelia']) world.place(id, 'floor', 100);

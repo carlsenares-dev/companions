@@ -16,6 +16,8 @@ import { props } from '../engine/stage.js';
 import { drawnRadius, markSquares, onPixels, roundOf } from '../engine/weather/balllook.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 import * as world from '../engine/world.js';
+import { ownIdle } from '../engine/catalog.js';
+import { doing } from '../engine/records.js';
 
 const { ball: own, offers } = SNOW_WEATHER, S = 4, TOP = 520, FLOOR = 880, SECOND = 1000, MINUTE = 60 * SECOND;
 let desk = null;
@@ -606,6 +608,7 @@ test('a pointer that comes to rest beside one in the snow gets one beside it, ne
   for (const [id, side] of [[other, 1], [one, -1], [other, -1]]) {
     desk.mouse.to({ x: 60, y: 60 }); await desk.play(500);
     await desk.lie();
+    await desk.until(() => desk.me(id).bbox, 10 * SECOND);
     restBeside(id, side);
     const { at } = desk.mouse;
     // (It may be about something else still, and then it is brought back to where it was.)
@@ -620,7 +623,7 @@ test('a pointer that comes to rest beside one in the snow gets one beside it, ne
       await desk.until(() => desk.me(id).jump, 2 * SECOND);     // (glad that somebody wanted it)
       if (side > 0) await fling(200, -60); else desk.mouse.up();
       await desk.until(() => !desk.ball() || desk.ball().state === 'lying');
-      if (side < 0) assert.ok(desk.one()?.man, 'put down it is a snowman of one ball');
+      if (side < 0) assert.ok(hooks.weather.snowmen().men.some(man => man.own), 'put down it is a snowman of one ball');
       if (last) break;
       desk.mouse.to(at);
       await next();
@@ -656,13 +659,17 @@ async function hides() {
   }
   return { most, side };
 }
+const noTricks = id => Object.fromEntries(ownIdle(desk.me(id).design).map(trick => [trick, false]));
 // Side by side, so many pixels between one and the next; and the pointer above that one of them.
 async function closeTogether(who, gap, over = null) {
   await withSome(who, { snow: false });
+  // (Without tricks of their own: whoever does something else just then makes no ball, and another one has to.)
+  for (const id of who) desk.runtime.setCompanion(id, { does: noTricks(id) });
   await desk.play(500);
   let x = 420;
   who.forEach((id, i) => { const wide = me => Math.max(...spanOf(me).map(Math.abs)) * me.s, me = desk.me(id); if (i) x += wide(desk.me(who[i - 1])) + gap + wide(me); desk.world.place(id, 'w0:top', x); });
   await desk.play(12 * SECOND);
+  if (over) await desk.until(() => desk.me(over).bbox, 10 * SECOND);      // (it may be in small bits just now)
   if (over) { const { l, r, t } = desk.me(over).bbox; desk.mouse.to({ x: (l + r) / 2 + 6, y: t - 60 }); }
   desk.snows(); await desk.lie();
 }
@@ -680,36 +687,47 @@ test('a ball lies in front of nobody who stands beside its maker: it is on the o
   }
   // One with long legs puts it down between those: there only the one it holds out would be in front of the other.
   await closeTogether(['anansi', 'tux'], 10, 'anansi');
-  desk.runtime.setCompanion('tux', { does: { weather: false } });
+  desk.runtime.setCompanion('tux', { does: { ...noTricks('tux'), weather: false } });
   await desk.until(() => ball(), 60 * SECOND);
   assert.equal(ball().offer.g.me.design.id, 'anansi');
   assert.deepEqual(await hides(), { most: 0, side: -1 });
   await desk.close();
-  // Three, the pointer above the one in the middle, which has no side for it: one of the others does it.
-  for (const over of ['bit', null]) {
-    await closeTogether(['clawd', 'bit', 'tux'], 4, over);
-    await desk.until(() => ball(), 60 * SECOND);
-    assert.notEqual(ball().offer.g.me.design.id, 'bit');
+  // Three, the pointer above the one in the middle, which has no side for it: one of the others does it. (Whoever is in the middle of
+  // something else as it begins can't: the one in the middle makes it only when that is so for both.)
+  const three = ['clawd', 'bit', 'tux'], free = id => { const me = desk.me(id); return me.idle && !me.moving && !doing(me); };
+  let others = 0;
+  const comes = async (first = null, also = () => true) => {
+    let could = [], begun = false;
+    await desk.until(() => {
+      begun ||= three.some(id => doing(desk.me(id))?.id === 'offer');
+      if (!begun) could = ['clawd', 'tux'].filter(free);
+      return also() && ball() && ball() !== first && ball().state === 'offered';
+    }, 90 * SECOND);
+    if (ball().offer.g.me.design.id === 'bit') { assert.deepEqual(could, [], 'one of the others could have'); return; }
+    others++;
     assert.equal((await hides()).most, 0);
+  };
+  for (const over of ['bit', null]) {
+    await closeTogether(three, 4, over);
+    await comes();
     await desk.close();
   }
   // And a later one, for a pointer that comes to rest there.
-  await closeTogether(['clawd', 'bit', 'tux'], 4);
-  const stood = ['clawd', 'bit', 'tux'].map(id => [desk.me(id), desk.me(id).x]);
+  await closeTogether(three, 4);
+  const stood = three.map(id => [desk.me(id), desk.me(id).x]);
   await desk.until(offered); const first = ball(); await desk.until(() => !ball());
   // (Whoever has gone somewhere else since is brought back.)
   const stand = () => { for (const [me, x] of stood) if (me.idle && !me.moving && Math.abs(me.x - x) > 1) desk.world.place(me.design.id, 'w0:top', x); return stood.every(([me, x]) => Math.abs(me.x - x) <= 1); };
-  await desk.until(() => stand() && desk.me('bit').idle);
+  await desk.until(() => stand() && desk.me('bit').idle && desk.me('bit').bbox);
   const { l, r, t } = desk.me('bit').bbox;
   desk.mouse.to({ x: (l + r) / 2 + 6, y: t - 60 });
-  await desk.until(() => stand() && ball() && ball() !== first && ball().state === 'offered', 90 * SECOND);
-  assert.notEqual(ball().offer.g.me.design.id, 'bit');
-  assert.equal((await hides()).most, 0);
+  await comes(first, stand);
+  assert.ok(others > 0, 'it was the one in the middle each time');
 });
 
 test('where none of them has a free side the ball is there all the same', async () => {
   await closeTogether(['clawd', 'bit', 'tux'], 4, 'bit');
-  for (const id of ['clawd', 'tux']) desk.runtime.setCompanion(id, { does: { weather: false } });
+  for (const id of ['clawd', 'tux']) desk.runtime.setCompanion(id, { does: { ...noTricks(id), weather: false } });
   await desk.until(() => ball(), 60 * SECOND);
   assert.deepEqual([ball().state, ball().offer.g.me.design.id], ['offered', 'bit']);
 });

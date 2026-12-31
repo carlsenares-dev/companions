@@ -596,7 +596,7 @@ test('two in a duel go on with it, and those who watch it come', async () => {
   live.runtime.commands.startDuel(me('bit'), me('clawd'));
   await live.until(() => duelOn()?.watchers.size === 2);
   const seen = watch(party(page, { ms: Infinity }));
-  await live.step(4);
+  await live.until(() => dancers().length === 2, 400);             // (whoever stands too close to the two makes room first)
   assert.deepEqual([dancers().sort(), duelOn().fighters.map(o => o.design.id).sort()], [['chrome', 'ferris'], ['bit', 'clawd']]);
   await live.until(() => dancers().length === 4, 4000);
   assert.deepEqual([dancers().length, duelOn(), 'value' in seen], [4, null, false], 'once it is decided, both dance too');
