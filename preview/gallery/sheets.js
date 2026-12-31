@@ -1109,6 +1109,36 @@ async function snowThrowsSheet(designs) {
   } finally { Object.assign(offers, had[0]); Object.assign(own, had[1]); }
   return sheet;
 }
+// The second one that comes back goes against the glass: by one with hands and two without, and wiped off by the pointer.
+const AT_GLASS = [['Clawd', 'clawd'], ['Bit has\nno hands', 'bit'], ['Mallow\nfloats', 'ghost'], ['The pointer\nwipes it off', 'clawd', true]];
+async function snowGlassSheet(designs) {
+  const desk = { ...SNOWY, S: 3, w: 104, h: 70, floor: 64, ground: true, ball: true, sparks: true }, S = desk.S, { glass: own, back } = SNOW_WEATHER, ball = () => hooks.weather.ball(), glass = () => hooks.weather.glass(), one = () => glass().splashes[0];
+  const cols = 9, sheet = makeSheet({ file: 'weather-snow-glass.png', group: 'Weather', title: 'Throws one at the glass', rows: AT_GLASS.length, cols, cellW: desk.w * S, cellH: desk.h * S, rowLabels: AT_GLASS.map(([label]) => label),
+    about: 'Every second snowball that comes back flies out of the screen: it gets larger and larger and bursts on the glass, beside its thrower and never where the pointer is. There it sticks for two seconds, slides down and is gone. What the pointer comes to of it comes off, and when somebody types all of it does.' });
+  for (const [r, [label, id, wipes]] of AT_GLASS.entries()) {
+    await snowScene(designs, `snow-glass:${label}`, {}, [[id, 'floor', 80]], async o => {
+      const me = o.stands(id), middle = () => (me.bbox.t + me.bbox.b) / 2 / S;
+      const until = async (what, there, ms = 12000) => { for (const end = o.now() + ms; !there();) { if (o.now() > end) throw new Error(`${id}: ${what} never comes`); await o.play(16, 16); } };
+      const hits = async () => { await o.lies(); o.grab(); await o.moves(26, 30, 400); await o.moves(18, middle() - 8, 300); await o.play(100, 16); await o.moves(32, middle() - 12, 80); o.drop(); await o.moves(12, 40, 400); };
+      await o.pass(100 * 1000);
+      await hits();
+      await until('the first one', () => ball()?.let === 'gently');
+      await o.play(back.again + 14000, 33);
+      o.stands(id);
+      await hits();
+      let k = 0;
+      const shows = async ms => { if (ms) await o.play(ms, 16); inCell(sheet.ctx, sheet.open(r, k++), o.show); };
+      await until('winds up', () => Math.abs(me.rot) >= back.leans * 0.95 && ball()); await shows(40);
+      await until('flies', () => glass().ball); await shows(own.flies * 0.35); await shows(own.flies * 0.4);
+      await until('bursts', () => glass().burst); await shows(40); await shows(500);
+      if (wipes) {
+        const { x, y } = one(), at = [x / S, y / S];
+        await o.moves(at[0] - 14, at[1] - 4, 260); await shows(0); await o.moves(at[0] + 3, at[1], 90); await shows(0); await o.moves(at[0] + 15, at[1] + 5, 90); await shows(30); await shows(420);
+      } else { await until('slides', () => o.now() > one().slides); for (const part of [0.3, 0.2, 0.2, 0.2]) await shows(own.falls * part); }
+    }, desk);
+  }
+  return sheet;
+}
 // Somebody it hits throws one back: by whoever has hands, and who hasn't, or is as small as the ball, kicks it.
 const THROWERS = [['Clawd', 'clawd'], ['Bit has\nno hands', 'bit'], ['Zeus, huge', 'zeus', 2], ['Tux, tiny', 'tux', -2], ['Mallow\nfloats', 'ghost'], ['Slonik', 'slonik'], ['A snail', 'snail'], ['Moby Dock', 'docker'], ['Clippy', 'clippy'], ['Snowman', 'snowman']];
 async function snowballBackSheet(designs) {
@@ -4783,7 +4813,7 @@ async function kobanProof() {
 
 export async function buildPreviewSheets(ids, onProgress = () => {}, attacks = null) {
   const strips = [...STRIPS, danceMadeStrip, ...momentStrips, fightMadeStrip, motionStrip].filter(st => !st.own && ids.includes(st.id));
-  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
+  const shared = { everyone: lineupSheet, 'what-colors': whatColorsSheet, parachutes: parachutesSheet, props: propsSheet, arms: armsSheet, pests: pestsSheet, 'weather-snow': weatherSheet, snowfalls: snowfallsSheet, 'snow-more': snowMoreSheet, 'snow-covered': snowCoveredSheet, footprints: footprintsSheet, 'snow-caps': snowCapsSheet, 'snow-man': snowmanSheet, 'snow-man-sizes': snowmanSizesSheet, 'snow-man-pair': snowmanPairSheet, 'snow-man-own': snowmanOwnSheet, 'snow-man-company': snowmanCompanySheet, 'snowball-fights': snowballFightsSheet, snowball: snowballOfferSheet, 'snow-hint': snowHintSheet, 'snowball-thrown': snowballThrowSheet, 'snowball-back': snowballBackSheet, 'snow-glass': snowGlassSheet, 'snow-play': snowPlaySheet, 'snow-shown': snowShownSheet, 'snow-teases': snowTeasesSheet, 'snow-throws': snowThrowsSheet, ...Object.fromEntries(Object.keys(GIFTS).map(way => [`snow-gift-${way}`, all => giftSheet(all, way)])), 'snowball-big': snowballRideSheet, 'snowball-caught': snowballCaughtSheet, ...Object.fromEntries(Object.keys(OWN_WAYS).map(id => [`snow-own-${id}`, all => ownWaySheet(all, id)])) };
   const designs = await loadDesigns(ids.filter(id => !shared[id] && !strips.some(st => st.id === id))), refs = Object.values(await loadDesigns(['clawd', 'chrome']));
   const sheets = [];
   const add = async make => { const s = await make(); sheets.push(s); await onProgress(s); };
@@ -4884,6 +4914,7 @@ export async function buildSheets(onProgress = () => {}) {
   await add(() => snowHintSheet(designs));
   await add(() => snowballThrowSheet(designs));
   await add(() => snowballBackSheet(designs));
+  await add(() => snowGlassSheet(designs));
   await add(() => snowPlaySheet(designs));
   await add(() => snowTeasesSheet(designs));
   await add(() => snowThrowsSheet(designs));

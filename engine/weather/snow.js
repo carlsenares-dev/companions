@@ -286,6 +286,12 @@ export const SNOW_WEATHER = {
   // watches the ball for up to `watches`.
   back: { again: 20 * SECOND, rests: 3.5 * SECOND, ago: 300, beside: 10, looks: 620, winds: 380, leans: 0.24, stays: 160, throws: 420, follows: 0.7, watches: 2 * SECOND },
 
+  // Every second one of those doesn't go to the pointer, but at the glass (glass.js), lengths in units: it `flies` there, `up` over the straight line, turning by `spin` (radians), until it seems as large as `near`, and bursts with arms that reach `size` out from its
+  // middle, so many `arms` and `specks`. It opens from that share (`opens`) within `bursts`, sticks there for `stays`, slides down in `falls` by up to `slides`, in streaks `streak` fine pixels wide, and has dropped off within `sooner` when the person goes on
+  // working. One of its `places` beside its thrower ([out, up]) has to be free, `clear` away from the pointer; and what the pointer comes to within `wipes` comes off.
+  glass: { flies: 620, up: 9, spin: 5, near: 8, size: 9, arms: 9, specks: 12, opens: 0.45, bursts: 110, stays: 2 * SECOND, falls: 2.4 * SECOND, slides: 15, streak: 4, sooner: 350, clear: 5, wipes: 3.5,
+    places: [[34, 34], [44, 26], [26, 46], [54, 36], [20, 60], [64, 24], [42, 60]] },
+
   // Throwing one at the pointer (teasing.js): at most `most` times in a snowfall by all of them together, `again` after the last one at the earliest, times the page's pace. It begins with a pointer that moved
   // within the last `moved`, rests for `rests`, while nobody has worked for `free`. Whoever does it is between `near` units away from it, looks at it for `looks`, leaning over to it by `nods` (radians), winds up in `winds`, leaning back by `leans`
   // (radians), and stays like that for `stays`; the ball is on its way for `flies` (from, to). It bursts with its edge `beside` units beside the tip: into so many `specks` that fly off, and so many that slide

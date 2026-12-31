@@ -5,13 +5,13 @@
 import { cast } from '../engine/companion.js';
 import { clamp } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
-import { SHOWER_AGO, WEATHER_PILES, beginsSnow, helpingsOf, isWeather, knowsOften, oneMore, snowsAlways } from '../engine/weather-options.js';
+import { SHOWER_AGO, SNOW_AT_YOU, WEATHER_PILES, beginsSnow, helpingsOf, isWeather, knowsOften, oneMore, snowsAlways } from '../engine/weather-options.js';
 import { SNOW_TIMES } from '../engine/weather/snow-times.js';
 import { beganAt, snowsUntil, snowToStop, snowedBetween } from '../engine/weather/showers.js';
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
-const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', atYou: 'weather.atYou', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
 const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
@@ -42,11 +42,12 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     more: times.started > endAt(wall) ? helpingsOf(saved.more, times.started) : 0,
     piles: WEATHER_PILES.includes(saved.piles) ? saved.piles : 'slowly',
     balls: balls(),
+    atYou: SNOW_AT_YOU.includes(saved.atYou) ? saved.atYou : 'all',
     bottom: String(saved.bottom) === 'true',
     overFull: String(saved.overFull) === 'true',
   });
   // The same with the names as they are saved, also those this version doesn't know: what a way back puts there again.
-  const chosen = () => ({ ...options(), ...Object.fromEntries(['kind', 'often', 'piles'].filter(field => saved[field] != null).map(field => [field, saved[field]])) });
+  const chosen = () => ({ ...options(), ...Object.fromEntries(['kind', 'often', 'piles', 'atYou'].filter(field => saved[field] != null).map(field => [field, saved[field]])) });
   let rules, settling = null;
   const inForce = (wall = Date.now()) => rules ? rules.apply(options(wall)) : options(wall);
   const on = () => isWeather(rules ? rules.kind() : saved.kind);

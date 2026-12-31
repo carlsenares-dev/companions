@@ -1464,7 +1464,7 @@ ordinary choice holds. A website still requests its own snow.
 More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,
 even through a pause or resize. Continuous snow begins gently again. A Show me keeps its own snow until it ends.
 
-`setOptions({ weather: { kind, calm, often, started, ended, more, piles, balls, bottom, overFull } })` changes the saved
+`setOptions({ weather: { kind, calm, often, started, ended, more, piles, balls, atYou, bottom, overFull } })` changes the saved
 choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
 
 - `kind`: `'off'` (the default) or `'snow'`, and `often`: `'rarely'`, `'sometimes'` (the default) or `'often'`, by chance; `'always'`, without a break; or own times, `'<every>/<lasts>'` in whole
@@ -1500,6 +1500,9 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
   do in the snow after so long (their first fight, the snowman) comes in a third of the time. What fell until it is changed stays as it is. One this version doesn't know stays saved and counts as the default.
 - `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Without them companions throw none at the pointer or at each
   other either; their snowball fights stay. Any other saved value stays saved and counts as `true`.
+- `atYou`: what companions throw at the person: `'off'`, `'small'` or `'all'` (the default). `'small'` is single snowballs: at the pointer, back to beside it, and now and then against the glass of the screen, where it sticks for some
+  seconds beside its thrower, never where the pointer is; what the pointer comes to of it comes off. `'all'` is meant to have big ones as well (there are none yet). With `'off'` whoever would throw one back holds it out. The names are
+  `SNOW_AT_YOU` in `engine/weather-options.js`. One this version doesn't know stays saved and counts as the default.
 - `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
   stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
   floor, and nobody makes a snowball there. One that the person throws or puts down comes to lie there all the same, for as long as anywhere: it can be taken and thrown again, but takes no snow from the bare floor.
@@ -1510,8 +1513,8 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
   with `bottom`, no higher than in front of any window that reaches down to it (3 units). Companions play in it there, but none throws a ball at the pointer, and no hill there takes a press.
   Known limit: of two windows side by side neither covers the page, so nothing falls in front of those.
 
-They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` and `weather`, in this order.
-A host can relay what another page saved with `runtime.readWeather({ started, more, often, piles, balls, bottom, overFull, calm, kind })`.
+They are saved as `weather.started`, `weather.more`, `weather.often`, `weather.piles`, `weather.balls`, `weather.atYou`, `weather.bottom`, `weather.overFull`, `weather.calm` and `weather`, in this order.
+A host can relay what another page saved with `runtime.readWeather({ started, more, often, piles, balls, atYou, bottom, overFull, calm, kind })`.
 Pass the stored strings, including the paired time when there is one. An empty string clears a choice. Omitted fields
 stay as they are. This writes nothing back and never supplies a start of its own. `more` can arrive before its `started` or after it.
 
@@ -1523,7 +1526,7 @@ saves power now), `wallNow()` (the computer's time), `report(error)` (puts an er
 hits a companion (Hitting a companion, below), `dances()` (`engine/together.js`, where everybody's dances are, or null while a host hasn't brought it), and `hintDue()` and `hintDone()` for its hint (below). It takes the rest
 from the engine, as an ability does. What it returns is called in this order:
 
-- `set({ kind, often, started, ended, more, piles, balls, bottom, overFull }, { settles, changed })`: right after it was made, and before the next step after each change. `settles`:
+- `set({ kind, often, started, ended, more, piles, balls, atYou, bottom, overFull }, { settles, changed })`: right after it was made, and before the next step after each change. `settles`:
   what fell since `started` is to be seen settling (`startShower({ ago })`). `changed`: when it was chosen (wall clock), or null. That can be long ago, since a page that is paused only tells it with its next frame:
   what fell since then falls by the new choice, and that page has the snow of one that wasn't paused. With the kind
   `'off'` it melts quickly. Its things are gone by then, out of the person's hand too: that happens at the change itself, also while

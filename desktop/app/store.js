@@ -21,7 +21,7 @@ const EVENTS = 'events';                          // ... one that is no plain wo
 const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
+const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
 const POINTER = 'pointer.calm';                   // whether anybody plays with the pointer in Ambient, too ('' is no choice)
 // A companion's own mode, one key each: `mode.<id>`, '' for the screen's (a page can't take a key away). Any other word stays saved
 // and counts as that, Wild too: only the whole screen has it. (The screen's own mode is the app's: src-tauri/src/modes.rs.)
@@ -256,7 +256,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     for (const [key, value] of Object.entries({ [KEYS.size]: size, language, together: gatherings,
       weather: '', 'weather.calm': '', 'weather.often': '', [POINTER]: '',
       'weather.started': weather?.started, 'weather.piles': weather?.piles,
-      'weather.balls': weather?.balls, 'weather.bottom': weather?.bottom, 'weather.overFull': weather?.overFull })) {
+      'weather.balls': weather?.balls, 'weather.atYou': weather?.atYou, 'weather.bottom': weather?.bottom, 'weather.overFull': weather?.overFull })) {
       if (value != null && !taken.has(key)) taken.set(key, String(value));
     }
     for (const id of rt.getCompanions()) noteCompanion(id);
@@ -294,8 +294,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, more, often, piles, balls, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
-        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, bottom, overFull, calm: calm ?? '', kind });
+        const [started, more, often, piles, balls, atYou, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
+        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, atYou, bottom, overFull, calm: calm ?? '', kind });
       } else if (key === POINTER) runtime.readPointer?.({ calm: value });     // (only a runtime with a mode has that)
       else if (key.startsWith(OWN_MODE)) tellMode(key.slice(OWN_MODE.length));
       else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
