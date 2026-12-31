@@ -293,8 +293,7 @@
   "walk": "oldonetread",
   "hop": "oldonetread",
   "travel": [
-   "oldonerise",
-   "tinywings"
+   "oldonerise"
   ],
   "attack": "oldoneshadow",
   "sleep": "oldonedream",

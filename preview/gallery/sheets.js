@@ -2245,23 +2245,6 @@ const STRIPS = [
     about: 'Pulls a little window down by its cord like a roller blind and hops in, behind the desktop, where there is a sky. A row of windows in the colors of the rainbow rolls down ahead of it, never more than four at once, and it sails past behind them; between them it shows through as a soft shape trailing gold. It peeks over the last sill while the row rolls up again, and hops out.',
     run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'skywindows') },
   { ...TRAVEL_DOWN, id: 'travel-parachute', title: 'Travel: parachute', about: 'Jumps off, falls, the parachute opens and it floats down.', run: (g, w) => travelTo(floorSpot(50, w), g, 'parachute') },
-  ...[
-    ['cheshire-cat', 'grindown', 'Floating grin'], ['mona-lisa', 'nailtonail', 'Nail to nail'],
-    ['pinocchio', 'strings', 'Puppet strings'], ['zombie', 'daisyspin', 'Daisy rotor'],
-    ['spider', 'quickknit', 'Quick knit'], ['pig', 'tailsink', 'Tail first'],
-    ['gopher', 'jumpsheet', 'Jump sheet'], ['matryoshka', 'halfopen', 'Half open'],
-  ].map(([id, move, title]) => ({
-    id: 'travel-' + move, title: 'Travel: ' + title, cast: [id], S: 2, w: 84, h: 116, frames: 16,
-    start: [0, 18], blocks: [[2, 26, 78]], about: 'Off the edge, then let go in midair.',
-    rows: ds => [{ design: ds[id], label: 'Off the edge' },
-      { design: ds[id], label: 'Let go', setup: me => { me.letGo = true; } }],
-    run(g, w) {
-      if (!g.me.letGo) return travelTo(floorSpot(60, w), g, move);
-      g.me.x = w.w / 2;
-      g.me.anchor = null;
-      return fallDown(g, { dropped: true });
-    },
-  })),
   { id: 'player-calm', title: 'Player skins at rest', S: 3, w: 80, h: 66, frames: 10, start: [0, 29], blocks: [[0, 58, 34]], cast: ['bit'],
     about: 'A slow greeting, a figure that blinks, things found in pockets, a gift, cake and a suit to try on. They cross a short gap crouched and land in a little pool.',
     rows: () => ['Bow', 'Hello', 'Figure', 'Pocket', 'Sort', 'Swap', 'Cake', 'Armor', 'Bridge', 'Pool'].flatMap(move =>
@@ -3716,9 +3699,6 @@ const STRIPS = [
   { ...ACT, id: 'explorer-zip', title: 'Foldi zips itself up', S: 4, w: 84, h: 64, frames: 30, wrap: 5, start: ['floor', 12], blocks: [[46, 82, 22]], cast: ['explorer'],
     about: 'Zipped up small and tight it shoots over there, lands as heavy as ever, and bursts open.',
     rows: ds => [{ design: ds.explorer, label: '' }], run: (g, w) => travelTo(blockSpot(0, 66, w), g, 'zipparcel') },
-  { ...ACT, id: 'explorer-sky', title: 'Foldi goes through the sky', S: 2, w: 150, h: 72, frames: 16, wrap: 4, start: ['floor', 16], blocks: [[114, 148, 18]], cast: ['explorer'],
-    about: 'Who opens windows all day knows that there is a sky behind them.',
-    rows: ds => [{ design: ds.explorer, label: '' }], run: (g, w) => travelTo(blockSpot(0, 131, w), g, 'windowsky') },
   { ...ACT, id: 'explorer-bug', title: 'Foldi files a bug', S: 4, w: 60, h: 34, frames: 30, wrap: 6, start: ['floor', 16], cast: ['explorer'],
     about: 'Under A? No. Under B.',
     rows: ds => [{ design: ds.explorer, label: '' }],

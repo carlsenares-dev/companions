@@ -14,7 +14,7 @@ import * as fx from '../particles.js';
 
 export const SHAPES = ['crane', 'frog', 'boat', 'fox'];
 // A shape's own folds, from the triangle on. The crane is the design's plain drawing (no form).
-export const FOLDS = { crane: ['crane1', 'crane2'], frog: ['frog1', 'frog2'], boat: ['boat1', 'boat2'], fox: ['fox1', 'fox2'] };
+const FOLDS = { crane: ['crane1', 'crane2'], frog: ['frog1', 'frog2'], boat: ['boat1', 'boat2'], fox: ['fox1', 'fox2'] };
 const HALF = ['half1', 'half2'];                // the open sheet's lower half coming up, to the triangle
 const CORNERS = ['packet1', 'packet'];          // its four corners folded in to the middle
 

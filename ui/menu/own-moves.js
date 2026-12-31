@@ -16,7 +16,7 @@ import { isMadeId } from '../../engine/made-name.js';
 import { airborne, can, eventOf } from '../../engine/catalog.js';
 import { hasMoment } from '../../engine/beginnings.js';
 import { isSwitched } from '../../engine/play-moments.js';
-import { playName, plays } from '../../engine/play-pictures.js';
+import { goesWith, isLeftOut, playName } from '../../engine/play-pictures.js';
 import { asChosen, wornOf } from '../../engine/settings.js';
 import { lookFor } from '../../engine/skins.js';
 import { companionName, skinName } from '../content.js';
@@ -276,7 +276,8 @@ export function createOwnMoves(ctx) {
     const moment = as ?? 'idle', alone = () => animations.byItself(whose, one.animation ?? id);
     // A pick that isn't in the design yet can still be shown by itself.
     function excluded(design, play = design?.plays?.find(one => one.id === id)) {
-      return play && !plays({ design, look: lookFor(design, worn) }, play) ? t('moves.own.notIn', { skin: skinName(design, worn) }) : null;
+      if (!play) return null;
+      return !goesWith({ design, look: lookFor(design, worn) }, play) ? t('moves.own.notIn', { skin: skinName(design, worn) }) : isLeftOut(design, play) ? t('moves.own.leftOut') : null;
     }
     const laid = me.design.plays?.find(play => play.id === id);
     const skin = !worn || rests || locked ? null : laid ? excluded(me.design, laid) : worn !== 'original' ? excluded(alone().design) : null;
@@ -419,6 +420,8 @@ export function createOwnMoves(ctx) {
   }
   return {
     about, theirs, left,
+    // Whether "Less flashing" leaves that one of a companion's out now.
+    isLeftOut: (me, id) => !!me.design.plays?.some(play => play.id === id && isLeftOut(me.design, play)),
     pictures(me, rows) {
       pictures ??= animations.actionPictures();
       return pictures.show(me.design.id, rows);

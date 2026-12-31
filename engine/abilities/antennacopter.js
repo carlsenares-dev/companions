@@ -17,25 +17,18 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // The rotor over its head: a mast and two blades whirling round (seen from the side, a blade that
 // swings round looks shorter and longer), in its antennae's color; `spin` is turns per second.
-export function rotorProp(me, raised = false) {
+function rotorProp(me) {
   const r = { kind: 'rotor', owner: me, spin: 0, turn: 0, last: clockNow(), drawFront(now) {
     const dt = Math.min(0.05, (now - r.last) / 1000); r.last = now;
     r.turn += r.spin * dt;
     const s = me.s, ctx = env.ctx, hub = pointOf(me, [me.view === 'side' ? 4.5 : 5, 1]);
     const color = me.look.color('@A', 0, 0, now), blur = me.look.color('@+A', 0, 0, now);
-    const top = raised ? me.y + me.rig.hatTop * s : hub.y;
-    const y = raised ? Math.min(hub.y, top - s) : hub.y;
     ctx.fillStyle = color;
-    ctx.fillRect(Math.round(hub.x - s / 2), Math.round(y), s, raised && me.rig.hatTop < me.rig.top ? s : Math.round(hub.y - y) + s);          // the mast
+    ctx.fillRect(Math.round(hub.x - s / 2), Math.round(hub.y), s, s);          // the mast
     for (const k of [0, 0.5]) {                                                // two blades, half a turn apart
       const c = Math.cos(2 * Math.PI * (r.turn + k)), len = Math.max(1, Math.round(Math.abs(c) * REACH));
-      const x = Math.round(c >= 0 ? hub.x : hub.x - len * s);
       ctx.fillStyle = r.spin > 3 && k ? blur : color;
-      ctx.fillRect(x, Math.round(y - s), len * s, s);
-      if (raised) {
-        ctx.fillStyle = me.look.color('@~A', 0, 0, now);
-        ctx.fillRect(x, Math.round(y), len * s, s);
-      }
+      ctx.fillRect(Math.round(c >= 0 ? hub.x : hub.x - len * s), Math.round(hub.y - s), len * s, s);
     }
   } };
   props.add(r);

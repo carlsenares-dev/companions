@@ -126,6 +126,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
     // changes on their way to the host): to words for what somebody colored and would lose now (visits.js), or to null. Never rejects.
     finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,
     unsaved: () => (mine?.unsaved() || maker?.unsaved()) ?? false,      // whether finish() would have something to take over or to wait for
+    unopened: () => mine?.unopened() ?? [],  // the names of the files that still wait for the word that they may be opened
     destroy() { maker?.destroy(); icons?.left(); ownSkins?.destroy(); ownMoves?.destroy(); ownHats?.destroy(); ownColors?.destroy(); ownBlocks?.destroy(); mine?.destroy(); },
   };
 }

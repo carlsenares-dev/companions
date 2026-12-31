@@ -116,8 +116,7 @@
       "guessload"
     ],
     "travel": [
-      "skipstone",
-      "airskip"
+      "skipstone"
     ],
     "attack": "closetab"
   },

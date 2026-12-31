@@ -6,7 +6,7 @@ import { sprite } from '../pixels.js';
 import { bobWalk } from './patter.js';
 import { inkOf } from './notaparts.js';
 
-export const TICK = `
+const TICK = `
 ....#
 ...##
 #.##.

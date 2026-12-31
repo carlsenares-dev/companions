@@ -59,10 +59,6 @@ export async function fret(g, to = LOTS, { first = 420, last = 110 } = {}) {
   }
 }
 
-export function exhale(me, s, half = 6) {
-  for (const side of [-1, 1]) fx.emit({ kind: 'square', x: me.x + side * half * s, y: me.y - 8 * s, vx: side * rand(9, 15) * s, vy: rand(-3, 2) * s, life: rand(380, 620), size: rand(0.6, 1), color: AIR[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 });
-}
-
 // One breath, in and out, with `left` of its worries left after it.
 async function breathe(g, air, left) {
   const me = g.me, p = me.pose, s = me.s, from = count(me);
@@ -79,7 +75,7 @@ async function breathe(g, air, left) {
     setCount(me, Math.round(lerp(from, left, Math.min(1, t * 1.25))), { quiet: true });
     if (t < 0.7 && clockNow() > next) {
       next = clockNow() + 80;
-      exhale(me, s);
+      for (const side of [-1, 1]) fx.emit({ kind: 'square', x: me.x + side * 6 * s, y: me.y - 8 * s, vx: side * rand(9, 15) * s, vy: rand(-3, 2) * s, life: rand(380, 620), size: rand(0.6, 1), color: AIR[Math.floor(rand(0, 3))], shrink: true, fade: 0.9 });
     }
   });
 }

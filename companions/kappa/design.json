@@ -206,8 +206,7 @@
   "moves": {
     "walk": "dishwalk",
     "travel": [
-      "cucumberboat",
-      "lotusleaf"
+      "cucumberboat"
     ],
     "no": ["lean"],
     "attack": "politewave",

@@ -1324,7 +1324,7 @@
   "moves": {
     "walk": "paperwalk",
     "hop": "frogspring",
-    "travel": ["craneflight", "cranesail"],
+    "travel": ["craneflight"],
     "no": ["lean"],
     "attack": "paperjaws",
     "sleep": "unfoldnap",

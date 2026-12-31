@@ -79,7 +79,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "profile",
-    "travel": ["webthread", "silkdrop"],
+    "travel": ["webthread"],
     "no": ["jetpack", "parachute"],
     "attack": "webwrap",
     "sleep": "webhammock",

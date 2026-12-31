@@ -245,8 +245,7 @@
   "moves": {
     "travel": [
       "foldplane",
-      "postage",
-      "planespiral"
+      "postage"
     ],
     "attack": "mailaway",
     "sleep": "sealnap",

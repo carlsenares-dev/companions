@@ -850,7 +850,7 @@
   "moves": {
     "walk": "lug",
     "pace": 0.9,
-    "travel": ["cranelift", "shopshade"],
+    "travel": ["cranelift"],
     "no": ["lean"],
     "attack": "eviction",
     "sleep": "slippers",

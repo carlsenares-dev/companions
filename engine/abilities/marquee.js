@@ -11,11 +11,10 @@ const FILL = 'rgba(70, 140, 235, 0.16)', EDGE = ['#3D7FE0', '#FFFFFF'];
 const SPEED = 60;                // its pixels per second
 
 // The box from (x0, y0) to its corner (box.x, box.y), canvas pixels, behind everyone.
-export function boxProp(me, x0, y0, weight = 1 / 3) {
-  const box = { kind: 'marquee', owner: me, x0, y0, x: x0, y: y0, alpha: 1, draw(now) {
-    box.fit?.();
-    const ctx = env.ctx, k = Math.max(1, Math.round(me.s * weight)), l = Math.round(Math.min(box.x0, box.x)), t = Math.round(Math.min(box.y0, box.y));
-    const w = Math.round(Math.abs(box.x - box.x0)), h = Math.round(Math.abs(box.y - box.y0));
+function boxProp(me, x0, y0) {
+  const box = { kind: 'marquee', owner: me, x: x0, y: y0, alpha: 1, draw(now) {
+    const ctx = env.ctx, k = Math.max(1, Math.round(me.s / 3)), l = Math.round(Math.min(x0, box.x)), t = Math.round(Math.min(y0, box.y));
+    const w = Math.round(Math.abs(box.x - x0)), h = Math.round(Math.abs(box.y - y0));
     if (w < 2 || h < 2) return;
     ctx.globalAlpha = box.alpha;
     ctx.fillStyle = FILL; ctx.fillRect(l, t, w, h);

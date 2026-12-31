@@ -355,7 +355,7 @@
   "moves": {
     "walk": "headbob",
     "hop": "pigeonwings",
-    "travel": ["metroline", "pigeonwings", "latewings"],
+    "travel": ["metroline", "pigeonwings"],
     "no": ["lean"],
     "attack": "fromabove",
     "sleep": "fluffup",

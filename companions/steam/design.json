@@ -209,7 +209,7 @@
   },
   "moves": {
     "walk": "steamchuff",
-    "travel": ["steamroll", "chuffdown"],
+    "travel": ["steamroll"],
     "attack": "steamblast",
     "sleep": "steamsnooze",
     "idle": ["steamachievement", "steamsale", "steamdownload", "steampuff"]

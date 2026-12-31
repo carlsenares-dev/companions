@@ -11,8 +11,7 @@ import { roomBeside } from './roombeside.js';
 
 const WING = [[0, 0, '@w'], [-1, -1, '@W'], [-2, -1, '@w'], [-2, -2, '@W'], [-3, -2, '@w'], [-3, -3, '@W'], [-4, -3, '@W']];
 
-export function sandalWings(me, stepping = false) {
-  const feathers = stepping ? [...WING.map(([x, y]) => [x, y + 1, '@v']), ...WING] : WING;
+export function sandalWings(me) {
   const wing = { kind: 'sandalWings', owner: me, alpha: 1, drawFront(now) {
     if (me.alpha < 0.1) return;
     const s = me.s, beat = Math.sin(now / 65), side = me.view === 'side';
@@ -20,9 +19,8 @@ export function sandalWings(me, stepping = false) {
     for (const dir of side ? [me.face] : [-1, 1]) {
       const x = me.x + (side ? -me.face : dir * 3) * s;
       const y = me.y - me.jump + me.bob - 1.7 * s;
-      const facing = stepping && !side ? -dir : dir;
-      const px = facing < 0 ? feathers.map(([c, r, k]) => [-c, r, k]) : feathers;
-      drawTurned(px, x, y, s, facing * (0.15 + beat * 0.55), me.look, now);
+      const px = dir < 0 ? WING.map(([c, r, k]) => [-c, r, k]) : WING;
+      drawTurned(px, x, y, s, dir * (0.15 + beat * 0.55), me.look, now);
     }
   } };
   props.add(wing);

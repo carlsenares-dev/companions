@@ -137,8 +137,7 @@
     "walk": "roll",
     "travel": [
       "fireroll",
-      "catchtheworld",
-      "foxplume"
+      "catchtheworld"
     ],
     "attack": "firepounce",
     "sleep": "tailcurl",

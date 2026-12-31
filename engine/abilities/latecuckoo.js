@@ -21,7 +21,7 @@ const FEATHER = '#4E86C6', DARK = '#2F5F9C', WOOD = '#8A5A35';
 const TONES = { B: FEATHER, D: DARK, Y: '#F7E3B5', K: '#22252E', W: '#FFFFFF', O: '#F59B23', F: '#C9741A', S: WOOD, s: '#6B4326', H: '#3A2A1C' };
 // The cuckoo looking right, from the middle under its feet: its wings up and down, sitting, and calling.
 const HEAD = ['...BBB..', '..BBBKB.', '..BBBBOO'], CALL = ['...BBB.O', '..BBBKO.', '..BBBBOO'];
-export const birds = {
+const birds = {
   up: art(['.DD.....', '..DDBB..', '..DBBKB.', '..BBBBOO', 'DBBYYY..', 'D.BYY...'], TONES, 4),
   down: art([...HEAD, 'DBDDYY..', 'DDDYY...', '.DD.....'], TONES, 4),
   sit: art([...HEAD, '.BDDYY..', 'DBBDYY..', 'D..F.F..'], TONES, 4),
@@ -35,7 +35,7 @@ const LEFT = new Map([...Object.values(birds), REAR, BAG].map(px => [px, mirror(
 const cells = (c0, c1, r0, r1, tag) => Array.from({ length: (c1 - c0 + 1) * (r1 - r0 + 1) }, (_, i) => [c0 + (i % (c1 - c0 + 1)), r0 + Math.floor(i / (c1 - c0 + 1)), tag]);
 const HOLE = '#2B2430', ROOF = '#6B4326', LEAF = '#B0743F', EDGE = '#8A5A35';
 const FRAME = [...cells(-1, 1, -3, -3, ROOF), ...cells(-3, 3, -2, -2, ROOF), ...cells(-3, 3, 3, 3, ROOF)];
-export const DOORS = [
+const DOORS = [
   [...FRAME, ...cells(-3, 3, -1, 2, EDGE), ...cells(-2, 2, -1, 2, LEAF), ...cells(0, 0, -1, 2, HOLE)],                       // shut
   [...FRAME, ...cells(-3, 3, -1, 2, EDGE), ...cells(-2, 2, -1, 2, LEAF), ...cells(-1, 1, -1, 2, HOLE)],                      // half open
   [...FRAME, ...cells(-3, 3, -1, 2, LEAF), ...cells(-2, 2, -1, 2, HOLE)],                                                    // open

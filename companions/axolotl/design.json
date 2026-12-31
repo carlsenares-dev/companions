@@ -198,8 +198,7 @@
     "walk": "patter",
     "pace": 0.8,
     "travel": [
-      "newtswim",
-      "gillglide"
+      "newtswim"
     ],
     "no": ["lean"],
     "attack": "slurp",

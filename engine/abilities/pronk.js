@@ -20,7 +20,7 @@ const ROCK = 0.13;               // how far it rocks back and forth in the air (
 
 // At once, side-on toward dir or facing you (0), its legs `bend` rows shorter (less than 0: longer),
 // the way they stand or as `legs` says.
-export function legsAt(me, dir, bend, legs = 'stand') {
+function legsAt(me, dir, bend, legs = 'stand') {
   const base = dir ? me.shapes.side : me.shapes.normal;
   me.view = dir ? 'side' : 'front';
   if (dir) me.face = dir;

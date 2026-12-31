@@ -54,6 +54,19 @@ each('a skin is deleted and brought back, by its Undo, by its row, and by its ro
   assert.deepEqual([skinsIn(w), await listed(next), JSON.stringify({ ...sourceIn(w), skins: null })], [ALL, [], drawn]);
 });
 
+each('“Use it” of a skin whose companion can’t be saved: the unfinished one stays and it says so, and the next press works', async (w, window) => {
+  const { id } = await window.skins.open(ID), before = [...w.made()], press = () => window.skins.use(ID, id, { skin: tinted(PLAIN, 44, id), name: 'Skin 44' });
+  w.refuse.add('made.save');
+  for (let n = 0; n < 2; n++) {
+    const { became, refused } = await press();
+    assert.deepEqual([became, refused], ['refused', { code: 'write-failed', text: STRINGS['made.draft.use.write-failed'] }]);
+    assert.deepEqual([[...w.made()], [...w.drafts().values()].map(text => shade(readDraft(text).source.skin))], [before, [44]]);
+  }
+  w.refuse.clear();
+  assert.equal((await press()).became, 'kept');
+  assert.deepEqual([names(window).length, w.drafts().size], [4, 0]);
+});
+
 // The build step gives the halves of an eye in two colors letters that no drawing can have, and a skin says something about those, too.
 each('a drawing with eyes in two colors can always be read again, whatever is painted on it once it has a skin', async (w, first) => {
   // The white of its eyes gets another color, and something new the white. That stays a drawing that is open.

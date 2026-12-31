@@ -4,7 +4,7 @@
 // offer is about. This decides when (app/overlay.js does the rest):
 //
 // - the companions have been on screen `after` ms, counted in their frames (a paused or empty
-//   screen doesn't count), nothing else is being said (the first-start hint) and someone is free
+//   screen doesn't count), nothing else is being said (the first-start hint, the notice about flashing) and someone is free
 //   to say it;
 // - someone is at the computer: input within the last minute, so the bubble isn't wasted on an
 //   empty room (it waits until they're back);

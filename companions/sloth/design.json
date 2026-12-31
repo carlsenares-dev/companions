@@ -186,7 +186,7 @@
     "pace": 0.4,
     "hop": "slowhop",
     "danceTempo": 0.35,
-    "travel": ["liana", "vinebed"],
+    "travel": ["liana"],
     "no": ["lean"],
     "attack": "slowswipe",
     "sleep": "branchhug",

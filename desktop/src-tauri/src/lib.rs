@@ -268,6 +268,9 @@ pub fn run() {
             if opened.fresh {
                 overlays.offer_hint(overlay::Hint { click: panel::CLICK_HINT, tray: tray::HINT });
             }
+            if opened.settings.get(overlay::FLASHING_TOLD).is_none() {
+                overlays.offer_notice(panel::FLASHING_NOTICE);
+            }
             // Where companions go, before anything is looked at.
             overlays.set_places(|| places::rules(|k| opened.settings.get(k)));
             #[cfg(target_os = "macos")]

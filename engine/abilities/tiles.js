@@ -111,17 +111,13 @@ export function level(me, h) {
 }
 
 // A flag with its foot at at() (on a tile, or on somebody's head): it flutters a little.
-export function flagProp(me, at, { height = 10, flutter = true, red = false } = {}) {
-  const o = { kind: 'flag', owner: me, at, alpha: 1, rot: 0, height, open: 1 };
+export function flagProp(me, at, { height = 10, flutter = true } = {}) {
+  const o = { kind: 'flag', owner: me, at, alpha: 1, rot: 0 };
   o.drawFront = now => {
     const q = o.at(), s = me.s, ctx = env.ctx;
     ctx.save(); ctx.translate(Math.round(q.x), Math.round(q.y)); ctx.rotate(o.rot);
-    ctx.fillStyle = red ? '#8B7794' : '#4A3B54'; ctx.fillRect(0, -o.height * s, s, o.height * s);
-    PENNANT.forEach(([c, r, w], k) => {
-      const f = flutter && Math.sin(now / 160 + k) > 0.6 ? 1 : 0;
-      ctx.fillStyle = red ? (k >= 3 ? '#BD2636' : '#FF493F') : (k >= 3 ? '#C92F6B' : '#F0498A');
-      ctx.fillRect(c * s, (r + 10 - o.height) * s, Math.round((w - f) * o.open) * s, s);
-    });
+    ctx.fillStyle = '#4A3B54'; ctx.fillRect(0, -height * s, s, height * s);
+    PENNANT.forEach(([c, r, w], k) => { const f = flutter && Math.sin(now / 160 + k) > 0.6 ? 1 : 0; ctx.fillStyle = k === 4 || k === 3 ? '#C92F6B' : '#F0498A'; ctx.fillRect(c * s, (r + 10 - height) * s, (w - f) * s, s); });
     ctx.restore();
   };
   props.add(o);

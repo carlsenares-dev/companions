@@ -75,7 +75,7 @@
   "moves": {
     "walk": "patter",
     "pace": 0.9,
-    "travel": ["obsidianlink", "linkfall"],
+    "travel": ["obsidianlink"],
     "attack": "obsidianunlink",
     "sleep": "obsidianvault",
     "idle": ["obsidiangraph", "obsidiannotes", "obsidiancanvas", "twinkle"]

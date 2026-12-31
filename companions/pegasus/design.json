@@ -269,7 +269,7 @@
   },
   "moves": {
     "walk": "trot",
-    "travel": ["pegasusflight", "wingbrake"],
+    "travel": ["pegasusflight"],
     "attack": "thunderhooves",
     "sleep": "standnap",
     "idle": ["hippocrene", "stargaze", "wingstretch", "pegasusride"],
