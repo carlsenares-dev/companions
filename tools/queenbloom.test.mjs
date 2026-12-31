@@ -165,7 +165,7 @@ test('closing a window just before landing leaves the passenger in flight', asyn
     world.screen.surfaces.length = 0;
     await world.play(48);
     assert.ok(C.hit.y >= y && C.hit.y - y < 80, `from ${y} to ${C.hit.y}`);
-    await world.until(() => !C.alpha, 4000);
+    await world.until(() => !C.alpha, 7000);                  // (it comes down in a way of its own first)
     assert.deepEqual(world.errors.map(String), []);
   });
 });

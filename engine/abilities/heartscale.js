@@ -17,7 +17,7 @@ const smooth = (t, a, b) => easeInOut(part(t, a, b));
 const TAKE = 1210, DROP = 480, HIT = 6100, END = 9600;
 
 // The plume curls back at the tip. Its shaft becomes the pen at the end.
-const plume = [
+export const plume = [
   '........wwww..', '......wwwwwwc.', '....wwwcyw..cc', '...wwwcyww....',
   '..wwwcywwwc...', '.wwwwywwwwc...', '.wwwywwwwc....', 'wwwcywwc......',
   'wwcywwwwcc....', 'wcyywwwwwc....', '.wywwwwwwc....', 'wcywwwwcc.....',

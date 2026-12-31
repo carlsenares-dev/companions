@@ -269,7 +269,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
   function paste() { work.paste(); parts.grid.focus(); }
   // The line over the grid: which view, and what the tool in the hand has to choose or to say.
   function options() {
-    const { source } = now(), { view, tool, tip, about, aim, question, message } = work.state(), [w, tall] = work.size(), plain = (called, label, press, title) => button({ name: called, label, title, cls: 'ed-small', focus: `do:${called}`, press });
+    const { source } = now(), { view, tool, tip, about, aim, question, message } = work.state(), [w, tall] = work.size(), plain = (called, label, press, title, sign = called) => button({ name: sign, label, title, cls: 'ed-small', focus: `do:${called}`, press });
     const tabs = source.faces ? null : seg({ label: t('view'), focus: 'view', value: view, options: ['front', 'side'].map(one => [one, t(one)]), onPick: work.look });
     const asks = question?.about === 'edge', across = question?.edge === 'left' || question?.edge === 'right';
     const editable = work.canEdit(), suggested = editable && !work.drawn();
@@ -280,7 +280,7 @@ export function createEditor(root, { source = null, begins = false, used = null,
     else if (message?.at === 'top' || message?.at === 'marks') more = [h('p', { class: 'ed-words', role: 'status' }, t(message.key, message.vars))];
     else if (!editable) more = [h('p', { class: `ed-hint${message?.at === 'locked' ? ' ed-look' : ''}` }, t('sideEmpty'))];
     else if (aim) more = [h('p', { class: 'ed-hint' }, t(aim === 'eye' ? 'how.eye' : `how.${about}`))];
-    else if (tool === 'size') more = [h('span', { class: 'ed-label' }, t('moveAll')), h('div', { class: 'ed-arrows' }, [['left', 'goLeft', [-1, 0]], ['up', 'goUp', [0, -1]], ['down', 'goDown', [0, 1]], ['right', 'goRight', [1, 0]]].map(([called, text, by]) => plain(called, t(text), () => work.shift(by))))];
+    else if (tool === 'size') more = [h('span', { class: 'ed-label' }, t('moveAll')), h('div', { class: 'ed-arrows' }, [['left', 'goLeft', [-1, 0]], ['up', 'goUp', [0, -1]], ['down', 'goDown', [0, 1], 'downwards'], ['right', 'goRight', [1, 0]]].map(([called, text, by, sign]) => plain(called, t(text), () => work.shift(by), undefined, sign)))];
     else if (tool === 'select') more = work.selected() ? h('div', { class: 'ed-chosen' }, [plain('across', t('flipAcross'), () => work.flip('across')), plain('over', t('flipOver'), () => work.flip('down')), plain('copy', t('copy'), () => work.copy(), t('copyHow')), plain('cut', t('cutOut'), () => work.copy(true)), work.canPaste() && plain('paste', t('paste'), paste), plain('trash', t('empty'), work.empty)])
       : [h('p', { class: 'ed-hint' }, t('selectHow')), work.canPaste() && plain('paste', t('paste'), paste)];
     else more = screen.choices();

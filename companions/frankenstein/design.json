@@ -257,7 +257,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "unevensteps",
-    "travel": ["sewover"],
+    "travel": ["sewover", "loosequilt"],
     "attack": "patpat",
     "sleep": "stormwake",
     "idle": [

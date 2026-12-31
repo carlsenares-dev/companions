@@ -26,10 +26,15 @@ export function feathersOf(me) {
   return [color('G') || main, color('L') || main, color('g') || main, main];
 }
 
+export function featherArt(me) {
+  const [body, light, dark] = feathersOf(me);
+  return [[0, 0, light], [1, 1, body], [1, 2, body], [2, 3, dark]];
+}
+
 // A loose feather at (x, y) that drifts down, rocking from side to side, and fades.
 export function looseFeather(me, x, y) {
-  const s = me.s, [body, light, dark] = feathersOf(me), u = Math.max(1, Math.round(s * 0.6));
-  const art = [[0, 0, light], [1, 1, body], [1, 2, body], [2, 3, dark]];
+  const s = me.s, u = Math.max(1, Math.round(s * 0.6));
+  const art = featherArt(me);
   fx.emit({ kind: 'sprite', art, x, y, vx: rand(-2, 2) * s, vy: rand(3, 5) * s, life: rand(1400, 1900), scale: u, wobble: true, fade: 1 });
 }
 

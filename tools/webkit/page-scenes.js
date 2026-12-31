@@ -46,4 +46,4 @@ for (const [i, size] of [[1040, 720], [760, 560]].entries()) await part(`scene t
   }
 });
 
-return results;
+return JSON.stringify(results);

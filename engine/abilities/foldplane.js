@@ -24,6 +24,20 @@ function looksOf(me) {
 // Paper bits flying off as it folds.
 const crease = (me, s) => fx.burst(me.x, me.y - 5 * s, s, ['#FFFFFF', me.look.main], 6, 6, 0, 280);
 
+export function corners(me, s = me.s) {
+  Object.assign(me.pose, { variant: 'fold', armL: 'none', armR: 'none' });
+  pulse(me, 'squash');
+  crease(me, s);
+}
+
+export function plane(me, dir, s = me.s) {
+  const { art } = looksOf(me).plane;
+  Object.assign(me.pose, { variant: 'plane', legs: 'none' });
+  me.target = { bw: art[0].length, bh: art.length, leg: 0, view: 'side', face: dir };
+  snapShape(me);
+  crease(me, s);
+}
+
 export default {
   label: 'Paper plane',
   size: 'medium',
@@ -40,14 +54,9 @@ export default {
       p.eyes = dir > 0 ? 'right' : 'left';
       Object.assign(p, { armL: 'up', armR: 'up' });
       await wait(200, g);
-      Object.assign(p, { variant: 'fold', armL: 'none', armR: 'none' });
-      pulse(me, 'squash');
-      crease(me, s);
+      corners(me, s);
       await wait(280, g);
-      Object.assign(p, { variant: 'plane', legs: 'none' });
-      me.target = { bw: looks.plane.art[0].length, bh: looks.plane.art.length, leg: 0, view: 'side', face: dir };
-      snapShape(me);
-      crease(me, s);
+      plane(me, dir, s);
       await wait(300, g);
       // The glide: up over both ends and down onto the spot, nose up climbing and down diving.
       me.rotAround = 'center';

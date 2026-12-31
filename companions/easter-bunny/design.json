@@ -238,7 +238,7 @@
   "moves": {
     "walk": "bunnyhop",
     "hop": "bunnyhop",
-    "travel": ["bunnyhop", "rabbithole"],
+    "travel": ["bunnyhop", "rabbithole", "shellchute"],
     "no": ["lean"],
     "attack": "eggroll",
     "sleep": "basketnap",

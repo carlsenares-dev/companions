@@ -129,7 +129,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "gambol",
-    "travel": ["woolcloud"],
+    "travel": ["woolcloud", "fleecefloat"],
     "no": ["lean"],
     "attack": "countout",
     "sleep": "woolnap",

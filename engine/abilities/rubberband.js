@@ -108,15 +108,15 @@ export default {
         me.x = geo.x1 + from + dir * shown; me.y = geo.y;
         if (shown >= len && d >= len && !ring && !ahead) break;
       }
+      Object.assign(p, { variant: null, eyes: 'center', legs: 'stand', stride: 0 });
+      if (!stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }
+      return true;
     } finally {
       props.delete(copy);
+      props.delete(trail);
       if (ring) props.delete(ring);
       Object.assign(p, { variant: null, eyes: 'center' });
     }
-    p.legs = 'stand'; p.stride = 0;
-    if (!stayTurned) { setShape(me, 'normal', 'front'); await wait(160, g); }
-    props.delete(trail);
-    return true;
   },
 
   // A small jump: the copy hops, and it shows up at a few places of the same hop.

@@ -34,7 +34,7 @@ const px = (art, colors) => art.flatMap((row, r) => [...row].flatMap((ch, c) => 
 // The balance as a prop: its foot's middle at (x, y), its beam at angle o.tilt (positive: the right
 // pan down), the heart and the feather on its pans while o.heart / o.feather say so ('pan'), else
 // wherever they're being carried ({ x, y }). Its gold is his outfit's.
-function balanceProp(me, x, y) {
+export function balanceProp(me, x, y) {
   const sun = sunOf(me), [W, Y, G, g] = sun;
   const o = { kind: 'balance', owner: me, x, y, tilt: 0, alpha: 0, heart: null, feather: null, glow: 0 };
   const heartPx = px(HEART, HEART_COLORS), featherPx = px(FEATHER, { W: '#FFFFFF', w: '#D9E2EA', g: G });

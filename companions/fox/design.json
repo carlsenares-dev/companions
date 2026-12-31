@@ -202,7 +202,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "pawline",
-    "travel": ["snowdive"],
+    "travel": ["snowdive", "snowplunge"],
     "no": ["lean"],
     "attack": "snowdive",
     "sleep": "snowcurl",

@@ -14,7 +14,7 @@ export default `
 & :is(.whole, .gone) > .name, & .go-on { min-width: 0; overflow-wrap: anywhere; }
 & .whole > .name small, & .gone > .name small { display: block; color: var(--ink-3); }
 & .big > .name { font-size: var(--text-head); font-weight: var(--bold); }
-& .sign { display: grid; place-items: center; height: var(--sign-high); padding-top: var(--space-2); }
+& .sign { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; height: var(--sign-high); padding-top: var(--space-2); }
 & .big > .sign { height: var(--sign-big); padding-top: var(--space-4); }
 & .whole > .tile-pick { width: 100%; padding: 0; }
 & .whole > .tile-pick .sign { height: var(--sign-high); padding-top: 20px; }
@@ -30,8 +30,9 @@ export default `
 & .go-on { margin-inline-start: auto; }
 & .sheet .ic svg { width: 48px; height: 48px; }
 /* (three that stand close, one a little before the other; and one that hops, as it was and as it is) */
-& .troop { display: flex; align-items: flex-end; justify-content: center; }
-& .troop .pic + .pic { margin-inline-start: -28px !important; }
+& .troop { width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+/* (they stand as close as their tile is narrow: three of 72px) */
+& .troop .pic + .pic { margin-inline-start: min(-28px, (100% - 3 * 72px) / 2) !important; }
 & .hops .pic { opacity: .35; }
 & .hops .pic:nth-child(2) { opacity: .65; translate: 0 -14px; }
 & .hops .pic:nth-child(3) { opacity: 1; }
@@ -56,11 +57,11 @@ export default `
 /* (give the word the whole tile before breaking it) */
 @container deleted (width < 132px) {
   & .gone > .btn.undo > .ic { display: none; }
-  & .gone > .btn.undo { width: max-content; padding-inline: 0; }
-  & .gone > .btn:not(.undo) { width: 100%; padding-inline: 0; }
+  & .gone > .btn { width: 100%; padding-inline: 0; }
 }
 & .gone > .waits { margin: 0; color: var(--ink-3); overflow-wrap: anywhere; }
-& .gone .sign .pic { opacity: var(--off-pale); }
+& .sign .dot { display: grid; }
+& .gone .sign :is(.pic, .dot) { opacity: var(--off-pale); }
 
 /* ---------- which app: ../../app-list.js and ../../app-icons.js fill this page themselves ---------- */
 /* (its name and the way back are in the page's head) */
@@ -105,7 +106,6 @@ export default `
 }
 @container menu (width < 560px) {
   & .star { flex-wrap: wrap; }
-  & .troop .pic + .pic { margin-inline-start: -52px !important; }
   & :is(.three, .four) { gap: var(--space-2); }
   & .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -21,10 +21,12 @@ const ROWS = 7, WIDE = 3;        // what it knits: a scarf's rows, and how wide 
 const NEEDLE = '#E8DCC8', KNOB = '#C98A5E';
 
 // The hat, its brim's middle at (0, 0): a bobble, stripes in three of its socks' colors, a pale brim.
-const hatPx = me => {
+export const hatPx = (me, wide = false) => {
   const [a, b, c, d] = [0, 2, 4, 7].map(k => sockColor(me, k)), pale = '#FFF6E6';
   const row = (r, from, to, color) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, r, color]);
-  return [...row(-7, -1, 0, d), ...row(-6, -2, 1, d), ...row(-5, -1, 0, d), ...row(-4, -3, 2, a), ...row(-3, -4, 3, b), ...row(-2, -4, 3, c), ...row(-1, -4, 3, a), ...row(0, -5, 4, pale)];
+  const bobble = [...row(-7, -1, 0, d), ...row(-6, -2, 1, d), ...row(-5, -1, 0, d)];
+  if (wide) return [...bobble, ...row(-4, -4, 3, a), ...row(-3, -6, 5, d), ...row(-2, -7, 6, a), ...row(-1, -8, 7, d), ...row(0, -8, 7, a)];
+  return [...bobble, ...row(-4, -3, 2, a), ...row(-3, -4, 3, b), ...row(-2, -4, 3, c), ...row(-1, -4, 3, a), ...row(0, -5, 4, pale)];
 };
 
 export default {

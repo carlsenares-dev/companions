@@ -70,7 +70,7 @@ export const upright = me => { me.rot = 0; me.rotAround = 'feet'; me.jump = 0; }
 export const swims = (now = clockNow(), pile = '', ms = 105) => 'swim' + pile + (1 + Math.floor(now / ms) % 2);
 
 // Air going in at the opening while it's under water: bubbles that rise through the water, moving with the bowl.
-function air(me) {
+export function air(me) {
   const list = [], surface = 10, prop = { kind: 'bowlair', owner: me, alpha: 1, last: 0, drawFront(now) {
     const s = me.s, ctx = env.ctx, y0 = me.y - me.jump;
     if (Math.cos(me.rot) < 0 && now - prop.last > 120) {

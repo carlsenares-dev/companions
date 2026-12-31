@@ -23,7 +23,7 @@ const { Y, l: RULE, m: MARGIN } = PAPER_COLORS;
 const PAPERS = [{ paper: Y, line: RULE, edge: '#DDD69A', rim: '#FFFFE8', dx: 0, dy: 0 }, { paper: '#FFFFFF', line: '#C9D6E3', edge: '#C3CDD9', rim: '#E4EAF1', dx: 2, dy: -2 }, { paper: '#D9ECF9', line: '#A9CBE3', edge: '#9FC0D8', rim: '#EAF5FD', dx: 4, dy: -4 }];
 
 // A sheet with its left top at (-6, -15) of its pixels, its lower rows blown to the side by blow(row) pixels.
-function sheetPx({ paper, line, edge, rim }, blow = null) {
+export function sheetPx({ paper, line, edge, rim } = PAPERS[0], blow = null) {
   const px = [];
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const last = c === W - 1 || r === H - 1;

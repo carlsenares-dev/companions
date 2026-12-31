@@ -4,6 +4,7 @@
 import { click, on, openPage, press } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setLanguage } from '../engine/i18n.js';
 import { look } from '../engine/lost.js';
 import { textsWith } from '../maker/editor/kit.js';
 
@@ -26,6 +27,12 @@ test('without any there are the two ways to one: over all rows, and in the one t
   assert.deepEqual([all('button').map(el => el.textContent), owns.gone.hidden], [['Make your own animation', 'New'], true]);
   click(find(at('own:make'))); click(find(at('own:make:sleep')));
   assert.deepEqual(asked, [['make', null, 'own:make'], ['make', 'sleep', 'own:make:sleep']]);
+});
+
+test('the one for its moment speaks of one animation, not of companions that are new', t => {
+  t.after(() => setLanguage('en'));
+  setLanguage('es', { 'menu.moves.own.new': 'Nueva', 'menu.frame.newOnes': 'Nuevos' });
+  assert.equal(rows().find(at('own:make:sleep')).textContent, 'Nueva');
 });
 
 for (const as of ['hop', 'travel', 'pointer', 'fight', 'win', 'lose']) test(`${as} has a named New button and keyboard choices`, () => {

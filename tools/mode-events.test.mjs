@@ -19,7 +19,7 @@ registerHooks({ load(url, context, next) {
     .replace('x, y, vx: Math.cos(a) * v,', 'landing, $&')
     .replace('x: b.l + rand(l, r)', 'bodyAura: me.design.body.aura === aura, $&')
     .replace(/function (drawBack|drawInFront|paint)\(p,[^{]+\{/g, '$& globalThis.eventPaint.drawn.add(p);')
-    .replace('function drawCompanion(me, now) {', '$& globalThis.eventPaint.bodies.add(me);')
+    .replace(/function drawCompanion\(me, now[^{]*\) \{/, '$& globalThis.eventPaint.bodies.add(me);')
     .replace('h.booked = { me, n: me.gen, began: me.gen };', '$& globalThis.eventPaint.booked?.(h);');
   if (url.endsWith('/fights.js')) source += '\nexport { standIn };';
   return { ...result, source };

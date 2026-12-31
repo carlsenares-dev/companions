@@ -167,7 +167,7 @@ for (const [where, left] of [['under the notch', 760], ['halfway beside it', 636
     while (me.x < left) { window = moved(window, Math.min(20, left - me.x)); await to(window); }
     assert.equal(me.x, left, 'it goes along so far');
     const free = () => me.x + 40 < NOTCH[0] || me.x - 40 > NOTCH[2] || me.y > 200;
-    assert.ok(await until(() => me.anchor && !me.moving && me.idle && free(), 200), `it is still at ${me.x},${me.y}`);
+    assert.ok(await until(() => me.anchor && !me.moving && me.idle && free(), 500), `it is still at ${me.x},${me.y}`);
   }, { window: HIGH }));
 }
 

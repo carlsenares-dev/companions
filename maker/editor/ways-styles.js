@@ -17,7 +17,8 @@ const rules = String.raw`
 & .ed-start.ed-at-way { grid-template-rows: minmax(0, 1fr); }
 & .ed-start .ed-way { width: min(980px, 100%); height: min(720px, 100%); padding: 14px 20px 20px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
 & .ed-way-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
-& .ed-way-head .btn { justify-self: start; margin-inline-start: -8px; }
+& .ed-way-head h1 { grid-column: 2; }
+& .ed-way-head .btn { grid-column: 3; justify-self: end; }
 & .ed-way h2 { display: flex; align-items: center; gap: 10px; font-size: var(--text-mid); font-weight: var(--bold); color: var(--ink-3); }
 & .ed-way-does { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 & .ed-says { max-width: 44ch; font-size: var(--text); line-height: 1.45; text-align: center; }
@@ -61,6 +62,7 @@ const rules = String.raw`
 & .ed-picture-in { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 & .drop { display: grid; align-content: center; justify-items: center; gap: 12px; padding: 30px 16px 28px; border: 2px dashed var(--off); text-align: center; }
 & .drop p { margin: 0; }
+& .drop-ic, & .drop-here .ic { width: var(--sign); }
 & .drop-ic svg, & .drop-here .ic svg { width: var(--sign); height: var(--sign); }
 & .drop-here { position: absolute; inset: 10px; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--set); text-align: center; pointer-events: none;
   background: color-mix(in srgb, var(--sheet) 88%, transparent); }
@@ -117,8 +119,9 @@ const rules = String.raw`
   & .ed-froms { grid-template-columns: 1fr; }
   & .ed-start.ed-at-way { grid-template-rows: none; }
   & .ed-start .ed-way { height: auto; grid-template-rows: none; }
-  & .ed-way-head { grid-template-columns: auto minmax(0, 1fr); }
-  & .ed-way-head h1 { font-size: var(--text-narrow); text-align: start; }
+  & .ed-way-head { grid-template-columns: minmax(0, 1fr) auto; }
+  & .ed-way-head h1 { grid-column: 1; font-size: var(--text-narrow); text-align: start; }
+  & .ed-way-head .btn { grid-column: 2; }
   & .ed-ours { grid-template-columns: minmax(0, 1fr); }
   & .ed-ours .list { max-height: 300px; }
   & .ed-shows-pic { height: 120px; }
@@ -154,7 +157,7 @@ const rules = String.raw`
 @container editor (min-width: 700px) and (max-height: 500px) {
   & .ed-start .ed-way { width: 100%; height: auto; min-height: 100%; grid-template-columns: none; gap: 8px; }
   & .ed-start .ed-way-companion { height: 100%; }
-  & .ed-way-head h1 { grid-column: auto; font-size: var(--text-short); }
+  & .ed-way-head h1 { font-size: var(--text-short); }
   & .ed-picked { gap: 8px; padding: 10px; }
   & .ed-shows { gap: 8px; }
   & .ed-shows-pic { height: 92px; }

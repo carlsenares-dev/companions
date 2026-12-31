@@ -96,7 +96,7 @@ import { same } from '../engine/made-source.js';
 import { isShut } from '../engine/scene-gate.js';
 import { MOST_OF } from '../runtime/made.js';
 import { wordsFor } from '../ui/made-words.js';
-import { t } from '../ui/strings.js';
+import { sentences, t } from '../ui/strings.js';
 import { choicesOf, inLines } from './choices.js';
 import { refuse as refuseIn, saveAs } from './companions.js';
 import { fileNameFor } from './file-name.js';
@@ -692,7 +692,7 @@ export function keepThings({ runtime, made, drafts, host, kind, places }) {
     let gone;
     try { gone = await takeAway(id, old); } finally { if (takers.get(key) === taker) takers.delete(key); }
     if (taker.no) return { id: by, ...taker.no };
-    if (gone.refused && get(id, old)) return { id: by, refused: { code: gone.refused.code, text: `${t('made.take.notReplaced', { name: nameIn(was.thing) })} ${gone.refused.text}` } };
+    if (gone.refused && get(id, old)) return { id: by, refused: { code: gone.refused.code, text: sentences(t('made.take.notReplaced', { name: nameIn(was.thing) }), gone.refused.text) } };
     const rev = gone.rev ?? place.revOf(id, old);              // (somebody else has deleted it already)
     if (swap) swaps.set(key, { ...swap, rev, on: rev });
     swap = { ...swap, rev, on: rev };

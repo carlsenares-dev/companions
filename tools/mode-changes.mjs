@@ -16,7 +16,7 @@ registerHooks({ load(url, context, next) {
   if (!/\/engine\/(stage|companion|particles)\.js$/.test(url)) return r;
   const source = r.source.toString()
     .replace(/function (drawBack|drawInFront|paint)\(p,[^{]+\{/g, '$& globalThis.modePaint(p);')
-    .replace('function drawCompanion(me, now) {', '$& globalThis.modePaint(me);');
+    .replace(/function drawCompanion\(me, now[^{]*\) \{/, '$& globalThis.modePaint(me);');
   return { ...r, source };
 } });
 const { live } = await import('./lib/live.mjs');

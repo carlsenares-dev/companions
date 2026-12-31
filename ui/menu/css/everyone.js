@@ -4,7 +4,7 @@ export default `
 & .line > .name small { display: block; color: var(--ink-3); }
 & .line > .name { text-wrap: pretty; }
 /* (where it's narrow the slider gives way, not its name) */
-& .line > .slider { flex-shrink: 100; }
+& .line:has(> .slider) > .name { flex-shrink: 0; }
 /* (snow now, more of it, none: beside its name, and under it where there is no room for them, as in long words. In a smaller window always under it, below how often as well) */
 & .snow-left { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); flex: 1 99999 auto; min-width: min-content; }
 & .snow-left > .name { padding: var(--space-1) 0; line-height: 1.25; }

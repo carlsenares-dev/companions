@@ -30,7 +30,7 @@ const BODY = sprite([
 // The dark inside, seen over the rim when the lid is off.
 const INSIDE = sprite('.kkkkkkkkkkk.', METAL, -6, -9);
 // The lid, its middle bottom at (0, 0): the handle, a low dome and its rim.
-const LID = sprite(['......H......', '..LLLLLLLLL..', '.lLLLLLLLLLl.', 'lllllllllllll'].join('\n'), METAL, -6, -4);
+export const LID = sprite(['......H......', '..LLLLLLLLL..', '.lLLLLLLLLLl.', 'lllllllllllll'].join('\n'), METAL, -6, -4);
 export const CAN_H = 8;                          // its body's height, in its maker's pixels
 export const CLANG = ['#FFFFFF', '#E3E8EE', '#B5BDC6'];
 

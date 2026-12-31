@@ -11,6 +11,7 @@ import { OUTFITS } from '../engine/outfits.js';
 import { props } from '../engine/stage.js';
 import { travelTo } from '../engine/travel.js';
 import { ownTravel } from '../engine/catalog.js';
+import { ability } from '../engine/abilities.js';
 import { discoverLedges } from '../engine/world.js';
 
 // (How long each takes at the most, and for a short way, in ms: a balloon is in no hurry.)
@@ -54,7 +55,7 @@ async function on(id, seed, act, more = {}) {
 
 for (const [id, way, longest, short] of WAYS) {
   test(`${id}: ${way} gets there, up, down, across and round to right above, from and to narrow places`, () => on(id, way, async world => {
-    assert.deepEqual(ownTravel(designs[id]), [way]);
+    assert.deepEqual(ownTravel(designs[id]).filter(own => !ability(own).down), [way]);   // (and one for coming down: tools/letdown.test.mjs)
     for (const [from, x, to, dx] of [['low', 300, 'high', 400], ['high', 1300, 'floor', 60], ['low', 860, 'high', 40], ['floor', 40, 'floor', 1560], ['low', 325, 'over', 175], ['over', 325, 'low', 225],
       ['narrow', 37, 'text', 40], ['text', 1390, 'narrow', 37], ['floor', 1500, 'top', 100], ['top', 780, 'floor', 1590]]) {
       let away = 0, last = world.now;

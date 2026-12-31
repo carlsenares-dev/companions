@@ -15,6 +15,7 @@ export const HAND = art(['.Y.Y.Y.', '.Y.Y.YY', '.YYYYYY', 'SYYYYYY', 'SYYYYYy', 
 export const THUMB = art(['...YY..', '...YY..', '..SYY..', '.YYYYYY', 'YYYYYYY', 'YYYYYYy', '.YYYYyy']);
 export const CLAP = art(['...Y.Y.', '..YYYYY', '.SYYYYy', 'SYYYYy.', 'SYYYy..', '.YYY...', '..y....']);
 export const HEART = heartPx(2, ['#FFE1EB', '#EB6487', '#BC3F67']);
+export const LAUGH = art(['..YYYYY..', '.SYYYYYY.', 'YYMYYYMYY', 'YMYYYYYMY', 'YYYYYYYYy', 'YMMMMMMMy', '.YMRRRMy.', '.yYMMMyy.', '..yyyyy..']);
 export const topOf = o => o.bbox?.t ?? o.y - (o.shape.bh + o.shape.leg) * o.s;
 export const above = (o, up = 5) => ({ x: o.x, y: topOf(o) - up * o.s });
 

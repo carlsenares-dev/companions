@@ -87,7 +87,7 @@
     }
   },
   "moves": {
-    "travel": ["throwsitself"],
+    "travel": ["throwsitself", "paperbed"],
     "attack": "swallow",
     "sleep": "snore",
     "idle": ["burp", "empty", "forgood", "bringsback", "goodasnew"]

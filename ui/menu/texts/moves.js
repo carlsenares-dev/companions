@@ -6,7 +6,7 @@ export const moves = {
   'moves.attacks': 'Attacks',
   'moves.basics': 'Basics',
   'moves.count': '{n} of {m}',                          // of a group: how many of its moves are on
-  'moves.losing': 'When losing',                        // under the last resort: when it comes, in a fight
+  'moves.losing': 'When it’s losing',                   // under the last resort: when it comes, in a fight
   'moves.beds': 'Duel for their beds',                  // of two player skins: whoever's bed stands comes back
   'moves.keepOne': 'Keep at least one',                 // why the only attack that is left can't be switched off
   'moves.offForAll': 'Off for everyone',                // why a switch can't be used: it's off for all companions
@@ -19,6 +19,7 @@ export const moves = {
   'moves.activity': 'Activity',
   'moves.sameAsEveryone': 'Same as everyone ({level})',
   // somebody's own animations, in the group they belong to
+  'moves.own.new': 'New',                               // the button that makes one: a new animation
   'moves.own.newIn': 'New animation: {group}',          // the same for a screen reader; group: “Walk”
   'moves.own.more': 'More for {name}',                  // the three dots; name: of the animation, as in the next ones
   'moves.own.rename': 'Rename',

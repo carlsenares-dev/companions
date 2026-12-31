@@ -246,7 +246,7 @@ const ASKS = 'companionsTakes', PURE = '/* @__PURE__ */';
 // The script and desktop hosts use these themselves. Leaving them out of both sides of
 // the table lets esbuild drop their code where unused and flag any new import in a part.
 const PRIVATE = {
-  'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches PULL goesTo',
+  'engine/travel.js': 'parachuteTo fallOn placeGone tooHighUp catches goesTo',
   'engine/props.js': 'castlePixels chairPixels bedBackPixels blanketPixels CHAIR_SEAT DRINK ITEMS ZED',
   'engine/pointer.js': 'pointerInput resetPointer travelled',
   'engine/world.js': 'FLOOR_WEIGHT anywhereByHand castleDoorX castleScale discoverWalls hopLimits inHops initWorld pillWallX refreshWorld standing viewport wallOf windowOf writing',

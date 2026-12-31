@@ -94,14 +94,16 @@ test('made up by chance: everything is where it belongs and in the room that was
   for (const { seed, scene } of turningFigures(design('ares'), 100)) {
     const dpr = 1 + played % 2, size = [1, 2, 2.5, 3, 4, 5, 6, 7, 8][played % 9];
     await onWindow(async live => {
-      const { me } = live, box = boxIn(me, entryIn(me, scene)), { s } = me;
+      const { me } = live;
       const { sizes } = await follow(live, scene, { dpr, each(ms, put, { x, ground }) {
+        // (Where the window has no room for it, it has gone to the floor, where it has another size.)
+        const { s } = me, box = boxIn(me, entryIn(me, scene));
         same(put, cornersOf(scene, ms, { x, ground, s, dpr }), `${seed} at ${ms} ms`);
         const { l, r, t, b } = me.bbox;
         assert.ok(x - l <= box.left * s + OFF && r - x <= box.right * s + OFF && ground - t <= box.up * s + OFF && b - ground <= box.legs * s + OFF, `${seed} at ${ms} ms: companion outside its room`);
         for (const corners of put) for (const [a, b] of corners) assert.ok(a - x <= box.right * s + OFF && x - a <= box.left * s + OFF && ground - b <= box.up * s + OFF && b - ground <= box.down * s + OFF, `${seed} at ${ms} ms: ${a - x}, ${ground - b} in ${JSON.stringify(box)}`);
       } });
-      const most = mostAtOnce(atScale(scene, s, dpr)) * (s * dpr) ** 2;
+      const { s } = me, most = mostAtOnce(atScale(scene, s, dpr)) * (s * dpr) ** 2;
       for (const [, w, h] of sizes) assert.ok(w * h <= most + 1, `${seed}: ${w} x ${h}, counted ${most}`);
       // One for each picture and size of a step, and never another one in the middle.
       const kinds = scene.rows.reduce((n, { is, steps }) => n + (is === 'thing' ? steps.length : 0), 0);

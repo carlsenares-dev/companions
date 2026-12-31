@@ -21,10 +21,10 @@ const SPEED = 34;                                      // its pixels per second 
 // The wave it stands in, around (0, 0) under its feet: a sound wave's bars reaching up and down
 // from a line just below its feet (the upper halves go behind it), tallest in the middle, each
 // bouncing to the music. level (0..1): how far it has swelled up; pace: how fast they bounce.
-function wavePixels(now, level, pace) {
+export function wavePixels(now, level, pace, bars = BARS) {
   const px = [];
-  for (let i = 0; i < BARS; i++) {
-    const c = (i - (BARS - 1) / 2) * 2, middle = 1 - Math.abs(c) / (BARS + 1);
+  for (let i = 0; i < bars; i++) {
+    const c = (i - (bars - 1) / 2) * 2, middle = 1 - Math.abs(c) / (bars + 1);
     const h = Math.round(level * HALF * (0.25 + 0.45 * middle + 0.3 * Math.abs(Math.sin(now * pace / 140 + i * 1.3))));
     for (let r = LINE - h; r <= LINE + h; r++) px.push([c, r, r === LINE ? MID : Math.abs(r - LINE) === h && h > 1 ? END : BAR]);
   }
