@@ -67,7 +67,9 @@ test('on both ends: sent beside the design only when there are any, checked twic
   stage.show(design('ares')); await pass(20);
   stage.show(design('ares'), { scenes: [] }); await pass(20);
   const answer = stage.loop(nameOf(BENCH), { design: stage.show(design('ares'), { scenes: [BENCH] }) }).then(said => told.push({ said }));
-  await pass(60); await answer;
+  // (It lets go of what it is doing first, which takes up to two seconds.)
+  for (let n = 0; n < 300 && !told.some(({ said }) => said); n++) await pass();
+  assert.ok(told.some(({ said }) => said), 'an answer'); await answer;
   assert.deepEqual(told.at(-1).said ?? told.find(({ said }) => said).said, { played: true, reason: null });
   assert.deepEqual(checked, [null, null, null, null, 1, 1]);
   assert.deepEqual(sent.map(data => Object.keys(data).sort().join()), ['design,stage,text,type', 'design,stage,text,type', 'design,scenes,stage,text,type']);

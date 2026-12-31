@@ -50,7 +50,8 @@ for (const size of [[1040, 720], [760, 560]]) await part(`in a window of ${size.
   check(`${at}: he is there as he is on the screen, but without that one`, { plays: him.design.plays ?? null, look: him.look.id, outfit: him.outfit, seen, pages }, !him.design.plays?.length && /^gold\b/.test(him.look.id) && him.outfit.head === 'tophat' && seen && !pages);
   // (What he looks like, and how he stands: an animation of somebody's changes only the first, the thrust the second.)
   const looks = new Set(), poses = new Set();
-  for (const end = performance.now() + 2500; performance.now() < end; await pause(16)) { looks.add(him.pose.variant ?? ''); poses.add(JSON.stringify([him.x, ...Object.values(him.pose).filter(one => typeof one === 'number')].map(one => Math.round(one * 10)))); }
+  // (On a busy computer a few pictures are all there is in that time: then it goes on until there are enough.)
+  for (const from = performance.now(), took = () => performance.now() - from; took() < 2500 || (poses.size <= 8 && took() < 15000); await pause(16)) { looks.add(him.pose.variant ?? ''); poses.add(JSON.stringify([him.x, ...Object.values(him.pose).filter(one => typeof one === 'number')].map(one => Math.round(one * 10)))); }
   check(`${at}: and does his own`, { looks: [...looks], poses: poses.size }, poses.size > 8 && ![...looks].some(one => one.startsWith(own)) && me.one('.ed-itself-line p').textContent === '');
   await me.click('back'); await pause(60);
   check(`${at}: the bar’s Back leads to the page where one begins, and the keyboard to the way there`, me.focus(), !me.one('.ed-itself') && me.seen(me.one('.ed-begin')) && !me.on('itself:back') && me.focus() === 'begin:itself');
