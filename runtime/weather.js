@@ -24,8 +24,8 @@ function timesOf(value) {
 
 // `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `dances()`: engine/together.js, with
-// what everybody dances, or null while that isn't here. `failed(text)` hears that it ended with an error.
-export function createWeatherSlot({ controls, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
+// what everybody dances, or null while that isn't here. `bigSnow` is the host's word on the big snowballs (README.md), null without. `failed(text)` hears that it ended with an error.
+export function createWeatherSlot({ controls, bigSnow = null, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
   for (const field of Object.keys(KEYS)) saved[field] = store.get(KEYS[field]);
@@ -144,7 +144,7 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     const oops = e => (grabs === mine && it ? fail(e) : report(e));   // (it's on its way out, or not there yet: only said)
     const mine = grabs = things(oops);
     wentOff = null;
-    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone, dances,
+    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone, dances, bigSnow,
       things: { add: thing => { const wall = Date.now(); if (on() && balls() && !clears(wall, endAt(wall))) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
       hittable: rules ? (...args) => shows || !on() ? 'no' : hittable(...args) : hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
   }

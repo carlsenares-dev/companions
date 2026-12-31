@@ -119,6 +119,16 @@ impl Work {
         self.seen = self.seen.saturating_sub(new).min(1); // (seen just after the count was read: it is in the next one)
     }
 
+    /// Both of them, as the system tells them (`system::typed_ms` and `system::presses`): their ages in milliseconds.
+    pub fn heard(&mut self, typed: Option<u64>, presses: Option<(u32, u64)>, now: Instant) {
+        if let Some(age) = typed {
+            self.typed(Duration::from_millis(age), now);
+        }
+        if let Some((count, age)) = presses {
+            self.presses(count, Duration::from_millis(age), now);
+        }
+    }
+
     /// Nobody looked for a while, and the person may have worked up to now.
     pub fn unwatched(&mut self, now: Instant) {
         self.worked(now);

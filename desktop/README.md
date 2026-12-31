@@ -451,6 +451,13 @@ Known limits of what is kept:
   key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
   once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
   how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+- **Whether somebody else could be watching** (`cover.rs`, `app/big-snow.js`), for the big snowballs, which cover much of the screen for some seconds: a page asks (`watch_alone`) as long as it
+  wants to know, and is told twice a second (`alone`): false while a microphone or a camera is in use anywhere or anything fills a monitor (whichever it is), null when
+  the system doesn't say, and anything but true means no big snow. Nobody looks unless a page asks, and the look ends three seconds after the last question. It is only whether: neither is ever opened, which app it is isn't
+  asked, and nothing is kept or written down. On macOS that comes from Core Audio and Core Media I/O (`system/macos/calls.rs`; before macOS 14 sound on a headset with a microphone counts, too), on Windows from the
+  list behind Settings > Privacy & security > Microphone (`system/windows_calls.rs`; Microsoft doesn't describe it). While they get ready and until all is
+  clear again the pages hear of work as soon as it is seen (within about 40 ms), and with snow on the glass no page takes a click. Somebody who shares the screen without a microphone and a camera isn't
+  noticed.
 - **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
   gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's
   icon, up to 256 pixels. On a Mac these are the bundles in the folders for apps, with the category they say; on Windows what the

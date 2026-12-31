@@ -263,6 +263,17 @@ test('whether the computer saves power is asked of the host each time; without a
   assert.equal(host.saving(), false);
 });
 
+test('what the host says about the big snowballs reaches the weather as it is, and a host without it says nothing', async () => {
+  let host;
+  const make = plan.createWeather, bigSnow = { alone: () => true, covers() {} };
+  plan.createWeather = given => { host = given; make(); };
+  await snowing({ bigSnow });
+  assert.equal(host.bigSnow, bigSnow);
+  await live.stop();
+  await snowing();
+  assert.equal(host.bigSnow, null);
+});
+
 test('nothing is called with nobody on screen or paused; a change meanwhile is told first', async () => {
   const runtime = await snowing();
   runtime.setOnScreen('bit', false);

@@ -191,6 +191,7 @@ pub fn run() {
             overlay::page_alive,
             overlay::set_hit_regions,
             overlay::set_capture,
+            overlay::cover::watch_alone,
             overlay::wandered,
             overlay::failed,
             overlay::shown,
