@@ -9,10 +9,10 @@
 //   notice.back()                the screen is there again after a pause: a click counts once it can have been read there
 //   notice.holds()               whether what else there is to say waits for it
 //   notice.by                    who is saying it, or null
-import { tick, wait } from '../../engine/core.js';
-import { clockNow } from '../../engine/clock.js';
-import { unseen } from '../../engine/cover.js';
-import { saying, speak } from '../../engine/speech.js';
+import { tick, wait } from '../engine/core.js';
+import { clockNow } from '../engine/clock.js';
+import { unseen } from '../engine/cover.js';
+import { saying, speak } from '../engine/speech.js';
 
 export const HOLDS_FOR = 60_000;    // ms: nobody waits longer for it than that, however long it stands there or nobody can say it
 const AFTER = 3500, AGAIN = 1500;   // ms somebody has to be free before it's said, and before it's said again
