@@ -516,16 +516,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore]
-    fn live_tries_spaces() {
-        let file = std::env::temp_dir().join("spaces-try.swift");
-        std::fs::write(&file, include_str!("spaces_try.swift")).expect("written");
-        let out = std::process::Command::new("swift").arg(&file).output().expect("swift runs");
-        println!("{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        assert!(out.status.success());
-    }
-
-    #[test]
     fn frames_flip_between_desktop_units_and_appkit() {
         // The 1512 x 982 point Retina screen, the overlay one point short at the bottom.
         let frame = to_frame(Rect::new(0, 0, 1512, 981), 982.0);
