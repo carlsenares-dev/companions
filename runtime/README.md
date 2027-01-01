@@ -1513,7 +1513,7 @@ choices. `getOptions().weather` gives those choices, omitting `calm` when unset.
 - `balls`: whether there are snowballs for the person to throw, `true` (the default) or `false`. Without them companions throw none at the pointer or at each
   other either; their snowball fights stay. Any other saved value stays saved and counts as `true`.
 - `atYou`: what companions throw at the person: `'off'`, `'small'` or `'all'` (the default). `'small'` is single snowballs: at the pointer, back to beside it, and now and then against the glass of the screen, where it sticks for some
-  seconds beside its thrower, never where the pointer is; what the pointer comes to of it comes off. `'all'` is meant to have big ones as well (there are none yet). With `'off'` whoever would throw one back holds it out. The names are
+  seconds beside its thrower, never where the pointer is; what the pointer comes to of it comes off. `'all'` has the big ones as well, where the host can say that nobody else could be watching ("The big snowballs" above). With `'off'` whoever would throw one back holds it out. The names are
   `SNOW_AT_YOU` in `engine/weather-options.js`. One this version doesn't know stays saved and counts as the default.
 - `bottom`: whether snow comes to lie at the bottom of the screen, too, `true` or `false` (the default). Any other saved value
   stays saved and counts as `false`. Without it nothing holds snow down there: flakes fall on, and what falls off a window bursts on the
