@@ -1646,11 +1646,9 @@ engine/travel.js travel travel 4456540ad887
 engine/travel.js travel travel dc7403da2165
 engine/travel.js travel travel ed438888a717
 engine/travel.js travel travel d10b36aa74a5
-engine/weather/big.js company import 1bbb343c35c2
+engine/weather/big.js company import 66169c2758d5
 engine/weather/big.js snowballfight import 0d8f30043f9d
-engine/weather/big.js company script 09bc39c0d97a
-engine/weather/big.js scene takeAlong 614a1efc720d
-engine/weather/big.js scene makeRoom aac80714781d
+engine/weather/big.js company script 4c72f4e49476
 engine/weather/building.js scene playWith e208bb7b8f2d
 engine/weather/company.js scene later 577d89b0b9dc
 engine/weather/endings.js snowballfight import e19959f3ca63
@@ -1709,7 +1707,7 @@ engine/weather/index.js scene effect( 09fe7877f1d3
 engine/weather/index.js weather weather d58cd5dfc73c
 engine/weather/index.js weather weather ee2f54400db4
 engine/weather/index.js weather weather 4625d7e4849c
-engine/weather/index.js weather admit( fc41d4c1a4e8
+engine/weather/index.js weather admit( d7bb123870c7
 engine/weather/index.js weather weather 253391e67e19
 engine/weather/index.js weather weather 3027b58e390b
 engine/weather/index.js weather weather 1ac189fe1e89

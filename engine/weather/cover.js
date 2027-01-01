@@ -30,14 +30,6 @@ export function placesFor(W, H, R, { most, enough, adds }, random = Math.random,
   return places;
 }
 
-// And how much of the page those cover (a share).
-export function shareOf(W, H, R, places) {
-  const step = R / 5;
-  let all = 0, covers = 0;
-  for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) { all++; if (places.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < R * R)) covers++; }
-  return covers / all;
-}
-
 // How far it reaches from its middle at each angle: a ragged clump with arms, some of them long; and the drops around it, [x, y, radius].
 export function shapeOf(R, arms, random = Math.random) {
   const between = (a, b) => a + (b - a) * random(), waves = [2, 3, 5, 9, 17].map(n => [n, between(0, TURN), 0.09 / Math.sqrt(n)]), out = new Float32Array(ANGLES), drops = [];
