@@ -343,6 +343,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     }
     // Alive governs the life after a command, even when it changes in the middle of one.
     const explicit = me => runs.get(me).explicit === me.gen;
+    // What a click on it means while a host's own run goes on that said so (`clicked` in commands.run), or null. It stays at it until then:
+    // nobody takes it along or sends it aside, and nothing of the weather hits it.
+    const answers = me => { const its = import.meta.companionsEmbed ? null : runs.get(me).answers; return its?.n === me.gen ? its.clicked : null; };
     const wish = id => ({ id, asked: true });
     function command(members, begin, { turn } = {}) {
       if (!request(members, turn) || begin() === false) return;
@@ -352,7 +355,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // a Show me holds it or while it's only visiting; a visitor whose Show me is over goes again.
     async function thenLive(me, g, record) {
       const current = runs.get(me);
-      current.explicit = current.hunt = null;
+      current.explicit = current.hunt = current.answers = null;
       if (trips?.quiet(me)) current.stopping = null;   // the fall is over even when its token lives on
       if (destroyed || !cast.includes(me)) { me.idle = true; return; }
       keepsSize(me);
@@ -402,11 +405,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       return down ? { inLeap } : null;
     }
 
-    // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all.
-    function run(me, what, action = async () => {}, { snap = true, settling = null } = {}) {
+    // `settling`: settles it another way (strike.js, shake.js), and says false when it is to be settled as ever after all. `clicked`: answers.
+    function run(me, what, action = async () => {}, { snap = true, settling = null, clicked = null } = {}) {
       const decision = !destroyed && admit(me, what, [], null);
       if (!decision) return false;
       const g = startRun(me), before = stopped(me), record = open([g], decision);
+      if (!import.meta.companionsEmbed) runs.get(me).answers = clicked && { n: g.n, clicked };
       me.idle = false;
       me.running = (async () => {
         await before;
@@ -561,7 +565,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
       && !me.sleeping && !me.held && !me.atHome && !me.dancing;
     const free = me => reachable(me) && me.idle && !unseen(me);
     const strikes = createStrikes({ run, settle, mounted, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
-      engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) });
+      engaged: me => inGroup(me) || showMe.of(me) || visitors.has(me) || busy.has(me) || !!answers(me) });
     // Whoever is on a window that is dragged too quickly (shake.js).
     const shake = createShake({ run: (me, ...args) => run(me, 'shake', ...args), settle, here: me => started && !destroyed && cast.includes(me) && !gesture.holds(me),
       mates: me => (inGroup(me) ? groups.get(me).map(g => g.me) : []), stood: me => stood.get(me) });
@@ -704,12 +708,12 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
-    // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays; and so do those in `stays`).
-    acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear, stays = []) => {
+    // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
+    acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
       if (!canMakeRoom(players, reach)) return false;
       for (const me of cast) {
-        if (players.includes(me) || stays.includes(me) || modeEvents && (me.atHome || me.alpha <= 0) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
-          || dueling(me) || strikes.reacts(me) || acts.hooks.weather?.midst?.(me)) continue;
+        if (players.includes(me) || modeEvents && (me.atHome || me.alpha <= 0) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
+          || dueling(me) || strikes.reacts(me) || answers(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0], asked: players[0].hosting?.event?.asked }, g => trips?.quiet(me) ? trips.rescue(g, 'aside') : goes(g));
       }
     };
@@ -745,7 +749,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Like playWith, but busy ones are taken along too (Krampus coming for the evil one Santa's
     // list found, which is off hunting): any that are reachable, not in a duel and not just hit by something. True when it starts.
     acts.hooks.takeAlong = (me, others, script, { alone = false, what } = {}) => {
-      const ok = o => reachable(o) && !unseen(o) && !dueling(o) && !strikes.reacts(o)
+      const ok = o => reachable(o) && !unseen(o) && !dueling(o) && !strikes.reacts(o) && !answers(o)
         && (showMe.of(o) ? showMe.of(o) === showMe.of(me) : own(o));
       if (!others.length || ![me, ...others].every(ok)) return false;
       return recruit(me, others, script, alone, what);
@@ -1201,7 +1205,9 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
     const hit = pt => backToFront().reverse().find(me => clickableNow(me) && takesClick(me.hit, pt.x, pt.y) && !coveredAt(me, pt.x, pt.y)) ?? null;
 
-    function activate(me) {
+    // pressedAt: when the press began that this click ends. What answers it may have come up meanwhile.
+    function activate(me, pressedAt = clockNow()) {
+      if (answers(me)?.(pressedAt)) return;
       emit('click', { id: me.design.id });
       if (me.sleeping) { request([me]); me.wakeRequest = true; }
       else command([me], () => run(me, wish('click'), g => acts.clicked(g)));
@@ -1210,7 +1216,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     // Picks one up: a press on it, or the host's hold (`dragging` from the start). It's a drag once the pointer has moved
     // a little, else a click.
     function pickUp(me, pointerId, { x, y }, dragging = false) {
-      const ptr = { x, y, down: true }, drag = () => {
+      const pressedAt = clockNow(), ptr = { x, y, down: true }, drag = () => {
         me.held = true;                                        // follow must leave it alone even before dragged starts
         command([me], () => run(me, wish('pickUp'), g => acts.dragged(g, ptr, land), { snap: false }));
       };
@@ -1223,7 +1229,7 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
           move(p);                                   // (a host can say the release before the last moves were heard)
           ptr.down = false;
           if (dragging) return;
-          activate(me);
+          activate(me, pressedAt);
         },
         cancel() { ptr.down = false; },
       }, { x, y });
@@ -1953,6 +1959,8 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     const showsNoMore = shows(drawAgain);
     return { start, stop, pause: stop, resume: start, destroy, setOptions, getOptions, setCompanion, forNow, setOnScreen, on, hasWeather: !!loadWeather,
       showMe: showMe.api, ...modeEvents?.relay,
+      // Things of the host's that take clicks (things.js); failed(error) hears what goes wrong in one.
+      ...(!import.meta.companionsEmbed && { things: failed => things.group(failed) }),
       // A description the host's catalog left out comes with the design, once that's here.
       ready, isReady, addDesign, removeDesign, ...(!import.meta.companionsEmbed && { replaceDesign, setSkins, setOwn, setHats, setColors, setBlocks, companionText, readCompanion, readEvents,
         readWeather(snapshot) { checkLive(); weather.read(snapshot); emit('change', { type: 'options' }); },

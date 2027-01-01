@@ -96,7 +96,7 @@ async function run(cast, seed) {
       const choice = check?.choice ?? rules.measure(me, spot, from, way);
       const info = leaving.get(me);
       if (check?.far) row.allowedFar++;
-      const limited = check && !check.unlimited && !check.rescue;
+      const limited = check && !check.unlimited && !check.rescue && !check.step;
       if (check?.rescue) info.purpose = 'quiet';
       else if (check?.unlimited && !doing(me)?.asked) info.purpose = 'host or exit';
       info.distance = choice.distance;

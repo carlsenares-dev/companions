@@ -507,7 +507,8 @@ pub struct Look {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum HostEvent {
     Pause,
-    /// An attached page became primary. It takes over pending messages and design validation.
+    /// An attached page became primary: it takes over pending messages and design validation. Or it is the one to say the notice
+    /// now (`sync_notice`).
     FirstStart { hint: Option<Hint>, notice: Option<&'static str>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
     /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
     Resume { stretch: u64 },
@@ -606,7 +607,8 @@ pub struct OverlayConfig {
     report_made: bool,
     /// Said once by a companion on the primary monitor at the app's first start.
     hint: Option<Hint>,
-    /// Said once by a companion on the primary monitor, after the hint: some animations flash.
+    /// Said by a companion until somebody has clicked it, after the hint: some animations flash. On the primary monitor, or where
+    /// somebody is (`State::says_notice`).
     notice: Option<&'static str>,
     /// Offered once by a companion on the primary monitor, a while after it appears.
     offer: Option<Offer>,
@@ -1025,8 +1027,10 @@ struct State {
     on_top: desktop::OnTop,
     /// The first-start hint, until the primary overlay's page says it showed.
     hint: Option<Hint>,
-    /// The notice about flashing light, until the primary overlay's page says it showed.
+    /// The notice about flashing light, until somebody has clicked it.
     notice: Option<&'static str>,
+    /// The overlay whose page has been given the notice to say (`says_notice`).
+    notice_at: Option<String>,
     /// The offer, until the primary overlay's page says it showed.
     offer: Option<Offer>,
     power: PowerState,
@@ -1043,6 +1047,16 @@ impl State {
     fn present(&self) -> Vec<String> {
         self.cast.members.iter().filter(|m| self.overlays.iter().any(|o| o.monitor.id == m.monitor && o.present()))
             .map(|m| m.id.clone()).collect()
+    }
+
+    /// Whose page is to say the notice about flashing light: the one that has it for as long as somebody is there to say it, else
+    /// the first one with somebody, the primary before the others.
+    fn says_notice(&self) -> Option<&str> {
+        self.notice?;
+        let able: Vec<&str> = self.overlays.iter()
+            .filter(|o| !o.paused && o.events.is_some() && self.cast.members.iter().any(|m| m.monitor == o.monitor.id && m.failed.is_none()))
+            .map(|o| o.label.as_str()).collect();
+        able.iter().find(|&&label| self.notice_at.as_deref() == Some(label)).or(able.first()).copied()
     }
 }
 
@@ -1105,6 +1119,7 @@ impl Overlays {
             on_top: desktop::OnTop::default(),
             hint: None,
             notice: None,
+            notice_at: None,
             offer: None,
             power,
             over_full_screen: over_full_screen(None),
@@ -1128,7 +1143,7 @@ impl Overlays {
         self.shared.lock().hint = Some(hint);
     }
 
-    /// The same for the notice about flashing light, which comes after the hint.
+    /// The same for the notice about flashing light, which comes after the hint and stays until somebody has clicked it.
     pub fn offer_notice(&self, notice: &'static str) {
         self.shared.lock().notice = Some(notice);
     }
@@ -1581,6 +1596,7 @@ impl Overlays {
             }
             transfer::wander(&self.shared, &mut st);
             self.shared.sync_apps(&st);
+            self.shared.sync_notice(&mut st);
             let memory = self.shared.sync_memory(&mut st);
             (std::mem::replace(&mut st.split, split) != split, memory)
         };
@@ -1669,6 +1685,19 @@ impl Shared {
             self.log(json!({ "kind": "memory", "overlay": o.label, "low": low }));
         }
         changes
+    }
+
+    /// The notice about flashing light goes where somebody can say it: whoever should have said it may have gone to another
+    /// monitor, or never was on the primary.
+    fn sync_notice(&self, st: &mut State) {
+        let at = st.says_notice().map(str::to_owned);
+        if at == st.notice_at {
+            return;
+        }
+        if let Some(o) = st.overlays.iter().find(|o| at.as_ref() == Some(&o.label)) {
+            o.send(HostEvent::FirstStart { hint: None, notice: st.notice, offer: None, revisions: None });
+        }
+        st.notice_at = at;
     }
 
     /// The power mode every page paces its frames by, and the display pause, from the system's
@@ -2060,7 +2089,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     let events = events(page)?;
     page_gone(shared, &mut st, label, "attached anew");
     let snapshot = st.snapshot.clone();
-    let State { overlays: list, cast, hint, notice, offer, power, pages, .. } = &mut *st;
+    let State { overlays: list, cast, hint, offer, power, pages, .. } = &mut *st;
     let o = &mut list[i];
     // A (re)loaded page starts over: its first regions and their numbering are new, and anyone
     // it was asked to send away is still here.
@@ -2084,7 +2113,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     if validate {
         o.made_revs = made.files.iter().map(|file| (file.id.clone(), file.rev)).collect();
     }
-    let config = OverlayConfig {
+    let mut config = OverlayConfig {
         label: o.label.clone(),
         report_first_frame: cfg!(target_os = "macos"),
         page,
@@ -2102,13 +2131,17 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         made,
         report_made: o.monitor.primary && validate,
         hint: if o.monitor.primary { *hint } else { None },
-        notice: if o.monitor.primary { *notice } else { None },
+        notice: None, // (below)
         offer: if o.monitor.primary { *offer } else { None },
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
         power: power.mode,
         debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
+    if st.says_notice() == Some(label) {
+        config.notice = st.notice;
+        st.notice_at = Some(label.to_owned());
+    }
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
         "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "notice": config.notice.is_some(), "offer": config.offer,
@@ -2194,7 +2227,8 @@ pub async fn page_alive(window: WebviewWindow, overlays: tauri::State<'_, Overla
     Ok(())
 }
 
-/// The current primary page asks if a message is still due, then acknowledges a drawn bubble.
+/// The current primary page asks if a message is still due, then acknowledges a drawn bubble. The notice about flashing is for the
+/// page that `State::says_notice` names, and a click on it counts from any.
 #[tauri::command]
 pub async fn first_start(
     window: WebviewWindow,
@@ -2234,7 +2268,16 @@ fn first_start_from(
     accept: impl FnOnce(Option<Offer>) -> Result<bool, String>,
 ) -> Result<bool, String> {
     let mut st = shared.lock();
-    if !st.overlays.iter().any(|o| o.label == label && o.monitor.primary && o.lease.is_from(page)) {
+    let Some(is_primary) = st.overlays.iter().find(|o| o.label == label && o.lease.is_from(page)).map(|o| o.monitor.primary) else {
+        return Ok(false);
+    };
+    if matches!(kind, FirstStart::Flashing) {
+        if !shown && st.says_notice() != Some(label) {
+            // (That page is done with it until it is told again.)
+            st.notice_at.take_if(|at| at.as_str() == label);
+            return Ok(false);
+        }
+    } else if !is_primary {
         return Ok(false);
     }
     let offer = match kind {
@@ -3084,6 +3127,7 @@ mod tests {
             let shared = &parts.overlays.shared;
             shared.lock().offer = Some(Offer { text: "Click for icons", after_ms: 1000, part: "accessibility" });
             let label = "overlay-0";
+            put(parts, "bit", "display:0");
             let attach = |label| attach_page(parts, label, |_| Ok(Channel::new(|_| Ok(())))).unwrap();
             let first = attach(label);
             assert!(first.hint.is_some() && first.notice.is_some() && first.offer.is_some());
@@ -3099,6 +3143,7 @@ mod tests {
                 st.overlays[0].monitor.primary = false;
                 st.overlays[1].monitor.primary = true;
             }
+            put(parts, "bit", "display:1");
             let replacement = attach("overlay-1");
             assert!(replacement.hint.is_some() && replacement.notice.is_some() && replacement.offer.is_some());
             for kind in [FirstStart::Hint, FirstStart::Flashing, FirstStart::Accessibility] {
@@ -3110,6 +3155,63 @@ mod tests {
             }
             let after = attach("overlay-1");
             assert!(after.hint.is_none() && after.notice.is_none() && after.offer.is_none());
+        });
+    }
+
+    /// On that monitor from now on, whether it was on screen before or not.
+    fn put(parts: &Parts<'_>, id: &str, monitor: &str) {
+        let mut st = parts.overlays.shared.lock();
+        let State { cast, rng, .. } = &mut *st;
+        if !cast.add(id, monitor, Instant::now(), rng) {
+            cast.get_mut(id).unwrap().moves_to(monitor.into());
+        }
+    }
+
+    #[test]
+    fn the_notice_is_said_where_somebody_is_and_read_everywhere() {
+        with_two_overlays("notice", |parts| {
+            parts.overlays.offer_notice("Some of it flashes");
+            let shared = &parts.overlays.shared;
+            put(parts, "bit", "display:1");
+            let (left, left_heard) = attached(parts, "overlay-0");
+            let (right, right_heard) = attached(parts, "overlay-1");
+            assert!(left.notice.is_none() && right.notice.is_some(), "nobody is on the primary monitor");
+            let asks = |(label, page): (&str, u64), read| first_start_from(shared, label, page, FirstStart::Flashing, read, |_| Ok(true)).unwrap();
+            let (left, right) = (("overlay-0", left.page), ("overlay-1", right.page));
+            // A look, as once a second: how many were told that it's for them now, left and right.
+            let look = || {
+                shared.sync_notice(&mut shared.lock());
+                [&left_heard, &right_heard].map(|heard| {
+                    let told = only(heard, &["firstStart"]);
+                    heard.lock().unwrap().clear();
+                    assert!(told.iter().all(|event| event["notice"] == "Some of it flashes" && event["hint"].is_null() && event["offer"].is_null()));
+                    told.len()
+                })
+            };
+            let may = || [asks(left, false), asks(right, false)];
+            assert_eq!((look(), may()), ([0, 0], [false, true]));
+            put(parts, "bit", "display:0");
+            assert_eq!((look(), may()), ([1, 0], [true, false]), "it goes along with the only one there is");
+            put(parts, "duck", "display:1");
+            assert_eq!((look(), may()), ([0, 0], [true, false]), "one page alone");
+            shared.lock().overlays[0].paused = true;
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "the first monitor is hidden");
+            shared.lock().overlays[0].paused = false;
+            assert_eq!((look(), may()), ([0, 0], [false, true]), "it stays where it is being said");
+            for id in ["bit", "duck"] {
+                shared.lock().cast.remove(id);
+            }
+            assert_eq!((look(), may()), ([0, 0], [false, false]));
+            put(parts, "bit", "display:1");
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "somebody is there again");
+            // Away for a moment only, and the page asked in that moment.
+            shared.lock().cast.remove("bit");
+            assert_eq!(may(), [false, false]);
+            put(parts, "bit", "display:1");
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "it is told again");
+            put(parts, "duck", "display:0");
+            assert!(asks(left, true), "a click counts on either");
+            assert_eq!((look(), may(), asks(right, true)), ([0, 0], [false, false], false));
         });
     }
 

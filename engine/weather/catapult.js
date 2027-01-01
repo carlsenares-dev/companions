@@ -1,15 +1,15 @@
 // The little catapult of twigs that throws the big snowballs (big.js), side-on, with its snowballs beside it. All of it is one prop, in units, around the place `at` (a function: { x, y } on the screen) where the middle of its
 // base stands. `dir`: to which side whoever built it stands; its spoon lies down to the other one, to the pile and whoever loads it.
 //
-// It comes piece by piece (`has`: how far each is on its way from a hand to its place, 0 to 1; `hand`: where that is, and what it has to get `over` on its way), its arm turns as one piece (`angle`, 0: it lies level, to the pile), and in the end it goes down into the snow (`sunk`).
+// It comes piece by piece (`has`: how far each is on its way from a hand to its place, 0 to 1), its arm turns as one piece (`angle`, 0: it lies level, to the pile), and in the end it goes down into the snow (`sunk`).
 import { env, clamp, lerp } from '../core.js';
 import { props } from '../stage.js';
 import { discsFor } from './balllook.js';
 import { shades } from './manlook.js';
 
 export const PIECES = ['base', 'frame', 'arm'];
-export const BACK = 21, FRONT = 11, TALL = 27;             // how far it reaches to the pile and to the other side, and up, with its arm standing
-const PIVOT = [0, -7], REACH = 15;                         // where its arm turns, and how far out on that the ball lies
+export const BACK = 18, FRONT = 11, TALL = 24;             // how far it reaches to the pile and to the other side, and up, with its arm standing
+const PIVOT = [0, -7], REACH = 13.5;                       // where its arm turns, and how far out on that the ball lies
 export const LIES = 0.24, STANDS = 1.62;                   // how its arm is, loaded and once it has thrown (radians)
 
 const row = (x1, x2, y, k) => [x1, y, x2 - x1 + 1, 1, k], post = (x, y1, y2, k) => [x, y1, 1, y2 - y1 + 1, k];
@@ -19,7 +19,7 @@ const DRAWN = {
   base: [...wheel(-7), ...wheel(6), row(-10, 9, -7, 'l'), row(-10, 9, -6, 'm'), row(-10, 9, -5, 'd')],
   frame: [post(2, -17, -8, 'm'), post(3, -17, -8, 'd'), ...[0, 1, 2, 3, 4].map(k => [4 + k, -14 + k, 2, 2, 'd']), row(0, 4, -18, 'l'), row(0, 4, -17, 'r')],
   // (Along its arm, from where that turns: outward, and up from its upper side.)
-  arm: [[-2, -1, 12, 1, 'l'], [-2, 0, 12, 1, 'm'], [9, -1, 12, 2, 'm'], [9, 0, 12, 1, 'd'], [9, -3, 1, 2, 'l'], [20, -3, 1, 2, 'm'], [-2, -1, 2, 3, 'r']],
+  arm: [[-2, -1, 12, 1, 'l'], [-2, 0, 12, 1, 'm'], [9, -1, 9, 2, 'm'], [9, 0, 9, 1, 'd'], [9, -3, 1, 2, 'l'], [17, -3, 1, 2, 'm'], [-2, -1, 2, 3, 'r']],
 };
 
 // Where the middle of a ball of r units is that lies in its spoon, in units from its base's middle.
@@ -38,7 +38,7 @@ export function catapultProp(owner, { kind, at, dir }) {
     if (far == null) return;
     ctx.save();
     // (On its way it goes in a low arc, and turns upright as it comes down.)
-    if (far < 1) { const up = (5 + (it.hand.over ?? 0)) * 4 * far * (1 - far); ctx.translate(lerp(it.hand.x, 0, far), lerp(it.hand.y + 6, 0, far) - up); ctx.rotate(-0.35 * (1 - far)); }
+    if (far < 1) { const up = 5 * 4 * far * (1 - far); ctx.translate(lerp(it.hand.x, 0, far), lerp(it.hand.y + 6, 0, far) - up); ctx.rotate(-0.35 * (1 - far)); }
     if (name === 'arm') { ctx.translate(...PIVOT); ctx.scale(-1, 1); ctx.rotate(-it.angle); }
     for (const [x, y, w, h, k] of DRAWN[name]) { ctx.fillStyle = tones[k]; ctx.fillRect(x, y, w, h); }
     ctx.restore();

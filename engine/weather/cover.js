@@ -30,14 +30,6 @@ export function placesFor(W, H, R, { most, enough, adds }, random = Math.random,
   return places;
 }
 
-// And how much of the page those cover (a share).
-export function shareOf(W, H, R, places) {
-  const step = R / 5;
-  let all = 0, covers = 0;
-  for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) { all++; if (places.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < R * R)) covers++; }
-  return covers / all;
-}
-
 // How far it reaches from its middle at each angle: a ragged clump with arms, some of them long; and the drops around it, [x, y, radius].
 export function shapeOf(R, arms, random = Math.random) {
   const between = (a, b) => a + (b - a) * random(), waves = [2, 3, 5, 9, 17].map(n => [n, between(0, TURN), 0.09 / Math.sqrt(n)]), out = new Float32Array(ANGLES), drops = [];
@@ -111,8 +103,7 @@ export function createCover({ kind, lessFlashing = () => false }) {
   function comes(one, now) {
     const t = clamp((now - one.from) / own.flies, 0, 1), near = reach() * own.near, r = one.r0 / (1 - t * (1 - one.r0 / near)), part = (t + (r - one.r0) / (near - one.r0)) / 2;
     Object.assign(one, { r, x: lerp(one.x0, one.to.x, part), y: lerp(one.y0, one.to.y, part) - 4 * own.up * env.S * t * (1 - t), angle: own.spin * t });
-    // (Never two of them sooner after each other, however long the frames were since they flew: until then it is as good as there.)
-    if (t >= 1 && !(now - lying.at(-1)?.since < own.between)) bursts(one, now);
+    if (t >= 1) bursts(one, now);
   }
   function bursts(one, now) {
     const { x, y } = one.to;
@@ -156,7 +147,7 @@ export function createCover({ kind, lessFlashing = () => false }) {
 
   // Asked in every frame. True: the page stood still, or all of it takes longer than it may. Then nothing of it is there any more, and whoever throws has to stop as well.
   function step(p) {
-    const now = clockNow(), at = Date.now(), late = wall !== null && (at - wall > own.gap || at < wall || (first !== null && at - first >= own.longest));
+    const now = clockNow(), at = Date.now(), late = wall !== null && (at - wall > own.gap || at < wall || (first !== null && at - first > own.longest));
     wall = at;
     if (late) { clear(); return true; }
     for (const one of flying) comes(one, now);

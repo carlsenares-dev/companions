@@ -1,4 +1,4 @@
-// A speech bubble that has to be read ("Throw it!"): its letters, what it leaves free, a narrow page; and that every other bubble is drawn as before.
+// A speech bubble that has to be read ("Throw it!"): its letters, what it leaves free, a narrow page; the one with a button; and that every other bubble is drawn as before.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -63,6 +63,31 @@ test('where it is it stays while whoever says it breathes and shifts a little', 
   for (let k = 0; k < 40; k++) { me.bbox = { ...bbox, t: bbox.t + (k % 8 < 4 ? 0 : 3) }; rects.length = 0; bubble.drawFront(); all.push(rects[0]); }
   assert.ok(Math.max(...all.map(([x]) => x)) - Math.min(...all.map(([x]) => x)) <= 1, 'to the side');
   assert.ok(Math.max(...all.map(([, y]) => y)) - Math.min(...all.map(([, y]) => y)) <= 3, 'up and down');
+});
+
+const NOTICE = /const FLASHING_NOTICE: &str = "([^"]+)";/.exec(readFileSync(new URL('../desktop/src-tauri/src/panel.rs', import.meta.url), 'utf8'))[1];
+test('one with a button is on the screen with all of it, beside whoever says it, at every size and in every language', async () => {
+  for (const language of SPOKEN) {
+    if (language !== 'en') await setLanguage(language, JSON.parse(readFileSync(new URL(`../i18n/${language}.json`, import.meta.url), 'utf8')));
+    for (const unit of [1, 1.5, 2]) for (let size = 1; size <= 8; size++) for (const [width, height] of [[1280, 720], [800, 500]]) {
+      const S = Math.round(size * unit), W = width * unit, H = height * unit, rects = [];
+      Object.assign(env, { S, unit, W, H, ctx: { fillStyle: '', fillRect(x, y, w, h) { rects.push({ l: x, t: y, r: x + w, b: y + h, color: this.fillStyle }); } } });
+      for (const [x, y] of [[W / 2, H - 20], [6 * S, H - 20], [W - 6 * S, 40 * S], [W / 2, 14 * S], [W - 6 * S, 12 * S]]) {
+        const me = { alpha: 1, bbox: { l: x - 6 * S, r: x + 6 * S, t: y - 12 * S, b: y } }, bubble = bubbleOf(me, NOTICE, { letters: 26, hint: true, button: 'Got it' });
+        assert.equal(bubble.area(), null, 'not drawn yet');
+        rects.length = 0; bubble.drawFront();
+        const q = { l: Math.min(...rects.map(r => r.l)), t: Math.min(...rects.map(r => r.t)), r: Math.max(...rects.map(r => r.r)), b: Math.max(...rects.map(r => r.b)) };
+        const at = bubble.area(), where = `${language}, size ${size} of ${unit} at ${x}, ${y} of ${W} x ${H}: ${JSON.stringify(q)}`, dot = rects.find(r => r.color === INK), word = rects.filter(r => r.color === '#FFFFFF');
+        assert.ok(q.l >= 0 && q.t >= 0 && q.r <= W && q.b <= H, `off the screen: ${where}`);
+        assert.ok(!rects.some(one => over(one, me.bbox)), `over whoever says it: ${where}`);
+        assert.ok(dot.r - dot.l >= 2 * unit, `small letters: ${where}`);
+        assert.ok(word.length && word.every(one => one.l > at.x && one.t > at.y && one.r < at.x + at.width && one.b < at.y + at.height), `the button is in it: ${where}`);
+        assert.ok(at.x >= q.l && at.y >= q.t && at.x + at.width <= q.r && at.y + at.height <= q.b, `a click beside it: ${where}`);
+        // While whoever says it breathes it stays right where it is.
+        for (const up of [S, 0, S]) { me.bbox.t = y - 12 * S - up; bubble.drawFront(); assert.deepEqual(bubble.area(), at, where); }
+      }
+    }
+  }
 });
 
 // (Drawn by the code as it was before there were any hints.)

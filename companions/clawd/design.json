@@ -64,7 +64,6 @@
   },
   "bed": true,
   "moves": {
-    "no": ["lean"],
     "idle": [
       "noodling",
       "headfull",

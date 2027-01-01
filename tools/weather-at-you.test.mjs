@@ -1,11 +1,11 @@
-// The big snowballs (engine/weather/big.js, cover.js): once the person has hit several of them, everybody who can builds catapults and throws them at the screen, until most of it is covered. That they only come where nobody works, nobody else can be
+// The big snowballs (engine/weather/big.js, cover.js): two of those that the person has hit build a catapult and throw them at the screen, until most of it is covered. That they only come where nobody works, nobody else can be
 // watching and all of it could be seen; that whatever ends this ends all of it, at any moment and within a moment; and that nothing of it ever stays. In the real runtime.   node --test tools/weather-at-you.test.mjs
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { leftOn } from './lib/left-on.mjs';
 import { useClock } from '../engine/clock.js';
-import { doing, during, env, tick } from '../engine/core.js';
+import { env } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import { screenMode } from '../engine/modes.js';
@@ -13,11 +13,11 @@ import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { createCover, placesFor } from '../engine/weather/cover.js';
 import { BIG_SNOW } from '../engine/weather/snow-big.js';
 
-const { big: own, cover: glass } = BIG_SNOW, SECOND = 1000, WHO = ['clawd', 'terminal', 'explorer'], ALL = [...WHO, 'ghost', 'tux', 'bit', 'fox'], WINDOW = [200, 1400, 520], REST = { x: 1330, y: 300 };
+const { big: own, cover: glass } = BIG_SNOW, SECOND = 1000, WHO = ['clawd', 'terminal', 'explorer'], WINDOW = [200, 1400, 520], REST = { x: 1330, y: 300 };
 let desk = null, alone = true, told = [], asked = 0;
 const closes = async () => { const wrong = desk?.errors ?? []; await desk?.close(); desk = null; assert.deepEqual(wrong.map(String), []); };
 afterEach(closes);
-const now = () => desk.big.now(), scene = () => now().scene, team = () => scene()?.site.teams[0], balls = () => scene()?.site.teams.reduce((sum, { it }) => sum + (it?.balls.length ?? 0), 0), has = piece => scene()?.site.teams.find(({ it }) => it?.has[piece] > 0)?.it.has[piece] ?? 0, lies = () => now().cover.lying.length, any = () => !!scene() || lies() > 0 || now().cover.flying.length > 0;
+const now = () => desk.big.now(), scene = () => now().scene, lies = () => now().cover.lying.length, any = () => !!scene() || lies() > 0 || now().cover.flying.length > 0;
 const things = () => [...props].filter(o => o.kind === 'catapult').length;
 
 // They stand there in the snow, and each of those was hit so many times by the person. (That a real throw counts is the first test.)
@@ -33,10 +33,10 @@ async function page({ who = WHO, hit = [0, 1, 2, 0], bigSnow = { alone: () => { 
 }
 const begins = (ms = 60 * SECOND) => desk.until(scene, ms);
 const never = async (ms = 15 * SECOND) => { for (const end = desk.world.now + ms; desk.world.now < end;) { await desk.world.frame(desk.every); if (any()) return false; } return true; };
-const STEPS = { 'on the way there': () => scene(), 'their heads together': () => scene().n, 'the first ball': () => balls(), 'a piece in the air': () => has('frame') > 0, 'all is there': () => has('arm') >= 1, 'before the first one': () => scene().loads,
+const STEPS = { 'on the way there': () => scene(), 'their heads together': () => scene().n, 'the first ball': () => scene().it?.balls.length, 'a piece in the air': () => scene().it?.has.frame > 0, 'all is there': () => scene().it?.has.arm >= 1, 'before the first one': () => scene().loads,
   'one in the air': () => now().cover.flying.length, 'the first one there': () => lies(), 'the next one in the air': () => lies() && now().cover.flying.length, 'they cheer': () => scene().done };
 
-test('whoever hits three of them with real throws gets them back: all three huddle, build, throw one after the other, cheer, and nothing of it stays', async () => {
+test('whoever hits three of them with real throws gets them back: two huddle, build, throw one after the other, cheer, and nothing of it stays', async () => {
   await page({ hit: [], lives: false });
   for (const id of [...WHO, WHO[0]]) {
     await desk.aBall(); await desk.grab(); await desk.throwsAt(id, { from: -200 });
@@ -46,19 +46,18 @@ test('whoever hits three of them with real throws gets them back: all three hudd
   assert.equal(now().hits, 4);
   desk.runtime.setOptions({ alive: true });
   await begins();
-  const its = scene().site.members;
-  assert.deepEqual(its.map(me => me.design.id).sort(), [...WHO].sort(), 'everybody helps');
+  const { site } = scene(), its = [site.loads, site.builds];
   desk.every = 16;
-  let first = null, clear = null;
+  let first = null;
   const bursts = [];
-  await desk.until(() => { if (now().cover.flying.length) first ??= [desk.world.now, [...told]]; while (bursts.length < now().cover.burst) bursts.push(desk.world.now); if (first && told.at(-1) === false) clear ??= desk.world.now; return !any(); }, 60 * SECOND);
+  await desk.until(() => { if (now().cover.flying.length) first ??= [desk.world.now, [...told]]; while (bursts.length < now().cover.burst) bursts.push(desk.world.now); return !any(); }, 60 * SECOND);
   assert.ok(bursts.length >= 2 && bursts.length <= glass.most, `${bursts.length} of them`);
-  assert.ok(bursts.slice(1).every((at, k) => at - bursts[k] >= own.every), `${bursts}: one after the other`);
-  assert.ok(clear - first[0] < 7.2 * SECOND, `${clear - first[0]} ms from the first one to a clear screen`);
-  assert.ok(desk.world.now - clear < 3 * SECOND, `and ${desk.world.now - clear} ms until they have put it all away`);
+  assert.ok(bursts.slice(1).every((at, k) => at - bursts[k] >= 700), `${bursts}: never more than one in 0.7 s`);
+  assert.ok(desk.world.now - first[0] < 7.2 * SECOND, `${desk.world.now - first[0]} ms from the first one to a clear screen`);
   assert.deepEqual([first[1], told], [['building', 'glass'], ['building', 'glass', false]], 'the host hears of the glass before one flies');
   assert.equal(things(), 0); assert.equal(now().cover.ready, 0, 'no picture is kept');
-  for (const me of its) { await desk.until(() => !me.moving, 9 * SECOND); assert.ok(Math.abs(me.rot) < 0.2 && me.jump >= 0, me.design.id); }
+  await desk.until(() => its.every(me => !me.moving), 5 * SECOND);
+  for (const me of its) assert.ok(Math.abs(me.rot) < 0.2 && me.jump >= 0, me.design.id);
   // Once in a snowfall.
   for (const i of [0, 1, 2, 0]) desk.big.struck(desk.me(WHO[i]));
   assert.ok(await never(20 * SECOND), 'no second time');
@@ -111,7 +110,7 @@ test('never where the host has nothing to say about who else is watching, says n
 
 test('whatever ends it, at any step, ends all of it within a moment: the thing, the balls and what lies on the glass', async () => {
   const ENDS = { 'a key': () => desk.hears({ type: 'key', key: 'a' }), 'somebody may be watching': () => { alone = false; }, "it can't tell any more": () => { alone = null; }, 'Small': () => desk.snows({ atYou: 'small', started: undefined }),
-    'a window comes in front': () => { desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: 100, r: 1500, t: 300, b: 700, z: 9 }]; }, 'one of them is taken away': () => { const { bbox: { l, r, t, b } } = team().builds, at = { x: (l + r) / 2, y: (t + b) / 2 }; assert.ok(desk.mouse.press(at)); desk.mouse.to({ x: at.x + 20, y: at.y - 60 }); } };
+    'a window comes in front': () => { desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: 100, r: 1500, t: 300, b: 700, z: 9 }]; }, 'one of them is taken away': () => { const { bbox: { l, r, t, b } } = scene().site.builds, at = { x: (l + r) / 2, y: (t + b) / 2 }; assert.ok(desk.mouse.press(at)); desk.mouse.to({ x: at.x + 20, y: at.y - 60 }); } };
   let k = 0;
   for (const [step, there] of Object.entries(STEPS)) {
     // (What only ends their scene doesn't matter any more once the last one has landed.)
@@ -131,8 +130,8 @@ test('whatever ends it, at any step, ends all of it within a moment: the thing, 
 });
 
 test('nobody throws from a place that has gone, or once one of the two has: with one in the air, one that is taken away or a window in front ends that one, too', async () => {
-  for (const [what, ends] of Object.entries({ taken: () => { const { bbox: { l, r, t, b } } = team().loads; assert.ok(desk.mouse.press({ x: (l + r) / 2, y: (t + b) / 2 })); desk.mouse.to({ x: l, y: t - 80 }); },
-    'a window over the catapult only': () => { const { x } = team(); desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: x.middle - 20, r: x.middle + 20, t: 440, b: 700, z: 9 }]; },
+  for (const [what, ends] of Object.entries({ taken: () => { const { bbox: { l, r, t, b } } = scene().site.loads; assert.ok(desk.mouse.press({ x: (l + r) / 2, y: (t + b) / 2 })); desk.mouse.to({ x: l, y: t - 80 }); },
+    'a window over the catapult only': () => { const { x } = scene().site; desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: x.middle - 20, r: x.middle + 20, t: 440, b: 700, z: 9 }]; },
     'their window goes': () => { desk.let([[]]); } })) {
     await page(); await begins(); desk.every = 16; await desk.until(STEPS['one in the air'], 40 * SECOND); await desk.play(100);
     const { burst } = now().cover;
@@ -188,9 +187,9 @@ test('a page that slept in the middle of it, or can hardly draw, throws no more:
 });
 
 test('the snow on the glass goes with those who threw it and with their place: once one of them, all of them or that stretch of the edge is gone; and none is thrown where one of the two is somewhere else', async () => {
-  for (const [what, ends] of Object.entries({ 'the builder leaves': ({ teams: [{ builds }] }) => desk.runtime.setOnScreen(builds.design.id, false), 'all of them leave': () => { for (const id of WHO) desk.runtime.setOnScreen(id, false); },
-    'their window ends before the place': ({ teams: [{ x1 }] }) => { desk.screen.surfaces = desk.screen.surfaces.map(s => ({ ...s, x2: x1 + 60 })); desk.screen.occluders = desk.screen.occluders.map(o => ({ ...o, r: x1 + 60 })); },
-    'a window only over the place': ({ teams: [{ x }] }) => { desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: x.middle - 20, r: x.middle + 20, t: 440, b: 700, z: 9 }]; } })) {
+  for (const [what, ends] of Object.entries({ 'the builder leaves': ({ builds }) => desk.runtime.setOnScreen(builds.design.id, false), 'all of them leave': () => { for (const id of WHO) desk.runtime.setOnScreen(id, false); },
+    'their window ends before the place': ({ x1 }) => { desk.screen.surfaces = desk.screen.surfaces.map(s => ({ ...s, x2: x1 + 60 })); desk.screen.occluders = desk.screen.occluders.map(o => ({ ...o, r: x1 + 60 })); },
+    'a window only over the place': ({ x }) => { desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l: x.middle - 20, r: x.middle + 20, t: 440, b: 700, z: 9 }]; } })) {
     await page(); await begins(); await desk.until(() => scene()?.done, 40 * SECOND); desk.every = 16; await desk.play(100);
     const { big } = desk;
     assert.ok(lies() >= 2, what);
@@ -199,7 +198,7 @@ test('the snow on the glass goes with those who threw it and with their place: o
     assert.deepEqual([big.busy(), big.now().cover.lying.length, told.at(-1)], [false, 0, false], what);
   }
   await page(); await begins(); await desk.until(STEPS['before the first one'], 40 * SECOND);
-  desk.world.place(team().builds.design.id, 'floor', 300);
+  desk.world.place(scene().site.builds.design.id, 'floor', 300);
   await desk.play(3 * SECOND);
   assert.deepEqual([now().thrown, any(), told.at(-1)], [0, false, false], 'one of them is somewhere else');
 });
@@ -221,14 +220,14 @@ test('the host is asked once in a frame, and a no that is said only once ends al
 
 test('with the first frame after a sleep their catapult is gone, too, and an error while they clear away leaves nobody waiting for ever', async () => {
   await page(); await begins(); await desk.until(STEPS['all is there'], 40 * SECOND);
-  const clock = Date.now, { it } = team(), frames = [];
+  const clock = Date.now, { it } = scene(), frames = [];
   const draws = Object.keys(it).filter(k => /^draw/.test(k));
   assert.ok(draws.length);
   for (const k of draws) { const was = it[k]; it[k] = (...all) => { frames.push(desk.world.now); return was.apply(it, all); }; }
   await desk.play(100); assert.ok(frames.length, 'it was drawn'); frames.length = 0;
   try { Date.now = () => clock() + 5 * SECOND; await desk.play(200); assert.equal(frames.length, 0); } finally { Date.now = clock; }
   await page(); await begins(); await desk.until(STEPS['the first one there'], 40 * SECOND);
-  team().it.place = () => { throw new Error('on purpose'); };
+  scene().it.place = () => { throw new Error('on purpose'); };
   alone = false;
   await desk.play(glass.sooner + 200);
   assert.deepEqual([desk.big.busy(), hooks.weather.thrower(), lies(), told.at(-1)], [false, null, 0, false]);
@@ -250,10 +249,8 @@ test('one that was only dropped on somebody is no throw, and without snow at the
 });
 
 test('nobody plays anything else with a snowball meanwhile, neither for the person nor with each other, until the glass is clear', async () => {
-  await page({ who: [...WHO, 'tux'] }); desk.me('tux').evil = true;
-  await begins();
-  const third = desk.me('tux');
-  assert.ok(!scene().site.members.includes(third)); third.evil = false;
+  await page(); await begins();
+  const { site } = scene(), third = WHO.map(desk.me).find(me => me !== site.loads && me !== site.builds);
   let asks = 0;
   while (told.at(-1) !== false) {
     await desk.world.frame(desk.every);
@@ -266,186 +263,26 @@ test('nobody plays anything else with a snowball meanwhile, neither for the pers
   assert.ok(asks > 20, `${asks}`);
 });
 
-test('everybody who can helps, those who float or were never hit, too: in teams that have room beside each other, each with a catapult and a ball of its own, and they still throw one after the other', async () => {
-  for (const [n, wide, catapults] of [[2, WINDOW, 1], [4, WINDOW, 2], [5, WINDOW, 2], [6, [20, 1580, 520], 3], [10, [20, 1580, 520], 4]]) {
-    const who = [...ALL, 'zeus', 'snail', 'docker'].slice(0, n);
-    await page({ who, windows: [wide], hit: n > 2 ? [0, 1, 2, 0] : [0, 1, 0, 1], lives: false });
-    who.forEach((id, i) => desk.world.place(id, 'w0:top', wide[0] + (wide[1] - wide[0]) * (i + 1) / (n + 1)));
-    desk.runtime.setOptions({ alive: true });
-    await begins();
-    const { site } = scene(), { teams, members, aims, turns } = site;
-    assert.deepEqual(members.map(me => me.design.id).sort(), [...who].sort(), `all ${n}`);
-    assert.equal(teams.length, catapults, `${n} of them`);
-    assert.ok(teams.every(({ x1, x2 }, i) => x1 >= wide[0] - 1 && x2 <= wide[1] + 1 && (!i || x1 >= teams[i - 1].x2 - 1)), 'side by side');
-    assert.ok(teams.every(({ members: its, loads, builds }) => loads && builds && its.length >= 2 && its.length <= 4));
-    assert.ok(aims.length <= glass.most && teams.every((_, i) => turns.includes(i)) && turns.length === aims.length, `${turns}`);
-    await desk.until(() => !scene() || scene().loads, 60 * SECOND);
-    assert.ok(scene(), `${n}: they get that far`);
-    assert.equal(things(), catapults);
-    teams.forEach(({ it }, i) => assert.equal(it.balls.length, turns.filter(k => k === i).length, 'each has the balls it throws'));
-    for (const { x, off, ...team } of teams) for (const name of ['loads', 'makes', 'builds', 'holds']) if (team[name]) assert.ok(Math.abs(team[name].x - x[name]) < 4 * env.S, `${team[name].design.id} is where it ${name}`);
-    desk.every = 16;
-    const bursts = [];
-    let first = null, clear = null;
-    await desk.until(() => { if (now().cover.flying.length) first ??= desk.world.now; if (first && told.at(-1) === false) clear ??= desk.world.now; assert.ok(now().cover.flying.length < 2, 'one in the air'); while (bursts.length < now().cover.burst) bursts.push(desk.world.now); return !any(); }, 60 * SECOND);
-    assert.equal(bursts.length, aims.length);
-    assert.ok(bursts.slice(1).every((at, k) => at - bursts[k] >= own.every), `${n}: ${bursts}`);
-    assert.ok(clear - first < glass.longest, `${n}: ${clear - first} ms`);
-    assert.deepEqual([things(), told], [0, ['building', 'glass', false]]);
-  }
-});
-
-test('whoever does something by itself is called away for it, but nobody from something with somebody else, or from what the person asked for', async () => {
-  const plays = async g => { for (;;) await tick(g); };
-  // (Sent aside by one that leaves at once: nobody asked for what it does then.)
-  await page({ lives: false });
-  const me = desk.me(WHO[1]);
-  hooks.makeRoom([{ x: me.x, y: me.y }], 2, plays); await desk.play(200);
-  assert.deepEqual([me.idle, doing(me)?.id, !!doing(me)?.asked], [false, 'makeRoom', false]);
-  desk.runtime.setOptions({ alive: true });
-  await begins();
-  assert.ok(scene().site.members.includes(me), 'what it did by itself');
-  await page({ lives: false });
-  desk.runtime.commands.run(desk.me(WHO[1]), plays); await desk.play(200);
-  assert.equal(doing(desk.me(WHO[1])).asked, true);
-  const { gen } = desk.me(WHO[1]);
-  desk.runtime.setOptions({ alive: true });
-  await begins();
-  assert.ok(!scene().site.members.includes(desk.me(WHO[1])) && desk.me(WHO[1]).gen === gen, 'what it was asked for');
-  // Two that play with each other go on with that, and the third one alone throws nothing.
-  await page({ lives: false });
-  const [, one, other] = WHO.map(desk.me);
-  desk.runtime.commands.run(one, async g => { hooks.playWith(g.me, [other], async ([a]) => plays(a)); }); await desk.play(200);
-  assert.deepEqual([one.idle, other.idle], [false, false]);
-  const gens = [one.gen, other.gen];
-  desk.runtime.setOptions({ alive: true });
-  assert.ok(await never(20 * SECOND), 'those two go on');
-  assert.deepEqual([one.gen, other.gen], gens);
-});
-
-// ---------- called away, left alone, in time ----------
-const plays = async g => { for (;;) await tick(g); }, FOUR = [...WHO, 'ghost'];
-test('two never burst sooner after each other than they may, however long the frames are', async () => {
-  for (let run = 0; run < 4; run++) {
-    const random = randomFrom(seedOf(`burst${run}`)), bursts = [];
-    await page({ who: FOUR }); await begins(); desk.every = 16; await desk.until(() => now().cover.flying.length, 60 * SECOND);
-    let { burst } = now().cover;
-    for (let k = 0; k < 900 && told.at(-1) !== false; k++) {
-      desk.every = 5 + Math.floor(34 * random());
-      await desk.world.frame(desk.every);
-      if (now().cover.burst > burst) { burst = now().cover.burst; bursts.push(desk.world.now); }
-    }
-    assert.ok(bursts.length > 2 && bursts.slice(1).every((at, k) => at - bursts[k] >= own.every), `${run}: ${bursts}`);
-  }
-});
-
-test('nothing lies there any more in the frame in which the time for it is up', async () => {
-  await page({ who: FOUR }); await begins(); desk.every = 16; await desk.until(() => now().cover.flying.length, 60 * SECOND);
-  // (It flew in the frame that was just played.)
-  const end = desk.world.now + glass.longest;
-  await desk.world.frame(16);
-  while (desk.world.now < end) await desk.world.frame(Math.min(500, end - desk.world.now));
-  assert.deepEqual([desk.world.now, lies(), told.at(-1)], [end, 0, false]);
-});
-
-test('called away while they cheer, one of them ends it for all, and what lies on the glass goes, too', async () => {
-  await page({ who: FOUR }); await begins(); await desk.until(() => scene()?.done, 60 * SECOND); desk.every = 16; await desk.play(100);
-  assert.ok(lies() >= 2 && scene().site.teams.length === 2);
-  desk.runtime.commands.run(scene().site.teams[1].builds, plays);
-  await desk.play(glass.sooner + 100);
-  assert.deepEqual([any(), things(), told.at(-1)], [false, 0, false]);
-});
-
-test('nobody is called away from a game with somebody else, whatever they do in it by themselves', async () => {
-  await page({ who: [...FOUR, 'tux'], lives: false });
-  const ghost = desk.me('ghost'), tux = desk.me('tux');
-  // (Whoever is switched to having a life of its own stops what it does: so that comes first, and a no until they play.)
-  alone = false; desk.runtime.setOptions({ alive: true });
-  const game = async g => { hooks.playWith(g.me, [tux], async ([, its]) => during(its, 'look', () => plays(its))); };
-  await desk.until(() => { hooks.makeRoom([{ x: ghost.x, y: ghost.y }], 2, game); return doing(ghost)?.runs.size === 2; }, 30 * SECOND);
-  await desk.play(300);
-  assert.deepEqual([doing(tux).runs.size, doing(tux).outer.runs.size, doing(tux).outer.asked ?? false], [1, 2, false]);
-  const gens = [ghost.gen, tux.gen];
-  alone = true;
-  await begins(); await desk.play(300);
-  assert.deepEqual([scene().site.members.some(me => me === ghost || me === tux), ghost.gen === gens[0], tux.gen === gens[1]], [false, true, true]);
-});
-
-test('nor sent aside from what the person asked for', async () => {
-  for (const x of [415, 800]) {
-    await page({ who: [...FOUR, 'tux'], lives: false });
-    const tux = desk.me('tux');
-    desk.world.place('tux', 'w0:top', x); desk.runtime.commands.run(tux, plays); await desk.play(100);
-    const { gen } = tux;
-    desk.runtime.setOptions({ alive: true });
-    await begins(); await desk.play(300);
-    assert.deepEqual([scene().site.members.includes(tux), tux.gen], [false, gen], `at ${x}`);
-  }
-});
-
-test('and whoever only stands beside such a one, far from all of it, is left alone, too', async () => {
-  await page({ who: [...FOUR, 'tux', 'bit'], lives: false });
-  const tux = desk.me('tux'), bit = desk.me('bit');
-  for (const [id, x] of [['tux', 245], ['bit', 295], ...FOUR.map((id, k) => [id, 650 + 190 * k])]) desk.world.place(id, 'w0:top', x);
-  desk.runtime.setCompanion('bit', { does: { weather: false } });
-  desk.runtime.commands.run(tux, plays); await desk.play(100);
-  const sent = [], { makeRoom } = hooks;
-  hooks.makeRoom = (...all) => { const was = bit.gen, done = makeRoom(...all); if (bit.gen !== was) sent.push('bit'); return done; };
-  desk.runtime.setOptions({ alive: true });
-  await begins(); await desk.play(300);
-  assert.ok(scene().site.teams.every(({ x1 }) => x1 > 400), 'far from there');
-  assert.deepEqual(sent, []);
-});
-
-test('a no that comes while one of them still tidies up what it did sends nobody aside', async () => {
-  let asked = 0, lets = null;
-  await page({ who: FOUR, lives: false });
-  const ghost = desk.me('ghost'), { makeRoom, takeAlong } = hooks;
-  makeRoom([{ x: ghost.x, y: ghost.y }], 2, async g => { try { await plays(g); } finally { await new Promise(go => { lets = go; }); } });
-  await desk.play(200);
-  let begun = false;
-  hooks.takeAlong = (...all) => (begun = takeAlong(...all)); hooks.makeRoom = (...all) => { asked++; return makeRoom(...all); };
-  desk.runtime.setOptions({ alive: true });
-  await desk.until(() => begun && lets, 60 * SECOND);
-  assert.equal(scene(), null);
-  alone = false; await desk.play(100); lets(); await desk.play(500);
-  assert.deepEqual([asked, scene(), told], [0, null, []]);
-});
-
-test('whoever finds no room in it steps aside, where they stand in the way of all the others', async () => {
-  const who = [...ALL, 'zeus', 'snail', 'docker'];
-  await page({ who, lives: false });
-  who.forEach((id, i) => desk.world.place(id, 'w0:top', WINDOW[0] + (WINDOW[1] - WINDOW[0]) * (i + 1) / (who.length + 1)));
-  desk.runtime.setOptions({ alive: true });
-  await begins();
-  const { teams, members } = scene().site, rest = who.map(desk.me).filter(me => !members.includes(me));
-  assert.ok(members.length >= 5 && rest.length > 0, `${members.length} of them`);
-  await desk.until(() => scene()?.loads, 60 * SECOND);
-  for (const me of rest) for (const { x1, x2 } of teams) assert.ok(!me.anchor || me.anchor.ledge.id !== 'w0:top' || me.x < x1 || me.x > x2, `${me.design.id} at ${me.x} stands between ${x1} and ${x2}`);
-  await desk.until(() => lies() > 0, 20 * SECOND); assert.ok(lies(), 'they throw');
-});
-
 // Any of these at any moment, one to three in a run. What says that it has to end (`no`), and how long it goes on saying so, is checked in every frame. RUNS=500 plays more of them.
 test('whatever happens whenever: the host hears of the glass before anything is there, nothing lies there longer than it may or a moment after a no, and in the end nothing of it is left and nobody is stuck', async () => {
   const clock = Date.now, { mode } = screenMode;
   for (let run = 0; run < Number(process.env.RUNS ?? 30); run++) {
     const random = randomFrom(seedOf(`at you ${run}`)), pick = list => list[Math.floor(random() * list.length)], did = [];
-    let late = 0, no = null, until = 0, first = null, who = WHO, burst = -Infinity, seen = 0;
+    let late = 0, no = null, until = 0, first = null;
     // (After a key they may begin once more, when the person has rested.)
     const says = (ms = Infinity) => { if (no === null || desk.world.now > until) no = desk.world.now; until = Math.max(until, desk.world.now + ms); }, site = () => scene()?.site;
     const HAPPENS = {
       key: () => { desk.hears({ type: 'key', key: 'a' }); says(own.rests); }, wheel: () => { desk.hears({ type: 'activity', wheel: true }); says(own.rests); }, watched: () => { alone = pick([false, null, undefined]); says(); },
       small: () => { desk.snows({ atYou: 'small', started: undefined }); says(); }, off: () => { desk.choose({ kind: 'off' }); says(); }, quiet: () => { screenMode.mode = 'ambient'; says(); },
       sleep: () => { late += pick([1200, 60 * SECOND, 3600 * SECOND]); says(own.rests); }, back: () => { late -= 5 * SECOND; says(own.rests); }, slow: () => { desk.every = pick([120, 400, 900]); }, quick: () => { desk.every = 16; },
-      leaves: () => desk.runtime.setOnScreen(pick(who), false), 'all leave': () => { for (const id of who) desk.runtime.setOnScreen(id, false); says(); }, comes: () => desk.runtime.setOnScreen(pick(who), true),
-      placed: () => { const me = pick(who.map(desk.me).filter(me => me?.anchor)); if (me) desk.world.place(me.design.id, pick(desk.screen.surfaces.length ? ['floor', 'w0:top'] : ['floor']), 300 + 900 * random()); }, 'a window': () => { const l = 1500 * random(), t = 700 * random(); desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l, r: l + 600 * random(), t, b: t + 400 * random(), z: 9 }]; },
+      leaves: () => desk.runtime.setOnScreen(pick(WHO), false), 'all leave': () => { for (const id of WHO) desk.runtime.setOnScreen(id, false); says(); }, comes: () => desk.runtime.setOnScreen(pick(WHO), true),
+      placed: () => { const me = pick(WHO.map(desk.me).filter(me => me?.anchor)); if (me) desk.world.place(me.design.id, pick(desk.screen.surfaces.length ? ['floor', 'w0:top'] : ['floor']), 300 + 900 * random()); }, 'a window': () => { const l = 1500 * random(), t = 700 * random(); desk.screen.occluders = [...desk.screen.occluders, { id: 'front', l, r: l + 600 * random(), t, b: t + 400 * random(), z: 9 }]; },
       'window goes': () => { desk.let([[]]); }, 'window moves': () => { desk.let([[100 + 300 * random(), 1100 + 400 * random(), 300 + 400 * random()]]); }, 
-      picked: () => { const b = (pick([...(site()?.members ?? []), desk.me(pick(who))]) ?? {}).bbox; if (b && desk.mouse.press({ x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 })) desk.mouse.to({ x: b.l, y: b.t - 60 }); }, let: () => desk.mouse.up(),
-      pointer: () => desk.mouse.to({ x: 1600 * random(), y: 900 * random() }), hit: () => { const me = desk.me(pick(who)); if (me) desk.big.struck(me); }, asks: () => { for (const id of who) if (desk.me(id)?.anchor) hooks.weather?.notice?.(desk.me(id)); },
+      picked: () => { const b = (pick([site()?.builds, site()?.loads, desk.me(pick(WHO))]) ?? {}).bbox; if (b && desk.mouse.press({ x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 })) desk.mouse.to({ x: b.l, y: b.t - 60 }); }, let: () => desk.mouse.up(),
+      pointer: () => desk.mouse.to({ x: 1600 * random(), y: 900 * random() }), hit: () => { const me = desk.me(pick(WHO)); if (me) desk.big.struck(me); }, asks: () => { for (const id of WHO) if (desk.me(id)?.anchor) hooks.weather?.notice?.(desk.me(id)); },
     };
     try {
-      who = ALL.slice(0, [3, 3, 2, 5, 7][run % 5]);
-      await page({ who, hit: who.length > 2 ? [0, 1, 2, 0] : [0, 1, 0, 1] });
+      await page();
       Date.now = (was => () => was() + late)(Date.now);
       await begins(); desk.every = pick([16, 50]);
       const { big } = desk, went = () => `run ${run}: ${did.join(', ')}; ${told}`, plan = Array.from({ length: 1 + Math.floor(3 * random()) }, () => [desk.world.now + 22 * SECOND * random(), pick(Object.keys(HAPPENS))]).sort((x, y) => x[0] - y[0]);
@@ -453,8 +290,6 @@ test('whatever happens whenever: the host hears of the glass before anything is 
         while (plan.length && plan[0][0] <= desk.world.now) { const [, what] = plan.shift(); did.push(`${what} at ${scene()?.done ? 'done' : scene()?.fires ? 'fires' : scene()?.loads ? 'loads' : scene() ? 'building' : lies() ? 'lies' : 'over'}`); HAPPENS[what](); }
         await desk.world.frame(desk.every);
         const { cover } = big.now(), there = cover.lying.length + cover.flying.length > 0;
-        // (Never two at once, from however many catapults.)
-        if (cover.burst > seen) { assert.ok(cover.burst === seen + 1 && desk.world.now - burst >= own.every, `${went()}: ${desk.world.now - burst} ms after the last one`); seen = cover.burst; burst = desk.world.now; }
         if (there) { first ??= desk.world.now; assert.equal(told.at(-1), 'glass', went()); assert.ok(desk.world.now - first <= glass.longest + desk.every, `${went()}: ${desk.world.now - first} ms`); } else first = null;
         if (no !== null && desk.world.now < until && desk.world.now - no > glass.sooner + 2 * desk.every) assert.ok(!there && !big.busy(), `${went()}: still there`);
       }
@@ -465,8 +300,7 @@ test('whatever happens whenever: the host hears of the glass before anything is 
       assert.match(told.join(), /^(building,(glass,)?false,?)+$/, went());
       desk.mouse.up();
       await desk.play(6 * SECOND);
-      // (Some hide for a moment in a move of their own.)
-      for (const id of who) { const me = desk.me(id); if (me && !me.moving && me.anchor) { await desk.until(() => me.alpha > 0, 20 * SECOND); assert.ok(Number.isFinite(me.rot), `${went()}: ${id}`); } }
+      for (const id of WHO) { const me = desk.me(id); if (me && !me.moving && me.anchor) assert.ok(Number.isFinite(me.rot) && me.alpha > 0, `${went()}: ${id}`); }
       assert.deepEqual(desk.errors.map(String), [], went());
     } finally { Date.now = clock; screenMode.mode = mode; await closes(); }
   }

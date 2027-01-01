@@ -355,6 +355,19 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   };
 
   // ---------- the overlays ----------
+  // Whose page says the notice about flashing light (`says_notice` in src-tauri/src/overlay/mod.rs): the one that has it for as long
+  // as somebody is there, else the first with somebody. The app looks once a second whether that is another one now: app.look() does.
+  let noticeAt = null;
+  const saysNotice = () => {
+    if (!notice || kept.store['desktop.flashingTold'] || app.hidden) return null;
+    const able = [0, 1].filter(i => app.windows[`overlay-${i}`]?.ready && app.cast.some(m => m.monitor === i));
+    return able.includes(noticeAt) ? noticeAt : able[0] ?? null;
+  };
+  app.look = () => {
+    const at = saysNotice();
+    if (at !== noticeAt && at !== null) app.windows[`overlay-${at}`].send({ type: 'firstStart', hint: null, notice, offer: null, revisions: null });
+    noticeAt = at;
+  };
   app.openOverlay = async i => {
     const label = `overlay-${i}`;
     const win = await open(label, 'overlay.html', async (self, command, args, tell) => {
@@ -364,13 +377,18 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.number = ++app.pages;
         const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
-          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, notice: kept.store['desktop.flashingTold'] ? null : notice, offer: app.offerShown ? null : app.offer }),
+          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }), notice: saysNotice() === i ? notice : null,
           debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
+        if (config.notice) noticeAt = i;
         app.attached?.(label);
         return config;
       }
       if (command === 'first_start') {
-        if (i !== 0 || !self.ready || args.page !== self.number) return false;
+        if (!self.ready || args.page !== self.number) return false;
+        if (args.kind === 'flashing' ? !args.shown && saysNotice() !== i : i !== 0) {
+          if (args.kind === 'flashing' && noticeAt === i) noticeAt = null;
+          return false;
+        }
         if (args.kind === 'hint' && hint && !kept.store['desktop.hinted']) {
           if (args.shown) kept.store['desktop.hinted'] = '1';
           return true;
