@@ -185,6 +185,7 @@ test('rescues compare all classes, honor a switch and retry once on loss', async
   const { a, act, w } = await desk(t);
   w.screen.surfaces.push({ ...WINDOW, id: 'other', y: 200 });
   a.does = { ...a.does, wormhole: false };
+  a.design = { ...a.design, moves: { ...a.design.moves, travel: [] } };      // (who has ways of its own takes none of these)
   const { best, choices } = trips.compare(a, 'back');
   assert.equal(best.name, 'jetpack');
   assert.ok(choices.some(c => c.rank === 4));
@@ -217,7 +218,7 @@ test('under a window it walks the few steps to the free floor beside it, and no 
   w.screen.surfaces.push({ ...WINDOW, id: 'shelf', y: 200 });
   over(0, 1350); await w.frame();
   const { best, choices } = trips.compare(a, 'moveOn');
-  assert.equal(best.name, 'jetpack');
+  assert.deepEqual([best.name, best.size], ['hop', 'small']);
   assert.equal(best.spot.ledge.id, 'shelf');
   assert.ok(!choices.some(c => c.name === 'walk'));
 });

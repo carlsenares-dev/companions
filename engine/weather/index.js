@@ -247,7 +247,7 @@ export function createWeather(host, { createBig = null } = {}) {
     }
     const flaky = calm?.matches ? calmer : kind;
     if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
-    if (gap) { endFlakes(flakes); more.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
+    if (gap) { inAir ||= flakes.on || falling(); endFlakes(flakes); more.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     if (!opens && look() === false) return;
     const turn = shower ? countedSince(wall, began, chosen.often) : counted;
     if (turn !== counted) { counted = turn; fightsNow(); }
@@ -362,9 +362,22 @@ export function createWeather(host, { createBig = null } = {}) {
   // For a run of a Show me: where that one is, or on that stretch of its edge ([x1, x2]), snow comes down very fast, for as long as that run goes on. And whether it still does (above.js).
   const snowsOn = (g, where) => { if (field && on()) above.begin(g, field, where); }, comes = g => above.comes(g);
 
+  // A window that comes and covers the whole page (another Space with one in full screen) takes all flakes with it at once: also those of a snowfall somebody has just asked for, they saw it where they were then.
+  let filledBy = [], filledAt = -Infinity, inAir = false;
+  const isThere = id => world.windowList().some(w => w.id === id);
+  function covers() {
+    const comes = !field.open && field.full.some(id => !filledBy.includes(id)), were = inAir || flakes.on || falling();
+    if (!field.open) filledBy = field.full; else if (filledBy.length) filledBy = filledBy.filter(isThere);      // (something small in front of it, a dialog, comes and goes: it has been there all along)
+    inAir = false;
+    if (!comes || !were) return;       // (one that was there before any: whoever asks for snow then is to see some)
+    filledAt = wall;
+    endFlakes(flakes); more.end();
+  }
+
   // The flakes: whether any come, and those in the air.
   function fall(still, dt) {
     measure();
+    covers();
     if (stoppedAt && wall - stoppedAt >= clearing.flakes) { if (flakes.on || falling()) { endFlakes(flakes); more.end(); } return; }
     if (still) { if (falling() || flakes.on) { endFlakes(flakes); more.end(); } return; }
     let whole = false;
@@ -387,7 +400,10 @@ export function createWeather(host, { createBig = null } = {}) {
   }
   // It snows, but no flakes are made for it: they would cost the battery or a page that is busy enough, or there is nobody to see them.
   // Where windows leave nothing to see of it there are none either, and none lie on anybody or get caught, but for the first moments of a snowfall somebody asked for: that one is an answer.
-  const unseen = () => !field.open && !(shower?.start === chosen.started && wall - Math.max(chosen.started, answers) < kind.open.asked);
+  const unseen = () => {
+    const since = Math.max(chosen.started, answers);
+    return !field.open && !(shower?.start === chosen.started && wall - since < kind.open.asked && !(filledAt > since));
+  };
   const spared = () => saving() || idle() > without.idle || cast().length > without.companions || pace.slow === counted
     || unseen();
 

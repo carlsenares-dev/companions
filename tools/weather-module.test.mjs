@@ -1389,6 +1389,41 @@ test('where windows leave nothing to see of it, it snows no flakes, asks for no 
     assert.equal(flakes(page) > 0, settles, `asked for here: ${settles}, ${flakes(page)}`);
   }
 });
+test('a window that comes and covers the whole page takes the flakes with it at once, also just after somebody asked for them', () => {
+  const full = { full: [0, 0, W, H] };
+  for (const [what, after] of [['in the first moments', 5 * SECOND], ['later', 30 * SECOND]]) {
+    const page = open(APART);
+    page.snow(); page.play(after, 100);
+    assert.ok(flakes(page) > 0, `${what}: ${flakes(page)} before`);
+    page.see(full); page.frame(); page.frame();
+    assert.equal(flakes(page), 0, `${what}: none over it`);
+    for (let s = 0; s < 20; s++) { page.play(SECOND, 100); assert.equal(flakes(page), 0, `${what}: nor ${s + 1} s later`); }
+    // Another one of that size, then back to where there is sky.
+    page.see({ other: [0, 0, W, H] }); page.play(SECOND, 100);
+    assert.equal(flakes(page), 0, `${what}: nor over another one`);
+    page.see(APART); page.play(3 * SECOND, 100);
+    assert.ok(flakes(page) > 0, `${what}: there again`);
+    // Asked for while it is there already: that one is seen, as an answer.
+    page.see(full); page.play(20 * SECOND, 100);
+    page.snow(); page.play(5 * SECOND, 100);
+    assert.ok(flakes(page) > 0, `${what}: asked for over it`);
+    page.weather.destroy();
+  }
+});
+test('also when the page was still for a while in between; but not when something small in front of one that was there already goes', () => {
+  const full = { full: [0, 0, W, H] };
+  const page = open(APART);
+  page.snow(); page.play(5 * SECOND, 100);
+  assert.ok(flakes(page) > 0);
+  page.see(full); page.frame(2200);
+  for (let s = 0; s < 20; s++) { page.play(SECOND, 100); assert.equal(flakes(page), 0, `${s + 1} s later`); }
+  page.snow(); page.play(3 * SECOND, 100);
+  assert.ok(flakes(page) > 0, 'asked for over it');
+  page.see({ ...full, dialog: [600, 300, 1000, 500] }); page.play(2 * SECOND, 100);
+  page.see(full); page.frame(); page.frame();
+  assert.ok(flakes(page) > 0, 'the dialog is gone, the snow goes on');
+  page.weather.destroy();
+});
 // A window that covers the whole page, with one behind it; and a small one in front of that.
 const FULL = { behind: A, full: [0, 0, W, H] }, DIALOG = { dialog: [600, 300, 1000, 500] };
 test('in front of a window that covers the whole page it snows once that is switched on: as many flakes as where there is none, also with a small one in front of it', () => {
