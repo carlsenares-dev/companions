@@ -15,10 +15,11 @@
 //   icon(app, name) an app's own icon, an element
 //   version()      the row with the app's version (versionRow in ui/menu/host-rows.js)
 //   licenses()     shows them
+//   trials         the row of the part for trying things, in a test version only (trials/part.js)
 import { PART as ACCESS } from './access.js';
 import { appKey, APPS_PAGES, APPS_PAGES_OFF } from './store.js';
 
-export function menuRows({ text, store, dock, start, overFullScreen, places, noInside = [], isFine, access, pictures, icon, version, licenses }) {
+export function menuRows({ text, store, dock, start, overFullScreen, places, noInside = [], isFine, access, pictures, icon, version, licenses, trials = null }) {
   const place = (which, label) => ({ key: `place:${which}`, label, on: store.placeOn(which), set: on => store.setPlace(which, on) });
 
   // Each app has one choice: everywhere, only its windows, or never. While nobody goes inside any app (`contents`), and for one that has
@@ -78,7 +79,7 @@ export function menuRows({ text, store, dock, start, overFullScreen, places, noI
         access && { key: ACCESS, element: access.element }, pictures && access && given && icons.on && { key: 'pictures', element: pictures }].filter(Boolean);
     },
     size: () => (isFine() ? [{ key: 'extraSharp', label: text('extraSharp'), hint: text('extraSharpCosts'), on: store.extraSharp(), set: store.setExtraSharp }] : []),
-    about: () => [version(), { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('settings.open'), go: licenses }],
+    about: () => [version(), { key: 'licenses', label: text('licenses'), hint: text('licensesHint'), text: text('settings.open'), go: licenses }, trials].filter(Boolean),
   };
 }
 

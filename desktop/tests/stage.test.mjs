@@ -46,10 +46,23 @@ test('the app has the whole settings menu and every file its pages import', t =>
     if (!file.endsWith('.js')) continue;
     const code = readFileSync(join(out, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
     for (const [, from] of code.matchAll(/\b(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      if (from.startsWith('./trials/')) continue;            // (only a test version has it, the next test)
       const wants = relative(out, resolve(out, dirname(file), from)).replaceAll('\\', '/');
       assert.ok(existsSync(join(out, wants)), `${file} wants ${wants}`);
     }
   }
+});
+
+test('only a test version has the part for trying things', t => {
+  const env = { ...process.env, COMPANIONS_TRIALS: undefined }, run = (args, more = {}) => {
+    const out = temp(t);
+    execFileSync(process.execPath, [join(desktop, 'scripts/stage.mjs'), '--out', out, ...args], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...env, ...more } });
+    return { folder: existsSync(join(out, 'app/trials')), says: /TRIALS = (\w+);/.exec(readFileSync(join(out, 'app/has-trials.js'), 'utf8'))[1] };
+  };
+  assert.deepEqual(run([]), { folder: false, says: 'false' });
+  assert.deepEqual(run(['--crates']), { folder: false, says: 'false' }, 'a build');
+  assert.deepEqual(run(['--trials']), { folder: true, says: 'true' });
+  assert.deepEqual(run([], { COMPANIONS_TRIALS: '1' }), { folder: true, says: 'true' }, 'from the environment, through the app\'s build');
 });
 
 test('the settings window gets what makes a companion from a skin, a drawing or an app\'s icon, the editor and the live preview', t => {

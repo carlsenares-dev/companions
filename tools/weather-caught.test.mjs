@@ -88,6 +88,50 @@ test('a middle one catches a companion the first time, the next one bowls it ove
   assert.deepEqual(got, { bit: ['stuck', null, 'stuck', null], fox: ['stuck', null] });
 });
 
+test('one that comes down beside them and only brushes them with its edge closes round nobody, whatever its size; the next one that comes down on them does', async () => {
+  await page('bit');
+  const me = desk.me('bit'), half = me.shapes.normal.bw * me.s / 2;
+  for (const side of [1, -1]) {
+    const x = me.x;
+    await drops('bit', 7, side * (half + R(7) * 0.6));
+    for (const end = desk.world.now + 1.2 * SECOND; desk.world.now < end && ball(); await desk.play(1)) assert.ok(!ball().shell && !ball().riders.length, 'it closes round nobody');
+    assert.ok(Math.abs(me.x - x) < 12 * S, `from ${x} to ${me.x}`);
+    await wellAgain('bit');
+    await another();
+  }
+  await drops('bit', 7, half * 0.8);
+  assert.equal(await touches(), 'stuck', 'on its shoulder');
+});
+
+test('a hand that is past somebody before it lets go has hit them all the same, with one of any size, and from wherever it holds it', async () => {
+  for (const [r, speed] of [[4, 900], [7, 900], [15, 900], [15, 1500]]) {
+    await page('bit');
+    const me = desk.me('bit'), { gen } = me;
+    await throws('bit', speed, { r, from: -200 });
+    assert.ok(desk.mouse.at.x > me.bbox.r, `${speed}: let go at ${desk.mouse.at.x}, behind ${me.bbox.r}`);
+    await desk.play(200);
+    assert.notEqual(me.gen, gen, `a ball of ${r} units, ${speed} units a second`);
+  }
+  // Away from somebody it hits nobody.
+  await page('bit');
+  const me = desk.me('bit'), { gen } = me;
+  await throws('bit', -900, { r: 7, from: -70 });
+  await desk.play(300);
+  assert.equal(me.gen, gen);
+});
+
+test('nobody ducks out of the way of a large one, nor does one fly through them because the last one has just hit them', async () => {
+  await page('bit');
+  for (let k = 0; k < 6; k++) {
+    desk.world.place('bit', 'w0:top', 800); await desk.play(50);
+    await throws('bit', 450, { r: 15 });
+    let taken = false;
+    for (const end = desk.world.now + 1.5 * SECOND; desk.world.now < end && !taken; await desk.play(1)) taken = !!ball()?.riders.length;
+    assert.ok(taken, `the ${k + 1}th`);
+    await another();
+  }
+});
+
 test('a small one doesn\'t catch anybody, and a large one is as it was', async () => {
   for (const r of [own.size, hits.middle - 0.2, hits.large + 0.2]) {
     await page();

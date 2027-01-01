@@ -73,7 +73,7 @@ export const SNOW_WEATHER = {
   prints: { deep: 1, most: 0.35, again: 0.02, packs: [0.2, 0.45, 3], keeps: 1, stride: 7, apart: 3, wide: 2, ball: 0.3, leap: 40 },
 
   // A ball that hits somebody (hits.js). From `middle` on, its radius in pixels of the one it hits, it's a middle one: that bowls it over, a small one
-  // makes it flinch. For `again` after a hit every other one flies through it. With its `many`th hit `within` that time it ducks for `ducks` afterwards.
+  // makes it flinch. For `again` after a hit every other one flies through it. With its `many`th hit `within` that time it ducks for `ducks` afterwards. (Not a `large` one of the person's: that hits them whenever it comes.)
   // A sleeper wakes from a small one with this chance (`wakes`). Within `edge` units of the end of a window it falls off there. A ball that comes from
   // above, with less than `aslant` of its speed sideways, knocks it over to the side it didn't hit.
   // Every second middle one that the person threw or dropped catches it instead (`caught`).
