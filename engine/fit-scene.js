@@ -92,8 +92,9 @@ function limbsOf(design, view) {
 function measured(design, view) {
   const rest = standsAtRest(design, view), parts = {};
   if (!rest) return { parts, wrist: 0 };
+  const { design: figure, pose: atRest } = rest;
   // (One at a right angle is there as squares, with the limb they are of.)
-  const built = pose => { const all = buildCompanion(rest.design, { ...rest.pose, ...pose }, 0).layers.flatMap(({ limb, of = limb }) => of ?? []); return kind => all.filter(one => one.kind === kind); };
+  const built = pose => { const all = buildCompanion(figure, { ...atRest, ...pose }, 0).layers.flatMap(({ limb, of = limb }) => of ?? []); return kind => all.filter(one => one.kind === kind); };
   const still = built({}), outward = ({ which, angle }) => (which === 'L' ? angle : -angle), hangs = Object.fromEntries(still('arm').map(arm => [`arm${arm.which}`, outward(arm) + LITTLE]));
   const turned = built({ ...hangs, tail: LITTLE, legTurns: still('leg').map(() => LITTLE) });
   const add = (part, { pivot: [right, down], angle }, after, way = 1) => { if (Math.abs(after.angle - angle) > NONE) parts[part] = [right, -down, angle * way]; };

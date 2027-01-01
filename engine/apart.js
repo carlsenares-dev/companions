@@ -5,11 +5,14 @@
 // (a fall, a game cut short, a window moved with somebody on it) is put right afterwards: createLooks() sees two that rest
 // over each other, and one of them steps aside.
 import { clockNow } from './clock.js';
+import { env } from './core.js';
 import { cast, bodyAt, spotPoint, spotScale, takesPlace } from './companion.js';
 import { unseen } from './cover.js';
 import { props } from './stage.js';
 
 const LEAST = 20;              // no two stand closer than this, from feet to feet, however small they are (pixels of a drawing)
+const NEAR = 110;              // from feet to feet: farther away than this, nobody is near (pixels of a drawing)
+const CROWDED = 0.05;          // so much a place counts at least, however many are near it, next to one with nobody near
 const TOUCH = 3;               // their bodies may be over each other by so much (pixels of the smaller one's drawing)
 
 // The stretches of a surface that the others leave free for `me`: free(lo, hi, y, s, body) → [[from, to], ...], where its
@@ -52,6 +55,22 @@ export function leftFree(me, lo, hi, y, body, { own = null, ...how } = {}) {
     free = free.flatMap(([a, b]) => (to <= a || from >= b ? [[a, b]] : [[a, from], [to, b]].filter(([u, v]) => u <= v)));
   }
   return free;
+}
+// How much a place counts for one that goes somewhere by itself, by how close others are to it or are going to be: likes(x, y) → 1 where
+// nobody is near, less the closer they are and the more there are, and never nothing. It only weighs what chance decides, so they
+// spread over the screen without having places of their own, and two do end up side by side now and then. (Those behind
+// windows don't count: nobody sees them there. Who goes to somebody on purpose doesn't ask.)
+export function roomAround(me) {
+  const others = cast.filter(o => o !== me && takesPlace(o) && !unseen(o)).map(o => (o.dest && spotPoint(o, o.dest)) || { x: o.x, y: o.y });
+  return (x, y) => {
+    let likes = 1;
+    for (const o of others) {
+      const near = Math.hypot(o.x - x, o.y - y) / (NEAR * env.S);
+      if (near < 1) likes *= near ** 2;                        // (whoever is nowhere, NaN, is not near)
+      if (likes <= CROWDED) return CROWDED;
+    }
+    return likes;
+  };
 }
 // The place in such stretches that is closest to x, or null.
 export const closestIn = (free, x) => free.reduce((best, [a, b]) => {

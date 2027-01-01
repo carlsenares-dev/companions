@@ -41,11 +41,11 @@ async function throwsAt(id = 'clawd', { r = own.size, takes = async () => { awai
   await desk.until(() => !ball(), 8 * SECOND);               // (a middle one may roll on with them first)
   assert.notEqual(me(id).gen, gen, `${id} takes notice of it`);
 }
-// Until its reaction is over: what came of it.
+// Until its reaction is over: what came of it. (`flew`: back to the person, beside the pointer or, every second one, against the glass: tools/weather-glass.test.mjs.)
 async function goesOn(id = 'clawd') {
   const got = { looked: false, made: false, held: false, flew: false };
   await desk.until(() => {
-    got.looked ||= looks(id); got.made ||= makes(id) || ball()?.offer?.g.me === me(id); got.held ||= !!ball()?.offer?.ready; got.flew ||= returns() && ball().state === 'flying';
+    got.looked ||= looks(id); got.made ||= makes(id) || ball()?.offer?.g.me === me(id); got.held ||= !!ball()?.offer?.ready; got.flew ||= (returns() && ball().state === 'flying') || !!hooks.weather.glass()?.ball;
     return me(id).idle || (got.held && desk.boxes());
   }, 30 * SECOND);
   return got;
@@ -183,6 +183,7 @@ test('on its way it hits nobody and has no boxes', async () => {
   desk.runtime.setCompanion('cursor', { size: 2 });
   await desk.play(300);
   await throwsAt('cursor', { from: -360 });                                  // (so Cursor has something to do, and isn't hit again for a while)
+  desk.hears({ type: 'key' });                                            // (it throws none back: the first one that comes back is Clawd's, and that goes to the pointer)
   await desk.until(() => me('cursor').idle, 30 * SECOND);
   await desk.play(back.again);
   await throwsAt('clawd', { from: 300 });

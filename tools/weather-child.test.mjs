@@ -347,7 +347,8 @@ test('those who go up there for it have that one in mind the whole way, and give
   for (const spoils of [false, true]) {
     // Two on the ground, where none lies; and up there is one of the person's own that is to have one.
     const man = await big({ who: WHO }); only('none');
-    WHO.forEach((id, i) => desk.world.place(id, 'floor', man.x - 60 + 120 * i));
+    // (Beside the window, where nothing is over them: under it they would go somewhere else at once.)
+    WHO.forEach((id, i) => desk.world.place(id, 'floor', 60 + 80 * i));
     for (let x = S / 2; x < 1600; x += S) hooks.weather.take(FLOOR, x, 99);
     await desk.play(100); man.stack[0].waited = MOST;
     const things = hooks.weather.things(desk.me('bit'));

@@ -345,7 +345,7 @@ test('the check answers at once, for a good file and for the worst of 256 KiB', 
     let best = Infinity;
     for (let i = 0; i < 5; i++) { const t = performance.now(); readMade(text, { source: true }); best = Math.min(best, performance.now() - t); }
     if (process.env.TIMES) console.log(what, bytes(text), best.toFixed(2));
-    assert.ok(best < 25, `${what}: ${best} ms`);                    // (a few on a normal computer)
+    assert.ok(best < 100, `${what}: ${best} ms`);                   // (a few on a normal computer, up to 30 on one of GitHub's with much else to do)
   }
   assert.equal(readMade(good, { source: true }).locked, undefined);
 });

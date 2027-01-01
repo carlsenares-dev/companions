@@ -6,6 +6,10 @@
 // comes while the person works, or while one lies on the page already, and it is aimed beside where the pointer was a moment ago, never at it (teasing.js throws one that comes closer, by rules of its own). If they begin to work meanwhile, it does
 // something else with it (endings.js). Where it can't be thrown to, because it's too far, too close, or something is in between, it is held out as ever.
 //
+// Every second one goes somewhere else: at the person themselves, against the glass of the screen (glass.js), and whoever threw it laughs. Where there is no free place for that, it's a game of catch again.
+//
+// Who doesn't want any snow thrown at them ("Snow thrown at you") gets each held out.
+//
 // Everybody throws with what it has: with an arm, or, without hands or as small as the ball, with a kick.
 import { env, tick, wait, animate, lerp, easeOut, easeInOut } from '../core.js';
 import { clockNow } from '../clock.js';
@@ -21,9 +25,11 @@ import { leanBack, kickHop } from '../abilities/snowballfight.js';
 import { stands } from './hits.js';
 import { eyeLine } from './reactions.js';
 
-// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. free(): nobody throws one at anybody else just now; until then it is held out. What this gives: that part of a reaction, throwsBack(g).
-export function createThrowBack({ kind, ball, offers, resting = () => 0, free = () => true }) {
+// resting(): how long the person hasn't worked (runtime/README.md, Weather); not known, nobody throws one back. free(): nobody throws one at anybody else just now; until then it is held out. glass: glass.js, and laughs(g, dir): what it does when that one
+// has burst there. wanted(): the person wants snow thrown at them. What this gives: that part of a reaction, throwsBack(g).
+export function createThrowBack({ kind, ball, offers, glass = null, laughs = async () => {}, resting = () => 0, free = () => true, wanted = () => true }) {
   const own = kind.back;
+  let atGlass = false;                                   // whether the next one goes against the glass
   let last = -Infinity;                                  // when somebody on this page threw one back
 
   // Where it is to lie: { dir: to which side of it that is, x, y: how high the pointer was, close: too close to its thrower for a throw }. Null: the person is busy,
@@ -53,23 +59,42 @@ export function createThrowBack({ kind, ball, offers, resting = () => 0, free = 
     const { me } = g, p = me.pose, to = aim(me);
     if (!to) return false;
     keeps(low ? atFeet : inHand);
-    if (to.close || !free() || !ball.reaches(to.x, to.y)) return true;
+    if (!wanted() || !free()) return true;
+    const place = atGlass && glass?.placeFor(me), its = place ? Math.sign(place.x - me.x) || to.dir : to.dir;
+    if (!place && (to.close || !ball.reaches(to.x, to.y))) return true;
     // Back as far as it goes, and a moment longer: here it comes.
     const look = everyFrame(g, () => watches(me, pointerAt()));
     if (!low) p[arm] = 'up';
-    await leanBack(look, to.dir, own.winds, own.leans);
+    await leanBack(look, its, own.winds, own.leans);
     await wait(own.stays, look);
+    if (place) {
+      const how = await throwsAtGlass(g, { arm, low }, threw);
+      if (how !== null) return how;
+    }
     const at = aim(me), goes = !!at && !at.close && free() && ball.lob(at.x, at.y, me);
     if (!goes) {
       if (!low) p[arm] = 'hold';
-      await animate(own.winds / 2, g, t => { me.rot = -to.dir * own.leans * (1 - easeOut(t)); });
+      await animate(own.winds / 2, g, t => { me.rot = -its * own.leans * (1 - easeOut(t)); });
       return !!at;
     }
     threw();
+    atGlass = !!glass;
     const thrown = clockNow(), follow = everyFrame(g, () => watches(me, ball.now()));
     if (low) await kickHop(follow, to.dir, own.leans); else await swings(follow, to.dir, arm);
     // Its eyes go along with the ball until it lies there.
     while (clockNow() - thrown < own.watches && ball.now()?.state === 'flying') await tick(follow);
+    return false;
+  }
+  // Out of the screen with it. False: it's thrown. Null: there is no place for it any more, it still has it.
+  async function throwsAtGlass(g, { arm, low }, threw) {
+    const { me } = g, at = aim(me) && wanted() && free() ? glass.placeFor(me) : null, its = at && ball.gives(g);
+    if (!its) return null;
+    threw();
+    atGlass = false;
+    const one = glass.flies(its, at), dir = Math.sign(at.x - me.x) || 1, follow = everyFrame(g, () => watches(me, one));
+    if (low) await kickHop(follow, dir, own.leans); else await swings(follow, dir, arm);
+    while (one.state === 'flying') await tick(follow);
+    if (one.state === 'burst') await laughs(everyFrame(g, () => watches(me, pointerAt() ?? one)), Math.sign((pointerAt() ?? one).x - me.x) || dir);
     return false;
   }
   // The rest of a throw with an arm: over it goes, after the ball, and back up again.

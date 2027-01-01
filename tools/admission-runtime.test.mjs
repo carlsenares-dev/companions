@@ -43,8 +43,12 @@ registerHooks({ load(url, context, next) {
       .replace('noticed || playWithPointer', 'noticed || state.pointer || playWithPointer');
     source += '\nexport { somethingOfItsOwn, dwell };';
   }
-  if (url.endsWith('/engine/weather/index.js')) source = source.replace('return { set, step, drawBehind,', `
-    return { plays, wake, flake() { since = wall - notices.within; flakes.seen = 1; }, set, step, drawBehind,`);
+  if (url.endsWith('/engine/weather/index.js')) {
+    const own = source.replace('return { set, step, nobody,', `
+    return { plays, wake, flake() { since = wall - notices.within; flakes.seen = 1; }, set, step, nobody,`);
+    assert.notEqual(own, source, 'what the weather gives back begins otherwise now');
+    source = own;
+  }
   if (url.endsWith('/engine/weather/goingup.js')) source = source.replace('things, plays,', 'things, plays, meet,');
   if (url.endsWith('/engine/abilities/playerarmor.js')) source += '\nexport { duelling, lostBy, setOf };';
   if (url.endsWith('/engine/abilities/latereply.js')) source += '\nexport { answerLater };';

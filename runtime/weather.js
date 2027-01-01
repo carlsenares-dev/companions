@@ -5,13 +5,13 @@
 import { cast } from '../engine/companion.js';
 import { clamp } from '../engine/core.js';
 import { hooks } from '../engine/hooks.js';
-import { SHOWER_AGO, WEATHER_PILES, beginsSnow, helpingsOf, isWeather, knowsOften, oneMore, snowsAlways } from '../engine/weather-options.js';
+import { SHOWER_AGO, SNOW_AT_YOU, WEATHER_PILES, beginsSnow, helpingsOf, isWeather, knowsOften, oneMore, snowsAlways } from '../engine/weather-options.js';
 import { SNOW_TIMES } from '../engine/weather/snow-times.js';
 import { beganAt, snowsUntil, snowToStop, snowedBetween } from '../engine/weather/showers.js';
 import { report } from './clock.js';
 
 // Where each choice is saved, in this order: whoever hears of a kind from the store has the rest by then.
-const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
+const KEYS = { started: 'weather.started', more: 'weather.more', often: 'weather.often', piles: 'weather.piles', balls: 'weather.balls', atYou: 'weather.atYou', bottom: 'weather.bottom', overFull: 'weather.overFull', calm: 'weather.calm', kind: 'weather' };
 const HINTED = 'weather.hinted';             // whether a person has thrown a snowball: from then on nobody says how any more
 // Thrown out of draw() when the weather failed, and is gone: the frame has to be drawn again without it.
 export const WEATHER_GONE = new Error('The weather failed.');
@@ -24,8 +24,8 @@ function timesOf(value) {
 
 // `things(failed)` opens a group of things that can be grabbed (things.js), `hittable(me, at)` and `strike(me, reaction, failed)`
 // are for what hits a companion (strike.js). `hinting()`: the host has a hint of its own to say. `dances()`: engine/together.js, with
-// what everybody dances, or null while that isn't here. `failed(text)` hears that it ended with an error.
-export function createWeatherSlot({ controls, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
+// what everybody dances, or null while that isn't here. `bigSnow` is the host's word on the big snowballs (README.md), null without. `failed(text)` hears that it ended with an error.
+export function createWeatherSlot({ controls, bigSnow = null, load, store, idle, resting, saving, hinting = () => false, dances = () => null, things, hittable, strike, failed: tell = () => {} }) {
   // As saved. A name this version doesn't know (a newer one's) stays saved and counts as the default.
   const saved = {};
   for (const field of Object.keys(KEYS)) saved[field] = store.get(KEYS[field]);
@@ -42,11 +42,12 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     more: times.started > endAt(wall) ? helpingsOf(saved.more, times.started) : 0,
     piles: WEATHER_PILES.includes(saved.piles) ? saved.piles : 'slowly',
     balls: balls(),
+    atYou: SNOW_AT_YOU.includes(saved.atYou) ? saved.atYou : 'all',
     bottom: String(saved.bottom) === 'true',
     overFull: String(saved.overFull) === 'true',
   });
   // The same with the names as they are saved, also those this version doesn't know: what a way back puts there again.
-  const chosen = () => ({ ...options(), ...Object.fromEntries(['kind', 'often', 'piles'].filter(field => saved[field] != null).map(field => [field, saved[field]])) });
+  const chosen = () => ({ ...options(), ...Object.fromEntries(['kind', 'often', 'piles', 'atYou'].filter(field => saved[field] != null).map(field => [field, saved[field]])) });
   let rules, settling = null;
   const inForce = (wall = Date.now()) => rules ? rules.apply(options(wall)) : options(wall);
   const on = () => isWeather(rules ? rules.kind() : saved.kind);
@@ -143,7 +144,7 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
     const oops = e => (grabs === mine && it ? fail(e) : report(e));   // (it's on its way out, or not there yet: only said)
     const mine = grabs = things(oops);
     wentOff = null;
-    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone, dances,
+    return make({ cast: () => cast, idle, resting, saving, wallNow: () => Date.now(), report, hintDue, hintDone, dances, bigSnow,
       things: { add: thing => { const wall = Date.now(); if (on() && balls() && !clears(wall, endAt(wall))) mine.add(thing); }, remove: mine.remove, open: mine.open, lets: mine.lets },
       hittable: rules ? (...args) => shows || !on() ? 'no' : hittable(...args) : hittable, strike: (me, reaction) => grabs === mine && strike(me, reaction, oops) });
   }
@@ -173,6 +174,7 @@ export function createWeatherSlot({ controls, load, store, idle, resting, saving
   // Each frame, once the world was read and before anybody moves.
   function step(now) {
     if (it && !cast.length && !wanted()) end();        // (nobody sees it clear away; left as it is, it would count as going on until somebody comes)
+    else if (it && !cast.length) it.nobody?.();
     if (!load || failed || !cast.length || !(it || wanted())) return;
     const wall = Date.now(), ended = endAt(wall), clearing = clears(wall, ended), newStop = ended > 0 && ended !== toldEnd;
     if (!it && clearing) return;

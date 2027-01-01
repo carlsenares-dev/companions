@@ -125,7 +125,7 @@ test('after it stayed open, the app hears once nothing is unsaved any more, and 
 test('what was refused stays said when everything else is saved, but not what was only the same thing twice', async () => {
   for (const [why, last] of [['It is gone.', `Alex: It is gone. My companion: Full.${AGAIN}`], ['Full.', null]]) {
     let wrong = [{ about: 'My companion', why: 'Full.' }];
-    const { closing, done, said } = setUp({ notSaved: () => wrong, every: 5 }), save = later();
+    const { closing, done, said } = setUp({ notSaved: () => wrong, every: 5, limit: 5000 }), save = later();
     closing.track(last ? 'Alex' : 'My companion', save.promise);
     const closed = closing.close(1);
     save.end({ refused: { text: why } });

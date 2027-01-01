@@ -125,20 +125,21 @@ async function playStory(seed, omit = new Set(), stopAtBlackout = false) {
   const trace = [];
   let blackout;
   const show = () => cast.filter(id => world.me(id) && shown(world.me(id)));
-  const check = () => {
-    const ink = visibleInk(picture);
+  // (One that arrives where a window has come meanwhile sees that as it gets there, and has set off again a second later.)
+  const over = me => (!shown(me) || me.moving || me.fall || me.held || me.sleeping || !me.anchor ? null : againstInk(me, picture, visibleInk(picture)));
+  const check = async () => {
     for (const id of cast) {
       const me = world.me(id);
       assert.ok(me && world.runtime.inspect.cast.includes(me), `${id} is missing from cast`);
-      if (!shown(me) || me.moving || me.fall || me.held || me.sleeping || !me.anchor) continue;
-      const shared = againstInk(me, picture, ink);
+      for (const end = world.now + 1500; over(me) && world.now < end;) await world.frame(frame);
+      const shared = over(me);
       assert.equal(shared, null, JSON.stringify({ id, surface: ledgeOf(me), body: me.bbox, ...shared }));
     }
     assert.deepEqual(world.errors, []);
   };
   try {
     await world.play(4600, frame);
-    check();
+    await check();
     for (const [step, [action, arg, amount]] of steps.entries()) {
       if (omit.has(step)) continue;
       const id = `window${arg}`;
@@ -204,14 +205,14 @@ async function playStory(seed, omit = new Set(), stopAtBlackout = false) {
       const changedAt = world.now;
       await world.play(4800, frame);
       for (let i = 0; i < 12; i++) {
-        check();
+        await check();
         await world.frame(frame);
       }
       if (action === 'blackout') {
         // (One that is wholly behind a window in front of its own is out of sight as it is, and covers nothing.)
         const seen = () => show().filter(id => inSight(world.me(id), picture));
         while (world.now - changedAt < 8000 && seen().length) {
-          check();
+          await check();
           await world.frame(frame);
         }
         const remaining = seen();
@@ -229,7 +230,7 @@ async function playStory(seed, omit = new Set(), stopAtBlackout = false) {
       if (action === 'clear') {
         const allOnFloor = () => show().length === cast.length && cast.every(id => ledgeOf(world.me(id)) === 'floor');
         while (world.now - changedAt < 60000 && !allOnFloor()) await world.frame(frame);
-        check();
+        await check();
         assert.deepEqual(show(), cast, 'everyone returns within a minute');
         for (const id of cast) assert.equal(ledgeOf(world.me(id)), 'floor', `${id} is on the surviving surface`);
       }

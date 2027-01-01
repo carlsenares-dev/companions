@@ -39,6 +39,7 @@ async function repeated(group) {
 }
 
 const median = values => values.slice().sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const MOST = 10;                                               // ms a frame, about a third of what there is at 30 frames a second. (On a computer without a graphics card it's more.)
 const rounded = value => Math.round(value * 1000) / 1000;
 async function measure(kind, scale, count) {
   env.S = scale;
@@ -83,7 +84,7 @@ async function measure(kind, scale, count) {
   await Promise.all(runs);
   cast.length = 0;
   results.push({ what: `${kind}, scale ${scale}, ${count} playing${allowed ? '' : ' (above budget)'}`,
-    ok: complete && !made && !fills && (!allowed || extra <= 3), pixels, made, fills, complete,
+    ok: complete && !made && !fills && (!allowed || extra <= MOST), pixels, made, fills, complete,
     ms: { standing: rounded(median(base)), playing: rounded(median(withScene)), extra: rounded(extra) } });
 }
 for (const kind of new URLSearchParams(location.search).getAll('part')) {

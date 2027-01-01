@@ -298,6 +298,7 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.often', 'often');
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
+  s.apply('weather.atYou', 'small');
   s.apply('weather.bottom', 'true');
   s.apply('weather.overFull', 'true');
   s.apply('weather.started', '1234:2345');
@@ -305,18 +306,19 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.calm', 'snow');
   s.apply('weather.calm', '');
   assert.deepEqual(told, [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: 'snow' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: 'snow' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
   ]);
   await settle();
   assert.deepEqual(sent, []);

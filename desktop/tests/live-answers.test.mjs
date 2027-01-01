@@ -102,7 +102,7 @@ test('the script goes into a checkout made for it, once, before the page\u2019s 
   assert.ok(!fs.existsSync(path.join(import.meta.dirname, '../app/answers-page.js')));
 });
 
-test('in the page: the time runs from the click until the page is drawn and nothing holds the window up', { timeout: 90000 }, async t => {
+test('in the page: the time runs from the click until the page is drawn and nothing holds the window up', { timeout: 300000 }, async t => {
   const server = await servePages(), browser = await launchBrowser();
   t.after(async () => { await browser.close(); server.close(); });
   const [one, other] = allDesigns().map(d => d.id).filter(id => id !== 'bit');

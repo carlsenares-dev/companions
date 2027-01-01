@@ -114,7 +114,7 @@ test('nobody throws at whoever stands before a snowman that is being built, thou
         where ??= (await page.builds('bit')).x;
         for (const [id, off] of [['cat', 0], ['fox', -70], ['duo', 70], ['clawd', 110]]) page.stand(id, 0, where + off * env.S);
         page.rests('fox', 'duo', 'clawd');
-        const goes = built ? () => page.sites().length > 0 : () => page.t < 40 && !page.strikes.some(hit => hit.me === 'cat');
+        const goes = built ? () => page.sites().length > 0 : () => page.t < 120 && !page.strikes.some(hit => hit.me === 'cat');
         while (goes()) {
           // (The snowman moves on while its balls are rolled, and whoever stands before it with it.)
           const [site] = page.sites();

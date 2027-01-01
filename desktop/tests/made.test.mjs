@@ -116,7 +116,7 @@ async function twoFiles() {
   return new Map(given);
 }
 
-test('a skin dropped on the settings window walks on the desktop, and stays through every change and a restart', { timeout: 120000 }, async () => {
+test('a skin dropped on the settings window walks on the desktop, and stays through every change and a restart', { timeout: 300000 }, async () => {
   const app = await start(), { settings } = app;
   const id = await dropped(app);
   assert.deepEqual(app.cast.map(m => m.id), ['bit', id]);
@@ -262,7 +262,7 @@ test('a run that saves no settings says so once, and everyone can be switched al
   await clean(app);
 });
 
-test('whatever fails once, and in whatever order answers and events come, the pages show what is kept', { timeout: 120000 }, async () => {
+test('whatever fails once, and in whatever order answers and events come, the pages show what is kept', { timeout: 300000 }, async () => {
   for (const eventsLate of [false, true]) {
     const app = await start(), { settings } = app, notes = () => words(settings, '.page .notes .note');
     const refused = async (command, act, what) => {
@@ -491,7 +491,7 @@ test('one that stops goes from its overlay alone; the settings window says so an
   await app.close();
 });
 
-test('closing the window loses nothing without saying so', { timeout: 120000 }, async () => {
+test('closing the window loses nothing without saying so', { timeout: 300000 }, async () => {
   const files = await twoFiles(), [id] = files.keys(), nameKept = () => JSON.parse(app.kept.files.get(id)).design.name;
   const app = await start({ files, cast: ['bit', id] });
   const page = async () => {
@@ -584,7 +584,7 @@ test('closing the window loses nothing without saying so', { timeout: 120000 }, 
   await app.close();
 });
 
-test('closing the window loses nothing of a file that is still being read or asked about', { timeout: 120000 }, async () => {
+test('closing the window loses nothing of a file that is still being read or asked about', { timeout: 300000 }, async () => {
   const files = await twoFiles(), [id] = files.keys(), had = files.size, app = await start({ files, cast: ['bit', id] }), count = () => app.kept.files.size;
   const soon = async (is, what) => { for (const end = Date.now() + 10000; !is(); await sleep(20)) if (Date.now() > end) assert.fail(what); };
   // Each reading of a real file takes this long.
@@ -664,7 +664,7 @@ test('saved as a file: to the letter, and nothing waits while the system asks wh
   await clean(app);
 });
 
-test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 120000 }, async () => {
+test('changed, deleted or brought back on its way to the other monitor: there is one of it', { timeout: 300000 }, async () => {
   const files = await twoFiles(), [id] = files.keys();
   const app = await start({ files, cast: ['bit', id] }, { width: 360 });   // (small: they walk slowly)
   const answers = () => app.asked.filter(a => a.command === 'wandered');

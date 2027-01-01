@@ -6,7 +6,7 @@ const { check, menu, openFresh, part, pause, results, until } = await import('/t
 document.querySelector('#settings').scrollIntoView();
 const told = me => me.one('.told').textContent, undo = me => me.key('z', { metaKey: true }), now = me => me.runtime.getOptions(), box = node => { const { left, top, width, height } = node.getBoundingClientRect(); return [left, top, width, height].map(Math.round); };
 const KEYS = ['size', 'sharp', 'level', 'together', 'weather', 'show:parties', 'event:parties', 'show:fights', 'event:fights', 'show:bugs', 'event:bugs', 'show:evil', 'event:evil', 'show:pointer', 'event:pointer'];
-const MORE = ['weather.now', 'weather.fold', 'weather.piles:slowly', 'weather.piles:fast', 'weather.bottom', 'weather.overFull', 'weather.balls'];
+const MORE = ['weather.now', 'weather.fold', 'weather.piles:slowly', 'weather.piles:fast', 'weather.bottom', 'weather.overFull', 'weather.balls', 'weather.atYou:off', 'weather.atYou:small', 'weather.atYou:all'];
 
 let me = null;
 await part('the page', async () => {
@@ -125,7 +125,8 @@ await part('every size', async () => {
     if (line.scrollWidth > line.clientWidth + 1) wrong.push('the choice of how fast the snow piles up sticks out of its row');
     line.style.maxWidth = '';
     [label.textContent, choice.textContent] = was;
-    if (box(me.on('weather.balls'))[1] + box(me.on('weather.balls'))[3] > height) wrong.push('what More opens is out of sight');
+    const last = box(me.on('weather.atYou:all'));
+    if (last[1] + last[3] > height) wrong.push('what More opens is out of sight');
     if (width < 700) {
       const [first, second] = [...me.one('.columns').children].map(box), beside = ['size', 'sharp', 'level', 'weather', 'event:fights'].map(key => { const [, top, , high] = box(me.on(key).closest('.line, .grouprow').querySelector('.name')), [, at, , tall] = box(me.on(key)); return [key, Math.abs(top + high / 2 - at - tall / 2)]; });
       check('a narrow window has one column, with what is set beside its name', { first, second, beside }, first[0] === second[0] && second[1] >= first[1] + first[3] && beside.every(([, off]) => off <= 3));

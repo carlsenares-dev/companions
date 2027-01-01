@@ -653,6 +653,25 @@ test('more about the snow: how it piles up, the bottom of the screen, full-scree
   assert.deepEqual(now().weather, { ...now().weather, piles, bottom, overFull, balls, started, kind: 'snow' });
 });
 
+test('snow thrown at you: three choices that stand there while there are snowballs, each with its Undo', async t => {
+  const { choose, place, press, now, does, on } = await begin(t);
+  choose('weather', 'Rarely');
+  place.fold('weather.fold', true);
+  const chosen = () => ['off', 'small', 'all'].filter(key => on(`weather.atYou:${key}`)?.['aria-checked'] === 'true');
+  assert.deepEqual([now().weather.atYou, chosen()], ['all', ['all']], 'all of it from the start');
+  for (const key of ['off', 'small', 'all']) assert.equal(on(`weather.atYou:${key}`).title, STRINGS[`weather.atYou.${key}Is`]);
+  press('weather.atYou:small');
+  assert.deepEqual([now().weather.atYou, chosen()], ['small', ['small']]);
+  press('weather.atYou:off');
+  assert.deepEqual([now().weather.atYou, chosen()], ['off', ['off']]);
+  await does.undo();
+  assert.deepEqual([now().weather.atYou, chosen()], ['small', ['small']]);
+  press('weather.balls');
+  assert.deepEqual([now().weather.balls, on('weather.atYou:small')], [false, undefined], 'without snowballs nobody throws any');
+  press('weather.balls');
+  assert.deepEqual([now().weather.atYou, chosen()], ['small', ['small']], 'and what was chosen is kept');
+});
+
 // ---------- the rows only a host has ----------
 test('a host’s row stands under the size, is switched with an Undo, and nothing is there without one', async t => {
   const is = { sharp: false, inner: true }, rows = () => [{ key: 'sharp', label: 'Extra sharp', hint: 'Takes more power', on: is.sharp, set: async on => { is.sharp = on; }, rows: () => [{ key: 'inner', label: 'Also this', on: is.inner, set(on) { is.inner = on; } }] }];

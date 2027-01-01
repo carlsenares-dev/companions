@@ -59,6 +59,8 @@
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi],          // ... from anywhere on screen (else only when it lingers close), seconds between plays
 //                size: 'small' },                           // ... and how large it is
+//     toYou: { invited: me => true, greets: async (g, why) => { ... } },   // beside its idle: how it greets the person (greeter.js). why: 'click' (instead of the hop), 'near' (their
+//                                                           // pointer came to it: invited, asked in every frame while it rests) or 'peace' (their second snowball hit it: weather/hits.js)
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
 //     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls)
 //   };

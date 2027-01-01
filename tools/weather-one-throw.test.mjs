@@ -212,7 +212,7 @@ test('nor of two between whom one is being built: neither one of the snow\'s nor
   const ofTheSnow = me => thingsInSnow(me, 1, weather().mayFight()).find(([, , , big]) => big === 2)?.[2], its = () => g => snowballs.idle(g);
   // (The Snowman's friend may stand on another edge, too, a little higher up.)
   for (const [one, begins, high] of [['bit', ofTheSnow, false], ['snowman', its, false], ['snowman', its, true]]) {
-    await page({ clawd: ['w0:top', 700], [one]: ['w0:top', 200], duck: ['w0:top', 1300] }, { windows: [[100, 1500, 520, 700], [745, 1000, 470, 500]] });
+    await page({ clawd: ['w0:top', 700], [one]: ['w0:top', 200], duck: ['w0:top', 1300] }, { windows: [[100, 1500, 520, 700], ...(high ? [[745, 1000, 470, 500]] : [])] });
     only('tiny');
     for (const id of [one, 'duck']) desk.runtime.setCompanion(id, { size: 2 });
     const [a, b, builder] = [one, 'duck', 'clawd'].map(desk.me), script = weather().builds(builder, null, false), why = `${one}${high ? ', higher up' : ''}`;

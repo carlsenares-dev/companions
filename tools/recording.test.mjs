@@ -37,8 +37,8 @@ test('recordings repeat and identify six independent source changes', async t =>
   const beds = join(dir, 'beds.ndjson');
   capture({ names: designs, seconds: 15, file: beds, quiet: true });
   const mutations = [
-    { name: 'pose', path: 'engine/companion.js', line: 'const before = me.hit;',
-      change: "if (me.design.id === 'bit') me.pose.blink = true; const before = me.hit;",
+    { name: 'pose', path: 'engine/companion.js', line: 'const before = import.meta.companionsEmbed ?',
+      change: "if (me.design.id === 'bit') me.pose.blink = true; const before = import.meta.companionsEmbed ?",
       says: /bit \/ pose \/ blink/ },
     { name: 'one more random draw', path: 'runtime/index.js', line: 'const scheduler = createClock(clock)',
       change: 'Math.random(); const scheduler = createClock(clock)', says: /frame 0.*random draw/ },

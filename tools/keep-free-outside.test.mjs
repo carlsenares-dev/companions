@@ -319,7 +319,7 @@ test('off or absent with icon rectangles has the same life and random draws on e
         frames.push([draws, ...cast.map(id => {
           const me = world.me(id);
           return [me.x, me.y, me.s, me.alpha, me.face, me.bbox, on(me), me.anchor?.rest,
-            me.moving, !!me.fall, !!me.held, !!me.sleeping, !!me.atHome, me.look,
+            me.moving, !!me.fall, !!me.held, !!me.sleeping, !!me.atHome, typeof me.look === 'object' ? JSON.stringify(me.look) : me.look,   // (one made for a coat has functions of its own in each life)
             me.view, me.jump, me.bob, me.rot, me.sink];
         })]);
       }

@@ -335,6 +335,8 @@ test('not where there is too little snow, no room beside, above or before them, 
 
 test('where one is built and where it stands afterwards none of the snowballs that companions have ever lies', async () => {
   await snowy(['clawd', 'bit'], { snowed: building.first, alive: true, host: { idle: () => 0 } });
+  // (Whoever has gone somewhere else meanwhile is brought back.)
+  for (const [id, x] of [['clawd', 690], ['bit', 910]]) desk.world.place(id, 'w0:top', x);
   begins('clawd', 'bit');
   await desk.until(() => man()?.site?.rolling.some(one => one.across > 6), 20 * SECOND);
   while (man()?.site) { await desk.play(100); assert.equal(desk.ball(), null); }

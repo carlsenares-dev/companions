@@ -33,6 +33,7 @@ import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
 import { createOffer, PRESENT_MS, SAY_FOR } from './offer.js';
 import { motionMargins, toRegions } from './regions.js';
+import { createBigSnow } from './big-snow.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
 import { languages } from './languages.js';
@@ -173,6 +174,10 @@ const input = () => hand.input(createBrowserInput({ target: canvas }), {
 
 // Where clicks are ours: the parts of everyone that take them (regions.js), for as long as this page lives (lease.js).
 const lease = createLease({ page: config.page, send: list => invoke('set_hit_regions', list).catch(report) });
+let parts = [], margins;
+const giveParts = () => lease.give(bigSnow.free() ? [] : toRegions(parts, margins));
+// (The big snowballs: while they lie on the glass, every click goes to what is below.)
+const bigSnow = createBigSnow({ page: config.page, ask: question => invoke('watch_alone', question).catch(report), changed: giveParts });
 let lost = false;
 canvas.addEventListener('contextlost', () => { lost = true; lease.give([]); });
 canvas.addEventListener('contextrestored', () => { lost = false; });
@@ -233,9 +238,10 @@ runtime = await createRuntime({
   input: input(),
   clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
-  weather: () => import('../engine/weather/index.js'),
+  weather: () => import('../engine/weather/with-big.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
   hinting: () => toSay.size > 0,
+  bigSnow,
   options: { companions: [], pixelScale: config.pixelScale || 1, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
@@ -270,7 +276,7 @@ const awaited = startCast(runtime, config.companions, made, update);
 const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, pacer };
+if (debug) window.__companions = { runtime, store, config, pacer, bigSnow };
 
 // It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
 // someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
@@ -512,6 +518,7 @@ async function hostEvent(event) {
     case 'pause':
       paused = true;
       lease.pause();
+      bigSnow.forget();
       for (const e of asked) shown(e, { played: false, reason: 'paused' });
       asked.clear();
       update();
@@ -552,6 +559,7 @@ async function hostEvent(event) {
       if (event.key === KEYS.extraSharp) sharpen();
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
       break;
+    case 'alone': bigSnow.heard(event.alone, event.at); break;
     case 'power': pacer.setMode(event.mode); break;
     case 'mode':
       // (One on its way when this page got its first state can be older than that.)
@@ -577,17 +585,16 @@ async function hostEvent(event) {
 
 if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
 const marginsFor = motionMargins(config.pixelScale);
-let margins;
 runtime.on('drawn', () => {
   if (!lost) lease.drawn();
   margins = marginsFor(runtime.inspect.cast);
 });
-runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list, margins)); });
+runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); parts = list; giveParts(); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
-// world, the screen's mode and the end of a grab never wait for a design.
-const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode']);
+// world, the screen's mode, what the person does and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'idle', 'alone']);
 let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }

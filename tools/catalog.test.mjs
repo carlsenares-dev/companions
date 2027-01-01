@@ -108,3 +108,12 @@ test('Show me plays Corner\'s drifting and Anansi\'s swinging for fun, not a tri
     } finally { await world.close(); }
   }
 });
+
+test('a Show me says of a way to travel whether it only goes down', async () => {
+  const world = await live(['frog', 'duck']);
+  try {
+    const waysOf = id => Object.fromEntries(world.runtime.showMe.list(id).filter(one => one.way).map(({ key, way }) => [key, way]));
+    assert.deepEqual(waysOf('frog'), { lilypads: true, croakfloat: 'down' });
+    assert.deepEqual(waysOf('duck'), { bubble: true, soapdrop: 'down' });
+  } finally { await world.close(); }
+});

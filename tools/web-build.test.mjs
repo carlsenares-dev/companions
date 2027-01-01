@@ -19,7 +19,8 @@ import { FULL } from './lib/hostile-designs.mjs';
 // With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
 // The count of the gods' wins and which fighters stand in front come with the fights, not with the script: 33,736 bytes.
 // (The snow takes what it needs of the play with the pointer from that part's file since the script doesn't have it any more: 0.2 kB here for 2 kB there.)
-const FIGHTS_MOST = 33900, SNOW_MOST = 159500;
+// (With the snowball that bursts on the glass, engine/weather/glass.js, the snow weighs 161,275 bytes with Node 26, and 162,210 with Node 24, which packs a little less tightly.)
+const FIGHTS_MOST = 33900, SNOW_MOST = 162900;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -190,6 +191,8 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
     const its = (await brings(file)).filter(name => /\/web\/snow\.js$|\/engine\/weather\//.test(name));
     assert.deepEqual(file.startsWith('menu-') ? its.filter(name => !TIMES.test(name)) : its, [], file);
   }
+  // Nor the big ones that cover a screen: they are the app's.
+  for (const file of files) assert.deepEqual((await brings(file)).filter(name => /\/engine\/weather\/(big|with-big|cover|catapult|snow-big)\.js$/.test(name)), [], file);
 });
 
 test('of its modules the script lists for its files what one of them uses, and nothing more', async t => {

@@ -10,7 +10,7 @@ import { losesRoll, quietOne, naps } from './mode-rules.js';
 import { clockNow, later } from './clock.js';
 import { env, clamp, rand, chance, pick, lerp, tick, wait, animate, weighted, isCurrent } from './core.js';
 import { arrive, baseOf, roomIn, setShape, applyRest, sitsToSleep, spotPoint, spotScale, fits, fitsWearing, clearsTop, standOnly, bodyAt, bodyHere, standHere, marginOn, restOnScreen, seatX, resetPose, makeCompanion, morph, liftOf } from './companion.js';
-import { freeBeside, closestIn, stays } from './apart.js';
+import { freeBeside, closestIn, roomAround, stays } from './apart.js';
 import { CHAIR_SEAT, BED } from './props.js';
 import { activityOf } from './activity.js';
 import { travelTo, tripUnit, hopTo, fallDown, hopStop } from './travel.js';
@@ -21,6 +21,7 @@ import * as fx from './particles.js';
 import { hooks } from './hooks.js';
 import { can, attackMoves, attacksOn, attackStyle, sleepStyle, ownIdle, airborne } from './catalog.js';
 import { ability, BUILT_IN } from './abilities.js';
+import { greeter, canGreet } from './greeter.js';
 import { wearChosen, wearForNow } from './settings.js';
 import { playsFor } from './plays-here.js';
 import { idleFitsRoom } from './idle-room.js';
@@ -51,16 +52,19 @@ export function chooseSpot(me, options = {}) {
     const far = c => Math.hypot(c.x - near.x, c.y - near.y);
     return list.reduce((best, c) => (!best || far(c) < far(best) ? c : best), null)?.spot ?? null;
   }
-  return anyOf(list);
+  return anyOf(me, list);
 }
-const anyOf = list => weighted(list, c => c.w)?.spot ?? null;
+// One of them by chance: the more it likes the surface the likelier, and the less room there is around the place the less (roomAround).
+function anyOf(me, list, likes = roomAround(me)) {
+  return weighted(list, c => c.w * likes(c.x, c.y))?.spot ?? null;
+}
 // Those of them with room for all of it, if there are any.
 export const roomiest = list => { const free = list.filter(c => !c.tight); return free.length ? free : list; };
 // All it chooses from: one place on every surface and wall there is for it ({ spot, w, x, y, tight }: `w`
 // how much it likes it, `tight` where it would be close to another one), with the same options.
 export function findSpots(me, { filter = () => true, reachable = false, only = null, near = null, apart, lean = true, standing = false } = {}) {
   const ledges = discoverLedges(), wins = windowList(), cands = [];   // (in this order: discoverLedges has the world look again)
-  const besides = freeBeside(me, { least: apart });
+  const besides = freeBeside(me, { least: apart }), likes = near ? null : roomAround(me);
   for (const l of only === 'lean' ? [] : ledges) {
     if (l.kind === 'pill' || (only && l.kind !== only) || !filter(l)) continue;
     if (l.kind === 'text' && only !== 'text' && !can(me, 'text')) continue;
@@ -72,7 +76,7 @@ export function findSpots(me, { filter = () => true, reachable = false, only = n
     if (hi < lo || g.y < 9 * s || g.y > env.H) continue;
     const seat = seatX(me, g, own);
     if (seat !== null) lo = hi = seat;
-    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides });
+    const at = placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes });
     if (!at) continue;
     const rest = standing || l === FLOOR || airborne(me.design) ? 'stand' : l.kind === 'text' ? 'sit'
       : l.id.endsWith(':top') ? (chance(0.6) ? 'sit' : 'stand') : chance(0.18) && can(me, 'lounge') ? 'lounge' : 'sit';
@@ -100,22 +104,27 @@ function inReach(me, cands) {
   return cands.filter(c => there.has(baseOf(c.spot).id));
 }
 
+const LOOKS = 4;               // so many places anywhere on a surface, while others are near them or something is over them
 // A place for its middle between lo and hi on a surface, { x, tight }, or null: where it has room for all of it beside the
 // others, else (tight) where it only isn't too close to them. A few looks before the surface is left out: a window over
 // one place, or something of the world's own under it (bodyAt, at the size it has there), doesn't mean that of all of it.
 // (A seat, or the point closest to `near`, is one place. Standing: whether it sits there is decided when it comes to rest,
 // applyRest.) Only on a stretch too short for the whole body may the last try go partly off the screen. Where the world keeps
 // text and controls free, it looks only where nothing is: at every gap there is (clear in keep-free.js).
-function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides }) {
+function placeOn(me, l, g, [lo, hi], { s, own, half, near, wins, besides, likes }) {
   const stretches = stretchesOf(l, lo, hi, half);
   for (const body of [bodyAt(me, 0, g.y, own), null]) {
     const free = last => stretches.flatMap(([a, b]) => clear(me, l, g.y, own, ...restOnScreen(me, own, a, b, half, last))).flatMap(([a, b]) => besides(a, b, g.y, s, body));
     let pieces = lo < hi ? free(false) : null;
-    for (let tries = lo === hi ? 1 : near ? 2 : 4; tries > 0; tries--) {
-      if (tries === 1) pieces = free(true);
+    let found = null;                // where it could be, but others are near: it looks on for a place it likes better
+    for (let tries = lo === hi ? 1 : near ? 2 : LOOKS + 1; tries > 0; tries--) {
+      if (tries === 1) { if (found) return found; pieces = free(true); }
       const x = spotIn(pieces, near);
       // (Seen at its own size, as where it stays: follow in the runtime.)
-      if (x !== null && visibleOn(l, x, g.y, own, wins) && !hiddenOn(me, l, x) && !busyIn(bodyAt(me, x, g.y, own), l)) return { x, tight: !body };
+      if (x === null || !visibleOn(l, x, g.y, own, wins) || hiddenOn(me, l, x) || busyIn(bodyAt(me, x, g.y, own), l)) continue;
+      found = { x, tight: !body };
+      const much = likes && tries > 1 ? likes(x, g.y) : 1;
+      if (much === 1 || chance(much)) return found;
     }
     const [whole] = besides(lo, hi, g.y, s, body);
     if (whole?.[0] === lo && whole[1] === hi) return null;     // (nobody near: it isn't the others)
@@ -165,10 +174,13 @@ export const restless = me => goesFrom(me, isOver(me));
 
 const notHere = me => l => !me.anchor || (l.base || l).id !== baseOf(me.anchor).id;
 export const spots = {
-  // Null when nothing is in hopping reach. Where there it would be close to another one everywhere, it goes farther for room.
+  // Null when nothing is in hopping reach. Where there it would be close to another one everywhere, it goes farther for room;
+  // and the less room there is around the best place in reach, the likelier it does.
   near(me) {
-    const all = findSpots(me, { filter: notHere(me) }), near = inReach(me, all), roomy = list => list.filter(c => !c.tight);
-    return near.length ? anyOf([roomy(near), roomy(all), near].find(list => list.length)) : null;
+    const all = findSpots(me, { filter: notHere(me) }), near = inReach(me, all), roomy = list => list.filter(c => !c.tight), likes = roomAround(me);
+    if (!near.length) return null;
+    const best = Math.max(...near.map(c => likes(c.x, c.y))), farther = best < 1 && !chance(best);
+    return anyOf(me, [farther ? [] : roomy(near), roomy(all), near].find(list => list.length), likes);
   },
   far: me => chooseSpot(me, { filter: notHere(me) }),
 };
@@ -293,8 +305,10 @@ export async function happyHop(g, hops = 2) {
   }
 }
 
+// A happy hop with hearts, or its own way of saying hello.
 export async function clicked(g) {
-  const me = g.me, s = me.s, p = me.pose, eyes = p.eyes;
+  const me = g.me, s = me.s, p = me.pose, eyes = p.eyes, hello = canGreet(me) && greeter(me);
+  if (hello) return hello.greets(g, 'click');
   p.eyes = 'closed';
   for (let k = 0; k < 3; k++) later(() => {
     if (isCurrent(g)) fx.heart(me.x + rand(-4, 4) * s, me.y - 8 * s, s);
@@ -784,10 +798,18 @@ async function dwell(ms, g, state) {
     else if ((old || r >= 0.52) && r < 0.52 + level.own) await somethingOfItsOwn(g);
     // Meanwhile there may be something about the weather for it: a moment in a shower's first minute in which it notices the snow, or a snowball for
     // the person (engine/weather/). And the pointer may invite it to play (pointer.js), if it plays with the pointer and it isn't about to get one.
+    // One with a greeting of its own says hello to a pointer that comes to it.
     let waitingForPointer = false;
+    const hello = greeter(me);
     for (const end = clockNow() + rand(900, 2200) * level.fidget; clockNow() < end && !me.aside;) {
       if (me.restAgain) return null;
       const noticed = hooks.weather?.notice(me);
+      if (!noticed && noticed !== false && hello?.invited(me) && canGreet(me)) {
+        me.idle = false;
+        await during(g, admit(me, 'greet'), g => hello.greets(g, 'near'));
+        if (cleans(g)) me.idle = true;
+        break;
+      }
       const decision = noticed?.decision ?? (noticed ? admit(me, { id: noticed.id, turn: true })
         : noticed !== false && !waitingForPointer && pointerCalls(me) && !hooks.weather?.waits?.(me) && admit(me, 'pointer'));
       if (decision) {

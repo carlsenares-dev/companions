@@ -435,6 +435,13 @@ export const STRINGS = {
   'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
   'weather.balls': 'Snowballs',
   'weather.ballsAbout': 'Click and drag in deep snow to make a snowball, then throw it. One on top of another makes a snowman. Sometimes a companion offers you one.',
+  'weather.atYou': 'Snow thrown at you',                   // snowballs that companions throw at the person: none, small ones, or big ones too
+  'weather.atYou.off': 'Off',
+  'weather.atYou.small': 'Small',
+  'weather.atYou.all': 'All',
+  'weather.atYou.offIs': 'Nobody throws snow at you.',
+  'weather.atYou.smallIs': 'Single snowballs. Some burst on the screen.',
+  'weather.atYou.allIs': 'Big ones, too. They cover the screen for a moment.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   sourceCode: 'Source code',

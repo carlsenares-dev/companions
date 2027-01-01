@@ -5,6 +5,9 @@
 //   block   its sword in its hand: a few crouches, the sword held up across it a few times, crouches again
 //   swing   crouching all the while, and cutting the air with its sword
 //
+// To you it does it also when you click it, when your pointer comes to it and stays a moment, and, hit by your second
+// snowball, to ask for peace (toYou).
+//
 // The friend can be anyone; how it answers is in helloback.js. bob() and meet() are for the other moves of
 // the player skins too (the likeness, the swap).
 
@@ -15,11 +18,16 @@ import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
+import { modeOf } from '../modes.js';
+import { busy, distanceTo, eachPlace, pointerAt, pointerWas, restingFor } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
+import { unseen } from '../cover.js';
 import * as fx from '../particles.js';
 import { props } from '../stage.js';
 import { free, sameSurface } from './company.js';
 import { armOf, differ } from '../arms.js';
 import { answers } from './helloback.js';
+import { everyFrame } from './footing.js';
 import { hold, inHand, comesOut, putAway } from './playersewing.js';
 import { toolOf } from './playerbaseparts.js';
 
@@ -163,6 +171,65 @@ export async function bowToYou(g, how = oneWay(g.me)) {
     await wait(250, g);
   } finally { props.delete(sword); tidy(g); }
 }
+// ---------- because you came ----------
+const NEARBY = 26, STAYS = 700, LATELY = 6000;   // how close your pointer has to be (its pixels), for how long, and how long ago it may have moved last (ms)
+const AWAY = 8000, STILL_HERE = 45000;           // before the next time: after it was gone meanwhile, and if it never was (ms)
+const IN_AMBIENT = 60000;                        // ... and in Ambient, gone or not: people often stop where it sits, at the top of a window
+const greeted = new WeakMap();                   // a companion -> { at: when it last did, gone: whether your pointer has left it since }
+
+// Your pointer came to it: it's over it or beside it and stays there, however much it moves about. Passing by isn't enough, and
+// neither is one that was left lying there. Never while you're busy.
+function invited(me) {
+  const now = clockNow(), p = pointerAt(), last = greeted.get(me), near = (x, y) => distanceTo(me, { x, y }) < NEARBY * me.s;
+  if (!p?.hover || !near(p.x, p.y)) { if (last) last.gone = true; return false; }
+  if (last && now - last.at < (modeOf(me) === 'ambient' ? IN_AMBIENT : last.gone ? AWAY : STILL_HERE) || busy(now) || restingFor(now) > LATELY || unseen(me)) return false;
+  const was = pointerWas(STAYS, now);
+  let stays = !!was && near(was.x, was.y);
+  if (stays) eachPlace((x, y) => (stays = near(x, y)), STAYS, 0, now);
+  return stays;
+}
+const crouching = n => { const list = []; let t = 0; while (n--) t = put(list, 'crouch', t, CROUCH) + 30; return list; };
+const heartOver = me => fx.heart(me.x, (me.bbox?.t ?? me.y - 17 * me.s) - 3 * me.s, me.s);
+
+const TO_YOU = {
+  // Hello!
+  async click(g) {
+    await greets(g, crouching(2));
+    heartOver(g.me);
+    await wait(260, g);
+  },
+  // Oh, it's you. Hello!
+  async near(g) {
+    const me = g.me;
+    greeted.set(me, { at: clockNow(), gone: false });
+    if (pointerAt()) eyesOn(me, pointerAt());
+    await wait(280, g);
+    me.pose.eyes = 'center';
+    await greets(g, modeOf(me) === 'ambient' ? [{ kind: 'crouch', at: 0, ms: 620 }] : GREETS.crouch(false));
+    await wait(250, g);
+  },
+  // It sees who that was, crouches, and waits whether another one comes. None does: friends.
+  async peace(g) {
+    const me = g.me, watching = ms => wait(ms, everyFrame(g, () => { if (pointerAt()) eyesOn(me, pointerAt()); }));
+    await watching(420);
+    for (const n of [2, 3]) {
+      me.pose.eyes = 'center';
+      await greets(g, crouching(n));
+      await watching(n > 2 ? 1100 : 380);
+    }
+    me.pose.eyes = 'center';
+    pulse(me, 'stretch');
+    heartOver(me);
+    await wait(420, g);
+  },
+};
+async function greetsYou(g, why) {
+  const me = g.me;
+  if (me.anchor.rest !== 'stand') standHere(me);
+  setShape(me, 'normal', 'front');
+  me.pose.eyes = 'center';
+  try { await TO_YOU[why](g); } finally { tidy(g); }
+}
 // As it was, if nobody else has taken it up meanwhile.
 function tidy(g) {
   const me = g.me;
@@ -255,6 +322,7 @@ export async function contest([ga, gb], how = oneWay(ga.me), back = oneWay(gb.me
 export default {
   label: 'Says hello',
   size: 'small',
+  toYou: { invited, greets: greetsYou },
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - metAt > AGAIN * gatherings().wait;
     if (!me.anchor) return;

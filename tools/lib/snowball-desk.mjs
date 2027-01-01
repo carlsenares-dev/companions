@@ -31,13 +31,14 @@ const occludersOf = windows => windows.map(([l, r, t, b = 860], i) => ({ id: `w$
 
 export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 16, host = {}, snow = true, lies = 3, ...more } = {}) {
   const wallNow = Date.now, uneven = lies === null ? () => {} : evenDrifts(SNOW_WEATHER, lies);
-  let send = () => {}, given = null, weather = null;
+  let send = () => {}, given = null, weather = null, big = null;
   const input = { subscribe(fn) { send = fn; return () => { send = () => {}; }; }, release() {} };
   const sent = [], steps = [], singles = new WeakMap();
   let told = 0, last = '[]';
   const module = async () => {
-    const { createWeather, ...rest } = await import('../../engine/weather/index.js');
-    return { ...rest, createWeather: theirs => (weather = createWeather(given = { ...theirs, ...host, ...(host.wraps?.(theirs) ?? {}) })) };
+    const { createWeather, ...rest } = await import('../../engine/weather/index.js'), { createBig } = host.bigSnow ? await import('../../engine/weather/big.js') : {};
+    // (A host that says who else may be watching gets the big ones, too, as from with-big.js.)
+    return { ...rest, createWeather: theirs => (weather = createWeather(given = { ...theirs, ...host, ...(host.wraps?.(theirs) ?? {}) }, { createBig: createBig && (its => (big = createBig(its))) })) };
   };
   const world = await live(who, { surfaces: surfacesOf(windows), occluders: occludersOf(windows), seed: 'snowball', weather: module, host: { input }, ...more });
   const from = world.now;
@@ -49,6 +50,7 @@ export async function snowballDesk(who, { windows = [[200, 1400, 520]], every = 
     runtime: world.runtime, me: world.me, screen: world.screen, errors: world.errors,
     get weather() { return weather; },
     get given() { return given; },
+    get big() { return big; },
     ball: () => hooks.weather?.ball?.() ?? null,
     // The same, or, once the person let go of it on lying snow, the snowman of one ball that it is from then on (stacks.js), seen as a ball that lies there: { man, state, x, y, r, sunk, on }.
     one() {

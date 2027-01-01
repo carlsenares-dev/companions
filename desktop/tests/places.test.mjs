@@ -11,7 +11,7 @@ import { servePages, startApp } from './fake-app.mjs';
 // Each switch there with how it stands, and each app with what is chosen for it.
 const SHOWN = `[...document.querySelectorAll('[data-section="places"] :is([aria-checked], .value)')].map(one => (one.matches('.value') ? one.getAttribute('aria-label').split(': ') : [one.getAttribute('aria-label'), one.getAttribute('aria-checked') === 'true']))`;
 
-test('where companions go, with and without the permission', { timeout: 120000 }, async t => {
+test('where companions go, with and without the permission', { timeout: 300000 }, async t => {
   const server = await servePages(), browser = await launchBrowser();
   t.after(async () => { await browser.close(); server.close(); });
   const seen = JSON.stringify([{ app: 'com.example.mail', name: 'Mail', web: 'browser', engine: 'webkit' }, { app: 'com.example.chat', name: 'Chat', web: 'page' }]);

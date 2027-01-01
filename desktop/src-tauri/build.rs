@@ -46,6 +46,7 @@ fn main() {
         "made_ready",
         "set_hit_regions",
         "set_capture",
+        "watch_alone",
         "wandered",
         "failed",
         "shown",
