@@ -367,9 +367,9 @@ export function createWeather(host, { createBig = null } = {}) {
   function covers() {
     const comes = !field.open && field.full.some(id => !filledBy.includes(id));
     filledBy = field.open ? [] : field.full;
-    if (!comes) return;
+    if (!comes || !(flakes.on || falling())) return;       // (one that was there before any: whoever asks for snow then is to see some)
     filledAt = wall;
-    if (flakes.on || falling()) { endFlakes(flakes); more.end(); }
+    endFlakes(flakes); more.end();
   }
 
   // The flakes: whether any come, and those in the air.

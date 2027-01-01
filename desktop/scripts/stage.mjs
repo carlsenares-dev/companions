@@ -9,6 +9,8 @@
 //   node scripts/stage.mjs                 into desktop/dist/
 //   node scripts/stage.mjs --crates        LICENSES.txt also has the Rust crates in the app
 //                                          (crate-licenses.mjs; every build that makes an app)
+//   node scripts/stage.mjs --trials        with the part for trying things (app/trials/), as COMPANIONS_TRIALS=1 in the
+//                                          environment does: only for a test version, never for what other people get
 //   node scripts/stage.mjs --out <folder>  into another folder, new or empty (tests)
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,6 +24,7 @@ const repo = resolve(desktop, '..');
 const out = process.argv.indexOf('--out');
 const dist = out > 0 ? resolve(process.argv[out + 1]) : join(desktop, 'dist');
 const more = process.argv.includes('--crates') ? crateLicenses() : [];
+const trials = process.argv.includes('--trials') || process.env.COMPANIONS_TRIALS === '1';
 if (out > 0 && existsSync(dist) && readdirSync(dist).length) throw new Error(`stage: ${dist} isn't empty`);
 
 const sources = [
@@ -36,7 +39,7 @@ const sources = [
 
 // Only what the pages load: no notes, caches or editor files, the standalone picker or the translators' i18n/source/
 // (tools/strings.mjs).
-const omitted = new Set(['i18n/source', 'ui/menu/picker.js', 'ui/menu/css/picker.js'].map(file => join(repo, file)));
+const omitted = new Set(['i18n/source', 'ui/menu/picker.js', 'ui/menu/css/picker.js', ...(trials ? [] : ['desktop/app/trials'])].map(file => join(repo, file)));
 const served = path => {
   const name = basename(path);
   return !name.startsWith('.') && name !== '__pycache__' && !/\.(md|pyc)$/i.test(name) && !omitted.has(resolve(path));
@@ -60,5 +63,10 @@ const catalog = ids.map(id => {
   return { id, name, group: group || 'Others' };
 });
 writeFileSync(join(dist, 'companions/catalog.json'), JSON.stringify(catalog));
+if (trials) {
+  const file = join(dist, 'app/has-trials.js'), is = readFileSync(file, 'utf8'), on = is.replace('TRIALS = false', 'TRIALS = true');
+  if (on === is) throw new Error('stage: app/has-trials.js says it in another way');
+  writeFileSync(file, on);
+}
 writeFileSync(join(dist, LICENSES), licenses({ more }));
-console.log(`stage: copied ${copied.join(' ')} into ${dist}`);
+console.log(`stage: copied ${copied.join(' ')} into ${dist}${trials ? ', with the part for trying things' : ''}`);
