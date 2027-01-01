@@ -553,7 +553,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   function letGo() {
     fresh = false;
     carry();
-    const before = clicked, { hand } = ball, trail = [...hand.trail], { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
+    const before = clicked, { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
     clicked = -Infinity;
     // Let go near its place on a stack, and not thrown, it is on it.
     if (hand.near && speed < kind.stack.slow) { stacks().sets(hand.near.man, { ...ball, vy: 0, left: ball.x }); setDown(); return; }
@@ -572,20 +572,6 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     falls('thrown', vx * slower, vy * slower);
     if (rolls) Object.assign(ball, { state: 'rolling', vy: 0 });
     thrown();
-    if (ball) metInHand(trail);
-  }
-  // A quick hand has often gone past somebody by the time it lets go. Whoever was in its way in that last moment is hit as if it had let go before them: it goes on from there.
-  function metInHand(trail) {
-    const mine = ball, { x, y, vx, state } = ball, { x: toX, y: toY } = trail.at(-1), step = Math.max(1, radius() / 2);      // (the hand needn't hold it in its middle, and on an edge only goes along)
-    lookAround();
-    for (let i = 1; i < trail.length; i++) {
-      const a = trail[i - 1], b = trail[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step);
-      for (let k = 0; k < n; k++) {
-        Object.assign(ball, { x: x - toX + lerp(a.x, b.x, k / n), y: state === 'rolling' ? y : y - toY + lerp(a.y, b.y, k / n) });
-        if (met() || ball !== mine || ball.vx !== vx) return;
-      }
-    }
-    Object.assign(ball, { x, y });
   }
 
   // ---------- on its way ----------
