@@ -62,7 +62,7 @@
 //     toYou: { invited: me => true, greets: async (g, why) => { ... } },   // beside its idle: how it greets the person (greeter.js). why: 'click' (instead of the hop), 'near' (their
 //                                                           // pointer came to it: invited, asked in every frame while it rests) or 'peace' (their second snowball hit it: weather/hits.js)
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
-//     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls)
+//     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls); `inks` with them where they have paint (rig.js)
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",

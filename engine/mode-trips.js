@@ -8,14 +8,15 @@ import { doing } from './records.js';
 import { ability } from './abilities.js';
 import { can, walkStyle, readyTravel, forEveryone } from './catalog.js';
 import { hooks } from './hooks.js';
-import { arrive, spotPoint, baseOf, cast } from './companion.js';
-import { FLOOR, newName, floorStretches, castleLeft, planRoute } from './world.js';
+import { arrive, spotPoint, spotScale, baseOf, cast } from './companion.js';
+import { FLOOR, newName, floorStretches, castleLeft, planRoute, windowList } from './world.js';
 import { allowed, fallDown, hopStop, waysFor, openSky, wormholeEnds, travelTo } from './travel.js';
 import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
 import { showsWholeAt, unseen } from './cover.js';
 import { isPlayName } from './plays-here.js';
-import { breath, far, onItsWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
+import { breath, far, onItsWay, pull, quietWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
+import { glance, watch } from './spread.js';
 
 function quiet(me, purpose) {
   const row = MODES[modeOf(me)];
@@ -130,6 +131,8 @@ function fits(check, choice) {
   return check.life ? !choice.near || choice.size === 'small' : check.limit !== 'small' || choice.near;
 }
 
+// Whoever has ways of its own goes by those, also where a trip has to be: somebody else's jetpack is none of its own.
+export const hasOwn = me => readyTravel(me.design).some(id => ability(id)?.travel);
 function available(p, rescue) {
   const { me, spot, start, dy } = p;
   return waysFor(me, dy, spot, start).filter(([way]) => {
@@ -138,13 +141,14 @@ function available(p, rescue) {
       const { here, there } = wormholeEnds(me, spot, start);
       if (!here || !there) return false;
     }
-    return can(me, way) || rescue && !ability(way)?.travel && me.does?.[way] !== false &&
+    return can(me, way) || rescue && !ability(way)?.travel && !hasOwn(me) && me.does?.[way] !== false &&
       !me.design.moves?.no?.includes(way) && forEveryone(way) !== false;
   });
 }
 
-// A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the others.
-export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 5 }[size] : size === 'medium' ? 3 : 4;
+// A trip that has to be takes the first of them that there is: its own small way, its own medium one, a general medium one, the
+// others. Instead of a big one of its own it goes the quiet way there is for everybody (mode-steps.js), and so does who has no other.
+export const rankOf = (name, size) => ability(name)?.travel ? { small: 1, medium: 2, big: 7 }[size] : size === 'medium' ? 4 : 5;
 function rescueWays(p) {
   const ways = [];
   if (p.ground && p.actual(p.ground) === p.ground && p.style !== 'none') {
@@ -152,10 +156,30 @@ function rescueWays(p) {
     if (walk) ways.push({ ...walk, rank: 0 });
   }
   for (const [name] of available(p, true)) {
-    const choice = p.measure(name);
-    ways.push({ ...choice, rank: rankOf(name, choice.size) });
+    const choice = p.measure(name), rank = rankOf(name, choice.size);
+    if (rank < 7) ways.push({ ...choice, rank });
   }
+  const way = quietWay(p.me);
+  ways.push({ ...p.measure('hop'), way, name: way.name, size: 'small', rank: hasOwn(p.me) ? 3 : 6 });
   return ways.sort((a, b) => a.rank - b.rank);
+}
+
+// Out from under a window on its own surface: the closest place beside one
+// of the windows over it, as findSpots looks at a single point near it and
+// leaves the surface out when a window covers that. Only a few steps are
+// quieter than another way to something close, so not any farther.
+const ASIDE = 300;
+function besideWindows(me, near, apart) {
+  const own = me.anchor && baseOf(me.anchor), y = own?.geom()?.y;
+  if (y === undefined) return [];
+  const s = spotScale(me, { ledge: own }), edges = windowList().filter(w => w.t <= y + 1 && w.b > y - 7 * s)
+    .flatMap(w => [w.l - 8 * s - 1, w.r + 8 * s]).filter(x => points(Math.abs(x - me.x)) <= ASIDE)
+    .sort((a, b) => Math.abs(a - near.x) - Math.abs(b - near.x));
+  for (const x of edges) {
+    const [found] = findSpots(me, { near: { x, y }, filter: l => l.id === own.id, apart, lean: false, standing: true });
+    if (found && points(Math.abs(found.x - me.x)) <= ASIDE) return [found];
+  }
+  return [];
 }
 
 // One comparison across all places. Keep the alternatives so a recording
@@ -168,6 +192,7 @@ function compare(me, reason, near = me, skip) {
     // on this surface. Only a lost attempt needs another surface.
     const spots = reason === 'over' && !skip ? [{ spot: near }] :
       findSpots(me, { near: reason === 'over' ? me : near ?? me, filter, apart, standing: true });
+    if (reason === 'moveOn' && !spots.some(c => baseOf(c.spot).id === (me.anchor && baseOf(me.anchor).id))) spots.push(...besideWindows(me, near ?? me, apart));
     for (const candidate of spots) {
       const spot = place(me, candidate.spot);
       if (!spot || spot.ledge.id === skip?.ledge.id) continue;
@@ -238,7 +263,7 @@ function plan(check, spot, from, after = false) {
   check.exit = p.exit;
   const choice = select(check, p);
   if (!fits(check, choice)) return false;
-  if (check.rescue && check.how && choice.name !== (check.how.route ? 'route' : check.how)) return false;
+  if (check.rescue && check.how && choice.name !== (check.how.route ? 'route' : check.how.name ?? check.how)) return false;
   if (check.life && !choice.near) {
     check.far ??= check.row.far > 0 && Math.random() < check.row.far;
     if (!check.far) return false;
@@ -362,6 +387,7 @@ function off(me) {
 }
 function floorTime(me, now) {
   const minutes = MODES[modeOf(me)]?.back;
+  if (takesSteps(me)) watch(now);
   if (me.atHome) { floors.delete(me); return; }
   if (!minutes) { off(me); return; }
   const base = me.anchor && baseOf(me.anchor);
@@ -422,4 +448,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back, breath, far, step, takesSteps, underway };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, glance, pull, step, takesSteps, underway };

@@ -3,16 +3,17 @@ import { standHere, setShape, pointIn } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { blendHex } from '../color.js';
+import { inkAt, inked } from '../ink.js';
 import { UNDYED, pose } from './bluedye.js';
 import { drawTurned } from './weapons.js';
 
-// The same legs, turned in front of his bib.
+// The same legs, turned in front of his bib. What is painted on one washes off with the dye.
 function paw(me, index, angle, bare, now) {
-  const { s, look } = me, { legs } = (look.design || me.design).body;
+  const { s, look } = me, { body } = look.design || me.design, { legs } = body;
   const q = pointIn(me, [legs.cols[index], 12], me.design.body.variants.throne.art);
   const px = legs.art.flatMap((row, r) => [...row].map((letter, c) => {
-    const color = key => look.color('@' + key, c, r, now);
-    return [c, r, r && bare ? blendHex(color(letter), color(UNDYED[r === 2 ? 'I' : 'i']), bare) : color(letter)];
+    const ink = inkAt(body, 'leg', c, r), own = look.color('@' + letter, c, r, now, ink);
+    return [c, r, r && bare ? blendHex(own, look.color('@' + UNDYED[r === 2 ? 'I' : 'i'], c, r, now, inked(ink, false)), bare) : own];
   }));
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const x = q.x + (1 - cos - sin) * s / 2;

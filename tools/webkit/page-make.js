@@ -266,7 +266,8 @@ await part('the question before files are opened', async () => {
   for (const shiftKey of [false, false, false, false, true]) { if (!me.key('Tab', { shiftKey }).defaultPrevented) went.push('left to the browser'); went.push(me.focus()); }
   check('the keyboard begins at Cancel, and Tab stays inside', went, went.map(key => key.split(':').at(-1)).join() === 'no,box,first,no,box,no');
   const meets = new Set();
-  for (let x = 4; x < me.w.innerWidth; x += 24) for (let y = 4; y < me.w.innerHeight; y += 24) meets.add(me.d.elementFromPoint(x, y)?.closest('.asking') ? 'the question' : me.d.elementFromPoint(x, y)?.className);
+  const { clientWidth, clientHeight } = me.d.documentElement;      // (not a scroll bar: there is nothing at a point of it)
+  for (let x = 4; x < clientWidth; x += 24) for (let y = 4; y < clientHeight; y += 24) meets.add(me.d.elementFromPoint(x, y)?.closest('.asking') ? 'the question' : me.d.elementFromPoint(x, y)?.className);
   me.one('[data-focus="kind:skin"]').focus();
   const typed = me.key('z', { metaKey: true }), search = me.key('a');
   check('nothing behind it can be pressed or have the keyboard, and no key gets there', [[...meets], me.focus(), typed.defaultPrevented, search.defaultPrevented], [...meets].join() === 'the question' && me.focus() === at('no').dataset.focus && !typed.defaultPrevented);

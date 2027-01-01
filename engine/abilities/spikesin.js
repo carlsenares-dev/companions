@@ -1,4 +1,5 @@
 import { animate, clamp, easeInOut, wait } from '../core.js';
+import { inkAt, keyShown } from '../ink.js';
 
 // Tip, socket, and shell beneath each spike. The bottom one is its foot.
 const SPIKES = [
@@ -11,18 +12,19 @@ export default {
   size: 'small',
   async idle(g) {
     const { me } = g, p = me.pose, { patch, eyes } = p, { bob } = me;
-    const body = (me.look.design || me.design).body, art = (me.view === 'side' && body.side?.art) || body.art;
+    const body = (me.look.design || me.design).body, art = (me.view === 'side' && body.side?.art) || body.art, key = keyShown(body, me.view);
 
     function draw(amount) {
-      const rows = [];
-      const put = (c, r, ch) => { (rows[r] ??= [])[c] = ch; };
+      const rows = [], inks = [];
+      const put = (c, r, ch, ink) => { (rows[r] ??= [])[c] = ch; (inks[r] ??= [])[c] = ink; };
       for (const [i, [c, r, dx, dy, shell = '.']] of SPIKES.entries()) {
         const n = Math.round(amount(i) * 2);
         if (!n) continue;
         put(c, r, '.');
-        put(c + dx, r + dy, n === 1 ? art[r][c] : shell);
+        if (n === 1) put(c + dx, r + dy, art[r][c], inkAt(body, key, c, r));     // (with what is painted on the tip)
+        else put(c + dx, r + dy, shell);
       }
-      p.patch = { col: 0, row: 0, rows };
+      p.patch = { col: 0, row: 0, rows, inks };
       me.bob = bob + Math.round(2 * amount(0)) * me.s;
     }
 

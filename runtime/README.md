@@ -1172,6 +1172,13 @@ small way of its own for it, as `calm` (`warleap.js`, `scatter.js`). Known limit
 - Text that appears under a companion while it is in the air: it lands there and goes off it within seconds, as in the other modes.
 - One that joins others in the middle of its way keeps its goal until the 5 minutes are over, so the next one may wait that long.
 
+Where it goes there is `engine/spread.js`: the more crowded its place is next to a free one elsewhere on the screen, the likelier that is its
+next thing to do. Crowded counts between every two (how near they are for a screen of that size, and whether they are on the same bar), so they
+come to rest once they are spread over the screen. Nothing else starts a trip, no clock and no window that opens: a place counts by how much of
+the last minutes one could stand there. Who stays in one place for long wants to leave it a little more. What moves, and how often, tell
+`tools/mode-minutes.mjs` and `tools/spread.test.mjs`. In all modes that keep trips small, whoever has ways of its own goes by those, also where a
+trip has to be; the general ones (the jetpack and so on) are for who has none.
+
 This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
 
 `runtime.inspect.whyNot(id, what, { mode, screen })` says why a companion doesn't do something by itself,
