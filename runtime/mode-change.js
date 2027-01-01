@@ -18,7 +18,7 @@ function allowed(r) {
     let limit = row.largest;
     for (let parent = r.outer; parent; parent = parent.outer)
       if (parent.size && louder(limit, parent.size)) limit = parent.size;
-    return !louder(r.trip.size, limit) && (limit !== 'small' || r.trip.near || r.trip.step);
+    return !louder(r.trip.size, limit) && (limit !== 'small' || r.trip.near);
   }
   return r.id === 'pointer' ? pointerAllowed(mode, r.size) : !louder(r.size, row.largest);
 }

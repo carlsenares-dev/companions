@@ -94,11 +94,13 @@ const LIGHT = `
   color-scheme: light;
   --off-pale: .42;                 /* how pale a picture is that's off */
   --dot-edge: rgba(0, 0, 0, .46);
-  --paper: #FFFFFF;                /* under a player skin’s picture */`;
+  --paper: #FFFFFF;                /* under a player skin’s picture */
+  --veil: rgba(0, 0, 0, .3);       /* over what is behind a question */`;
 const DARK = `
   color-scheme: dark;
   --off-pale: .4;
-  --dot-edge: rgba(255, 255, 255, .38);`;
+  --dot-edge: rgba(255, 255, 255, .38);
+  --veil: rgba(0, 0, 0, .45);`;
 // Where the system has a few colors of its own for everything (Windows' high contrast) the menu is drawn with those.
 const FORCED = `
   --squares: Canvas; --ground: Canvas; --list: Canvas; --stage: Canvas; --cloud: Canvas; --stage-ink: CanvasText; --floor: CanvasText; --shelf: CanvasText; --stage-window: Canvas; --stage-window-bar: CanvasText; --stage-text: GrayText; --stage-shade: GrayText;

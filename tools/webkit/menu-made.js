@@ -420,21 +420,21 @@ await part('saved as a file', async () => {
 
 const given = (name, change = file => file) => new File([JSON.stringify(change(JSON.parse(text)))], name), called = name => file => ({ ...file, design: { ...file.design, name } });
 await part('the question before a file is opened', async () => {
-  const [ask, why] = [STRINGS['made.take.trust'], STRINGS['made.take.trustWhy']], there = mine().join(), box = () => one('.answer [role="checkbox"]');
-  const asked = async bring => { bring(); await until(() => does('first'), 'the question'); return one('.answer'); };
+  const [ask, why] = [STRINGS['made.take.trust'], STRINGS['made.take.trustWhy']], there = mine().join(), box = () => one('.ask [role="checkbox"]'), at = name => does(name, one('.ask'));
+  const asked = async bring => { bring(); await until(() => at('first'), 'the question'); return one('.ask'); };
   for (const [way, bring] of [['dropped on the menu', () => drop(one(its.page), given('Nova.companion.json', called('Zoe')))], ['chosen', () => choose('new', given('Nova.companion.json', called('Zoe')))]]) {
-    const row = await asked(bring);
-    check(`${way}: asked first, and nothing of the file is shown`, `${words(row)}; ${title()}`, row.textContent.includes(`${ask} ${why}`) && !one(its.page).textContent.includes('Zoe') && [...row.querySelectorAll('button:not([role])')].map(words).join() === 'Open,Cancel');
+    const was = title(), from = document.activeElement, row = await asked(bring);
+    check(`${way}: asked first, and nothing of the file is shown`, `${words(row)}; ${title()}`, title() === was && row.textContent.includes(ask) && row.textContent.includes(why) && !one(its.menu).textContent.includes('Zoe') && [...row.querySelectorAll('button:not([role])')].map(words).join() === 'Open,Cancel');
     const rows = [...row.children].map(part => part.getBoundingClientRect());
-    check('the file, the question, the box and the buttons stand one under the other', `${rows.map(({ top, bottom }) => `${Math.round(top)}-${Math.round(bottom)}`)} in ${innerWidth}`, rows.length === 4 && rows.every(({ top }, i) => !i || top >= rows[i - 1].bottom));
-    check('the focus is on the question, the box isn’t ticked', document.activeElement?.className, document.activeElement === row && box().getAttribute('aria-checked') === 'false');
-    await press(does('no'), () => !one('.answer'));
-    check('Cancel: nothing happened', mine().join(), mine().join() === there && document.activeElement === focusOn('made:choose'));
+    check('the question, why, the file, the box and the buttons stand one under the other', `${rows.map(({ top, bottom }) => `${Math.round(top)}-${Math.round(bottom)}`)} in ${innerWidth}`, rows.length === 5 && rows.every(({ top }, i) => !i || top >= rows[i - 1].bottom));
+    check('the focus is on Cancel, the box isn’t ticked', document.activeElement?.className, document.activeElement === at('no') && box().getAttribute('aria-checked') === 'false');
+    await press(at('no'), () => !one('.ask'));
+    check('Cancel: nothing happened', `${mine().join()}; ${document.activeElement?.outerHTML.slice(0, 80)}`, mine().join() === there && title() === was && !one('.answer') && document.activeElement === from);
   }
   await asked(() => drop(one(its.page), given('Nova.companion.json')));
   await press(box(), () => box().getAttribute('aria-checked') === 'true');
-  check('the box can be ticked', words(one('.answer-box')), words(one('.answer-box')) === STRINGS['made.take.dontAsk']);
-  await press(does('first'), () => title() === 'Nova');
+  check('the box can be ticked', words(one('.ask-box')), words(one('.ask-box')) === STRINGS['made.take.dontAsk']);
+  await press(at('first'), () => !one('.ask') && said() === STRINGS['made.take.here'].replace('{name}', 'Nova') && title() === 'Nova');
   check('“Open”: it is opened, and nobody is asked again', runtime.getPreference('files.ask'), said() === STRINGS['made.take.here'].replace('{name}', 'Nova') && runtime.getPreference('files.ask') === 'false');
 });
 await part('a companion somebody gave', async () => {

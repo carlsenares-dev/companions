@@ -34,7 +34,7 @@ async function open(t, { world = tabs(), kept = {}, ...more } = {}) {
   const page = await world.open();
   for (const [key, value] of Object.entries(kept)) page.runtime.setPreference(key, value);
   const menu = menuOn(t, { made: page.made, runtime: page.runtime, isAsked: true, ...more });
-  return Object.assign(menu, { page, world, text: menu.page, questions: () => menu.rows().filter(row => row.says.startsWith(words('made.take.trust'))) });
+  return Object.assign(menu, { page, world, text: menu.page, questions: () => [menu.asked()].filter(Boolean) });
 }
 const box = row => [...nodesIn(row.node)].find(({ attributes }) => attributes?.role === 'checkbox'), isTicked = row => box(row).attributes['aria-checked'];
 const all = m => [...m.world.values];
@@ -45,18 +45,20 @@ for (const [kind, text] of Object.entries(FILES)) {
     const { slice } = given;
     given.slice = (from, to) => { read.push(to); return slice.call(given, from, to); };
     await m.take(given);
-    const [row, ...more] = m.rows();
-    assert.equal(more.length, 0);
+    const row = m.asked();
+    assert.deepEqual([m.rows(), m.shown, m.went], [[], [], []], 'it stands over whatever page is open, and nothing of it on “Make your own”');
     assert.equal(row.says, `${words('made.take.trust')} ${words('made.take.trustWhy')}`);
     assert.deepEqual([row.file, row.buttons.filter(Boolean)], ['something.json', ['Open', 'Cancel']]);
     assert.equal(isTicked(row), 'false', 'never ticked beforehand');
     assert.ok(!m.page.asked.length && read.every(most => most <= 64), 'no more is read than says what it is');
     for (const said of [m.text(), m.said()]) assert.ok(!said.includes(SECRET), said);
-    assert.equal(m.went.at(-1), row.node.attributes['data-focus'], 'the keyboard is at the question, not on the button that opens');
+    const { attributes: its } = row.node, { cancel } = m.menu.asked();
+    assert.deepEqual([its.role, its['aria-modal'], its['aria-label']], ['dialog', 'true', words('made.take.trust')]);
+    assert.equal([...nodesIn(row.node)].find(({ attributes }) => attributes?.['data-focus'] === cancel).textContent, 'Cancel', 'where the keyboard begins, and what Escape presses');
     await m.press(row, 'Cancel');
-    assert.deepEqual([m.rows(), all(m), m.page.runtime.getPreference(OPENED, null), m.page.runtime.getPreference(ASK, null)], [[], was, null, null]);
+    assert.deepEqual([m.asked(), m.rows(), all(m), m.page.runtime.getPreference(OPENED, null), m.page.runtime.getPreference(ASK, null)], [null, [], was, null, null]);
     await m.take(given);
-    await m.press(m.rows()[0], 'Open');
+    await m.press(m.asked(), 'Open');
     assert.equal(m.world.text(id) ?? m.world.text(m.world.ids()[0]), whole, 'opened, to the letter');
     assert.equal(m.questions().length, 0);
   });
@@ -91,8 +93,8 @@ test('files that come while it is asked belong to the same question', async t =>
   const m = await open(t);
   await m.take(file('one.json', FILES.skin(idOf(1))));
   await m.take(file('two.json', FILES.animation(idOf(2))));
-  assert.deepEqual(m.rows().map(row => row.file), ['one.json, two.json']);
-  const [row] = m.rows();
+  const row = m.asked();
+  assert.equal(row.file, 'one.json, two.json');
   await Promise.all([m.press(row, 'Open'), m.press(row, 'Open')]);
   assert.deepEqual(m.world.ids().sort(), [idOf(1), idOf(2)], 'and pressed twice it opens them once');
 });
@@ -175,6 +177,14 @@ test('a player skin that is a check all over comes in without a question and is 
   assert.ok(check.buttons.includes('Delete') && !keeper.buttons.includes('Delete'));
   await m.press(check, 'Delete');
   assert.deepEqual(m.world.ids().map(id => m.page.nameOf(id)), ['keeper'], 'only the other one is left');
+});
+
+test('more files than it takes at once: that is no reason either to leave the page that is open before they may be opened', async t => {
+  const m = await open(t);
+  await m.take(...Array.from({ length: 11 }, (_, i) => file(`${i}.json`, FILES.skin(idOf(i + 1)))));
+  assert.deepEqual([m.menu.unopened().length, m.world.ids(), m.shown], [10, [], []]);
+  await m.press(m.questions()[0], 'Cancel');
+  assert.deepEqual([m.questions().length, m.shown], [0, []]);
 });
 
 test('no question before a player skin, an app, or a file that nobody made here', async t => {

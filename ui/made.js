@@ -8,7 +8,7 @@ import { wordsFor } from './made-words.js';
 import { companionName, groupOf } from './content.js';
 import { h } from './dom.js';
 import { bytesOf } from './files.js';
-import { answerRow, flashWords, problemRows, question } from './file-answers.js';
+import { answerRow, flashWords, problemRows, question, trustQuestion } from './file-answers.js';
 import { bothEyes } from './eyes.js';
 import { cardFacts, madeCard } from './made-card.js';
 import { eyesFacts, madeEyes } from './made-eyes.js';
@@ -168,9 +168,10 @@ export function createMadeMenu(ctx) {
   // Says what came of them. When nothing is open any more, on to the page of the last new companion. (One that came can
   // be deleted again while the others are still opening.)
   const isHere = a => isOpen(a) || !!a.preset || (isCompanion(a) ? !!all[a.id] : made.nameOf(a.id) !== null);
+  // (Whether files may be opened is asked over whatever is open: that is no reason to go to another page.)
   function settle(answers) {
     state.answers = state.answers.filter(isHere);
-    const news = answers.filter(isHere), last = news.findLast(a => isCompanion(a) && !isOpen(a));
+    const news = answers.filter(a => isHere(a) && !a.trust), last = news.findLast(a => isCompanion(a) && !isOpen(a));
     undo.say(sentence(news));
     if (last && !state.answers.some(a => isOpen(a) || flashWords(a)) && !state.tooMany) {
       // (What came of a skin or an animation is said nowhere else: it's still there when this page is opened next.)
@@ -178,23 +179,24 @@ export function createMadeMenu(ctx) {
       ctx.show(last.id, last.same ? 'made' : wants(last.id));
       if (last.same) { state.notes.set(last.id, cameTo(last)); redraw(); }
       ctx.focus(...placeOf(last.id));
-    } else if (news.length || state.tooMany) {
+    } else if (news.length || (state.tooMany && !answers.some(a => a.trust))) {      // (that there were too many is said once they may be opened)
       ctx.showMake();
       focusRows();
     } else redraw();
   }
+  // What has its row on the page: all but the question whether files may be opened (asked).
+  const onPage = () => state.answers.filter(a => !a.trust);
   // To the question, when there is one; to the row of the first, when there are more.
   function focusRows() {
-    const [first, ...more] = state.answers.filter(asks);
-    // (Where it's whether to open a file, never to the button that does: the key that chose the file can still be down.)
-    if (first) ctx.goTo(more.length || first.trust ? first.key : `${first.key}:first`); else ctx.focus('made:choose');
+    const [first, ...more] = onPage().filter(asks);
+    if (first) ctx.goTo(more.length ? first.key : `${first.key}:first`); else ctx.focus('made:choose');
   }
   function sentence(news) {
     const came = news.filter(a => !isOpen(a)), on = came.filter(a => !a.same && isCompanion(a) && isOn(a.id) && !state.offScreen.has(a.id));
     const parts = [...on.length > 1 ? [t('made.addedMany', { names: on.map(a => nameOf(a.id)).join(', ') })] : on.map(cameTo),
       ...came.filter(a => !on.includes(a)).map(cameTo), ...new Set(came.map(flashWords)),
       ...news.filter(a => a.refused).map(a => `${a.file}: ${a.refused.text}`),
-      ...news.filter(asks).map(a => `${a.app || a.trust ? '' : `${a.file}: `}${sentences(...question(a))}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
+      ...news.filter(asks).map(a => `${a.app ? '' : `${a.file}: `}${sentences(...question(a))}`), state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null].filter(Boolean);
     return sentences(...parts.map((part, i) => (i === parts.length - 1 || /[.?!。？！]$/.test(part) ? part : `${part}.`)));
   }
   // What became of one that came, as it is now.
@@ -239,7 +241,7 @@ export function createMadeMenu(ctx) {
   function dismiss(answer) {
     state.answers = state.answers.filter(a => a !== answer);
     redraw();
-    focusRows();
+    if (answer.trust) ctx.focus('made:choose'); else focusRows();      // (from over the page the focus goes back to where it was: this is for when that is gone)
   }
 
   // An app that came among other files. (Those that are still open stay on "Make your own".)
@@ -665,8 +667,13 @@ export function createMadeMenu(ctx) {
     isMade: made.isMade, inOrder, takeFiles, addMade, notices, finish, unsaved, unopened, putOnScreen, tellScreen, aboutScreen, deletedRows,
     removes: id => removing.has(id),         // it goes because it's being deleted here
     // For a menu that draws the page itself (menu/pages/make.js), as plain data: what goes on with the files, as in file-answers.js (answerRow, problemRows).
-    files: coloring => ({ isOpening: state.opening, tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,
-      answers: state.answers.map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, openAll, pickApp, tick, open: ctx.show, remove: a => remove(a.id, true, true, isCompanion(a) ? null : made.otherFiles().find(({ id }) => id === a.id)) }, a)), problems: fileProblems(coloring) }),
+    files: coloring => ({ isOpening: state.opening || state.answers.some(a => a.trust && a.busy), tooMany: state.tooMany ? t('made.tooManyFiles', { n: MOST_FILES }) : null, choose: chooseNew,
+      answers: onPage().map(a => answerRow({ coloring, asks, cameTo, confirm, decide, dismiss, pickApp, open: ctx.show, remove: a => remove(a.id, true, true, isCompanion(a) ? null : made.otherFiles().find(({ id }) => id === a.id)) }, a)), problems: fileProblems(coloring) }),
+    // What is asked before anything else: whether files may be opened that came from somebody else. For menu/ask.js, or null.
+    asked() {
+      const waits = state.answers.find(a => a.trust && !a.busy);
+      return waits ? trustQuestion({ dismiss, openAll, tick }, waits) : null;
+    },
     theirs, deleted: (coloring, size) => bin.about(coloring, size),          // (made-deleted.js: about)
     card: (me, coloring, idPrefix) => madeCard(cardOf(coloring), me, idPrefix),
     cardFacts: (me, coloring) => cardFacts(cardOf(coloring), me),            // what that card shows
@@ -676,7 +683,7 @@ export function createMadeMenu(ctx) {
     // The person opens "Make your own" anew: what came of earlier files is over, unless it wasn't seen yet.
     startOver() {
       if (state.opening) return;
-      Object.assign(state, { answers: state.answers.filter(a => a.waits || a.busy), tooMany: false });
+      Object.assign(state, { answers: state.answers.filter(a => a.waits || a.busy || a.trust), tooMany: false });
       for (const a of state.answers) a.waits = false;
     },
     loadDeleted: bin.load,                   // that page is open now, or something was deleted or brought back elsewhere

@@ -86,4 +86,4 @@ try {
 } finally { await w.close(); Date.now = wall; }
 assert.deepEqual(w.errors, []);
 console.log({ mode, n, minutes, changes, compared, attempts, returns, longest: longest / 60000, totals });
-if (length >= 480 * 60000) assert.ok(changes && (mode === 'ambient' ? longest > 20 * 60000 : compared && attempts && returns));
+if (length >= 480 * 60000) assert.ok(changes && compared && attempts && returns);
