@@ -120,6 +120,39 @@ test('a hand that is past somebody before it lets go has hit them all the same, 
   assert.equal(me.gen, gen);
 });
 
+test('thrown straight down through somebody and the edge they stand on, it stays up there with them', async () => {
+  for (const r of [7, 15]) {
+    await page('bit');
+    const me = desk.me('bit'), { x, bbox, gen } = me;
+    await desk.mouse.moves([{ x, y: 180, ms: 300 }, { x, y: bbox.t - R(r) - 20, ms: 200 }]); await desk.play(160);
+    ball().r = r;
+    await desk.mouse.moves([{ x, y: TOP + 85, ms: own.throws.over }]); desk.mouse.up();
+    for (const end = desk.world.now + 2 * SECOND; desk.world.now < end; await desk.play(1)) assert.ok(me.y <= TOP + 1, `a ball of ${r} units: it is at ${me.y}`);
+    assert.notEqual(me.gen, gen, 'it was hit');
+    await wellAgain('bit', 60 * SECOND);
+  }
+});
+
+test('a hand that stood still far back, or passed them longer ago than a moment, has hit nobody there', async () => {
+  await page('bit');
+  const me = desk.me('bit'), { gen, x, bbox } = me, y = (bbox.t + bbox.b) / 2;
+  await desk.mouse.moves([{ x: x - 200, y: 180, ms: 300 }, { x: x - 200, y, ms: 200 }]); await desk.play(160);
+  ball().r = 7;
+  await desk.mouse.moves([{ x: x + 160, y, ms: 60 }, { x: x + 170, y, ms: 200 }, { x: x + 290, y, ms: own.throws.over }]); desk.mouse.up();
+  await desk.play(300);
+  assert.equal(me.gen, gen);
+});
+
+test('one that comes down beside somebody who stands sideways goes by how wide they are then', async () => {
+  await page('bit');
+  const me = desk.me('bit'), half = me.shapes.side.bw * me.s / 2;
+  assert.ok(me.shapes.side.bw < me.shapes.normal.bw);
+  desk.runtime.commands.run(me, async g => { me.view = 'side'; Object.assign(me.shape, { bw: me.shapes.side.bw }); Object.assign(me.target, { bw: me.shapes.side.bw }); await wait(5000, g); });
+  await desk.play(200);
+  await drops('bit', 7, half + 3);
+  for (const end = desk.world.now + 1.2 * SECOND; desk.world.now < end && ball(); await desk.play(1)) assert.ok(!ball().shell && !ball().riders.length, 'it closes round nobody');
+});
+
 test('a large one that touches somebody takes them along, though they duck or the last one has just hit them (one that flies high enough goes over whoever ducks)', async () => {
   await page('bit');
   for (let k = 0; k < 6; k++) {

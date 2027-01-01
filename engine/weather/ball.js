@@ -431,7 +431,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     Object.assign(ball, { state: 'inHand', mine: true, from: null, made: null, offer: null, going: null, on: null, sunk: 0, at: t, hand: { ...handAt(pt, t, clamp(ball.x - pt.x, -R, R), clamp(ball.y - pt.y, -R, R)), lay: ball.state === 'lying' } });
     return held();
   }
-  const handAt = (pt, t, dx, dy) => ({ x: pt.x, y: pt.y, dx, dy, near: null, drawnX: 0, drawnY: 0, on: null, over: 0, slips: 0, grown: 0, swells: Infinity, snow: 0, from: pt, went: 0, trail: [{ t, x: pt.x, y: pt.y }] });
+  const handAt = (pt, t, dx, dy) => ({ x: pt.x, y: pt.y, dx, dy, near: null, drawnX: 0, drawnY: 0, on: null, over: 0, slips: 0, grown: 0, swells: Infinity, snow: 0, from: pt, went: 0, trail: [{ t, x: pt.x, y: pt.y }], way: [] });
   function held() {
     const mine = ball, holds = () => ball === mine && ball.state === 'inHand';
     return {
@@ -522,6 +522,8 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     }
     const there = onPage(ball.x, ball.y);
     ball.x = there.x; if (!hand.on) ball.y = there.y;
+    hand.way.push({ t: now, x: ball.x, y: ball.y });
+    while (hand.way.length > 2 && hand.way[1].t <= now - own.throws.over) hand.way.shift();
   }
   // Where its middle is when it lies on the edge that holds it up. And the place next to (x, y) where it is on the screen, as large as it is now: all of it between
   // the sides and above the floor, and its middle under the top, so that it can be lifted off an edge close to that.
@@ -553,7 +555,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
   function letGo() {
     fresh = false;
     carry();
-    const before = clicked, { hand } = ball, trail = [...hand.trail], { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
+    const before = clicked, { hand } = ball, { vx, vy } = speedOf(hand), speed = Math.hypot(vx, vy) / field.S, { least, most } = own.throws;
     clicked = -Infinity;
     // Let go near its place on a stack, and not thrown, it is on it.
     if (hand.near && speed < kind.stack.slow) { stacks().sets(hand.near.man, { ...ball, vy: 0, left: ball.x }); setDown(); return; }
@@ -572,27 +574,30 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
     falls('thrown', vx * slower, vy * slower);
     if (rolls) Object.assign(ball, { state: 'rolling', vy: 0 });
     thrown();
-    if (ball) metInHand(trail);
+    if (ball) metInHand(hand.way);
   }
-  // A quick hand has often gone past somebody by the time it lets go. Whoever was in its way in that last moment is hit as if it had let go before them: it goes on from there.
-  function metInHand(trail) {
-    const mine = ball, { x, y, vx, state } = ball, { x: toX, y: toY } = trail.at(-1), step = Math.max(1, radius() / 2);      // (the hand needn't hold it in its middle, and on an edge only goes along)
+  // A quick hand has often gone past somebody by the time it lets go. Whoever the ball touched in that last moment on its way there (`way`), this side of any window's side, is hit as if it had been let go right there: it goes on from there.
+  function metInHand(way) {
+    const mine = ball, { x, y, state } = ball, then = clockNow() - own.throws.over, step = Math.max(1, radius() / 2);
     lookAround();
-    for (let i = 1; i < trail.length; i++) {
-      const a = trail[i - 1], b = trail[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step);
-      for (let k = 0; k < n; k++) {
-        Object.assign(ball, { x: x - toX + lerp(a.x, b.x, k / n), y: state === 'rolling' ? y : y - toY + lerp(a.y, b.y, k / n) });
-        if (met() || ball !== mine || ball.vx !== vx) return;
+    let first = way.length - 1;
+    while (first > 0 && way[first].t > then && wallBetween(way[first - 1].x, way[first].x, way[first - 1].y) === null) first--;
+    for (let i = first + 1; i < way.length; i++) {
+      const a = way[i - 1], b = way[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step);
+      for (let k = a.t < then ? Math.ceil(n * (then - a.t) / (b.t - a.t)) : 0; k < n; k++) {
+        const at = { x: lerp(a.x, b.x, k / n), y: lerp(a.y, b.y, k / n) };
+        Object.assign(ball, at, { top: at.y, state: at.y < y - 1 ? 'flying' : state });      // (one that rolls in the end came down onto the edge first)
+        if (met() || ball !== mine || ball.overs) return;
       }
     }
-    Object.assign(ball, { x, y });
+    Object.assign(ball, { x, y, top: y, state });
   }
 
   // ---------- on its way ----------
   // Let go from where it is: 'gently' (only clicked, taken out of the hand, thrown back) it hits nobody and lies wherever it comes down; 'dropped' by
   // the person, or 'thrown'.
   function falls(how, vx = 0, vy = 0, from = null) {
-    Object.assign(ball, { state: 'flying', let: how, from, past: behind(), vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), left: null, pushed: null, to: null, offer: null, going: null, hand: null, on: null });
+    Object.assign(ball, { state: 'flying', let: how, from, past: behind(), vx, vy, at: clockNow(), rest: 0, top: ball.y, met: new Set(), overs: 0, left: null, pushed: null, to: null, offer: null, going: null, hand: null, on: null });
   }
   function moves(at, dt) {
     // (Whoever threw it is behind a window by now, and so is the place where it is.)
@@ -756,7 +761,7 @@ export function createBall({ kind, things, cast, hit, men = null, stacks = () =>
       const answer = asks(who, { x, y, r, vx, vy, thrown: ball.let === 'thrown', from: ball.from, seat: ball.seat, met: ball.met });
       if (ball !== mine) return true;                    // (it was taken away meanwhile)
       if (answer === 'stop') { bursts(); return true; }
-      if (answer === 'over') ball.vx *= 1 - costs;
+      if (answer === 'over') { ball.vx *= 1 - costs; ball.overs++; }
       if (answer === 'holds') return true;
     }
     return false;

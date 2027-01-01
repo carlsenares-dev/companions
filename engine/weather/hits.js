@@ -82,7 +82,7 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
   // draw them in from beside.
   function brushes(me, { x, y, vx = 0, vy = 0 }) {
     if (Math.abs(vy) <= Math.abs(vx)) return false;
-    const { bw, bh, leg = 0 } = me.shapes.normal, half = bw * me.s / 2, tall = (bh + leg) * me.s, dx = me.x - x, dy = me.y - me.jump - tall / 2 - y;
+    const { bw, bh, leg = 0 } = me.shape, half = bw * me.s / 2, tall = (bh + leg) * me.s, dx = me.x - x, dy = me.y - me.jump - tall / 2 - y;
     return Math.abs(vx * dy - vy * dx) > Math.abs(vx) * tall / 2 + Math.abs(vy) * half;
   }
   // A middle one of the person's closes round it, the first time, and then every second time; else it's bowled over, as where that only brushes past it (the next one has its turn). (So it is, too, asleep, with less motion, or where a ball as large as it needs has no room;

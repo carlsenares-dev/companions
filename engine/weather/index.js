@@ -247,7 +247,7 @@ export function createWeather(host, { createBig = null } = {}) {
     }
     const flaky = calm?.matches ? calmer : kind;
     if (flakes?.kind !== flaky) flakes = createFlakes(flaky, env.S, env.W, env.H);
-    if (gap) { endFlakes(flakes); more.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
+    if (gap) { inAir ||= flakes.on || falling(); endFlakes(flakes); more.end(); endClumps(clumps); }     // (what was in the air then came down long ago; if it snows now, its flakes begin anew)
     if (!opens && look() === false) return;
     const turn = shower ? countedSince(wall, began, chosen.often) : counted;
     if (turn !== counted) { counted = turn; fightsNow(); }
@@ -363,11 +363,12 @@ export function createWeather(host, { createBig = null } = {}) {
   const snowsOn = (g, where) => { if (field && on()) above.begin(g, field, where); }, comes = g => above.comes(g);
 
   // A window that comes and covers the whole page (another Space with one in full screen) takes all flakes with it at once: also those of a snowfall somebody has just asked for, they saw it where they were then.
-  let filledBy = [], filledAt = -Infinity;
+  let filledBy = [], filledAt = -Infinity, inAir = false;
   function covers() {
-    const comes = !field.open && field.full.some(id => !filledBy.includes(id));
-    filledBy = field.open ? [] : field.full;
-    if (!comes || !(flakes.on || falling())) return;       // (one that was there before any: whoever asks for snow then is to see some)
+    const comes = !field.open && field.full.some(id => !filledBy.includes(id)), were = inAir || flakes.on || falling();
+    filledBy = field.open ? filledBy.filter(id => world.windowList().some(w => w.id === id)) : field.full;      // (something small in front of it, a dialog, comes and goes: it has been there all along)
+    inAir = false;
+    if (!comes || !were) return;       // (one that was there before any: whoever asks for snow then is to see some)
     filledAt = wall;
     endFlakes(flakes); more.end();
   }
