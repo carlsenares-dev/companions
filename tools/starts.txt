@@ -1,8 +1,7 @@
 desktop/app/modes.js setMode commands.setMode cd2d881b02c8
-desktop/app/notice.js run commands.run f1be7e016a9b
 desktop/app/overlay.js run commands.run 8311ba2f9b1f
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
-desktop/app/overlay.js firstWords firstWords( 4884059e12b2
+desktop/app/overlay.js firstWords firstWords( ddd46b038c38
 desktop/app/overlay.js play showMe.play 04ac795c687e
 desktop/app/overlay.js leave commands.leave 5db2782c69bf
 desktop/app/overlay.js run commands.run 860d43610edf
@@ -871,6 +870,7 @@ engine/abilities/playerbedshare.js playerbedshare napApart 26cb02331ae0
 engine/abilities/playerbedtime.js playerbedtime wakeRequest = af752abe7c8e
 engine/abilities/playerbows.js company import b2370cbf2c08
 engine/abilities/playerbows.js playerbows may 8d56e18a6a6e
+engine/abilities/playerbows.js playerbows may a06be190a53e
 engine/abilities/playerbows.js playerbows may 91a412384bc0
 engine/abilities/playerbows.js playerbows playWith 8a1ab04907e7
 engine/abilities/playerbox.js company import bc668c24dd0b
@@ -1647,9 +1647,11 @@ engine/travel.js travel travel 4456540ad887
 engine/travel.js travel travel dc7403da2165
 engine/travel.js travel travel ed438888a717
 engine/travel.js travel travel d10b36aa74a5
-engine/weather/big.js company import 66169c2758d5
+engine/weather/big.js company import 1bbb343c35c2
 engine/weather/big.js snowballfight import 0d8f30043f9d
-engine/weather/big.js company script 4c72f4e49476
+engine/weather/big.js company script 09bc39c0d97a
+engine/weather/big.js scene takeAlong 2a218ce8e2ff
+engine/weather/big.js scene makeRoom 6a17022d5c49
 engine/weather/building.js scene playWith e208bb7b8f2d
 engine/weather/company.js scene later 577d89b0b9dc
 engine/weather/endings.js snowballfight import e19959f3ca63
@@ -1708,7 +1710,7 @@ engine/weather/index.js scene effect( 09fe7877f1d3
 engine/weather/index.js weather weather d58cd5dfc73c
 engine/weather/index.js weather weather ee2f54400db4
 engine/weather/index.js weather weather 4625d7e4849c
-engine/weather/index.js weather admit( d7bb123870c7
+engine/weather/index.js weather admit( fc41d4c1a4e8
 engine/weather/index.js weather weather 253391e67e19
 engine/weather/index.js weather weather 3027b58e390b
 engine/weather/index.js weather weather 1ac189fe1e89
@@ -1800,7 +1802,7 @@ runtime/edges.js scene leave 27d93b9053d8
 runtime/index.js scene wakeRequest = bb0266950a29
 runtime/index.js scene wakeRequest = 49ef55e1144f
 runtime/index.js scene leave a90966f4db48
-runtime/index.js scene run 54c9fa90bf59
+runtime/index.js scene run a4f8d3f7ccfe
 runtime/index.js scene admit( 063b1953ab87
 runtime/index.js scene startRun( 355dc239984d
 runtime/index.js fall during( 4cac3af5d0e1
@@ -1834,7 +1836,7 @@ runtime/index.js help admit( 5afe61301e6b
 runtime/index.js scene run e1f4aeed7d4e
 runtime/index.js fight.evil run 53436d204047
 runtime/index.js flee join efd08b4a3e05
-runtime/index.js scene makeRoom d457f83f8093
+runtime/index.js scene makeRoom e5986f87a700
 runtime/index.js scene canMakeRoom( c8616e4f376e
 runtime/index.js makeRoom run 53633d155f80
 runtime/index.js scene hideAway cf6d168f0209

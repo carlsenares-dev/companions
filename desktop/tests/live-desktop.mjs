@@ -899,7 +899,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     function ownDrop(file) {
       if (file === STRIPE) {
         if (is('a file is kept before anybody is asked')) keep(stripe, { text: stripeText });
-        if (!is('nobody is asked about a file')) at(80, () => Object.assign(shown, { question: 'answer:1:first' }));
+        if (!is('nobody is asked about a file')) at(80, () => Object.assign(shown, { view: 'make', question: 'answer:1:first' }));
       } else if (file === PICTURE && shown.editor === 'picture') {
         shown.pictureReady = time + 300;
       } else if (file === SKIN.file) {
@@ -909,7 +909,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     }
     function ownPress(on, missing) {
       if (shown.question && on === shown.question) {
-        Object.assign(shown, { question: null, view: 'make' });
+        shown.question = null;
         if (!is('Open opens nothing')) keep(stripe, { text: stripeText });
       } else if (on === 'hats:make') {
         if (shown.id !== 'bit' || shown.looks !== 'hat') missing();

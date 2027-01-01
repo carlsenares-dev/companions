@@ -603,7 +603,7 @@ test('closing the window loses nothing of a file that is still being read or ask
     for (const type of ['dragenter', 'dragover', 'drop']) document.documentElement.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files }));
   })()`);
   const says = what => app.settings.until(`document.querySelector('.notices').textContent.includes(${JSON.stringify(what)})`, what);
-  const press = at => app.settings.evaluate(`document.querySelector('.ask [data-focus$=":${at}"]').click()`);
+  const press = at => app.settings.evaluate(`document.querySelector('.answer [data-focus$=":${at}"]').click()`);
   // A picture: longer than the window waits. It stays, and once the picture is a companion of theirs there is nothing to say any more.
   let settings = await slow(500);
   await drop(settings, 'keeper', 'slow.png');
@@ -622,7 +622,7 @@ test('closing the window loses nothing of a file that is still being read or ask
   // Open: it's kept, and the window closes.
   settings = await slow(0);
   await give(settings);
-  await settings.until(`!!document.querySelector('.ask [data-focus$=":first"]')`, 'the question');
+  await settings.until(`!!document.querySelector('.answer [data-focus$=":first"]')`, 'the question');
   assert.equal(await app.closeSettings(), false);
   await press('first');
   await soon(() => count() === had + 2 && !app.stayed, 'the file never came, or the app never heard that all is saved');

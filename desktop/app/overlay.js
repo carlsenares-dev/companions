@@ -32,7 +32,6 @@ import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
 import { createOffer, PRESENT_MS, SAY_FOR } from './offer.js';
-import { createNotice } from './notice.js';
 import { motionMargins, toRegions } from './regions.js';
 import { createBigSnow } from './big-snow.js';
 import { createLease } from './lease.js';
@@ -241,7 +240,7 @@ runtime = await createRuntime({
   languages,
   weather: () => import('../engine/weather/with-big.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
-  hinting: () => busySaying(),
+  hinting: () => toSay.size > 0,
   bigSnow,
   options: { companions: [], pixelScale: config.pixelScale || 1, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
@@ -290,7 +289,7 @@ function update() {
   canvas.style.visibility = paused ? 'hidden' : '';
   resting?.(); resting = null;
   const want = !paused && someone();
-  if (want) { if (!running) { runtime.resume(); running = true; notice?.back(); } return; }
+  if (want) { if (!running) { runtime.resume(); running = true; } return; }
   if (!running) return;
   if (paused) { runtime.pause(); running = false; return; }
   // The last one left: frames go on until its puff is over, then it rests (after that frame is done:
@@ -315,8 +314,8 @@ const freeHere = () => runtime.inspect.cast.filter(c => !c.held && !c.sleeping &
 const firstStart = (kind, shown = false) => invoke('first_start', { page: config.page, kind, shown });
 
 const firstWords = (me, script) => runtime.commands.run(me, script, { what: 'firstWords' });
-async function sayFirst(g, text, ms, shown) {
-  const bubble = await speak(g, text);
+async function sayFirst(g, text, ms, shown, how) {
+  const bubble = await speak(g, text, how);
   const off = runtime.on('drawn', () => {
     if (paused || lost || !isCurrent(g) || !showsHere(g.me) || !runtime.inspect.props.has(bubble)) return;
     off();
@@ -326,15 +325,16 @@ async function sayFirst(g, text, ms, shown) {
   await bubble.close();
 }
 
-// Something one of them says once, and that is remembered: once a companion here has been on screen a few seconds.
-// `words(opener)`: what it says, by whether a click on it opens the settings.
+// Something one of them says once, and that is remembered: once a companion here has been on screen a few seconds and nothing
+// is to be said before it (`waits`). `words(opener)`: what it says, by whether a click on it opens the settings.
 const SAY_AFTER = 3500, HINT_FOR = 7000;
 const toSay = new Set();   // what is still to come or being said, by its kind
-function sayOnce(kind, words, ms) {
+function sayOnce(kind, words, ms, { waits = () => false, how } = {}) {
   if (toSay.has(kind)) return;
   let since = null;
   toSay.add(kind);
   const off = runtime.on('frame', now => {
+    if (waits()) { since = null; return; }
     since ??= now;
     if (now - since < SAY_AFTER) return;
     if (!freeHere().length) return;
@@ -345,7 +345,7 @@ function sayOnce(kind, words, ms) {
       const me = opener ?? free[0], text = words(!!opener);
       if (!me) { done(); return; }
       firstWords(me, async g => {
-        try { await sayFirst(g, text, ms, () => firstStart(kind, true).catch(report)); } finally { done(); }
+        try { await sayFirst(g, text, ms, () => firstStart(kind, true).catch(report), how); } finally { done(); }
       });
       me.running.then(done, done);                             // (it may never get to say it)
       debug?.({ kind, id: me.design.id, text });
@@ -356,21 +356,8 @@ function sayOnce(kind, words, ms) {
 // where the tray icon is (where Windows hides new ones).
 const hintOnce = hint => sayOnce('hint', opener => (opener ? hint.click : hint.tray), HINT_FOR);
 // Once for everybody, also who has had the app for long: that some animations flash, and what can be switched on. After the hint,
-// when somebody is at the computer, and until somebody has clicked it (notice.js). What else there is to say waits for it a minute
-// at most, and comes from another one then.
-let notice = null, offering = false;
-const busySaying = () => toSay.size > 0 || !!notice?.holds();
-const isTalking = me => [...runtime.inspect.props].some(prop => prop.kind === 'speech' && prop.owner === me);
-function noticeOnce(text) {
-  notice ??= createNotice({ runtime, text, report,
-    free: () => (paused ? [] : freeHere().filter(me => !isTalking(me))),
-    waits: () => toSay.has('hint') || offering || idleMs >= PRESENT_MS,
-    wanted: () => firstStart('flashing'),
-    read: () => { firstStart('flashing', true).catch(report); debug?.({ kind: 'flashing', read: true }); },
-    said: me => debug?.({ kind: 'flashing', id: me.design.id, text }) });
-  notice.begin();
-}
-const freeToOffer = () => freeHere().filter(me => me !== notice?.by);
+// when somebody is at the computer, and in a wide bubble with large letters: it is longer than what they say otherwise, and has to be read.
+const noticeOnce = notice => sayOnce('flashing', () => notice, SAY_FOR, { waits: () => toSay.has('hint') || idleMs >= PRESENT_MS, how: { letters: 26, hint: true } });
 
 // macOS: a while after the companions appear, one offers once in a run what the settings window's part
 // `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
@@ -382,21 +369,16 @@ function offerOnce({ text, afterMs, part }) {
   const plan = createOffer({ after: afterMs });
   offer = { plan, part };
   const off = runtime.on('frame', now => {
-    if (!plan.due(now, { idleMs, busy: busySaying() || !freeToOffer().length })) return;
+    if (!plan.due(now, { idleMs, busy: toSay.size > 0 || !freeHere().length })) return;
     off();
     firstStart('accessibility').then(wanted => {
-      const me = wanted && !paused ? freeToOffer()[0] : null;
+      const me = wanted && !paused ? freeHere()[0] : null;
       debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
       if (!me) { plan.answer(null, clockNow()); return; }
-      firstWords(me, async g => {
-        offering = true;
-        try {
-          await sayFirst(g, text, SAY_FOR, () => {
-            plan.answer(me.design.id, clockNow());
-            firstStart('accessibility', true).catch(report);
-          });
-        } finally { offering = false; }
-      });
+      firstWords(me, g => sayFirst(g, text, SAY_FOR, () => {
+        plan.answer(me.design.id, clockNow());
+        firstStart('accessibility', true).catch(report);
+      }));
       const done = () => plan.answer(null, clockNow());       // (only while it was waiting for a bubble)
       me.running.then(done, done);
     }).catch(e => { plan.answer(null, clockNow()); report(e); });

@@ -607,13 +607,13 @@ const PARTS = {
       panel.takeFiles(names.map(one => new File([one], `${one}.json`)));
       await until(() => !shows(t('made.opening')) && all('.answer-file').some(file => file.textContent === `${names.at(-1)}.json`), 'the answers');
     };
-    // The question before they are opened, for one and for as many as there can be.
-    const trust = () => one('.ask');
+    // The question before they are opened, for one and for as many as there can be. (Others can still wait for an answer above it.)
+    const trust = () => one('.answer [role="checkbox"]')?.closest('.answer');
     runtime.setPreference('files.ask', 'true');
     for (const n of [1, 10]) {
       panel.takeFiles(Array.from({ length: n }, (_, i) => new File(['{'], `${name} ${i + 1}.companion.json`)));
       await until(trust, 'the question before a file is opened');
-      await visit(`the question before ${n === 1 ? 'a file is' : 'ten files are'} opened`, trust);
+      await visit(`the question before ${n === 1 ? 'a file is' : 'ten files are'} opened`, page);
       button(trust(), 'no').click();
       await until(() => !trust(), 'its going');
     }

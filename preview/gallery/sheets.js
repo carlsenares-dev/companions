@@ -1140,13 +1140,13 @@ async function snowGlassSheet(designs) {
   }
   return sheet;
 }
-// Those it hit get back at the person: two of them build a catapult and cover the screen (engine/weather/big.js).
+// Those it hit get back at the person: all of them, here five with two catapults, cover the screen (engine/weather/big.js).
 async function snowAtYouSheet(designs) {
-  const desk = { ...SNOWY, S: 2, w: 260, h: 146, floor: 104, ground: true, ball: true, sparks: true, atYou: true }, cols = 3, S = desk.S, who = ['clawd', 'terminal', 'explorer'];
+  const desk = { ...SNOWY, S: 2, w: 260, h: 146, floor: 104, ground: true, ball: true, sparks: true, atYou: true }, cols = 3, S = desk.S, who = ['clawd', 'terminal', 'explorer', 'fox', 'bit'];
   const sheet = makeSheet({ file: 'weather-snow-at-you.png', group: 'Weather', title: 'All of them get back at the person', rows: 4, cols, cellW: desk.w * S, cellH: desk.h * S, rowLabels: ['They build', 'They throw', 'It covers\nthe screen', 'And it goes'],
-    about: 'Whoever has hit several of them with snowballs gets a surprise: two of those put their heads together, one rolls big snowballs, the other puts up a catapult, and one after the other they burst on the screen, until a good part of it is covered. The pointer wipes it off, else it slides down by itself; any key or click takes it off at once. Only where nobody works, everything could be seen being built, and nobody else seems to be watching the screen; and it can be switched off.' });
-  await snowScene(designs, 'snow-at-you', {}, who.map((id, i) => [id, 'floor', 90 + 40 * i]), async o => {
-    const now = () => o.big().now(), scene = () => now().scene, glass = () => now().cover;
+    about: 'Whoever has hit several of them with snowballs gets a surprise: everybody who can comes together and puts their heads together. Some roll big snowballs, others put up a catapult, and where they are more than three there are two or more of those, side by side. Then one ball after the other bursts on the screen, until a good part of it is covered, and all of them cheer. The pointer wipes it off, else it slides down by itself; any key or click takes it off at once. Only where nobody works, everything could be seen being built, and nobody else seems to be watching the screen; and it can be switched off.' });
+  await snowScene(designs, 'snow-at-you', {}, who.map((id, i) => [id, 'floor', 50 + 40 * i]), async o => {
+    const now = () => o.big().now(), scene = () => now().scene, glass = () => now().cover, its = () => scene().site.teams.map(({ it }) => it).filter(Boolean);
     const until = async (what, there) => { for (const end = o.now() + 30000; !there();) { if (o.now() > end) throw new Error(`${what} never comes`); await o.play(16, 16); } };
     await o.pass(100 * 1000);
     who.forEach((id, i) => o.stands(id, !i)); o.point(214, 40);
@@ -1154,11 +1154,12 @@ async function snowAtYouSheet(designs) {
     const [me, b, c] = cast;
     for (const it of [me, b, c, me]) o.big().struck(it);
     await o.play(16, 16);                                  // (with the next frame the host is asked)
+    for (const it of cast) it.idle = true;
     o.plays(me, hooks.weather.notice(me));
     let k = 0;
     const shows = async (what, there, ms = 0) => { await until(what, there); if (ms) await o.play(ms, 16); inCell(sheet.ctx, sheet.open(Math.floor(k / cols), k++ % cols), o.show); };
-    await shows('a whisper', () => scene()?.n, 420); await shows('the frame', () => scene().it?.has.frame > 0.4); await shows('all of it', () => scene().loads);
-    await shows('a swing', () => scene().it.angle > 1); await shows('one in the air', () => glass().flying.length, 430); await shows('the first one', () => glass().burst, 60);
+    await shows('a whisper', () => scene()?.n, 420); await shows('the frame', () => its().some(it => it.has.frame > 0.4)); await shows('all of it', () => scene().loads);
+    await shows('a swing', () => its().some(it => it.angle > 1)); await shows('one in the air', () => glass().flying.length, 430); await shows('the first one', () => glass().burst, 60);
     await shows('the next one', () => glass().burst > 1, 200); await shows('the last one', () => !glass().flying.length && scene().done, 120); await shows('a cheer', () => true, 500);
     const sweep = [[150, 30, 260], [196, 60, 160], [150, 80, 160]];
     for (const at of sweep) await o.moves(...at);
@@ -2394,9 +2395,9 @@ const STRIPS = [
     run: (g, w, [friend]) => (friend ? contest([g, friend], g.me.demo.how, g.me.demo.back) : bowToYou(g, g.me.demo.how)) },
   // ... and how they answer you.
   { id: 'player-hello-you', title: 'Player skins: hello to you', S: 3, w: 36, h: 34, frames: 18, wrap: 9, start: [0, 18], blocks: [[0, 36, 6]],
-    about: 'Clicked, it crouches twice and sends a heart. When the pointer comes to it and stays a moment, it looks there and crouches a few times. Hit by the second snowball, it crouches to ask for peace, waits whether another one comes, and is friends again.',
-    rows: () => [['click', 'Clicked'], ['near', 'The pointer\ncame to it'], ['peace', 'Peace, after the\nsecond snowball']].map(([why, label]) => ({ design: testDesign('gardener'), label, setup: me => { me.demo = { why }; } })),
-    run: g => playerbows.toYou.greets(g, g.me.demo.why) },
+    about: 'Clicked, it crouches twice and sends a heart. When the pointer comes to it and stays a moment, it looks there and crouches a few times, mostly cutting the air with its sword. Hit by the second snowball, it crouches to ask for peace, mostly with its sword going up again and again, waits whether another one comes, and is friends again.',
+    rows: () => [['click', 'Clicked'], ['near', 'The pointer\ncame to it', true], ['near', '... and without\nits sword'], ['peace', 'Peace, after the\nsecond snowball', true], ['peace', '... and without\nits sword']].map(([why, label, armed = false]) => ({ design: testDesign('gardener'), label, setup: me => { me.demo = { why, armed }; } })),
+    run: g => playerbows.toYou.greets(g, g.me.demo.why, g.me.demo.armed) },
   // The player skins' own way (abilities/playerbridge.js), with the slip it only sometimes makes.
   { id: 'player-bridge', title: 'Player skins: building their own way', S: 3, w: 128, h: 74, frames: 20, wrap: 5, start: [0, 12], blocks: [[0, 21, 46], [94, 128, 46]], cast: ['bit'],
     about: 'A companion made from a player skin crosses a gap on cushions cut from its own shirt, backwards, faster and faster, waving. Now and then one slips out of its hand: it hangs over nothing, waving both arms, until it notices, falls, and saves itself in a paddling pool that blows itself up. Then it stacks itself up again, finishes the bridge, and gives the rubber duck to a friend.',

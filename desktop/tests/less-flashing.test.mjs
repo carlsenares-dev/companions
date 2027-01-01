@@ -54,7 +54,7 @@ const drop = (win, name, text) => win.evaluate(`(() => {
   dataTransfer.items.add(new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: 'application/json' }));
   for (const type of ['dragenter', 'dragover', 'drop']) document.documentElement.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }));
 })()`);
-const QUESTION = '.ask [role="checkbox"]', OPEN = '.ask [data-focus$=":first"]';
+const QUESTION = '.answer [role="checkbox"]', OPEN = '.answer [data-focus$=":first"]';
 
 test('a file somebody opens: asked first, and with Less flashing on its animation rests on every monitor while their own plays', { timeout: 120000 }, async t => {
   const OWN = 'my-000000000050', THEIRS = 'my-000000000051', NEXT = 'my-000000000052', file = (n, id, name) => writeAnimation({ for: 'bit', ...moved(n, id, 'idle', name) });
@@ -69,7 +69,6 @@ test('a file somebody opens: asked first, and with Less flashing on its animatio
   await drop(settings, 'given.json', file(2, THEIRS, 'Theirs'));
   await hand.sees(QUESTION);
   assert.deepEqual([[...kept.files.keys()], kept.store['files.opened'], await settings.evaluate(`document.body.textContent.includes('Theirs')`)], [[OWN], undefined, false], 'nothing is kept or shown of it yet');
-  await new Promise(done => setTimeout(done, 450));            // (a click that comes right after the question was meant for something else)
   await hand.press(QUESTION, OPEN);
   await soon(() => kept.files.has(THEIRS), 'its file');
   assert.deepEqual([kept.store['files.opened'], kept.store['files.ask']], [JSON.stringify([THEIRS]), 'false']);
