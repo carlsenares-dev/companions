@@ -1129,6 +1129,9 @@ pretend browser clock directly, without creating a runtime. `?timer` is a previe
 For host scripts that need engine actions, `runtime.commands` exposes `run`, `runPair`,
 `runGroup`, `startParty`, `startDuel`, `turnEvil`, `bringTogether` (Parties and games a host brings later, above),
 `startShower` and `moreSnow` (Weather, below) and `setBusy(id, on)` (chat suppresses games).
+`run(me, script, { clicked })` is for something a click answers: while that run goes on, each click on the companion asks
+`clicked(pressedAt)` (when its press began, on the animation clock), and where that is true nothing else comes of it (no `click` event, no hop). Until the script is over the others leave the
+companion where it is: nobody takes it along or sends it aside, and no snowball hits it. (Not in the website's script.)
 Only one pair can duel at a time, including preparation and a last resort shown on its own.
 Another pair's `startDuel` does nothing and its Show me answers `partner`. Asking a fighter to
 change partners interrupts the first duel.
@@ -1156,18 +1159,6 @@ own. Of the option `gatherings` that a host gives at creation only `never` count
 companion keeps still as long as nobody has chosen a mode, for the screen or for that one. The host says whether somebody has:
 `options.modeChosen` at startup, and `chosen` in the second argument of `setMode`, also when the mode stays the same. Left out,
 it is a choice.
-
-In a mode whose row in `engine/mode-rules.js` has `steps` (Ambient) a place too far for one trip becomes a companion's goal
-(`engine/mode-steps.js`), and it gets there in steps over what lies between: along a surface, a short way up or down, a few seconds'
-rest, on. `engine/steps.js` works the steps out, anew each time. One goal at a time on the screen; whoever has been on the floor for 20
-minutes comes first. A goal ends with its window, with the mode, when its companion is taken somewhere else, and after 5 minutes or 16
-steps. A step up or down is a small move of the companion's own, if it has one (`SMALL` there; a new ability that stays small goes on that
-list), or a drawn one that is small, or a jump (`engine/abilities/highjump.js`). An ability that is too big for Ambient as it is can bring a
-small way of its own for it, as `calm` (`warleap.js`, `scatter.js`). Known limits:
-
-- Where nothing lies between, one step can be a long jump.
-- Text that appears under a companion while it is in the air: it lands there and goes off it within seconds, as in the other modes.
-- One that joins others in the middle of its way keeps its goal until the 5 minutes are over, so the next one may wait that long.
 
 This and `setModeOf` are not in the website's script. There a companion's own mode comes from `looks` alone.
 
@@ -1288,7 +1279,9 @@ Known limits:
 
 ## Things that can be grabbed
 
-A person can grab things that aren't companions, too: so far only the weather's (its `host.things`, Weather, below). `runtime/things.js` asks
+A person can grab things that aren't companions, too: the weather's (its `host.things`, Weather, below), and a host's own. A host gets a group
+for its things with `runtime.things(failed)`, where `failed(error)` hears what goes wrong in one of them (the desktop app's notice with a
+button, `desktop/app/notice.js`; not in the website's script). `runtime/things.js` asks
 them, and `runtime/gesture.js` keeps what is in the hand. A click never lands on one by mistake, and no app underneath loses one.
 
 `things.add(thing)` and `things.remove(thing)`, a thing being `{ id, front, box(), down(pt) }`:
@@ -1325,7 +1318,7 @@ box that was given out takes one, and the host's is never larger than the page's
 
 `placed()`, which any thing can have, is true while the person has just set it down where the pointer is. Then it doesn't wait for the pointer to leave, and
 can be taken again at once. (Not after it gave way.) It has to end soon: a thing that was behind a window and is there again when that closes takes the next click
-from whoever's pointer rests there.
+from whoever's pointer rests there. (Or its owner sees to that itself, as the app's notice does after a pause: it's `placed` once it could be read there.)
 
 What is lost even so: the first notch of the wheel and the first press of the other button, which made it give way. Where two of them lie over each
 other it is one for each, so their boxes had better not.
@@ -1337,7 +1330,7 @@ screen and full screen) or destroyed, the host puts a companion in the hand, or 
 pointer afterwards is dropped. A thing that is removed in its own `down`, or stops the runtime there, but gives a hand all the same: that hears one `cancel`,
 and the press is used up.
 
-An error in one of these functions ends the weather, as one in its own does. `node --test tools/things.test.mjs` checks all of this with a
+An error in one of these functions of the weather's ends the weather, as one in its own does. `node --test tools/things.test.mjs` checks all of this with a
 stand-in (`tools/lib/stand-in-thing.mjs`), `desktop/tests/regions.test.mjs` the way of the boxes to the app, and `desktop/tests/things.test.mjs` the app's page.
 
 ## Show me

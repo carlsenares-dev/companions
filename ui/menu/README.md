@@ -182,6 +182,11 @@ page of its own, and so is the same step with something else in it. (There are `
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
 
+**A question before anything else** ([`ask.js`](ask.js)): a small window in the middle, over the page or an open editor, which is dimmed and can't
+be used meanwhile. `asked()` in `ui/around.js` gives the one that is there now, as plain data, or `null`. The focus starts on the button that
+leaves everything as it was, Escape presses it, and Tab stays inside. Afterwards the focus is where it was. Only for what must be answered
+first, as whether files from somebody else may be opened; anything else is asked in its place on the page.
+
 **Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`, and an item of `more` has it as its third. It's pale and says why, with the pointer on it and when it's clicked.
 Say why whenever something can't be done; leave out only what this host doesn't have.
 

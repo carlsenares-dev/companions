@@ -866,11 +866,7 @@ export async function aliveLoop(g, state) {
     // Hanging under something with nothing to do there: a hit woke it, and it held on (runtime/strike.js).
     if (!import.meta.companionsEmbed && me.anchor?.rest === 'hang' && hooks.comeDown) { me.idle = false; const ms = rand(4000, 9000) * activityOf(me).rest; await during(g, 'hang', () => wait(ms, g)); await during(g, 'letGo', hooks.comeDown); continue; }
     me.idle = true; me.living = g.n;                 // (for the runtime: what it does now is of its own choice)
-    const until = trips?.breath(me);
-    if (until) {                                     // on the way to somewhere far, in steps: it only looks about for a moment
-      await during(g, 'look', lookAround);
-      while (clockNow() < until && !me.lost && !me.aside && !restless(me)) await tick(g);
-    } else left = await dwell(left ?? rand(4000, 9000) * after, g, state);
+    left = await dwell(left ?? rand(4000, 9000) * after, g, state);
     if (me.restAgain) { after = 1; left = null; continue; }
     if (trips?.due(me) && !me.lost && !restless(me)) {
       me.idle = false;
@@ -995,13 +991,11 @@ async function awayUntilFree(g) {
 // the air, no pest turns up for it (they come out of a surface). While windows cover all of it, it only does what it can do
 // where it is, by itself.
 function nextThings(me, draw) {
-  const kids = me.babies.length > 0, up = aloft(me), here = unseen(me), going = trips?.underway(me);
+  const kids = me.babies.length > 0, up = aloft(me), here = unseen(me);
   return [
-    ...(going ? [[null, 84, trips.step, 1, 'near']] : [      // (in Ambient, on its way to somewhere far: its next step)
-      [null, 36, shuffle, 1, 'shuffle'],
-      [null, here ? 0 : 34, goNear, 1.2, 'near'],
-      [null, kids || here ? 0 : 14, g => (trips?.takesSteps(me) ? trips.far(g) : outing(spots.far(me), g)), 2, 'far'],
-    ]),
+    [null, 36, shuffle, 1, 'shuffle'],
+    [null, here ? 0 : 34, goNear, 1.2, 'near'],
+    [null, kids || here ? 0 : 14, g => outing(spots.far(me), g), 2, 'far'],
     ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
     ['chair', kids || here ? 0 : 4, chairBreak, 2],

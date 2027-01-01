@@ -13,9 +13,7 @@ import { refusal } from '../engine/records.js';
 import { order } from '../engine/modes.js';
 import { trips } from '../engine/mode-trips.js';
 import { louder, sizeOf } from '../engine/mode-rules.js';
-import { attackMoves, can, ownIdle, possible, readyTravel } from '../engine/catalog.js';
-import { ability } from '../engine/abilities.js';
-import { smallWay } from '../engine/mode-steps.js';
+import { attackMoves, ownIdle, possible, readyTravel } from '../engine/catalog.js';
 import { arrive, wayDown } from '../engine/travel.js';
 import { discoverLedges } from '../engine/world.js';
 import { movesOf } from '../ui/menu/pages/moves-list.js';
@@ -200,17 +198,17 @@ test('ways to travel: short trips and falls count too', async t => {
   }
 
   await runtime.destroy();
-  // General ones, for one that somebody made. The parachute is for falls, and those come in every mode; in Relaxed the jetpack
-  // brings it back up when it was on the floor for long, and with that switched off the hook does. In Ambient it goes up in steps, with neither.
+  // General ones, for one that somebody made. The parachute is for falls, and those come in every mode; the jetpack brings it
+  // back up when it was on the floor for long, and with that switched off the hook does.
   const id = 'my-robin0000001', { plays, does, ...drawn } = withRound('dance', 200);
   const made = { ...drawn, id, moves: { ...drawn.moves, travel: [] } };
   const w = await startLive({ designs: { [id]: made }, surfaces: [{ ...WINDOW, y: 200 }], options: { companions: [id], mode: 'ambient' } });
   try {
     const its = (way, screen) => said(w.runtime.inspect.whyNot(id, way, { screen }));
-    assert.deepEqual(['jetpack', 'hook', 'parachute'].map(way => its(way)), [['mode ambient'], ['mode ambient'], []]);
+    assert.deepEqual(['jetpack', 'hook', 'parachute'].map(way => its(way)), [[], ['mode ambient'], []]);
     assert.deepEqual(['jetpack', 'hook'].map(way => its(way, 'relaxed')), [[], ['mode relaxed']]);
     w.runtime.setCompanion(id, { does: { jetpack: false, wormhole: false } });
-    assert.deepEqual(['jetpack', 'hook'].map(way => its(way, 'relaxed')), [['one'], []]);
+    assert.deepEqual(['jetpack', 'hook'].map(way => its(way)), [['one'], []]);
     const me = w.all[id];
     assert.ok(await w.until(() => me.idle && me.anchor));
     arrive(me, { ledge: discoverLedges().find(ledge => ledge.id === WINDOW.id), dx: 400, rest: 'stand' });
@@ -221,7 +219,7 @@ test('ways to travel: short trips and falls count too', async t => {
   } finally { await w.stop(); }
 });
 
-test('the way everybody takes back up from the floor counts as there in Ambient (a step of its own) and Relaxed', async () => {
+test('the way everybody takes back up from the floor counts as there in Ambient and Relaxed', async () => {
   const seen = new Set();
   for (let i = 0; i < ids.length; i += 5) {
     const group = ids.slice(i, i + 5), w = await live(group, { size: 3, options: { mode: 'ambient' }, surfaces: [{ ...WINDOW, y: 300 }] });
@@ -231,10 +229,7 @@ test('the way everybody takes back up from the floor counts as there in Ambient 
       await w.frame();
       for (const id of group) for (const mode of ['ambient', 'relaxed']) {
         w.me(id).mode = mode;
-        const name = mode === 'relaxed' ? trips.compare(w.me(id), 'back').best.name
-          : readyTravel(w.me(id).design).find(way => can(w.me(id), way) && ability(way)?.travel && !ability(way).down && smallWay(way));
-        if (!name) continue;
-        const answer = said(w.runtime.inspect.whyNot(id, name));
+        const { name } = trips.compare(w.me(id), 'back').best, answer = said(w.runtime.inspect.whyNot(id, name));
         if (answer) { assert.deepEqual(answer, [], `${id} ${name} ${mode}`); seen.add(`${id} ${name}`); }
       }
       assert.deepEqual(w.errors, []);
