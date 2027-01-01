@@ -63,7 +63,6 @@ import { wordsFor } from '../ui/made-words.js';
 import { sentences, t } from '../ui/strings.js';
 import { byHand } from './by-hand.js';
 import { createClosing } from './closing.js';
-import { TRIALS } from './has-trials.js';
 import { createInstalled } from './installed.js';
 import { createMadeHost, followScreen } from './made-host.js';
 import { hiding, menuRows } from './menu-rows.js';
@@ -302,18 +301,12 @@ async function showLicenses() {
   dialog.showModal();
 }
 
-// ---------- trying things, in a test version only ----------
-const trials = TRIALS ? (await import('./trials/part.js')).createTrials({ nameOf, putOnScreen,
-  designs: () => Object.fromEntries(Object.entries(runtime.inspect.all).map(([id, me]) => [id, me.design])),
-  isOn: id => runtime.inspect.cast.some(me => me.design.id === id),
-  ask: (id, key, how) => invoke('show_me', { id, key, with: how.with, what: how.what }) }).row : null;
-
 // ---------- what the menu has from here ----------
 // How sharp everybody is drawn can be set while there is a screen that has the pixels for it (one can be plugged in at any time).
 let fineScreen = config.fineScreen;
 const hosts = { text: t, store, dock: config.dock, places: config.places, noInside: config.noInside, overFullScreen: config.overFullScreenDefault != null, isFine: () => fineScreen,
   start: { on: () => startOn, blocked: () => startBlocked, set: setStart, isBusy: () => startBusy }, access: access && { given: () => accessGiven, element: accessRoot }, pictures: pictures && picturesRoot, icon: appIcon,
-  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses, trials };
+  version: () => versionRow({ version: config.version, look: () => invoke('check_for_updates') }), licenses: showLicenses };
 const settings = menuRows(hosts);
 const everyone = hiding({ isNow: config.paused, ask: on => invoke('set_hidden', { on }) });
 function screensChanged(on) {

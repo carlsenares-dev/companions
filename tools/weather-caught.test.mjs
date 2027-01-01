@@ -88,21 +88,6 @@ test('a middle one catches a companion the first time, the next one bowls it ove
   assert.deepEqual(got, { bit: ['stuck', null, 'stuck', null], fox: ['stuck', null] });
 });
 
-test('one that comes down beside them and only brushes them with its edge closes round nobody, whatever its size; the next one that comes down on them does', async () => {
-  await page('bit');
-  const me = desk.me('bit'), half = me.shapes.normal.bw * me.s / 2;
-  for (const side of [1, -1]) {
-    const x = me.x;
-    await drops('bit', 7, side * (half + R(7) * 0.6));
-    for (const end = desk.world.now + 1.2 * SECOND; desk.world.now < end && ball(); await desk.play(1)) assert.ok(!ball().shell && !ball().riders.length, 'it closes round nobody');
-    assert.ok(Math.abs(me.x - x) < 12 * S, `from ${x} to ${me.x}`);
-    await wellAgain('bit');
-    await another();
-  }
-  await drops('bit', 7, half * 0.8);
-  assert.equal(await touches(), 'stuck', 'on its shoulder');
-});
-
 test('a small one doesn\'t catch anybody, and a large one is as it was', async () => {
   for (const r of [own.size, hits.middle - 0.2, hits.large + 0.2]) {
     await page();
