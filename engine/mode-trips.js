@@ -131,8 +131,8 @@ function fits(check, choice) {
   return check.life ? !choice.near || choice.size === 'small' : check.limit !== 'small' || choice.near;
 }
 
-// Whoever has ways of its own goes by those, also where a trip has to be: somebody else's jetpack is none of its own.
-export const hasOwn = me => readyTravel(me.design).some(id => ability(id)?.travel);
+// Whoever has ways of its own goes by those, also where a trip has to be: the jetpack is none of them. (As for its switches: onByDefault in catalog.js.)
+export const hasOwn = me => readyTravel(me.design).length > 0;
 function available(p, rescue) {
   const { me, spot, start, dy } = p;
   return waysFor(me, dy, spot, start).filter(([way]) => {
@@ -314,8 +314,8 @@ function substitute(g, way, spot) {
     if (r?.trip) note(r, 'hop', spot, null, check);
     return 'hop';
   }
-  const options = available(p, check.rescue).map(([id]) => id);
-  for (const id of new Set([way, 'jetpack', 'hook', 'skywindows', 'hop'])) {
+  const options = available(p, check.rescue).map(([id]) => id), general = check.rescue && hasOwn(g.me) ? [] : ['jetpack', 'hook', 'skywindows'];
+  for (const id of new Set([...(general.length || ability(way)?.travel ? [way] : []), ...general, 'hop'])) {
     if (id !== 'hop' && !options.includes(id)) continue;
     const choice = p.measure(id);
     if (!fits(check, choice) || check.life && !choice.near && !check.far) continue;

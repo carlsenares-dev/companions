@@ -14,7 +14,7 @@ import { MODES, sizeOf } from './mode-rules.js';
 import { isPlayName } from './plays-here.js';
 import { highJump } from './abilities/highjump.js';
 import { inSteps } from './steps.js';
-import { glance, noWayTo, roomier } from './spread.js';
+import { glance, lasts, noWayTo, roomier } from './spread.js';
 
 // Its own ways that are small enough for a short trip here: little moves beside its body, without a burst or a flash. (Measured,
 // with one friend at most.) Whoever has none goes the quiet way one of its abilities has for this (`calm`), or jumps.
@@ -129,7 +129,8 @@ function nextStep(me) {
     }
     return null;
   };
-  const ledges = discoverLedges().filter(l => l.kind === 'edge' || l.id === baseOf(end).id || l.id === from.id);
+  // (A window that has only just opened is nobody's way, unless it has to get up there.)
+  const ledges = discoverLedges().filter(l => l.kind === 'edge' && (goal.up || lasts(l.geom())) || l.id === baseOf(end).id || l.id === from.id);
   for (let tries = 0; tries < 6; tries++) {
     const surfaces = [FLOOR, ...ledges].filter(l => !out.has(l.id)).map(l => ({ id: l.id, ...l.geom() })).filter(q => q.x2 > q.x1);
     const legs = inSteps(surfaces, from, { id: baseOf(end).id, x: to.x1 + end.dx }, margin, unit, walkStyle(me.design) === 'none', only);

@@ -1,14 +1,14 @@
 // Ambient: everybody spread over the whole screen, by chance and without going on for ever, and nobody like a statue (engine/spread.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ids, live } from './lib/live.mjs';
+import { designs, ids, live } from './lib/live.mjs';
 import { baseOf } from '../engine/companion.js';
 import { ability } from '../engine/abilities.js';
 import { can, ownTravel } from '../engine/catalog.js';
-import { crowded, glance, roomier, stays, watch } from '../engine/spread.js';
+import { crowded, glance, noWayTo, roomier, stays, watch } from '../engine/spread.js';
 import { trips } from '../engine/mode-trips.js';
 import { doing } from '../engine/records.js';
-import { FLOOR } from '../engine/world.js';
+import { discoverLedges, FLOOR } from '../engine/world.js';
 
 const WINDOWS = [{ id: 'a', ownerId: 'a', kind: 'edge', x1: 60, x2: 760, y: 250 }, { id: 'b', ownerId: 'b', kind: 'edge', x1: 820, x2: 1450, y: 190 }];
 const LINES = [{ id: 'line', kind: 'edge', x1: 120, x2: 520, y: 560 }, { id: 'icon', kind: 'edge', x1: 1180, x2: 1260, y: 600 }];
@@ -119,6 +119,76 @@ test('where there is no way it looks aside, and asks for another place after tha
   for (let k = 0; k < 20; k++) assert.notEqual(baseOf(roomier(me).spot).id, baseOf(to.spot).id);
 });
 
+test('a surface that nobody is to choose (weight 0) is never where they spread to', async t => {
+  const bar = { ...WINDOWS[1], id: 'bar', weight: 0 }, { w, people, minutes } = await desk(t, FOUR, { surfaces: [bar] }), there = new Set();
+  await minutes(6, () => { for (const me of people) if (me.dest && baseOf(me.dest).id === 'bar') there.add(me.design.id); });
+  assert.deepEqual([...there, ...w.errors], []);
+  assert.ok(people.every(me => me.alpha === 1 && !me.atHome && (me.anchor || me.moving)));
+});
+
+test('a window that opens while nobody looked (the computer slept) is a new one', async t => {
+  const { w, minutes } = await desk(t, ['clawd'], { surfaces: [LINES[0]] });
+  await minutes(1);
+  w.screen.surfaces = [LINES[0], WINDOWS[1]];
+  await w.frame(10 * 60000);
+  await w.frame(50);
+  assert.ok(stays(1000, 190) < 0.1 && stays(300, 560) > 0.9, [stays(1000, 190), stays(300, 560)].join());
+});
+
+test('another runtime in the same page begins with its own screen', async t => {
+  const before = await live(['clawd'], { size: 3, options: { mode: 'ambient' }, surfaces: [WINDOWS[0]] });
+  for (let k = 0; k < 50; k++) await before.frame(100);
+  assert.ok(stays(300, 250) > 0.9);
+  noWayTo({ ledge: { id: 'b' } });
+  await before.close();
+  const { w, people: [me] } = await desk(t, FOUR, { alive: false, surfaces: [WINDOWS[1]] });
+  await w.frame(50);
+  assert.ok(stays(1000, 190) > 0.9 && stays(300, 250) === 0);
+  assert.equal(baseOf(roomier(me).spot).id, 'b', 'where there was no way in the other one');
+});
+
+test('a surface high up with a small size of its own counts as well', async t => {
+  const { w, people: [me], minutes } = await desk(t, FOUR, { alive: false, size: 6, surfaces: [{ id: 'shelf', kind: 'edge', x1: 300, x2: 1300, y: 30, scale: 1 }] });
+  await minutes(0.2);
+  assert.ok(w && roomier(me)?.pull > 0.3);
+});
+
+test('on its way it makes no stop on a window that has only just opened', async t => {
+  const { w, people: [me], minutes } = await desk(t, ['clawd'], { alive: false, surfaces: [{ id: 'shelf', kind: 'edge', x1: 300, x2: 1300, y: 160 }] }), on = new Set();
+  await minutes(1);
+  w.screen.surfaces.push({ id: 'new', kind: 'edge', x1: 300, x2: 1300, y: 700 });
+  await w.frame(50);
+  const ledge = discoverLedges().find(l => l.id === 'shelf');
+  let over = false;
+  w.runtime.commands.run(me, async g => { await trips.far(g, { spot: { ledge, dx: 400, rest: 'stand' } }); while (trips.underway(me)) await trips.step(g); over = true; });
+  await w.until(() => { if (me.dest) on.add(baseOf(me.dest).id); return over; }, 60000);
+  assert.ok(on.has('shelf') && !on.has('new'), [...on].join());
+});
+
+test('alone with two seats it changes over now and then, and is not on its way all the time', async t => {
+  const { w, people: [me], minutes } = await desk(t, ['clawd'], { surfaces: [{ id: 'one', kind: 'edge', x1: 560, x2: 680, y: 400 }, { id: 'two', kind: 'edge', x1: 690, x2: 810, y: 400 }] });
+  w.place('clawd', 'one', 620);
+  assert.equal(roomier(me), null);
+  w.pass(15 * 60000); await w.frame(50);
+  assert.ok(roomier(me)?.pull > 0.2, 'after a quarter of an hour it would like to go');
+  w.place('clawd', 'two', 750);
+  assert.equal(roomier(me), null, 'and there it stays for a while again');
+  w.place('clawd', 'one', 620);
+  let last = 'one', over = 0;
+  await minutes(180, () => { const id = me.anchor && !me.moving && on(me); if (id && id !== last) { last = id; over++; } });
+  assert.ok(over <= 15, over + ' times in three hours');
+});
+
+test('who has no side view only moves its eyes, the others turn as they do when they walk', async t => {
+  const { w, people } = await desk(t, ['clawd', 'glyph', 'cat'], { alive: false }), turned = new Set();
+  for (let k = 0; k < 14; k++) {
+    let over = 0;
+    for (const me of people) w.runtime.commands.run(me, async g => { await glance(g); over++; });
+    await w.until(() => { for (const me of people) if (me.target.view === 'side') { turned.add(me.design.id); assert.equal(me.target.bw, me.shapes.side.bw); } return over === 3; }, 30000);
+  }
+  assert.deepEqual([...turned].sort(), ['cat', 'clawd']);
+});
+
 test('cut off while it looks aside, it faces the front again', async t => {
   const { w, people } = await desk(t, FOUR, { alive: false });
   for (const me of people) for (let k = 0; k < 6; k++) {
@@ -157,4 +227,20 @@ test('Bit gets off the floor in Relaxed by its own quiet way', async t => {
   assert.equal(on(bit), 'b');
   assert.deepEqual([...names], ['scatter']);
   assert.ok(bit.alpha === 1 && !bit.rot && !bit.jump);
+});
+
+test('a way of its own that turns out not to work there is not replaced by a jetpack that was switched on', async t => {
+  const id = 'my-note00000001';      // (only one that somebody made can have both)
+  designs[id] = { ...designs['sticky-note'], id };
+  t.after(() => { delete designs[id]; });
+  const { w, people: [me] } = await desk(t, [id], { mode: 'relaxed', alive: false, surfaces: [{ id: 'icon', ownerId: 'icon', kind: 'edge', x1: 700, x2: 900, y: 400 }] }), names = new Set();
+  assert.ok(ownTravel(me.design).includes('stickclimb'));
+  w.runtime.setCompanion(id, { does: { foldplane: false, jetpack: true, hook: true } });
+  await w.frame(50);
+  assert.ok(can(me, 'stickclimb') && can(me, 'jetpack') && can(me, 'hook'));
+  let answer;
+  w.runtime.commands.run(me, async g => { answer = await trips.rescue(g, 'back'); });
+  await w.until(() => { const trip = doing(me)?.trip; if (trip) names.add(trip.name); return answer !== undefined; }, 30000);
+  assert.equal(answer, 'there');
+  assert.ok(!names.has('jetpack') && !names.has('hook'), [...names].join());
 });
