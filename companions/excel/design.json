@@ -43,7 +43,8 @@
     "walk": "patter", "pace": 1.05,
     "travel": ["excelfill", "excelflash", "chartslide"],
     "attack": "exceldelete", "sleep": "excelnap",
-    "idle": ["excelsum", "excelpattern", "excelerror", "excelchart"]
+    "idle": ["excelsum", "excelpattern", "excelerror", "excelchart", "cellpicture"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "outfits": ["head", "body"],
   "evil": { "colors": { "H": "#8DB754", "L": "#4F943B", "W": "#FFE3D9" } },

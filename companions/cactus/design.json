@@ -187,10 +187,10 @@
     "walk": "pumpkinhop",
     "hop": "pumpkinhop",
     "travel": ["flowerlift", "desertwind"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "thornburst",
     "sleep": "sit",
-    "idle": ["seasons", "rainshower", "batvisit"]
+    "idle": ["seasons", "rainshower", "batvisit", "sunturn"]
   },
   "winter": {
     "colors": {

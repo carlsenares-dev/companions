@@ -51,8 +51,8 @@ export function into(from, at, dir, s) {
 
 const SQUARE = [-1, 0, 1].flatMap(r => [-1, 0, 1].map(c => [c, r]));
 // lying: where its squares are to begin with, from its tail to its head, if it doesn't stand (its pixels from its feet).
-export function asLine(me, at, lying = null) {
-  const s = me.s, turned = turnedNow(me);
+export function asLine(me, at, lying = null, { turned = turnedNow(me), view = 'front', face = 1, elbows = false } = {}) {
+  const s = me.s;
   let light = null;
   const unseen = c => (props.has(line) ? '#00000000' : c), hide = () => { if (me.tint !== unseen) { light = me.tint; me.tint = unseen; } };
   const line = {
@@ -73,12 +73,18 @@ export function asLine(me, at, lying = null) {
         // The joint to the one before it (all the way there: a way isn't always in whole squares), then the square itself.
         const across = Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1]), far = across ? q[0] - p[0] : q[1] - p[1], n = Math.round(Math.abs(far) / z);
         put(Array.from({ length: n }, (_, k) => (k + 1) * Math.sign(far)).flatMap(d => [-1, 0, 1].map(k => (across ? [d, k, '@g'] : [k, d, '@g']))), p[0] - z / 2, p[1] - z / 2);
+        if (elbows) {
+          const d = across ? q[1] - p[1] : q[0] - p[0];
+          put(Array.from({ length: Math.round(Math.abs(d) / z) }, (_, k) => k * Math.sign(d)).flatMap(step =>
+            [-1, 0, 1].map(k => across ? [k, step, '@g'] : [step, k, '@g'])),
+          (across ? q[0] : p[0]) - z / 2, (across ? p[1] : q[1]) - z / 2);
+        }
         put(SQUARE.map(([c, r]) => [c, r, i % 2 ? '@L' : '@G']), p[0] - z / 2, p[1] - z / 2);
       }
       const rig = buildCompanion(designOf(me), { ...me.pose, variant: null, form: null, eyes: line.eyes || me.pose.eyes, sit: false, breath: false,
-        outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view: 'front', face: 1, ...me.shapes.normal }, now);
+        outfit: me.outfit, eyeColors: look.eyes, extra: look.extra, view, face, ...me.shapes.normal }, now);
       // Its head sits a little to the side of its neck while it stands; under way it's right over its place.
-      const off = !lying && line.head === STANDS.length - 1 ? headOver(turned ? -1 : 1) : line.end && line.head === line.way.length - 1 ? line.end : 0;
+      const off = line.headOffset ?? (!lying && line.head === STANDS.length - 1 ? headOver(turned ? -1 : 1) : line.end && line.head === line.way.length - 1 ? line.end : 0);
       put(rig.px.filter(q => q[1] < -8), at[0] + (off - 0.5) * z, at[1] + 9.5 * z);
     },
     // It itself is where its head is, also while that waits somewhere and its window is dragged about.

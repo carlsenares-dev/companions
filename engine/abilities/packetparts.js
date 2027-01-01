@@ -53,6 +53,7 @@ export function drawMini(me, x, y, little, now, { eyes = 'center', k = 0 } = {})
 // Its header lit up white for `ms` (something loaded into it, a packet sent): pose.swap, put back
 // when it's done unless something else changed it meanwhile.
 const HEADER = { h: 'w', H: 'w', O: 'w', o: 'H', k: 'w', K: 'w' };
+export const isHeaderInk = tag => tag[0] === '@' && Object.hasOwn(HEADER, tag.slice(1));
 export function lightUp(me, ms = 160, level = null) {
   if (level) {
     const tint = me.tint;

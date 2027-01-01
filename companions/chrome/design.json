@@ -113,8 +113,10 @@
     "idle": [
       "toomanytabs",
       "nobodyatall",
-      "guessload"
+      "guessload",
+      "pinwheel"
     ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
     "travel": [
       "skipstone",
       "airskip"

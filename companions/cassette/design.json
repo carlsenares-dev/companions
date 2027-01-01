@@ -180,8 +180,10 @@
     "idle": [
       "rewind",
       "playtape",
-      "tapetangle"
-    ]
+      "tapetangle",
+      "pencilwind"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "white": {

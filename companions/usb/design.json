@@ -202,14 +202,19 @@
       "cablezip"
     ],
     "no": [
-      "lean"
+      "lean",
+      "lounge",
+      "sunglasses",
+      "chair",
+      "think"
     ],
     "attack": "usbfight",
     "sleep": "capnap",
     "idle": [
       "plugin",
       "filecopy",
-      "lightshow"
+      "lightshow",
+      "polishplug"
     ]
   },
   "evil": {

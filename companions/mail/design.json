@@ -254,8 +254,10 @@
       "letters",
       "unsend",
       "attachment",
-      "postpile"
-    ]
+      "postpile",
+      "oldletter"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "white": {

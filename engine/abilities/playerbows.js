@@ -5,8 +5,8 @@
 //   block   its sword in its hand: a few crouches, the sword held up across it a few times, crouches again
 //   swing   crouching all the while, and cutting the air with its sword
 //
-// To you it does it also when you click it, when your pointer comes to it and stays a moment, and, hit by your second
-// snowball, to ask for peace (toYou).
+// To you it does it also when you click it, when your pointer comes to it and stays a moment, mostly cutting the air as it
+// does, and, hit by your second snowball, to ask for peace, mostly with its sword held up (toYou).
 //
 // The friend can be anyone; how it answers is in helloback.js. bob() and meet() are for the other moves of
 // the player skins too (the likeness, the swap).
@@ -134,7 +134,12 @@ async function putsAway(g, sword) {
   await putAway(g, sword, 150);
   g.me.pose.armR = 'side';
 }
-const swordOf = me => !me.design.body.arms?.R?.missing;
+// Out with it, what it does with it (script, given the sword), and away with it again.
+async function withSword(g, script) {
+  const sword = await draws(g);
+  try { await script(sword); await wait(160, g); await putsAway(g, sword); } finally { props.delete(sword); }
+}
+const swordOf = ({ design: { body: { arms } } }) => !!arms && arms.only !== 'left';
 // One of the ways at random; without the arm for it only the first.
 export const oneWay = me => (swordOf(me) ? pick(['crouch', 'block', 'swing']) : 'crouch');
 
@@ -154,8 +159,7 @@ async function knocks(g) {
 }
 // how: one of GREETS or 'knock'.
 export async function bowToYou(g, how = oneWay(g.me)) {
-  const me = g.me, p = me.pose, armed = how === 'block' || how === 'swing';
-  let sword = null;
+  const me = g.me, p = me.pose;
   if (me.anchor?.rest !== 'stand') standHere(me);
   setShape(me, 'normal', 'front');
   p.eyes = 'center';
@@ -163,13 +167,10 @@ export async function bowToYou(g, how = oneWay(g.me)) {
   try {
     if (!may(g, 'medium')) await bobs(g, [620, -320, 480], { deep: 0.8 });
     else if (how === 'knock' || (how === 'crouch' && chance(0.35))) await knocks(g);
-    else {
-      if (armed) sword = await draws(g);
-      await greets(g, GREETS[how](true), { sword });
-      if (sword) { await wait(160, g); await putsAway(g, sword); }
-    }
+    else if (how === 'crouch') await greets(g, GREETS.crouch(true));
+    else await withSword(g, sword => greets(g, GREETS[how](true), { sword }));
     await wait(250, g);
-  } finally { props.delete(sword); tidy(g); }
+  } finally { tidy(g); }
 }
 // ---------- because you came ----------
 const NEARBY = 26, STAYS = 700, LATELY = 6000;   // how close your pointer has to be (its pixels), for how long, and how long ago it may have moved last (ms)
@@ -189,8 +190,12 @@ function invited(me) {
   return stays;
 }
 const crouching = n => { const list = []; let t = 0; while (n--) t = put(list, 'crouch', t, CROUCH) + 30; return list; };
+// The same with its sword going up again and again meanwhile.
+const guarding = n => { const list = crouching(n), end = list.at(-1).at + CROUCH; for (let t = 90; t + BLOCK <= end;) t = put(list, 'block', t, BLOCK) + 20; return list; };
+const ARMED = 0.75;                              // so often it has its sword in its hand for that
 const heartOver = me => fx.heart(me.x, (me.bbox?.t ?? me.y - 17 * me.s) - 3 * me.s, me.s);
 
+// (armed: whether with its sword.)
 const TO_YOU = {
   // Hello!
   async click(g) {
@@ -199,36 +204,40 @@ const TO_YOU = {
     await wait(260, g);
   },
   // Oh, it's you. Hello!
-  async near(g) {
+  async near(g, armed) {
     const me = g.me;
     greeted.set(me, { at: clockNow(), gone: false });
     if (pointerAt()) eyesOn(me, pointerAt());
     await wait(280, g);
     me.pose.eyes = 'center';
-    await greets(g, modeOf(me) === 'ambient' ? [{ kind: 'crouch', at: 0, ms: 620 }] : GREETS.crouch(false));
+    if (armed) await withSword(g, sword => greets(g, GREETS.swing(false), { sword }));
+    else await greets(g, modeOf(me) === 'ambient' ? [{ kind: 'crouch', at: 0, ms: 620 }] : GREETS.crouch(false));
     await wait(250, g);
   },
   // It sees who that was, crouches, and waits whether another one comes. None does: friends.
-  async peace(g) {
+  async peace(g, armed) {
     const me = g.me, watching = ms => wait(ms, everyFrame(g, () => { if (pointerAt()) eyesOn(me, pointerAt()); }));
     await watching(420);
-    for (const n of [2, 3]) {
-      me.pose.eyes = 'center';
-      await greets(g, crouching(n));
-      await watching(n > 2 ? 1100 : 380);
-    }
+    const asks = async sword => {
+      for (const n of [2, 3]) {
+        me.pose.eyes = 'center';
+        await greets(g, sword ? guarding(n) : crouching(n), { sword });
+        await watching(n > 2 ? 1100 : 380);
+      }
+    };
+    await (armed ? withSword(g, asks) : asks(null));
     me.pose.eyes = 'center';
     pulse(me, 'stretch');
     heartOver(me);
     await wait(420, g);
   },
 };
-async function greetsYou(g, why) {
+async function greetsYou(g, why, armed = chance(ARMED)) {
   const me = g.me;
   if (me.anchor.rest !== 'stand') standHere(me);
   setShape(me, 'normal', 'front');
   me.pose.eyes = 'center';
-  try { await TO_YOU[why](g); } finally { tidy(g); }
+  try { await TO_YOU[why](g, armed && swordOf(me) && modeOf(me) !== 'ambient' && may(g, 'medium')); } finally { tidy(g); }
 }
 // As it was, if nobody else has taken it up meanwhile.
 function tidy(g) {

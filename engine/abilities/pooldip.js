@@ -19,7 +19,7 @@ import { nowhereToPut } from './endsof.js';
 const WATER = LOOKS.pond.water, R = 8;      // the pool: its colors and how far it reaches either side
 // Each thing upright, its lowest row where the fingers hold it.
 const thing = (rows, colors) => sprite(rows.join('\n'), colors, -Math.floor(rows[0].length / 2), -rows.length + 1);
-const THINGS = {
+export const THINGS = {
   boot: thing(['.bbb...', '.BlB...', '.BlB...', '.BlBB..', '.BBBBB.', '.BBBBBB', 'dddddd.'], { b: '#C98B4F', B: '#8A5530', l: '#E7C48A', d: '#4B2C1A' }),
   teapot: thing(['...r...', '..WWW..', 'WWWWWWs', 'WWrWrs.', 'W.WrWs.', '..sss..'], { W: '#3FA79A', s: '#2A7C78', r: '#F7D354' }),
   umbrella: thing(['...y...', '..RYR..', '.RRYRR.', 'RRYYYRR', 'R.YhY.R', '...h...', '.h.h...', '..h....'], { R: '#D8433B', Y: '#F7D354', y: '#8A5530', h: '#8A5530' }),

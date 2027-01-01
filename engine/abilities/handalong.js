@@ -44,7 +44,7 @@ function carrotPx(left) {
 }
 
 // The carrot as a prop, in front of everybody: at (x, y) its lower end, turned; `ground`: it's cut off there while it grows.
-function carrotProp(me) {
+export function carrotProp(me) {
   const prop = { kind: 'carrot', owner: me, x: 0, y: 0, angle: 0, left: LONG, ground: null, s: me.s, drawFront(now) {
     const ctx = env.ctx, down = prop.ground?.();
     if (down != null) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, env.W, down); ctx.clip(); }
@@ -104,7 +104,7 @@ async function pullUp(g, carrot, dir) {
   for (let i = 0; i < 3; i++) fx.star(carrot.x + dir * (4 + i * 4) * s, carrot.y - (6 + i * 4) * s, 420 + i * 120);
 }
 // Where the carrot's end is while one of them has it: at its teeth, sticking out toward the next one. `c`: it, or one in a hole.
-const mouthAt = (c, dir) => ({ x: c.x + dir * 1.5 * c.s, y: c.y - c.jump + (c.sink || 0) * (c.shape.bh + c.shape.leg) * c.s - 5.5 * c.s });
+export const mouthAt = (c, dir) => ({ x: c.x + dir * 1.5 * c.s, y: c.y - c.jump + (c.sink || 0) * (c.shape.bh + c.shape.leg) * c.s - 5.5 * c.s });
 
 async function toss(g, carrot, to, dir, { high = 9, ms = 300, end = SLOPE, turns = 1 } = {}) {
   const from = { x: carrot.x, y: carrot.y }, s = carrot.s, a0 = carrot.angle % (2 * Math.PI), a1 = dir * (end + turns * 2 * Math.PI);

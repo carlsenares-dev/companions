@@ -106,10 +106,10 @@
   "moves": {
     "walk": "sneak",
     "travel": ["scramble", "trashcan", "lidfloat"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "banditfight",
     "sleep": "boxnap",
-    "idle": ["binraid", "foodwash", "pickpocket", "honeyheist"]
+    "idle": ["binraid", "foodwash", "pickpocket", "honeyheist", "bottlecap"]
   },
   "skins": {
     "rust": {

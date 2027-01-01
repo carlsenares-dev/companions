@@ -386,7 +386,7 @@
     "travel": ["umbrelladrift", "gustride"],
     "attack": "longtongue",
     "sleep": "umbrellastand",
-    "idle": ["licksurprise", "umbrellaspin", "rainshower"],
-    "no": ["sunglasses", "chair"]
+    "idle": ["licksurprise", "umbrellaspin", "rainshower", "finedrizzle"],
+    "no": ["sunglasses", "chair", "lounge", "lean", "think"]
   }
 }

@@ -195,10 +195,10 @@
       "rightangles",
       "gridfall"
     ],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "boxedin",
     "sleep": "squarecurl",
-    "idle": ["tailbite", "framed"]
+    "idle": ["tailbite", "framed", "longline"]
   },
   "evil": {
     "colors": { "R": "#FFFFFF" }

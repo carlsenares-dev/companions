@@ -27,7 +27,7 @@ export const scenes = {
     person: 'idle', cast: four, snow: true,
     saved: { 'companion.bit': { activity: 'lively' }, 'companion.chrome': { activity: 'still' } },
     options: { activity: 'chill' },
-    steps: [[1, 'snow'], [300, 'level', 'normal'], [330, 'show', 'chrome', 'chair']],
+    steps: [[1, 'snow'], [300, 'level', 'normal'], [330, 'show', 'chrome', 'pinwheel']],
   },
   'background-active': {
     person: 'active', cast: ['bit', 'terminal'], options: { activity: 'background', gatherings: 'never' },

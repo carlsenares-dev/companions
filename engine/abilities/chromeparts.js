@@ -2,6 +2,9 @@
 // face, and the tabs it opens, with a little picture on each. Not an ability itself.
 
 import { env } from '../core.js';
+import { rigOf } from '../companion.js';
+import { colorOf } from '../pixels.js';
+import { blendHex, opaque } from '../color.js';
 
 // ---------- its ring ----------
 // Its ring turned `turn` times round (1: once around, clockwise), in twelve steps: its drawings turned by 30, 60 and
@@ -13,6 +16,32 @@ export function ringAt(me, turn) {
   me.pose.swap = ON[Math.floor(step / 4)];
 }
 export const ringHome = me => { me.pose.variant = null; me.pose.swap = null; };
+
+export function blendRing(me, read) {
+  const ring = /^@[RGY]$/;
+  return (rig, now) => {
+    const { step, mix } = read();
+    if (!mix) return null;
+    const { pose: p } = me, { variant, swap } = p;
+    let next;
+    try {
+      ringAt(me, (step + 1) / 12);
+      next = rigOf(me, now);
+    } finally { Object.assign(p, { variant, swap }); }
+    return rig.layers.map((layer, i) => {
+      if (!layer.px) return layer;
+      const to = new Map((next.layers[i]?.px ?? []).filter(([, , tag]) => ring.test(tag)).map(cell => [cell[0] + ',' + cell[1], cell]));
+      return { ...layer, px: layer.px.map(cell => {
+        const [c, r, tag, ink] = cell, other = to.get(c + ',' + r);
+        if (!other || !ring.test(tag)) return cell;
+        const a = colorOf(tag, c, r, now, me.look, ink), b = colorOf(other[2], c, r, now, me.look, other[3]);
+        if (a === b) return cell;
+        const alpha = Math.round(opaque(a) + (opaque(b) - opaque(a)) * mix);
+        return [c, r, blendHex(a, b, mix) + (alpha === 255 ? '' : alpha.toString(16).padStart(2, '0'))];
+      }) };
+    });
+  };
+}
 // Its four colors, in the skin it wears.
 export const ringColors = me => ['@R', '@Y', '@G', '@B'].map(tag => me.look.color(tag, 0, 0, 0));
 
