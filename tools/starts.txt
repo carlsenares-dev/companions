@@ -1304,7 +1304,6 @@ engine/abilities/wrongsnack.js wrongsnack playWith a3068af457ec
 engine/abilities/wrongstitch.js wrongstitch may 13b34bd4d673
 engine/abilities/wrongway.js roll import 39310da31e92
 engine/acts.js scene wayFrom( 1578c4759027
-engine/acts.js scene glance 647165bf6cf7
 engine/acts.js scene later ed96c1476106
 engine/acts.js bed during( 0b67378c0831
 engine/acts.js look during( a4911e5374d6
@@ -1314,7 +1313,7 @@ engine/acts.js life life 8c220d475c17
 engine/acts.js life life e3e013901504
 engine/acts.js life life fe4feb9bacba
 engine/acts.js life life 4b631d2413d9
-engine/acts.js look during( 76bb90007284
+engine/acts.js look during( 40410ae743cd
 engine/acts.js life life cfeb3e57742b
 engine/acts.js lounge during( 35ffa3025aed
 engine/acts.js life life d10b36aa74a5
@@ -1471,12 +1470,11 @@ engine/acts.js life life aeebe547f3fc
 engine/acts.js life life d10b36aa74a5
 engine/acts.js life life d2004059a137
 engine/acts.js life life f0d7ffe87323
-engine/acts.js life life b14a07cb95fd
 engine/acts.js life life 5e27c97a72d9
 engine/acts.js life life 1f35b3f21d96
-engine/acts.js life life d5bc9972a961
-engine/acts.js life glance 7e838d23890a
-engine/acts.js life life 4b66f929e98a
+engine/acts.js life life 5099d1c8a424
+engine/acts.js life life c463f568337f
+engine/acts.js life life f97e455d4f36
 engine/acts.js life life bfa713ad86e4
 engine/acts.js life life 11ab51939187
 engine/acts.js life life 4d846d9cb792
@@ -1518,8 +1516,6 @@ engine/getaway.js scene .travel( 85e477523bc3
 engine/mode-rules.js scene startle 71bdd34b094c
 engine/mode-rules.js scene admit( 6734f1266bea
 engine/mode-rules.js look admit( 777656af2ada
-engine/mode-steps.js scene glance e3d445958ff7
-engine/mode-trips.js scene glance 9af8103a102c
 engine/paint-squares.js scene later 10c2f37d5c47
 engine/paint-squares.js scene later 88e2b7cc5943
 engine/paint-squares.js scene later 1e8618fb483b
@@ -1551,7 +1547,6 @@ engine/skywindows.js scene during( cd6ad9513c05
 engine/skywindows.js scene during( 9962d466b49a
 engine/skywindows.js scene during( 87e96e4fd99b
 engine/skywindows.js scene during( 6155044c75fd
-engine/spread.js scene glance 964ffa179028
 engine/standing.js scene later 9627b42c6cc5
 engine/standing.js scene later 76f76963254a
 engine/standing.js scene later 3481c33e09d0

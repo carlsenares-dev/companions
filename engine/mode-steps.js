@@ -2,11 +2,11 @@
 // a little, makes a short trip to something nearer, rests, and goes on. One goal at a time on the whole screen. The way is worked
 // out anew before each step, from where everything is by then, so a window may move or close meanwhile.
 import { ability } from './abilities.js';
-import { can, ownTravel, walkStyle } from './catalog.js';
+import { can, walkStyle } from './catalog.js';
 import { clockNow } from './clock.js';
 import { env, rand, still, wait, weighted } from './core.js';
 import { baseOf, cast } from './companion.js';
-import { findSpots } from './acts.js';
+import { chooseSpot, findSpots, lookAround } from './acts.js';
 import { discoverLedges, FLOOR, newName } from './world.js';
 import { allowed, travelTo, waysFor } from './travel.js';
 import { modeOf } from './modes.js';
@@ -14,7 +14,6 @@ import { MODES, sizeOf } from './mode-rules.js';
 import { isPlayName } from './plays-here.js';
 import { highJump } from './abilities/highjump.js';
 import { inSteps } from './steps.js';
-import { glance, lasts, noWayTo, roomier } from './spread.js';
 
 // Its own ways that are small enough for a short trip here: little moves beside its body, without a burst or a flash. (Measured,
 // with one friend at most.) Whoever has none goes the quiet way one of its abilities has for this (`calm`), or jumps.
@@ -28,13 +27,6 @@ const SMALL = new Set(`alwayssideways antennacopter arrowflight babyflight batfl
   shelldrop sled slide soulfall springcoil starfall stringdrop twirldown umbrelladrift`.split(/\s+/));
 // Whether a way of its own is one it goes here.
 export function smallWay(id) { return SMALL.has(id) || !!ability(id)?.calm; }
-const calm = id => ({ name: id, go: (spot, g, from) => ability(id).calm(spot, g, from) });
-const jump = () => ({ name: 'hop', go: (spot, g) => highJump(g, spot) });
-// The quiet way there is for everybody, however far it is: the one an ability of its own has for this, or the jump.
-export function quietWay(me) {
-  const id = ownTravel(me.design).find(id => can(me, id) && ability(id)?.calm);
-  return id ? calm(id) : jump();
-}
 
 const LONGEST = 5 * 60000, MOST = 16;       // a goal is given up after so long, or so many steps
 const MARGIN = 14;                          // from the ends of a surface, and beside what it goes up at (its pixels)
@@ -82,12 +74,10 @@ export async function setOut(g, spot, first = false) {
   here(me);
   return step(g);
 }
-// (As one of the things its life has for it: somewhere with more room, if there is any. spread.js)
-export function pull(me) { return me.anchor && !taken() ? roomier(me) : null; }
-export async function far(g, { spot }) {
-  if (await setOut(g, spot)) return;
-  noWayTo(spot);
-  await glance(g);
+// (As one of the things its life has for it: a place anywhere else.)
+export async function far(g) {
+  const { me } = g, from = me.anchor && baseOf(me.anchor).id;
+  if (taken() || !(await setOut(g, chooseSpot(me, { filter: l => l.id !== from, lean: false })))) await lookAround(g);
 }
 function here(me) { goal.on = me.anchor; goal.x = me.x; }
 
@@ -129,8 +119,7 @@ function nextStep(me) {
     }
     return null;
   };
-  // (A window that has only just opened is nobody's way, unless it has to get up there.)
-  const ledges = discoverLedges().filter(l => l.kind === 'edge' && (goal.up || lasts(l.geom())) || l.id === baseOf(end).id || l.id === from.id);
+  const ledges = discoverLedges().filter(l => l.kind === 'edge' || l.id === baseOf(end).id || l.id === from.id);
   for (let tries = 0; tries < 6; tries++) {
     const surfaces = [FLOOR, ...ledges].filter(l => !out.has(l.id)).map(l => ({ id: l.id, ...l.geom() })).filter(q => q.x2 > q.x1);
     const legs = inSteps(surfaces, from, { id: baseOf(end).id, x: to.x1 + end.dx }, margin, unit, walkStyle(me.design) === 'none', only);
@@ -169,5 +158,6 @@ export function wayOf(me, p, kept) {
   // Down it goes the way it comes down, if it has one.
   const down = p.dy > 26 * me.s, falls = down ? own.filter(([id]) => ability(id).down) : [];
   const name = kept?.name ?? kept, [id] = own.find(([id]) => id === name) ?? weighted(falls.length ? falls : own, o => o[1]) ?? (down ? ways.find(([id]) => id === 'parachute') : null) ?? [];
-  return as(!id ? jump() : ability(id)?.calm ? calm(id) : id);
+  if (id && ability(id)?.calm) return as({ name: id, go: (spot, g, from) => ability(id).calm(spot, g, from) });
+  return as(id ?? { name: 'hop', go: (spot, g) => highJump(g, spot) });
 }

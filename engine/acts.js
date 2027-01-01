@@ -293,9 +293,6 @@ export async function lookAround(g) {
   me.pose.eyes = keep === 'closed' ? 'closed' : 'center';
 }
 
-// In Ambient its eyes stay on a side for a while (spread.js).
-const looksAbout = me => (trips?.takesSteps(me) ? trips.glance : lookAround);
-
 export async function happyHop(g, hops = 2) {
   const me = g.me, own = ability(me.design.moves?.hop)?.hop;
   // The host can place it while it springs, or move the window under it.
@@ -793,7 +790,7 @@ async function dwell(ms, g, state) {
   while (clockNow() < start + ms * activityOf(me).rest && !me.lost && !me.aside && !restless(me) && !tired(me, state) && !trips?.due(me)) {
     const r = Math.random(), a = me.anchor, level = activityOf(me), old = !modesAvailable || !modeOf(me);
     const lastTick = me.ranAt;
-    if (r < 0.25) await during(g, 'look', looksAbout(me));
+    if (r < 0.25) await during(g, 'look', lookAround);
     else if ((r < 0.36 && a?.rest === 'sit' && a.ledge.kind !== 'text' && can(me, 'lounge')) || ((old || r >= 0.36) && r < 0.46 && a?.rest === 'lounge')) {
       during(g, 'lounge', () => { a.rest = a.rest === 'sit' ? 'lounge' : 'sit'; applyRest(me, a); });
     }
@@ -999,13 +996,11 @@ async function awayUntilFree(g) {
 // where it is, by itself.
 function nextThings(me, draw) {
   const kids = me.babies.length > 0, up = aloft(me), here = unseen(me), going = trips?.underway(me);
-  // (In Ambient it goes where there is more room, near or far, and the more there is the likelier: spread.js.)
-  const spreads = trips?.takesSteps(me), to = spreads && !going && !kids && !here ? trips.pull(me) : null;
   return [
     ...(going ? [[null, 84, trips.step, 1, 'near']] : [      // (in Ambient, on its way to somewhere far: its next step)
-      [null, spreads ? 24 : 36, shuffle, 1, 'shuffle'],
-      spreads ? [null, 46, trips.glance, 1, 'look'] : [null, here ? 0 : 34, goNear, 1.2, 'near'],
-      [null, spreads ? 40 * (to?.pull ?? 0) : kids || here ? 0 : 14, g => (to ? trips.far(g, to) : outing(spots.far(me), g)), 2, 'far'],
+      [null, 36, shuffle, 1, 'shuffle'],
+      [null, here ? 0 : 34, goNear, 1.2, 'near'],
+      [null, kids || here ? 0 : 14, g => (trips?.takesSteps(me) ? trips.far(g) : outing(spots.far(me), g)), 2, 'far'],
     ]),
     ['wander', !here && can(me, 'wander') && canWander(me) ? 48 : 0, flyAround, 1.3],
     ['sunglasses', 5, sunglasses, 1.3],
