@@ -5,22 +5,29 @@
 //   block   its sword in its hand: a few crouches, the sword held up across it a few times, crouches again
 //   swing   crouching all the while, and cutting the air with its sword
 //
+// To you it does it also when you click it, when your pointer comes to it and stays a moment, mostly cutting the air as it
+// does, and, hit by your second snowball, to ask for peace, mostly with its sword held up (toYou).
+//
 // The friend can be anyone; how it answers is in helloback.js. bob() and meet() are for the other moves of
 // the player skins too (the likeness, the swap).
 
 import { clockNow } from '../clock.js';
-import { may, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut } from '../core.js';
+import { may, animate, wait, isCurrent, clamp, lerp, rand, chance, pick, easeInOut, easeOut, stoppable } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
 import { hooks, standHere } from '../acts.js';
 import { gatherings } from '../activity.js';
+import { modeOf } from '../modes.js';
+import { busy, distanceTo, eachPlace, pointerAt, pointerWas, restingFor } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
+import { unseen } from '../cover.js';
 import * as fx from '../particles.js';
 import { props } from '../stage.js';
 import { free, sameSurface } from './company.js';
-import { stoppable } from '../pointer.js';
 import { armOf, differ } from '../arms.js';
 import { answers } from './helloback.js';
+import { everyFrame } from './footing.js';
 import { hold, inHand, comesOut, putAway } from './playersewing.js';
 import { toolOf } from './playerbaseparts.js';
 
@@ -127,7 +134,12 @@ async function putsAway(g, sword) {
   await putAway(g, sword, 150);
   g.me.pose.armR = 'side';
 }
-const swordOf = me => !me.design.body.arms?.R?.missing;
+// Out with it, what it does with it (script, given the sword), and away with it again.
+async function withSword(g, script) {
+  const sword = await draws(g);
+  try { await script(sword); await wait(160, g); await putsAway(g, sword); } finally { props.delete(sword); }
+}
+const swordOf = ({ design: { body: { arms } } }) => !!arms && arms.only !== 'left';
 // One of the ways at random; without the arm for it only the first.
 export const oneWay = me => (swordOf(me) ? pick(['crouch', 'block', 'swing']) : 'crouch');
 
@@ -147,8 +159,7 @@ async function knocks(g) {
 }
 // how: one of GREETS or 'knock'.
 export async function bowToYou(g, how = oneWay(g.me)) {
-  const me = g.me, p = me.pose, armed = how === 'block' || how === 'swing';
-  let sword = null;
+  const me = g.me, p = me.pose;
   if (me.anchor?.rest !== 'stand') standHere(me);
   setShape(me, 'normal', 'front');
   p.eyes = 'center';
@@ -156,13 +167,77 @@ export async function bowToYou(g, how = oneWay(g.me)) {
   try {
     if (!may(g, 'medium')) await bobs(g, [620, -320, 480], { deep: 0.8 });
     else if (how === 'knock' || (how === 'crouch' && chance(0.35))) await knocks(g);
-    else {
-      if (armed) sword = await draws(g);
-      await greets(g, GREETS[how](true), { sword });
-      if (sword) { await wait(160, g); await putsAway(g, sword); }
-    }
+    else if (how === 'crouch') await greets(g, GREETS.crouch(true));
+    else await withSword(g, sword => greets(g, GREETS[how](true), { sword }));
     await wait(250, g);
-  } finally { props.delete(sword); tidy(g); }
+  } finally { tidy(g); }
+}
+// ---------- because you came ----------
+const NEARBY = 26, STAYS = 700, LATELY = 6000;   // how close your pointer has to be (its pixels), for how long, and how long ago it may have moved last (ms)
+const AWAY = 8000, STILL_HERE = 45000;           // before the next time: after it was gone meanwhile, and if it never was (ms)
+const IN_AMBIENT = 60000;                        // ... and in Ambient, gone or not: people often stop where it sits, at the top of a window
+const greeted = new WeakMap();                   // a companion -> { at: when it last did, gone: whether your pointer has left it since }
+
+// Your pointer came to it: it's over it or beside it and stays there, however much it moves about. Passing by isn't enough, and
+// neither is one that was left lying there. Never while you're busy.
+function invited(me) {
+  const now = clockNow(), p = pointerAt(), last = greeted.get(me), near = (x, y) => distanceTo(me, { x, y }) < NEARBY * me.s;
+  if (!p?.hover || !near(p.x, p.y)) { if (last) last.gone = true; return false; }
+  if (last && now - last.at < (modeOf(me) === 'ambient' ? IN_AMBIENT : last.gone ? AWAY : STILL_HERE) || busy(now) || restingFor(now) > LATELY || unseen(me)) return false;
+  const was = pointerWas(STAYS, now);
+  let stays = !!was && near(was.x, was.y);
+  if (stays) eachPlace((x, y) => (stays = near(x, y)), STAYS, 0, now);
+  return stays;
+}
+const crouching = n => { const list = []; let t = 0; while (n--) t = put(list, 'crouch', t, CROUCH) + 30; return list; };
+// The same with its sword going up again and again meanwhile.
+const guarding = n => { const list = crouching(n), end = list.at(-1).at + CROUCH; for (let t = 90; t + BLOCK <= end;) t = put(list, 'block', t, BLOCK) + 20; return list; };
+const ARMED = 0.75;                              // so often it has its sword in its hand for that
+const heartOver = me => fx.heart(me.x, (me.bbox?.t ?? me.y - 17 * me.s) - 3 * me.s, me.s);
+
+// (armed: whether with its sword.)
+const TO_YOU = {
+  // Hello!
+  async click(g) {
+    await greets(g, crouching(2));
+    heartOver(g.me);
+    await wait(260, g);
+  },
+  // Oh, it's you. Hello!
+  async near(g, armed) {
+    const me = g.me;
+    greeted.set(me, { at: clockNow(), gone: false });
+    if (pointerAt()) eyesOn(me, pointerAt());
+    await wait(280, g);
+    me.pose.eyes = 'center';
+    if (armed) await withSword(g, sword => greets(g, GREETS.swing(false), { sword }));
+    else await greets(g, modeOf(me) === 'ambient' ? [{ kind: 'crouch', at: 0, ms: 620 }] : GREETS.crouch(false));
+    await wait(250, g);
+  },
+  // It sees who that was, crouches, and waits whether another one comes. None does: friends.
+  async peace(g, armed) {
+    const me = g.me, watching = ms => wait(ms, everyFrame(g, () => { if (pointerAt()) eyesOn(me, pointerAt()); }));
+    await watching(420);
+    const asks = async sword => {
+      for (const n of [2, 3]) {
+        me.pose.eyes = 'center';
+        await greets(g, sword ? guarding(n) : crouching(n), { sword });
+        await watching(n > 2 ? 1100 : 380);
+      }
+    };
+    await (armed ? withSword(g, asks) : asks(null));
+    me.pose.eyes = 'center';
+    pulse(me, 'stretch');
+    heartOver(me);
+    await wait(420, g);
+  },
+};
+async function greetsYou(g, why, armed = chance(ARMED)) {
+  const me = g.me;
+  if (me.anchor.rest !== 'stand') standHere(me);
+  setShape(me, 'normal', 'front');
+  me.pose.eyes = 'center';
+  try { await TO_YOU[why](g, armed && swordOf(me) && modeOf(me) !== 'ambient' && may(g, 'medium')); } finally { tidy(g); }
 }
 // As it was, if nobody else has taken it up meanwhile.
 function tidy(g) {
@@ -256,6 +331,7 @@ export async function contest([ga, gb], how = oneWay(ga.me), back = oneWay(gb.me
 export default {
   label: 'Says hello',
   size: 'small',
+  toYou: { invited, greets: greetsYou },
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - metAt > AGAIN * gatherings().wait;
     if (!me.anchor) return;

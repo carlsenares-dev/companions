@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeStage, crooked, env, props, FLOOR } from './lib/pretend-stage.mjs';
+import { KINDS, bird, figure } from './lib/bird.mjs';
 
 const { startRun } = await import('../engine/core.js');
 const { abilityNames, ability, registerAbilities } = await import('../engine/abilities.js');
@@ -24,30 +25,12 @@ const { importMoves } = await import('../engine/abilities.js');
 const { setMode } = await import('../engine/modes.js');
 const { sizeOf: actionSize, MODES } = await import('../engine/mode-rules.js');
 const { trips } = await import('../engine/mode-trips.js');
-const { admit, during, refusal } = await import('../engine/records.js');
+const { admit, doing, during, refusal } = await import('../engine/records.js');
 const { playsFor } = await import('../engine/plays-here.js');
+const { MOMENTS: PLAY_MOMENTS, isSwitched } = await import('../engine/play-moments.js');
+const { setLessFlashing } = await import('../engine/less-flashing.js');
+const { setOpened } = await import('../engine/opened.js');
 await importMoves(Object.values(MADE_DEFAULTS).map(moves => ({ moves: { ...moves, travel: ['fly', 'waft'] } })));
-
-// ---------- the bird ----------
-// A figure `w` wide and `h` high (its beak on the right), `mark` in its middle tells the pictures apart.
-const figure = (w, h, mark = 'a') => Array.from({ length: h }, (_, r) => Array.from({ length: w }, (_, c) => (
-  (r === 0 || r === h - 1) && (c === 0 || c === w - 1) ? '.' : r === 1 && c === w - 1 ? 'o' : r > 1 && c > 1 && c < w - 2 ? mark : 'a')).join(''));
-const KINDS = { legs: { cols: [2, 5], color: '#E08020' }, noLegs: { style: 'none', length: 0 }, floats: { style: 'none', length: 3 } };
-const LOOK = { arms: false, legs: [], hanging: false, eyes: [] };
-let made = 0;
-// kind: its body. odd: one square wider. plays: { as, view, size: [w, h], ms: [...], ... }, their looks are added here.
-function bird(kind, plays, { odd = false, skins, moves, body = {} } = {}) {
-  const w = odd ? 9 : 8, front = {}, side = {}, id = `my-bird${String(++made).padStart(8, '0')}`;
-  const all = plays.map(({ as, view = 'front', size: [pw, ph] = [w + 4, 10], ms = [130, 130, 130], ...more }, k) => {
-    const own = `my-play${k}`.padEnd(15, '0');
-    ms.forEach((_, i) => { (view === 'side' ? side : front)[`${own}-${i}`] = { art: figure(pw, ph, 'abckm'[i % 5]), ...LOOK, ...(view === 'side' && { tail: false }) }; });
-    return { id: own, label: `Play ${k}`, as, view, steps: ms.map((t, i) => [`${own}-${i}`, t]), ...{ walk: { stride: 6 }, idle: { times: 2 }, attack: { hit: ms.length - 1 } }[as], ...more };
-  });
-  return { id, name: 'Bird', group: 'Yours', about: '', outfits: ['head'], ...(skins && { skins }), ...(plays.length && { plays: all }),
-    moves: moves ?? { ...MADE_DEFAULTS[kind], idle: [] },
-    body: { kind: 'art', art: figure(w, 7), palette: { a: '#3F8F6B', b: '#FF5FA2', c: '#F0E0A0', k: '#1C2B24', m: '#8050C0', o: '#E08020' }, eyes: { style: 'none', at: [] }, legs: KINDS[kind],
-      variants: front, side: { art: figure(w, 7), eyes: [], legs: kind === 'legs' ? [2, 5] : [], variants: side }, ...body } };
-}
 
 // ---------- playing ----------
 const MOMENTS = {
@@ -395,11 +378,11 @@ test('nothing but the picture is drawn while it shows: no limbs, no tail, nothin
 });
 
 test('the room it asks for has in it what its skin adds to a picture, where that goes with the head', () => {
-  const badge = { label: 'Badge', extra: { front: [[6, 0, ['aaaa']]] } }, design = bird('legs', [{ as: 'idle', view: 'front', size: [8, 8] }], { body: { head: { cols: [2, 4], top: 0 } }, skins: { badge } });
-  for (const [look] of design.plays[0].steps) design.body.variants[look].head = { cols: [5, 7], top: 0 };
+  const badge = { label: 'Badge', extra: { front: [[6, 0, ['aaaa']]] } }, design = bird('legs', [{ as: 'idle', view: 'front', size: [12, 8] }], { body: { head: { cols: [2, 4], top: 0 } }, skins: { badge } });
+  for (const [look] of design.plays[0].steps) design.body.variants[look].head = { cols: [7, 9], top: 0 };
   const { stage, me } = scene(design), s = stage.s, [name] = me.design.moves.idle, at = { x1: me.x - 40 * s, y: me.y, room: 40 * s };
-  // Its picture ends 4 squares beside its middle. The badge goes to 6 there, and 3 further with the head.
-  for (const [skin, right] of [['original', 4], ['badge', 9]]) {
+  // Its picture ends 6 squares beside its middle, itself 4. The badge goes to 6, and there 3 further with the head.
+  for (const [skin, right] of [['original', 6], ['badge', 9]]) {
     me.look = lookFor(me.design, skin);
     for (const [more, room] of [[0, true], [-1, false]]) {
       me.anchor = { ledge: { geom: () => ({ ...at, x2: me.x + right * s + more }) }, dx: 40 * s, rest: 'stand' };
@@ -463,30 +446,22 @@ test('asked for its bed, it goes to bed', async () => {
   stage.done();
 });
 
-test('a wide picture keeps it away from the ends, and what it does now and then asks for its room', async () => {
-  const design = bird('legs', [{ as: 'idle', view: 'side', size: [30, 14] }]), plain = bird('legs', []);
+test('a wide picture leaves its places as they are, and what it does now and then asks for its room', async () => {
+  const design = bird('legs', [{ as: 'idle', view: 'side', size: [30, 14] }]);
   const { stage, me } = scene(design, { x: 120 }), ledge = stage.ledge('w'), g = ledge.geom(), s = stage.s, [name] = me.design.moves.idle;
-  const other = stage.add(plain, 'w', 60);
-  assert.equal(reachOf(me), 15);
-  assert.deepEqual([marginOn(me, g, s), marginOn(other, g, s)], [15 * s, 9 * s]);
-  assert.equal(marginOn(me, { ...g, inside: true }, s), 16 * s);
-  other.alpha = 0;
-  for (let i = 0; i < 200; i++) for (const { spot } of findSpots(me, { only: 'edge' })) {
-    const { x } = spotPoint(me, spot);
-    assert.ok(x - 15 * s >= g.x1 && x + 15 * s <= g.x2, `it stands at ${x / s}`);
-  }
-  assert.equal(landsOn(me, { ...ledge, geom: () => ({ ...g, x2: g.x1 + 29 * s }) }), false);
+  assert.equal(reachOf(me), 4);
+  assert.deepEqual([marginOn(me, g, s), marginOn(me, { ...g, inside: true }, s)], [9 * s, 9 * s]);
+  assert.ok(landsOn(me, { ...ledge, geom: () => ({ ...g, x2: g.x1 + 18 * s }) }));
+  assert.ok(fits(me, { geom: () => ({ ...g, room: 12 * s }) }), 'it goes where its tallest picture has no room');
   assert.deepEqual(roomOf(me.design.plays[0], me.design), { local: true, up: 14, left: 15, right: 15 });
-  // On a surface that names no room it always fits, on one that does only with room for all of it.
-  assert.equal(idleFitsRoom(me, name), true);
-  const at = { x1: me.x - 15 * s, x2: me.x + 15 * s, y: me.y, room: 14 * s };
-  me.anchor = { ledge: { geom: () => at }, dx: 15 * s, rest: 'stand' };
-  assert.equal(idleFitsRoom(me, name), true);
-  for (const less of [{ room: 14 * s - 1 }, { x1: at.x1 + 1 }, { x2: at.x2 - 1 }]) {
-    me.anchor.ledge.geom = () => ({ ...at, ...less });
-    assert.equal(idleFitsRoom(me, name), false, JSON.stringify(less));
+  // Two squares more or less don't matter at the end of a window. Where a surface names its room every one counts.
+  const at = { x1: me.x - 15 * s, x2: me.x + 15 * s, y: me.y }, over = 2 * s;
+  const fitsOn = more => { me.anchor = { ledge: { geom: () => ({ ...at, ...more }) }, dx: me.x - (more.x1 ?? at.x1), rest: 'stand' }; return idleFitsRoom(me, name); };
+  for (const [exact, less] of [[{ room: 14 * s }, 0], [{ inside: true }, 0], [{}, over]]) {
+    assert.ok(fitsOn({ ...exact, x1: at.x1 + less, x2: at.x2 - less }), JSON.stringify(exact));
+    for (const short of [{ x1: at.x1 + less + 1 }, { x2: at.x2 - less - 1 }]) assert.equal(fitsOn({ ...exact, ...short }), false, JSON.stringify([exact, short]));
   }
-  assert.ok(!fits(me, { geom: () => ({ ...at, room: 13 * s }) }), 'nor does it go where its tallest picture has no room');
+  assert.equal(fitsOn({ room: 14 * s - 1 }), false);
   // From the front its two sides count for themselves; one that floats has its height under it.
   const front = bird('floats', [{ as: 'idle', view: 'front', size: [12, 10] }], { body: { bob: [1, 2000] } });
   front.body.variants[front.plays[0].steps[0][0]].art = figure(12, 10).map(row => `...${row.slice(3)}`);
@@ -508,6 +483,40 @@ test('it rests in the skins it is told to, by their key and by the one a skin wa
   assert.deepEqual(now('bare'), [false, false, false], 'a skin without its pictures');
   assert.equal(playNow(me, 'sleep'), null);
   stage.done();
+});
+
+test('one from an opened file is left out in every moment while Less flashing is on, and one of their own plays, on the same companion', async t => {
+  t.after(() => { setLessFlashing(false); setOpened(null); });
+  const [OPENED, OWN] = [0, 1], every = PLAY_MOMENTS.flatMap(as => [{ as }, { as }]), design = bird('legs', every), { stage, me } = scene(design);
+  const ids = as => me.design.plays.filter(play => play.as === as).map(({ id }) => id), namesOf = as => ids(as).map(id => `${design.id}.${id}`);
+  const plays = as => (isSwitched(as) ? namesOf(as).filter(name => playOf(me, name)).map(name => name.split('.')[1]) : [playNow(me, as)?.id]);
+  setOpened(JSON.stringify(PLAY_MOMENTS.map(as => ids(as)[OPENED])));
+  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), isSwitched(as) ? ids(as) : [ids(as)[OPENED]], `${as}, off`);
+  setLessFlashing(true);
+  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), [ids(as)[OWN]], `${as}, on`);
+  setOpened(JSON.stringify(me.design.plays.map(({ id }) => `${design.id}.${id}`)));
+  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as).filter(Boolean), [], `${as}, on: those that were in the file of a companion`);
+  setLessFlashing(false);
+  for (const as of PLAY_MOMENTS) assert.deepEqual(plays(as), isSwitched(as) ? ids(as) : [ids(as)[OPENED]], `${as}, off again`);
+  stage.done();
+});
+
+test('Less flashing: a companion walks, sleeps and fights a bug by itself in the place of an animation from a file, also when it is switched on while that plays', async t => {
+  t.after(() => { setLessFlashing(false); setOpened(null); });
+  for (const as of ['walk', 'sleep', 'attack']) for (const halfway of [false, true]) {
+    const design = bird('legs', [{ as }]), { stage, me } = scene(design), its = design.plays[0].id;
+    setOpened(JSON.stringify([its]));
+    setLessFlashing(!halfway);
+    let at = 0, after = 0;
+    stage.run(me, MOMENTS[as](me, stage));
+    await stage.play(30000, () => {
+      if (me.pose.variant?.startsWith(its)) { at++; if (halfway && at === 5) setLessFlashing(true); else if (at > 5 || !halfway) after++; }
+      return !me.busy;
+    });
+    assert.ok(!me.busy, `${as} comes to its end`);
+    assert.deepEqual([at > 0, after <= 1, stage.errors], [halfway, true, []], `${as}, ${halfway ? 'switched on while it plays' : 'on from the beginning'}`);
+    stage.done();
+  }
 });
 
 test('as moves of the companion: names, label and switch, and nothing done when it isn\'t there', async () => {
@@ -655,6 +664,18 @@ test('drawn travel checks the pictures and the length of the trip', async t => {
   assert.equal(answer, 'there');
   assert.deepEqual([...seen], me.design.plays[0].steps.map(([look]) => look));
   assert.equal(me.anchor.dx, near.dx);
+});
+
+test('a step to somewhere far takes a small drawn way too, and leaves a wide one alone', async t => {
+  for (const [size, drawn] of [[[8, 8], true], [[30, 8], false]]) {
+    const { stage, me } = modeScene(t, 'ambient', bird('legs', [{ as: 'travel', size }], { moves: { walk: 'none', travel: [], idle: [] } }));
+    const spot = { ...me.anchor, dx: me.anchor.dx + 80 }, [id] = me.design.moves.travel;
+    let answer, way;
+    stage.run(me, async g => { answer = await travelTo(spot, g, undefined, false, 'step'); });
+    await stage.play(8000, () => { way ??= doing(me)?.trip?.name; return !me.busy; });
+    assert.equal(answer, 'there');
+    assert.equal(way === id, drawn, `${size}: ${way}`);
+  }
 });
 
 test('thinking is a small habit in Ambient', async t => {

@@ -36,7 +36,7 @@ async function open(t, { less = false } = {}) {
   }
   const settle = () => new Promise(done => setTimeout(done, 5));
   const goes = async (reason = null) => { const { call, id } = last('loop'); if (call) say('played', { call, played: !reason, reason }); if (!reason) say('looping', { design: 1, key: id, reason }); await settle(); };
-  return { preview, faults, say, button, loops, last, names, shows, settle, goes, words };
+  return { ...page, preview, got, faults, say, button, loops, last, names, shows, settle, goes, words };
 }
 
 test('it does the animation of its drawing over and over, and the next drawings\'; Play and Stop have the place of Walk and Sleep', async t => {
@@ -233,4 +233,21 @@ test('another animation takes the place of the first, also when that was stopped
   preview.loop(OTHER, 'a');
   await until(() => loops().at(-1) === OTHER);
   assert.equal(button('play').on, true);
+});
+
+test('covered by something else it rests, none of it can be reached and what it says waits; then the newest is there, from the picture that was given', async t => {
+  const { preview, shows, last, goes, settle, words, find, got } = await open(t), { under, into, covers } = preview.room;
+  await shows('a', MY); preview.loop(MY, 'a'); await until(() => last('loop')); await goes(); preview.say('A tip');
+  const its = [...into.children], over = document.createElement('div'), sent = () => got.filter(({ type }) => type === 'design').length;
+  assert.deepEqual([into === find('.ed-preview'), into.contains(under), its.some(one => one.inert)], [true, true, false]);
+  into.append(over); covers(true);
+  assert.deepEqual([last('rest').on, its.every(one => one.inert), !!over.inert], [true, true, false]);
+  const before = sent();
+  preview.say('Another tip');
+  for (const [text, picture] of [['b', 1], ['c', 2]]) { preview.show({ body: text, plays: [{ id: MY, steps: [['a', 1], ['b', 1], ['c', 1]] }] }, text); preview.loop(MY, text, { picture }); await settle(); }
+  assert.deepEqual([words(), sent()], ['A tip', before], 'the card keeps its height, and nothing is drawn');
+  covers(false);
+  assert.deepEqual([last('rest').on, its.some(one => one.inert), words()], [false, false, 'Another tip']);
+  await until(() => sent() > before);
+  assert.deepEqual([sent() - before, last('design').design ? last('design').begins?.picture : null], [1, 2]);
 });

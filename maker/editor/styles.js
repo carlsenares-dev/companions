@@ -50,7 +50,7 @@ ${CONTROLS}
 & .ed-bar { flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; }
 @media (pointer: coarse) { & .ed-bar { height: 52px; } }
 & [dir="rtl"] .ed-back .ic, &:dir(rtl) .ed-back .ic { transform: scaleX(-1); }
-& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); }
+& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
 & .ed-name::placeholder { color: var(--ink-3); opacity: 1; font-style: italic; font-weight: normal; }
 & .ed-undo { flex: none; display: flex; gap: 2px; }
 & .ed-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--text-detail); }
@@ -259,6 +259,56 @@ ${CONTROLS}
 & .ed-carry, & .ed-see { flex: none; max-width: 100%; }
 & .ed-carry .btn { min-width: 0; } & .ed-carry .btn > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 & .ed-words { transition: opacity var(--quick); }
+/* how the companion does it by itself (itself.js): the way to it is under the preview, and what it opens lies over all of that card. Its stage is as
+   high as the preview, and its last row is where the button was. All of its moves have the whole column (.ed-all, below), and where one begins it
+   has the page */
+& .ed-under-plays { padding: 0 8px 8px; }
+& .ed-under-plays:empty { display: none; }
+& .ed-under-plays .btn { width: 100%; justify-content: center; }
+& .ed-itself { display: flex; flex-direction: column; background: var(--sheet); overflow: hidden; outline: 0; }
+& .ed-preview > .ed-itself { position: absolute; inset: 0; z-index: 3; }
+& .ed-preview > [inert] { visibility: hidden; }
+& .ed-itself-views { flex: 1; min-height: 0; position: relative; container: itself / size; }
+& .ed-itself-views > * { position: absolute; inset: 0; display: flex; flex-direction: column; }
+& .ed-itself-views > [inert] { visibility: hidden; }
+& .ed-itself h2 { flex: none; padding: 9px 12px 3px; font-size: var(--text-mid); font-weight: var(--bold); }
+/* (all of them: a small group has only as much room as it needs, so another one fits beside it) */
+& .ed-itself-all { display: flex; flex-wrap: wrap; gap: 8px 6px; padding: 0 8px; }
+& .ed-itself-all > section { flex: 0 0 calc((100% + 6px) * var(--n) / 3 - 6px); min-width: 0; }   /* (--n: how many stand side by side in it, three at most) */
+& .ed-itself .ed-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+& .ed-itself-all .ed-tiles { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 0; }
+& .ed-itself h3 { margin: 0; padding: 2px 4px 3px; color: var(--ink-3); font-size: var(--text-small); font-weight: 500; }
+& .ed-itself-moves { flex: 1; min-height: 0; margin-bottom: 5px; overflow: hidden auto; padding: 4px 0; }   /* (what is cut off below stays clear of the buttons) */
+& .ed-itself-moves > p { padding: 4px 12px; }
+/* (a still picture is always whole pixels of the screen. In a lower tile there is less sky over it, and less floor) */
+& .ed-itself { --one: 58px; --film: var(--one); --sunk: 0px; --called: 32px; --line: calc(var(--ctl) + 13px); }
+& .ed-itself .ed-film { position: relative; display: block; align-self: center; width: min(100%, var(--one) * 236 / 116); height: var(--film); }
+& .ed-still { position: absolute; bottom: calc(-1 * var(--sunk)); left: 50%; translate: -50% 0; height: var(--one); width: calc(var(--one) * 236 / 116); background: 0 0 / auto 100% no-repeat; background-position-x: calc(var(--at) * -1 * var(--one) * 236 / 116); image-rendering: pixelated; }
+& .ed-itself .ed-called { min-height: var(--called); }
+& .ed-itself .ed-tile:not(:has(.ed-film)) { --fill: var(--field); }   /* (one without a picture is its name on a plate) */
+& .ed-itself .ed-tile:not(:has(.ed-film)):hover { --fill: var(--field-hover); }
+& .ed-itself-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; clip-path: var(--steps); background: linear-gradient(var(--floor) 0 0) 0 100% / 100% var(--floor-high) no-repeat, var(--clouds), var(--stage); }
+& .ed-itself-spot { position: absolute; inset: 0; }
+& .ed-itself-instead { --one: 116px; position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: var(--plate); color: var(--plate-ink); text-align: center; }
+& .ed-itself-instead .ed-still { bottom: calc(50% - var(--one) / 2); }
+& .ed-itself-line { flex: none; position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--line); padding: 0 8px 0 12px; line-height: 1.25; }
+& .ed-itself-line > div { min-width: 0; overflow-wrap: anywhere; }
+& .ed-itself-line b { font-weight: var(--bold); }
+& .ed-itself-foot { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 8px; }
+& .ed-itself-foot[hidden] { display: none; }
+& .ed-itself .btn { padding: 0 11px; font-size: var(--text-detail); }
+/* (the page: what is seen of it is as high as it has to be, with its button under it, or goes down to the edge of the window. All of the page scrolls the list) */
+& .ed-start > .ed-itself { --side: max(12px, 50% - 390px); --over: clamp(6px, 4cqh, 26px); position: absolute; inset: 0; }
+& .ed-start .ed-itself-views { flex: 0 1 auto; display: flex; flex-direction: column; container: none; }
+& .ed-start .ed-itself-views > :not([inert]) { position: static; flex: 0 1 auto; min-height: 0; }
+& .ed-start .ed-itself h2 { padding: var(--over) 12px calc(var(--over) / 2); font-size: var(--text-question); font-weight: var(--heavy); letter-spacing: -.01em; line-height: 1.2; text-align: center; }
+& .ed-start .ed-itself-moves { flex: 0 1 auto; margin: 0; padding-inline: var(--side); }
+& .ed-start .ed-all .ed-itself-moves { padding-bottom: 16px; }
+& .ed-start .ed-itself-move { padding: var(--over) var(--side) 0; }
+& .ed-start .ed-itself-stage { flex: 0 1 460px; }
+& .ed-start .ed-itself-foot { justify-content: center; padding: 6px var(--side) 12px; }
+& .ed-start .ed-itself-views:has(> .ed-itself-list[inert]) + .ed-itself-foot { justify-content: flex-start; padding-top: 0; }
+& .ed-start .ed-itself-foot > .ed-grow { display: none; }
 &.ed-drawing .ed-words { opacity: 0; transition-delay: var(--hint-wait); }
 
 & .ed-tabbed { min-height: 0; display: flex; flex-direction: column; padding: 0; }
@@ -408,10 +458,12 @@ ${chooser}
 & .ed-choice.ed-cant:not(.on) { --fill: transparent; --frame: var(--rule); color: var(--ink-3); }
 & .ed-begins { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 & .ed-begin-some { display: grid; gap: 8px; }
-& .ed-begin-some[hidden] { display: none; }
+& .ed-begin-some[hidden], & .ed-begin-head[hidden] { display: none; }
 & .ed-begin-part { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; min-height: var(--ctl); }
 & .ed-begin-part h2 { font-size: var(--text-head); font-weight: var(--bold); }
 & .ed-begin { flex: 1 1 128px; max-width: 200px; display: grid; justify-items: center; align-content: end; gap: 6px; padding: 8px 8px 9px; --fill: var(--field); color: var(--ink); }
+/* (many of them are all as large as each other, four in a row) */
+& .ed-begins:has(> :nth-child(6)) > .ed-begin { flex: 0 0 max(128px, calc((100% - 36px) / 4)); }
 & .ed-begin-pic { display: grid; place-items: end center; width: 100%; padding: 8px 4px 7px; background: linear-gradient(var(--floor) 0 0) 0 calc(100% - 5px) / 100% 2px no-repeat, var(--stage); clip-path: var(--steps); }
 & .ed-begin-pic canvas { display: block; image-rendering: pixelated; }
 & .ed-begin b { font-size: var(--text); font-weight: var(--bold); }
@@ -455,22 +507,43 @@ ${chooser}
 & .ed-fast, & .ed-times { display: flex; align-items: center; gap: 2px; min-height: var(--ctl); font-size: var(--text-mid); }
 & .ed-fast .ed-label { flex: 1; font-size: var(--text-mid); color: var(--ink); }
 & .ed-fast .seg { flex: none; }
+& .ed-paces { flex: none; display: inline-flex; align-items: center; max-width: 100%; }
+/* a time that can be typed, beside the speeds */
+& .ed-time { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 4px; color: var(--ink-2); font-size: var(--text-small); }
+& .ed-seconds { width: 58px; padding: 0 8px; font-variant-numeric: tabular-nums; }
 & .ed-fast { flex-wrap: wrap; }   /* (the speeds go under it where they don't fit beside it) */
 & .ed-times > span { flex: 1; }
 & .ed-play-more > .btn { display: flex; width: fit-content; }
 /* (where there is little room: a button whose picture says enough, a shorter offer, and the row alone says which one is open) */
 @container editor (max-width: 1099px) { & .ed-short > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-short { padding: 0 10px; } }
 @container editor (min-width: 700px) and (max-width: 1099px) { & .ed-row-line > .ed-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@container editor (min-width: 700px) and (max-width: 899px) { & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 10px; } }
+@container editor (min-width: 700px) and (max-width: 1039px) { & .ed-row-line .ed-time { gap: 2px; margin-inline-start: 0; } & .ed-add > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } & .ed-add { padding: 0 10px; } }
 @container editor (max-width: 979px) { & .ed-top .ed-full, & .ed-top .ed-offer .ic { display: none; } & .ed-top .ed-brief { display: inline; } & .ed-top > .ed-offer { padding: 0 11px; } }
 @container editor (min-width: 700px) and (max-width: 759px) { & .ed-top:has(.ed-offer) { gap: 4px; } }
 @container editor (max-width: 759px) { & .ed-larger > .ic { display: none; } & .ed-larger { padding: 0 11px; } & .ed-top:has(.ed-larger) { flex-wrap: nowrap; gap: 6px; } }
+@container editor (min-width: 700px) {
+  & .ed-start > .ed-itself { --one: 116px; }
+  /* (all of its moves lie over the whole column. What is under them stays in its place, out of reach. While a color is chosen there they keep to the card) */
+  & .ed-beside:has(> .ed-preview > .ed-all):not(:has(> .ed-chooser)) { position: relative; }
+  & .ed-beside:has(> .ed-preview > .ed-all):not(:has(> .ed-chooser)) > .ed-preview { position: static; overflow: visible; }
+  & .ed-beside:has(> .ed-preview > .ed-all):not(:has(> .ed-chooser)) > :not(.ed-preview) { visibility: hidden; }
+}
+/* (where the preview's card is low the first few still fit: with less sky, and the button has just said what they are) */
+@container editor (max-width: 899px) or (max-height: 560px) {
+  & .ed-preview > .ed-itself { --film: 46px; --called: 30px; }
+  & .ed-preview > .ed-itself h2 { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  & .ed-preview > .ed-itself .ed-called { padding: 2px 3px 3px; }
+}
+/* (and where it's lower still, with names of two lines. All of them stay as large while one of them plays, so the list is where it was afterwards) */
+@container itself (max-height: 182px) { & .ed-preview > .ed-itself .ed-itself-moves:not(:has(> .ed-itself-all)) { --film: 36px; --sunk: 5px; } }
+@container itself (max-height: 162px) { & .ed-preview > .ed-itself .ed-itself-moves:not(:has(> .ed-itself-all)) { --film: 28px; } }
 @container editor (min-height: 740px) and (min-width: 900px) { & .ed-pictures { --pic: 64px; } }
 @container editor (min-height: 704px) and (min-width: 980px) { & .ed-play-start .card { width: min(940px, 100%); } & .ed-begin { max-width: 230px; } }
 @container editor (max-height: 560px) { & .ed-pictures { --pic: 38px; } & .ed-picture { min-width: 56px; padding: 3px 5px 2px; gap: 1px; } }
 /* (six of them stand side by side whatever the language calls how long one stays: its number is in the corner over that, and what is over the row takes one line) */
 @container editor (min-width: 700px) and (max-width: 899px) {
-  & .ed-row-line { gap: 4px; } & .ed-row-line .seg button { padding-inline: 6px; } & .ed-row-line .seg button:lang(ru) { padding-inline: 3px; }   /* (the longest words) */
+  & .ed-row-line { gap: 4px 1px; } & .ed-row-line .seg button { padding-inline: 6px; } & .ed-row-line .seg button:lang(ru) { padding-inline: 2px; font-size: var(--text-small); }   /* (the longest words) */
+  & .ed-row-line .ed-seconds { width: 40px; padding: 0 4px; } & .ed-row-line .ed-small { width: 24px; } & .ed-row-line .ed-add { padding: 0 7px; }
   & .ed-pictures { gap: 2px; } & .ed-picture { min-width: 54px; padding-inline: 3px; }
   & .ed-picture b { position: absolute; top: 3px; inset-inline-end: 4px; padding-inline: 2px; line-height: 14px; background: var(--fill); }
 }
@@ -491,6 +564,7 @@ ${chooser}
   & .ed-asks > .seg, & .ed-asks > .ed-count { display: none; }
   & .ed-palette { padding: 2px 0 0; }
   & .ed-plays { padding: 2px 6px 1px; } & .ed-plays .btn { gap: 5px; padding: 0 8px 0 6px; }
+  & .ed-preview > .ed-itself { --line: calc(var(--ctl) + 3px); }
   & .ed-tabs { padding: 0 6px; } & .ed-tab { height: var(--ctl); }
   & .ed-about { --apart: 6px; padding: 8px 12px; }
   & .ed-moves { gap: 0; padding: 6px; }
@@ -556,6 +630,7 @@ ${chooser}
   & .ed-asks > p { flex: 0 1 auto; }
   & .ed-grid { order: 3; flex: none; height: min((100cqw - 56px) * var(--rows, 1) / var(--cols, 1) + 16px, 520px, max(304px, 100cqh - 296px - 2 * var(--ctl)) - var(--more-bar, 0px)); margin: 0 8px; }
   &.ed-hat-maker .ed-grid { --more-bar: calc(var(--ctl) + 4px); }   /* (its bar has a second line) */
+  & .ed-body:has(.ed-itself-way) { --way: calc(var(--ctl) + 8px); --more-bar: var(--way); }   /* (the way to how the companion does it, under the preview) */
   & .ed-rail { order: 4; flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 4px; }
   & .ed-line { width: 1px; height: 22px; margin: 0 5px; }
   & .ed-palette { order: 5; padding: 0; }
@@ -565,6 +640,10 @@ ${chooser}
   & .ed-on-others { order: 8; }
   & .ed-bar > .ed-whose { flex: 1 1 calc(100% - 180px); margin-inline-start: 8px; }   /* (on a line of its own, beside the button at the end, which is never wider than what is left of it) */
   &.ed-hat-maker .ed-use { max-width: 160px; }
+  /* (the hats to begin with: three beside each other, each at least as wide as its word. Over the grid they stand in one row, without words) */
+  &.ed-first .ed-starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(6.5em, 30%), 1fr)); gap: 8px; }
+  &.ed-first .ed-starts .ed-begin { padding: 10px 6px 9px; overflow-wrap: anywhere; }
+  &.ed-first .ed-starts canvas { max-height: 96px; }
   & .ed-tabbed, & .ed-chooser { order: 6; flex: none; overflow: visible; }
   &.ed-play .ed-under { order: 3; }   /* (the row belongs to the grid) */
   & .ed-row-line > p { flex-basis: 180px; }
@@ -601,9 +680,12 @@ ${chooser}
 }
 /* the preview, and under it the line with the views, stay on top when the whole grid fits below them */
 @container editor (max-width: 699px) and (min-height: 640px) {
-  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px); scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
+  & .ed-body, &.ed-animated .ed-body { --stage-high: 140px; --over: calc(var(--stage-high) + var(--ctl) + 13px + var(--way, 0px)); scroll-padding-top: calc(var(--over) + 2 * var(--ctl) + 36px); }   /* (that line can be two) */
   & .ed-preview { position: sticky; top: -10px; z-index: 3; }
   & .ed-top { position: sticky; top: calc(var(--over) - 10px); z-index: 2; margin: -10px -12px; padding: 10px 12px; background: var(--sheet); }
+  /* (with a suggestion in it that line is two or three high, and the grid wouldn't fit any more: then it scrolls along) */
+  & .ed-top.ed-suggest { position: static; }
+  & .ed-body:has(.ed-suggest) { scroll-padding-top: calc(var(--over) + 6px); }
 }
 `;
 export const EDITOR_CSS = `.companion-editor { ${EDITOR_VALUES} }\n${rules.replaceAll('&', '.companion-editor')}`;

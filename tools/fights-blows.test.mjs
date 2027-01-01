@@ -335,8 +335,8 @@ test('a winner far off gets to the other in one leap to help it up', async () =>
 
 test('two that shoot mostly don\'t come down on the surface the other is on', async () => {
   let there = 0, went = 0;
-  for (const seed of ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']) {
-    const was = new Map();
+  for (let i = 1; i <= 14; i++) {
+    const seed = `c${i}`, was = new Map();
     await duel('snowman', 'jack-o-lantern', seed, (D, A, B) => {
       for (const me of [A, B]) {
         const goes = D.f.get(me).doing === 'goes elsewhere', foe = me === A ? B : A;

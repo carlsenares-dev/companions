@@ -214,7 +214,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "stiffhop",
-    "travel": ["stiffhop"],
+    "travel": ["stiffhop", "spellslip"],
     "hop": "stiffhop",
     "no": ["lean", "lounge", "chair"],
     "attack": "sealslap",

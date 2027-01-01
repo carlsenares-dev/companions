@@ -361,7 +361,7 @@ function install() {
       pageRun(me, g => waveAct(g));
       return true;
     }
-    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
+    const regionOf = ({ id, x, y, width, height }) => { const me = all[id]; return { id, x, y, width, height, at: me.x, asleep: !!me.sleeping, free: free(me), held: !!me.held, onHold: onHold(me) }; };
 
     // Show me from the sheet (runtime/showme.js). Moving: it plays. Still: it plays, with the
     // moving skins and the drawings' own motion let go for it; then they hold still again, each
@@ -608,6 +608,7 @@ function install() {
       build: (id, options) => directed('build', options, id),
       endSnowman: async () => need().builds.stop('build')?.remove() ?? true,
       play: async (id, options) => current?.builds.current?.play?.(id, options) ?? false,
+      made: madePart,                              // (for add() with only some of its plan's moves, and fallSlowly(): made.js)
       forNow,
     },
     setCompanion: (id, settings) => need().runtime.setCompanion(loaded(id), settings),

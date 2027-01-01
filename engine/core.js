@@ -51,6 +51,7 @@ export const readable = (s = env.S) => { const least = Math.round(env.READ_S * e
 export class Cancelled extends Error {}
 const runs = new WeakMap();
 export function startRun(me) {
+  if (!import.meta.companionsEmbed) me.around?.end();          // (an animation with things in it: scenes.js)
   cut(me);
   const old = runs.get(me);
   me.gen = (me.gen || 0) + 1;
@@ -103,8 +104,18 @@ export async function tick(g) {
 
 // A run token for a part of a move that stop() can cut short: g's own (its companion, its tempo),
 // but once stop() says so its next frame throws Cancelled, as if a new run had begun. The move
-// catches that and goes on with g (chase in pointer.js does: it stops where it is).
+// catches that and goes on with g (chase in pointer-moves.js does: it stops where it is).
 export const stoppable = (g, stop) => Object.create(g, { n: { get: () => (stop() ? NaN : g.n) } });
+// A script for a few who do something with each other, over for all of them as soon as one is taken away
+// (picked up, sent off the screen, its place gone): every token given to it stops, even between frames, so
+// the script cleans up before the one that left starts on something new, and nothing it does to a friend
+// comes too late.
+const linked = (g, needs) => Object.assign(stoppable(g, () => !needs.every(isCurrent)), { needs });
+export const asOne = script => tokens => script(tokens.map(g => linked(g, tokens)));
+// The same, but it goes on without a friend that leaves (its own waits end, the script looks at isCurrent before
+// it touches it): only when the first one leaves, whose thing it is, it's over for all.
+export const ledBy = script => ([g, ...friends]) => script([g, ...friends.map(f => linked(f, [g, f]))]);
+
 // ...and one for a part that goes quicker than the rest: `pace` of its time (0.5: twice as quick; a function is read live).
 export const paced = (g, pace) => Object.create(g, { tempo: { get: () => (g.tempo ?? 1) * (typeof pace === 'function' ? pace() : pace) } });
 

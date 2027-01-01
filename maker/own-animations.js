@@ -51,6 +51,12 @@
 // Not every page has all designs from the start. One that isn't loaded yet is loaded when somebody opens or chooses something for it.
 // As a file one goes out with saveFile(companion, animation), when canSave says so, just as a skin (own-skins.js).
 //
+// ---------- those with things in them ----------
+// They are in the same list (own-scenes.js keeps them), each a file of its own, also for a companion that somebody made. That one's drawing can have an
+// animation with the same id as such a file. So in here one of them goes by `sceneId` of its file's id wherever an id is given or taken: in
+// every call and answer, in the rows, the visits and the Undo of one that is gone. A row says `isScene`, whose it is (`for`), its file's id (`file`) and its
+// `scene`. What only the others have (pick, order, pointer, copy, replace) is "gone" for one of these. `unsent` is about the others alone: a page asks both parts.
+//
 // Known limits, besides those in kept-things.js and choices.js:
 //   - The editor's preview plays what somebody works on also when the companion lets it rest ("redrawn", or no room beside the others).
 //   - `pushed` is worked out from what was there when it was asked for. What another window does in that very moment isn't in it.
@@ -65,6 +71,7 @@ import { MOST, same } from '../engine/made-source.js';
 import { writeAnimation } from '../engine/own-file.js';
 import { onToday, restsIn } from '../engine/own-play.js';
 import { PICKED, isSwitched } from '../engine/play-moments.js';
+import { sceneId } from '../engine/play-pictures.js';
 import { bindMade } from '../runtime/made.js';
 import { effective, pushedOut } from '../runtime/own.js';
 import { skinName } from '../ui/content.js';
@@ -74,6 +81,8 @@ import { actionPictures, loadActionNames } from './ready-actions.js';
 import { animationStill, tileFrame } from './animation-still.js';
 import { switchOf } from './choices.js';
 import { keepThings, ourPlace, refuseWith, say } from './kept-things.js';
+import { createScenes } from './own-scenes.js';
+import { withScenes } from './scenes-in-list.js';
 
 const partsOf = file => {
   const { colors, follows, on, play } = file;
@@ -431,13 +440,16 @@ export function createAnimations({ runtime, made, drafts, host }) {
   });
   const remove = (id, one, shown) => isMadeId(id) && !stillThere(id, one, shown) ? Promise.resolve(refuse('changed')) : kept.remove(id, one, shown);
   const { removeForGood, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs } = kept;
-  const animations = {
+  const animations = withScenes(createScenes({ runtime, made, drafts, host }), {
     ready, canHave, canEdit: drawn.canEdit, readyMove, showReady: drawn.showReady, actionPictures: () => actionPictures(drawn.bare), loadActionNames, fullTrip,
+    // A companion can be gone while its unfinished animations are still here: those, for one that `list` knows nothing of.
+    draftsOf: id => [...kept.unfinishedOf(id)].map(([one, { name, locked, source }]) => ({ id: one, name: name ?? kept.nameOf(id, one), as: source?.play.as ?? null, locked })),
     // Both as for skins. (noMore: also of a companion whose design isn't loaded yet. One that can't have any has no such reason.)
     whose: () => kept.whose(id => isMadeId(id) ? {} : list(id), id => PICKED.some(as => choices.valueOf(id, as))),
     noMore: id => (available(id) === false ? null : kept.placeOf(id).noMore(id)),
     list, unreadable, byItself, still, open, keep, use, beforeUse, pick, turn, order, pointer, copy, rename, remove, removeForGood, restore, replace, discard, undoDiscard, unfinished, unsent, flush, on, canSave, saveFile, asItIs,
-  };
+  }, { rests: id => (all[id] ? runtime.getOwn(id).rests : null), bare: id => (all[id] ? drawn.bare(id) ?? runtime.baseOf(id) : null),
+    skins: id => files.of(id).skins.map(({ skin }) => skin), refuse });
   known.set(runtime, { host, animations });
   return animations;
 }

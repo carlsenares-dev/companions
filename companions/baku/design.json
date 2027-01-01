@@ -170,7 +170,7 @@
   "moves": {
     "walk": "profile",
     "pace": 0.85,
-    "travel": ["dreamride"],
+    "travel": ["dreamride", "dreambite"],
     "attack": "nightmarefeast",
     "sleep": "treasureship",
     "idle": ["dreameat", "spareparts"],

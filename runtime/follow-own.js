@@ -12,7 +12,8 @@
 //   own.keep(id, laid)           it's the one the companion has now
 //   own.tell(id)                 once it's here: what became of its set, if there is one for it
 //   own.forget(id)               the companion is gone
-//   own.set(id, { skins, animations })   the newest set. A kind that is left out stays as it is, [] takes all of it away
+//   own.set(id, { skins, animations, scenes })   the newest set (scenes: the animations with things in them). A kind that is left out stays
+//                                as it is, [] takes all of it away
 //   own.setIn(id, skins)         the skins that are in its design itself, for one that is here (a companion somebody made: setSkins
 //                                in runtime/README.md): all of them, by their ids, or undefined for none. The rest of the design
 //                                stays the very same, so whatever it's doing goes on. True once it has them; false when it isn't here
@@ -39,30 +40,31 @@ import { setShape, snapShape } from '../engine/companion.js';
 import { withLayer } from '../engine/look-over.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playsFor } from '../engine/plays-here.js';
-import { playName } from '../engine/play-pictures.js';
+import { playName, sceneId } from '../engine/play-pictures.js';
 import { dress, wornOf } from '../engine/settings.js';
 import { bringBlocks } from '../engine/own-blocks.js';
 import { bringColors, colorId, lookFor } from '../engine/skins.js';
 import { guardNamedPlays, guardPlays } from './own-guard.js';
 import { effective } from './own.js';
 
-const KINDS = { skins: one => one?.id, animations: one => one?.play?.id };         // what a set has, and where each has its id
-const NOTHING = { text: JSON.stringify({ skins: [], animations: [] }), skins: [], animations: [] };
+const KINDS = { skins: one => one?.id, animations: one => one?.play?.id, scenes: one => one?.id };         // what a set has, and where each has its id
+const NOTHING = { text: JSON.stringify({ skins: [], animations: [], scenes: [] }), skins: [], animations: [], scenes: [] };
 
 export function followOwn({ all, change, report, registerGuard = install => install() }) {
   const now = new Map();                                       // id -> laid, { base, design, again, gone, rests, wants }: base as it was loaded or replaced last
-  const sets = new Map();                                      // id -> the newest set, { text, skins, animations }: a copy, so nobody else can change it
-  const wrong = new Map();                                     // id -> the animations that threw, as text
+  const sets = new Map();                                      // id -> the newest set, { text, skins, animations, scenes }: a copy, so nobody else can change it
+  const wrong = new Map();                                     // id -> the animations that threw, with things in them or without, as text
   const ours = new WeakSet();                                  // the plays that were ever laid in here (an editor's preview has others, for the same id)
 
   // Which of its animations are to play by these settings. (Those that are picked for walking, flying, sleeping and a bug, and
-  // those for now and then and dances that are switched on.)
+  // those for now and then and dances that are switched on. One with things in it takes no room from the others, on or off.)
   const wantsOf = (id, base, { plays, does }) => (sets.get(id) ?? NOTHING).animations.map(({ play }) => (isSwitched(play.as) ? does?.[playName(base, play)] !== false : plays?.[play.as] === play.id)).join();
   function layInto(id, base, settings) {
-    const { skins, animations } = sets.get(id) ?? NOTHING, bad = new Set(animations.filter(one => wrong.get(id)?.has(JSON.stringify(one)))), { plays, does } = settings;
-    const { rests, ...laid } = effective(base, { skins, animations: animations.filter(one => !bad.has(one)), plays: plays ?? {}, does: does ?? {} }, report), whys = new Map(rests.map(({ id: its, why }) => [its, why]));
-    if (laid.design.plays !== base.plays) { laid.design.plays.forEach(play => ours.add(play)); guardNamedPlays(laid.design); }
-    return { base, ...laid, wants: wantsOf(id, base, settings), rests: animations.flatMap(one => { const { id: its } = one.play, why = bad.has(one) ? 'wrong' : whys.get(its); return why ? [{ id: its, why }] : []; }) };
+    const { skins, animations, scenes } = sets.get(id) ?? NOTHING, bad = new Set([...animations, ...scenes].filter(one => wrong.get(id)?.has(JSON.stringify(one)))), good = list => list.filter(one => !bad.has(one)), { plays, does } = settings;
+    const { rests, ...laid } = effective(base, { skins, animations: good(animations), scenes: good(scenes), plays: plays ?? {}, does: does ?? {} }, report, now.get(id)?.design), whys = new Map(rests.map(({ id: its, why }) => [its, why]));
+    if (laid.design.plays !== base.plays) { for (const play of laid.design.plays) if (!base.plays?.includes(play)) ours.add(play); guardNamedPlays(laid.design); }
+    const resting = kind => (sets.get(id) ?? NOTHING)[kind].flatMap(one => { const its = KINDS[kind](one), why = bad.has(one) ? 'wrong' : whys.get(kind === 'scenes' ? sceneId(its) : its); return why ? [{ id: its, why }] : []; });
+    return { base, ...laid, wants: wantsOf(id, base, settings), rests: [...resting('animations'), ...resting('scenes')] };
   }
   const tell = id => {
     const { again, gone, rests } = now.get(id);
@@ -83,7 +85,7 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     if (!laid || !ours.has(play)) return false;
     report(error);
     if (laid.design.plays?.includes(play)) {
-      const file = sets.get(id).animations.find(one => one.play.id === play.id);
+      const { animations, scenes } = sets.get(id), file = play.scene ? scenes.find(one => sceneId(one.id) === play.id) : animations.find(one => one.play.id === play.id);
       wrong.set(id, new Set([...(wrong.get(id) ?? []), JSON.stringify(file)]));
       wear(id, anew(id));
     }
@@ -100,12 +102,12 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     forget: id => { now.delete(id); },
     set(id, own = {}) {
       const given = Object.keys(KINDS).filter(kind => own?.[kind] !== undefined);
-      if (typeof id !== 'string' || !id || !own || !given.every(kind => Array.isArray(own[kind]) && own[kind].every(one => typeof KINDS[kind](one) === 'string'))) throw new Error('setOwn needs the id of a companion and lists of skins and animations.');
+      if (typeof id !== 'string' || !id || !own || !given.every(kind => Array.isArray(own[kind]) && own[kind].every(one => typeof KINDS[kind](one) === 'string'))) throw new Error('setOwn needs the id of a companion and lists of skins, animations and scenes.');
       const { text: before, ...was } = sets.get(id) ?? NOTHING, text = JSON.stringify({ ...was, ...Object.fromEntries(given.map(kind => [kind, own[kind]])) });
       if (text === before) return;
       if (text === NOTHING.text) sets.delete(id); else sets.set(id, { text, ...JSON.parse(text) });
       // (One that threw gets another try once its file was changed, or was gone.)
-      if (wrong.has(id)) { const there = new Set((sets.get(id) ?? NOTHING).animations.map(one => JSON.stringify(one))); wrong.set(id, new Set([...wrong.get(id)].filter(one => there.has(one)))); }
+      if (wrong.has(id)) { const { animations, scenes } = sets.get(id) ?? NOTHING, there = new Set([...animations, ...scenes].map(one => JSON.stringify(one))); wrong.set(id, new Set([...wrong.get(id)].filter(one => there.has(one)))); }
       if (now.has(id)) wear(id, anew(id));
     },
     setIn(id, skins) {
@@ -136,7 +138,8 @@ export function followOwn({ all, change, report, registerGuard = install => inst
     base: id => now.get(id)?.base ?? null,
     state: id => { const { again, gone, rests } = now.get(id); return structuredClone({ again, gone, rests }); },
     fault(me, error) {
-      const play = me && pictureOf(me);
+      // (While one with things in it plays, everything that is drawn there is its own.)
+      const play = me && (me.around?.play ?? pictureOf(me));
       return !!play && rest(me, play, error);
     },
   };
@@ -155,6 +158,7 @@ function pictureOf(me) {
 // changes, also in the middle of a move.
 function changeDesign(me, design) {
   const shown = playOfLook(me, me.pose.variant);
+  if (me.around && !design.plays?.includes(me.around.play)) me.around.end();
   me.design = design;
   if (shown && !design.plays?.includes(shown)) {
     me.pose.variant = null;

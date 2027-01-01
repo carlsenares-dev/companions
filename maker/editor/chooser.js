@@ -9,7 +9,7 @@ import { addStyles } from '../../ui/styles.js';
 import { CHOOSER_CSS } from './styles.js';
 import { oneStop } from '../../ui/dom.js';
 import { fromHsv, readHex, toHsv } from './colors.js';
-import { colorName, h, icon, textsWith } from './kit.js';
+import { colorName, h, icon, takesAll, textsWith } from './kit.js';
 
 const clamp = v => Math.min(1, Math.max(0, v));
 
@@ -22,15 +22,12 @@ export function chooseColor(parent, color, on) {
 
 export function openChooser(parent, { t, title, sub, color, groups, on }) {
   let hsv = toHsv(color), told = color, picked = false;        // told: the color as it was last given
-  let entered = false;                                         // whether the click that comes now is the one that went into the code
   const tell = (hex, was = true) => { told = hex; picked = was; on.input(hex, was); };
   const dot = h('i', { class: 'ed-dot' }), knob = h('i', { class: 'ed-dot' });
   const field = h('div', { class: 'ed-shades', role: 'slider', tabindex: '0', 'aria-label': t('shade'), 'data-focus': 'shades' }, dot);
   const bar = h('div', { class: 'ed-hues', role: 'slider', tabindex: '0', 'aria-label': t('hue'), 'aria-valuemin': '0', 'aria-valuemax': '359', 'data-focus': 'hues' }, knob);
-  const code = h('input', { type: 'text', class: 'name-field ed-code', 'aria-label': t('hex'), maxlength: '7', autocomplete: 'off', spellcheck: 'false', dir: 'ltr', 'data-focus': 'code',
-    oninput: () => { const got = readHex(code.value); if (got) set(toHsv(got), false); }, onblur: () => { code.value = fromHsv(hsv); },
-    // The first click takes all of it, so that another code can be typed: it's full, and nothing goes in beside the caret.
-    onfocus: () => { entered = true; }, onclick: () => { if (entered && code.selectionStart === code.selectionEnd) code.select(); entered = false; } });
+  const code = takesAll(h('input', { type: 'text', class: 'name-field ed-code', 'aria-label': t('hex'), maxlength: '7', autocomplete: 'off', spellcheck: 'false', dir: 'ltr', 'data-focus': 'code',
+    oninput: () => { const got = readHex(code.value); if (got) set(toHsv(got), false); }, onblur: () => { code.value = fromHsv(hsv); } }));
   const now = h('i', { class: 'ed-now' });
   const swatch = one => h('button', { type: 'button', class: 'ed-color', 'data-color': one, 'aria-label': colorName(t, one), title: colorName(t, one), onclick: () => set(toHsv(one)) }, h('i', { style: { backgroundColor: one } }));
   const hand = groups.length ? oneStop(h('div', { class: 'ed-hand', role: 'group', 'aria-label': t('atHand'), 'data-focus': 'hand' },

@@ -28,6 +28,11 @@
   Object.assign(window, { createScene, createPicture });
   addStyles(document.body, css);
   window.designs = await loadDesigns(null, { abilities: false });
+  // (Player skins have more moves than anybody, and none of ours is one.)
+  if (window.quick) {
+    const [{ testDesign }, { TEST_SKINS }] = await Promise.all(['/tools/skin/test-design.mjs', '/tools/skin/test-skins.mjs'].map(file => import(file)));
+    for (const key of Object.keys(TEST_SKINS)) { const design = testDesign(key); designs[design.id] = design; }
+  }
   // (WebKit starts the script only when this is there. In Chrome the page runs it itself and hands back what it returns.)
   window.ready = true;
   const script = new URLSearchParams(location.search).get('run');

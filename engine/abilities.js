@@ -16,6 +16,8 @@
 //     often: 1,                                             // ... that comes only now and then (6: as often as any other)
 //     withoutWall: 'leafboat',                             // ... a climb that can leave over the top of the screen if this other way is enabled
 //     goes: (me, spot, from) => true,                       // ... that turns into another way for some trips (no wall to climb): whether it goes to this one itself
+//     ready: me => true,                                    // ... that isn't always to be had: false while it isn't (sky windows: one row of them at a time)
+//     part: 'sky',                                          // ... that needs a part a host may bring later, for a Show me of it (runtime/showme.js)
 //     attack: async (g, mite) => { ... },                   // how it fights a pest (a bug or a glitch: pestkinds.js)
 //     range: 'far',                                         // ... from afar (arrows, fireballs, beams): in a duel it keeps its distance (fights.js)
 //     sleep: { fallAsleep: async g => { ... }, wakeUp: async g => { ... } },
@@ -23,12 +25,25 @@
 //     smallTrip: (me, dx, dy) => true,                      // a near trip that has a small way in Ambient and Relaxed
 //     room: me => true,                                     // ... that says itself whether there's room for it where it is, before it is picked (idle-room.js): then
 //                                                           // nobody measures how far it reaches (tools/idle-reach.mjs). It asks the same again as it begins
+//     needs: { up: 26, sky: 47 },                           // how much room its trip or its own thing takes, in its pixels: the menu's big picture gives it that much (maker/scene-world.js);
+//                                                           // on the screen nobody asks. Left out: it does with a window a hop high, one a bit higher than itself, and the floor between
+//                                                           // them. Or (me) => it. Whatever turns into another way, or comes to nothing, with less room says it here:
+//                                                           //   up      how high the window is that it goes up onto, or that it needs for the drop beside it
+//                                                           //   down    how high the window is that it comes down from
+//                                                           //   sky     how much there is over that window (or over the floor), itself and all it puts up there counted
+//                                                           //   ledge   how wide the top of the window is that it goes up onto
+//                                                           //   floor   how much floor there is, from the window at the left on (it begins at two fifths of it)
+//                                                           //   across  true: it goes from the one window over to the other
+//                                                           //   bare    true: only the floor, no window
+//                                                           //   kin     true: another one of its own kind, there with it
+//                                                           //   fits    (high, size) => whether there is room for it where the ground is so many of its pixels down, size screen
+//                                                           //           pixels each: for a rule that no number says
 //     hop: async (target, g, toScale) => { ... },           // its own way of doing every small jump
 //     walk: async (ledge, toX, g, { stayTurned }) => { ... },   // its own way of walking along a surface (a penguin's waddle)
 //     moves: [{ id, move, label, near, far, pest, duel, reach, power }],   // an attack made of several moves, all of them: each has a switch and a Show me of its own (catalog.js). near, far or pest: how
 //                                                           // often on a bug close by, further off or anywhere (acts.js, oneOf); duel, reach, power: how a duel picks them (fights.js; duel 0: never there); label: only where the move is called something else here than by itself.
 //                                                           // later: it came to be when many had chosen among the others (catalog.js); blow: in a duel it is this one, as blows.js has them; odds: how often
-//                                                           // that hits, whoever it is for; partner: its Show me takes another companion
+//                                                           // that hits, whoever it is for; partner: its Show me takes another companion; needs: as below
 //     kit: (me, f) => ({ moves, fits, may, guards, guard }), // which of its moves it brings along to a duel, and from where each may begin (playerfight.js)
 //     ultra: async (g, targets, strike, slips = () => null) => { ... }, // a duel's last resort, once ("ultra" in its design's "fight", one name or a list to pick from: fights.js)
 //     clear: (me, foe) => [{ side, over, after }, ...],     // ... that can miss: the ways out of it (abilities/miss.js)
@@ -44,8 +59,10 @@
 //     pointer: { play: async (g, { shown }) => { ... },     // its own way to play with the pointer ("pointer" in its moves: pointer.js)
 //                reach: 'screen', again: [lo, hi],          // ... from anywhere on screen (else only when it lingers close), seconds between plays
 //                size: 'small' },                           // ... and how large it is
+//     toYou: { invited: me => true, greets: async (g, why) => { ... } },   // beside its idle: how it greets the person (greeter.js). why: 'click' (instead of the hop), 'near' (their
+//                                                           // pointer came to it: invited, asked in every frame while it rests) or 'peace' (their second snowball hit it: weather/hits.js)
 //     swap: me => ({ letter: letter }),                     // letters of its drawing drawn as others, asked for in every frame ("always" in its moves: a painting's eyes)
-//     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls)
+//     patch: me => ({ col, row, rows }),                    // the same with squares laid over its drawing (the opening of a bowl that rolls); `inks` with them where they have paint (rig.js)
 //   };
 //
 // A design names the ones it uses in "moves" ("travel": ["burrow"], "attack": "burrow",

@@ -11,17 +11,17 @@
 //     asks     further words somebody can give, as --who bit,fox: the page finds them in its address, too (?who=bit,fox)
 //     limit    ms for each engine
 //     file     (path, read) → what is sent for a file, or undefined for the file as it is. read(path): that one's text
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { browserHere } from '../../web/test/browser.mjs';
+import { browserHere, startBrowser } from '../../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..'), run = promisify(execFile);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
 
 export async function checkInEngines({ name, page, script, parts, more = [], asks = [], limit = 240000, file = () => undefined }) {
   const options = Object.fromEntries(['engine', ...asks].map(word => [word, { type: 'string' }]));
@@ -57,8 +57,7 @@ export async function checkInEngines({ name, page, script, parts, more = [], ask
       return (await run(join(work, 'page'), [address, join(root, script)], { timeout: limit, maxBuffer: 1 << 26 })).stdout;
     }),
     Chrome: CHROME && (async work => {
-      const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-        ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
+      const child = startBrowser([`--user-data-dir=${join(work, 'profile')}`,
         '--window-size=1040,840', `${address}&run=${script}`], { stdio: 'ignore' });
       const closed = new Promise(done => { child.on('close', done); child.on('error', done); });
       let timer;

@@ -261,7 +261,7 @@ test('Clawd and Chromie travel their own way', async () => {
     try {
       await world.play(500);
       const me = world.me(id);
-      assert.deepEqual(ownTravel(me.design), [own]);
+      assert.deepEqual(ownTravel(me.design).filter(way => !ability(way).down), [own]);   // (and one for coming down: tools/letdown.test.mjs)
       assert.ok(can(me, own), `${id} can't use ${own}`);
       // Sent up there again and again, it goes that way every time.
       const travel = ability(own).travel;

@@ -14,6 +14,7 @@ import { addStyles } from '../styles.js';
 import { t } from '../strings.js';
 import { readLook } from '../theme.js';
 import { createUndo } from '../undo.js';
+import { createAsk } from './ask.js';
 import { menuModes } from './modes.js';
 import { createChanges } from './changes.js';
 import { css } from './css/index.js';
@@ -74,7 +75,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   const idPrefix = `companions-${++menus}-`;
   const place = createPlace(), known = createKnown(runtime, { atOnce: storesAtOnce }), history = createHistory({ changed: known.keep, went: toKind, confirm }), inPlace = id => Object.hasOwn(all, id);
   const el = (name, ...inside) => { const node = Object.assign(document.createElement('div'), { className: name }); node.append(...inside); return node; };
-  const tree = el('tree companions-drawn'), editing = el('editing'), over = el('over companions-drawn'), menu = el('menu', tree, editing, over), container = el('companions-menu', menu);
+  const tree = el('tree companions-drawn'), editing = el('editing'), asking = el('asking companions-drawn'), over = el('over companions-drawn'), menu = el('menu', tree, editing, asking, over), container = el('companions-menu', menu);
   // What scrolls on the page with the apps (fillApps): app-list.js has to know it from the start.
   const appsPlace = el('body scroll apps');
   editing.hidden = true;
@@ -87,6 +88,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   const undo = createUndo({ container, redraw: queue });
   const focus = createFocus({ root, container, redraw: queue, reveal, leaveOut: node => !!node?.closest?.('.companion-maker'),
     otherwise: () => stopgap = focus.control('back') ?? tree.querySelector('.list [aria-current]') ?? focus.control('everyone') });
+  const ask = createAsk({ layer: asking, behind: () => [...menu.children].filter(node => node !== asking && node !== over), focus });
   // What stands around the pages says who has the focus only when the page is there already (an editor goes, its page comes, and then it's
   // the skin that was made in it). Until then the way back has it, or the list, and gives it on.
   let stopgap = null;
@@ -101,7 +103,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     focus.lost(...keys);
   }
   drawIcons(ICONS);                          // (what the older parts draw has them, too)
-  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
+  const around = createAround({ runtime, container, main: appsPlace, undo, focus: { ...focus, lost: lostAround }, redraw: queue, hold, scene, asWorn, putOnScreen, made, drawing, apps, appIcons, did: change => does.did(change), frame: {
     show: (id, looks) => showOne(id, { tab: 'looks', ...(looks && { looks }) }),
     sees: page => !editor && !isCovered() && place.isAt(page),
     seesSkins: id => !editor && !isCovered() && openLooks(id)?.key === 'skin',
@@ -432,10 +434,12 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
       waits = draw(tree, [bar, page, laid], now);
       settleApps();
     }
+    waits = ask.draw(attempt(around.asked), (...what) => draw(...what, now)) || waits;
     waits = draw(over, [dropHere(), h('div', { class: 'told', key: 'told', role: 'status' }, told)], now) || waits;
     putBack();
     if (!editor) scrollApps();
     after();
+    ask.settle(pressed);
     if (triedOn && !tree.contains(triedOn.at)) { stopTrying(); queue(); }      // (switched off or taken away elsewhere)
     around.ownColors?.mount();
     putPop(); edges(); attempt(putPicture);
@@ -470,14 +474,20 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     const own = runtime.getCompanion(id), { id: whose, ...on } = place.trying ?? {};
     return whose !== id ? own : { ...own, ...on, outfit: { ...own.outfit, ...on.outfit }, parachute: { ...own.parachute, ...on.parachute } };
   }
+  // What the picture needs to know of them: also the hats, colors and blocks somebody made that they have on.
+  function inPicture(cast) {
+    const blocks = around.ownBlocks?.all() ?? [];
+    const colors = around.ownColors?.prepare(cast) ?? [];
+    const hats = [...new Set(cast.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
+    return { size: runtime.getOptions().size, front: null, cast, hats, colors, blocks };
+  }
+  // One of them alone, as it is set but with none of the animations somebody chose for it, for an editor with a picture of its own.
+  function asWorn(id, design) { return { scene: 'close', hidden: false, ...inPicture([{ id, design, settings: { ...runtime.getCompanion(id), plays: {} } }]) }; }
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
     const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
     const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
-    const blocks = around.ownBlocks?.all() ?? [];
-    const colors = around.ownColors?.prepare(those) ?? [];
-    const hats = [...new Set(those.map(({ settings: { outfit } }) => outfit?.head))].map(id => around.ownHats?.hatOf(id)).filter(Boolean);
-    picture.put(spot, those.length ? { size: runtime.getOptions().size, front: null, hidden: does.isHidden(), ...wants, cast: those, hats, colors, blocks } : null);
+    picture.put(spot, those.length ? { hidden: does.isHidden(), ...inPicture(those), ...wants, cast: those } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.
@@ -559,7 +569,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   // A key that is meant for the page: while the menu is what somebody works in, but not in a text field or in an editor.
   function isForPage(event) {
     const at = event.composedPath()[0];
-    return !event.defaultPrevented && !editor && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && (focus.isFree() || at === keysFrom))) && !at.matches?.(WRITTEN);
+    return !event.defaultPrevented && !editor && !ask.isOpen && !container.inert && container.getClientRects().length > 0 && (container.contains(at) || (isHere && (focus.isFree() || at === keysFrom))) && !at.matches?.(WRITTEN);
   }
   // On a page with a search whatever is typed goes into it: its field has the focus before the letter comes. (The space bar presses.)
   const keys = keysFrom ?? page;
@@ -646,6 +656,6 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     stopped: around.stopped,
     lock: on => focus.lock(on, { home: 'everyone', inLeftOut: () => !!around.maker?.isOpen && (around.maker.focus(), true) }),
     takeFiles: around.takeFiles,             // files that were dropped before the menu was there
-    finish: around.finish, unsaved: around.unsaved,         // before the host closes it
+    finish: around.finish, unsaved: around.unsaved, unopened: around.unopened,   // before the host closes it
   };
 }

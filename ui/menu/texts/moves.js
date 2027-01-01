@@ -6,7 +6,7 @@ export const moves = {
   'moves.attacks': 'Attacks',
   'moves.basics': 'Basics',
   'moves.count': '{n} of {m}',                          // of a group: how many of its moves are on
-  'moves.losing': 'When losing',                        // under the last resort: when it comes, in a fight
+  'moves.losing': 'When it’s losing',                   // under the last resort: when it comes, in a fight
   'moves.beds': 'Duel for their beds',                  // of two player skins: whoever's bed stands comes back
   'moves.keepOne': 'Keep at least one',                 // why the only attack that is left can't be switched off
   'moves.offForAll': 'Off for everyone',                // why a switch can't be used: it's off for all companions
@@ -19,6 +19,7 @@ export const moves = {
   'moves.activity': 'Activity',
   'moves.sameAsEveryone': 'Same as everyone ({level})',
   // somebody's own animations, in the group they belong to
+  'moves.own.new': 'New',                               // the button that makes one: a new animation
   'moves.own.newIn': 'New animation: {group}',          // the same for a screen reader; group: “Walk”
   'moves.own.more': 'More for {name}',                  // the three dots; name: of the animation, as in the next ones
   'moves.own.rename': 'Rename',
@@ -29,6 +30,7 @@ export const moves = {
   'moves.own.cannot': 'Can’t play',                     // on one that can't be played as the companion is now
   'moves.own.newer': 'Needs an update',                 // on one from a newer version of the app
   'moves.own.notIn': 'Not in {skin}',                   // on one that isn't played in the skin that is on
+  'moves.own.leftOut': 'Left out with “Less flashing”',  // the same on one from a file that somebody opened, while that switch is on
   'moves.own.no.redrawn': 'Doesn’t fit {name} any more. Open it and click “Use it”.',      // name: of the companion
   'moves.own.no.wrong': 'Something about it doesn’t work. Open it and change it.',
   'moves.own.pushed': { one: '{names} doesn’t fit beside it any more.', other: '{names} don’t fit beside it any more.' },     // names: of other animations

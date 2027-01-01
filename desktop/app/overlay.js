@@ -31,8 +31,10 @@ import { createMotion, createPacer, RATES, supportChanged } from './pacing.js';
 import { createAhead } from './ahead.js';
 import { createSlide } from './slide.js';
 import { canvasDpr } from './sharp.js';
-import { createOffer, SAY_FOR } from './offer.js';
+import { createOffer, PRESENT_MS, SAY_FOR } from './offer.js';
+import { createNotice } from './notice.js';
 import { motionMargins, toRegions } from './regions.js';
+import { createBigSnow } from './big-snow.js';
 import { createLease } from './lease.js';
 import { createHand } from './hand.js';
 import { languages } from './languages.js';
@@ -173,6 +175,10 @@ const input = () => hand.input(createBrowserInput({ target: canvas }), {
 
 // Where clicks are ours: the parts of everyone that take them (regions.js), for as long as this page lives (lease.js).
 const lease = createLease({ page: config.page, send: list => invoke('set_hit_regions', list).catch(report) });
+let parts = [], margins;
+const giveParts = () => lease.give(bigSnow.free() ? [] : toRegions(parts, margins));
+// (The big snowballs: while they lie on the glass, every click goes to what is below.)
+const bigSnow = createBigSnow({ page: config.page, ask: question => invoke('watch_alone', question).catch(report), changed: giveParts });
 let lost = false;
 canvas.addEventListener('contextlost', () => { lost = true; lease.give([]); });
 canvas.addEventListener('contextrestored', () => { lost = false; });
@@ -233,9 +239,10 @@ runtime = await createRuntime({
   input: input(),
   clock: timing ? timing.clock(pacer, () => pacer) : pacer,
   languages,
-  weather: () => import('../engine/weather/index.js'),
+  weather: () => import('../engine/weather/with-big.js'),
   saving: () => pacer.mode === 'saver',                        // (the host can change it at any time: the 'power' event)
-  hinting: () => hinting,
+  hinting: () => busySaying(),
+  bigSnow,
   options: { companions: [], pixelScale: config.pixelScale || 1, mode: config.mode?.mode, modeChosen: config.mode?.chosen, snowByMode: true, looks: store.looks(), ...store.saved() },
 });
 runtime.on('frame', time => { drawnAt = time; });
@@ -270,7 +277,7 @@ const awaited = startCast(runtime, config.companions, made, update);
 const isHere = id => !isMadeId(id) || Boolean(runtime.inspect.all[id]);
 const created = performance.now();
 // Tests read the page through the DevTools protocol (COMPANIONS_DEBUG=log only).
-if (debug) window.__companions = { runtime, store, config, pacer };
+if (debug) window.__companions = { runtime, store, config, pacer, bigSnow };
 
 // It runs while this monitor isn't paused (the tray, a locked screen, full screen in front) and
 // someone is on it (a visitor for a Show me too, or one about to come for it): an empty overlay
@@ -283,7 +290,7 @@ function update() {
   canvas.style.visibility = paused ? 'hidden' : '';
   resting?.(); resting = null;
   const want = !paused && someone();
-  if (want) { if (!running) { runtime.resume(); running = true; } return; }
+  if (want) { if (!running) { runtime.resume(); running = true; notice?.back(); } return; }
   if (!running) return;
   if (paused) { runtime.pause(); running = false; return; }
   // The last one left: frames go on until its puff is over, then it rests (after that frame is done:
@@ -319,33 +326,51 @@ async function sayFirst(g, text, ms, shown) {
   await bubble.close();
 }
 
-// At the app's first start: once a companion here has been on screen a few seconds, it says once
-// how to find the settings, and that is remembered. One whose click opens them invites the click;
-// if no one's does, one says where the tray icon is (where Windows hides new ones).
-const HINT_AFTER = 3500, HINT_FOR = 7000;
-let hinting = false;   // the hint is still to come or being said
-function hintOnce(hint) {
-  if (hinting) return;
+// Something one of them says once, and that is remembered: once a companion here has been on screen a few seconds.
+// `words(opener)`: what it says, by whether a click on it opens the settings.
+const SAY_AFTER = 3500, HINT_FOR = 7000;
+const toSay = new Set();   // what is still to come or being said, by its kind
+function sayOnce(kind, words, ms) {
+  if (toSay.has(kind)) return;
   let since = null;
-  hinting = true;
+  toSay.add(kind);
   const off = runtime.on('frame', now => {
     since ??= now;
-    if (now - since < HINT_AFTER) return;
+    if (now - since < SAY_AFTER) return;
     if (!freeHere().length) return;
     off();
-    const done = () => { hinting = false; };
-    firstStart('hint').then(wanted => {
+    const done = () => { toSay.delete(kind); };
+    firstStart(kind).then(wanted => {
       const free = wanted && !paused ? freeHere() : [], opener = free.find(c => store.opensSettings(c.design.id));
-      const me = opener ?? free[0], text = opener ? hint.click : hint.tray;
+      const me = opener ?? free[0], text = words(!!opener);
       if (!me) { done(); return; }
       firstWords(me, async g => {
-        try { await sayFirst(g, text, HINT_FOR, () => firstStart('hint', true).catch(report)); } finally { done(); }
+        try { await sayFirst(g, text, ms, () => firstStart(kind, true).catch(report)); } finally { done(); }
       });
       me.running.then(done, done);                             // (it may never get to say it)
-      debug?.({ kind: 'hint', id: me.design.id, text });
+      debug?.({ kind, id: me.design.id, text });
     }).catch(e => { done(); report(e); });
   });
 }
+// At the app's first start: how to find the settings. One whose click opens them invites the click; if no one's does, one says
+// where the tray icon is (where Windows hides new ones).
+const hintOnce = hint => sayOnce('hint', opener => (opener ? hint.click : hint.tray), HINT_FOR);
+// Once for everybody, also who has had the app for long: that some animations flash, and what can be switched on. After the hint,
+// when somebody is at the computer, and until somebody has clicked it (notice.js). What else there is to say waits for it a minute
+// at most, and comes from another one then.
+let notice = null, offering = false;
+const busySaying = () => toSay.size > 0 || !!notice?.holds();
+const isTalking = me => [...runtime.inspect.props].some(prop => prop.kind === 'speech' && prop.owner === me);
+function noticeOnce(text) {
+  notice ??= createNotice({ runtime, text, report,
+    free: () => (paused ? [] : freeHere().filter(me => !isTalking(me))),
+    waits: () => toSay.has('hint') || offering || idleMs >= PRESENT_MS,
+    wanted: () => firstStart('flashing'),
+    read: () => { firstStart('flashing', true).catch(report); debug?.({ kind: 'flashing', read: true }); },
+    said: me => debug?.({ kind: 'flashing', id: me.design.id, text }) });
+  notice.begin();
+}
+const freeToOffer = () => freeHere().filter(me => me !== notice?.by);
 
 // macOS: a while after the companions appear, one offers once in a run what the settings window's part
 // `part` is about (the Accessibility permission: src-tauri/src/macos/accessibility.rs), when
@@ -357,23 +382,29 @@ function offerOnce({ text, afterMs, part }) {
   const plan = createOffer({ after: afterMs });
   offer = { plan, part };
   const off = runtime.on('frame', now => {
-    if (!plan.due(now, { idleMs, busy: hinting || !freeHere().length })) return;
+    if (!plan.due(now, { idleMs, busy: busySaying() || !freeToOffer().length })) return;
     off();
     firstStart('accessibility').then(wanted => {
-      const me = wanted && !paused ? freeHere()[0] : null;
+      const me = wanted && !paused ? freeToOffer()[0] : null;
       debug?.({ kind: 'offer', wanted, id: me?.design.id ?? null, text });
       if (!me) { plan.answer(null, clockNow()); return; }
-      firstWords(me, g => sayFirst(g, text, SAY_FOR, () => {
-        plan.answer(me.design.id, clockNow());
-        firstStart('accessibility', true).catch(report);
-      }));
+      firstWords(me, async g => {
+        offering = true;
+        try {
+          await sayFirst(g, text, SAY_FOR, () => {
+            plan.answer(me.design.id, clockNow());
+            firstStart('accessibility', true).catch(report);
+          });
+        } finally { offering = false; }
+      });
       const done = () => plan.answer(null, clockNow());       // (only while it was waiting for a bubble)
       me.running.then(done, done);
     }).catch(e => { plan.answer(null, clockNow()); report(e); });
   });
 }
-function firstStartMessages({ hint, offer }) {
+function firstStartMessages({ hint, notice, offer }) {
   if (hint) hintOnce(hint);
+  if (notice) noticeOnce(notice);
   if (offer) offerOnce(offer);
 }
 
@@ -505,6 +536,7 @@ async function hostEvent(event) {
     case 'pause':
       paused = true;
       lease.pause();
+      bigSnow.forget();
       for (const e of asked) shown(e, { played: false, reason: 'paused' });
       asked.clear();
       update();
@@ -545,6 +577,7 @@ async function hostEvent(event) {
       if (event.key === KEYS.extraSharp) sharpen();
       else if (event.key === KEYS.bigAttacksOver || event.key === KEYS.keepFree) { current = fit(current); pacer.wake(); }
       break;
+    case 'alone': bigSnow.heard(event.alone, event.at); break;
     case 'power': pacer.setMode(event.mode); break;
     case 'mode':
       // (One on its way when this page got its first state can be older than that.)
@@ -570,17 +603,16 @@ async function hostEvent(event) {
 
 if (timing) for (const [event, part] of [['draw', 'moving'], ['drawn', 'drawing'], ['hitRegions', 'areas']]) runtime.on(event, () => timing.mark(part));
 const marginsFor = motionMargins(config.pixelScale);
-let margins;
 runtime.on('drawn', () => {
   if (!lost) lease.drawn();
   margins = marginsFor(runtime.inspect.cast);
 });
-runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); lease.give(toRegions(list, margins)); });
+runtime.on('hitRegions', list => { givesWay = list.some(r => r.lets); parts = list; giveParts(); });
 if (timing) runtime.on('hitRegions', () => timing.mark('regions'));
 // Keep handoffs and their pointer moves in order while a design loads. Only loading
 // waits here: a Show me or a departure runs freely so later events can interrupt it. Pausing, the
-// world, the screen's mode and the end of a grab never wait for a design.
-const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode']);
+// world, the screen's mode, what the person does and the end of a grab never wait for a design.
+const AT_ONCE = new Set(['pause', 'resume', 'world', 'mode', 'idle', 'alone']);
 let hostQueue = Promise.resolve();
 onHostEvent = event => {
   if (hand.expect(event)) { pacer.wake(); debug?.({ kind: 'host', event: event.type, grab: event.grab }); return; }

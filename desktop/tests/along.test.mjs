@@ -28,19 +28,25 @@ test('they go along with it, ahead of where it was told to be', { timeout: 12000
   const quick = () => win.evaluate('__companions.pacer.stats.levels.fast'), rate = () => win.evaluate('__companions.pacer.level');
   await win.until(`me.anchor?.ledge.id === 'win:1f:top' && me.x === 350`, 'Bit is on it');
   await sleep(400);
-  const before = await quick();
-  await win.evaluate('pictures.length = 0');
+  // (A headless page gets the moves when it gets them, and a busy machine draws no picture just before the window stops: how far ahead isn't
+  // the same each time, and now and then it is nothing. So it is dragged to and fro, four times at most, until it was ahead once.)
+  const furthest = [];
   let l = 200;
-  // (On, if need be, until there are enough pictures: a slow machine draws fewer of them, however fast they may come.)
-  for (let k = 0; k < 20 || (k < 50 && await quick() - before <= 8); k++) { l += 12; show(l); await sleep(16); }
-  assert.equal(await rate(), 'fast');
-  await win.until(`me.x === ${l + 150}`, 'it is on its place again');
-  const pictures = await win.evaluate('pictures'), last = l;
-  assert.ok(await quick() - before > 8, `${await quick() - before} of ${pictures.length} at the fast rate`);
-  assert.ok(pictures.every(([x, at]) => Math.abs(x - at - 150) < 0.01), 'always on its place on the window');
-  // (A headless page gets the moves when it gets them: how far ahead isn't the same each time.)
-  assert.ok(pictures.some(([, at]) => at > last + 3), `the furthest is ${Math.max(...pictures.map(([, at]) => at))}, and the window ends at ${last}`);
-  await sleep(300);
-  assert.deepEqual(await win.evaluate('[me.x, __companions.runtime.inspect.cast[0].moving]'), [last + 150, false]);
+  for (let turn = 0; turn < 4; turn++) {
+    const way = turn % 2 ? -1 : 1, before = await quick();
+    await win.evaluate('pictures.length = 0');
+    // (On, if need be, until there are enough pictures: a slow machine draws fewer of them, however fast they may come.)
+    for (let k = 0; k < 20 || (k < 50 && await quick() - before <= 8); k++) { l += 12 * way; show(l); await sleep(16); }
+    assert.equal(await rate(), 'fast');
+    await win.until(`me.x === ${l + 150}`, 'it is on its place again');
+    const pictures = await win.evaluate('pictures');
+    assert.ok(await quick() - before > 8, `${await quick() - before} of ${pictures.length} at the fast rate`);
+    assert.ok(pictures.every(([x, at]) => Math.abs(x - at - 150) < 0.01), 'always on its place on the window');
+    await sleep(300);
+    assert.deepEqual(await win.evaluate('[me.x, __companions.runtime.inspect.cast[0].moving]'), [l + 150, false]);
+    furthest.push(Math.max(...pictures.map(([, at]) => (at - l) * way)));
+    if (furthest.at(-1) > 3) break;
+  }
+  assert.ok(furthest.at(-1) > 3, `so far ahead of where the window stopped, each time: ${furthest.map(Math.round).join(', ')} px`);
   assert.deepEqual(app.errors, []);
 });

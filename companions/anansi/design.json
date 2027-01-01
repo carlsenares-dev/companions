@@ -79,11 +79,11 @@
   "outfits": ["head"],
   "moves": {
     "walk": "profile",
-    "travel": ["webthread"],
-    "no": ["jetpack", "parachute"],
+    "travel": ["webthread", "silkdrop"],
+    "no": ["jetpack", "parachute", "lounge", "lean", "sunglasses", "chair", "think"],
     "attack": "webwrap",
     "sleep": "webhammock",
-    "idle": ["storybox", "threadswing"]
+    "idle": ["storybox", "threadswing", "catscradle"]
   },
   "skins": {
     "nightweb": {

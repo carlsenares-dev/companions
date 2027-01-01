@@ -162,6 +162,13 @@ test('before the giant each of them is seen, the darkest, one as orange as Clawd
   }
 });
 
+test('the giant trembles smoothly with its blow, it doesn\'t jump from side to side', async () => {
+  let was = 0, most = 0, far = 0;
+  await play({ ...LARGE, watch(S) { most = Math.max(most, Math.abs(S.shake - was)); far = Math.max(far, Math.abs(S.shake)); was = S.shake; } });
+  assert.ok(far >= LARGE.S - 1, `it trembles: ${far}`);
+  assert.ok(most <= 0.6 * LARGE.S, `${most} from one picture to the next`);
+});
+
 test('one who watches and is picked up as it is hit, or as the giant lights up or stands, has its own colors again', async () => {
   for (const light of ['a hit', 'building', 'the giant']) for (const which of [1, 2]) {
     let taken = null, spots = 0;

@@ -117,11 +117,13 @@ function personAt(page, place, editor, told) {
     async laid() { await until(() => find('grid')?.style['--sq'], 'the grid is laid out'); },
     async tab() { me.click('tab:moves'); await until(() => find('own:make'), 'the way to one of its own'); },
     async row(as) { if (!find(`own:make:${as}`) && find(`moment:${as}`)) { me.click(`moment:${as}`); await until(() => find(`moment:${as}`), as); } await pause(); },
-    // Begins a new one, for this moment, in this way.
+    // Begins a new one, for this moment, in this way. (The way on top asks nobody what it's for: one for another moment than now and
+    // then begins in that one's row.)
     async make(as, way, from = 'own:make') {
+      if (from === 'own:make' && as && as !== 'idle') { await me.row(as); from = `own:make:${as}`; }
       me.click(from);
       await until(() => me.keys().some(key => key.startsWith('begin:')), 'ways to begin');
-      if (as) { if (!find('when:sleep')) me.click('when:change'); me.click(`when:${as}`); }
+      if (as && from !== 'own:make') { me.click('when:change'); me.click(`when:${as}`); }
       const [first] = me.keys().filter(key => key.startsWith('begin:'));
       me.click(way ? `begin:${way}` : first);
       await me.laid();
@@ -226,7 +228,7 @@ test('nobody has begun: every way back leads to what opened it, and nothing was 
     await me.tab(); await me.row('sleep');
     me.click(from);
     await until(() => me.making(), 'its first question');
-    assert.deepEqual([!!me.find('when:sleep'), !!me.find('when:change')], from === 'own:make' ? [true, false] : [false, true], 'the moments to choose from, or the one of the row');
+    assert.deepEqual([!!me.find('when:sleep'), !!me.find('when:change')], [false, from !== 'own:make'], 'nothing about when it plays, or the moment of the row');
     if (from !== 'own:make') { me.click('when:change'); assert.equal(me.find('when:sleep').getAttribute('aria-checked'), 'true', 'the moment of the row is chosen'); }
     assert.equal(me.now(), start);
     me.click('use');                                         // (at once, and once more when it says that it can't)
@@ -504,7 +506,6 @@ const isTight = me => me.says().includes(words('own.colors'));
 async function stands(t, start) {
   const me = await open(t, start);
   await me.tab(); me.click('own:make');
-  await until(() => me.find('when:idle'), 'its first question'); me.click('when:idle');
   await until(() => me.find('begin:still'), 'ways to begin'); me.click('begin:still');
   await me.laid();
   me.click('pace:quick');
@@ -864,7 +865,7 @@ test('“Use it” of an animation, and somebody goes on coloring in the same mo
 test('the window closes on the first question: nothing was begun, and nothing is made up', async t => {
   for (const start of [walker(), withOne('idle')]) {
     const me = await open(t, start);
-    await me.tab(); me.click('own:make'); await until(() => me.find('when:sleep'), 'its first question');
+    await me.tab(); me.click('own:make'); await until(() => me.find('begin:still'), 'its first question');
     assert.equal(me.now(), start);
     me.close(); await pause();
     assert.ok(me.told.every(one => one.source === start));

@@ -19,6 +19,7 @@ import { travelTo, arrive, baseOf, fallDown } from '../travel.js';
 import { FLOOR, busyIn, castleLeft, discoverLedges, floorFree, restsOnFloor, openAir, visibleOn, surfaceBelow } from '../world.js';
 import { hooks, standHere, lookAround } from '../acts.js';
 import { gatherings, keepsStill } from '../activity.js';
+import { lessFlashing } from '../less-flashing.js';
 import * as fx from '../particles.js';
 import { free } from './company.js';
 import { burst } from './playerblocks.js';
@@ -30,7 +31,8 @@ const SMALLEST = 3;                    // times as tall as its builder at least,
 const OVER = 156;                      // the room it needs on the side it falls to (its pixels)
 const HEAP_AT = 62;                    // where the heap is, from between its feet
 const TIPS = 1.2;                      // turned so far (radians) it hits the ground
-const HOP = 22;                        // how high it hops
+const HOP = 18;                        // how high it hops
+const BALANCE = 1750;                  // ms on one foot; quicker, its rows go past one place so often that it flashes (WCAG 2.3.1)
 const DUST = ['#E9E2D8', '#D8CFC2', '#F7F2EA'];
 let last = -Infinity;                  // when there last was one, whoever built it
 
@@ -202,7 +204,7 @@ export async function show(g, friends, stage, { made = takeApart(g.me) } = {}) {
     p.eyes = toward;
     await animate(420, g, t => { P.crouch = 7 * easeOut(t); P.squash = 0.05 * t; P.armL = P.armR = 0.5 * t; if (t > 0.3) { const w = wide(t * 420, 170); p.armL = 1.6 + w; p.armR = 1.6 - w; } });
     P.eyes = 'closed';
-    await animate(540, g, t => { P.lift = 4 * HOP * t * (1 - t); P.crouch = 7 * Math.max(0, 1 - t * 6); P.squash = -0.04 * Math.sin(t * Math.PI); P.armL = P.armR = 0.5 + 1.5 * Math.sin(t * Math.PI); P.legL = P.legR = 0.35 * Math.sin(t * Math.PI); p.armL = p.armR = 2.2; });
+    await animate(620, g, t => { P.lift = 4 * HOP * t * (1 - t); P.crouch = 7 * Math.max(0, 1 - t * 6); P.squash = -0.04 * Math.sin(t * Math.PI); P.armL = P.armR = 0.5 + 1.5 * Math.sin(t * Math.PI); P.legL = P.legR = 0.35 * Math.sin(t * Math.PI); p.armL = p.armR = 2.2; });
     P.lift = 0; P.legL = P.legR = 0;
     // Everyone's thrown into the air, and it's on one foot.
     S.shook = true;
@@ -211,8 +213,8 @@ export async function show(g, friends, stage, { made = takeApart(g.me) } = {}) {
     for (const d of [-1, 1]) for (let k = 0; k < 12; k++) fx.emit({ kind: 'square', x: o.x + d * rand(10, 40) * u, y: o.y - rand(0, 2) * u, vx: d * rand(14, 40) * s, vy: -rand(2, 13) * s, g: 34 * s, life: rand(380, 700), size: rand(0.8, 1.7), color: DUST[k % 3], shrink: true, fade: 0.9 });
     const up = dir > 0 ? 'legL' : 'legR', step = dir > 0 ? 'stepL' : 'stepR', x0 = me.x, high = 9;
     const tilt = t => dir * (0.055 + 0.13 * t) * -Math.cos(t * Math.PI * 5) * (t < 0.04 ? t / 0.04 : 1);
-    await animate(1400, g, t => {
-      const now = t * 1400, w = 0.9 * Math.sin(now / 300 * Math.PI * 2);
+    await animate(BALANCE, g, t => {
+      const now = t * BALANCE, w = 0.9 * Math.sin(now / 500 * Math.PI * 2);
       P.squash = 0.09 * Math.exp(-t * 9) * Math.cos(t * 30); P.crouch = 3 * Math.exp(-t * 8);
       P.rot = tilt(t); P.armL = 1.55 + w; P.armR = 1.55 - w; P[up] = 0.7 * Math.min(1, t * 7) + 0.16 * Math.sin(now / 90); P[step] = 9 * Math.min(1, t * 7);
       P.eyes = P.rot > 0 ? 'right' : 'left';
@@ -309,10 +311,15 @@ function seats(friends, i, x) {
 export default {
   label: 'Builds giant',
   size: 'big',
+  // (Its blocks are whole pixels, as in stageOn: on some grounds it is only high enough beside a smaller builder.)
+  needs(me) {
+    const { tall } = takeApart(me), least = SMALLEST * heightOf(me) / me.s;
+    return { bare: true, sky: least / TALLEST, fits: (high, s) => Math.min(s, Math.floor(high * s * TALLEST / tall)) >= least * s / tall };
+  },
   async idle(g) {
     const me = g.me;
     if (!me.anchor) return;
-    const made = takeApart(me), due = !me.idle || clockNow() - last > AGAIN * gatherings().wait, stage = due && stageFor(me, made);
+    const made = takeApart(me), due = !me.idle || (!lessFlashing() && clockNow() - last > AGAIN * gatherings().wait), stage = due && stageFor(me, made);
     if (!stage) { await lookAround(g); return; }
     const q = stage.ledge.geom();
     await travelTo({ ledge: stage.ledge, dx: stage.dx + stage.dir * stage.mine, rest: 'stand' }, g);

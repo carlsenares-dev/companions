@@ -1,7 +1,8 @@
 desktop/app/modes.js setMode commands.setMode cd2d881b02c8
+desktop/app/notice.js run commands.run f1be7e016a9b
 desktop/app/overlay.js run commands.run 8311ba2f9b1f
 desktop/app/overlay.js firstWords firstWords( 4884059e12b2
-desktop/app/overlay.js firstWords firstWords( ddd46b038c38
+desktop/app/overlay.js firstWords firstWords( 4884059e12b2
 desktop/app/overlay.js play showMe.play 04ac795c687e
 desktop/app/overlay.js leave commands.leave 5db2782c69bf
 desktop/app/overlay.js run commands.run 860d43610edf
@@ -54,6 +55,7 @@ engine/abilities/attachment.js company import 088f3a0d45b8
 engine/abilities/attachment.js straighten import 87066ed3301e
 engine/abilities/attachment.js attachment playWith f4cfa2482e2b
 engine/abilities/audience.js company import b73223e22aff
+engine/abilities/backbounce.js topple import 5bc696e6d37f
 engine/abilities/baddisguise.js baddisguise may 13b34bd4d673
 engine/abilities/basketcurl.js chainrattle import 1c0d1305f8d6
 engine/abilities/basketgrab.js chainrattle import 1c0d1305f8d6
@@ -104,6 +106,7 @@ engine/abilities/bitmix.js bitmix playWith 56643db1cb62
 engine/abilities/bitride.js company import 088f3a0d45b8
 engine/abilities/bitride.js bitride playWith 7fd2005e7816
 engine/abilities/boltstrike.js boltstrike startle e43a819500d2
+engine/abilities/bottlecap.js househunt import ada5ec871839
 engine/abilities/bottomless.js bottomless may 13b34bd4d673
 engine/abilities/bowback.js company import b2370cbf2c08
 engine/abilities/bowback.js bowback may bd76b1c23c9f
@@ -123,7 +126,9 @@ engine/abilities/bringsback.js bringsback may 13b34bd4d673
 engine/abilities/bunnykick.js sitdown import 2ebcb1daf4d0
 engine/abilities/burp.js burp may c31d804bfe0b
 engine/abilities/bylate.js bylate may 13b34bd4d673
+engine/abilities/cakebreak.js bigeyes import 5ef838929bd6
 engine/abilities/camouflage.js camouflage later bf7dc1a21a5a
+engine/abilities/carrotnibble.js handalong import 8c0e1a969196
 engine/abilities/carrotnose.js snowfall import 8cb19d397018
 engine/abilities/carve.js spook import 597b5b101b70
 engine/abilities/carve.js carve may 13b34bd4d673
@@ -148,6 +153,7 @@ engine/abilities/catcourt.js catcourt playWith 9e3d43ea7ca8
 engine/abilities/cattletrick.js cattletrick may bbf23721a726
 engine/abilities/chaindrop.js chainrattle import 1c0d1305f8d6
 engine/abilities/chainrattle.js chainrattle may 13b34bd4d673
+engine/abilities/chartslide.js excelchart import 46f5a189d0b0
 engine/abilities/clatter.js chainrattle import 1c0d1305f8d6
 engine/abilities/clickclack.js clickclack may 13b34bd4d673
 engine/abilities/clickfriend.js clickfriend o.sleeping 957060b1db97
@@ -216,6 +222,7 @@ engine/abilities/courier.js courier may 13b34bd4d673
 engine/abilities/courier.js courier playWith dab097884b80
 engine/abilities/crabrave.js crabrave may 13b34bd4d673
 engine/abilities/cradle.js cradle may 13b34bd4d673
+engine/abilities/croakfloat.js throatballoon import 08e191528757
 engine/abilities/crumbs.js company import 088f3a0d45b8
 engine/abilities/crumbs.js nothingthere import c8dad1953fae
 engine/abilities/crumbs.js nothingthere script 4c93fbbd9043
@@ -266,6 +273,7 @@ engine/abilities/dotbit.js bitride import ba5a06ae1657
 engine/abilities/dotbit.js dotbit during( dc03a460c151
 engine/abilities/dotbit.js bitride script 76657d24bf44
 engine/abilities/dotbit.js dotbit playWith 9e13ed228cdd
+engine/abilities/downscale.js ribtune import 1d28f9429493
 engine/abilities/dream.js paintover import f34281cbb4d0
 engine/abilities/dreameat.js company import 7261bc6775b8
 engine/abilities/dreameat.js dreameat o.sleeping 33878403f9b7
@@ -287,6 +295,8 @@ engine/abilities/dukecoffee.js bitride import ba5a06ae1657
 engine/abilities/dukecoffee.js bitride script 9dd961d6656f
 engine/abilities/dukecoffee.js dukecoffee playWith 9a62951ddd7a
 engine/abilities/dukecoffee.js dukecoffee playWith 972f640c10c3
+engine/abilities/earflap.js headtilt import 74a33dc183a4
+engine/abilities/earflap.js headtilt script f1b15cffbe64
 engine/abilities/egghunt.js company import 7261bc6775b8
 engine/abilities/egghunt.js binky import 3c00f4334d2d
 engine/abilities/egghunt.js egghunt playWith 4cb44b5364a1
@@ -313,6 +323,7 @@ engine/abilities/fallin.js fallin playWith 84e2c53f8aef
 engine/abilities/falseking.js company import 2b5669ead622
 engine/abilities/falseking.js falseking may 13b34bd4d673
 engine/abilities/falseking.js falseking playWith 59e73ad998e3
+engine/abilities/featherfall.js weighheart import 8d5a1a83b48d
 engine/abilities/fetch.js heel import ff1245adf470
 engine/abilities/fetch.js pomegranate import 9e134a2a28f2
 engine/abilities/fetch.js fetch roomForPair b6dc2839093e
@@ -355,6 +366,7 @@ engine/abilities/findowner.js findowner playWith bc64fea2be0b
 engine/abilities/findpip.js company import 60be2281b04b
 engine/abilities/findpip.js findpip may 13b34bd4d673
 engine/abilities/findpip.js findpip playWith 3334e151d62d
+engine/abilities/finedrizzle.js umbrellaspin import cbdfe78fc60b
 engine/abilities/fireglide.js fireglide .travel( 8b0a5e3ef2ef
 engine/abilities/fireroll.js roll import 39310da31e92
 engine/abilities/firesneeze.js firesneeze may 69afdbc4d503
@@ -552,6 +564,7 @@ engine/abilities/laserdot.js sitdown script bf213a9fdb30
 engine/abilities/lastminute.js hitchhike import a87bf182c258
 engine/abilities/lastminute.js lastminute later cd35e80cbc88
 engine/abilities/lastminute.js lastminute later 25f4f0b2fcf4
+engine/abilities/latebird.js latecuckoo import f67294f33f91
 engine/abilities/lateparts.js superposition import 22bb61a6c5ff
 engine/abilities/latereply.js company import 088f3a0d45b8
 engine/abilities/latereply.js latereply later 20a97c11125d
@@ -574,6 +587,7 @@ engine/abilities/leadtohoney.js leadtohoney playWith c1c1c833498d
 engine/abilities/leafnibble.js company import b2370cbf2c08
 engine/abilities/leafnibble.js leafnibble may 13b34bd4d673
 engine/abilities/leafnibble.js leafnibble playWith 4512c416f00b
+engine/abilities/leafswing.js leaftrick import 59eb7cd6c5b0
 engine/abilities/leaftrick.js company import 7261bc6775b8
 engine/abilities/leaftrick.js gatherflowers import 2b83f0dfefb7
 engine/abilities/leaftrick.js superposition import 22bb61a6c5ff
@@ -731,6 +745,7 @@ engine/abilities/obsidiangraph.js company import 7261bc6775b8
 engine/abilities/obsidiangraph.js bitride import ba5a06ae1657
 engine/abilities/obsidiangraph.js bitride script c1c62b5032b8
 engine/abilities/obsidiangraph.js obsidiangraph playWith d7ebd343cfa8
+engine/abilities/oldletter.js letters import a070dc47b298
 engine/abilities/oldonecall.js company import b2370cbf2c08
 engine/abilities/oldonecall.js oldonecall playWith 38bc04f43f27
 engine/abilities/oldonedream.js superposition import 22bb61a6c5ff
@@ -749,6 +764,9 @@ engine/abilities/onemorebox.js spout script 9261f7fca538
 engine/abilities/outofhearts.js roll import 39310da31e92
 engine/abilities/outofhearts.js streak import 3ce5e7175684
 engine/abilities/overthemoon.js cowbell import 2b621c1d5e8b
+engine/abilities/pagesail.js loosesheets import 2e41003422d2
+engine/abilities/pagesail.js brows import e4011eccc0a5
+engine/abilities/pagesail.js brows script 1ac93831b4bc
 engine/abilities/paintdoor.js paintover import 198a491b2128
 engine/abilities/paintdoor.js paintover script 7379c88fb1d7
 engine/abilities/paintegg.js paintegg may 3f0b1a0bfc2d
@@ -759,6 +777,7 @@ engine/abilities/paintover.js paintover may e221cd8dca0a
 engine/abilities/paintover.js paintover bystander( c757895ef834
 engine/abilities/paintsback.js paintover import 3b89618429d3
 engine/abilities/paintsback.js paintover script 7379c88fb1d7
+engine/abilities/paperbed.js burp import c525d9366f93
 engine/abilities/papernap.js roll import 39310da31e92
 engine/abilities/papernap.js brows import e4011eccc0a5
 engine/abilities/papernap.js brows script 7c4c4eb57056
@@ -780,6 +799,7 @@ engine/abilities/pegasusride.js bitride import ba5a06ae1657
 engine/abilities/pegasusride.js bitride script 9dd961d6656f
 engine/abilities/pegasusride.js company script 4e7390831acf
 engine/abilities/pegasusride.js pegasusride playWith c7fdfeead4fa
+engine/abilities/pencilwind.js doodle import 833b326ee4de
 engine/abilities/phoenixtears.js beacon import 78ce55512549
 engine/abilities/phoenixtears.js phoenixtears o.sleeping 6964b0643d85
 engine/abilities/phoenixtears.js phoenixtears playWith c6acc23d7026
@@ -857,6 +877,7 @@ engine/abilities/playerbedshare.js playerbedshare napApart 26cb02331ae0
 engine/abilities/playerbedtime.js playerbedtime wakeRequest = af752abe7c8e
 engine/abilities/playerbows.js company import b2370cbf2c08
 engine/abilities/playerbows.js playerbows may 8d56e18a6a6e
+engine/abilities/playerbows.js playerbows may a06be190a53e
 engine/abilities/playerbows.js playerbows may 91a412384bc0
 engine/abilities/playerbows.js playerbows playWith 8a1ab04907e7
 engine/abilities/playerbox.js company import bc668c24dd0b
@@ -944,6 +965,7 @@ engine/abilities/qubitfight.js superposition import ba5853282b35
 engine/abilities/qubitnap.js superposition import 4f191687835e
 engine/abilities/queenbloom.js queenbloom makeRoom a860d18412d6
 engine/abilities/queenbloom.js queenbloom makeRoom 3e9f492404ed
+engine/abilities/quickknit.js knit import d15ccf2f0f39
 engine/abilities/race.js company import 2bfdb3d21332
 engine/abilities/race.js race standingBy 17cb12e6e0a0
 engine/abilities/race.js race canMakeRoom( 4d294439ba5f
@@ -1062,6 +1084,7 @@ engine/abilities/slonikmemory.js company import 088f3a0d45b8
 engine/abilities/slonikmemory.js bitride import ba5a06ae1657
 engine/abilities/slonikmemory.js bitride script 40f61ac6b0c6
 engine/abilities/slonikmemory.js slonikmemory playWith 40dbafdf97a6
+engine/abilities/slowexhale.js deepbreath import 0efc42eab969
 engine/abilities/slowswipe.js bigyawn import d23ad1c44bdb
 engine/abilities/slowswipe.js bigyawn script fa8a1d18eeb2
 engine/abilities/sneak.js sneak glance f13ce8d8d316
@@ -1088,10 +1111,13 @@ engine/abilities/sockmatch.js sockmatch may 13b34bd4d673
 engine/abilities/sockmatch.js sockmatch playWith 35a34db09b37
 engine/abilities/somersault.js roll import 39310da31e92
 engine/abilities/sootpuff.js chainrattle import 1c0d1305f8d6
+engine/abilities/spellslip.js paperslip import 4fdccd759f67
 engine/abilities/spellword.js company import 7261bc6775b8
 engine/abilities/spellword.js spellword playWith 2bbfd383d2c8
 engine/abilities/splash.js paintover import 7f43cb9863d1
 engine/abilities/splash.js paintover script 64fd5ff33a3f
+engine/abilities/splitfall.js superposition import c932af0263fa
+engine/abilities/splitfall.js superposition script 971d00ac51da
 engine/abilities/spook.js company import 7261bc6775b8
 engine/abilities/spook.js spook playWith cdee69d124cf
 engine/abilities/spookoff.js spook import cf251ca5ca4a
@@ -1138,6 +1164,7 @@ engine/abilities/stuck99.js fullatlast import 8bff3b73105b
 engine/abilities/stuck99.js stuck99 may 13b34bd4d673
 engine/abilities/stuck99.js fullatlast script b7b7061a49c0
 engine/abilities/sundial.js sundial may 8cc4d6da494d
+engine/abilities/sunturn.js seasons import 97abae8938ca
 engine/abilities/superposition.js company import 7261bc6775b8
 engine/abilities/superposition.js superposition may b79c8dd762c5
 engine/abilities/superposition.js superposition may ba80b3992c0a
@@ -1164,6 +1191,7 @@ engine/abilities/teamscall.js teamsreact import e7a3a2a4db32
 engine/abilities/teamscall.js teamsreact script a21bf1168bb6
 engine/abilities/teamscall.js bitride script b7a21e9b4677
 engine/abilities/teamscall.js teamscall playWith cc87c9b430dd
+engine/abilities/teasip.js pooldip import 006207f7f515
 engine/abilities/templeguard.js company import b2370cbf2c08
 engine/abilities/templeguard.js templeguard playWith 0b6aee31fe89
 engine/abilities/temporary.js temporary later 651993b57dd0
@@ -1247,6 +1275,7 @@ engine/abilities/wearawhile.js wearawhile bystander( 7f6ed72e6d19
 engine/abilities/wearawhile.js wearawhile friend.sleeping a3568f0bcfcb
 engine/abilities/weighheart.js company import b2370cbf2c08
 engine/abilities/weighheart.js weighheart playWith 50b7567a413a
+engine/abilities/wetpaint.js paintover import 1ca2345901d9
 engine/abilities/windup.js windup may 13b34bd4d673
 engine/abilities/wireseat.js brows import e4011eccc0a5
 engine/abilities/wireseat.js company import 088f3a0d45b8
@@ -1290,16 +1319,27 @@ engine/acts.js lounge during( 35ffa3025aed
 engine/acts.js life life d10b36aa74a5
 engine/acts.js sunglasses during( 6d6b365e5306
 engine/acts.js life life 838d53d94112
+engine/acts.js life life 45747d2be659
+engine/acts.js life life ed7a382605da
 engine/acts.js life life f5bd3e9802fb
 engine/acts.js life life d19f3a3a5149
 engine/acts.js life life d983b0c0181f
+engine/acts.js life life 617d28058b37
+engine/acts.js life life 287d5490389b
+engine/acts.js greet during( 464d3a927178
+engine/acts.js life life edc2a3165d22
+engine/acts.js life life 42af036c7404
+engine/acts.js life life d10b36aa74a5
 engine/acts.js life admit( 839e15412f68
-engine/acts.js pointer admit( e10da1013d9a
+engine/acts.js pointer admit( d0a40e4b2c72
 engine/acts.js life life 59a5897ac167
+engine/acts.js life life e74f73646230
 engine/acts.js life life 287d5490389b
 engine/acts.js life during( bdd19d98c6dc
 engine/acts.js life life edc2a3165d22
 engine/acts.js life life 42af036c7404
+engine/acts.js life life d10b36aa74a5
+engine/acts.js life life 7ae7fbc6573f
 engine/acts.js life life d10b36aa74a5
 engine/acts.js life life 53f026ec47dd
 engine/acts.js life life d10b36aa74a5
@@ -1333,7 +1373,11 @@ engine/acts.js pause during( 4581c58e652b
 engine/acts.js life life e7e0dbcf228d
 engine/acts.js hang during( 1dcffb9343eb
 engine/acts.js life life ac8e4da1301d
-engine/acts.js life life e297fb7159dc
+engine/acts.js life life 9f245b420a2f
+engine/acts.js life life 704469a60d82
+engine/acts.js look during( a4911e5374d6
+engine/acts.js life life 6e66b1c5cccd
+engine/acts.js life life b0af373a153e
 engine/acts.js life life 6d7af4672465
 engine/acts.js life life 960ac525fb58
 engine/acts.js life life 287d5490389b
@@ -1425,11 +1469,13 @@ engine/acts.js life life db125fe18720
 engine/acts.js life life aeebe547f3fc
 engine/acts.js life life d10b36aa74a5
 engine/acts.js life life d2004059a137
-engine/acts.js life life 231d75c36662
+engine/acts.js life life f0d7ffe87323
 engine/acts.js life life 5e27c97a72d9
+engine/acts.js life life 1f35b3f21d96
 engine/acts.js life life 5099d1c8a424
 engine/acts.js life life c463f568337f
-engine/acts.js life life 877b59119847
+engine/acts.js life life f97e455d4f36
+engine/acts.js life life bfa713ad86e4
 engine/acts.js life life 11ab51939187
 engine/acts.js life life 4d846d9cb792
 engine/acts.js life life 235573611f8f
@@ -1456,10 +1502,10 @@ engine/fight-help.js scene runHelper 253a281b5820
 engine/fight-help.js scene comesBack( 31285e4893ec
 engine/fight-help.js scene .play( d784fb81df0f
 engine/fight-help.js scene runHelper 86a3eb4d1ee3
-engine/fights.js scene runHelper 75aa16777171
+engine/fights.js scene runHelper 8b13bdcc6aa5
 engine/fights.js scene runHelper 82e2219659f4
 engine/fights.js scene canHelp ae9584a823be
-engine/fights.js scene runHelper bfa8da7cf5c5
+engine/fights.js scene runHelper a345c1293133
 engine/fights.js scene later 28479a4bbcad
 engine/fights.js scene later b0c53f193159
 engine/fights.js scene bystander( 682e401f5c5a
@@ -1475,8 +1521,9 @@ engine/paint-squares.js scene later 88e2b7cc5943
 engine/paint-squares.js scene later 1e8618fb483b
 engine/paint-squares.js scene later 9b1cd8c2814f
 engine/paint-squares.js scene later 2b9ab78f04c8
-engine/pointer.js scene .pointerIn( c27dfe1a623a
-engine/pointer.js scene .play( b274cc4d8086
+engine/plays.js scene .idle( c17933967179
+engine/pointer-play.js scene .pointerIn( c27dfe1a623a
+engine/pointer-play.js scene .play( b274cc4d8086
 engine/records.js scene makeRoom 825b623ae2d4
 engine/records.js scene admit( d7ca5203bb24
 engine/records.js scene admit( 7b53074cc382
@@ -1541,13 +1588,14 @@ engine/travel.js travel travel d10b36aa74a5
 engine/travel.js travel travel d10b36aa74a5
 engine/travel.js travel travel 4a5a8383553c
 engine/travel.js travel travel b99d55a5903f
-engine/travel.js travel travel aa7b01e0b5d5
+engine/travel.js travel travel fde31cc32c63
 engine/travel.js travel open f936eb24f6de
 engine/travel.js travel travel 1f659994906a
 engine/travel.js travel travel 5a3a13da2941
 engine/travel.js travel travel 03d9aba63511
 engine/travel.js travel travel f4ca7c1e2fdb
 engine/travel.js travel travel 5c6c639371cd
+engine/travel.js travel travel b0b77ecf60a1
 engine/travel.js travel travel 1f4eae84055f
 engine/travel.js travel travel cf545232d17d
 engine/travel.js travel travel 3c8549c434e1
@@ -1593,7 +1641,7 @@ engine/travel.js travel travel 9cfbd7e9e8e1
 engine/travel.js travel travel 869dd4eb6ad5
 engine/travel.js travel travel 0d71a41ee631
 engine/travel.js travel travel 47b6ae33661c
-engine/travel.js travel travel 2dff0f7e90ea
+engine/travel.js travel travel 99a1b8095f73
 engine/travel.js travel travel fe18bdaa2194
 engine/travel.js travel travel d10b36aa74a5
 engine/travel.js travel travel 221e0d6a5799
@@ -1615,6 +1663,11 @@ engine/travel.js travel travel 4456540ad887
 engine/travel.js travel travel dc7403da2165
 engine/travel.js travel travel ed438888a717
 engine/travel.js travel travel d10b36aa74a5
+engine/weather/big.js company import 1bbb343c35c2
+engine/weather/big.js snowballfight import 0d8f30043f9d
+engine/weather/big.js company script 09bc39c0d97a
+engine/weather/big.js scene takeAlong 2a218ce8e2ff
+engine/weather/big.js scene makeRoom 6a17022d5c49
 engine/weather/building.js scene playWith e208bb7b8f2d
 engine/weather/company.js scene later 577d89b0b9dc
 engine/weather/endings.js snowballfight import e19959f3ca63
@@ -1634,7 +1687,7 @@ engine/weather/fight.js snowballfight script 95279dea62dd
 engine/weather/fight.js snowballfight script 3b476123eaf6
 engine/weather/fight.js snowballfight script 83c6fbb0155d
 engine/weather/fight.js snowballfight script 04bc701b8d0e
-engine/weather/fight.js snowballfight script adaf0290039f
+engine/weather/fight.js snowballfight script 9771993ba29e
 engine/weather/fight.js snowballfight script d4d985728242
 engine/weather/goingup.js company import 52c2ac2c4319
 engine/weather/goingup.js snowballfight import 9a3c1be61c99
@@ -1670,12 +1723,12 @@ engine/weather/index.js snowballfight import a5ccca27c82b
 engine/weather/index.js shower effect( 156d9c16d693
 engine/weather/index.js firstFlakes admit( bfc98ad1a74a
 engine/weather/index.js scene effect( 09fe7877f1d3
-engine/weather/index.js weather weather ba84ee9112b7
+engine/weather/index.js weather weather d58cd5dfc73c
 engine/weather/index.js weather weather ee2f54400db4
 engine/weather/index.js weather weather 4625d7e4849c
-engine/weather/index.js weather admit( d7bb123870c7
+engine/weather/index.js weather admit( fc41d4c1a4e8
 engine/weather/index.js weather weather 253391e67e19
-engine/weather/index.js weather weather f5229afb6469
+engine/weather/index.js weather weather 3027b58e390b
 engine/weather/index.js weather weather 1ac189fe1e89
 engine/weather/index.js weather weather bd2c20ba50d9
 engine/weather/index.js weather weather 8849af9db093
@@ -1765,7 +1818,7 @@ runtime/edges.js scene leave 27d93b9053d8
 runtime/index.js scene wakeRequest = bb0266950a29
 runtime/index.js scene wakeRequest = 49ef55e1144f
 runtime/index.js scene leave a90966f4db48
-runtime/index.js scene run a4f8d3f7ccfe
+runtime/index.js scene run 54c9fa90bf59
 runtime/index.js scene admit( 063b1953ab87
 runtime/index.js scene startRun( 355dc239984d
 runtime/index.js fall during( 4cac3af5d0e1
@@ -1799,7 +1852,7 @@ runtime/index.js help admit( 5afe61301e6b
 runtime/index.js scene run e1f4aeed7d4e
 runtime/index.js fight.evil run 53436d204047
 runtime/index.js flee join efd08b4a3e05
-runtime/index.js scene makeRoom d457f83f8093
+runtime/index.js scene makeRoom e5986f87a700
 runtime/index.js scene canMakeRoom( c8616e4f376e
 runtime/index.js makeRoom run 53633d155f80
 runtime/index.js scene hideAway cf6d168f0209
@@ -1932,6 +1985,7 @@ ui/hats-menu.js scene during( e3be6dfac98b
 ui/hats-menu.js scene during( e07a20372a59
 ui/made-deleted.js scene during( 8e9755010760
 ui/made.js scene during( 7c7be22af9d9
+ui/made.js scene during( 49ace97747f0
 ui/made.js scene during( 0209a512fcbb
 ui/made.js scene during( 38b11588a78a
 ui/made.js scene during( 19b28c36b6cf

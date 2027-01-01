@@ -2,14 +2,17 @@
 // with the one that is open. A press opens one. It's moved by dragging it along the row, or with the two arrows; the row
 // scrolls by itself. With 24 pictures it stays quick: only those that look different are drawn again.
 //
-//   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i) } })     time: how long that one is to show
+//   const row = createRow(parent, { t, on: { open(i), add(), shift(i, to), remove(i), time(ms, i), done(), typed() } })     time: how long that one is to
+//                            show. done: it was typed (seconds.js, also for typed), and the keyboard isn't needed there any more
 //   row.show({ pictures, colors, open, back }, { says })     what row() in play-work.js gives. says: one sentence that has the line's place for a moment, or null
+//   row.settle(), row.isTyped(), row.forget()      a time that is being typed, as in seconds.js
 //   row.destroy()
 import { LIMITS } from '../../engine/design-check.js';
 import { oneStop, seg } from '../../ui/dom.js';
 import { whenLost } from '../../ui/lost.js';
 import { button, h, redraw } from './kit.js';
-import { PACES } from './play-work.js';
+import { LEAST_MS, MOST_MS, PACES } from './play-work.js';
+import { createSeconds, inSeconds } from './seconds.js';
 
 const FAR = 6, EDGE = 36, STEP = 9;                            // CSS pixels: from where on a press is a drag; how close to an end the row scrolls, and how far in a frame
 const WIDE = 88, FEW = 4;                                      // how wide a small picture may be; from how few on it's said how many there is room for
@@ -41,13 +44,23 @@ export function drawPicture(canvas, { art, colors, part: [left, top, w, tall], r
   for (let r = 0; r < tall; r++) for (let c = 0; c < w; c++) { const color = colors[art[top + r]?.[left + c]]; if (color) { pen.fillStyle = color; pen.fillRect(c * k, r * k, k, k); } }
 }
 
-// The three speeds. For all pictures they say how fast it goes (FAST), for one how long that stays (STAYS). value: null when
-// it's different ones.
+// The three speeds. For all pictures they say how fast it goes (FAST), for one how long that stays (STAYS). show(value): the chosen
+// one, or null when it's different ones. Its buttons stay the same ones, so the keyboard stays where it is.
 export const FAST = { quick: 'play.quick', normal: 'play.normal', slow: 'play.slow' }, STAYS = { quick: 'play.short', normal: 'play.normal', slow: 'play.long' };
-export const paces = (t, words, { label, focus, value, pick }) => seg({ label, focus, value, options: Object.keys(PACES).map(one => [one, t(words[one]), t('play.for', { n: PACES[one] / 1000 })]), onPick: one => pick(PACES[one]) });
+export function createPaces(t, words, { label, focus, pick }) {
+  const all = Object.keys(PACES), el = seg({ label, focus, value: null, options: all.map(one => [one, t(words[one]), t('play.for', { n: inSeconds(PACES[one]) })]), onPick: one => pick(PACES[one]) });
+  return { el, show(value) { [...el.children].forEach((one, i) => {
+    const isOn = all[i] === value;
+    one.classList.toggle('on', isOn);
+    one.setAttribute('aria-checked', String(isOn));
+    one.tabIndex = isOn || (value === null && !i) ? 0 : -1;
+  }); } };
+}
 
 export function createRow(parent, { t, on }) {
   const line = h('div', { class: 'ed-row-line' }), called = h('span', { class: 'ed-label', role: 'status' }), row = h('div', { class: 'ed-pictures', role: 'group', 'aria-label': t('play.row') }), end = h('span', { class: 'ed-row-end', hidden: true }), drop = h('i', { class: 'ed-drop', 'aria-hidden': 'true', hidden: true });
+  const stays = createPaces(t, STAYS, { label: t('play.stays'), focus: 'pace', pick: ms => on.time(ms, now.open) });
+  const typed = createSeconds({ t, label: t('play.secondsOne', { least: inSeconds(LEAST_MS), most: inSeconds(MOST_MS) }), focus: 'row:seconds', on: { time: ms => on.time(ms, now.open), done: on.done, typed: on.typed } });
   const cards = new Map();                                     // a picture's key -> { el, canvas, nth, pace, drawn }
   let now = null, opened = null;
   row.append(end, drop);
@@ -81,13 +94,14 @@ export function createRow(parent, { t, on }) {
   // ---------- the line over them ----------
   // (What a button does goes by what is open when it's pressed: one nothing is different about stays there. See redraw.)
   function lineOver({ pictures, open }, { says: text }) {
-    const n = pictures.length, room = LIMITS.pictures - n, { pace } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
+    const n = pictures.length, room = LIMITS.pictures - n, { pace, ms, key } = pictures[open], small = (name, label, press, why = null) => button({ name, label, cls: 'ed-small', focus: `row:${name}`, why, press: (_, no) => { if (!no) press(); } });
     const right = rightToLeft() ? -1 : 1;
     const move = (name, label, by) => small(name, t(label), () => on.shift(now.open, now.open + by),
       open + by < 0 ? t('play.isFirst') : open + by >= n ? t('play.isLast') : null);
     if (called.textContent !== t('play.of', { i: open + 1, n })) called.textContent = t('play.of', { i: open + 1, n });
+    stays.show(pace); typed.show(ms, key);
     redraw(line, called, text ? h('p', { class: 'ed-words', role: 'status' }, text)
-      : paces(t, STAYS, { label: t('play.stays'), focus: 'pace', value: pace, pick: ms => on.time(ms, now.open) }),
+      : [stays.el, typed.el],
     h('span', { class: 'ed-grow' }),
     button({ name: 'plus', label: t('play.add'), title: t('play.addHow'), cls: 'btn ed-add', text: room > 0 && room < FEW ? t('play.addRoom', { n: room }) : t('play.add'), focus: 'row:add', why: room <= 0 ? t('play.most', { n: LIMITS.pictures }) : null, press: (_, no) => { if (!no) on.add(); } }),
     move('left', 'play.earlier', -right), move('right', 'play.later', right),
@@ -166,7 +180,7 @@ export function createRow(parent, { t, on }) {
         if (nth.textContent !== number) nth.textContent = number;
         if (says.textContent !== t(STAYS[pace])) says.textContent = t(STAYS[pace]);
         if (el.getAttribute('aria-label') !== label) el.setAttribute('aria-label', label);
-        el.title = t('play.for', { n: Math.round(ms / 10) / 100 });
+        el.title = t('play.for', { n: inSeconds(ms) });
         el.setAttribute('aria-pressed', String(i === open)); el.tabIndex = i === open ? 0 : -1;
       });
       // Behind the last one: that it goes back from there, or, beside the only one, how it comes to move.
@@ -180,6 +194,7 @@ export function createRow(parent, { t, on }) {
       draw(next);
       if (opened !== key) { opened = key; reveal(el); }
     },
+    settle: typed.settle, forget: typed.forget, isTyped: typed.isTyped,
     destroy() { letGo(false); unheard(); resized.disconnect(); },
   };
 }

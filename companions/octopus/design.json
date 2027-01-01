@@ -207,7 +207,7 @@
   "moves": {
     "walk": "tentaclewalk",
     "hop": "tentaclewalk",
-    "travel": ["tentacleswing"],
+    "travel": ["tentacleswing", "webbedarms"],
     "no": ["lean", "jetpack"],
     "attack": "inkfight",
     "sleep": "jarnap",

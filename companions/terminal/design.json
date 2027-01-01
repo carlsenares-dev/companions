@@ -31,8 +31,9 @@
   },
   "outfits": ["head", "body"],
   "moves": {
-    "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol"],
-    "travel": ["lettertrain"]
+    "idle": ["typeaway", "cursorloose", "pipeworks", "remotecontrol", "clearscreen"],
+    "no": ["lounge", "sunglasses", "chair", "think"],
+    "travel": ["lettertrain", "newline"]
   },
   "skins": {
     "black": {

@@ -5,11 +5,11 @@ import { ACTIONS } from '../../../engine/catalog.js';
 import { env } from '../../../engine/core.js';
 import { language } from '../../../engine/i18n.js';
 import { asChosen } from '../../../engine/settings.js';
-import { ALWAYS, WEATHER_OFTEN, WEATHER_PILES, isAlways, oftenFor, ownTimes } from '../../../engine/weather-options.js';
+import { ALWAYS, SNOW_AT_YOU, WEATHER_OFTEN, WEATHER_PILES, isAlways, oftenFor, ownTimes } from '../../../engine/weather-options.js';
 import { snowToStop } from '../../../engine/weather/showers.js';
 import { SCREEN_LEVELS, actionName, companionName, levelForAll, levelName } from '../../content.js';
 import { nextSize } from '../../size.js';
-import { t } from '../../strings.js';
+import { sentences, t } from '../../strings.js';
 import { allBut } from '../few.js';
 import { hostRows } from '../host-rows.js';
 import { countdown, modeName, modeOption, notInMode, screenChoice } from '../modes.js';
@@ -72,7 +72,7 @@ const SEEN = 12000;                          // ms it snows in the picture, to s
 function weather(place, does) {
   const { runtime, around, modes } = does, { alive, weather: saved } = runtime.getOptions();
   const ambient = modes?.now().mode === 'ambient', choice = modes ? runtime.inspect.inForce() : saved;
-  const { kind, often, piles, bottom, overFull, balls } = choice, on = kind === 'snow';
+  const { kind, often, piles, bottom, overFull, balls, atYou } = choice, on = kind === 'snow';
   const set = (change, what) => changeSnow(does, what, change);
   const { canStop, changesAt } = snowToStop(choice, Date.now()), isOwn = ownTimes(often) !== null, times = timesOf(place, often);
   again(place, does, changesAt);
@@ -106,7 +106,9 @@ function weather(place, does) {
     !ambient && on && isOwn ? [chosen('every', everySteps, withEvery), chosen('lasts', lastsSteps, withLasts)] : null,
     !ambient && on ? [fold(does, { focus: 'weather.fold', title: t('more'), onclick: opened }), place.isOpen('weather.fold') ? [
       line(t('weather.piles'), seg({ focus: 'weather.piles', label: t('weather.piles'), now: piles, options: WEATHER_PILES.map(key => [key, t(`weather.${key}`), t(`weather.${key}Is`)]), pick: key => set({ piles: key }, t('weather.piles')) }), { key: 'piles', kind: 'inner' }),
-      turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, `${t('weather.ballsAbout')} ${t('weather.rub')}`, t('everyone.ballsIs'))] : null] : null);
+      turned('bottom', bottom, t('weather.bottomAbout')), turned('overFull', overFull, t('weather.overFullAbout')), turned('balls', balls, sentences(t('weather.ballsAbout'), t('weather.rub')), t('everyone.ballsIs')),
+      // (Without snowballs nobody throws any.)
+      balls ? line(t('weather.atYou'), seg({ focus: 'weather.atYou', label: t('weather.atYou'), now: atYou, options: SNOW_AT_YOU.map(key => [key, t(`weather.atYou.${key}`), t(`weather.atYou.${key}Is`)]), pick: key => set({ atYou: key }, t('weather.atYou')) }), { key: 'atYou', kind: 'inner', orElse: 'weather.balls' }) : null] : null] : null);
 }
 // It snows in the picture for a while, or not any more.
 function look(place, does, on) {

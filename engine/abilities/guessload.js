@@ -8,17 +8,17 @@
 
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, pick, isCurrent, easeOut, still, may } from '../core.js';
-import { cast, setShape, pulse, rigOf } from '../companion.js';
+import { cast, setShape, pulse } from '../companion.js';
 import { buildCompanion } from '../rig.js';
 import { colorOf, bounds } from '../pixels.js';
-import { blendHex, hexToRgb, rgbToHex, toLab, opaque } from '../color.js';
+import { blendHex, hexToRgb, rgbToHex, toLab } from '../color.js';
 import { standHere, happyHop } from '../acts.js';
 import { props } from '../stage.js';
 import { bubbleOf, saying } from '../speech.js';
 import * as fx from '../particles.js';
 import { roomBeside } from './roombeside.js';
 import { popIn } from './badge.js';
-import { ringAt, ringHome, half, EDGE } from './chromeparts.js';
+import { ringAt, ringHome, blendRing, half, EDGE } from './chromeparts.js';
 
 const SIZE = 24, RIM = 2;                    // the picture and the frame round it, in half pixels
 const SKY = '#E3ECF7', FRAME = '#FFFFFF', BAR = '#4285F4', REST = '#D8DCE2';
@@ -90,28 +90,7 @@ async function quiet(g) {
     ctx.restore();
   } };
   let step = 0, mix = 0;
-  const ring = /^@[RGY]$/;
-  if (!veil) me.veil = (rig, now) => {
-    if (!mix) return null;
-    const { variant, swap } = p;
-    let next;
-    try {
-      ringAt(me, (step + 1) / 12);
-      next = rigOf(me, now);
-    } finally { Object.assign(p, { variant, swap }); }
-    return rig.layers.map((layer, i) => {
-      if (!layer.px) return layer;
-      const to = new Map((next.layers[i]?.px ?? []).filter(([, , tag]) => ring.test(tag)).map(cell => [cell[0] + ',' + cell[1], cell]));
-      return { ...layer, px: layer.px.map(cell => {
-        const [c, r, tag, ink] = cell, other = to.get(c + ',' + r);
-        if (!other || !ring.test(tag)) return cell;
-        const a = colorOf(tag, c, r, now, me.look, ink), b = colorOf(other[2], c, r, now, me.look, other[3]);
-        if (a === b) return cell;
-        const alpha = Math.round(opaque(a) + (opaque(b) - opaque(a)) * mix);
-        return [c, r, blendHex(a, b, mix) + (alpha === 255 ? '' : alpha.toString(16).padStart(2, '0'))];
-      }) };
-    });
-  };
+  if (!veil) me.veil = blendRing(me, () => ({ step, mix }));
   props.add(frame);
   try {
     p.eyes = 'up';

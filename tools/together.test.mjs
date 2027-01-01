@@ -221,7 +221,7 @@ async function games(t, ids, more = {}) {
   await world.play(1500);
   const calm = async () => { for (const id of ids) commands.run(world.me(id), async () => {}); await world.play(100); };
   return { world, runtime, showMe, me: world.me, calm,
-    async turn(ms = 20000) {
+    async turn(ms = 40000) {                    // (from one end of the window to the other they have a way to go first)
       Object.assign(inspect.clocks, { played: 'party', play: 0, playDue: 0 });
       for (const end = world.now + ms; world.now < end && !fileIn(world);) await world.play(50, 50);
       inspect.clocks.playDue = Infinity;

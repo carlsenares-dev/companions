@@ -9,20 +9,34 @@
 //           at the right, the floor between them, and a beam to hang from for a move that needs one
 //   storm   only the floor, and everything small: two of them, with a giant and its clouds round them
 //
+// A move that takes more room than `wide` has says so (`needs` in engine/abilities.js), and has it for as long as it plays: a window
+// is higher or wider, or there is none, and they are drawn smaller where all of it wouldn't go into the picture. Never larger.
+//
 // Places are in the canvas's pixels, `unit` of them to one of the page's (scene.js). Heights that go by the companions are in
 // their own pixels, S of the canvas's to one.
-import { sizeAlone, sizeFor } from '../ui/menu/line-up.js';
+import { env } from '../engine/core.js';
+import { finest, sizeAlone, sizeFor } from '../ui/menu/line-up.js';
 
 export const SCENES = ['close', 'chute', 'line', 'wide', 'storm'];
 
 const TALL = 23, LOW = 12;       // how high the two windows are, in a companion's pixels
+const LEFT = 0.2, EDGE = 19;     // how much of the picture's width the tall one takes, and at least so many of a companion's pixels
 const BEAM = 21;                 // ... and the beam: whoever hangs from it is clear of the floor
 const STORM = 88;                // how far up the giant in the storm and the clouds over it go (engine/abilities/wrath.js)
 const HEAD = 24;                 // the tallest that still stands on the tall window with all of it in the picture. (Taller ones are cut off there.)
+const LEDGE = 29, SIDE = 5;      // how wide the low window is at least, and what is free beside it at the right
+const BETWEEN = 24;              // how much floor stays between the two, where one of them is wider than usual
 
-// How large they are drawn. body: { up, side, bare } as in ui/menu/line-up.js.
-export function sizeIn(scene, view, body) {
-  if (scene === 'wide') return sizeFor([Math.min(body.up, HEAD) + TALL + 3, 92], view, 8);
+// How large they are drawn. body: { up, side, bare } as in ui/menu/line-up.js. needs: what the move takes. A question of
+// its own (needs.fits) is asked from the largest size on.
+export function sizeIn(scene, view, body, needs = {}) {
+  if (scene === 'wide') {
+    const over = Math.min(body.up, HEAD), { up = 0, down = 0, sky = 0, ledge = 0, floor = 0, bare = false, fits = () => true } = needs, step = 1 / finest(view);
+    const rows = Math.max(TALL + over, Math.max(up, down) + Math.max(sky, over)) + 3, wide = Math.max(floor, ledge && ledge + BETWEEN + SIDE), columns = Math.max(92, bare || !wide ? wide : Math.max(wide / (1 - LEFT), wide + EDGE));
+    let S = sizeFor([rows, columns], view, 8);
+    while (!fits(view.floor / S, S) && S - step >= env.MIN_S * (view.unit ?? 1)) S -= step;
+    return S;
+  }
   if (scene === 'storm') return sizeFor([STORM, 110], view, 6);
   return sizeAlone(body, view, scene === 'chute');
 }
@@ -32,14 +46,15 @@ export function sizeIn(scene, view, body) {
 //   view   { width, floor, unit }: floor is how far down it is
 //   rows   how far down the shelves of a line are, from below
 //   beam   whether there is one
-export function layOut(scene, { width, floor, unit }, S, { rows = [], beam = false } = {}) {
+//   needs  what the move takes that plays in it now
+export function layOut(scene, { width, floor, unit }, S, { rows = [], beam = false, needs = {} } = {}) {
   const surfaces = [], occluders = [], undersides = [], boxes = [], shelf = SHELF * unit;
   let from = 0;
   const box = (kind, left, top, wide, high) => boxes.push({ kind, left: Math.round(left), top: Math.round(top), width: Math.round(wide), height: Math.round(high) });
   const lines = (left, right, ...all) => { for (const [top, part] of all) box('text', left, top, (right - left) * part, LINE * unit); };
-  if (scene === 'wide') {
-    const tall = { l: Math.round(-20 * unit), r: Math.round(Math.max(width * 0.2, 19 * S)), t: Math.round(floor - TALL * S), b: floor - 1 };
-    const low = { l: Math.round(Math.min(width * 0.66, width - 34 * S)), r: Math.round(width - 5 * S), t: Math.round(floor - LOW * S), b: floor - 1 };
+  if (scene === 'wide' && !needs.bare) {
+    const tall = { l: Math.round(-20 * unit), r: Math.round(Math.max(width * LEFT, EDGE * S)), t: Math.round(floor - Math.max(TALL, needs.down ?? 0) * S), b: floor - 1 };
+    const low = { l: Math.round(Math.min(width * 0.66, width - (Math.max(LEDGE, needs.ledge ?? 0) + SIDE) * S)), r: Math.round(width - SIDE * S), t: Math.round(floor - Math.max(LOW, needs.up ?? 0) * S), b: floor - 1 };
     const line = low.b - 3 * S, end = low.l + Math.round((low.r - low.l) * 0.42);
     from = tall.r;
     surfaces.push(
@@ -48,8 +63,9 @@ export function layOut(scene, { width, floor, unit }, S, { rows = [], beam = fal
       { id: 'low:text', kind: 'text', ownerId: 'low', weight: 1, x1: end + 3 * unit, x2: low.r - 2 * unit, y: line, s: Math.max(2 * unit, Math.min(S, 3 * unit)) });
     occluders.push({ id: 'tall', z: 1, ...tall }, { id: 'low', z: 1, ...low });
     for (const { l, r, t } of [tall, low]) { box('window', l, t, r - l, floor - t); box('bar', l, t, r - l, BAR * unit); }
-    lines(12 * unit, tall.r - 12 * unit, ...[0.7, 0.9, 0.5, 0.8, 0.6].map((part, i) => [tall.t + (24 + i * 18) * unit, part]).filter(([top]) => top < tall.b - 8 * unit));
-    lines(low.l + 10 * unit, low.r - 10 * unit, [line - 4.5 * S - 3 * unit, 0.62], [line - 3 * unit, 0.42]);
+    const written = (from, end) => [0.7, 0.9, 0.5, 0.8, 0.6].map((part, i) => [from + (24 + i * 18) * unit, part]).filter(([top]) => top < end - 8 * unit);
+    lines(12 * unit, tall.r - 12 * unit, ...written(tall.t, tall.b));
+    lines(low.l + 10 * unit, low.r - 10 * unit, ...(needs.up > LOW ? written(low.t, line - 6 * S) : []), [line - 4.5 * S - 3 * unit, 0.62], [line - 3 * unit, 0.42]);
     if (beam) {
       const x1 = Math.round(width * 0.34), x2 = Math.round(width * 0.62), y = Math.round(floor - BEAM * S);
       surfaces.push({ id: 'beam', kind: 'edge', ownerId: null, weight: 1, x1, x2, y });

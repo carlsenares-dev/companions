@@ -7,7 +7,7 @@ import { leftOn } from './lib/left-on.mjs';
 import { snowballDesk } from './lib/snowball-desk.mjs';
 import { pace } from '../engine/activity.js';
 import { env, isCurrent } from '../engine/core.js';
-import { eyesOn } from '../engine/pointer.js';
+import { eyesOn } from '../engine/pointer-moves.js';
 import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';

@@ -7,10 +7,12 @@
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // Only the desktop saves the size. Leave any saved pause alone.
 
+import { setLessFlashing } from '../engine/less-flashing.js';
+import { OPENED, setOpened } from '../engine/opened.js';
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
-  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree' };
+  bigAttacksOver: 'desktop.bigAttacksOver', keepFree: 'desktop.places.keepFree', lessFlashing: 'desktop.lessFlashing' };
 // The app's size until one is chosen (a saved size always wins).
 export const DEFAULT_SIZE = 3;
 const MEMBERSHIP = 'onScreen';
@@ -19,7 +21,7 @@ const EVENTS = 'events';                          // ... one that is no plain wo
 const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
 // before the time its shower began.
-const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
+const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
 const POINTER = 'pointer.calm';                   // whether anybody plays with the pointer in Ambient, too ('' is no choice)
 // A companion's own mode, one key each: `mode.<id>`, '' for the screen's (a page can't take a key away). Any other word stays saved
 // and counts as that, Wild too: only the whole screen has it. (The screen's own mode is the app's: src-tauri/src/modes.rs.)
@@ -73,6 +75,10 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   const cache = new Map(Object.entries(values));
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let runtime = null, options = null, applying = 0;
+  // What the engine asks for itself. It has it before anybody comes, and at every change.
+  const tells = { [KEYS.lessFlashing]: value => setLessFlashing(value === 'true'), [OPENED]: setOpened };
+  const tell = key => { if (Object.hasOwn(tells, key)) tells[key](cache.get(key)); };
+  Object.keys(tells).forEach(tell);
 
   // One change of a key at a time, in order: requests can overtake each other on the way, so the
   // next waits for the one before (only the latest of those waiting is sent). The weather's keys wait for each other, and so do
@@ -216,6 +222,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (cache.get(key) === value && !unsent.has(key)) return;   // (the same once more, after the app didn't take it: another try)
       const was = cache.get(key) ?? taken.get(key) ?? '';
       cache.set(key, value);
+      tell(key);
       if (asking && !clicks?.isPartOf(key)) asking.push({ key, value, was, answer: new Promise(answer => push(key, value, [answer])) });
       else push(key, value);
     },
@@ -249,7 +256,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     for (const [key, value] of Object.entries({ [KEYS.size]: size, language, together: gatherings,
       weather: '', 'weather.calm': '', 'weather.often': '', [POINTER]: '',
       'weather.started': weather?.started, 'weather.piles': weather?.piles,
-      'weather.balls': weather?.balls, 'weather.bottom': weather?.bottom, 'weather.overFull': weather?.overFull })) {
+      'weather.balls': weather?.balls, 'weather.atYou': weather?.atYou, 'weather.bottom': weather?.bottom, 'weather.overFull': weather?.overFull })) {
       if (value != null && !taken.has(key)) taken.set(key, String(value));
     }
     for (const id of rt.getCompanions()) noteCompanion(id);
@@ -275,6 +282,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     applying++;
     try {
       cache.set(key, value);
+      tell(key);
       if (!runtime) return;
       if (key.startsWith('companion.')) {
         const id = key.slice('companion.'.length);
@@ -286,8 +294,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [started, more, often, piles, balls, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
-        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, bottom, overFull, calm: calm ?? '', kind });
+        const [started, more, often, piles, balls, atYou, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
+        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, atYou, bottom, overFull, calm: calm ?? '', kind });
       } else if (key === POINTER) runtime.readPointer?.({ calm: value });     // (only a runtime with a mode has that)
       else if (key.startsWith(OWN_MODE)) tellMode(key.slice(OWN_MODE.length));
       else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
@@ -417,6 +425,12 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     storage.set(KEYS.bigAttacksOver, String(Boolean(on)));
   }
 
+  // "Less flashing" (engine/less-flashing.js). Off until somebody switches it on.
+  const lessFlashing = () => cache.get(KEYS.lessFlashing) === 'true';
+  function chooseLessFlashing(on) {
+    storage.set(KEYS.lessFlashing, String(Boolean(on)));
+  }
+
   // Whether nobody stays over text and controls (`keepFree` in the overlays' world). Off until somebody switches it on.
   const keepFree = () => cache.get(KEYS.keepFree) === 'true';
   function setKeepFree(on) {
@@ -495,6 +509,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
 
   return {
     storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, opensSettings, setOpensSettings, opens,
-    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
+    overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, lessFlashing, setLessFlashing: chooseLessFlashing, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

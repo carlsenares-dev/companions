@@ -5,6 +5,7 @@ import { LIMITS, bytesIn, isMadeId, readMade, writeMade } from '../engine/made-f
 import { applyPlan } from '../engine/plans.js';
 import { withPlays } from '../engine/plays.js';
 import { bringMoves } from './made-moves.js';
+import { fallSlowly } from './slow-fall.js';
 
 const refuse = why => { throw new Error('This design can\'t be used: ' + why); };
 
@@ -36,6 +37,22 @@ export function checked(given) {
   return refuse('it isn\'t one that was made with Companions.');
 }
 
+// A design with its plan's moves, but only these of them: `only` is { travel, idle, attack, sleep }, a name or a list of names each, and
+// what isn't in there it doesn't have (it sleeps sitting down then, and fights with its sword, as everybody can). How it walks and what it
+// holds stay as they are. Its clothes and what it does in a fight go, for these have files of their own.
+const KINDS = ['travel', 'idle', 'attack', 'sleep'];
+function onlyWith(design, only) {
+  if (!design.plan) refuse('it has no plan to choose moves from.');
+  const { clothes, fight, ...rest } = design, theirs = rest.moves;
+  const moves = Object.fromEntries(Object.entries(theirs).filter(([kind]) => !KINDS.includes(kind)));
+  for (const [kind, given] of Object.entries(only)) {
+    const wanted = [given].flat(), all = KINDS.includes(kind) ? [theirs[kind]].flat() : [], others = wanted.filter(name => !all.includes(name));
+    if (!all.length || others.length) refuse(`its plan has no ${kind}${all.length ? ' called ' + others[0] : ''}.`);
+    if (wanted.length) moves[kind] = Array.isArray(theirs[kind]) ? all.filter(name => wanted.includes(name)) : wanted[0];
+  }
+  return { ...rest, moves };
+}
+
 // For one page: page.starting() is its start, as a promise, while there is one; page.runtime() the runtime once it runs;
 // page.paint brings what the looks of a player skin need (runtime/paint-source.js).
 export function createMade(page) {
@@ -45,15 +62,16 @@ export function createMade(page) {
   const has = id => page.runtime()?.getCompanions().includes(id);
 
   // Resolves to true once it's there to be put on the page, to false when it was removed meanwhile. When it's refused, or
-  // something it needs can't be loaded, it rejects and nothing on the page has changed.
-  async function add(given) {
+  // something it needs can't be loaded, it rejects and nothing on the page has changed. only: just these of its plan's moves (onlyWith).
+  // What its looks need stays away with the others then, until the menu brings it.
+  async function add(given, only = null) {
     const id = given?.id, mine = {}, wanted = () => made.get(id) === mine;
     if (made.has(id)) throw new Error(`There is a companion called ${id} already.`);         // (as the runtime says it)
     made.set(id, mine);
     try {
       mine.coming = (async () => {
-        const design = withPlays(applyPlan(checked(given)));
-        await Promise.all([bringMoves(design), design.plan && page.paint?.()]);
+        const whole = applyPlan(checked(given)), design = withPlays(only ? onlyWith(whole, only) : whole);
+        await Promise.all([bringMoves(design), design.plan && !only && page.paint?.()]);
         mine.design = design;
       })();
       await mine.coming;
@@ -75,5 +93,5 @@ export function createMade(page) {
     await Promise.allSettled([...made.values()].map(one => one.coming));
     return Object.fromEntries([...made].filter(([, one]) => one.design).map(([id, one]) => [id, one.design]));
   }
-  return { add, remove, designs };
+  return { add, remove, designs, fallSlowly(id, times) { const me = page.runtime()?.inspect.all[id]; if (me) fallSlowly(me, times); } };
 }

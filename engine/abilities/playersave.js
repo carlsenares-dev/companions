@@ -4,7 +4,7 @@
 
 import { spotPoint } from '../companion.js';
 import { upInstead } from '../travel.js';
-import { cross, quietTrip } from './playerbridge.js';
+import { DROP, cross, quietTrip } from './playerbridge.js';
 import { plunge, duckOff } from './playerplunge.js';
 
 const NEAR = 22;                 // of its pixels to the side at most for a hop into the little pool
@@ -13,6 +13,7 @@ export default {
   label: 'Pool landing',
   size: 'medium',
   down: true,
+  needs: { down: DROP + 2 },
   smallTrip: (me, dx, dy) => dy >= 4 * me.s && Math.abs(dx) <= NEAR * me.s,
   async travel(spot, g, from) {
     const me = g.me;

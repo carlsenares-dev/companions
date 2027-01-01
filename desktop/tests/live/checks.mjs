@@ -85,7 +85,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   // (weather: with no choice it would snow now and then by itself.)
-  const QUIET = { 'desktop.hinted': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off' };
+  const QUIET = { 'desktop.hinted': '1', 'desktop.flashingTold': '1', 'desktop.axOffered': 'again', language: 'en', weather: 'off' };
   const STILL = { ...QUIET, ...Object.fromEntries(PLAYERS.map(id => [`companion.${id}`, JSON.stringify({ activity: 'still' })])) };
 
   // ---------- results ----------
@@ -1180,7 +1180,7 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     async function seesPage(what, sees) {
       for (const end = now() + 10000; ; await sleep(250)) {
         const page = await byHand({ do: 'look' });
-        if (sees(page)) return;
+        if (sees(page)) return page;
         if (now() > end) throw new Error(`${what}: the settings window shows ${page.title}, editor ${page.editor ? 'open' : 'closed'}`);
       }
     }
@@ -1237,6 +1237,10 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
         player = await dropSkin(skin);
         await newFile('companion', player);
         await drop(STRIPE);
+        // (Whoever drops a file is asked first, and until then nothing of it is kept.)
+        const { asks } = await seesPage('the question before a file is opened', page => page.asks);
+        if (app.keptFiles().length !== kept.size) throw new Error('the block was kept before anybody said that it may be opened');
+        await press(asks);
         block = (await newFile('companion-block')).id;
         await seesPage('the block import returns to Make your own', page => page.title === STRINGS['made.entry']);
         await press(`roster:${player}`, 'kind:blocks', blockChoice(block));

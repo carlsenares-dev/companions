@@ -1,12 +1,12 @@
 // One of the made-up pages in a real browser, for what looks at it there (live.mjs, costs.mjs). Only for a Mac nobody
 // works on: they open in front of everything.
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findBrowser } from '../../../web/test/browser.mjs';
+import { startBrowser } from '../../../web/test/browser.mjs';
 import { sleep } from '../../../web/test/harness.mjs';
 
 export const PAGES = fileURLToPath(new URL('./pages/', import.meta.url));
@@ -29,7 +29,7 @@ export async function served(file, look) {
 export const BROWSERS = {
   async chrome(url) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-lines-live-'));
-    const child = spawn(findBrowser(), ['--mute-audio', '--disable-audio-output', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`, '--window-position=40,60', '--window-size=1200,760', url], { stdio: 'ignore' });
+    const child = startBrowser([`--user-data-dir=${profile}`, '--window-position=40,60', '--window-size=1200,760', url], { isHidden: false, stdio: 'ignore' });
     await sleep(6000);
     return { pid: child.pid, async close() { child.kill(); await sleep(1500); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
   },

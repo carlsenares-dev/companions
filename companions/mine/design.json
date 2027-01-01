@@ -240,17 +240,23 @@
  "moves": {
   "walk": "spikeroll",
   "travel": [
-   "blast"
+   "blast",
+   "flagfloat"
   ],
   "attack": "stepon",
   "sleep": "tilenap",
   "idle": [
    "minefield",
    "fiftyfifty",
-   "nextdoor"
+   "nextdoor",
+   "spikesin"
   ],
   "no": [
-   "lean"
+   "lean",
+   "lounge",
+   "sunglasses",
+   "chair",
+   "think"
   ]
  },
  "outfits": [

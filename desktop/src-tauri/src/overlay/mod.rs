@@ -25,6 +25,7 @@
 //! under the lock. Commands are async, so they never block the UI thread.
 
 mod desktop;
+pub(crate) mod cover;
 mod lease;
 mod press;
 mod reloads;
@@ -87,6 +88,8 @@ const AWAY_MS: u64 = 3_600_000;
 pub const OVER_FULL_SCREEN: &str = "desktop.overFullScreen";
 /// A primary page has drawn the first-start hint.
 pub(crate) const HINTED: &str = "desktop.hinted";
+/// A primary page has drawn the notice about flashing light (`panel::FLASHING_NOTICE`).
+pub(crate) const FLASHING_TOLD: &str = "desktop.flashingTold";
 /// The settings of the weather that say whether there are snowballs to throw (runtime/weather.js).
 const WEATHER: &str = "weather";
 const WEATHER_CALM: &str = "weather.calm";
@@ -504,8 +507,9 @@ pub struct Look {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum HostEvent {
     Pause,
-    /// An attached page became primary. It takes over pending messages and design validation.
-    FirstStart { hint: Option<Hint>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
+    /// An attached page became primary: it takes over pending messages and design validation. Or it is the one to say the notice
+    /// now (`sync_notice`).
+    FirstStart { hint: Option<Hint>, notice: Option<&'static str>, offer: Option<Offer>, revisions: Option<BTreeMap<String, u64>> },
     /// With the number of this stretch, for the lists of where clicks are taken (`lease.rs`).
     Resume { stretch: u64 },
     /// What is on this monitor now (only sent when it changed), and the window a person drags just now.
@@ -519,6 +523,9 @@ pub enum HostEvent {
     /// pointer since the last one (a key or a click somewhere), which wakes sleepers. `worked`: time since the
     /// person last worked anywhere (`work::Work`).
     Idle { ms: u64, active: bool, worked: u64 },
+    /// Whether nobody else could be watching the screen now, for a page that asks (`cover.rs`): null when that can't be told. As it was
+    /// at that time (the computer's, in milliseconds since 1970): it can take a while until a page comes to read it.
+    Alone { alone: Option<bool>, at: u64 },
     /// The cursor moved over this overlay while it ignores the mouse (or a companion dragged in
     /// from another monitor follows it); `pressed`: a mouse button is down (a drag, a click).
     Pointer { x: f64, y: f64, pressed: bool },
@@ -600,6 +607,9 @@ pub struct OverlayConfig {
     report_made: bool,
     /// Said once by a companion on the primary monitor at the app's first start.
     hint: Option<Hint>,
+    /// Said by a companion until somebody has clicked it, after the hint: some animations flash. On the primary monitor, or where
+    /// somebody is (`State::says_notice`).
+    notice: Option<&'static str>,
     /// Offered once by a companion on the primary monitor, a while after it appears.
     offer: Option<Offer>,
     /// Whose click opens the settings until it is switched (`desktop.clickOpens.<id>`): the
@@ -636,6 +646,7 @@ pub struct Offer {
 #[serde(rename_all = "camelCase")]
 pub enum FirstStart {
     Hint,
+    Flashing,
     Accessibility,
 }
 
@@ -683,6 +694,8 @@ struct Overlay {
     lease: lease::Lease,
     /// The last grab its pages spoke of (`press.rs`): their numbers count up.
     grabs: u64,
+    /// Its page wants to know whether the person is alone (`cover.rs`).
+    asked: cover::Question,
     accepting: bool,
     /// Something fills this monitor (a video, a game), and whose window that is, as far as it is known (`fills`).
     fullscreen: bool,
@@ -721,6 +734,7 @@ impl Overlay {
             answered: None,
             lease: lease::Lease::default(),
             grabs: 0,
+            asked: cover::Question::default(),
             accepting: false,
             fullscreen: false,
             filled_by: None,
@@ -988,6 +1002,7 @@ struct State {
     /// When the cursor last moved (for telling other input from pointer moves).
     moved_at: Instant,
     work: work::Work,
+    watch: cover::Watch,
     snowballs: Snowballs,
     sizes: Sizes,
     cast: Cast,
@@ -1012,6 +1027,10 @@ struct State {
     on_top: desktop::OnTop,
     /// The first-start hint, until the primary overlay's page says it showed.
     hint: Option<Hint>,
+    /// The notice about flashing light, until somebody has clicked it.
+    notice: Option<&'static str>,
+    /// The overlay whose page has been given the notice to say (`says_notice`).
+    notice_at: Option<String>,
     /// The offer, until the primary overlay's page says it showed.
     offer: Option<Offer>,
     power: PowerState,
@@ -1028,6 +1047,16 @@ impl State {
     fn present(&self) -> Vec<String> {
         self.cast.members.iter().filter(|m| self.overlays.iter().any(|o| o.monitor.id == m.monitor && o.present()))
             .map(|m| m.id.clone()).collect()
+    }
+
+    /// Whose page is to say the notice about flashing light: the one that has it for as long as somebody is there to say it, else
+    /// the first one with somebody, the primary before the others.
+    fn says_notice(&self) -> Option<&str> {
+        self.notice?;
+        let able: Vec<&str> = self.overlays.iter()
+            .filter(|o| !o.paused && o.events.is_some() && self.cast.members.iter().any(|m| m.monitor == o.monitor.id && m.failed.is_none()))
+            .map(|o| o.label.as_str()).collect();
+        able.iter().find(|&&label| self.notice_at.as_deref() == Some(label)).or(able.first()).copied()
     }
 }
 
@@ -1073,6 +1102,7 @@ impl Overlays {
             drag: None,
             moved_at: Instant::now(),
             work: work::Work::new(Instant::now()),
+            watch: cover::Watch::default(),
             snowballs: Snowballs::default(),
             sizes: Sizes::default(),
             hand: press::Hand::default(),
@@ -1088,6 +1118,8 @@ impl Overlays {
             next_label: 0,
             on_top: desktop::OnTop::default(),
             hint: None,
+            notice: None,
+            notice_at: None,
             offer: None,
             power,
             over_full_screen: over_full_screen(None),
@@ -1109,6 +1141,11 @@ impl Overlays {
     /// A line for a companion on the primary monitor to say once, when its page starts.
     pub fn offer_hint(&self, hint: Hint) {
         self.shared.lock().hint = Some(hint);
+    }
+
+    /// The same for the notice about flashing light, which comes after the hint and stays until somebody has clicked it.
+    pub fn offer_notice(&self, notice: &'static str) {
+        self.shared.lock().notice = Some(notice);
     }
 
     /// Something for a companion on the primary monitor to offer once, a while after its page
@@ -1552,18 +1589,14 @@ impl Overlays {
             let mut st = self.shared.lock();
             let active = !self.shared.config.away && pressed_somewhere(crate::system::idle_ms(), st.moved_at.elapsed());
             let now = Instant::now();
-            if let Some(age) = typed {
-                st.work.typed(Duration::from_millis(age), now);
-            }
-            if let Some((count, age)) = presses {
-                st.work.presses(count, Duration::from_millis(age), now);
-            }
+            st.work.heard(typed, presses, now);
             let worked = if self.shared.config.away { AWAY_MS } else { st.work.since(now).as_millis() as u64 };
             for o in st.overlays.iter().filter(|o| !o.paused && o.ready()) {
                 o.send(HostEvent::Idle { ms, active, worked });
             }
             transfer::wander(&self.shared, &mut st);
             self.shared.sync_apps(&st);
+            self.shared.sync_notice(&mut st);
             let memory = self.shared.sync_memory(&mut st);
             (std::mem::replace(&mut st.split, split) != split, memory)
         };
@@ -1652,6 +1685,19 @@ impl Shared {
             self.log(json!({ "kind": "memory", "overlay": o.label, "low": low }));
         }
         changes
+    }
+
+    /// The notice about flashing light goes where somebody can say it: whoever should have said it may have gone to another
+    /// monitor, or never was on the primary.
+    fn sync_notice(&self, st: &mut State) {
+        let at = st.says_notice().map(str::to_owned);
+        if at == st.notice_at {
+            return;
+        }
+        if let Some(o) = st.overlays.iter().find(|o| at.as_ref() == Some(&o.label)) {
+            o.send(HostEvent::FirstStart { hint: None, notice: st.notice, offer: None, revisions: None });
+        }
+        st.notice_at = at;
     }
 
     /// The power mode every page paces its frames by, and the display pause, from the system's
@@ -1765,6 +1811,7 @@ impl Shared {
         if cfg!(windows) {
             watch_input(&mut st, now, || Duration::from_millis(crate::system::idle_ms()));
         }
+        cover::work(self, &mut st, now, || (crate::system::typed_ms(), crate::system::presses()));
         press::tick(&mut st, now);
         let mut switches = self.expire(&mut st, now);
         switches.extend(self.released(&mut st, |o| o.native.as_ref().is_some_and(platform::lets_through)));
@@ -1959,6 +2006,7 @@ fn page_gone(shared: &Shared, st: &mut State, label: &str, why: &str) -> bool {
         o.answered = None;
         o.delivery = Delivery::default();
         o.lease.lost();
+        o.asked = cover::Question::default();
         o.drew = false;
         o.made_revs.clear();
     }
@@ -2065,7 +2113,7 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
     if validate {
         o.made_revs = made.files.iter().map(|file| (file.id.clone(), file.rev)).collect();
     }
-    let config = OverlayConfig {
+    let mut config = OverlayConfig {
         label: o.label.clone(),
         report_first_frame: cfg!(target_os = "macos"),
         page,
@@ -2083,15 +2131,20 @@ fn attach_page(parts: &Parts<'_>, label: &str, events: impl FnOnce(u64) -> Resul
         made,
         report_made: o.monitor.primary && validate,
         hint: if o.monitor.primary { *hint } else { None },
+        notice: None, // (below)
         offer: if o.monitor.primary { *offer } else { None },
         click_opens_by_default: crate::cast::DEFAULT_CAST,
         paused: o.paused,
         power: power.mode,
         debug: DebugFlags { log: shared.logging(), freeze: shared.config.freeze, measure: shared.config.measure, fps: shared.config.fps },
     };
+    if st.says_notice() == Some(label) {
+        config.notice = st.notice;
+        st.notice_at = Some(label.to_owned());
+    }
     shared.log(json!({
         "kind": "attach", "overlay": config.label, "companions": config.companions.len(), "paused": config.paused,
-        "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "offer": config.offer,
+        "settings": config.store.len(), "mode": config.mode.state.mode, "hint": config.hint.is_some(), "notice": config.notice.is_some(), "offer": config.offer,
     }));
     // The world the page starts with (later ones are logged as they are sent).
     if let Some(world) = &config.world {
@@ -2174,7 +2227,8 @@ pub async fn page_alive(window: WebviewWindow, overlays: tauri::State<'_, Overla
     Ok(())
 }
 
-/// The current primary page asks if a message is still due, then acknowledges a drawn bubble.
+/// The current primary page asks if a message is still due, then acknowledges a drawn bubble. The notice about flashing is for the
+/// page that `State::says_notice` names, and a click on it counts from any.
 #[tauri::command]
 pub async fn first_start(
     window: WebviewWindow,
@@ -2195,7 +2249,7 @@ pub async fn first_start(
             }
         }
         if shown {
-            settings.set(HINTED, "1").map_err(|e| e.to_string())?;
+            settings.set(if matches!(kind, FirstStart::Flashing) { FLASHING_TOLD } else { HINTED }, "1").map_err(|e| e.to_string())?;
         }
         Ok(true)
     })?;
@@ -2214,11 +2268,21 @@ fn first_start_from(
     accept: impl FnOnce(Option<Offer>) -> Result<bool, String>,
 ) -> Result<bool, String> {
     let mut st = shared.lock();
-    if !st.overlays.iter().any(|o| o.label == label && o.monitor.primary && o.lease.is_from(page)) {
+    let Some(is_primary) = st.overlays.iter().find(|o| o.label == label && o.lease.is_from(page)).map(|o| o.monitor.primary) else {
+        return Ok(false);
+    };
+    if matches!(kind, FirstStart::Flashing) {
+        if !shown && st.says_notice() != Some(label) {
+            // (That page is done with it until it is told again.)
+            st.notice_at.take_if(|at| at.as_str() == label);
+            return Ok(false);
+        }
+    } else if !is_primary {
         return Ok(false);
     }
     let offer = match kind {
         FirstStart::Hint if st.hint.is_some() => None,
+        FirstStart::Flashing if st.notice.is_some() => None,
         FirstStart::Accessibility if st.offer.is_some() => st.offer,
         _ => return Ok(false),
     };
@@ -2226,6 +2290,7 @@ fn first_start_from(
     if accepted && shown {
         match kind {
             FirstStart::Hint => st.hint = None,
+            FirstStart::Flashing => st.notice = None,
             FirstStart::Accessibility => st.offer = None,
         }
     }
@@ -3055,30 +3120,33 @@ mod tests {
     }
 
     #[test]
-    fn both_first_start_messages_survive_replacing_the_page_until_acknowledged() {
+    fn all_first_start_messages_survive_replacing_the_page_until_acknowledged() {
         with_two_overlays("first-start", |parts| {
             parts.overlays.offer_hint(Hint { click: "Click me", tray: "Look there" });
+            parts.overlays.offer_notice("Some of it flashes");
             let shared = &parts.overlays.shared;
             shared.lock().offer = Some(Offer { text: "Click for icons", after_ms: 1000, part: "accessibility" });
             let label = "overlay-0";
+            put(parts, "bit", "display:0");
             let attach = |label| attach_page(parts, label, |_| Ok(Channel::new(|_| Ok(())))).unwrap();
             let first = attach(label);
-            assert!(first.hint.is_some() && first.offer.is_some());
-            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+            assert!(first.hint.is_some() && first.notice.is_some() && first.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Flashing, FirstStart::Accessibility] {
                 assert!(first_start_from(shared, label, first.page, kind, false, |_| Ok(true)).unwrap());
             }
             parts.overlays.page_lost(label, "reload");
             let other = attach("overlay-1");
-            assert!(other.hint.is_none() && other.offer.is_none());
+            assert!(other.hint.is_none() && other.notice.is_none() && other.offer.is_none());
             // The other display becomes primary and a new page attaches.
             {
                 let mut st = shared.lock();
                 st.overlays[0].monitor.primary = false;
                 st.overlays[1].monitor.primary = true;
             }
+            put(parts, "bit", "display:1");
             let replacement = attach("overlay-1");
-            assert!(replacement.hint.is_some() && replacement.offer.is_some());
-            for kind in [FirstStart::Hint, FirstStart::Accessibility] {
+            assert!(replacement.hint.is_some() && replacement.notice.is_some() && replacement.offer.is_some());
+            for kind in [FirstStart::Hint, FirstStart::Flashing, FirstStart::Accessibility] {
                 let say = |label, page| first_start_from(shared, label, page, kind, true, |_| Ok(true)).unwrap();
                 assert!(!say(label, first.page));
                 assert!(!say("overlay-1", other.page));
@@ -3086,7 +3154,64 @@ mod tests {
                 assert!(!say("overlay-1", replacement.page));
             }
             let after = attach("overlay-1");
-            assert!(after.hint.is_none() && after.offer.is_none());
+            assert!(after.hint.is_none() && after.notice.is_none() && after.offer.is_none());
+        });
+    }
+
+    /// On that monitor from now on, whether it was on screen before or not.
+    fn put(parts: &Parts<'_>, id: &str, monitor: &str) {
+        let mut st = parts.overlays.shared.lock();
+        let State { cast, rng, .. } = &mut *st;
+        if !cast.add(id, monitor, Instant::now(), rng) {
+            cast.get_mut(id).unwrap().moves_to(monitor.into());
+        }
+    }
+
+    #[test]
+    fn the_notice_is_said_where_somebody_is_and_read_everywhere() {
+        with_two_overlays("notice", |parts| {
+            parts.overlays.offer_notice("Some of it flashes");
+            let shared = &parts.overlays.shared;
+            put(parts, "bit", "display:1");
+            let (left, left_heard) = attached(parts, "overlay-0");
+            let (right, right_heard) = attached(parts, "overlay-1");
+            assert!(left.notice.is_none() && right.notice.is_some(), "nobody is on the primary monitor");
+            let asks = |(label, page): (&str, u64), read| first_start_from(shared, label, page, FirstStart::Flashing, read, |_| Ok(true)).unwrap();
+            let (left, right) = (("overlay-0", left.page), ("overlay-1", right.page));
+            // A look, as once a second: how many were told that it's for them now, left and right.
+            let look = || {
+                shared.sync_notice(&mut shared.lock());
+                [&left_heard, &right_heard].map(|heard| {
+                    let told = only(heard, &["firstStart"]);
+                    heard.lock().unwrap().clear();
+                    assert!(told.iter().all(|event| event["notice"] == "Some of it flashes" && event["hint"].is_null() && event["offer"].is_null()));
+                    told.len()
+                })
+            };
+            let may = || [asks(left, false), asks(right, false)];
+            assert_eq!((look(), may()), ([0, 0], [false, true]));
+            put(parts, "bit", "display:0");
+            assert_eq!((look(), may()), ([1, 0], [true, false]), "it goes along with the only one there is");
+            put(parts, "duck", "display:1");
+            assert_eq!((look(), may()), ([0, 0], [true, false]), "one page alone");
+            shared.lock().overlays[0].paused = true;
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "the first monitor is hidden");
+            shared.lock().overlays[0].paused = false;
+            assert_eq!((look(), may()), ([0, 0], [false, true]), "it stays where it is being said");
+            for id in ["bit", "duck"] {
+                shared.lock().cast.remove(id);
+            }
+            assert_eq!((look(), may()), ([0, 0], [false, false]));
+            put(parts, "bit", "display:1");
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "somebody is there again");
+            // Away for a moment only, and the page asked in that moment.
+            shared.lock().cast.remove("bit");
+            assert_eq!(may(), [false, false]);
+            put(parts, "bit", "display:1");
+            assert_eq!((look(), may()), ([0, 1], [false, true]), "it is told again");
+            put(parts, "duck", "display:0");
+            assert!(asks(left, true), "a click counts on either");
+            assert_eq!((look(), may(), asks(right, true)), ([0, 0], [false, false], false));
         });
     }
 
@@ -4053,6 +4178,144 @@ mod tests {
             assert!(asked() && d.shared.lock().work.since(Instant::now()) < Duration::from_secs(1));
             set("weather", "off");
             assert!(!asked());
+        });
+    }
+
+    /// That page asks, once more each time.
+    fn asks_now(d: &Desk<'_>, page: usize, snow: cover::Snow, now: Instant) -> bool {
+        d.lists.set(d.lists.get() + 1);
+        cover::asks(d.shared, &format!("overlay-{page}"), (d.pages[page], d.lists.get()), snow, now).unwrap()
+    }
+
+    #[test]
+    fn a_page_hears_whether_anybody_could_be_watching_only_as_long_as_it_asks() {
+        at_a_desk("alone", |d| {
+            use cover::Snow;
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let heard = |page: usize| only(&d.heard[page], &["alone"]).iter().map(|e| e["alone"].clone()).collect::<Vec<_>>();
+            let look = |in_call, ms| cover::goes_on(d.shared, at(ms)) && { cover::tell(d.shared, in_call, 1234, at(ms)); true };
+            let sees = |full: &[&str], monitors: Vec<Monitor>| {
+                d.shared.lock().snapshot = Some(Arc::new(Snapshot { monitors, fullscreen: full.iter().map(|id| id.to_string()).collect(), ..Snapshot::default() }));
+            };
+            let both = d.shared.lock().monitors.clone();
+            sees(&[], both.clone());
+            assert!(!look(Some(false), 0), "nobody asked: nobody looks");
+            assert!(!cover::asks(d.shared, "overlay-0", (d.pages[0] + 100, 1), Snow::None, start).unwrap(), "from another page");
+            assert!(asks_now(d, 0, Snow::None, start), "somebody has to begin to look");
+            assert!(!asks_now(d, 0, Snow::None, at(1000)) && !asks_now(d, 1, Snow::Comes, at(1000)), "once for all of them");
+            for (in_call, alone) in [(Some(false), json!(true)), (Some(true), json!(false)), (None, Value::Null)] {
+                assert!(look(in_call, 1500));
+                assert_eq!((heard(0).last(), heard(1).last()), (Some(&alone), Some(&alone)));
+            }
+            assert_eq!(only(&d.heard[0], &["alone"])[0]["at"], json!(1234));
+            // Full screen on the other monitor counts, whoever asked, also where the system says nothing about a call, and before the overlays follow.
+            for in_call in [Some(false), None] {
+                d.shared.lock().overlays[1].fullscreen = true;
+                assert!(look(in_call, 1500));
+                assert_eq!(heard(0).last(), Some(&json!(false)));
+                d.shared.lock().overlays[1].fullscreen = false;
+                sees(&["display:9"], both.clone());
+                assert!(look(in_call, 1500));
+                assert_eq!(heard(0).last(), Some(&json!(false)), "on a monitor that has no overlay yet");
+                sees(&[], both.clone());
+            }
+            // It isn't known what is on the screens: just awake, without any monitor, or while they change.
+            let unknown = |why: &str| {
+                assert!(look(Some(false), 1500));
+                assert_eq!(heard(0).last(), Some(&Value::Null), "{why}");
+                assert!(look(Some(true), 1500));
+                assert_eq!(heard(0).last(), Some(&json!(false)), "{why}, in a call");
+            };
+            d.shared.lock().waiting_for_desktop = true;
+            unknown("awake");
+            d.shared.lock().waiting_for_desktop = false;
+            sees(&[], Vec::new());
+            unknown("no monitor");
+            sees(&[], both);
+            d.shared.lock().rebuild = true;
+            unknown("another monitor");
+            d.shared.lock().rebuild = false;
+            assert!(look(Some(false), 1500));
+            assert_eq!(heard(0).last(), Some(&json!(true)));
+            // One doesn't want to know any more, the other just asks no more. Then nobody looks, until somebody asks again.
+            asks_now(d, 1, Snow::Over, at(2000));
+            let before = heard(1).len();
+            assert!(look(Some(false), 3900));
+            assert_eq!(heard(1).len(), before);
+            assert!(!look(Some(false), 4000));
+            assert!(asks_now(d, 0, Snow::None, at(4100)));
+            // Its page is gone.
+            d.parts.overlays.page_lost("overlay-0", "test");
+            assert!(!look(Some(false), 4200));
+        });
+    }
+
+    #[test]
+    fn a_question_that_was_overtaken_changes_nothing_and_each_page_hears_of_the_last_work_once() {
+        at_a_desk("overtaken", |d| {
+            use cover::Snow;
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let look = |ms: u64, typed: u64| cover::work(d.shared, &mut d.shared.lock(), at(ms), || (Some(typed), None));
+            let told = |page: usize| only(&d.heard[page], &["idle"]).iter().map(|e| e["worked"].as_u64().unwrap()).collect::<Vec<_>>();
+            let ask = |page: usize, seq, snow| cover::asks(d.shared, &format!("overlay-{page}"), (d.pages[page], seq), snow, start).unwrap();
+            d.shared.lock().work = work::Work::new(start - Duration::from_secs(60));
+            ask(0, 2, Snow::Comes);
+            ask(0, 1, Snow::None);
+            look(0, 60_000);
+            assert_eq!(told(0), [60_000], "the older one came later");
+            // A key, which the first page hears of. Then the second one begins.
+            look(40, 0);
+            assert_eq!((told(0).len(), told(1).len()), (2, 0));
+            ask(1, 1, Snow::Comes);
+            look(80, 40);
+            assert_eq!(told(1), [40]);
+            ask(1, 2, Snow::Comes);
+            look(120, 80);
+            assert_eq!(told(1).len(), 1, "it goes on, and nothing is new");
+        });
+    }
+
+    #[test]
+    fn while_big_snow_comes_its_page_hears_of_work_as_soon_as_it_is_seen() {
+        at_a_desk("work-at-once", |d| {
+            let start = Instant::now();
+            let at = |ms: u64| start + Duration::from_millis(ms);
+            let look = |ms: u64, typed: Option<u64>, presses: Option<(u32, u64)>| cover::work(d.shared, &mut d.shared.lock(), at(ms), || (typed, presses));
+            let told = |page: usize| only(&d.heard[page], &["idle"]).iter().map(|e| e["worked"].as_u64().unwrap()).collect::<Vec<_>>();
+            let ask = |snow| asks_now(d, 0, snow, start);
+            d.shared.lock().work = work::Work::new(start - Duration::from_secs(60));
+            ask(cover::Snow::None);
+            cover::work(d.shared, &mut d.shared.lock(), start, || panic!("nothing comes yet"));
+            ask(cover::Snow::Comes);
+            look(0, Some(60_000), None);
+            assert_eq!(told(0), [60_000], "where it stands");
+            look(40, Some(60_040), None);
+            look(80, Some(60_080), None);
+            assert_eq!(told(0).len(), 1, "nothing new");
+            look(120, Some(5), None);
+            assert_eq!(told(0)[1..], [5], "a key");
+            look(125, Some(0), None);
+            look(160, Some(45), None);
+            look(200, Some(84), None);
+            assert_eq!(told(0).len(), 2, "the same key, a millisecond more or less");
+            // A press somewhere else goes on, and its end is news as well.
+            d.shared.lock().work.pressed(false, at(240));
+            look(240, None, None);
+            look(280, None, None);
+            assert_eq!(told(0)[2..], [0, 0]);
+            d.shared.lock().work.released(at(310));
+            look(320, None, None);
+            look(360, None, None);
+            assert_eq!(told(0)[4..], [10]);
+            // One so short that only the system counted it.
+            look(400, None, Some((7, 5000)));
+            look(700, None, Some((8, 120)));
+            assert_eq!(told(0)[5..], [120]);
+            assert!(told(1).is_empty(), "the other page asked for nothing");
+            // It holds three seconds.
+            cover::work(d.shared, &mut d.shared.lock(), at(3000), || panic!("nobody asks any more"));
         });
     }
 

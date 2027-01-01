@@ -526,7 +526,8 @@ test('Replace waits for the copied settings and leaves both files when only that
   await m.take(file('two.json', companion(A, 'Nova', 'Two.')));
   runtime.setCompanion(A, { size: 2, skin: 'gold' });
   let asked;
-  runtime.isSaved = id => { asked = id; return write.promise; };
+  // (Before its file is there it's asked whether the list of what was opened is kept: that goes through.)
+  runtime.isSaved = async id => { if (!m.text(id)) return true; asked = id; return write.promise; };
   const done = m.press(m.rows()[0], 'Replace Nova');
   await tick();
   const [now] = besides(m);

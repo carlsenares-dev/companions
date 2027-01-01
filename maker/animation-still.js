@@ -2,14 +2,16 @@
 import { laidFlat } from '../engine/at-rest.js';
 import { drawCompanion, makeCompanion, rigOf } from '../engine/companion.js';
 import { env } from '../engine/core.js';
-import { plays, shapeIn } from '../engine/play-pictures.js';
+import { goesWith, shapeIn } from '../engine/play-pictures.js';
 import { lookFor } from '../engine/skins.js';
 import { lazyPicture } from '../ui/portrait.js';
 import { GROUND, groundAt, scaleFor } from './film-moves.js';
 import { measure } from './stage-world.js';
+import { drawSceneStill } from './scene-still.js';
 
 // The size and ground of tools/stills/film.js, measured on the companion as it came.
 const SIZE = { w: 236, h: 116 }, scales = new WeakMap();
+const ground = size => size.scale ? GROUND : 'rgba(138,138,138,.42)';
 function scaleOf(base) {
   if (!scales.has(base)) {
     const { up, side } = measure(makeCompanion(base, 1));
@@ -62,14 +64,18 @@ export function animationStill(base, alone, skin, paint, size = SIZE) {
     if (why || !play) return picture;
     const me = makeCompanion(design, size.scale ?? scaleOf(base));
     me.look = lookFor(design, skin, paint);
-    if (!plays(me, play)) return picture;
+    if (!goesWith(me, play)) return picture;
+    if (play.scene) {
+      drawSceneStill(me, play, picture, ground(size));
+      return picture;
+    }
     const best = mostChanged(me, play);
     if (!best) return picture;
     me.pose.variant = best.variant;
     me.shape = best.shape;
     me.x = Math.round(size.w / 2); me.y = size.h - (size.scale ? groundAt(me.s) : 3 * me.s);
     const ctx = canvas.getContext('2d'), before = env.ctx;
-    ctx.fillStyle = size.scale ? GROUND : 'rgba(138,138,138,.42)';
+    ctx.fillStyle = ground(size);
     ctx.fillRect(0, me.y, size.w, size.h);
     env.ctx = ctx;
     try { drawCompanion(me, 0); } finally { env.ctx = before; }

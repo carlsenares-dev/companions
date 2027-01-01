@@ -223,7 +223,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "handwalk",
-    "travel": ["tailpull"],
+    "travel": ["tailpull", "palmseat"],
     "no": ["lean"],
     "attack": "tailflick",
     "sleep": "handheld",

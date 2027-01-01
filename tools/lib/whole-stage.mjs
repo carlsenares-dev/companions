@@ -8,7 +8,7 @@ import { PaintedCanvas, design, pretendClock } from '../live-runtime.mjs';
 import { createShow } from '../../maker/stage-show.js';
 import { createStage } from '../../maker/stage-link.js';
 
-export function whole(t, { size: [width, height] = [340, 220], check = async d => ({ design: d, notes: [] }) } = {}) {
+export function whole(t, { size: [width, height] = [340, 220], check = async (d, scenes) => ({ design: d, notes: [], scenes }) } = {}) {
   const { clock, step, now } = pretendClock(), were = {}, told = [], seers = new Set(), consoleError = console.error;
   const put = (name, value) => { were[name] = Object.getOwnPropertyDescriptor(globalThis, name); Object.defineProperty(globalThis, name, { value, configurable: true, writable: true }); };
   let hear = null, frame = null, ending = Promise.resolve();
@@ -30,7 +30,7 @@ export function whole(t, { size: [width, height] = [340, 220], check = async d =
       await ending;                                            // (a page has one runtime: the last frame's has to be gone)
       if (own.gone) return;
       const show = own.show = createShow({ canvas: new PaintedCanvas(), clock, check, view: () => ({ width, height, dpr: 1, unit: 1 }), scenery() {}, tell, bring: async ids => Object.fromEntries(ids.map(id => [id, design(id)])) });
-      own.does = { design: m => show.show(m.design, m.text, m.begins), play: m => show.play(String(m.key), m.call), loop: m => show.loop(m.id, m.design, m.call, m.picture), wear: m => show.wear(m), blink: () => show.blink(), pointer() {}, ground() {}, tour: m => show.tour(m.on), rest: m => { resting = !!m.on; show.rest(resting); } };
+      own.does = { design: m => show.show(m.design, m.text, m.begins, m.scenes), play: m => show.play(String(m.key), m.call), loop: m => show.loop(m.id, m.design, m.call, m.picture), wear: m => show.wear(m), blink: () => show.blink(), pointer() {}, ground() {}, tour: m => show.tour(m.on), rest: m => { resting = !!m.on; show.rest(resting); } };
       beats = setInterval(() => { if (!resting) tell('beat'); }, 1000);
       tell('ready');
     };

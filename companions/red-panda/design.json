@@ -245,7 +245,7 @@
   "outfits": ["head"],
   "moves": {
     "walk": "patter",
-    "travel": ["bamboobend"],
+    "travel": ["bamboobend", "bowingcane"],
     "no": ["lean"],
     "attack": "bellyflop",
     "sleep": "tailnap",

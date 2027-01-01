@@ -19,12 +19,11 @@
 import { ability, registerAbilities } from '../engine/abilities.js';
 import { attackOf } from '../engine/acts.js';
 import { setShape } from '../engine/companion.js';
-import { Cancelled, isCurrent } from '../engine/core.js';
+import { Cancelled, isCurrent, stoppable } from '../engine/core.js';
 import { isSwitched } from '../engine/play-moments.js';
 import { playName } from '../engine/play-pictures.js';
 import '../engine/plays.js';                                   // (first: it brings what is guarded here)
 import { bringPlayer, playsFor } from '../engine/plays-here.js';
-import { stoppable } from '../engine/pointer.js';
 import { walkOn } from '../engine/travel.js';
 
 const player = playsFor({ plays: [null] });                    // (what the engine gets for any design that has some)
@@ -62,8 +61,14 @@ bringPlayer({
   dazedIn: (play, me, face) => player.dazedIn(play, me, face, fault),
   playNow: (me, as) => safely(me, first(me, play => play.as === as), () => player.playNow(me, as)),
   playOf: (me, name) => safely(me, first(me, play => playName(me.design, play) === name), () => player.playOf(me, name)),
-  // (Without room it isn't picked: idle-room.js. What asks for edgesSeen sees to an error itself: reachOf in companion.js.)
-  roomOf: (play, design, edges) => safely({ design }, play, () => player.roomOf(play, design, edges), { local: false }),
+  // (One that can't be measured has room nowhere.)
+  playHere: (me, what, at) => safely(me, first(me, play => play.as === what || playName(me.design, play) === what), () => player.playHere(me, what, at, fault)),
+  spotToPlay: (me, play) => safely(me, play, () => player.spotToPlay(me, play, fault)),
+  walkHere: (me, ledge, toX) => safely(me, first(me, play => play.as === 'walk'), () => player.walkHere(me, ledge, toX, fault)),
+  hopHere: (me, end, s, onto) => safely(me, first(me, play => play.as === 'hop'), () => player.hopHere(me, end, s, onto, fault)),
+  pointerHere: (me, now) => safely(me, first(me, play => play.as === 'pointer'), () => player.pointerHere(me, now, fault), false),
+  edgesIn: (me, play) => player.edgesIn(me, play, fault),
+  boxIn: (me, play) => player.boxIn(me, play, fault),
 
   async walkIn(play, ledge, toX, g, options) {
     let there;
@@ -76,7 +81,7 @@ bringPlayer({
   attackIn: play => async (g, mite) => {
     if (await inRun(g, play, () => player.attackIn(play)(whileIn(g, play), mite))) return;
     turnBack(g.me);
-    if (mite.alive && !mite.foe) await attackOf(g.me)(g, mite);
+    if (mite.alive && !mite.foe) await attackOf(g.me, true)(g, mite);
   },
 
   attackTime: (me, play) => safely(me, play, () => player.attackTime(me, play)),
@@ -131,8 +136,8 @@ export function guardNamedPlays(design) {
     if (!its || guarded.has(its)) continue;
     const safe = its.travel ? {
       ...its, travel: (spot, g, from) => its.travel(spot, g, from, fault),
-      goes: (me, spot, from) => safely(me, first(me, play => play.id === id), () => its.goes(me, spot, from), false),
-    } : { ...its, idle: async g => {
+      goes: (me, spot, from) => safely(me, first(me, play => play.id === id), () => its.goes(me, spot, from, fault), false),
+    } : { ...its, room: me => safely(me, first(me, play => play.id === id), () => its.room(me, fault), false), idle: async g => {
       if (!await inRun(g, first(g.me, play => play.id === id), () => its.idle(g))) turnBack(g.me);
     } };
     guarded.add(safe);

@@ -64,14 +64,20 @@ struct Kind {
 
 /// All of them. It is part of the program, so it is there before the first file is opened. The pages have the same
 /// table (`KINDS` in engine/made-file.js; desktop/tests/kinds.test.mjs compares them).
-static KINDS: [Kind; 6] = [
+static KINDS: [Kind; 8] = [
     Kind { format: "companion", version: 1, on_screen: true },
     Kind { format: "companion-skin", version: 1, on_screen: false },
     Kind { format: "companion-animation", version: 1, on_screen: false },
     Kind { format: "companion-hat", version: 1, on_screen: false },
     Kind { format: "companion-color", version: 1, on_screen: false },
     Kind { format: "companion-block", version: 1, on_screen: false },
+    Kind { format: "companion-object", version: 1, on_screen: false },
+    Kind { format: "companion-scene", version: 1, on_screen: false },
 ];
+
+/// Those that go to the overlays whole, a `source` too. The pages refuse such a file for anything in it that they don't know
+/// (engine/scene-file.js): with something taken out here, an overlay would play what the settings window can't open.
+const WHOLE: [&str; 2] = ["companion-object", "companion-scene"];
 
 /// The limits, in bytes of UTF-8: of a file, how many files there may be, and of all together. The files in `made/`
 /// count, not the deleted ones, and so do those of kinds this app doesn't know: the number is far above what the pages let
@@ -102,7 +108,7 @@ struct Loaded {
     kind: &'static Kind,
     /// The whole file.
     text: String,
-    /// What the overlays get of it: the same without its `source`.
+    /// What the overlays get of it: the same without its `source` (but see `WHOLE`).
     shown: String,
     /// A companion without a design, or with one that isn't an object: no page can show or change it.
     no_design: bool,
@@ -173,7 +179,8 @@ fn examine(text: &str) -> Content<Loaded> {
         }
         return Content::Damaged("nested too deeply".into());
     }
-    let shown = places.get("source").map_or_else(|| text.to_string(), |&place| without(text, &members, place));
+    let source = places.get("source").filter(|_| !WHOLE.contains(&kind.format));
+    let shown = source.map_or_else(|| text.to_string(), |&place| without(text, &members, place));
     let no_design = kind.on_screen && !value("design").is_some_and(|json| json.starts_with('{'));
     Content::Good(Loaded { kind, text: text.to_string(), shown, no_design })
 }
@@ -553,6 +560,11 @@ mod tests {
     const PLAY: &str = r#"{ "format": "companion-animation", "version": 1, "for": "bit" }"#;
     const UNKNOWN: &str = r#"{ "format": "companion-song", "version": 1, "tune": [ "la" ] }"#;
     const LATER: &str = r#"{ "format": "companion", "version": 2, "design": [ "another shape" ] }"#;
+    /// An object, and an animation with things in it.
+    const OBJECT_AND_SCENE: [(&str, &str); 2] = [
+        ("companion-object", include_str!("../../../tools/scenes/candle.object.json")),
+        ("companion-scene", include_str!("../../../tools/scenes/up-on-a-block.scene.json")),
+    ];
 
     #[test]
     fn erasing_a_newer_companion_leaves_the_animation_and_drawing_under_both_locks() {
@@ -872,6 +884,54 @@ mod tests {
             (r#"{"format":"companion-skin","version":1,"source":1,"for":"bit"}"#, r#"{"format":"companion-skin","version":1,"for":"bit"}"#),
         ] {
             assert_eq!(shown(whole), without);
+        }
+    }
+
+    #[test]
+    fn the_overlays_get_the_whole_text_of_an_object_and_a_scene() {
+        for (kind, whole) in OBJECT_AND_SCENE {
+            for more in [r#""source":{"by":1}"#, r#""s\u006furce":null"#] {
+                let text = format!("{{{more},{}", &whole[1..]);
+                match examine(&text) {
+                    Content::Good(file) => assert_eq!((file.kind.format, &file.shown), (kind, &text)),
+                    _ => panic!("{text}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_object_and_a_scene_are_kept_deleted_and_brought_back_to_the_letter() {
+        for (kind, whole) in OBJECT_AND_SCENE {
+            let config = Config::new(kind);
+            let made = config.open();
+            assert_eq!(save(&made, A, whole), Ok(()), "{kind}");
+            assert_eq!(config.read(&file(A)).as_deref(), Some(whole));
+            for made in [made, config.open()] {
+                let all = || Listing { rev: 1, files: vec![entry(A, 1, whole)] };
+                assert_eq!((made.whole(), made.shown()), (all(), all()), "{kind}: the same for every page");
+                assert!(made.has(A) && !made.is_companion(A), "{kind} is never on screen");
+            }
+            // It goes out as it is, too.
+            let made = config.open();
+            assert_eq!(made.to_copy(A, |_| panic!("nothing has changed")), Ok((kind, whole.to_string())));
+            // Deleted, and brought back after a start.
+            let gone = made.delete(A, 1, |_| {}).unwrap();
+            assert!(!made.has(A) && !config.at(&file(A)).exists());
+            assert_eq!(listed(&made), [(A.into(), gone.rev, whole.into())]);
+            let made = config.open();
+            assert_eq!(listed(&made), [(A.into(), 0, whole.into())]);
+            assert_eq!(made.restore(A, 0, |_| {}).unwrap().text.as_deref(), Some(whole));
+            assert_eq!(config.read(&file(A)).as_deref(), Some(whole));
+            assert!(made.has(A) && listed(&made).is_empty());
+            // One of a later version stays as it is, whatever is asked for.
+            let later = whole.replacen("\"version\": 1", "\"version\": 2", 1);
+            assert_ne!(later, whole);
+            config.write(&file(A), &later);
+            let made = config.open();
+            assert_eq!(made.problems(), [Problem { id: A.into(), problem: Trouble::Newer, file: file(A) }]);
+            assert_eq!((save(&made, A, whole), delete(&made, A)), (Err(Code::Newer), Err(Code::Newer)));
+            assert_eq!(config.read(&file(A)), Some(later));
         }
     }
 

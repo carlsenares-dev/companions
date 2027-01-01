@@ -67,7 +67,7 @@
   "moves": {
     "walk": "profile",
     "pace": 1.05,
-    "travel": ["teamsjoin"],
+    "travel": ["teamsjoin", "reactionlift"],
     "attack": "teamsmute",
     "sleep": "teamspresence",
     "idle": ["teamscall", "teamshand", "teamsreact", "teamsmute", "teamspresence"]

@@ -263,7 +263,7 @@
   "moves": {
     "walk": "patter",
     "pace": 1.15,
-    "travel": ["hamsterball"],
+    "travel": ["hamsterball", "ballbounce"],
     "no": ["lean"],
     "attack": "stuffcheeks",
     "sleep": "bedding",

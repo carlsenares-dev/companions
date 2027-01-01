@@ -134,7 +134,7 @@
   "moves": {
     "walk": "profile",
     "pace": 0.85,
-    "travel": ["notiondrag"],
+    "travel": ["notiondrag", "dragblock"],
     "attack": "notiontodo",
     "sleep": "notionnap",
     "idle": ["notionslash", "notionblocks", "notiontodo", "notionshare"]

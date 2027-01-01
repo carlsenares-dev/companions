@@ -8,11 +8,12 @@
 //
 // Everybody does that with what it has: with the arm that holds the ball, or, without hands or as small as the ball, with a kick. The ball is the one that was held out, as large, and in the same place in the frame before and after:
 // ball.js gives it away (`gives`), and from then on it is one of this run's own, that nobody can take. Whatever interrupts this, it bursts where it is, and always it gives back just the snow it was made of. The numbers are `endings` in snow.js.
-import { admit, effect, env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled } from '../core.js';
+import { admit, effect, env, animate, clamp, easeInOut, easeOut, isCurrent, lerp, pick, rand, wait, Cancelled, stoppable } from '../core.js';
 import { baseOf, cast, handPoint, idleIsHeld, pulse, setShape } from '../companion.js';
 import { armsKind } from '../arms.js';
 import { can } from '../catalog.js';
-import { eyesOn, pointerAt, stoppable } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
+import { pointerAt } from '../pointer.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
 import { props } from '../stage.js';

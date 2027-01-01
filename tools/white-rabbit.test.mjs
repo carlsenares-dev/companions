@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { makeStage, ability, loadAbilities, hooks, props, FLOOR } from './lib/pretend-stage.mjs';
 
 const { travelTo } = await import('../engine/travel.js');
-const { asOne } = await import('../engine/pointer.js');
+const { asOne } = await import('../engine/core.js');
 const { cleanDesign } = await import('../engine/design-check.js');
 const { timeOf } = await import('../engine/abilities/lateparts.js');
 const { followed } = await import('../engine/abilities/fallin.js');

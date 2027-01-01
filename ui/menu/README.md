@@ -15,7 +15,8 @@ the runtime has. A host that loads them on demand can bring the designs first wi
 
 - `panel.show()` and `panel.hide()` control visibility. `panel.destroy()` releases the menu and its listeners.
 - `panel.choose(id)`, `panel.openApp(key)` and `panel.openMake()` open a companion's page, Settings or Make your own.
-- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window.
+- `panel.refresh()` redraws after host rows or notices change. `panel.finish()` waits for pending work before the host closes the window;
+  `panel.unopened()` then names the files that still wait for somebody's word that they may be opened.
 - Pass `themeRoot` to share the menu's look with its surroundings and `nonce` for a Content Security Policy that requires one on styles.
 
 See [host options](#host-options-hasjs) and the parameters on [`mountSettings`](menu.js). For a compact grid with just the companion choices,
@@ -110,9 +111,10 @@ Ask when you draw, and keep nothing:
 **Whoever only looks around leaves nothing behind:** opening the menu, going through its pages, searching and trying on save nothing, because
 a website promises its visitors that. What somebody chooses is saved at once, by the runtime. The menu itself keeps, through
 `runtime.setPreference`: `panel.theme`, `panel.color`, `panel.density`, `panel.moves` and `panel.dots` (how it looks, each when it's chosen), `panel.known`
-(the companions that aren't new any more) and `panel.used` (those that were ever on the screen).
+(the companions that aren't new any more), `panel.used` (those that were ever on the screen) and `files.ask` (`false` once somebody
+opened a file with "Don't show again" ticked: `ui/made.js`).
 
-Those last two are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
+`panel.known` and `panel.used` are lists nobody asked for, so they are written along with the first change that Undo knows, as they are by then, and follow
 from then on. Until that they are only remembered: whoever comes a second time without having changed anything comes for the first time again,
 and nobody is New to them. A host on a person's own computer can say `storesAtOnce: true`: there the lists are written at the first
 drawing, so that also somebody who never changed anything sees who is New in a later version.
@@ -180,6 +182,11 @@ page of its own, and so is the same step with something else in it. (There are `
 **Small menus:** `value` and `more` do it all (one at a time; Escape, a click beside and scrolling close it; arrow keys). Your own one is
 `does.lay(tree)` with the class `pop` and `data-opener`, the key of its button, while `place.pop` is that key; `does.pop(key)` opens it.
 
+**A question before anything else** ([`ask.js`](ask.js)): a small window in the middle, over the page or an open editor, which is dimmed and can't
+be used meanwhile. `asked()` in `ui/around.js` gives the one that is there now, as plain data, or `null`. The focus starts on the button that
+leaves everything as it was, Escape presses it, and Tab stays inside. Afterwards the focus is where it was. Only for what must be answered
+first, as whether files from somebody else may be opened; anything else is asked in its place on the page.
+
 **Locked:** `sw`, `check` and `btn` take `locked: 'Nobody on screen can'`, and an item of `more` has it as its third. It's pale and says why, with the pointer on it and when it's clicked.
 Say why whenever something can't be done; leave out only what this host doesn't have.
 
@@ -194,7 +201,8 @@ Say why whenever something can't be done; leave out only what this host doesn't 
   and the way to a new one; `null` for a companion that can have none.
 - `around.ownMoves` (`ui/menu/own-moves.js`): animations of one's own, with `drawing.animations`. `about(me)` is plain data: what there is to say
   about files that can't be read, and `of(moments)` for each group of the tab Moves: a row for each animation with what can be done with it, the lines
-  over them, and the way to a new one; `null` for a companion that can have none.
+  over them, and the way to a new one; `null` for a companion that can have none. Where the menu has a living picture (`scene`), the editor gets
+  `itself` as well: the companion's moves, and how it is to be seen doing them, as it's worn but without anything made for it.
 - `around.ownHats` (`ui/hats-menu.js`): hats of one's own, one list for everybody, with `drawing.hats`. `about(me)` is plain data: those this
   companion can wear, the lines under them, and the way to a new one; `null` for one that wears no hats. `hatOf(id)`: one of them, for the picture.
 - `around.icons` (`ui/app-icons.js`): one made of an app's icon.
@@ -203,7 +211,9 @@ Say why whenever something can't be done; leave out only what this host doesn't 
 those, one for each companion, `ownHats.theirs()` one for all hats. A row is the same for all four kinds, its fields are described over `theirs` in `ui/skins-menu.js`; what can't be
 done with one isn't in its `does`. `begins(id)` of those three is the way to a new one for that companion: `{ full, make(key) }`, `full` why there is
 no room, or `null` for one that can have none. `around.mine.files(maker)` is what there is to say and to ask about files, and
-`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well.
+`around.mine.deleted(maker, size)` what was deleted lately, as plain data as well. What was made for a companion that isn't here has its row
+too: in the first an unfinished one (`noPage`), with no more than Discard, in the second what was in a companion of theirs that is deleted itself
+(`waits`: what comes first, in the place of its button).
 
 What skins, animations and hats need is there once: `ui/taken-away.js` (Delete, "Discard changes" and their Undo, and what couldn't be brought
 back) and `ui/own-name.js` (another name, and saving one as a file). `ui/menu/naming.js` is the field in which a name is typed where it stands.

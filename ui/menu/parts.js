@@ -4,7 +4,7 @@
 import { h } from './tree.js';
 import { ICONS } from './icons.js';
 import { continuesPress, radioKeys } from '../dom.js';
-import { t } from '../strings.js';
+import { sentences, t } from '../strings.js';
 import { foundWords } from '../search.js';
 
 const cls = (...names) => names.filter(Boolean).join(' ');
@@ -70,7 +70,7 @@ export function more(does, { focus, label, items, button }) {
 }
 // The same file in Yours and on Moves.
 export function saveItem(does, { does: can, noFile = null, canSave = true, isUnfinished, isChanged, goesWithout }) {
-  const hint = noFile || !canSave ? null : [t('made.saveHolds'), (isUnfinished || isChanged || goesWithout) && t('made.saveWithout')].filter(Boolean).join(' ');
+  const hint = noFile || !canSave ? null : sentences(t('made.saveHolds'), (isUnfinished || isChanged || goesWithout) && t('made.saveWithout'));
   return [t('made.saveFile'), () => can.save(does.say), noFile, hint];
 }
 

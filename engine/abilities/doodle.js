@@ -23,7 +23,11 @@ const WRITING = { ink: '#6A6676', cells: [[5, 9], [6, 8], [7, 9]] };   // a scri
 // The pencil, upright, its point at the bottom left: eraser, band, yellow, wood, point.
 const PENCIL = ['EE', 'gg', 'Yy', 'ww', 'k.'];
 const PENCIL_COLORS = { E: '#F29AAE', g: '#B9C0CA', Y: '#FFD24A', y: '#E6B32E', w: '#F1D3A6', k: '#3A3A44' };
-const pencilPx = PENCIL.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - PENCIL.length + 1, PENCIL_COLORS[ch]]])));
+export function pencil(extra = 0) {
+  const rows = [...PENCIL.slice(0, 2), ...Array(extra).fill(PENCIL[2]), ...PENCIL.slice(2)];
+  return rows.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === '.' ? [] : [[c, r - rows.length + 1, PENCIL_COLORS[ch]]])));
+}
+const pencilPx = pencil();
 
 // The ink on it (and the pencil while it writes), drawn in front of it.
 export function inkProp(me) {

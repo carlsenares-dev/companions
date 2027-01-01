@@ -44,6 +44,7 @@
 //! asks the main thread for a new one when it is two seconds old or misses a display.
 
 mod apps;
+mod calls;
 mod desktop_folder;
 mod display;
 mod icon;
@@ -57,6 +58,7 @@ mod watch;
 mod tests;
 
 pub use self::apps::{take_stats as take_apps_stats, trusted, try_one_picture, Processes};
+pub use self::calls::in_call;
 pub use self::desktop_folder::{desktop_folder, desktop_path, open_folder, Access};
 pub use self::icon::{app_icon, program_file};
 pub use self::installed::{installed_apps, installed_icon};

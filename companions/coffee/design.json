@@ -403,7 +403,7 @@
   "moves": {
     "walk": "mugslide",
     "hop": "mugslide",
-    "travel": ["steamballoon"],
+    "travel": ["steamballoon", "coolingfoam"],
     "no": ["lean"],
     "attack": "coffeesplash",
     "sleep": "steamstops",

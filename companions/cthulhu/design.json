@@ -293,17 +293,23 @@
   "walk": "oldonetread",
   "hop": "oldonetread",
   "travel": [
-   "oldonerise"
+   "oldonerise",
+   "tinywings"
   ],
   "attack": "oldoneshadow",
   "sleep": "oldonedream",
   "idle": [
    "oldonecall",
    "oldonestars",
-   "oldonetap"
+   "oldonetap",
+   "feelerstroke"
   ],
   "no": [
-   "lean"
+   "lean",
+   "lounge",
+   "sunglasses",
+   "chair",
+   "think"
   ],
   "pace": 0.8
  },

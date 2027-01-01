@@ -141,7 +141,8 @@
     "walk": "kobanslide",
     "hop": "pumpkinhop",
     "travel": [
-      "kobanslide"
+      "kobanslide",
+      "cushionride"
     ],
     "attack": "kobanroll",
     "sleep": "kobanbeckon",

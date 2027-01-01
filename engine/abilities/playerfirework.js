@@ -259,6 +259,7 @@ export default {
   label: 'Firework ride',
   size: 'big',
   up: true,
+  needs: { up: LOW + 2, sky: SKY },
   often: 1,
   // Where there's no room for the rocket it goes another way (blastOff).
   goes: (me, spot, from) => !!rocketSpot(me, spot, from),

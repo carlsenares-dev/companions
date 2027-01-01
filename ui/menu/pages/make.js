@@ -7,7 +7,7 @@
 import { companionName } from '../../content.js';
 import { wordsFor } from '../../made-words.js';
 import { plain } from '../../search.js';
-import { t } from '../../strings.js';
+import { gap, sentences, t } from '../../strings.js';
 import { find, foundBy } from '../find.js';
 import { page } from '../page.js';
 import { answerButton, btn, fold, icon, link, nobody, search } from '../parts.js';
@@ -39,7 +39,7 @@ function first(place, does) {
       kept.length || rows.some(one => one.gone?.undo) ? btn([t('looks.yours'), kept.length ? h('small', {}, String(kept.length)) : null], () => step(does, 'yours'), { focus: 'make:yours' }) : null,
       toBin(does),
       unfinished ? link([h('span', {}, t('made.continue')), icon('open')], () => unfinished.does.open(unfinished.focus), { focus: unfinished.focus, kind: 'go-on', ...named(t('made.continueWith', { name: unfinished.name })) }) : null),
-    h('div', { class: 'of-files', key: 'of-files' }, h('p', {}, t('made.worksWith'), ' ', t('made.stays')), fold(does, { focus: 'made:where', title: t('made.where'), kind: 'fold' }),
+    h('div', { class: 'of-files', key: 'of-files' }, h('p', {}, sentences(t('made.worksWith'), t('made.stays'))), fold(does, { focus: 'made:where', title: t('made.where'), kind: 'fold' }),
       place.isOpen('made:where') ? ['made.whereSaved', 'made.whereLook', 'made.whereAgain'].map(key => h('p', { key }, t(key))) : null,
       h('p', { key: 'made.notOfficial' }, t('made.notOfficial'))));
 }
@@ -48,7 +48,7 @@ export function fileRows({ isOpening, tooMany, answers, problems }) {
   const answer = ({ key, file, asked, text, isBusy, buttons, cancel, since }) => h('div', { key,
     onkeydown: cancel ? event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel(); } } : null,
     class: 'note answer', role: asked ? 'group' : null, 'aria-label': asked, tabindex: '-1', 'data-focus': key, 'aria-busy': isBusy ? 'true' : null },
-    file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? ' ' : null, text),
+    file ? h('span', { class: 'answer-file', dir: 'auto', key: 'file' }, file) : null, h('p', { key: 'text' }, asked ? h('b', {}, asked) : null, asked && text ? gap(asked) : null, text),
     buttons.length ? h('div', { class: 'note-does', key: 'does' }, buttons.map(({ focus, text: words, kind, does }) => answerButton(words, does, { focus, kind, 'aria-disabled': isBusy ? 'true' : null }, since))) : null);
   return [
     ...answers.map(answer),
@@ -99,6 +99,6 @@ function who(place, does) {
   };
   const shown = parts.map(([heading, ids], i) => [heading, i === parts.length - 1 ? [...some(ids), ...drafts] : some(ids)]).filter(([, those]) => those.length);
   return page(place, does, { title: t(title), kind: 'making', right: search(does, { value: place.query, count: shown.reduce((n, [, those]) => n + those.length, 0), find: text => does.turn({ query: text }) }) },
-    shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, h('h2', {}, heading), h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
+    shown.length ? shown.map(([heading, those]) => h('section', { key: heading, 'aria-label': heading }, shown.length > 1 ? h('h2', {}, heading) : null, h('div', { class: 'tiles five', onkeydown: does.along }, those.map(one))))
       : nobody(does));
 }

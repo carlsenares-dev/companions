@@ -1,4 +1,4 @@
-// How the player skins say hello (engine/abilities/playerbows.js) and what the others answer (helloback.js):
+// How the player skins say hello (engine/abilities/playerbows.js) and what the others answer (helloback.js, and which way is whose: engine/crouches.js):
 // node --test tools/playerbows.test.mjs
 
 import test from 'node:test';
@@ -8,7 +8,7 @@ import { makeStage, crooked, props, cast, hooks, loadAbilities } from './lib/pre
 import { setMode } from '../engine/modes.js';
 import { handPoint } from '../engine/companion.js';
 import { GREETS, bowToYou, contest } from '../engine/abilities/playerbows.js';
-import { answerOf, crouches } from '../engine/abilities/helloback.js';
+import { answerOf, crouches } from '../engine/crouches.js';
 import { along } from '../engine/abilities/weapons.js';
 import { pointing } from '../engine/abilities/playersewing.js';
 import { testDesign } from './skin/test-design.mjs';
@@ -60,7 +60,7 @@ test('whoever has a way of its own to answer is one of the companions, and the g
   for (const id of ['clawd', 'bit', 'fox', 'cat', 'tux', 'lag']) assert.ok(crouches(designs[id]), id);
   assert.equal(answerOf({ id: 'somebody-made', body: {} }), 'crouch');
   assert.equal(answerOf({ id: 'somebody-made', body: { bob: [1, 900] } }), 'dip');
-  const text = readFileSync(new URL('../engine/abilities/helloback.js', import.meta.url), 'utf8'), named = [...text.slice(text.indexOf('const WAYS'), text.indexOf('const BY')).matchAll(/'([a-z-]+)'/g)].map(m => m[1]);
+  const text = readFileSync(new URL('../engine/crouches.js', import.meta.url), 'utf8'), named = [...text.slice(text.indexOf('const WAYS'), text.indexOf('const BY')).matchAll(/'([a-z-]+)'/g)].map(m => m[1]);
   assert.ok(named.length > 30); assert.equal(new Set(named).size, named.length, 'each once');
   assert.deepEqual(named.filter(id => !designs[id]), []);
 });

@@ -6,7 +6,7 @@ import { open, close, admit, doing } from './records.js';
 import { trips } from './mode-trips.js';
 import { clockNow } from './clock.js';
 import { env, clamp, rand, chance, lerp, tick, wait, animate, weighted, still, stoppable, isCurrent, Cancelled } from './core.js';
-import { arrive, baseOf, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
+import { arrive, baseOf, roomIn, ledgesFor, setShape, pulse, applyRest, spotPoint, spotScale, fits, landsOn, goesByHand, clearsTop, marginOn, restOnScreen, standsAt, seatX, resetPose, takesPlace, cast, groundLift, isRound } from './companion.js';
 import { planRoute, surfaceBelow, surfaceAcross, FLOOR, windowList, showsAt, discoverLedges, sameLine } from './world.js';
 import { alongEdge } from './edges.js';
 import { hiddenOn } from './cover.js';
@@ -22,6 +22,25 @@ import { tumble } from './thrown.js';
 
 export { arrive, baseOf } from './companion.js';
 export { parachuteTo, wormholeEnds } from './generalways.js';
+
+// Cut short on its way (stoppable): it stays where it is, standing on what it was walking along,
+// or, in the air (a hop cut short), comes down onto what's below (`how`: as fallDown takes it).
+export async function stopHere(g, ledges, how) {
+  const me = g.me, p = me.pose;
+  Object.assign(p, { legs: 'stand', stride: 0 });
+  me.bob = 0; me.hurry = false;
+  if (me.rotAround === 'center' && me.rot) {                 // a roller settles upright
+    const r0 = me.rot % (2 * Math.PI), r1 = Math.round(r0 / (2 * Math.PI)) * 2 * Math.PI;
+    await animate(200, g, t => { me.rot = r0 + (r1 - r0) * t; });
+  }
+  me.rot = 0; me.rotAround = 'feet';
+  me.y -= me.jump; me.jump = 0;
+  for (const l of ledges) {
+    const q = l?.geom();
+    if (q && Math.abs(q.y - me.y) <= 2 && me.x >= q.x1 && me.x <= q.x2) { arrive(me, { ledge: l, dx: me.x - q.x1, rest: 'stand' }); return; }
+  }
+  await fallDown(g, how);
+}
 
 // ---------- the main entry ----------
 // A seat (a surface with `at`: the end of a line of text) holds one companion, right at its end,
@@ -49,7 +68,8 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 
 // A quiet trip answers only a caller that can handle a refusal (life,
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
-// Return the original promise directly everywhere else.
+// Return the original promise directly everywhere else. (A step on the way to somewhere far can have a way
+// that isn't one of everybody's: { name, go(spot, g, from) }.)
 export function travelTo(spot, g, how, ownHop = false, purpose) {
   return trips?.quiet(g.me, purpose) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
 }
@@ -90,13 +110,14 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
   // hopping from surface to surface.
   const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
-  trip.what.id = way.route ? 'route' : way;
+  trip.what.id = way.route ? 'route' : way.name ?? way;
   const record = open([g], trip);
   trips?.note(record, way, spot, from, checked, purpose);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
     else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
+    else if (way.go) await way.go(spot, g, start);
     else if (goal.y > me.y && (way === 'parachute' || (ability(way)?.down && ability(way).travel))) {
       spot = await comeDown(way, spot, g, start, goal);
       if (!spot) return;
@@ -161,9 +182,9 @@ export function waysFor(me, dy, spot, start, s = me.s) {
   const opts = [...GENERAL_WAYS[dy < -12 * s ? 'up' : dy > 26 * s ? 'down' : 'across']];
   // Its own ways, except one that only goes down (the baby dragon fluttering) or up when it isn't going
   // there. One that comes only now and then says how likely it is next to the usual 6 ("often").
-  for (const way of ownTravel(me.design)) {
+  for (const way of ownTravel(me.design)) {                    // ("ready": false while it isn't to be had: sky windows, one row at a time)
     const own = ability(way);
-    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s)
+    if (own?.travel && (!own.down || dy > 26 * s) && (!own.up || dy < -12 * s) && own.ready?.(me) !== false
       && (!isPlayName(way) || (can(me, way) && own.goes?.(me, spot, start)))) opts.push([way, own.often ?? 6]);
   }
   return opts;
@@ -210,9 +231,10 @@ async function movingOn(me, ledge, move) {
 // style with something of its own added: Persephone's flowers), and instead of a walk somebody drew
 // for it (plays.js), which comes before all of these.
 // stayTurned: it doesn't turn back to face you.
+// (That drawn one only where there is room for it at both ends of this way. In the middle nobody asks.)
 export const walkOn = (ledge, toX, g, options) => movingOn(g.me, ledge, along => walk(along, toX, g, options));
 async function walk(ledge, toX, g, { stayTurned = false, style } = {}) {
-  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.playNow(me, 'walk');
+  const me = g.me, plays = style ? null : playsFor(me.design), play = plays?.walkHere(me, ledge, toX);
   if (play) return plays.walkIn(play, ledge, toX, g, { stayTurned });
   style ??= walkStyle(me.design);
   let geo = ledge.geom();
@@ -298,14 +320,16 @@ async function blinkTo(ledge, goal, g) {
 // A small jump to target() (read live). The size steps gradually if the destination needs
 // a different size (text, inside the search bar). When the place goes away on the way, target() gives null: it lands
 // where that was. A companion's own way of hopping gets the last place instead of null.
-// ownHop: with the pictures somebody drew for its hop, if there are any (plays.js). landing: the surface it is on from
-// the first frame off the one it leaves.
+// ownHop: with the pictures somebody drew for its hop, if there are any (plays.js) and there is room for them. landing: the
+// surface it is on from the first frame off the one it leaves. onto: the one where there has to be room as it lands.
 function hopToSpot(spot, g, ownHop = false) {
-  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), { ownHop });
+  return hopTo(() => spotPoint(g.me, spot), g, spotScale(g.me, spot), { ownHop, onto: roomIn(spot) });
 }
-export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landing = null } = {}) {
+// How high the arc of such a jump is over the straight way there.
+export const hopHeight = ({ x, y, s }, end) => clamp(Math.hypot(end.x - x, end.y - y) * 0.3, 3 * s, 14 * s) + Math.max(0, y - end.y) * 0.3;
+export async function hopTo(target, g, toScale = g.me.s, { ownHop = false, landing = null, onto = landing } = {}) {
   const me = g.me;
-  const player = ownHop ? playsFor(me.design) : null, play = player?.playNow(me, 'hop');
+  const player = ownHop ? playsFor(me.design) : null, play = player?.hopHere(me, target(), toScale, onto);
   if (play) return player.hopIn(play, g, frame => hopArc(target, g, toScale, { frame, landing }));
   const own = ability(me.design.moves?.hop)?.hop;   // its own way of hopping ("hop" in its moves: Bit's squishy bounce)
   if (own) {
@@ -329,7 +353,7 @@ async function hopArc(target, g, toScale, { frame = null, landing = null }) {
   let end = target();
   if (!end) return false;
   const dist = Math.hypot(end.x - x0, end.y - y0);
-  const height = clamp(dist * 0.3, 3 * s0, 14 * s0) + Math.max(0, y0 - end.y) * 0.3;
+  const height = hopHeight(me, end);
   const dur = clamp(dist * 1.4, 330, 720);
   p.eyes = end.x < x0 - 2 ? 'left' : end.x > x0 + 2 ? 'right' : end.y < y0 ? 'up' : 'down';
   Object.assign(p, { armL: 'up', armR: 'up', legs: 'walkB' });
@@ -381,8 +405,9 @@ export function spotUnder(me, { ledge, g }, rest = 'stand', x = me.x) {
 const restOn = (me, ledge) => (ledge === FLOOR || airborne(me.design) ? 'stand' : chance(0.7) ? 'sit' : 'stand');
 
 // How it comes down from high up: a way of its own that goes down, else a flier's own way, else the parachute.
-export function wayDown(me) {
-  const ways = readyTravel(me.design).filter(way => can(me, way));
+// `falling`: it is in the air already. Then none of its own, as many of those go up first.
+export function wayDown(me, falling = false) {
+  const ways = falling ? [] : readyTravel(me.design).filter(way => can(me, way));
   return ways.find(way => ability(way)?.down) ?? (/^(fly|none)$/.test(walkStyle(me.design)) && ways.find(way => ability(way)?.travel) || (can(me, 'parachute') ? 'parachute' : 'fall'));
 }
 
@@ -391,9 +416,12 @@ export function wayDown(me) {
 // `byHand`: by the person, who may also put it where it covers something (`byHand` in world.js). There it stays (me.put).
 // `pace`: how fast it goes down as this begins (screen pixels a second). `thrown`: it is thrown off what it was on
 // ({ away, up, turns }: tumble), turned as it is just then around its middle. `inLeap`: out of a jump of its own ({ on, pace }: noteLeap in the
-// runtime), straight back onto its feet, with no way down of its own and no parachute, and onto what it jumped from (homeOf).
+// runtime), straight back onto its feet, with no way down of its own and no parachute, and onto what it jumped from (homeOf). One that is `out` of an
+// animation with things in it (scenes.js) is found on the companion itself (me.inLeap), whoever lets it down: it stands, too, wherever that is, and
+// where what it was on is gone it falls, from high up with its parachute if it uses one, and never goes up first.
 export async function fallDown(g, { dropped = false, byHand = false, inLeap = null, pace = inLeap?.pace ?? 0, thrown = null } = {}) {
   const me = g.me, s = me.s, ledges = byHand ? discoverLedges({ byHand }) : ledgesFor(me);
+  if (!import.meta.companionsEmbed && !inLeap && !dropped && !thrown && !me.anchor && me.inLeap?.out) { inLeap = me.inLeap; pace = Math.max(pace, inLeap.pace); }
   // (Who is on something already comes down on that again, also where a window covers it by now. A person puts nobody there.)
   // (A line that is only a guess takes just who is let go as `near` to it as the host says.)
   const aimedAt = l => l.near === undefined || Math.abs(l.geom().y - me.y) <= l.near;
@@ -411,10 +439,10 @@ export async function fallDown(g, { dropped = false, byHand = false, inLeap = nu
   // A long fall: a flier (or one that can't walk) goes its own way down; the others open a
   // parachute, if they use it. One with its own way down (the baby dragon fluttering) takes it for
   // any fall that isn't tiny.
-  const long = wayDown(me);
+  const long = wayDown(me, !import.meta.companionsEmbed && inLeap?.out);
   // A window can vanish during entry. Any remaining descent stays quiet too.
   const entry = !import.meta.companionsEmbed && trips?.quiet(me) && doing(me)?.id === 'enter';
-  const way = thrown ? 'thrown' : inLeap || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
+  const way = thrown ? 'thrown' : (inLeap && (import.meta.companionsEmbed || home || !inLeap.out)) || entry ? 'fall' : h > (ability(long)?.down ? 4 : 30) * s ? long : 'fall';
   if (h > 1 || thrown) { spot = await comeDown(way, spot, g, undefined, { x, y: gg.y }, { pace, thrown, inLeap }); if (!spot) return; }
   else if (h < -1) {                                         // up onto it
     const x0 = me.x, y0 = me.y;
@@ -522,7 +550,7 @@ export function fallOn(me, now, trips = true) {
   if (own && me.dest === spot && to.ledge === target && y === fall.at.y && shows && me.y >= y - 1 && me.jump < 4 * me.s) { me.fall = null; return; }
   const end = to.ledge === target && spotPoint(me, me.dest);
   if (trip || !end || Math.abs(end.x - fall.x) > 0.5) {
-    me.dest = spotUnder(me, to, to.ledge === target ? me.dest.rest : restOn(me, to.ledge), trip ? me.x : fall.x);
+    me.dest = spotUnder(me, to, to.ledge === target ? me.dest.rest : !import.meta.companionsEmbed && fall.inLeap?.out ? 'stand' : restOn(me, to.ledge), trip ? me.x : fall.x);
     fall.x = to.g.x1 + me.dest.dx; fall.from = undefined;
   } else if (y !== fall.at.y && me.dest === spot) me.dest = { ...spot };
   if (!own) { if (meets) { me.y = y; me.jump = 0; } return; }
@@ -538,19 +566,22 @@ export function fallOn(me, now, trips = true) {
   } else if (meets || down) cut(meets ? y : me.y - me.jump);
 }
 
-// Just falling, until its feet are on what is there.
+// Just falling, until its feet are on what is there. (me.slowly: a page has it fall more slowly, web/slow-fall.js, which says then how far
+// on it is, and how it looks.)
 export const PULL = 300;                                              // its pixels per second, every second
 async function drop(spot, g) {
   const me = g.me, p = me.pose, s = me.s, y0 = me.y, t0 = clockNow(), half = PULL / 2 * s, { pace } = me.fall;
   Object.assign(p, { legs: 'spread', armL: 'up', armR: 'up', eyes: 'wide' });
   for (let last = 0, end = spotPoint(me, me.dest); me.y < end.y;) {
     await tick(g);
-    const t = (clockNow() - t0) / 1000 / (g.tempo ?? 1), left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
+    const t = (me.slowly?.ms(t0) ?? clockNow() - t0) / 1000 / (g.tempo ?? 1), left = (Math.sqrt(pace * pace + 4 * half * Math.max(0, end.y - y0)) - pace) / (2 * half) - last;
     end = goesTo(me) || end;
     if (left > 0) me.x += clamp((end.x - me.x) * Math.min(1, (t - last) / left), -120 * s * (t - last), 120 * s * (t - last));
     me.y = Math.min(end.y, y0 + pace * t + half * t * t);
     last = t;
+    me.slowly?.shows(left);
   }
+  me.slowly?.shows(0);
   await touchDown(g);
 }
 

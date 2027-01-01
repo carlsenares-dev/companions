@@ -6,6 +6,7 @@ import { EVERYONE, newMadeId, readDraft, readKept } from '../engine/made-file.js
 import { cleanSource } from '../maker/source.js';
 import { world, quietly } from './lib/skin-hosts.mjs';
 import { settle } from './lib/skin-windows.mjs';
+import { STRINGS } from '../ui/strings.js';
 import { createVisits } from '../ui/visits.js';
 import { randomFrom } from '../preview/gallery/random.js';
 
@@ -298,6 +299,39 @@ async function sequence(disk, kind, when, act, earlier, used, refuse) {
     for (const tab of [...disk.windows]) tab.close();
   }
 }
+
+// The disk is full, or whatever else is in the way of that write. isFull: of the unfinished one, too.
+for (const host of ['preview', 'app']) for (const kind of kinds) test(`“Use it” can’t be saved: all stays open and says so, and once there’s room the same button does it (${host}, ${kind})`, async t => {
+  for (const used of [false, true]) for (const isFull of [false, true]) await t.test(`${used ? 'used before' : 'a new one'}${isFull ? ', and the draft can’t be saved either' : ''}`, () => quietly(async () => {
+    const disk = world(host), window = await disk.open(), id = await opening(window, kind, used, false), me = await open(window, kind, id);
+    try {
+      if (!id) await begin(me, kind);
+      me.name('This visit');
+      await window.drafts.flush();
+      const onDisk = () => [disk.made(), disk.drafts()].map(files => [...files]), before = onDisk(), earlier = picture(kind, me.v.editor);
+      assert.equal(before[1].length, 1);
+      disk.refuse.add('made.save');
+      if (isFull) disk.refuse.add('drafts.save');
+      me.name('Ready to use');
+      const ready = picture(kind, me.v.editor), press = async () => { await me.use(); await me.v.editor.using(); await settle(); };
+      for (let n = 0; n < 2; n++) {
+        await press();
+        assert.deepEqual([me.visits.isOpen, picture(kind, me.v.editor), me.at('name').value], [true, ready, 'Ready to use'], 'it’s open as it was');
+        assert.deepEqual(me.visits.notices().map(({ text }) => text), [STRINGS[isFull ? 'made.draft.no.write-failed' : 'made.draft.use.write-failed']]);
+        assert.deepEqual(onDisk()[0], before[0], 'what is in use is as before');
+        assert.deepEqual([...disk.drafts().values()].map(text => readDraft(text).name), [isFull ? 'This visit' : 'Ready to use']);
+      }
+      me.tap('undo'); assert.deepEqual(picture(kind, me.v.editor), earlier, 'Undo goes on from there');
+      me.tap('redo'); assert.deepEqual(picture(kind, me.v.editor), ready);
+      disk.refuse.clear();
+      await press();
+      await me.visits.finish();
+      assert.deepEqual([me.visits.isOpen, me.visits.notices(), disk.made().size, disk.drafts().size], [false, [], 1, 0]);
+      const [[, text]] = disk.made(), kept = readKept(text, { source: true });
+      assert.equal(JSON.stringify(shape(kind, kept.name ?? kept.design?.name, kept)), JSON.stringify(ready));
+    } finally { me.visits.leave({ destroying: true }); for (const tab of [...disk.windows]) tab.close(); }
+  }));
+});
 
 for (const host of ['preview', 'app']) for (const kind of kinds) test(`leaving during Use preserves the drawing (${host}, ${kind})`, async t => {
   for (const when of moments) for (const action of actions) for (const earlier of [false, true]) for (const used of [false, true]) {

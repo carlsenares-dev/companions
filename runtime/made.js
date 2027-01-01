@@ -4,8 +4,8 @@
 //
 //   const made = bindMade(runtime, host);
 //   await made.ready;                      // what was kept is here (nobody is put on screen: that's the host's)
-//   made.of('bit')                         // the person's skins and animations for it: { skins, animations }
-//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors, blocks }
+//   made.of('bit')                         // the person's skins and animations for it: { skins, animations, scenes }
+//   made.of(EVERYONE)                      // what is in one list for everybody: { hats, colors, blocks, objects }
 //
 // host, the same functions in every app (the contract: runtime/README.md). A change is { id, rev, text }: text null
 // when it's gone, rev higher than that of every change before it, for all companions together.
@@ -26,7 +26,8 @@
 // shows changes nothing. Skins and animations are kept at hand by the companion they are for, and go to
 // the runtime too, all of them together (setOwn), at the start and whenever one of them changes: it wears and does what was
 // chosen in place and goes on with what it does. The hats are one list, whomever each is for, and go there once (setHats). A runtime isn't
-// asked for any of that before there is one of them.
+// asked for any of that before there is one of them. An animation with things in it (scenes) goes the way of the other animations. Objects are only
+// kept: whoever puts one into such an animation takes a copy of it.
 // One that can't be read or shown is left out, and problems() names it; the others go on.
 //
 // What the host has now, and what is used of it, are two things. When a change can't be read, the file before it goes on
@@ -57,6 +58,16 @@ const nextTurn = () => new Promise(done => {
   port2.postMessage(null);
 });
 
+// The number that this page's own last save of a file has got, 0 without one. (`rev` and `kept` can be further by the time a save is answered.)
+// By the host's `save`, which stays the same one in whatever object a page hands the host on.
+const saves = new WeakMap();
+export const lastSave = (host, id) => saves.get(host.save)?.get(id) ?? 0;
+function saved(save, id, rev) {
+  if (!saves.has(save)) saves.set(save, new Map());
+  saves.get(save).set(id, rev);
+  return rev;
+}
+
 export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } = {}) {
   const before = bindings.get(runtime);
   if (before?.host === host) return before.made;
@@ -85,6 +96,8 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
   const { all } = runtime.inspect;
   const same = (a, b) => writeMade({ design: a }) === writeMade({ design: b });   // (in the file's text the order of keys is fixed)
   const withoutSkins = ({ skins, ...rest }) => rest;
+  // The design it has, without what the runtime lays into that from other files (setOwn).
+  const baseOf = id => runtime.baseOf?.(id) ?? all[id].design;
   // Makes the runtime show this design for it (null: none). True when it does then. What it does to get there can
   // resolve without having done it, when something else came in between: so it's looked at again afterwards.
   async function put(id, design) {
@@ -93,11 +106,11 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       try { runtime.removeDesign(id); } catch (e) { if (all[id]) throw e; }   // (it isn't there: fine)
       return !all[id];
     }
-    const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(all[id].design, whole);
+    const whole = withPlays(applyPlan(design)), shown = () => !!all[id] && same(baseOf(id), whole);
     if (shown()) return true;
     if (!all[id]) await runtime.addDesign(whole);
     // (Only its skins are others: it goes on with what it does. A runtime that can't do that now gets the whole design.)
-    else if (!(same(withoutSkins(all[id].design), withoutSkins(whole)) && runtime.setSkins?.(id, whole.skins))) await runtime.replaceDesign(id, whole);
+    else if (!(same(withoutSkins(baseOf(id)), withoutSkins(whole)) && runtime.setSkins?.(id, whole.skins))) await runtime.replaceDesign(id, whole);
     return shown();
   }
   // Brings the runtime to what is known by now. (Where nobody is, a skin takes nobody's place.)
@@ -146,13 +159,13 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       }
       giving.delete(id);
       if (stopped) return;
-      const lists = made.of(id), { skins, animations } = lists;
+      const lists = made.of(id), { skins, animations, scenes } = lists;
       if (id === EVERYONE) {
         // (A list that can't be given holds up none of the others, and has its turn again the next time.)
         for (const [name, give] of Object.entries(send)) if (lists[name] !== shared[name]) {
           try { await give(lists[name]); shared = { ...shared, [name]: lists[name] }; } catch (error) { console.error(error); }
         }
-      } else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })) });
+      } else await runtime.setOwn(id, { skins: skins.map(({ skin }) => skin), animations: animations.map(({ colors, follows, on, play }) => ({ colors, follows, on, play })), scenes: scenes.map(({ scene }) => scene) });
     }).catch(error => console.error(error)));
     return giving.get(id);
   }
@@ -249,8 +262,8 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
     rev: id => newest.get(id)?.rev ?? 0,                       // the number of its last change, also when it's gone
     now: id => newest.get(id) ?? null,                         // what the host has: { rev, text, kind, problem }, text null when it's gone; null: never heard of
     file: id => files.get(id) ?? null,                         // like kept, for a file of any kind: { rev, text, kind, locked, … its parts }
-    // The person's skins and animations for this companion, also for one that isn't here: { skins, animations }, each a
-    // list of files as `file` gives them, in the order of their ids. With EVERYONE { hats, colors, blocks }, all of them. The same objects until something
+    // The person's skins and animations for this companion, also for one that isn't here: { skins, animations, scenes }, each a
+    // list of files as `file` gives them, in the order of their ids. With EVERYONE { hats, colors, blocks, objects }, all of them. The same objects until something
     // about them changes.
     of: id => sets.get(id) ?? nothingOf(id),
     // fn(id) hears whose skins or animations have changed, with EVERYONE the shared lists. Returns a function that ends it.
@@ -270,7 +283,7 @@ export function bindMade(runtime, host, { first = new Map(), pause = nextTurn } 
       return problem ? [one] : unshown.has(id) ? [{ ...one, error: unshown.get(id) }] : [];
     })],
     settled,                                                   // resolves once all that was heard of it so far has reached the runtime; never rejects
-    save: (id, text, on) => ask(id, host.save(id, text, on)),
+    save: (id, text, on) => { const { save } = host; return ask(id, host.save(id, text, on)).then(rev => saved(save, id, rev)); },
     remove: (id, on = made.rev(id), together = false) => ask(id, together ? host.remove(id, on, false, true) : host.remove(id, on)),
     restore: (id, on, ...which) => ask(id, host.restore(id, on, ...which)),        // (on: what the remove resolved to, never a guess: it says which deletion)
     put: (id, design) => inTurn(id, () => put(id, design)),    // only shown, not kept yet; rejects when it can't be loaded

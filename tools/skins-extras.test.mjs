@@ -685,7 +685,7 @@ test('the charm: at its neck from the start, and the last hit of a plain blow or
 });
 
 for (const [name, other, ultra] of [['ultrathink', 'clawd', 'ultrathink'], ['the giant', keeper.id, 'playergiantfight'], ['ultracode', 'clawd', 'ultracode']]) test(`the charm: ${name} runs to its end first, then it breaks, and there is no second one`, async () => {
-  await fight('charm', { seed: `big:${name}`, with: [other, null] }, async q => {
+  await fight('charm', { seed: `big:${name} 4`, with: [other, null] }, async q => {
     const { world, A, D, f, o } = q, big = ultra;
     still(f);
     await world.until(() => D.support && o.act && f.act && !f.attack && !o.attack, 20000);

@@ -102,7 +102,7 @@ export function createHatEditor(root, { design, hat = null, for: whose = EVERYON
   const screen = createScreen(root, { t, nonce, onBack, tools: TOOLS, others: () => [{ name: t('colors'), colors: STARTER }], last: forAll,
     // (Only the companion in the preview goes through the check: what is handed over at the end is the hat. It comes from a runtime, where
     // animations somebody made for it are among its moves, and no file has those.)
-    check: async one => (one.rows ? { design: one } : check(asInFile(one))),
+    check: async one => { const { scenes, ...its } = asInFile(one); return one.rows ? { design: one } : check(its); },    // (nothing plays there)
     now, typing: work.typing, undo: () => (over ? goOn() : work.undo()), can: () => (over ? { undo: true, redo: false } : work.can()),
     onStep() {
       const current = now(), toKeep = beforeTemplate(current) ?? draftAt(current);

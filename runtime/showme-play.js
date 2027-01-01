@@ -4,9 +4,11 @@
 // imports it. A visitor is only ever there for one, so it leaves by this too.
 import { modeOf } from '../engine/modes.js';
 import { clockNow } from '../engine/clock.js';
-import { env, clamp, rand, weighted, tick, wait, isCurrent } from '../engine/core.js';
+import { env, clamp, rand, weighted, tick, wait, isCurrent, asOne } from '../engine/core.js';
 import { attackMoves, attackStyle, possible, ownDance, ownFight, ownTravel, readyTravel, ownIdle, walkStyle } from '../engine/catalog.js';
 import { ability, readyUltras } from '../engine/abilities.js';
+import { APART, hasRoomFor } from '../engine/foe-room.js';
+import { pestPlace } from '../engine/pest-room.js';
 import { isPlayName, playsFor } from '../engine/plays-here.js';
 import { applyRest, spotPoint, spotScale, standHere, tripLength, heightOf } from '../engine/companion.js';
 import { FLOOR, floorY, castleLeft } from '../engine/world.js';
@@ -14,7 +16,7 @@ import { travelTo, fallDown, baseOf, spotUnder, generalWay, wormholeEnds } from 
 import * as acts from '../engine/acts.js';
 import { keepsStill } from '../engine/activity.js';
 import { partyOn } from '../engine/party.js';
-import { asOne, play as playWithPointer } from '../engine/pointer.js';
+import { play as playWithPointer } from '../engine/pointer-play.js';
 import { canWander } from '../engine/wander.js';
 import { leaveSide } from './edges.js';
 
@@ -116,12 +118,51 @@ export function createPlayer(rt) {
       const down = few.find(place => standingAt(me, place, () => !!find(true)));
       if (down) { await to(g, down); spot = find(); }
     }
-    await to(g, spot, how, how === undefined);
+    if (how && isPlayName(how)) await asked(me, how, () => to(g, spot ?? goal(me, wishes), how)); else await to(g, spot, how, how === undefined);
   };
   // What `look` finds for it if it stood there already (it is back where it was before anyone sees).
   function standingAt(me, spot, look) {
     const { x, y, s, anchor } = me;
     try { return look(Object.assign(me, spotPoint(me, spot), { s: spotScale(me, spot), anchor: spot })); } finally { Object.assign(me, { x, y, s, anchor }); }
+  }
+  // An animation somebody drew for it (what: its moment, or its name) plays while script goes on, however little room there is for it
+  // (playHere in plays.js): it was asked for.
+  async function asked(me, what, script) {
+    me.askedFor = what;
+    try { return await script(); } finally { me.askedFor = null; }
+  }
+  // Those of a key that has no name of its own for them. It stays where it is for the first two.
+  const DRAWN = { near: 'walk', pointer: 'pointer', hop: 'hop', win: 'win', lose: 'lose', nap: 'sleep', 'pests:bug': 'attack', 'pests:glitch': 'attack' };
+  const STAYS = ['near', 'pointer'];
+  // What it does for a key, where somebody drew that: first it goes to where there is room for it, if that is anywhere. own: a host's own
+  // version of it, which has its place.
+  const drawn = (key, step, own) => async g => {
+    const me = g.me, player = playsFor(me.design), what = isPlayName(key) ? key : DRAWN[key], play = what && (isPlayName(what) ? player?.playOf(me, what) : player?.playNow(me, what));
+    if (!play || ownTravel(me.design).includes(key)) return step(g);    // (a trip looks for its room itself: travel)
+    // (One with things in it needs a way for its feet, and is nothing without one.)
+    if (play.scene) {
+      const spot = player.spotToPlay(me, play);
+      if (spot && spot !== me.anchor) await to(g, spot);
+      return asked(me, what, () => (player.playHere(me, what) ? step(g) : couldnt(me, 'room')));
+    }
+    const box = own || STAYS.includes(key) ? null : player.boxIn(me, play);
+    // (A bug or a glitch needs a place beside it, and without one nothing is to be seen: with no room for both anywhere, that comes first.)
+    const pest = key.startsWith('pests:') && key.slice(6), comes = () => !pest || !!me.anchor && !!pestPlace(me, me.anchor, pest);
+    for (const [ok, reach] of [[() => player.playHere(me, what) && comes(), box], [comes, { left: 0, right: 0 }]]) {
+      if (!box || ok()) break;
+      const fits = spot => spot && standingAt(me, spot, ok), spot = aside(me, reach, fits) ?? goal(me, [elsewhere], fits);
+      if (spot) { await to(g, spot); break; }
+    }
+    return asked(me, what, () => step(g));
+  };
+  // On what it stands on, as little further from its end as something that reaches so far needs, or else as far to one side as that can be:
+  // the first place that fits, or null.
+  function aside(me, { left, right }, fits) {
+    const base = me.anchor && baseOf(me.anchor), q = base?.geom();
+    if (!q) return null;
+    const lo = Math.max(q.x1, 0) + left * me.s, hi = Math.min(q.x2, env.W) - right * me.s, on = { filter: l => l.id === base.id };
+    for (const x of lo <= hi ? [clamp(me.x, lo, hi), lo, hi] : []) { const spot = acts.chooseSpot(me, { ...on, near: { x, y: me.y } }); if (fits(spot)) return spot; }
+    return null;
   }
   const wormhole = (me, spot) => {
     const { here, there } = wormholeEnds(me, spot);
@@ -210,7 +251,7 @@ export function createPlayer(rt) {
     chair: g => acts.chairBreak(g),
     think: g => acts.think(g),
     async babies(g) { await acts.spawnBabies(g); await acts.goNear(g); },
-    pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is (pointer.js)
+    pointer: g => playWithPointer(g, { shown: true }),   // with wherever the pointer is
     weather(g) {
       const session = sessions.get(g.me), { partner = null, what = null } = session ?? {};
       if (!session?.asked) return snow.playInSnow(g, session?.snows?.falls);
@@ -231,11 +272,11 @@ export function createPlayer(rt) {
   async function onAnother(gA, gB, move) {
     const rests = (why = 'skin') => { const it = move.drawn && playsFor(gA.me.design)?.playOf(gA.me, move.id)?.as !== 'fight'; if (it) couldnt(gA.me, why); return it; };
     if (rests()) return;
-    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + 26 * U;
+    const me = gA.me, o = gB.me, { attackOnce } = rt.fights.code, U = env.S, room = (me.shapes.normal.bw * me.s + o.shapes.normal.bw * o.s) / 2 + APART * U;
     // (On what it stands on where there is room for both, and over them for this one, else on the floor.)
     const endsOf = base => { const q = base.geom(); return q && [Math.max(q.x1, 0) + 14 * me.s, Math.min(base === FLOOR ? castleLeft() : q.x2, env.W) - 14 * me.s]; };
     let base = me.anchor ? baseOf(me.anchor) : FLOOR, ends = endsOf(base);
-    if (!ends || ends[1] - ends[0] < room + 40 * U || move.fits?.({ far: 26, same: true, drop: 0, room: base.geom().y / U - 16 }) === false) ends = endsOf(base = FLOOR);
+    if (!ends || ends[1] - ends[0] < room + 40 * U || !hasRoomFor(move, base.geom().y / U)) ends = endsOf(base = FLOOR);
     const x1 = base.geom().x1, side = Math.sign(o.x - me.x) || 1, x = clamp(me.x, ...(side > 0 ? [ends[0] + 14 * U, ends[1] - room - 14 * U] : [ends[0] + room + 14 * U, ends[1] - 14 * U]));
     const at = px => ({ ledge: base, dx: px - x1, rest: 'stand' });
     // (What it does can be a file of its own: they wait a moment for it, and without it nothing comes of this.)
@@ -250,10 +291,11 @@ export function createPlayer(rt) {
     if (there() && !await attackOnce(gA, gB, { move: move.id, after: 700 }) && rests('nothing')) return;
     if (there()) await acts.happyHop(gA);
   }
-  // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first.
+  // Its own thing. One that needs a place of its own kind (`room`: a balcony, the end of an edge) goes to one first. (One that somebody
+  // drew has been there: drawn.)
   const ownThing = key => async g => {
     const me = g.me, { idle, room } = ability(key);
-    if (room && !room(me)) {
+    if (room && !isPlayName(key) && !room(me)) {
       const spot = goal(me, [elsewhere], spot => standingAt(me, spot, () => room(me)));
       await to(g, spot);
       if (!spot) return true;
@@ -319,7 +361,7 @@ export function createPlayer(rt) {
       default: {
         const attack = partner && onFoe(me, key);
         if (attack) return rt.runDuel(me, partner, both((gA, gB) => onAnother(gA, gB, attack)));
-        const step = own || stepOf(me, key);
+        const step = drawn(key, own || stepOf(me, key), own);
         // An own thing with a friend: the friend stops what it's doing and waits for it. (For the snow it comes out of its home, too.)
         const snowy = key === 'weather' && !!sessions.get(me)?.asked, calls = () => rt.run(partner, snowy ? out : intoSight);
         // (One that sits in a snowball just then comes when it is out of it, if that is over before nobody waits any longer.)

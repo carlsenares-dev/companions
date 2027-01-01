@@ -326,11 +326,11 @@
   "outfits": ["head"],
   "moves": {
     "walk": "lidwalk",
-    "travel": ["leapin"],
+    "travel": ["leapin", "halfopen"],
     "attack": "lidtrap",
     "sleep": "foursnores",
-    "idle": ["nestopen", "playwooden", "findpip"],
-    "no": ["lean"]
+    "idle": ["nestopen", "playwooden", "findpip", "lidpeek"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "skins": {
     "unpainted": {

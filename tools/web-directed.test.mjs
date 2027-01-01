@@ -572,22 +572,22 @@ test('nobody is taken from a Show me, a hand, its own Still or a switched-off "J
   const { page, me } = await start(FOUR, { options: calm });
   await live.until(() => live.cast.every(o => o.idle));
   live.runtime.setCompanion('bit', { activity: 'still' });
-  live.runtime.setCompanion('clawd', { does: { 'party.join': false } });
+  live.runtime.setCompanion('ferris', { does: { 'party.join': false } });
   live.runtime.commands.hold('chrome', { x: 600, y: 300, pointerId: 1 });
-  const show = watch(live.runtime.showMe.run('ferris', 'think'));
+  const show = watch(live.runtime.showMe.run('clawd', 'think'));
   await live.step(3);
   const seen = watch(party(page, { ms: 60000 }));
-  await live.until(() => 'value' in show || me('ferris').dancing);
+  await live.until(() => 'value' in show || me('clawd').dancing);
   assert.equal(show.value, true, 'the Show me played to its end');
-  await live.until(() => me('ferris').dancing, 100);
-  assert.deepEqual(dancers(), ['ferris']);
+  await live.until(() => me('clawd').dancing, 100);
+  assert.deepEqual(dancers(), ['clawd']);
   assert.equal(me('chrome').held, true);
   live.input({ type: 'up', pointerId: 1, x: 600, y: 300 });
   await live.until(() => me('chrome').dancing, 400);
-  assert.deepEqual([dancers().sort(), 'value' in seen], [['chrome', 'ferris'], false]);
+  assert.deepEqual([dancers().sort(), 'value' in seen], [['chrome', 'clawd'], false]);
   party(page, false);
   await live.step(3);
-  assert.deepEqual(seen.value.sort(), ['chrome', 'ferris']);
+  assert.deepEqual(seen.value.sort(), ['chrome', 'clawd']);
 });
 
 test('two in a duel go on with it, and those who watch it come', async () => {
@@ -596,7 +596,7 @@ test('two in a duel go on with it, and those who watch it come', async () => {
   live.runtime.commands.startDuel(me('bit'), me('clawd'));
   await live.until(() => duelOn()?.watchers.size === 2);
   const seen = watch(party(page, { ms: Infinity }));
-  await live.step(4);
+  await live.until(() => dancers().length === 2, 400);             // (whoever stands too close to the two makes room first)
   assert.deepEqual([dancers().sort(), duelOn().fighters.map(o => o.design.id).sort()], [['chrome', 'ferris'], ['bit', 'clawd']]);
   await live.until(() => dancers().length === 4, 4000);
   assert.deepEqual([dancers().length, duelOn(), 'value' in seen], [4, null, false], 'once it is decided, both dance too');

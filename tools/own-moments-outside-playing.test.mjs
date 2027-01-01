@@ -376,7 +376,7 @@ const ENDINGS = [
   { name: 'friendly', ids: [BIT, 'duck'], hits: [1, 1], stays: true },
   { name: 'evil', ids: [BIT, 'duck'], hits: [1, 9], evil: true, pops: true },
   { name: 'big attack', ids: ['ares', BIT], ultra: true, stays: true },
-  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 7, pops: true },
+  { name: 'watcher', ids: ['ares', 'duck', BIT], seed: 19, pops: true },
   { name: 'time up', ids: [BIT, 'duck'], hits: [99, 98], wait: true },
   { name: 'two gods', ids: ['ares', 'zeus'], hits: [3, 3], stays: true },
 ];

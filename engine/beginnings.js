@@ -2,8 +2,9 @@
 // from. And what goes with the pictures and nobody should have to say: how long it takes, how far it goes, where a hat
 // sits.
 //
-//   beginnings(figure, { design, view, floats, more }) → [{ id, as, view }], those this body can have, in the order they are
-//                                                    offered. as: the moments each suits, of those the companion has
+//   beginnings(figure, { design, view, floats })   → [{ id, as, view, more }], those this body can have, in the order they are
+//                                                    offered. as: the moments each suits, of those the companion has. more:
+//                                                    true for one that comes after the first few (MORE below), else missing
 //   begin(id, figure, { design, view, floats, as }) → a play as cleanPlay (engine/own-file.js) takes it, only without its
 //                                                    "id" and "name", or null: it can't be made on this body
 //   headOn(figure, design, view)                   → where a hat sits on the figure: { cols: [c, c], top }
@@ -11,7 +12,7 @@
 //   withHeads(play, figure, head)                  → the play with that in every picture that says nothing about it
 //   retimed(play, { design, floats, as, set })     → { play, less }: its numbers after its pictures or its moment changed, or
 //                                                    { play: null, less: [], why }: it can't be for that moment
-//   readyPictures(design, view, { colors, more })  → every picture those beginnings can have, one after the other, to know which square
+//   readyPictures(design, view, { colors })        → every picture those beginnings can have, one after the other, to know which square
 //                                                    is which in an animation that began with one (engine/play-paint.js)
 //   hasMoment(as, design, floats)                  → whether the companion ever does that at all
 //
@@ -31,9 +32,7 @@
 //                                halves, don't step.)
 //   still    all it has          it as it stands, to do it all by hand
 //
-//   more     Also offer the movements in MORE below. begin knows them by name either way. Only ask for their paint
-//            maps for animations made with them: even a close match can change the paint of an older animation.
-//            These beginnings include the head in each picture. Its movement can differ from that of the eyes.
+//   The movements in MORE below come with a head in each picture: it can move another way than the eyes.
 //
 // Down is, for one with legs, all of it but these a row lower. Where that can't be (it has none, nothing of them would be
 // left, or an arm or a staff stands on the ground already) one row of its body goes and what is above comes down.
@@ -102,19 +101,19 @@ export function hasMoment(as, design, floats) {
   return true;
 }
 
-export function beginnings(figure, { design, view, floats = false, more = false } = {}) {
+export function beginnings(figure, { design, view, floats = false } = {}) {
   const list = Object.keys(WAYS).flatMap(id => {
     const as = WAYS[id].as.filter(as => begin(id, figure, { design, view, floats, as }));
     return as.length ? [{ id, as, view }] : [];
   });
-  if (!more || !list.length) return list;
+  if (!list.length) return list;
   const it = laidOut(figure, design, view), extra = [];
   for (const [id, way] of Object.entries(MORE)) {
     // Only flying changes the frame. Sleep can use a subset of the same pictures.
     const as = way.as.filter(one => hasMoment(one, design, floats));
     if (!as.length || !movement(it, way, as[0])) continue;
     if (as.includes('fly') && !movement(it, way, 'fly')) as.splice(as.indexOf('fly'), 1);
-    extra.push({ id, as, view });
+    extra.push({ id, as, view, more: true });
   }
   list.splice(list.length - 1, 0, ...extra);
   return list;
@@ -144,9 +143,10 @@ export function begin(id, figure, { design, view, floats = false, as } = {}) {
 //   colors   letter (ch) -> the color it has in the picture, "#rrggbb" in small letters
 //   others() the same picture with other squares: where a row went and one beside it looks the same, that one can be gone as well
 // colors: as for standingFigure, those the beginnings were made with. (Also those with less movement than what is offered: the companion
-// can have changed a little since. What it does as it breathes is in a hop too.)
-export function* readyPictures(design, view, { colors, more = false } = {}) {
-  const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(more ? asDrawing(design) : design), view), seen = new Set();
+// can have changed a little since. What it does as it breathes is in a hop too.) The first few movements come first: a picture that is
+// exactly one of theirs is found before the others are made.
+export function* readyPictures(design, view, { colors } = {}) {
+  const figure = standingFigure(design, view, { colors }), it = figure && laidOut(figure, withPlaces(asDrawing(design)), view), seen = new Set();
   if (!it) return;
   const solid = Object.fromEntries(Object.entries(figure.colors).map(([ch, color]) => [ch, color.slice(0, 7).toLowerCase()]));
   for (const make of [still, hop, step, wave, bump]) for (const { shows } of make(it)) for (const [shown, , dc] of shows) {
@@ -156,7 +156,7 @@ export function* readyPictures(design, view, { colors, more = false } = {}) {
     seen.add(shown);
     yield { by, squares: openEyesAt(it, shown, by), colors: solid, others: () => (alike.get(shown)?.() ?? []).map(one => withOpenEyes(it, one, dc)) };
   }
-  if (!more || it.squares.size < LEAST) return;
+  if (it.squares.size < LEAST) return;
   for (const way of Object.values(MORE)) for (const { shows } of way.make(it)) {
     if (!soundMovement(it, shows)) continue;
     for (const [shown, , dc, dr] of shows) {

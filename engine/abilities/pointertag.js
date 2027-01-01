@@ -20,7 +20,8 @@ import { travelTo, baseOf } from '../travel.js';
 import { visibleOn, FLOOR, restsOnFloor } from '../world.js';
 import { BANG } from '../props.js';
 import * as fx from '../particles.js';
-import { target, chase, calm, distanceTo, clearOf, eyesOn, halfWidth, restingFor } from '../pointer.js';
+import { target, chase, eyesOn, halfWidth } from '../pointer-moves.js';
+import { calm, distanceTo, clearOf, restingFor } from '../pointer.js';
 import { clickRing, tipOf, become, asArrow } from './cursorshapes.js';
 
 const SHADOW = 4000;             // ms it shadows a wandering pointer, at most

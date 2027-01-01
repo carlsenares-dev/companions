@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeStage, ability, loadAbilities, hooks, props, FLOOR } from './lib/pretend-stage.mjs';
 
-const { asOne, pointerInput, resetPointer } = await import('../engine/pointer.js');
+const { asOne } = await import('../engine/core.js');
+const { pointerInput, resetPointer } = await import('../engine/pointer.js');
 const { travelTo } = await import('../engine/travel.js');
 const { spawnPest } = await import('../engine/pestkinds.js');
 const { sleep } = await import('../engine/acts.js');

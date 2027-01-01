@@ -94,11 +94,13 @@ const LIGHT = `
   color-scheme: light;
   --off-pale: .42;                 /* how pale a picture is that's off */
   --dot-edge: rgba(0, 0, 0, .46);
-  --paper: #FFFFFF;                /* under a player skin’s picture */`;
+  --paper: #FFFFFF;                /* under a player skin’s picture */
+  --veil: rgba(0, 0, 0, .3);       /* over what is behind a question */`;
 const DARK = `
   color-scheme: dark;
   --off-pale: .4;
-  --dot-edge: rgba(255, 255, 255, .38);`;
+  --dot-edge: rgba(255, 255, 255, .38);
+  --veil: rgba(0, 0, 0, .45);`;
 // Where the system has a few colors of its own for everything (Windows' high contrast) the menu is drawn with those.
 const FORCED = `
   --squares: Canvas; --ground: Canvas; --list: Canvas; --stage: Canvas; --cloud: Canvas; --stage-ink: CanvasText; --floor: CanvasText; --shelf: CanvasText; --stage-window: Canvas; --stage-window-bar: CanvasText; --stage-text: GrayText; --stage-shade: GrayText;
@@ -114,7 +116,7 @@ const SIZES = `
   --font: system-ui, -apple-system, "Segoe UI", sans-serif;
   --text: 14px; --text-mid: 13px; --text-small: 12px; --text-head: 15px; --text-big: 20px; --text-title: 26px;
   --text-name: 46px; --name-room: 42cqw; --letter: .56;   /* a name on the big picture: how large, how much room it has at most, and how wide a letter is */
-  --bold: 600; --heavy: 700;
+  --bold: 600; --heavy: 700; --thicker: .6px;     /* (the last one: a line around plain letters, for heavy ones that are no wider) */
   --space-0: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --side: 24px;                    /* left and right of a page */
   --indent: 24px; --kind-side: 12px; --kind-gap: 6px;

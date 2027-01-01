@@ -211,3 +211,21 @@ test('while someone is at it, another picks another way, unless it has none', as
   for (let seed = 1; seed <= 8; seed++) assert.equal(await picks(both, seed), false, `seed ${seed}`);
   assert.equal(await picks(only, 1), true);
 });
+
+test('Foldi has them as a way of its own: it goes by them, and by its other way while somebody else\'s are open', async () => {
+  designs.explorer = await read('explorer');
+  await loadAbilities(designs);
+  const goes = async (seed, others) => {
+    let used = false;
+    const trip = { id: 'explorer', from: 200, to: 1000, at: others ? 900 : 0 };
+    const { all, left } = await play(others ? [trip, { id: 'clawd', from: 700, to: ['floor', 60], how: 'skywindows' }] : [trip], SCREENS.usual,
+      { seed, onFrame: (t, [me], open) => { used ||= open(me).length > 0; } });
+    assert.equal(all[0].x, 1000);
+    clean(all[0], left);
+    return used;
+  };
+  const alone = [], beside = [];
+  for (let seed = 1; seed <= 12; seed++) { alone.push(await goes(seed, false)); beside.push(await goes(seed, true)); }
+  assert.ok(alone.includes(true) && alone.includes(false), 'now and then by either');
+  assert.ok(!beside.includes(true), 'never two rows of windows');
+});

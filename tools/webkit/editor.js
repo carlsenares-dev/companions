@@ -26,6 +26,11 @@ const until = async (done, ms = 8000) => { const end = performance.now() + ms; w
 const check = (what, ok, seen = {}) => results.push({ what, ok: !!ok, ...seen });
 const BLUE = '#3db4f5', RED = '#e5484d', DARK = '#1b2a40';
 
+// A real mouse, and in Chrome real fingers and keys (check-editor.mjs: hand): the browser itself makes the events of them.
+const mouse = window.webkit?.messageHandlers?.mouse, ask = what => (mouse ? mouse.postMessage(what) : fetch('/hand', { method: 'POST', body: JSON.stringify(what) }).then(({ ok }) => { if (!ok) throw new Error('no hand'); }));
+const hand = async (type, { x, y }) => { await ask({ type, x, y }); await pause(30); await frame(); };
+async function pressOn(el) { const b = el.getBoundingClientRect(), spot = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; await hand('down', spot); await hand('up', spot); }
+
 const still = new Set();                                       // the editors that are open
 
 // An editor in the page, and hands for it. host: what onChange gives back. create: another editor than a companion's.
@@ -545,6 +550,7 @@ const PARTS = {
     const { color, fontWeight } = getComputedStyle(hint), use = me.one('[data-focus="use"]'), its = getComputedStyle(use).color;
     hint.remove();
     check('the hint differs from a name and both arrows are pale', color !== typed.color && fontWeight !== typed.fontWeight && pale('undo') && pale('redo'), { hint: [color, fontWeight], name: [typed.color, typed.fontWeight] });
+    check('a name that is longer than its field ends in dots, and so does the hint', typed.textOverflow === 'ellipsis');
     check('the finish button is still readable when it cannot be used', use.getAttribute('aria-disabled') === 'true' && its === color, { button: its, hint: color });
     await me.start();    // Undo now goes back to the first question.
     const ink = (what, key) => getComputedStyle(me.one(what)).getPropertyValue('--' + key).trim();
@@ -1457,13 +1463,11 @@ const PARTS = {
   // A real mouse, and in Chrome real fingers: the browser makes the events, so this is also about what only it can do,
   // like holding a pointer that has left the grid.
   async held() {
-    const mouse = window.webkit?.messageHandlers?.mouse, ask = what => (mouse ? mouse.postMessage(what) : fetch('/hand', { method: 'POST', body: JSON.stringify(what) }).then(({ ok }) => { if (!ok) throw new Error('no hand'); }));
     place.scrollIntoView();
     const body = paint(emptySource('noLegs', 16, 16), 'front', [4, 5, 6, 7, 8, 9].flatMap(r => [6, 7, 8, 9, 10, 11].map(c => [c, r])), BLUE);
     const me = open({ source: emptySource('noLegs', 16, 16) });
     await me.key('m'); await frame();
     const point = square => { const { clientX: x, clientY: y } = me.at(square); return { x, y }; };
-    const hand = async (type, { x, y }) => { await ask({ type, x, y }); await pause(30); await frame(); };
     const { x, y } = point([14, 3]), { x: x2, y: y2 } = point([14, 9]), out = me.one('.ed-beside').getBoundingClientRect().left + 40;
     await hand('down', { x, y }); await hand('move', { x: out, y }); await hand('move', { x: out, y: y2 }); await hand('move', { x: x2, y: y2 }); await hand('up', { x: x2, y: y2 });
     check('held, the pointer is followed outside the grid: nothing is colored between where it left and where it came back', painted(me) === 4 && letters(me)[3] === '..............BB' && letters(me)[9] === '..............BB' && me.told.length === 1, { art: letters(me).map((row, r) => `${r}:${row}`).filter(row => row.includes('B')).join(' '), told: me.told.length });
@@ -1515,7 +1519,7 @@ const PARTS = {
     // A name is typed, and then a button pressed: the press takes the keyboard from the field, which is a step, and that
     // draws the buttons.
     const bo = open({ source: body, name: 'Bo' }), field = bo.one('.ed-name'), key = name => `[data-focus="${name}"]`;
-    const press = async selector => { const b = bo.one(selector).getBoundingClientRect(), spot = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; await hand('down', spot); await hand('up', spot); };
+    const press = selector => pressOn(bo.one(selector));
     const type = name => { field.focus(); field.value = name; field.dispatchEvent(new Event('input', { bubbles: true })); };
     await ready(bo);
     type('Nova'); await press(key('use')); await until(() => bo.done.length, 3000);
@@ -1549,6 +1553,15 @@ const PARTS = {
     const choices = phone.all('.ed-sizes button');
     if (choices.length !== 4 || new Set(choices.map(el => el.offsetTop)).size !== 1) bad.push('360: the sizes of the empty grid');
     phone.close();
+    // (The suggested side, in the narrowest and lowest of those where the preview stays on top: the whole grid fits below what stays.)
+    const suggested = open({ size: [360, 640], source: lettersSource(FIGURE) });
+    await suggested.click('[data-focus="view:side"]'); await frame();
+    const grid = suggested.one('.ed-grid'), edges = el => el.getBoundingClientRect();
+    if (!suggested.one('.ed-suggestion')) bad.push('360: no suggestion for the side');
+    grid.scrollIntoView({ block: 'start' }); await frame();
+    const covered = Math.max(...suggested.all('.ed-preview, .ed-top').filter(el => getComputedStyle(el).position === 'sticky').map(el => edges(el).bottom)), under = edges(suggested.one('.ed-body')).bottom;
+    if (edges(grid).top < covered || edges(grid).bottom > under) bad.push(`360: the grid of the suggested side is ${edges(grid).top} to ${edges(grid).bottom}, and there is room from ${covered} to ${under}`);
+    suggested.close();
     // (The letters of Windows and Linux are wider than a Mac's: the small windows with the widest of them, too.)
     const wide = new CSSStyleSheet(), SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 380], [520, 760], [420, 760], [420, 640], [520, 639], [520, 391]], SMALL = SIZES.slice(2, 5);
     wide.replaceSync('* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }');
@@ -1807,7 +1820,7 @@ async function arrows(me, selector) {
 }
 
 // figure(): someone with two legs, two eyes and arms, that somebody drew. ready(me): the preview of the companion's editor moves.
-const kit = { at, open, check, until, frame, pause, place, seen, rgb, ready, arrows, along, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
+const kit = { at, open, check, until, frame, pause, place, seen, rgb, ready, arrows, along, mouse, ask, hand, pressOn, figure: () => lettersSource(FIGURE, { legs: { how: 'painted', boxes: [[4, 10, 5, 12], [10, 10, 11, 12]] } }) };
 export default async function all() {
   const telling = setInterval(tellWhere, 3000), parts = new URLSearchParams(location.search).getAll('part'), media = window.matchMedia.bind(window);
   // (A computer can be set to less motion, as GitHub's Macs are. What stands still then has a check of its own.)

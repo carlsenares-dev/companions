@@ -133,6 +133,8 @@ export function attackMoves(design) {
   const style = attackStyle(design), moves = ability(style)?.moves ?? [];
   return moves.length > 1 ? moves.map(move => ({ id: `attack.${style}.${move.id}`, label: move.label ?? move.move.label, move })) : [];
 }
+// Whether a Show me of it is an attack on another companion: one of those that take one, or that somebody drew for its duels.
+export const strikesFoe = (design, id) => ownFight(design).includes(id) || attackMoves(design).some(one => one.id === id && one.move.partner);
 // One of them by its id. Before its abilities are loaded anything that is called like one: what somebody chose isn't to be
 // lost because it's asked about too early (settings.js).
 function attackBy(design, id) {

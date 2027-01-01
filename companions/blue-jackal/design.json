@@ -284,11 +284,11 @@
   "outfits": ["head"],
   "moves": {
     "walk": "bluepaws",
-    "travel": ["dyevat"],
-    "no": ["lean"],
+    "travel": ["dyevat", "dyeline"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "jackalpack",
     "sleep": "crowncurl",
-    "idle": ["falseking", "touchup"],
+    "idle": ["falseking", "touchup", "brownspot"],
     "pace": 0.95
   },
   "skins": {

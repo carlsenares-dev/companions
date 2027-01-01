@@ -15,9 +15,9 @@
 import { buildingBlock } from '../building.js';
 import { keeps } from '../lost.js';
 import { clockNow } from '../clock.js';
-import { env, clamp, rand, easeOut, easeInOut } from '../core.js';
+import { env, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { handPoint } from '../companion.js';
-import { toLab, fromLab } from '../color.js';
+import { toLab, fromLab, linearToLab, hexToRgb, toLinear } from '../color.js';
 import { mainColors } from '../maincolors.js';
 import { props } from '../stage.js';
 import { surfaceBelow } from '../world.js';
@@ -75,17 +75,34 @@ function cordOf(cloth) {
   }
   return cords.get(cloth);
 }
+// The same, but soft: light, cloth and shade less than a tenth of the brightness of white apart. A giant's blocks have it while they
+// move fast: a place that a dozen of them pass in a second would get lighter and darker with each one, and with it a large part of the
+// screen (WCAG 2.3.1 counts that as flashing).
+const hems = new Map(), APART = 0.085;
+function hemOf(cloth) {
+  const cord = cordOf(cloth);
+  if (cloth[0] !== '#') return cord;
+  if (!hems.has(cloth)) {
+    if (hems.size > 200) hems.clear();
+    const all = [cloth, ...cord].map(c => hexToRgb(c).map(v => toLinear(v / 255))), bright = all.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const k = APART / (Math.max(...bright) - Math.min(...bright));
+    hems.set(cloth, k < 1 ? cord.map((_, i) => fromLab(linearToLab(all[0].map((v, j) => lerp(v, all[i + 1][j], k))))) : cord);
+  }
+  return hems.get(cloth);
+}
+export const seeThrough = color => color.length === 9 && !/ff$/i.test(color);
+const edgesOf = (cloth, soft) => (soft ? hemOf : cordOf)(cloth);
 // Soft corners, whatever its size: the body and the cord round it.
 const plump = (w, h, color) => [[1, 0, w - 2, h, color], [0, 1, w, h - 2, color]];
 const corded = (w, h, [light, shade]) => [[1, 0, w - 2, 1, light], [0, 1, 1, h - 3, light], [w - 1, 1, 1, h - 2, shade], [1, h - 1, w - 2, 1, shade], [0, h - 2, 1, 1, shade]];
 // Each: [left, top, width, height, color] painted over each other, w wide and h high in its pixels
 // (they're pressed flatter under a foot). mood: 'calm', 'trod' (just now) or 'falls'. cloth: sewn from
-// that one color instead (each block of its giant is one of its pixels: playergiant.js).
-const plain = (w, h, cloth) => [...plump(w, h, cloth), ...corded(w, h, cordOf(cloth))];
+// that one color instead (each block of its giant is one of its pixels: playergiant.js), soft: with soft edges.
+const plain = (w, h, cloth, soft) => [...plump(w, h, cloth), ...corded(w, h, edgesOf(cloth, soft))];
 const DRAWN = {
   // Cut from its shirt, each block from another place on it, so what's on the shirt is on them too.
-  own(w, h, me, n, mood, cloth) {
-    if (cloth) return plain(w, h, cloth);
+  own(w, h, me, n, mood, cloth, soft) {
+    if (cloth) return plain(w, h, cloth, soft);
     const main = ownColor(me, 'main', n), list = plump(w, h, main), look = lookOf(me), shirt = shirtOf(look.design || me.design), now = clockNow();
     const from = n % 2 ? 5 : 1, tall = shirt.length;
     for (let r = 1; tall && r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
@@ -95,10 +112,10 @@ const DRAWN = {
     }
     return [...list, ...corded(w, h, cordOf(main))];
   },
-  linen: (w, h, me, n, mood, cloth) => cloth ? plain(w, h, cloth) : [...plump(w, h, '#EFE9DD'), ...corded(w, h, ['#FFFDF7', '#BDB19C'])],
+  linen: (w, h, me, n, mood, cloth, soft) => cloth ? plain(w, h, cloth, soft) : [...plump(w, h, '#EFE9DD'), ...corded(w, h, ['#FFFDF7', '#BDB19C'])],
   // A face, fast asleep. Stepped on it wakes up, falling it's wide awake.
-  sleepy(w, h, me, n, mood, cloth) {
-    const r = h > 5 ? Math.floor((h - 3) / 2) : 1, e = 2, ink = cloth ? cordOf(cloth)[1] : '#5A4632', list = cloth ? plain(w, h, cloth) : [...plump(w, h, '#FFDC7E'), ...corded(w, h, ['#FFF0BC', '#DFA94A'])];
+  sleepy(w, h, me, n, mood, cloth, soft) {
+    const r = h > 5 ? Math.floor((h - 3) / 2) : 1, e = 2, ink = cloth ? edgesOf(cloth, soft)[1] : '#5A4632', list = cloth ? plain(w, h, cloth, soft) : [...plump(w, h, '#FFDC7E'), ...corded(w, h, ['#FFF0BC', '#DFA94A'])];
     for (const c of [e, w - 2 - e]) {
       if (mood === 'calm') list.push([c, r + 1, 2, 1, ink]);
       else list.push([c, r, 2, 2, '#FFFFFF'], [c + (mood === 'falls' ? 0 : 1), r + (mood === 'falls' ? 1 : 0), 1, 1, ink]);
@@ -108,9 +125,9 @@ const DRAWN = {
     return list;
   },
   // A little box, taped shut, with a heart on it.
-  parcel(w, h, me, n, mood, cloth) {
-    const x = w - 4;
-    return [[0, 0, w, h, cloth || '#D9A469'], [4, 0, 2, h, cloth ? cordOf(cloth)[0] : '#F0D9A8'], [0, 0, w, 1, 'rgba(255,255,255,0.35)'], [w - 1, 1, 1, h - 1, 'rgba(0,0,0,0.26)'], [0, h - 1, w - 1, 1, 'rgba(0,0,0,0.26)'],
+  parcel(w, h, me, n, mood, cloth, soft) {
+    const x = w - 4, [light, shade] = cloth && soft ? hemOf(cloth) : ['rgba(255,255,255,0.35)', 'rgba(0,0,0,0.26)'];
+    return [[0, 0, w, h, cloth || '#D9A469'], [4, 0, 2, h, cloth ? edgesOf(cloth, soft)[0] : '#F0D9A8'], [0, 0, w, 1, light], [w - 1, 1, 1, h - 1, shade], [0, h - 1, w - 1, 1, shade],
       ...(h > 5 && !cloth ? [[x, 2, 1, 1, '#DB4B45'], [x + 2, 2, 1, 1, '#DB4B45'], [x, 3, 3, 1, '#DB4B45'], [x + 1, 4, 1, 1, '#DB4B45']] : [])];
   },
 };
@@ -140,8 +157,9 @@ function tile(block, h) {
 // A block of me's standing on the point (x, y) on screen (the middle of its lower edge), `size`
 // times as big, turned by `rot` round its middle, pressed `flat` pixels flatter (less than 0: fatter).
 // kind: what it was made as; of: a friend whose block this is, in that one's own colors whatever me builds
-// with; cloth: in that one color; ctx: onto another canvas.
-export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood = 'calm', kind = me.block, of = null, cloth = null, ctx = env.ctx } = {}) {
+// with; cloth: in that one color, soft: with soft edges, square: the corners of it that aren't round ([-1 or 1, -1 or 1], left and up are -1);
+// ctx: onto another canvas.
+export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood = 'calm', kind = me.block, of = null, cloth = null, soft = false, square = [], ctx = env.ctx } = {}) {
   if (!(size > 0)) return;
   const what = of ? 'own' : resolve(kind), custom = typeof what === 'object' && !cloth;
   const h = clamp(HIGH - flat, 3, HIGH + 3), u = me.s * size, w = LONG * u;
@@ -150,9 +168,14 @@ export function drawBlock(me, x, y, { size = 1, rot = 0, flat = 0, n = 0, mood =
   if (custom) {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(tile(what, Math.round(h)), -w / 2, -h * u, w, h * u);   // (as high as it has to be: a stack has no gaps)
-  } else for (const [c, r, cw, ch, color] of DRAWN[typeof what === 'string' ? what : 'linen'](LONG, h, of || me, n, mood, cloth)) {
-    ctx.fillStyle = color;
-    ctx.fillRect(c * u - w / 2, (r - h) * u, cw * u, ch * u);
+  } else {
+    // (See-through cloth, soft: even all over, or it would be darker wherever two pieces overlap. Twice, as strong as the middle of a crisp one.)
+    const list = soft && seeThrough(cloth) ? [[0, 0, LONG - 1, h, cloth], [0, 0, LONG - 1, h, cloth]]
+      : [...square.map(([x, y]) => [x < 0 ? 0 : LONG - 1, y < 0 ? 0 : h - 1, 1, 1, cloth]), ...DRAWN[typeof what === 'string' ? what : 'linen'](LONG, h, of || me, n, mood, cloth, soft)];
+    for (const [c, r, cw, ch, color] of list) {
+      ctx.fillStyle = color;
+      ctx.fillRect(c * u - w / 2, (r - h) * u, cw * u, ch * u);
+    }
   }
   ctx.restore();
 }

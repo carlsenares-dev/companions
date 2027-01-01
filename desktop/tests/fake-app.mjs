@@ -75,15 +75,15 @@ function keepDrafts(files) {
 
 // kept: { files: Map id -> text, drafts: the same (none without it), store, cast: the saved list, apps: those installed, as installed_apps
 // gives them, each with icon(size) → its bytes, or null (none without it) }: what is on the disk.
-// Give the same one to another app and it is the app started again. problems: the files it couldn't use. width: of each monitor.
+// Give the same one to another app and it is the app started again. problems: the files it couldn't use. width, height: of each monitor.
 // saves: false for a run that couldn't read the settings, and so saves none. newerSettings: because a newer app wrote them.
 // settingsKeptAside: the name a damaged file was kept under. hint: what somebody on the first monitor says
 // once (config.hint). pixels: how many each monitor has to a point, on a system whose overlays can have fewer (sharp.js); app.pixels:
 // the same later, for a page opened then. frozen: nobody on the overlays moves by themselves (COMPANIONS_DEBUG=freeze).
 // modes: the screen has a mode (modes.rs), Lively until kept.store.mode or somebody says another one. Without it the pages get none.
 // No clock ends Wild here: app.wildIsOver() does.
-export async function startApp({ browser, server, kept, problems = [], width = 1200, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, pixels = [1, 1], frozen = false, modes = false }) {
-  const SIZE = { width, height: 800 };
+export async function startApp({ browser, server, kept, problems = [], width = 1200, height = 800, saves = true, newerSettings = false, settingsKeptAside = null, hint = null, notice = null, pixels = [1, 1], frozen = false, modes = false }) {
+  const SIZE = { width, height };
   const deleted = new Map(), places = new Map(), drafts = keepDrafts(kept.drafts ??= new Map());
   const app = {
     kept, asked: [], errors: [], windows: {}, pixels,
@@ -342,12 +342,12 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
     return win;
   };
   // The window is asked to close, or with `quits` the app to quit. Resolves to whether it went: true, or false when its page kept it.
-  // (limit: how long its page has for an answer, in ms. The app gives it three seconds. patience: how long the page itself waits, if not as in the app.)
+  // (limit: how long its page has for an answer, in ms. The app gives it three seconds; so close to the page's own time a busy computer would be too late. patience: how long the page itself waits, if not as in the app.)
   app.closeSettings = async ({ quits = false } = {}) => {
     const ticket = app.closing = ++app.tickets, went = new Promise(resolve => { closed = () => resolve(true); });
     app.quits = quits;
     app.windows.settings.send({ type: 'closing', ticket, wait: app.patience ?? (quits ? 1500 : 700) });
-    const limit = sleep(app.limit ?? (quits ? 2000 : 1000)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
+    const limit = sleep(app.limit ?? (quits ? 3000 : 2200)).then(async () => { if (app.closing === ticket) { app.timeWasUp = true; await gone(); } });
     const stays = (async () => { while (app.closing === ticket) await sleep(10); await sleep(50); return app.windows.settings ? false : went; })();
     const result = await Promise.race([went, stays]);
     limit.catch(() => {});
@@ -355,6 +355,19 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
   };
 
   // ---------- the overlays ----------
+  // Whose page says the notice about flashing light (`says_notice` in src-tauri/src/overlay/mod.rs): the one that has it for as long
+  // as somebody is there, else the first with somebody. The app looks once a second whether that is another one now: app.look() does.
+  let noticeAt = null;
+  const saysNotice = () => {
+    if (!notice || kept.store['desktop.flashingTold'] || app.hidden) return null;
+    const able = [0, 1].filter(i => app.windows[`overlay-${i}`]?.ready && app.cast.some(m => m.monitor === i));
+    return able.includes(noticeAt) ? noticeAt : able[0] ?? null;
+  };
+  app.look = () => {
+    const at = saysNotice();
+    if (at !== noticeAt && at !== null) app.windows[`overlay-${at}`].send({ type: 'firstStart', hint: null, notice, offer: null, revisions: null });
+    noticeAt = at;
+  };
   app.openOverlay = async i => {
     const label = `overlay-${i}`;
     const win = await open(label, 'overlay.html', async (self, command, args, tell) => {
@@ -364,15 +377,24 @@ export async function startApp({ browser, server, kept, problems = [], width = 1
         self.number = ++app.pages;
         const config = { label, page: self.number, stretch: app.stretch, companions: app.cast.filter(m => m.monitor === i).map(m => m.id), ...SIZE, halvesCanvas: true, world: { viewport: { ...SIZE, dpr: app.pixels[i] }, floor, surfaces: [], occluders: [] },
           made: listing(shown), clickOpensByDefault: ['bit'],
-          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }),
+          ...(i === 0 && { hint: kept.store['desktop.hinted'] ? null : hint, offer: app.offerShown ? null : app.offer }), notice: saysNotice() === i ? notice : null,
           debug: { log: true, freeze: frozen }, store: kept.store, power: 'mains', paused: app.hidden, ...(modes && { mode: modeNow() }) };
+        if (config.notice) noticeAt = i;
         app.attached?.(label);
         return config;
       }
       if (command === 'first_start') {
-        if (i !== 0 || !self.ready || args.page !== self.number) return false;
+        if (!self.ready || args.page !== self.number) return false;
+        if (args.kind === 'flashing' ? !args.shown && saysNotice() !== i : i !== 0) {
+          if (args.kind === 'flashing' && noticeAt === i) noticeAt = null;
+          return false;
+        }
         if (args.kind === 'hint' && hint && !kept.store['desktop.hinted']) {
           if (args.shown) kept.store['desktop.hinted'] = '1';
+          return true;
+        }
+        if (args.kind === 'flashing' && notice && !kept.store['desktop.flashingTold']) {
+          if (args.shown) kept.store['desktop.flashingTold'] = '1';
           return true;
         }
         if (args.kind === 'accessibility' && app.offer && !app.offerShown) {

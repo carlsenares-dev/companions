@@ -127,7 +127,9 @@ test('whatever the hand and the windows do, each box lies on what can be seen th
         const { at } = mouse, on = desk.regions().filter(r => r.parts.some(q => inside(boxOf(q), at))), took = mouse.down(button);
         // (What takes a press is what the host was told of, and nothing else; `over`: one that was on its way when the box went.)
         if (took?.thing && !took.over) assert.ok(on.some(r => r.id === took.thing), `${took.thing} took a press where it had no box`);
-        if (on.length) { assert.ok(took, `nobody took a press on ${on.map(r => r.id)}`); seen.pressed++; }
+        // (Another button than the left on somebody who stands in it is the host's: its menu opens there.)
+        const theirs = button && desk.world.runtime.inspect.cast.some(({ bbox: b }) => b && at.x >= b.l && at.x <= b.r && at.y >= b.t && at.y <= b.b);
+        if (on.length && !(theirs && !took)) { assert.ok(took, `nobody took a press on ${on.map(r => r.id)}`); seen.pressed++; }
         held = took?.thing && !took.over ? { id: took.thing, parts: JSON.stringify(desk.regions().find(r => r.id === took.thing)?.parts) } : null;
       };
       const does = {

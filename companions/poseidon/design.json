@@ -215,7 +215,8 @@
     "attack": "sealord",
     "travel": ["waterspout", "seachariot", "surf"],
     "sleep": "clamshell",
-    "idle": ["dolphin", "fountain", "conch", "seastorm"]
+    "idle": ["dolphin", "fountain", "conch", "seastorm", "shoreseat"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "neptune": {

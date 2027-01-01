@@ -8,7 +8,7 @@ import { snowballDesk } from './lib/snowball-desk.mjs';
 import { pace } from '../engine/activity.js';
 import { isCurrent } from '../engine/core.js';
 import { handless, middleOf } from '../engine/abilities/snowballfight.js';
-import { eyesOn } from '../engine/pointer.js';
+import { eyesOn } from '../engine/pointer-moves.js';
 import { hooks } from '../engine/hooks.js';
 import { props } from '../engine/stage.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';

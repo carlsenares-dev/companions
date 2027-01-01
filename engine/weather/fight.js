@@ -8,7 +8,7 @@
 import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut } from '../core.js';
 import { cast, baseOf, handPoint, pulse, setShape, spanOf, standHere } from '../companion.js';
 import { hooks } from '../hooks.js';
-import { eyesOn } from '../pointer.js';
+import { eyesOn } from '../pointer-moves.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import * as world from '../world.js';
@@ -342,18 +342,19 @@ async function lastWord(yard, loser, winner, { side, r }) {
       p[arm] = 'side';
     })()]);
     const look = watching(winner, big), from = placeOn(yard.ledge, big.x, big.y);
+    const lies = () => { const { x, y } = from(); Object.assign(big, { x, y }); };     // (until it is lifted, also on a window that is moved)
     const over = () => ({ x: me.x, y: me.y - high });
     let high = me.y - me.bbox.t;
     if (bare) {
       // Up with it, with all it has.
       p.eyes = 'up';
-      await leanBack(g, side, 260, 0.2, tilts);
+      await Promise.all([leanBack(g, side, 260, 0.2, tilts), animate(260, g, lies)]);
       await Promise.all([kickHop(g, side, 0.2, tilts), lob(g, big, from, over, own.lifts * 1.5, 8), wait(own.lifts * 1.5, look)]);
     } else {
       // Up over its head with it, on both hands. There it wobbles.
       Object.assign(p, { armL: 'up', armR: 'up', eyes: 'up' });
       pulse(me, 'squash');
-      await wait(120, g);
+      await animate(120, g, lies);
       high = me.y - Math.min(me.bbox.t, handPoint(me, 'L').y);
       await Promise.all([lob(g, big, from, over, own.lifts, 3), wait(own.lifts, look)]);
       winner.me.pose.eyes = 'wide';

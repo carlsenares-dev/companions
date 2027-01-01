@@ -24,6 +24,8 @@ export const snowsAlways = ({ often, started, ended = 0 }) => isAlways(often) &&
 export const beginsSnow = (now, next) => isWeather(next.kind ?? now.kind) && (now.kind === 'off' || (isAlways(next.often) && !snowsAlways(now)));
 // How fast what falls piles up.
 export const WEATHER_PILES = ['slowly', 'fast'];
+// What companions throw at the person: nothing, single snowballs, or the big ones, too. ALL is where it starts.
+export const SNOW_AT_YOU = ['off', 'small', 'all'];
 // So long ago (ms) at most a host lets a shower have begun that it asks for (startShower): it's shorter than the shower, so that some still falls.
 export const SHOWER_AGO = 4 * 60000;
 // "More snow now": how many helpings of it (engine/weather/helpings.js) the shower that was asked for at `started` has. They are saved as '<started>:<n>'. Of another one than that, and whatever else is saved there, it is none. As many as

@@ -8,6 +8,7 @@
 //   page.lines()            what is said over the groups, and above the menu: page.words()
 //   page.menu(id)           what its small menu has.    await page.choose(id, 'Delete')      one of those
 //   await page.back()       Undo, and page.again() Redo: what they say was done
+//   scene, asWorn: what an editor gets to show how a companion does it by itself (createOwnMoves). Without them it gets nothing for that
 //   page.focus()            the key of what has the keyboard.    page.played      what the picture was asked to play: { key, how, design }
 import { click, openPage, press, send } from './pretend-page.mjs';  // (first: it sets up a page without a browser)
 import { settle } from './animation-windows.mjs';
@@ -36,7 +37,7 @@ function editorOf(el, given, log) {
   };
 }
 
-export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', lives = true, brings = true } = {}) {
+export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', lives = true, brings = true, scene = null, asWorn = null } = {}) {
   const { runtime, made, drafts, animations } = window, { body } = openPage(), log = [], container = document.createElement('div'), tree = document.createElement('div'), editing = document.createElement('div');
   body.append(container); container.append(tree, editing);
   let isLost = false, instead = [], wanted = null, queued = false, isOver = false, laid = [];
@@ -85,7 +86,7 @@ export async function movesPage(t, window, { chosen = 'bit', ways = 'tiles', liv
     opened(el) { undo.clear(); around.ownMoves?.left(); isLost = tree.contains(document.activeElement); editing.append(el); log.push('opened'); },
     closed(el, hadFocus) { el.remove(); isLost ||= hadFocus || document.activeElement === document.body; log.push('closed'); render(); } });
   const { visits } = drawing;
-  if (brings) around.ownMoves = createOwnMoves({ ...shared, animations, visits, check() {}, show, sees: id => its.isSeen !== false && place.page === 'one' && place.id === id && !visits.isOpen, did: change => does.did(change), download: (text, file) => its.downloads.push({ text, file }),
+  if (brings) around.ownMoves = createOwnMoves({ ...shared, animations, visits, check() {}, scene, asWorn, show, sees: id => its.isSeen !== false && place.page === 'one' && place.id === id && !visits.isOpen, did: change => does.did(change), download: (text, file) => its.downloads.push({ text, file }),
     open(el, given) { if (its.broken) throw new Error('no editor'); its.place = el; return (its.editor = editorOf(el, given, log)); } });
   place.go('one', { id: chosen, tab: 'moves' });
   render();

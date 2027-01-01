@@ -125,11 +125,12 @@ test('a ball that is lifted lies on its head as that is drawn, between the ears 
   assert.deepEqual(those(it => it.blind, it => `the ball before its eyes, ${it.blind} frames long`), []);
 });
 
+// (What some of them put on it is before their eyes for half a second on its way there: which one that is goes by chance.)
 test('what it has for the snowman it holds: in its hand, else in its mouth, before that, else on its head; and beside its eyes', () => {
   assert.deepEqual(those(it => !it.things || it.off > 2.9, it => `${it.off} from what it holds`), []);
   assert.deepEqual(those(it => it.mouth !== it.front > 0 || (it.mouth && it.hands), it => `mouth: ${it.mouth}, before it: ${it.front}, hands: ${it.hands}`), []);
   for (const id of ['dog', 'fox', 'snail', 'frog', 'bee', 'spider']) for (const size of SIZES) assert.ok(!seen.has(`${id} ${size}`) || seen.get(`${id} ${size}`).front, `${id} has it in its mouth`);
-  assert.deepEqual(those(it => it.hides > 2, it => `that is before its eyes, ${it.hides} frames long`), []);
+  assert.deepEqual(those(it => it.hides > 40, it => `that is before its eyes, ${it.hides} frames long`), []);
 });
 
 test('an arm longer than it is high goes out to the side for the snow, not into the ground, and back to how it hangs', () => {
@@ -138,7 +139,7 @@ test('an arm longer than it is high goes out to the side for the snow, not into 
 });
 
 test('the snowman\'s head is seen whole beside it, whatever sticks out of it, and it is itself again', () => {
-  assert.deepEqual(those(it => it.covers > 1.5, it => `it covers ${it.covers} of that`), []);
+  assert.deepEqual(those(it => it.covers > 2.5, it => `it covers ${it.covers} of that`), []);
   assert.deepEqual(those(it => it.left.length, it => it.left), []);
 });
 

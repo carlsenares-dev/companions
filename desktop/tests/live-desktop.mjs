@@ -898,8 +898,8 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
     const saveChoice = (id, change) => { disk.values[`companion.${id}`] = JSON.stringify({ ...savedChoice(id), ...change }); };
     function ownDrop(file) {
       if (file === STRIPE) {
-        keep(stripe, { text: stripeText });
-        at(80, () => { shown.view = 'make'; });
+        if (is('a file is kept before anybody is asked')) keep(stripe, { text: stripeText });
+        if (!is('nobody is asked about a file')) at(80, () => Object.assign(shown, { question: 'answer:1:first' }));
       } else if (file === PICTURE && shown.editor === 'picture') {
         shown.pictureReady = time + 300;
       } else if (file === SKIN.file) {
@@ -908,7 +908,10 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
       } else throw new Error('the drop did not reach its editor');
     }
     function ownPress(on, missing) {
-      if (on === 'hats:make') {
+      if (shown.question && on === shown.question) {
+        Object.assign(shown, { question: null, view: 'make' });
+        if (!is('Open opens nothing')) keep(stripe, { text: stripeText });
+      } else if (on === 'hats:make') {
         if (shown.id !== 'bit' || shown.looks !== 'hat') missing();
         Object.assign(shown, { editor: 'hat', hat: start === 1 ? HAT : HALF, starter: true, resumed: false });
       } else if (on === 'start:cap' && shown.editor === 'hat' && shown.starter) {
@@ -1094,7 +1097,7 @@ export function desktop({ wrong = [], system = 'macOS', hours = false, begins = 
         if (shown.looks !== 'made') throw new Error(`there is no ${into}`);
         shown.typed = text;
       },
-      look: () => ({ title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : part === 'own' && shown.view === 'make' ? STRINGS['made.entry'] : STRINGS.everyone,
+      look: () => ({ ...(shown.question && { asks: shown.question }), title: shown.view === 'one' ? disk.made.get(shown.id)?.name ?? 'Bit' : part === 'own' && shown.view === 'make' ? STRINGS['made.entry'] : STRINGS.everyone,
         ...(shown.editor && { editor: true }), notices: shown.says, notes: shown.notes, said: shown.said, lists: [STRINGS[shown.away ? 'motionHidden' : 'onScreen']], hidden: !drawn(), ...shown.row }),
     };
     function closeSettings() {

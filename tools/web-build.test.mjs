@@ -18,7 +18,11 @@ import { FULL } from './lib/hostile-designs.mjs';
 
 // With decisions before snow plays and notices spend their clocks, snow weighed 158,383 bytes gzip.
 // The count of the gods' wins and which fighters stand in front come with the fights, not with the script: 33,736 bytes.
-const FIGHTS_MOST = 33900, SNOW_MOST = 159000;
+// (The snow takes what it needs of the play with the pointer from that part's file since the script doesn't have it any more: 0.2 kB here for 2 kB there.)
+// (With the snowball that bursts on the glass, engine/weather/glass.js, the snow weighs 161,275 bytes with Node 26, and 162,210 with Node 24, which packs a little less tightly.)
+// (The fights' file also names what it takes from other files, and those names change with them: 33,699 bytes with Node 26 and 33,902 with Node 24 since
+// places far off are reached in steps, with nothing of that in it.)
+const FIGHTS_MOST = 33950, SNOW_MOST = 162900;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -92,6 +96,7 @@ test('the script knows every companion by name and group, in the order of the li
   assert.doesNotMatch(script, /jetOld|#E3C489/i, 'no comparison jetpack drawing or sandcastle');
   assert.doesNotMatch(script, /\b(jetpackOld|jetpackOldTo|replaceDesign|setSkins|readCompanion|startShower):/, 'no comparison jetpack or desktop commands');
   assert.doesNotMatch(script, /\b(setBlocks|bringBlocks|setColors|bringColors|tryingColor|openChooser)\b|companion-color|companion-block|block:my-/, 'shared colors and the chooser stay with their hosts');
+  assert.doesNotMatch(script, /companion-object|companion-scene|sit2|\b(mostAtOnce|scenesOpen|sceneParts|objectParts)\b/, 'nor is there anything of the animations with things in them');
   assert.doesNotMatch(script, /No design to replace/, 'nor what they do');
   assert.match(script, /\bbringTogether:/, 'a page can still ask for a party');
   // A file that couldn't be had is asked for at another address the next time, and one that came always at its own.
@@ -122,7 +127,11 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  const fileSize = async file => gzipSync(await readFile(path.join(folder, 'companions', file)), { level: 9 }).length;
+  const pointerSize = await fileSize(FILES.pointer);
+  const helpers = [...there].find(name => /^pointer-moves-[A-Z0-9]{8}\.js$/.test(name));
+  t.diagnostic(`Pointer play: ${pointerSize} bytes gzip, ${pointerSize + await fileSize(helpers)} with its helpers`);
   // The script and the mode part use the same screen and cast.
   for (const file of ['engine/modes.js', 'web/records-later.js', 'web/modes-later.js'])
     assert.ok(sources.some(name => name.endsWith(file)), file);
@@ -184,6 +193,8 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
     const its = (await brings(file)).filter(name => /\/web\/snow\.js$|\/engine\/weather\//.test(name));
     assert.deepEqual(file.startsWith('menu-') ? its.filter(name => !TIMES.test(name)) : its, [], file);
   }
+  // Nor the big ones that cover a screen: they are the app's.
+  for (const file of files) assert.deepEqual((await brings(file)).filter(name => /\/engine\/weather\/(big|with-big|cover|catapult|snow-big)\.js$/.test(name)), [], file);
 });
 
 test('of its modules the script lists for its files what one of them uses, and nothing more', async t => {
@@ -246,7 +257,7 @@ test('the script leaves out what only some companions or hosts need, and says so
 });
 
 test('nothing of what somebody makes in the app is in any file of the website: neither how it is kept nor what lays it into a companion', t => {
-  const { files, sources } = buildWith(t, [], ['bit', 'cat']), all = ['c.js', ...files].flatMap(file => sources(file).map(source => [file, source]));
+  const { parts, files, sources } = buildWith(t, [], ['bit', 'cat']), all = ['c.js', ...files].flatMap(file => sources(file).map(source => [file, source]));
   assert.ok(all.some(([, source]) => source === 'runtime/index.js'), 'what is in them is known');
   const theirs = ['runtime/made.js', 'runtime/own.js', 'runtime/own-guard.js', 'engine/own-blocks.js', 'engine/own-play.js', 'engine/own-skin.js'];
   assert.deepEqual(all.filter(([, source]) => source.startsWith('maker/') || theirs.includes(source)), []);
@@ -254,6 +265,10 @@ test('nothing of what somebody makes in the app is in any file of the website: n
   const itsPages = ['ui/file-answers.js', 'ui/made-card.js', 'ui/made-deleted.js', 'ui/taken-away.js', 'ui/menu/pages/make-yours.js', 'ui/menu/pages/make-signs.js', 'ui/menu/sample.js', 'ui/menu/own-moves.js', 'ui/drawing.js', 'ui/skins-menu.js', 'ui/hats-menu.js', 'ui/colors-menu.js', 'ui/blocks-menu.js', 'ui/app-list.js'];
   for (const file of itsPages) assert.ok(existsSync(path.join(ROOT, file)), `${file} is there to be left out`);
   assert.deepEqual(all.filter(([, source]) => itsPages.includes(source)), []);
+  // Nor are the names of the things to put into an animation (maker/objects.json), in no language.
+  const isNamed = file => /["']object(Group)?\.[\w-]+["']/.test(readFileSync(file, 'utf8'));
+  assert.ok(isNamed(path.join(ROOT, 'i18n/de.json')) && files.some(file => file.startsWith('lang-de-menu-')), 'there are some to be left out');
+  assert.deepEqual(files.filter(file => isNamed(path.join(parts, file))), []);
 });
 test('the settings sheet brings the menu without the editor styles', t => {
   const { files, sources } = buildWith(t, [], ['bit']);
@@ -338,12 +353,16 @@ test("the companions a page brings itself have files of their own, and one that 
   const theirs = files.filter(name => name.startsWith('made-')), entry = theirs.filter(name => /^made-\w+\.js$/.test(name)), modules = globalThis[Symbol.for('companions.modules')] = {};
   t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
   assert.equal(entry.length, 1);
+  const inFiles = 'sit2';                                      // (a word of theirs that nothing else has)
+  assert.ok((await readFile(path.join(ROOT, 'engine/scene-file.js'), 'utf8')).includes(inFiles));
   for (const name of files) {
     const text = await read(name);
     if (!theirs.includes(name)) assert.ok(!text.includes('./made-'), `${name} loads none of them`);
+    assert.ok(!text.includes(inFiles), `${name} reads no animation with things in it`);
     for (const m of text.matchAll(/\?\.\["((?:engine|runtime)\/[\w/-]+\.js)"\]/g)) modules[m[1]] ??= await import(`../${m[1]}`);
   }
   const script = await readFile(path.join(folder, 'c.js'), 'utf8');
+  assert.ok(!script.includes(inFiles), 'the main script reads no animation with things in it');
   const letters = name => name.slice(-11, -3);                // (what the script has of a file's name)
   assert.deepEqual(theirs.filter(name => script.includes(letters(name))), entry, 'the script knows the name of the first, and that of no move');
 

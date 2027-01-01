@@ -32,10 +32,10 @@ pub(super) struct Browser {
 }
 
 impl Browser {
-    /// With a profile of its own in this folder, and without anything it would ask a person first.
+    /// With a profile of its own in this folder, and without anything it would ask a person first. (What is switched off: `web/test/browser.mjs`.)
     fn chrome(folder: &Path) -> Browser {
         let profile = format!("--user-data-dir={}", folder.join("profile").display());
-        let quiet = ["--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--mute-audio", "--disable-audio-output", "--new-window"];
+        let quiet = ["--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--mute-audio", "--disable-audio-output", "--disable-features=WebUsbDeviceDetection", "--new-window"];
         Browser { name: "Google Chrome", bundle: "com.google.Chrome", args: std::iter::once(profile).chain(quiet.map(String::from)).collect() }
     }
 

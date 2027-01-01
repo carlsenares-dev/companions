@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createStore, CLICK_OPENS, KEYS, DEFAULT_SIZE, PLACES, APPS_OFF, APPS_PAGES, APPS_PAGES_OFF, APPS_SEEN } from '../app/store.js';
+import { lessFlashing } from '../../engine/less-flashing.js';
 import { createStorage } from '../../runtime/storage.js';
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -297,6 +298,7 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.often', 'often');
   s.apply('weather.piles', 'fast');
   s.apply('weather.balls', 'false');
+  s.apply('weather.atYou', 'small');
   s.apply('weather.bottom', 'true');
   s.apply('weather.overFull', 'true');
   s.apply('weather.started', '1234:2345');
@@ -304,18 +306,19 @@ test('weather from another page reaches the runtime as stored, always with its t
   s.apply('weather.calm', 'snow');
   s.apply('weather.calm', '');
   assert.deepEqual(told, [
-    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: undefined, overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: undefined, calm: '' },
-    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: 'snow' },
-    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'snow', often: 'rarely', started: '0', more: undefined, piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: undefined, piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'rarely', started: '1234', more: '1234:2', piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: undefined, balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: undefined, atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: undefined, bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: undefined, overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: undefined, calm: '' },
+    { kind: 'snow', often: 'often', started: '1234', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'snow', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: 'snow' },
+    { kind: 'off', often: 'often', started: '1234:2345', more: '1234:2', piles: 'fast', balls: 'false', atYou: 'small', bottom: 'true', overFull: 'true', calm: '' },
   ]);
   await settle();
   assert.deepEqual(sent, []);
@@ -479,6 +482,20 @@ test('big attacks are in front of windows until somebody switches that off, what
   assert.equal(s.bigAttacksOver(), false);
   await settle();
   assert.deepEqual(sent, [['desktop.bigAttacksOver', 'false']], 'only what was switched here is sent');
+});
+
+test('less flashing is off until somebody switches it on, and the engine has it at once: as it was saved, switched here, and on another page', async () => {
+  for (const value of [undefined, 'false', 'yes', '1', '', 'True']) assert.deepEqual([store(value === undefined ? {} : { [KEYS.lessFlashing]: value }).s.lessFlashing(), lessFlashing()], [false, false], String(value));
+  const { s, sent } = store({ [KEYS.lessFlashing]: 'true' });
+  assert.deepEqual([s.lessFlashing(), lessFlashing()], [true, true], 'after a restart, before there is anybody');
+  s.apply(KEYS.lessFlashing, 'false');
+  assert.deepEqual([s.lessFlashing(), lessFlashing()], [false, false], 'switched off on another page');
+  s.setLessFlashing(true);
+  assert.deepEqual([s.lessFlashing(), lessFlashing()], [true, true]);
+  await settle();
+  assert.deepEqual(sent, [['desktop.lessFlashing', 'true']], 'only what was switched here is sent');
+  s.setLessFlashing(false);
+  assert.equal(lessFlashing(), false);
 });
 
 test('text is kept free once somebody switches that on, and not before, whatever is in the file', async () => {

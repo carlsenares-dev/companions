@@ -4,7 +4,7 @@
 
 import { canMakeRoom } from './records.js';
 import { clockNow } from './clock.js';
-import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent } from './core.js';
+import { env, clamp, rand, chance, lerp, easeInOut, weighted, tick, wait, animate, isCurrent, asOne } from './core.js';
 import { cast, pulse, setShape, applyRest, handPoint } from './companion.js';
 import { FILE, PARTY_COLORS } from './game-art.js';
 import { NOTES } from './props.js';
@@ -17,7 +17,6 @@ import * as fx from './particles.js';
 import { can, ownDance } from './catalog.js';
 import { armsSeen, inTurn } from './arms.js';
 import { hooks, happyHop, goNear, standHere, unfold, fold } from './acts.js';
-import { asOne } from './pointer.js';
 import { isPlayName, playsFor } from './plays-here.js';
 import { partyBegins, partyEnds } from './party.js';
 export { partyOn } from './party.js';
@@ -437,7 +436,8 @@ function calm(me, st) {
 const slowBeat = (b, tempo) => { const at = (b.n + b.f) * tempo; return { n: Math.floor(at), f: at - Math.floor(at) }; };
 
 // The moves somebody made for its dances (danceIn in plays.js), one at a time. ms: how long one of its beats lasts. only: the name of
-// the one to do, whatever its switch says; without it any that is on, and never the same twice running where there are two.
+// the one to do, whatever its switch says and however little room there is; without it any that is on and has room here, and never the same
+// twice running where there are two.
 function movesMade(me, ms, only) {
   let on = null, name = null;                                 // the one it does now, and the name of the last one
   const end = () => { on?.cutShort(me); on = null; };
@@ -448,7 +448,7 @@ function movesMade(me, ms, only) {
     goesOn,
     // At the beginning of a bar: false when there is none that plays now.
     begin(beat) {
-      const plays = playsFor(me.design), names = (only ? [only] : ownDance(me.design).filter(id => can(me, id))).filter(id => plays?.playOf(me, id));
+      const plays = playsFor(me.design), names = only ? [only].filter(id => plays?.playOf(me, id)) : ownDance(me.design).filter(id => can(me, id) && plays?.playHere(me, id));
       const others = names.filter(id => id !== name);
       if (!names.length) return false;
       name = weighted(others.length ? others : names, () => 1);

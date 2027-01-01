@@ -9,9 +9,8 @@
 // (walking, a hop, sitting). company() is the visit itself, with every run token (its own first),
 // for the gallery.
 
-import { asOne } from '../pointer.js';
+import { asOne, doing, why, wait, rand, chance, clamp, isCurrent, still } from '../core.js';
 import { clockNow } from '../clock.js';
-import { doing, why, wait, rand, chance, clamp, isCurrent, still } from '../core.js';
 import { cast, setShape, spotScale } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft } from '../world.js';
@@ -42,7 +41,7 @@ const small = o => o.shapes.normal.bw <= BIG && o.shapes.normal.bh + o.shapes.no
 export const sameSurface = (a, b) => !!(a.anchor && b.anchor) && baseOf(a.anchor).id === baseOf(b.anchor).id;
 
 // A script for a few who do something with each other, over for all of them as soon as one is taken away: asOne in
-// pointer.js. With one friend it's that way by itself (shared in runtime/index.js). With more it goes on without a
+// core.js. With one friend it's that way by itself (shared in runtime/index.js). With more it goes on without a
 // friend that leaves, like Rattle's dance; where each has a part of its own that the others need (Cupid's two, a
 // letter's sender), hooks.playWith(me, friends, asOne(([g, ...gs]) => ...)).
 export { asOne };

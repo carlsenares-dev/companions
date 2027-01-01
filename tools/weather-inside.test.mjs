@@ -29,7 +29,7 @@ const isOpen = () => within().length > 0 && within().every(one => clockNow() - o
 async function page(who, { at = 800, apart = 200, size = 0, left = false, ...more } = {}) {
   await closes();
   const all = [].concat(who);
-  desk = await snowballDesk(all, { every: 50, lies: 1.4, windows: [[200, 1400, TOP]], options: { activity: 'background', gatherings: 'never' }, ...more });
+  desk = await snowballDesk(all, { every: 50, lies: 1.4, seed: 'within', windows: [[200, 1400, TOP]], options: { activity: 'background', gatherings: 'never' }, ...more });
   env.ctx = new PointCanvas().getContext('2d');            // (what the page is drawn on from now on)
   desk.runtime.on('drawn', () => sees?.());               // (what is asked about a frame, as soon as that is drawn: right after it somebody may already have another pose)
   all.forEach((id, i) => { if (size) desk.runtime.setCompanion(id, { size }); desk.world.place(id, 'floor', 60 + 90 * i); });

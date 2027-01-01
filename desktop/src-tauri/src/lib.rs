@@ -191,6 +191,7 @@ pub fn run() {
             overlay::page_alive,
             overlay::set_hit_regions,
             overlay::set_capture,
+            overlay::cover::watch_alone,
             overlay::wandered,
             overlay::failed,
             overlay::shown,
@@ -267,6 +268,9 @@ pub fn run() {
             }));
             if opened.fresh {
                 overlays.offer_hint(overlay::Hint { click: panel::CLICK_HINT, tray: tray::HINT });
+            }
+            if opened.settings.get(overlay::FLASHING_TOLD).is_none() {
+                overlays.offer_notice(panel::FLASHING_NOTICE);
             }
             // Where companions go, before anything is looked at.
             overlays.set_places(|| places::rules(|k| opened.settings.get(k)));

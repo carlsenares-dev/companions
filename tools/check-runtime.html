@@ -152,11 +152,11 @@ try {
   assert(thought && await finish(thinking, 400) === true && !duck.think && await show.run('duck', 'no such thing') === false,
     'Show me plays a move once and says so; an unknown one is refused');
   const visits = [], offVisits = runtime.on('change', c => { if (c.type === 'visit' || c.type === 'onScreen') visits.push(`${c.type}:${c.id}:${c.on}`); });
-  const savedList = data.get('onScreen'), chromeComes = show.run('chrome', 'sunglasses');
+  const savedList = data.get('onScreen'), chromeComes = show.run('chrome', 'pinwheel');
   await pumpUntil(() => runtime.inspect.cast.includes(chrome), 10);
   assert(runtime.inspect.cast.includes(chrome) && !here().includes('chrome') && data.get('onScreen') === savedList && visits.join() === 'visit:chrome:true',
     'one off screen visits for its Show me: on screen, but not a member, and nothing is saved');
-  const played = await finish(chromeComes, 600);
+  const played = await finish(chromeComes, 1500);
   await pumpUntil(() => !runtime.inspect.cast.includes(chrome), 3000);
   assert(played === true && !runtime.inspect.cast.includes(chrome) && data.get('onScreen') === savedList && visits.join() === 'visit:chrome:true,visit:chrome:false',
     'once its move is over the visitor leaves again its own way');

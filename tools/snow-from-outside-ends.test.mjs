@@ -66,8 +66,8 @@ const MIDAIR = ['picked up', 'sent off'];
 
 test('whatever ends it on its way, nothing of it stays, nobody is left tilted, hidden or holding something, and its snow lies there again', async () => {
   const sum = {};
-  await eachSeed(1, async seed => {
-    const { between } = chance(seed), wrong = [];
+  await eachSeed(1, async one => {
+    const seed = one + 1, { between } = chance(seed), wrong = [];
     for (const stage of Object.keys(STAGES)) for (const [ending, { counts }] of Object.entries(ENDINGS)) {
       if (stage === 'thrown at somebody' && MIDAIR.includes(ending)) continue;       // (the next test)
       try {

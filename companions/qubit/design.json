@@ -676,7 +676,8 @@
     "walk": "scoot",
     "hop": "bounce",
     "travel": [
-      "quantumtunnel"
+      "quantumtunnel",
+      "splitfall"
     ],
     "no": [
       "lean"

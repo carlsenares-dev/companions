@@ -31,6 +31,7 @@ const AGAIN = 6 * 60000;         // at most one in this long (ms), whoever start
 const DEEP = 24;                 // the drop beside the window at least, its pixels
 const OUT = 9;                   // how far beside the window it comes down
 const FROM_EDGE = 25;            // where it stands as they begin, from the edge
+const WIDEST = 13;               // half as wide as a friend for this is at most
 const SIZE = 0.85;               // the blocks they fight with, of a whole one
 const UNDER = 900;               // ms from its splash to when the friend's block may land on it
 const GUARD = 1.15, BACK = 2.75, HIT = 1.35;   // the arm with the block: held ready, drawn back, landed (radians outward)
@@ -293,9 +294,10 @@ export default {
   label: 'Pillow fight',
   size: [null, 'big'],
   partners: ['clawd', 'cat', 'bit', 'duck', 'fox'],
+  needs: me => ({ up: DEEP + 2, sky: heightOf(me) / me.s + 14, ledge: FROM_EDGE + halfOf(me) + 11 + 2 * WIDEST + 8 }),
   async idle(g) {
     const me = g.me, due = !me.idle || clockNow() - last > AGAIN * gatherings().wait;
-    const friends = due ? cast.filter(o => free(me, o) && o.idle && !keepsStill(o) && o.shapes.normal.bw <= 26).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
+    const friends = due ? cast.filter(o => free(me, o) && o.idle && !keepsStill(o) && o.shapes.normal.bw <= 2 * WIDEST).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)) : [];
     for (const o of friends) {
       const place = edgeFor(me, o);
       if (place && hooks.playWith?.(me, [o], gs => fight(gs, place))) { last = clockNow(); return; }   // together from here

@@ -8,6 +8,9 @@ export default `
 & button { border: 0; background: none; padding: 0; cursor: pointer; }
 & h1, & h2, & h3, & p, & hr, & i { margin: 0; font: inherit; }
 & small { font-size: var(--text-small); }
+/* (a browser ends a line of these anywhere: a Korean word stays whole, and no line begins with a mark or a small letter) */
+&:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+&:lang(ja), &:lang(zh-Hans) { line-break: strict; }
 & :focus { outline: none; }
 & :focus-visible { outline: var(--focus-wide) solid var(--focus); outline-offset: var(--focus-gap); }
 &.tree { height: 100%; display: grid; grid-template: minmax(0, 1fr) / var(--list-wide) minmax(0, 1fr); }
@@ -47,6 +50,8 @@ export default `
 & .list.many h2 { padding-top: var(--space-2); }
 /* (the one thing that is lit is filled with the color, and all that stands on it is in the other one. Its ring is round it, those of the two in it are in it) */
 & .item.lit, & .row.lit { --fill: var(--set); --frame: var(--set); --ink: var(--set-ink); --ink-2: var(--set-ink); --ink-3: var(--set-ink); --off: var(--set-ink); color: var(--ink); font-weight: var(--heavy); }
+/* (its letters get thicker where they are, and no wider: words that fit on one line plain do so lit, in every language) */
+& .item.lit > span:not(.ic) { font-weight: 400; -webkit-text-stroke: var(--thicker) currentColor; }
 & .row.lit > * { --focus: var(--set-ink); }
 & .row.lit > .pick:focus-visible { outline-offset: calc(-1 * (var(--focus-wide) + var(--focus-gap))); }
 & .row.lit .sw.on { --fill: var(--set-ink); --line: var(--set-ink); }
@@ -144,7 +149,8 @@ export default `
 /* an editor: over the side bar and the page, which stay where they are, unseen */
 .companions-menu .editing { position: absolute; inset: 0; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--sheet); }
 .companions-menu .editing > .companion-maker { position: relative; min-width: 0; min-height: 0; }
-.companions-menu[data-editing] :is(.tree, .little) { visibility: hidden; }
+/* (its big picture, not one that the editor has) */
+.companions-menu[data-editing] > .menu > :is(.tree, .little) { visibility: hidden; }
 
 /* over all of it: a few words, and where files are dropped */
 &.over { position: absolute; inset: 0; z-index: 9; pointer-events: none; }

@@ -337,13 +337,21 @@ const PARTS = {
     for (const id of who) {
       if (!await view.shows(wants('wide', [id]), 20000)) { nothing.push(`${id}: not there`); continue; }
       count.companions++;
-      const { moves = {} } = designs[id], own = view.win().ability(moves.attack)?.moves ?? [], own1 = [moves.travel ?? []].flat();
-      const keys = ['near', 'nap', 'lounge', 'chair', 'text', 'lean', 'jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'pointer', 'attack', 'fight.duel', ...own1, ...moves.idle ?? [], ...own.map(one => `attack.${moves.attack}.${one.id}`)];
+      const { moves = {} } = designs[id], ability = view.win().ability(moves.attack), own = ability?.moves ?? [], trips = [moves.travel ?? []].flat(), idles = [moves.idle ?? []].flat();
+      const keys = ['near', 'nap', 'lounge', 'chair', 'text', 'lean', 'jetpack', 'hook', 'wormhole', 'skywindows', 'parachute', 'pointer', 'attack', 'fight.duel', 'fight.ultra', 'fight.beds', ...trips, ...idles, ...own.map(one => `attack.${moves.attack}.${one.id}`)];
+      const { show, plainOnes, watches, onlyA, strikes } = view.win(), me = view.me(id), plain = await plainOnes(show, me);
       for (const key of keys) {
         if (!view.picture.shows(id, key)) continue;
+        const one = own.length > 1 && own.find(({ id: its }) => key === `attack.${moves.attack}.${its}`), ran = one ? await strikes(ability) : null, seen = watches(show, me);
         const { played, reason } = await Promise.race([view.picture.play(id, key), pause(20000).then(() => ({ reason: 'never over' }))]);
-        if (played) count.moves++; else if (reason === 'unknown') count.others++;   // (it doesn't have that one)
-        else { nothing.push(`${id} ${key}: ${reason}`); if (reason === 'never over') view.picture.halt(); }
+        ran?.over();
+        const its = seen();
+        if (played) count.moves++; else if (reason === 'unknown') { count.others++; continue; }   // (it doesn't have that one)
+        else { nothing.push(`${id} ${key}: ${reason}`); if (reason === 'never over') view.picture.halt(); continue; }
+        // Played, but as another one?
+        if (ran && String([...ran.ran]) !== one.id) nothing.push(`${id} ${key}: comes out as ${[...ran.ran].join(' and ') || 'another'}`);
+        const only = trips.includes(key) || idles.includes(key) ? onlyA(plain, me, key, its) : null;
+        if (only) nothing.push(`${id} ${key}: only ${only}`);
       }
     }
     check(`every move of ${count.companions} companions: ${count.moves} played, ${count.others} asked for that they don't have`, !nothing.length && count.companions > 0 && count.moves > 5 * count.companions, { nothing: nothing.join(', ') });

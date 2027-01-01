@@ -28,7 +28,10 @@ function boxesOf(giant, now) {
   env.ctx = { save() { stack.push(m); }, restore() { m = stack.pop(); }, translate: (x, y) => by([1, 0, 0, 1, x, y]), scale: (x, y) => by([x, 0, 0, y, 0, 0]), rotate: t => by([Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0]),
     beginPath() {}, rect() {}, clip() {}, drawImage(canvas, x, y, w, h) {
       const b = canvas.getContext('2d').bounds, k = w / canvas.width, l = x + b[0] * k, t = y + b[1] * k, r = x + b[2] * k, u = y + b[3] * k;
-      if (b[2] > b[0]) found.push([[l, t], [r, t], [r, u], [l, u]].map(([X, Y]) => ({ x: m[0] * X + m[2] * Y + m[4], y: m[1] * X + m[3] * Y + m[5] })));
+      if (b[2] <= b[0]) return;
+      const box = [[l, t], [r, t], [r, u], [l, u]].map(([X, Y]) => ({ x: m[0] * X + m[2] * Y + m[4], y: m[1] * X + m[3] * Y + m[5] }));
+      // (Coming to a stop, a part is painted twice in the same place: with soft edges, and with crisp ones over them.)
+      if (!found.at(-1)?.every((q, i) => q.x === box[i].x && q.y === box[i].y)) found.push(box);
     } };
   try { giant.draw(now); } finally { env.ctx = real; }
   return found;
@@ -394,6 +397,18 @@ test('no room anywhere, on a ledge narrower than a giant: a small one on the flo
     const q = await fight({ s: 2, w: 80, h: 160, on: at === 8 ? 'floor' : 'a', at, foes: [[designs.duck, x, 'a']], windows: [{ id: 'a', x1: 30, x2: 52, rise: 50 }] }), what = `from ${at} at ${x}`;
     once(q, what); clean(q, what);
     assert.equal(q.others[0].anchor.ledge, FLOOR, `${what}: struck on the floor`);
+  }
+});
+
+// (Try it on the website, 1280 by 680: 32 of the companions' pixels over the window, and on the floor only the dock to stay on.)
+test('no room anywhere, on a ledge close under the top of the screen: a small one on the floor, its builder in full sight', async () => {
+  for (const [at, on, x] of [[210, 'floor', 88], [150, 'a', 88], [60, 'a', 130]]) {
+    let top = Infinity;
+    const q = await fight({ w: 320, h: 170, on, at, foes: [[designs.duck, x, 'a']], rest: [[130, 190]], windows: [{ id: 'a', x1: 40, x2: 170, rise: 132, foot: 40 }],
+      each: ({ me }) => { top = Math.min(top, me.y - (me.shape.bh + me.shape.leg) * me.s); } }), what = `from ${at} at ${x}`;
+    once(q, what); clean(q, what);
+    assert.equal(q.others[0].anchor.ledge, FLOOR, `${what}: struck on the floor`);
+    assert.ok(top >= 0, `${what}: its builder is ${Math.round(-top)} pixels over the top`);
   }
 });
 

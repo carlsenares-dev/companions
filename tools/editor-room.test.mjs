@@ -1,3 +1,4 @@
+import { click, openPage } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -11,7 +12,6 @@ import { createWork } from '../maker/editor/work.js';
 import { textsWith } from '../maker/editor/kit.js';
 import { build } from '../maker/plans/free.js';
 import { drawing, marked } from './lib/drawn-sources.mjs';
-import { click, openPage } from './lib/pretend-page.mjs';
 import { assertOpened, companions, filesIn, fixture } from './old-drawings/fixtures.mjs';
 
 const ID = 'my-000000000001', COLOR = '#28aa83';
@@ -307,7 +307,7 @@ test('template capacity at the largest sheet uses its playback frame', t => {
     for (const { as, why } of open(design).moments()) {
       if (why) continue;
       const offered = open(design, { as });
-      for (const view of offered.views()) for (const { id } of offered.ways(view)) {
+      for (const view of offered.views()) for (const { id } of (offered.look(view), offered.ways())) {
         const work = open(design, { as });
         work.begin(id, view);
         const before = saved(work);

@@ -194,6 +194,7 @@ function upright(g) {
 export default {
   label: 'Swaps blocks',
   size: [null, 'small'],
+  needs: { kin: true },
   async idle(g) {
     const me = g.me;
     if (!me.anchor || g.together) return;

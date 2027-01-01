@@ -9,7 +9,7 @@
 import { createRuntime } from '../runtime/index.js';
 import { can, possible } from '../engine/catalog.js';
 import { clockNow } from '../engine/clock.js';
-import { heightOf, holdIdle, snapShape, spotPoint } from '../engine/companion.js';
+import { holdIdle, snapShape, spotPoint } from '../engine/companion.js';
 import { clamp, env, tick } from '../engine/core.js';
 import { loadDesigns } from '../engine/designs.js';
 import { withPlays } from '../engine/plays.js';
@@ -25,9 +25,9 @@ import { FLOOR, discoverLedges } from '../engine/world.js';
 import { bodyOf, finest, hangsAt, lineUp } from '../ui/menu/line-up.js';
 import { placeOutside } from '../runtime/edges.js';
 import { showsHere } from './scene-keys.js';
-import { company, friendOf, needsOf, prepare } from './scene-moves.js';
+import { TWIN, company, friendOf, needsOf, prepare } from './scene-moves.js';
 import { SCENES, createSceneWorld, layOut, rowId, sizeIn } from './scene-world.js';
-import { measure } from './stage-world.js';
+import { highWithPointer, measure } from './stage-world.js';
 
 env.MAX_S = 14;                                                // (larger than on a screen: one alone is to fill the picture. This page has no other runtime)
 const AWHILE = 300;                                            // ms after which a new scene counts as seen, also when nothing is drawn
@@ -51,7 +51,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   const world = createSceneWorld();
   let runtime = null, beginning = null;
   let wanted = null;                                           // what the menu wants to see: { scene, cast: [{ id, settings }], front, size, hidden }
-  let up = null, now = null;                                   // which of those was put up last, and what is there: the same, and beam
+  let up = null, now = null;                                   // which of those was put up last, and what is there: the same, and beam and needs (scene-moves.js)
   let turn = 0;                                                // counts whatever ends a move
   let resting = false, needsFit = false, calm = false, playing = false, gone = false;
   let round = 0;                                               // whose turn it is in a line
@@ -87,9 +87,14 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     })();
     coming.set(id, mine);
   }
-  function putIn(given) {
-    const it = withPlays(given);
+  const given = new Map();                                     // id -> its design as it came, with its `scenes` (scene-check.js)
+  function putIn(design) {
+    const { scenes, ...rest } = design;
+    let it = withPlays(rest);
+    given.set(it.id, design);
     return inTurn(it.id, async () => {
+      // (The way they go in in the app, which only somebody who has such an animation needs.)
+      if (scenes) { const { effective } = await import('../runtime/own.js'); it = effective(it, { scenes }, undefined, one(it.id)?.design).design; }
       if (!runtime) { beginning ??= begin(it); await beginning; if (one(it.id)) return; }
       if (runtime.getCompanions().includes(it.id)) await runtime.replaceDesign(it.id, it); else await runtime.addDesign(it);
     });
@@ -167,13 +172,13 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   }
   function putUp(next) {
     const before = now, here = cast().map(idOf), them = ids(next.cast).filter(id => one(id) && !wrong.has(id));
-    now = { beam: false, ...next };
+    now = { beam: false, needs: null, ...next };
     for (const id of here) if (!them.includes(id)) runtime.commands.remove(id);
     them.forEach((id, i) => slots.set(id, { at: now.scene === 'wide' ? 0.4 : (i + 0.5) / them.length, row: 0 }));
     for (const { id, settings } of next.cast) if (them.includes(id)) runtime.setCompanion(id, settingsHere(settings));
     fit();
     // (On the same floor nobody is moved: what they do goes on. In a line whoever isn't in its place goes there.)
-    const anew = next.anew || !before || before.scene !== now.scene || (now.scene !== 'line' && String(here) !== String(them));
+    const anew = next.anew || !before || before.scene !== now.scene || !!before.needs || (now.scene !== 'line' && String(here) !== String(them));
     for (const id of them) {
       if (!here.includes(id)) { runtime.setOnScreen(id, true); continue; }
       plain(one(id));
@@ -200,8 +205,8 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
       const line = lineUp(them.map(me => ({ id: idOf(me), ...standing(me), more: me.size || 0 })), { ...room, size: now.size * room.unit, by: finest(room) });
       ({ size: S, rows } = line);
       for (const [id, spot] of line.slots) slots.set(id, spot);
-    } else if (them.length) S = sizeIn(now.scene, room, roomOf(them[0]));
-    put(layOut(now.scene, room, S, { rows, beam: now.beam }));
+    } else if (them.length) S = sizeIn(now.scene, room, roomOf(them[0]), now.needs ?? undefined);
+    put(layOut(now.scene, room, S, { rows, beam: now.beam, needs: now.needs ?? undefined }));
     const size = S / room.unit;
     if (runtime.getOptions().size !== size) runtime.setOptions({ size });
   }
@@ -311,11 +316,12 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   }
   function hasMoved() {
     if (!now || wanted !== up) return false;                   // (nothing yet, or a scene is on its way: that puts everybody in their places)
-    if (now.scene !== wanted.scene) return true;
+    if (now.scene !== wanted.scene || now.needs) return true;
     const them = ids(wanted.cast).filter(id => !wrong.has(id)), here = cast().map(idOf);
     return them.some(id => !here.includes(id)) || here.some(id => !them.includes(id)) || (now.scene === 'line' && cast().some(me => !isInPlace(me)));
   }
-  // What a move changed for itself is as it was again: the pointer of ours, the beam, whoever came along.
+  // What a move changed for itself is as it was again: the pointer of ours, the beam, whoever came along. (Its room stays until the menu,
+  // which hears that this is another scene now, has put up the one it wants: that is done out of sight.)
   function tidy() {
     letGo();
     if (!now || !runtime) return;
@@ -353,15 +359,15 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
     const me = one(id);
     if (!me || wrong.has(id) || !now.cast.some(entry => entry.id === id)) return no('unknown');
     if (!showsHere(id, key)) return no('elsewhere');
-    const { scene, beam, guest, visitor } = needsOf(me, key);
-    if (now.scene !== scene || beam) {
-      const changes = now.scene !== scene;
-      if (changes) putUp({ ...now, scene, cast: now.cast.filter(entry => entry.id === id), front: null, beam, anew: true }); else { now.beam = beam; fit(); }
+    const { scene, beam, needs, guest, visitor } = needsOf(me, key, how);
+    const isOther = now.scene !== scene || !!needs || !!now.needs;
+    if (isOther || beam) {
+      if (isOther) putUp({ ...now, scene, cast: now.cast.filter(entry => entry.id === id), front: null, beam, needs, anew: true }); else { now.beam = beam; fit(); }
       await seen();
     }
     if (visitor) await know(visitor);
     if (mine !== turn) return no('replaced');
-    if (me.anchor?.ledge.kind === 'text' || !me.anchor) stand(me);   // (between two lines of text it's small)
+    if (needs || me.anchor?.ledge.kind === 'text' || !me.anchor) stand(me);   // (between two lines of text it's small)
     if (key === 'parachute') return possible(me.design, key) ? comeDown(me, mine) : no('unknown');
     if (guest) { await beside(guest, me, mine); if (mine !== turn) return no('replaced'); }
     const play = prepare(me, key, how, { floor, on, isUp, stand }), options = { ...(play.step && { step: play.step }), ...(guest && !guest.joins && { with: guest.id }) };
@@ -413,10 +419,16 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
       await runtime.addDesign(design);
     });
   }
+  // Another one of its kind, as it is now and with what it has on.
+  async function knowTwin(me) {
+    const { plays, scenes, ...design } = given.get(idOf(me));
+    await putIn({ ...design, id: TWIN });
+    runtime.setCompanion(TWIN, settingsHere(now.cast.find(entry => entry.id === idOf(me))?.settings));
+  }
   // Who is only put somewhere has nothing of its own going on yet, and isn't free for anything before it has.
   const lives = me => { if (!me.idle) runtime.commands.run(me, async () => {}); };
-  async function beside({ id, at, from, joins }, me, mine) {
-    await know(id);
+  async function beside({ id, at, from, joins, twin }, me, mine) {
+    await (twin ? knowTwin(me) : know(id));
     if (mine !== turn) return;                                 // (ended meanwhile: nobody comes any more)
     slots.set(id, { at, row: 0 });
     runtime.setCompanion(id, { activity: joins ? JOINS : STILL, size: 0 });
@@ -478,7 +490,7 @@ export function createSceneShow({ canvas, view, scenery, pretend = () => {}, dar
   }
   // (Over the floor and never over the window at the right: there it would be too low to be under, and nobody goes past one that is.)
   function whereOurs(me) {
-    const { x1, x2: end, y } = FLOOR.geom(), x2 = discoverLedges().find(({ id }) => id === 'low')?.geom()?.x1 ?? end, high = Math.max(6 * env.unit, y - heightOf(me) - OVER * me.s), places = [0.9, 0.2, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
+    const { x1, x2: end, y } = FLOOR.geom(), x2 = discoverLedges().find(({ id }) => id === 'low')?.geom()?.x1 ?? end, high = Math.max(6 * env.unit, y - highWithPointer(me) - OVER * me.s), places = [0.9, 0.2, 0.74, 0.4].map(part => x1 + (x2 - x1) * part);
     const time = (clockNow() - began) / (STAYS + MOVES), n = Math.floor(time), way = clamp(((time - n) * (STAYS + MOVES) - STAYS) / MOVES, 0, 1), k = way * way * (3 - 2 * way), from = places[n % places.length];
     return { x: Math.round(from + (places[(n + 1) % places.length] - from) * k), y: Math.round(high - Math.sin(k * Math.PI) * WAVE * me.s) };
   }

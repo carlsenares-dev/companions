@@ -50,7 +50,7 @@
   "outfits": ["head", "body"],
   "moves": {
     "idle": ["bottomless", "secondcopy", "filefriend"],
-    "travel": ["zipparcel"],
+    "travel": ["zipparcel", "windowsky", "folderfall"],
     "attack": "filedunder"
   },
   "skins": {

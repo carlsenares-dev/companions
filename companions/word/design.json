@@ -63,7 +63,7 @@
   "moves": {
     "walk": "patter",
     "pace": 1.1,
-    "travel": ["wordbreak"],
+    "travel": ["wordbreak", "pageflight"],
     "attack": "wordspell",
     "sleep": "wordnap",
     "idle": ["wordtype", "wordart", "wordformat", "wordclippy"]

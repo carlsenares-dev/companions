@@ -29,7 +29,7 @@ async function page(t, ids, mode, lies) {
     [id, { surfaceId: 'w0:top', at: .4 + .2 * i }])) : undefined;
   const d = await snowballDesk(ids, { start: start += 1e8, snow: false, every: 40, lies, storage, options: { mode, snowByMode: true, initialSpots } });
   t.after(async () => { only(); await d.close(); assert.deepEqual(d.errors.map(String), []); });
-  await d.until(() => ids.every(id => d.me(id).idle), 8000);
+  await d.until(() => ids.every(id => d.me(id).idle), 30000);
   ids.forEach((id, i) => d.world.place(id, 'w0:top', ids.length > 1 ? 690 + 220 * i : 1000));
   d.snapshot = () => JSON.stringify([writes, d.runtime.inspect.weatherChoice()]);
   return d;

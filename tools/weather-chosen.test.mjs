@@ -60,6 +60,7 @@ test('on a phone\'s page, with a list right under its bar, two who are asked for
   for (const options of [{ with: 'bit', what: 'snowman' }, { what: 'snowman' }]) {
     await page(['frog', 'bit'], { ...small, snowed: null });
     desk.choose({ kind: 'snow' }); desk.runtime.commands.startShower({ ago: 150 * SECOND });
+    await desk.until(() => idle(['frog', 'bit']));         // (whoever is on its way somewhere is nobody's partner)
     assert.deepEqual([await answers('frog', options), man()?.look.size], [PLAYED, 'tiny']);
   }
 });

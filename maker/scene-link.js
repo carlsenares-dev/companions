@@ -25,7 +25,7 @@
 //   scene.points([x, y])       where the person's pointer is over the picture, null when it isn't. The frame itself takes none
 //   scene.at([x, y])           resolves to who is there in a line: { id, box: { x, y, width, height } }, or null
 //   scene.rest(on)             covered by something, or in the background
-//   scene.retry()              on opening again, another frame if this one refused a design
+//   scene.retry()              another frame, if somebody who is wanted can't be shown in this one
 //   scene.destroy()
 //
 //   check(design) → the design that may be sent, or it throws (scene-check.js). Each is checked by itself: a bad one is missing
@@ -36,7 +36,9 @@
 //
 // All that is wanted is kept here, so a frame that is lost is followed by another one that is told all of it. What was playing
 // has ended then.
+import { lessFlashing } from '../engine/less-flashing.js';
 import { isMadeId } from '../engine/made-name.js';
+import { openedText } from '../engine/opened.js';
 import { createFrameLink } from './frame-link.js';
 import { checkInScene } from './scene-check.js';
 import { showsHere } from './scene-keys.js';
@@ -128,9 +130,15 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     pass();
   }
 
+  // What "Less flashing" leaves out (engine/opened.js), for the frame's own engine. It has that before anybody comes into it.
+  function giveCalm() {
+    const calm = { on: lessFlashing(), opened: openedText() }, was = kept.get('calm') ?? { on: false, opened: '[]' };
+    if (calm.on !== was.on || calm.opened !== was.opened) keep('calm', calm);
+  }
   // ---------- what is to be seen ----------
   function show(wants) {
     if (gone) return;
+    giveCalm();
     wanted = wants && { scene: wants.scene, cast: wants.cast.map(({ id, design, settings }) => ({ id, design, settings: structuredClone(settings ?? {}) })),
       front: wants.front ?? null, size: wants.size ?? 5, hidden: !!wants.hidden, blocks: structuredClone(wants.blocks ?? []), hats: structuredClone(wants.hats ?? []), colors: structuredClone(wants.colors ?? []) };
     if (wanted) next = wanted;
@@ -255,7 +263,7 @@ export function createScene(parent, { check = checkInScene, label = '', onState 
     at: async at => { const found = open() ? await ask('who', { at }, null, ASKED) : null; return found?.id ? found : null; },
     rest(on) { covered = !!on; link.rest(covered || !wanted); },
     // A failed import can stay failed for the life of the frame.
-    retry() { if (!gone && wanted?.cast.some(({ id }) => turnedDown.has(id))) load(); },
+    retry() { if (!gone && wanted?.cast.some(({ id }) => turnedDown.has(id) || missing.includes(id))) load(); },
     destroy() {
       if (gone) return;
       gone = true;

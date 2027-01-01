@@ -57,22 +57,23 @@ export function capProp(me) {
   const cap = { kind: 'usbcap', owner: me, x: me.x, y: me.y, up: true, strings: false, shown: true, front: false, rot: 0 };
   const paint = now => {
     if (!cap.shown || me.alpha <= 0) return;
+    const { x, y } = cap.at?.() ?? cap;
     const ctx = env.ctx, s = me.s;
     if (cap.strings) {
       // From the ends of its rim to the stick's shoulders.
       const v = me.pose.variant, top = v === 'nocap' || v === 'capped' ? 7 : 4;
       ctx.fillStyle = STRING;
       for (const [rim, body] of [[-5, 0], [4, 9]]) {
-        const a = { x: cap.x + (rim + 0.5) * s, y: cap.y }, b = pointOf(me, [body, top]);
+        const a = { x: x + (rim + 0.5) * s, y }, b = pointOf(me, [body, top]);
         const n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (s * 0.6)));
         for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(lerp(a.x, b.x, i / n) - s / 4), Math.round(lerp(a.y, b.y, i / n) - s / 4), Math.max(1, Math.round(s / 2)), Math.max(1, Math.round(s / 2)));
       }
     }
     if (cap.rot) {
-      ctx.save(); ctx.translate(cap.x, cap.y - 2 * s); ctx.rotate(cap.rot); ctx.translate(-cap.x, -(cap.y - 2 * s));
-      blit(cap.up ? PX.up : PX.down, cap.x, cap.y, s, now, me.look);
+      ctx.save(); ctx.translate(x, y - 2 * s); ctx.rotate(cap.rot); ctx.translate(-x, -(y - 2 * s));
+      blit(cap.up ? PX.up : PX.down, x, y, s, now, me.look);
       ctx.restore();
-    } else blit(cap.up ? PX.up : PX.down, cap.x, cap.y, s, now, me.look);
+    } else blit(cap.up ? PX.up : PX.down, x, y, s, now, me.look);
   };
   cap.draw = now => { if (!cap.front) paint(now); };
   cap.drawFront = now => { if (cap.front) paint(now); };

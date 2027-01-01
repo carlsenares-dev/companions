@@ -263,7 +263,7 @@
   },
   "moves": {
     "walk": "shamble",
-    "travel": ["sixfeetunder"],
+    "travel": ["sixfeetunder", "daisyspin"],
     "attack": "armerang",
     "sleep": "gravenap",
     "idle": ["headtip", "loosearm", "cauliflower"],

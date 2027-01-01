@@ -330,6 +330,9 @@ test('moving skins, parties and effects keep it active', () => {
   assert.equal(w.at(5000), 'active');
   me.look = {};
   assert.equal(w.at(10000), 'still');
+  me.veil = rig => rig.layers;
+  assert.equal(w.at(10500), 'active', 'an action draws it in a way of its own');
+  me.veil = null;
   flying = 'active';
   assert.equal(w.at(11000), 'active', 'sparks');
   flying = null;

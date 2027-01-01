@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { live, WINDOW } from './lib/live.mjs';
 import * as acts from '../engine/acts.js';
-import { freeBeside, leftFree } from '../engine/apart.js';
-import { baseOf, bodyAt } from '../engine/companion.js';
+import { freeBeside, leftFree, roomAround } from '../engine/apart.js';
+import { baseOf, bodyAt, spotPoint } from '../engine/companion.js';
 import { ownIdle } from '../engine/catalog.js';
 import { props } from '../engine/stage.js';
 import { cornerOf } from '../engine/abilities/cornernap.js';
@@ -47,6 +47,63 @@ async function whoWent(world, all, ms = 6000) {
 }
 
 // ---------- where they go ----------
+test('a place counts less the closer others are to it or are going to be, and never nothing', () => screen(['clawd', 'bit', 'ferris'], async world => {
+  const [clawd, bit, ferris] = ['clawd', 'bit', 'ferris'].map(world.me), at = (x, y = 500) => Number(roomAround(clawd)(x, y).toFixed(3)), D = 110 * S;
+  world.place('clawd', 'window', 800); world.place('bit', 'window', 800); world.place('ferris', 'floor', 100);
+  const far = Math.hypot(700, ferris.y - 500);
+  assert.ok(far > D, `${far} to the floor`);
+  assert.deepEqual([at(800 + D), at(800 + D / 2), at(800 - D / 2), at(800, 500 - D / 2)], [1, 0.25, 0.25, 0.25], 'alike to all sides, and itself it doesn\'t mind');
+  assert.equal(at(800), 0.05, 'at the least');
+  // Two near it count for more than one, and one on its way counts where it is going.
+  world.place('ferris', 'window', 800 + D);
+  assert.equal(at(800 + D / 2), 0.063);
+  ferris.dest = { ...bit.anchor, dx: 0 }; ferris.moving = true;
+  assert.equal(at(800 + D / 2), 0.25);
+  ferris.dest = null; ferris.moving = false;
+}));
+
+// A window that offers ten lines of its inside, as an app's text: every line counts by itself, so nearly everything there is to
+// choose from lies in that one window.
+const LINES = Array.from({ length: 10 }, (_, i) => ({ id: `line${i}`, kind: 'edge', ownerId: 'window', x1: 330 + (i * 97) % 200, x2: 590 + (i * 97) % 200, y: 220 + 56 * i, weight: 0.8 }));
+test('they spread over the screen by chance: seldom close together, and still now and then', () => screen(['clawd', 'bit', 'fox', 'robot', 'cat'], async world => {
+  const all = ['clawd', 'bit', 'fox', 'robot', 'cat'].map(world.me), apart = [];
+  all.forEach((me, i) => world.place(me.design.id, 'floor', 200 + 280 * i));
+  for (let i = 0; i < 1500; i++) {
+    const me = all[i % all.length], spot = acts.spots.near(me) || acts.spots.far(me);
+    if (!spot || spot.rest === 'lean') continue;
+    const { x, y } = spotPoint(me, spot);
+    Object.assign(me, { anchor: spot, x, y });
+    if (i >= 100) apart.push(Math.min(...all.filter(o => o !== me).map(o => Math.hypot(o.x - x, o.y - y))) / me.s);
+  }
+  const close = apart.filter(d => d < 60).length / apart.length;
+  assert.ok(apart.length > 1000 && close < 0.35, `${(100 * close).toFixed(0)} % of ${apart.length} places are closer than 60 to somebody (81 % when it doesn't matter)`);
+  assert.ok(close > 0.05, `${(100 * close).toFixed(1)} %: as if they had places of their own`);
+}, { surfaces: [{ id: 'window', kind: 'edge', ownerId: 'window', x1: 300, x2: 1200, y: 160 }, ...LINES], size: 3 }));
+
+test('a window half behind another one is as good as before with somebody on its free half: the place that shows is taken', () => screen(['clawd', 'bit'], async world => {
+  const clawd = world.me('clawd'), edge = () => acts.chooseSpot(clawd, { only: 'edge' }), usual = Math.random;
+  world.place('clawd', 'floor', 100); world.place('bit', 'window', 260);
+  try {
+    // (Near the other one, so it looks on; and all it finds after that is behind the window in front.)
+    const drawn = [0.145, 0.9]; Math.random = () => drawn.shift() ?? 0.8;
+    const spot = edge();
+    assert.ok(spot && spotPoint(clawd, spot).x < 750, `${spot && spotPoint(clawd, spot).x}`);
+  } finally { Math.random = usual; }
+  let none = 0;
+  for (let i = 0; i < 1000; i++) { const spot = edge(); if (!spot) none++; else assert.ok(spotPoint(clawd, spot).x < 750); }
+  assert.ok(none < 40, `${none} times of 1000 it found nothing there (25 when it doesn't matter who is near)`);
+}, { surfaces: [{ id: 'window', kind: 'edge', ownerId: 'window', x1: 200, x2: 1400, y: 400 }], occluders: [{ id: 'window', l: 200, r: 1400, t: 400, b: 700, z: 1 }, { id: 'front', l: 750, r: 1500, t: 200, b: 700, z: 2 }] }));
+
+test('one on its way to a place that is nowhere minds nobody', () => screen(['clawd', 'bit'], async world => {
+  const [clawd, bit] = ['clawd', 'bit'].map(world.me);
+  world.place('clawd', 'floor', 100); world.place('bit', 'window', 800);
+  for (const wrong of [{ x1: 0, x2: 10, y: NaN }, { x1: NaN, x2: NaN, y: 500 }]) {
+    bit.dest = { ledge: { id: 'gone', geom: () => wrong }, dx: 0, rest: 'stand' }; bit.moving = true;
+    assert.equal(roomAround(clawd)(300, 500), 1);
+  }
+  bit.dest = null; bit.moving = false;
+}, { alive: false }));
+
 test('the stretches the others leave free, by how large each of them is, and where it is going', () => screen(['clawd', 'bit', 'ferris', 'camelia'], async world => {
   const [clawd, bit, ferris, camelia] = ['clawd', 'bit', 'ferris', 'camelia'].map(world.me);
   for (const id of ['clawd', 'ferris', 'camelia']) world.place(id, 'floor', 100);

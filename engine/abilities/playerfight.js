@@ -44,7 +44,8 @@ const weapon = (id, label, duel, more) => ({ id, pest: 0, duel, power: 1, ...mor
 export const MOVES = [
   { id: 'box', move: playerbox, pest: 2, duel: 1, reach: 44, fits: close(44) },
   { id: 'sword', move: swing, pest: 1, duel: 1.4, fits: close(34) },
-  weapon('mace', 'Mace', 1.8, { odds: 0.6, sky: SKY }),
+  // (With less sky than it needs its leaps go out of the top of the screen: playermace.js.)
+  weapon('mace', 'Mace', 1.8, { odds: 0.6, sky: SKY, needs: { sky: 64 } }),
   weapon('bow', 'Bow', 1.3),
   weapon('rod', 'Fishing rod', 1.3),
   // (Shown with a blow coming in first, which it stops.)

@@ -224,10 +224,10 @@
   "moves": {
     "walk": "none",
     "travel": ["swim", "breach"],
-    "no": ["jetpack", "parachute", "hook", "wormhole", "lean", "chair"],
+    "no": ["jetpack", "parachute", "hook", "wormhole", "lean", "chair", "lounge", "sunglasses", "think"],
     "attack": "ship",
     "sleep": "drift",
-    "idle": ["spout", "ship", "boxinbox", "onemorebox", "landahoy"]
+    "idle": ["spout", "ship", "boxinbox", "onemorebox", "landahoy", "calmwater"]
   },
   "skins": {
     "white": { "colors": { "W": "#FFFFFF" } },

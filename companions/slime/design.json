@@ -384,7 +384,7 @@
   },
   "moves": {
     "walk": "ooze",
-    "travel": ["pourover"],
+    "travel": ["pourover", "blobbubble"],
     "attack": "gloop",
     "sleep": "puddlenap",
     "idle": ["lostfound", "gumbubble", "gooscope"],

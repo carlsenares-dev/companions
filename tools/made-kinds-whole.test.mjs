@@ -11,13 +11,17 @@ import { quietly, world as worldOf } from './lib/skin-hosts.mjs';
 import { tracked } from '../desktop/app/tracked.js';
 import { EVERYONE, KINDS, LIMITS, THING, WORKS, bareWork, inOrder, kindOf, readDraft, readKept, saidIn, withId, wordOf, writeDraft, writeMade } from '../engine/made-file.js';
 import { writeAnimation, writeBlock, writeColor, writeHat, writeSkin } from '../engine/own-file.js';
+import { writeObject, writeScene } from '../engine/scene-file.js';
+import { openScenes } from '../engine/scene-gate.js';
 import { fileNameFor } from '../maker/file-name.js';
 import { MOST_OF, bindMade } from '../runtime/made.js';
 import { wordsFor } from '../ui/made-words.js';
 import { STRINGS } from '../ui/strings.js';
 
 mock.timers.enable({ apis: ['setTimeout'] });
+openScenes(true);                                             // (shut: tools/scene-kept.test.mjs)
 const A = madeId(1), DRAWN = JSON.parse(readFileSync(new URL('./maker/saved-free-1.json', import.meta.url), 'utf8'));
+const { object: CANDLE } = JSON.parse(readFileSync(new URL('./scenes/candle.object.json', import.meta.url), 'utf8')), { scene: BLOCK } = JSON.parse(readFileSync(new URL('./scenes/up-on-a-block.scene.json', import.meta.url), 'utf8'));
 // Of each kind: a file's text under this id and name, and what keeps them in a window: { list(), rename(id, name), remove(id), isIn(id) }.
 // list(): the ids it lists. isIn(id): whether it's among those that can be saved as files. whose: in whose list they are.
 const things = (window, its, kind, whose = 'bit') => ({
@@ -51,7 +55,17 @@ const SAMPLES = {
     text: (id, name) => writeBlock({ block: { id, name, colors: { a: '#225511' }, rows: Array(7).fill('aaaaaaaaaa') } }),
     keeper: window => things(window, window.blocks, 'companion-block', EVERYONE),
   },
+  'companion-object': {
+    text: (id, name) => writeObject({ object: { ...CANDLE, id, name } }),
+    keeper: window => things(window, window.objects, 'companion-object', EVERYONE),
+  },
+  'companion-scene': {
+    text: (id, name) => writeScene({ for: 'bit', scene: { ...BLOCK, id, name } }),
+    keeper: window => things(window, window.scenes, 'companion-scene'),
+  },
 };
+// Read whole or not at all, so never locked.
+const STRICT = ['companion-object', 'companion-scene'];
 const same = (a, b) => assert.deepEqual(inOrder(JSON.parse(a)), inOrder(JSON.parse(b)));
 
 test('the table has all of each kind, and everything that names the kinds goes by it', () => {
@@ -63,8 +77,9 @@ test('the table has all of each kind, and everything that names the kinds goes b
     for (const key of [called, none, tooMany, ...(isThing ? [kept] : []), ...(isThing && !isShared ? [whose] : [])]) assert.ok(Object.hasOwn(STRINGS, key), `${kind}: ${key}`);
     assert.deepEqual([THING[kind], MOST_OF[kind]], [its.thing, its.most]);
     assert.equal(isThing, !its.onScreen);
-    assert.equal(isThing && !its.immutable, WORKS.includes(wordOf(kind)));
-    if (its.immutable) assert.ok(!its.work && !its.workIn && !its.bare && its.list);
+    const isFixed = !!its.immutable;
+    assert.equal(isThing && !isFixed, WORKS.includes(wordOf(kind)));
+    if (isFixed) assert.ok(!its.work && !its.workIn && !its.bare && its.list);
     else if (isThing) assert.ok(its.list && [its.work, its.workIn, its.bare].every(one => typeof one === 'function'), kind);
     assert.equal(fileNameFor(kind, 'Nova'), `Nova.${wordOf(kind)}.json`);
     together += its.most;
@@ -73,16 +88,17 @@ test('the table has all of each kind, and everything that names the kinds goes b
 });
 
 for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
-  const { thing, immutable } = KINDS[kind], text = textOf(A, 'Nova');
+  const { thing } = KINDS[kind], isStrict = STRICT.includes(kind), isFixed = !!KINDS[kind].immutable, text = textOf(A, 'Nova');
 
   test(`${kind}: its file is read, under its id only, and is the same under another one`, () => {
     const read = readKept(text, { id: A, source: true });
     assert.deepEqual([read.problem, read.kind, read.locked, read[thing].id, read[thing].name, kindOf(text), saidIn(text).name], [undefined, kind, false, A, 'Nova', kind, 'Nova']);
     assert.deepEqual(readKept(text, { id: madeId(2) }), { problem: 'refused' });
     assert.equal(readKept(withId(text, madeId(2))).problem, undefined);
-    // Of a newer version it's left alone; with something unknown in it, too, but it can be used.
+    // Of a newer version it's left alone; with something unknown in it, too, but it can be used (unless it's read whole or not at all).
     assert.deepEqual(readKept(JSON.stringify({ ...JSON.parse(text), version: KINDS[kind].version + 1 })), { problem: 'newer' });
-    assert.deepEqual([readKept(JSON.stringify({ ...JSON.parse(text), later: 1 })).locked, readKept(JSON.stringify({ ...JSON.parse(text), later: 1 })).problem], [true, undefined]);
+    const { locked, problem } = readKept(JSON.stringify({ ...JSON.parse(text), later: 1 }));
+    assert.deepEqual([locked, problem], isStrict ? [undefined, 'refused'] : [true, undefined]);
   });
 
   if (KINDS[kind].work) test(`${kind}: a draft of it says all it does, and what kind it is`, () => {
@@ -105,8 +121,8 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       assert.deepEqual([its.list(), its.isIn(A)], [[A], true]);
       assert.deepEqual((({ id, same }) => [id, same])(await made.takeIn(text)), [A, true]);
 
-      const finalName = immutable ? 'Nova' : 'Nova Two';
-      if (immutable) assert.equal(its.rename, undefined);
+      const finalName = isFixed ? 'Nova' : 'Nova Two';
+      if (isFixed) assert.equal(its.rename, undefined);
       else await its.rename(A, finalName);
       const changed = w.made().get(A);
       assert.equal(readKept(changed)[thing].name, finalName);
@@ -117,7 +133,7 @@ for (const [kind, { text: textOf, keeper }] of Object.entries(SAMPLES)) {
       if (w.app) assert.deepEqual([out.saved, w.app.savedAs], [true, [changed]]); else assert.deepEqual(out, { id: A, text: changed, file: `${finalName}.${wordOf(kind)}.json` });
 
       // Something calls for it while the window closes: it counts under its name.
-      if (its.list && kind !== 'companion') {
+      if (kind !== 'companion') {
         const heard = [], store = { [KINDS[kind].list]: [{ id: A, name: 'Nova Two' }], drafts: [], missing: null };
         const { calls } = tracked({ list: () => store, use: async () => ({ id: A }), rename: async () => ({}), remove: async () => ({}), restore: async () => ({}), replace: async () => ({}), discard: async () => ({}), undoDiscard: async () => ({}), removeForGood: async () => ({}), wear: async () => ({}), pick: async () => ({}), turn: async () => ({}), unsent: () => [] }, { kind, list: KINDS[kind].list, unnamed: wordsFor(kind).unnamed }, { track: (about, job, of) => { heard.push([about, of]); return job; }, text: key => key });
         await calls.remove('bit', A);

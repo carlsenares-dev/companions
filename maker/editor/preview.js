@@ -27,6 +27,8 @@
 //   preview.puts(hat)              from now on it has that one on, one that somebody makes (engine/own-file.js), or none (null). There is no button
 //                                  for a hat then
 //   preview.kind(kind)    preview.destroy()
+//   preview.room                   where something else can be seen instead (itself.js): { under: a row under the buttons, into: the card,
+//                                  covers(on) }. Covered it rests, none of it can be reached, and what there is to say waits: the card keeps its height
 // show, hold and empty say whether a text is in front of it. Only the newest counts: one from before that is still being checked doesn't come any more.
 import { seg } from '../../ui/dom.js';
 import { createStage } from '../stage-link.js';
@@ -36,14 +38,15 @@ const MOVES = { walk: 'far', sleep: 'nap' }, HAT = 'tophat', KEPT = 40;
 const CANT = { room: 'noRoom', unseen: 'play.not.view', skin: 'notNow' };   // what keeps an animation from being played, in words
 
 export function createPreview(parent, { t, check, wears, dark = false, on }) {
-  const frame = h('div', { class: 'ed-stage' }), cover = h('p', { class: 'ed-cover' }, h('span', {}, t('begin'))), row = h('div', { class: 'ed-plays' }), words = h('p', { class: 'ed-words', role: 'status', hidden: true });
-  parent.append(h('section', { class: 'card ed-preview', 'aria-label': t('preview') }, h('div', { class: 'ed-stage-place' }, frame, cover), row, words));
+  const frame = h('div', { class: 'ed-stage' }), cover = h('p', { class: 'ed-cover' }, h('span', {}, t('begin'))), row = h('div', { class: 'ed-plays' }), words = h('p', { class: 'ed-words', role: 'status', hidden: true }), under = h('div', { class: 'ed-under-plays' });
+  const its = [h('div', { class: 'ed-stage-place' }, frame, cover), row, under, words], card = h('section', { class: 'card ed-preview', 'aria-label': t('preview') }, its);
+  parent.append(card);
   let keys = new Set(), noRoom = new Set(), asked = null, hat = false, ground = dark ? 'dark' : 'light', kind = 'legs', covered = true;
   const abouts = new Map();                                    // a design's number -> what it was made of
   let last = { text: '', n: 0 }, bad = 0, before = 0;          // the newest one; the last that went wrong; those up to `before` are from before the grid was empty
-  let blinks = 0, rests = false;                               // the design that is to blink once it's there; whether nobody can see it
+  let blinks = 0, rests = false, isBehind = false;             // the design that is to blink once it's there; whether nobody can see it; whether something else lies over it
   let over = null;                                             // the animation it does over and over: { id, on, why, says }. on: until Stop; why: what is in the way of playing it in this drawing; says: the same, under the preview, until it plays again
-  let said = [], under = null, isPlaced = false;               // what was given to say(); what of `over` stands there; place()
+  let said = [], told = null, isPlaced = false;                // what was given to say(); what of `over` stands there; place()
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const fault = ({ design }) => { bad = design; on.fault(abouts.get(design)); };
   const stage = createStage(frame, { check, label: t('preview'), onRefused: fault, onFailed: fault,
@@ -84,12 +87,13 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
   // (A drawing that comes after one that couldn't be played says nothing yet: what stood there stays, or it would come and go
   // with every stroke.)
   function tells() {
-    under = (!covered && over?.says) || null;
+    if (isBehind) return;
+    told = (!covered && over?.says) || null;
     const [all, ...more] = said, text = covered && all === cover.firstChild.textContent ? null : all;   // (not twice)
-    redraw(words, under && h('div', {}, under), text && h('span', {}, text), ...more); words.hidden = !isPlaced && !under && !text && !more.some(Boolean);
+    redraw(words, told && h('div', {}, told), text && h('span', {}, text), ...more); words.hidden = !isPlaced && !told && !text && !more.some(Boolean);
   }
   function buttons() {
-    if (((!covered && over?.says) || null) !== under) tells();
+    if (((!covered && over?.says) || null) !== told) tells();
     const move = (name, key, text) => button({ name: name === 'fly' ? 'travel' : name, label: text, text, focus: `play:${name}`, on: asked?.key === key,
       why: covered ? t('begin') : noRoom.has(key) ? t('noRoom') : keys.has(key) ? null : t('notNow'), press: (_, why) => { if (!why) play(key); } });
     const turn = (name, on) => button({ name, label: t(name), text: t(name), focus: `play:${name}`, on: over.on === on, why: covered ? t('begin') : on ? over.why : null, press: (_, why) => { if (!why && over.on !== on) press(on); } });
@@ -106,10 +110,11 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
     covered = !!text;
     tells();
     cover.hidden = !covered; frame.classList.toggle('ed-away', covered);
-    stage.rest(covered || rests);
+    rest();
     buttons();
     return covered;
   }
+  const rest = () => stage.rest(covered || rests || isBehind);
   // The one that is in the frame goes on. (When the newest never got there, the same drawing has to be sent again.)
   function stay() { const n = stage.drop(); if (n !== last.n) last = { text: '', n: 0 }; return n; }
   buttons();
@@ -142,7 +147,8 @@ export function createPreview(parent, { t, check, wears, dark = false, on }) {
       if (over?.id !== id) { if (over) stage.loop(null); over = { id, on: !calm.matches, why: null, says: null }; buttons(); }
       return over.on ? goOn(picture) : { played: false, reason: 'stopped' };
     },
-    rest(on) { rests = on; stage.rest(covered || rests); },
+    rest(on) { rests = on; rest(); },
+    room: { under, into: card, covers(on) { isBehind = on; for (const one of its) one.inert = on; rest(); if (!on) tells(); } },
     say(...what) { said = what; tells(); },
     place(on) { if (on !== isPlaced) { isPlaced = on; words.classList.toggle('ed-placed', on); tells(); } },
     destroy: () => stage.destroy(),

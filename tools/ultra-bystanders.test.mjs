@@ -243,8 +243,11 @@ function checkHand(hand, me, elapsed, issue) {
 // In a friendly duel the loser stays down until helped up. Spectators
 // instead pop and return dizzy (520 ms). Only extend the loser's own
 // observation, and bound both waits so a missing return still fails.
+// Whoever is in the air as the attack ends comes down in its own time first (at most 4 seconds, engine/abilities/letdown.js),
+// and only then does what the attack did to it.
 function recoveryAt({ D, B }, me, state, elapsed, end) {
-  const ordinary = end + 6000;
+  if (me.fall) state.fell = elapsed;
+  const ordinary = Math.max(end, Math.min(state.fell ?? 0, end + 4000)) + 6000;
   if (!D.ultra.struck.has(me) || me.held) return ordinary;
   state.struck ??= elapsed;
   if (me === B && D.friendly) {

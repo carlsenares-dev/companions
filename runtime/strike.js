@@ -86,6 +86,7 @@ export function createStrikes({ here, engaged, run, settle, mounted }) {
   // failed(error) hears what goes wrong in `start` or `restore`: that's theirs, not the companion's.
   function strike(me, { start, restore, keep, by }, failed) {
     if (hittable(me) !== 'yes') return false;
+    if (!import.meta.companionsEmbed) me.around?.end();        // (out of an animation with things in it: it is where its feet were seen)
     // (Hit again while it hangs and reacts: what it looks like then is the first reaction's.)
     const contact = contactOf(me), before = open.get(me)?.find(r => r.look)?.look, its = { restore, failed, look: null };
     run(me, { id: 'hit', by }, async g => {

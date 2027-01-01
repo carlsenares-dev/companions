@@ -68,6 +68,25 @@ onBoth(FILE, 'a new one is made, and it’s done from now on: one for walking, o
   assert.deepEqual([chosen('sleep'), chosen(hop), chosen(spin), kept(its.w), begun(its.w)], [nap, true, true, ['Curl sleep 2', 'Hop idle 3', 'My walk walk 1', 'Spin dance 4'], []]);
 });
 
+onBoth(FILE, 'the editor gets how the companion does it by itself, also what somebody has replaced, and nothing is kept of looking', async its => {
+  const scene = () => {}, asWorn = (id, design) => ({ cast: [{ id, design }] }), given = page => page.editor.given.itself, labels = one => one.moves().flatMap(({ rows }) => rows).map(({ label }) => label);
+  const { page, window, chosen } = await begin(its, [[1, 'attack', 'My thrust']], { chosen: 'ares', window: { here: ['ares'] }, scene, asWorn });
+  await page.click(`does:${A}`);
+  const { design } = window.runtime.inspect.all.ares;
+  assert.deepEqual([chosen('attack'), design.plays.map(({ id }) => id)], [A, [A]], 'he thrusts his spear in another way now');
+  const before = [kept(its.w), begun(its.w), window.runtime.getCompanion('ares')];
+  for (const opens of [() => page.make('attacks'), () => page.choose(A, 'Change')]) {
+    await opens();
+    const it = given(page), wants = it.wants();
+    assert.deepEqual([it.id, it.scene, it.isReady()], ['ares', scene, true]);
+    assert.ok(labels(it).includes('Spear thrust') && !labels(it).includes('My thrust'), labels(it).join());
+    assert.deepEqual([wants.cast[0].id, wants.cast[0].design.plays ?? [], wants.cast[0].design.moves.attack], ['ares', [], designOf('ares').moves.attack]);
+    page.editor.goBack(); await settle();
+  }
+  assert.deepEqual([kept(its.w), begun(its.w), window.runtime.getCompanion('ares')], before);
+  const { page: still } = await begin({ ...its, w: hostWorld(its.w.kind) }); await still.make('walk'); assert.equal(given(still), null, 'a menu with no picture that lives has nothing to show it with');
+});
+
 onBoth(FILE, 'one that is left unfinished waits in its group, goes on, and can be thrown away and brought back', async its => {
   const { page } = await begin(its), id = await makes({ page, ...its }, 'walk', 1, 'My walk', { uses: false });
   assert.deepEqual([page.theirs('walk'), page.isOn, begun(its.w), kept(its.w)].filter(one => typeof one !== 'function'), [['My walk: Unfinished'], ['My walk 1'], []]);
@@ -374,13 +393,14 @@ onBoth(FILE, 'those for now and then and the dances have a switch each', async i
   assert.equal(chosen(B), false, 'twice at once is one click');
 });
 
-for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks follows just the checkboxes of ${chosen}`, async its => {
+for (const chosen of [BIT, 'clawd']) onBoth(FILE, `the count in Attacks of ${chosen} follows the checkboxes, with what it always does`, async its => {
   const { page } = await begin(its, [[1, 'attack', 'Slam'], [2, 'attack', 'Bite']], { chosen, ways: 'groups' });
   await page.click('moves:attacks');
   function count() {
-    const group = page.part('attacks'), boxes = group.querySelectorAll('[role="checkbox"]');
-    const on = boxes.filter(box => box.getAttribute('aria-checked') === 'true');
-    assert.equal(group.querySelector('.count')?.textContent, boxes.length ? `${on.length} of ${boxes.length}` : undefined);
+    // (Of a choice, with round marks, just the one that counts. What has no mark it does in any case.)
+    const group = page.part('attacks'), boxes = group.querySelectorAll('[role="checkbox"]'), rounds = group.querySelectorAll('[role="radio"]'), isOn = mark => mark.getAttribute('aria-checked') === 'true';
+    const always = group.querySelectorAll('.move').length - boxes.length - rounds.length + rounds.filter(isOn).length;
+    assert.equal(group.querySelector('.count')?.textContent, boxes.length ? `${boxes.filter(isOn).length + always} of ${boxes.length + always}` : undefined);
   }
   count();
   for (const id of [A, B, chosen === BIT ? B : 'attack']) {

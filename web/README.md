@@ -13,8 +13,9 @@ brings every design for the pictures and descriptions (234.2 kB gzip). The Moves
 pictures for that companion (16 kB on average). Fights load when a duel is due, after an hour or
 two (40.3 kB gzip including shared parts). Parties and file basketball load when one is due,
 after some ten minutes (11.7 kB gzip). The sky windows come when somebody would go by them
-(7.9 kB gzip), the bugs and glitches with the first one (3.2 kB gzip), and the code for colors a
-visitor chose with a companion that has some (3.9 kB gzip). These example sizes come from a build with 152 companions.
+(7.9 kB gzip), the bugs and glitches with the first one (3.2 kB gzip), and pointer play with the
+first invitation (5.5 kB gzip including shared helpers). The code for colors a visitor chose comes
+with a companion that has some (3.9 kB gzip). These example sizes come from a build with 152 companions.
 Only a page that calls [`snow`](#snow) loads the full weather code.
 
 The [demo page](https://carlsenares-dev.github.io/companions/) shows them live.
@@ -184,9 +185,9 @@ doesn't count.
 | `sizes()` | The size steps next to the others: `[{ step: -2, label: 'Tiny' }, …, { step: 2, label: 'Huge' }]`. |
 | `drawPortrait(canvas, id)` | Draws it on a canvas, still, as big as fits, standing on the bottom edge, in the skin, the hat and the clothes that were chosen for it. |
 | `drawBubble(canvas, text, { scale })` | Draws a speech bubble in the companions' pixel font, tail down, sized to fit, and sets the canvas's CSS size. Returns `{ width, height }`. |
-| `regions()` | Where the companions are now, leaving out snow and snowballs, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, asleep, free, held, onHold }]`. `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `held`: the visitor has it in their hand; a `showMe()` that needs it is `false` then. `onHold`: your `hold()` keeps it. |
+| `regions()` | Where the companions are now, leaving out snow and snowballs, in viewport pixels, and how they are (the box around all that takes clicks; between its parts the page gets them, and all of them while it is over a control it can't leave): `[{ id, x, y, width, height, at, asleep, free, held, onHold }]`. `at`: the x its feet are at, which isn't always the middle of the box (a tail makes that wider to one side). `asleep`: it's napping. `free`: it's on the page, idle, awake and not picked up (so it would wave, or go on hold). `held`: the visitor has it in their hand; a `showMe()` that needs it is `false` then. `onHold`: your `hold()` keeps it. |
 | `wave(id)` | It waves, if it's on the page and free (or on hold: then it stays on hold). Returns whether it did. |
-| `shows(id)` | Its Show me's: `[{ key, action, partner, way }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, each attack of one that has several (`'attack.hoplite.thrust'`), `'fight.duel'`, the last resort of one that has one (`'fight.ultra'`), `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion, `way` that it is one of its ways to travel. Needs its design; what depends on its abilities shows once it has been on the page. |
+| `shows(id)` | Its Show me's: `[{ key, action, partner, way }]`, a move it can show now (`runtime/README.md`, Show me): one per action it can do, keyed by the action (`'jetpack'`, `'nap'`), and `'pests:bug'`, `'pests:glitch'`, each attack of one that has several (`'attack.hoplite.thrust'`), `'fight.duel'`, the last resort of one that has one (`'fight.ultra'`), `'fight.evil'`, `'party.host'`, `'near'`, `'far'` … `partner` says it needs another companion, `way` that it is one of its ways to travel (`'down'`: one that only goes down, so it takes nobody up). Needs its design; what depends on its abilities shows once it has been on the page. |
 | `partners(id, key)` | Who could be the partner of one that needs one (ids, best first: on the page and free, on the page, the others). |
 | `showMe(id, key, { with })` | Pick a key from `shows(id)`, or a way to travel with `place`. It does that now, once, whatever its switches say, with the partner `with` if it needs one (else the first of `partners`). One not on the page comes for it and leaves again afterwards (who is on the page doesn't change). Returns a promise: `true` once it played, `false` when it couldn't. In Still it plays and they hold still again; in Hidden they show for it and are hidden again. The first one loads the code that plays them and begins once it's here, unless the visitor has been at the settings, which bring it along. With `place` it goes to that point by the way to travel `key`: see [At a point you say](#at-a-point-you-say). |
 | `party({ ms, beat })`, `party(false)` | Everybody dances, at once. Returns a promise of who did, once the last has stopped: see [A party](#a-party). |
@@ -290,6 +291,20 @@ await Companions.addDesign(design);                    // from JSON.parse(...), 
 await Companions.start({ companions: [design.id, 'bit'] });
 ```
 
+From a player skin (a PNG of 64 x 64 pixels) you can make one yourself, with Node in a copy of this repository:
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs';
+import { openSkin } from './maker/skin/index.js';
+
+const { design, unsure, refused } = await openSkin(readFileSync('mia.png'));
+if (!design) throw new Error((unsure ?? refused).text);
+writeFileSync('mia.json', JSON.stringify({ ...design, id: 'my-mia000000001', name: 'Mia' }));
+```
+
+It stops when the picture isn't a player skin. When it can't tell (`unsure`), look at the picture; if it is one, say so with
+`openSkin(readFileSync('mia.png'), { confirmed: true })`. The name has up to 24 characters.
+
 While they run, `await Companions.addDesign(design)` lists it (`designs()`, the settings, under "Yours"), and
 `setOnScreen(design.id, true)` puts it on the page. `Companions.removeDesign(id)` takes it off the page and out of the lists.
 
@@ -298,7 +313,8 @@ While they run, `await Companions.addDesign(design)` lists it (`designs()`, the 
   loaded; nothing on the page has changed then. To change a design, remove it and add the new one.
 - A design is checked by the same code as a file in the app: only fields and moves the engine knows come through, in their limits,
   and at most 256 kB of them. Nothing in it is run, and its name is text wherever it shows. Still, show only designs
-  you would show as pictures: what somebody has drawn or written is not looked at.
+  you would show as pictures: what somebody has drawn or written is not looked at. If you show other people's companions, you
+  are responsible for what is in them, strong flashing for example.
 - Only a script on your page can add one; an attribute, the address or saved choices can't. Yours stay over `reset()`, `destroy()`
   and another `start()`, until the page is left. A visitor's saved looks for one are found again the next time. If a visitor put
   it on the page, it is there again only when you add it before the start.
@@ -845,6 +861,13 @@ else to do, it doesn't come at all. A Show me of one, or of an attack on one, wa
 comes, the console says so once, and the one that is due asks again ten minutes later at the earliest. What an attack does with a
 bug (`engine/pests.js`) stays in the script: a duel needs it, too, and nothing of this file.
 
+Pointer play (`engine/pointer-play.js`, `pointer-<hash>.js`) comes with the first invitation. The script
+tracks the pointer and checks for invitations. While the file comes, the companion finishes its rest
+and looks for a fresh invitation. A Show me of pointer play waits for the file. If it can't be had,
+the console says so once and another invitation can ask for it after ten minutes. A Show me can
+retry right away. Abilities that aim at or follow a point take their helpers from the same
+`pointer-moves-<hash>.js` as the play does.
+
 The colors a person chose (`engine/paint.js`) are a file of their own as well, `colors-<hash>.js`, and come along with the menu,
 where they are chosen. The script has `paint-later.js` in their place, which says that they aren't here. The runtime asks for
 them before it makes a companion whose saved settings hold a choice (`runtime/README.md`, Colors a person chose, brought
@@ -856,6 +879,10 @@ what a player skin's plan adds, the code for `"fit": "careful"` and `"hanging"`,
 (`engine/made-moves.js`, and those of the plans) is a file of its own next to it, `made-<move>-<hash>.js`, loaded for the companion that uses
 it unless one on the page has brought it already. They are built apart from the other companions' files. Built together, those would be split into
 more files, and every page would load a few more of them (33 for a companion on average instead of 28, and 6% more bytes).
+One from a player skin has all the moves of its plan, 168 kB zipped, and 12 kB for what its looks need. Our own page can bring just some of them
+(`(await Companions.ours.made()).add(design, { travel: ['playerbridge'] })`, also with `idle`, `attack` and `sleep`; `onlyWith` in `made.js`): the design is checked as ever and its plan
+applied, then only the moves named stay, and only their files load. A name that isn't its plan's is refused, and so is a design without a plan.
+What isn't named it doesn't have: it sleeps sitting down and fights with its sword, and it has no clothes and no last stand of its own.
 `directed-<hash>.js` (`setOnScreen` and `showMe` with a `place`, `party`) is built apart for the same reason, and so is `snow-<hash>.js`. What two need to build a snowman
 (`engine/weather/scene.js`, with what the app has for it in `engine/weather/`) is a file next to it, `directed-scene-<hash>.js`, that only the first one asks for.
 

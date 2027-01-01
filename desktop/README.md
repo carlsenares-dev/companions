@@ -80,11 +80,11 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.atYou`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), `files.opened` (JSON: the ids that came in through a file somebody opened, for Less flashing: `engine/opened.js`), `files.ask` (`false` when nobody wants to be asked before a file is opened: `ui/made.js`), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
 `gatherings` and `panel.tab`) and the desktop's
 own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
-`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.alive` (a saved pause, left unread), `desktop.hinted`,
+`desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
@@ -115,7 +115,7 @@ takes the place of that recovery file, unless somebody changed it. The settings
 window reports a failed save and the log gives the recovery filename. To use the external settings,
 reopen the app. Known limit: nothing removes those files, and there are five names. With all of them taken, what is changed in a run whose
 file somebody else changes is kept nowhere (the window says that it couldn't be saved): remove the old ones by hand.
-To start over, quit the app and delete the file (the first-start hint shows again). While the app runs, the next
+To start over, quit the app and delete the file (the first-start hint and the notice about flashing show again). While the app runs, the next
 save writes it anew.
 
 **What a person made** is a file of its own in the folder `made` beside it, `made/<id>.json` with
@@ -123,8 +123,10 @@ save writes it anew.
 (`src-tauri/src/made.rs`; the folder's rules are in `src-tauri/src/kept.rs`). An id is `my-` and 12 of `a-z0-9`.
 At most 200 files of at most 256 KiB, and 16 MiB together. Only native code reads and writes there, and it looks at
 no more than the format and the version: whether a design can be used is for the pages to say.
-- There are four kinds (`KINDS`, the same table as in `engine/made-file.js`): `companion`, and `companion-skin`,
-  `companion-animation` and `companion-hat`, which are kept, changed, deleted and brought back like companions but are never on screen.
+- The kinds are in `KINDS`, the same table as in `engine/made-file.js`: `companion`, and all others (`companion-skin`,
+  `companion-animation`, `companion-hat`, …), which are kept, changed, deleted and brought back like companions but are never on screen.
+  An overlay gets a text without its `source`, but those of `companion-object` and `companion-scene` whole: the pages open such a
+  file only when they know everything in it.
 - A file of a kind or a version this app doesn't know stays exactly as it is, in `made/` and in `made/deleted/`:
   not loaded, never written over, kept aside, deleted, brought back or removed after its 30 days.
 - Files are read in the order of their ids. One there is no room for stays, is named (`too-many`, `too-much`), and
@@ -449,6 +451,13 @@ Known limits of what is kept:
   key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
   once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
   how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+- **Whether somebody else could be watching** (`cover.rs`, `app/big-snow.js`), for the big snowballs, which cover much of the screen for some seconds: a page asks (`watch_alone`) as long as it
+  wants to know, and is told twice a second (`alone`): false while a microphone or a camera is in use anywhere or anything fills a monitor (whichever it is), null when
+  the system doesn't say, and anything but true means no big snow. Nobody looks unless a page asks, and the look ends three seconds after the last question. It is only whether: neither is ever opened, which app it is isn't
+  asked, and nothing is kept or written down. On macOS that comes from Core Audio and Core Media I/O (`system/macos/calls.rs`; before macOS 14 sound on a headset with a microphone counts, too), on Windows from the
+  list behind Settings > Privacy & security > Microphone (`system/windows_calls.rs`; Microsoft doesn't describe it). While they get ready and until all is
+  clear again the pages hear of work as soon as it is seen (within about 40 ms; a press so short that only the system counted it, within 140), and with snow on the glass no page takes a click. Somebody who shares the screen without a microphone and a camera isn't
+  noticed.
 - **The installed apps** (`src-tauri/src/installed.rs`, `app/installed.js`), for a companion made of an app's icon: `installed_apps`
   gives the settings window every app once, by name (`[{ id, name, category, files }]`), and `installed_app_icon { id, size }` one's
   icon, up to 256 pixels. On a Mac these are the bundles in the folders for apps, with the category they say; on Windows what the
@@ -568,6 +577,11 @@ Known limits of what is kept:
   seconds after it appears), and that is remembered. If no one on screen has the switch on, a
   companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
+  After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
+  that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`, `app/notice.js`): when somebody is at the computer, in a bubble with a
+  button, "Got it", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
+  alone is remembered (`desktop.flashingTold`). If the companion is picked up, loses its window or leaves the screen before, the next one that is
+  free says it: on the primary monitor, or on another one while nobody is there (`State::says_notice` in `overlay/mod.rs`). The offer and the weather's hint about snowballs wait for it during its first minute; then they come from another companion.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
   the overlays are rebuilt. Each missing window gets three more tries after 1, 2 and 4 seconds.
   After the last one that monitor stays empty until the monitors change or the app starts again: Try again in the tray is only for pages whose process ended.
@@ -2562,6 +2576,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
+- `app/notice.js`: the notice that stays until somebody has clicked it (tested in `tests/notice.test.mjs` on a pretend clock, and in
+  `tests/flashing-notice.test.mjs` on the real page).
 - `app/settings.html`, `settings.js`, `settings.css` mount `ui/menu.js`. `app/window-look.js` gives the window the menu's look.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);

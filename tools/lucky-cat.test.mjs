@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { makeStage, props, ability, loadAbilities } from './lib/pretend-stage.mjs';
 import { makeCompanion, rigOf, setShape, snapShape } from '../engine/companion.js';
 import { travelTo } from '../engine/travel.js';
-import { play, pointerInput, resetPointer } from '../engine/pointer.js';
+import { play } from '../engine/pointer-play.js';
+import { pointerInput, resetPointer } from '../engine/pointer.js';
 import { evilLook, lookFor, skinsFor } from '../engine/skins.js';
 
 const read = id => JSON.parse(readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url), 'utf8'));

@@ -1,5 +1,5 @@
 // What somebody makes for companions that are there already, for the settings window: the skins (maker/own-skins.js), the animations
-// (maker/own-animations.js) or the hats (maker/own-hats.js) as the menu gets them, with the same calls. Those that change something count as under way until they are
+// (maker/own-animations.js), those with things in them (maker/own-scenes.js), the objects (maker/own-objects.js) or the hats (maker/own-hats.js) as the menu gets them, with the same calls. Those that change something count as under way until they are
 // answered, under the name of the thing they are about, so that a window that closes waits for them and says what didn't work (closing.js).
 // No page in here.
 //
@@ -25,6 +25,9 @@ const MORE = {
     pointer: () => null,
     readyMove: () => null,
     pick: ({ animations, missing }, moment, animation) => animation ?? (animations.find(one => one.as === moment && one.on) ?? missing.find(one => one.moment === moment))?.id,
+  },
+  'companion-scene': {
+    turn: (list, scene) => scene,
   },
   'companion-block': {
     copy: (list, block) => block,

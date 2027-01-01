@@ -32,7 +32,7 @@ export function apart(gs, begin) {
 const always = new Set([
   'look', 'lounge', 'sunglasses', 'hang', 'letGo', 'aside', 'makeRoom', 'keepAway',
   'pause', 'settle', 'stop', 'fall', 'follow', 'moveOn', 'hide', 'ride', 'hit', 'shake',
-  'return', 'intoSight', 'arrive', 'enter', 'click', 'pickUp', 'drop', 'firstWords', 'scene',
+  'return', 'intoSight', 'arrive', 'enter', 'click', 'greet', 'pickUp', 'drop', 'firstWords', 'scene',
 ]);
 const last = new WeakMap(), nobody = [];
 const asAction = what => typeof what === 'string' ? { id: what } : what;

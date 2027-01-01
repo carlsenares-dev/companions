@@ -1,0 +1,106 @@
+{
+  "format": "companion-scene",
+  "version": 1,
+  "for": "ares",
+  "scene": {
+    "id": "my-000000000003",
+    "name": "Out and back",
+    "as": "idle",
+    "times": 1,
+    "rows": [
+      {
+        "is": "self",
+        "steps": [
+          {
+            "ms": 640,
+            "side": true
+          },
+          {
+            "ms": 640,
+            "side": true,
+            "left": true
+          },
+          {
+            "ms": 220,
+            "side": true
+          }
+        ]
+      },
+      {
+        "is": "thing",
+        "name": "Ball",
+        "colors": {
+          "a": "#cf393b",
+          "b": "#ff997b"
+        },
+        "pictures": [
+          {
+            "art": [
+              ".aa.",
+              "abaa",
+              "aaaa",
+              ".aa."
+            ]
+          }
+        ],
+        "steps": [
+          {
+            "ms": 320,
+            "pic": 0,
+            "at": [
+              5,
+              6
+            ],
+            "glide": "even",
+            "plane": "front"
+          },
+          {
+            "ms": 320,
+            "pic": 0,
+            "at": [
+              21,
+              15
+            ],
+            "turn": 3.14,
+            "size": 1.25,
+            "glide": "falls",
+            "plane": "front"
+          },
+          {
+            "ms": 320,
+            "pic": 0,
+            "at": [
+              37,
+              6
+            ],
+            "turn": 6.28,
+            "glide": "even",
+            "plane": "front"
+          },
+          {
+            "ms": 320,
+            "pic": 0,
+            "at": [
+              21,
+              15
+            ],
+            "turn": 9.42,
+            "size": 1.25,
+            "glide": "falls",
+            "plane": "front"
+          },
+          {
+            "ms": 220,
+            "pic": 0,
+            "at": [
+              5,
+              6
+            ],
+            "turn": 12.56,
+            "plane": "front"
+          }
+        ]
+      }
+    ]
+  }
+}

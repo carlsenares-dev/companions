@@ -47,7 +47,7 @@ test('a list with every kind: companions are shown, the others lie at hand, in t
   assert.deepEqual([made.all(), made.all('companion-skin').sort(), made.all('companion-animation')], [[idOf(1)], [2, 4, 5].map(idOf), [idOf(3)]]);
   // (One for a companion somebody drew themselves can't be used yet.)
   assert.deepEqual([made.problems(), told.sort()], [[{ id: idOf(6), rev: made.rev(idOf(6)), problem: 'refused', kind: 'companion-animation' }], ['bit', 'bit', 'bit', 'ghost']]);
-  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50, 'companion-hat': 100, 'companion-color': 50, 'companion-block': 50 }]);
+  assert.deepEqual([MOST_MADE, MOST_OF], [50, { companion: 50, 'companion-skin': 100, 'companion-animation': 50, 'companion-hat': 100, 'companion-color': 50, 'companion-block': 50, 'companion-object': 100, 'companion-scene': 50 }]);
 });
 
 test('every window gets whole lists of blocks and keeps the last readable one until deletion', async () => {

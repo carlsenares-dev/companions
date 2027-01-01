@@ -15,7 +15,8 @@ const FULL = 10;                 // how many of them are full at 99 %
 const NUM = { col: 1, row: 0, h: 5, text: '99%' };    // where the number stands, how high it is, and what it is as it's drawn
 const mid = c => String.fromCharCode(96 + c), low = c => String.fromCharCode(64 + c);
 // Its other letters: the bright edge where the fill ends, the empty track, the number and its percent sign.
-const EDGE = ['[', '{'], TRACK = [']', '}'], INK = '8', SIGN_INK = '9';
+const EDGE = ['[', '{'], INK = '8', SIGN_INK = '9';
+export const TRACK = [']', '}'];
 
 export const textOf = pct => (pct >= 100 ? '100' : `${Math.floor(Math.max(0, pct))}%`.padStart(3));
 const fullOf = pct => (pct >= 100 ? COLS : Math.round(clamp(pct / 99, 0, 1) * FULL));

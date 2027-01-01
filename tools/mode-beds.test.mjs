@@ -14,7 +14,7 @@ registerHooks({ load(url, context, next) {
   if (!/\/engine\/(stage|companion|particles)\.js$/.test(url)) return result;
   const source = result.source.toString()
     .replace(/function (drawBack|drawInFront|paint)\(p,[^{]+\{/g, '$& globalThis.bedPaint.drawn.add(p);')
-    .replace('function drawCompanion(me, now) {', '$& globalThis.bedPaint.bodies.add(me);');
+    .replace(/function drawCompanion\(me, now[^{]*\) \{/, '$& globalThis.bedPaint.bodies.add(me);');
   return { ...result, source };
 } });
 

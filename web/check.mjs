@@ -471,6 +471,7 @@ try {
     const page = await openPage('/web/test/bundle.html');
     const up = await page.waitFor('return Companions.regions().length === 2;');
     check(up, 'bundle: companions appear (two hit regions)');
+    check(await page.eval('return Companions.regions().every(r => r.at > r.x && r.at < r.x + r.width);'), 'bundle: and regions() says where the feet are, inside the box');
     check((await page.eval('return Companions.getOptions().companions.join();')) === 'clawd,chrome', 'bundle: data-companions picks who is on screen');
     check(await page.eval('return localStorage.length === 0 && sessionStorage.length === 0;'), 'bundle: nothing is saved before the visitor changes something');
     // The script, then the files of those on screen (and what they share) from its folder: no other
@@ -1488,7 +1489,7 @@ try {
     const page = await openPage('/web/test/bundle.html');
     await page.waitFor('return Companions.regions().length === 2;');
     const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
-    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'think')];");
+    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'pinwheel')];");
     check(known.shows > 10 && known.partners === 'chrome' && before === 0 && played.join() === 'true,true' && files(page) === 1,
       'Show me: what there is to show is known at once; the first one loads what plays it, the next one nothing', JSON.stringify({ ...known, before, played, loaded: files(page) }));
     reportLogs(page, 'Show me: the first one');
@@ -1675,6 +1676,36 @@ try {
     const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
     check(played === false && other === true && files(without) >= 1 && !errors.length, 'sky windows: with their file missing a Show me of them says no, the other ways play, and there is no error',
       JSON.stringify({ played, other, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
+    await without.eval('localStorage.clear(); sessionStorage.clear();');
+    await without.close();
+  }
+
+  // ---------- the play with the pointer: a file of its own, for the first one that is invited to it ----------
+  {
+    // (Neko comes for a pointer that rests anywhere on the screen, as soon as it has nothing else to do.)
+    const files = page => page.requests.filter(u => /\/web\/dist\/companions\/pointer-[A-Z0-9]{8}\.js$/.test(u)).length;
+    const invited = async page => {
+      await page.waitFor('return window.__started && Companions.regions().length === 1;');
+      const before = files(page);
+      for (const x of [500, 520, 540]) await mouse(page, 'mouseMoved', x, 300, { button: 'none', buttons: 0 });
+      return before;
+    };
+    const page = await openPage('/web/test/spots.html', { startOptions: { companions: ['neko'] } });
+    const before = await invited(page), plays = await page.waitFor(`return ${CAST}.some(me => me.playingPointer);`, 90000), loaded = files(page);
+    const shown = await page.eval("return await Companions.showMe('neko', 'pointer');");
+    check(before === 0 && !!plays && loaded === 1 && shown === true && files(page) === 1, 'play with the pointer: a pointer that rests brings its file, once, and then somebody plays',
+      JSON.stringify({ before, plays: !!plays, loaded, shown }));
+    reportLogs(page, 'play with the pointer');
+    await page.eval('localStorage.clear(); sessionStorage.clear();');
+    await page.close();
+
+    // (Bit, whose own file needs none of it.)
+    const without = await openPage('/web/test/spots.html', { startOptions: { companions: ['bit'] }, blocked: ['*/web/dist/companions/pointer-*.js'] });
+    await invited(without);
+    const played = await without.eval("return await Companions.showMe('bit', 'pointer');");
+    const errors = pageErrors(without).filter(l => !/^network: /.test(l.text));
+    check(played === false && files(without) >= 1 && !errors.length && await without.eval('return Companions.regions().length === 1;'), 'play with the pointer: with its file missing a Show me of it says no, the companion stays, and there is no error',
+      JSON.stringify({ played, asked: files(without), errors: errors.map(e => e.text).slice(0, 3) }));
     await without.eval('localStorage.clear(); sessionStorage.clear();');
     await without.close();
   }
@@ -2888,6 +2919,7 @@ try {
       return [[0, 0], [3, -3], [-6, 2]].map(([wider, higher]) => {
         const c = document.createElement('canvas'); c.width = 200; c.height = 160;
         const me = Object.assign(makeCompanion(design, 4), { x: 100, y: 150 }); me.shape.bw += wider; me.shape.bh += higher;
+        me.pose.time = 0;                                      // (the page's own has a clock's hands, and the two are drawn one after the other)
         env.ctx = c.getContext('2d');
         try { drawCompanion(me, 0); } finally { env.ctx = keep; }
         return [...c.getContext('2d').getImageData(0, 0, 200, 160).data].reduce((h, v) => (h * 31 + v) % 4294967291, 7);

@@ -6,9 +6,8 @@ import http from 'node:http';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { findBrowser } from './browser.mjs';
+import { startBrowser } from './browser.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -64,20 +63,16 @@ export async function clearProfiles(folder = os.tmpdir()) {
   }
 }
 // Starts a headless browser with a fresh profile and connects to it. close() quits it and removes
-// the profile. COMPANIONS_NO_SANDBOX=1 adds the no-sandbox flag (only for restricted test runners).
+// the profile.
 // `more`: further flags (tools/soak/scroll.mjs draws frames as fast as they come).
 // They talk over a pipe and not a port: when this process ends, in whatever way, the pipe closes and the browser quits.
 // (On a port it went on without anybody, at full speed, when a check was killed.)
-// Without sound, like every test browser: what a page plays would come out of the speakers of whoever sits at this computer.
-// (--mute-audio alone still opens the speakers, and plays silence; --disable-audio-output doesn't, and a page's sound clock runs on.)
 export async function launchBrowser({ more = [] } = {}) {
   await clearProfiles();
   const profile = await fsp.mkdtemp(path.join(os.tmpdir(), PROFILE));
-  const args = ['--headless=new', '--mute-audio', '--disable-audio-output', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
-    '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', ...more, 'about:blank'];
-  if (process.env.COMPANIONS_NO_SANDBOX) args.unshift('--no-sandbox');
+  const args = ['--remote-debugging-pipe', `--user-data-dir=${profile}`, '--hide-scrollbars', ...more, 'about:blank'];
   // (3 and 4: where the browser reads and writes the protocol)
-  const browser = spawn(findBrowser(), args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+  const browser = startBrowser(args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
   async function close() {
     // (One that is stuck doesn't answer the friendly end, and would go on for hours.)
     for (const signal of ['SIGTERM', 'SIGKILL']) {

@@ -27,7 +27,7 @@ export const STRINGS = {
   findNone: 'No companion found for “{q}”',
   foundInAbout: 'Found in the description',
   showAll: 'Show all',
-  all: 'All',
+  all: 'All',                                            // the apps: companions may go to every one of them (the companions: frame.all)
   putOn: 'Put {name} on screen',
   takeOff: 'Take {name} off screen',
   listAsPictures: 'Pictures',
@@ -185,6 +185,8 @@ export const STRINGS = {
   // What was deleted lately, at the end of "Make your own".
   'made.bin.back': 'Bring back',
   'made.bin.backOne': 'Bring back {name}',
+  'made.bin.first': 'Bring {name} back first.',   // in the place of “Bring back”, for a skin or an animation. name: its companion, which was deleted, too
+  'made.bin.itsGone': 'It belongs to {name}, who’s gone for good.',   // the same, when that companion can't be brought back any more
   'made.bin.today': 'today',
   'made.bin.yesterday': 'yesterday',
   'made.bin.daysAgo': { one: '{n} day ago', other: '{n} days ago' },
@@ -211,6 +213,13 @@ export const STRINGS = {
   'made.myBlock': 'My block',
   'made.take.keptBlock': 'The block {name} is kept.',
   'made.take.no.too-many-blocks': 'You have 50 blocks of your own, and that’s the most. Delete one, then try again.',
+  'made.object': 'Object',   // a thing somebody draws for their animations to use: a bench, a candle
+  'made.myObject': 'My object',
+  'made.take.keptObject': 'The object {name} is kept.',
+  'made.take.no.too-many-objects': 'You have 100 objects of your own, and that’s the most. Delete one, then try again.',
+  'made.object.usedAsNew': 'It was changed or deleted meanwhile, so yours is a new object now.',
+  'made.object.apart': 'It has other unfinished changes, so yours is a new object now.',
+  'made.object.no.unfinished': 'Finish {name} first.',
   'made.block.users': 'Used by {names}',
   'made.block.builders': 'Player skins build with these blocks.',
   'made.block.new': 'New block',
@@ -222,7 +231,13 @@ export const STRINGS = {
   'made.take.askNewer': 'Something that this version of the app can’t open has its place already.',
   'made.take.keepBoth': 'Keep both',
   'made.take.replace': 'Replace {was}',
+  // before a file is opened that somebody chose, dropped or pasted: one of these, whatever is in it (a color, a companion with animations …)
+  'made.take.trust': 'Only open files from sources you trust.',
+  'made.take.trustWhy': 'Files from others may contain unexpected content, including strong flashing that can trigger seizures.',
+  'made.take.dontAsk': 'Don’t show again',              // a box to tick
   'made.take.cancel': 'Cancel',
+  'made.take.flashes': 'This one flashes a lot.',
+  'made.take.canFlash': 'This one can flash a lot when it moves.',   // a player skin that is a check or narrow stripes all over
   'made.take.replaced': '{name} was replaced.',
   'made.take.inBin': 'The old one is under “Recently deleted”.',
   'made.take.notReplaced': 'The new one is here, and {name} is still here, too.',   // (why it couldn't be deleted comes after it)
@@ -248,7 +263,8 @@ export const STRINGS = {
   'made.draft.no.too-many': 'You have 50 unfinished ones, and that’s the most. Use or discard another one, then this one is saved.',
   'made.draft.no.write-failed': 'It couldn’t be saved. Make sure there’s room on this computer, and leave this window open until then.',
   'made.draft.no.not-saved': 'It couldn’t be saved yet. Leave this window open: it’s tried again.',
-  // … and for turning it into a companion.
+  // … and for “Use it”, also of a skin, an animation and a hat.
+  'made.draft.use.write-failed': 'It couldn’t be saved. What you made is still here. Make sure there’s room on this computer, then try again.',
   'made.draft.use.not-shown': 'It couldn’t be brought on screen. What you colored is saved: change it, then try again.',
   'made.draft.use.half': 'It couldn’t be brought on screen, and the old look couldn’t be saved again. What you colored is saved: change it, then try again.',
   // A skin somebody makes for a companion that is there already (maker/own-skins.js). What isn't here is as in made.no and made.draft.
@@ -279,6 +295,9 @@ export const STRINGS = {
   'made.hat.apart': 'It has other unfinished changes, so yours is a new hat now.',
   'made.hat.no.not-worn': 'Saved, but it couldn’t be put on. Try again.',
   'made.hat.no.unfinished': 'Finish {name} first.',
+  // A color of somebody's own (colors-menu.js).
+  'made.color.others': { one: 'Used by one other', other: 'Used by {n} others' },                  // beside Save as a file and Delete, for the companion that has it on
+  'made.color.usedBy': { one: 'Used by one', other: 'Used by {n}' },   // … in the list of everything somebody made
   // An animation somebody makes for a companion that is there already (maker/own-animations.js).
   'made.play.anew': '{name} looks different now, so what you make is a new animation. The old one stays as it is.',   // name: of the companion
   'made.play.no.only-there': 'That would lose a part of the companion, so nothing was changed.',
@@ -383,6 +402,8 @@ export const STRINGS = {
   listNotSaved: 'Who is on screen now couldn’t be saved. After the next start it may be as it was before.',
   bigAttacksOver: 'Big attacks over windows',               // the big attack in a fight between companions goes in front of windows while it lasts
   bigAttacksOverAbout: 'For a few seconds, in a fight',
+  lessFlashing: 'Less flashing',                            // a switch, for people whom flashing light bothers or harms
+  lessFlashingIs: 'Leaves out the big attacks and giants, and animations from files you opened',
   overFullScreen: 'Also in full screen',                   // under “Where companions go”: over an app in full screen, too
   'weather.title': 'Weather',
   'weather.about': 'Snow settles on your windows and on companions that keep still. Once it stops snowing, it melts after a while.',
@@ -414,6 +435,13 @@ export const STRINGS = {
   'weather.overFullAbout': 'It also falls in front of a window that covers the whole screen, like a film or a game.',
   'weather.balls': 'Snowballs',
   'weather.ballsAbout': 'Click and drag in deep snow to make a snowball, then throw it. One on top of another makes a snowman. Sometimes a companion offers you one.',
+  'weather.atYou': 'Snow thrown at you',                   // snowballs that companions throw at the person: none, small ones, or big ones too
+  'weather.atYou.off': 'Off',
+  'weather.atYou.small': 'Small',
+  'weather.atYou.all': 'All',
+  'weather.atYou.offIs': 'Nobody throws snow at you.',
+  'weather.atYou.smallIs': 'Single snowballs. Some burst on the screen.',
+  'weather.atYou.allIs': 'Big ones, too. They cover the screen for a moment.',
   licenses: 'Licenses',
   licensesHint: 'The code’s license, who the characters belong to, and what this app is built with.',
   sourceCode: 'Source code',
@@ -934,14 +962,20 @@ export const STRINGS = {
   'editor.hat.duck': 'Duck',
 
   // the editor in which somebody makes an animation, picture by picture (maker/editor/play-editor.js)
+  'editor.itself': 'How {name} does it',                 // opens the companion's own moves beside the paper
+  'editor.itself.all': 'All {n}',
+  'editor.itself.again': 'Again',
+  'editor.itself.other': 'Another one',
+  'editor.itself.back': 'Back to yours',                 // to the animation somebody is making
   'editor.play.title': 'An animation for {name}',
   'editor.play.begin': 'What should {name} do?',
-  'editor.play.free': 'Draw it yourself',
+  'editor.play.free': 'Color it yourself',
   'editor.play.beginHow': 'Click one, then change it picture by picture.',
   'editor.play.cant': '{name} isn’t made of pixels, so there are no pictures of it to change here.',
   'editor.play.goes': { one: 'Click one to begin again. Your picture goes then. Undo brings it back.', other: 'Click one to begin again. Your {n} pictures go then. Undo brings them back.' },
   'editor.play.stay': { one: 'Keep my picture', other: 'Keep my {n} pictures' },
   'editor.play.pictures': { one: '{n} picture', other: '{n} pictures' },
+  'editor.play.moreWays': 'More movements',
   // the beginnings: what the companion does in them
   'editor.play.way.bump': 'Bump',
   'editor.play.way.hop': 'Hop',
@@ -979,10 +1013,13 @@ export const STRINGS = {
   'editor.play.slow': 'Slow',
   'editor.play.short': 'Short',
   'editor.play.long': 'Long',
+  'editor.play.secondsOne': 'Seconds this picture shows, {least} to {most}',
+  'editor.play.secondsAll': 'Seconds each picture shows, {least} to {most}',
+  'editor.play.unit': 's',                               // seconds, after the number
   'editor.play.for': { one: 'Shows for {n} second', other: 'Shows for {n} seconds' },
-  'editor.play.add': 'Add a picture',
+  'editor.play.add': 'Duplicate',
   'editor.play.addHow': 'Copies this picture. Change the copy a little, and it moves.',
-  'editor.play.addRoom': { one: 'Add a picture ({n} more fits)', other: 'Add a picture ({n} more fit)' },
+  'editor.play.addRoom': { one: 'Duplicate ({n} more fits)', other: 'Duplicate ({n} more fit)' },
   'editor.play.most': '{n} pictures is the most.',
   'editor.play.full': 'No more pictures fit beside its other animations.',
   'editor.play.least': { one: 'It needs a picture.', other: 'For this it needs {n} pictures.' },
@@ -999,7 +1036,7 @@ export const STRINGS = {
   'editor.play.back': 'There and back',
   'editor.play.backHow': 'At the end it goes back the same way',
   'editor.play.andBack': '…and back',
-  'editor.play.alone': 'Add a picture and change it a little. Then it moves.',
+  'editor.play.alone': 'Duplicate this picture and change the copy a little. Then it moves.',
   'editor.play.times': { one: 'Plays once', other: 'Plays {n} times in a row' },
   'editor.play.oftener': 'Once more',
   'editor.play.rarer': 'Once less',
@@ -1069,3 +1106,7 @@ export const STRINGS = {
 
 // A menu text in the current language.
 export const t = (key, vars) => tr('menu.' + key, STRINGS[key], vars);
+// Sentences one after the other, without those that aren't there. gap(before): what comes between that one and the next. (The marks that
+// end a sentence in Japanese and Chinese bring their space with them.)
+export const gap = before => (!before || /[。？！]$/.test(before) ? '' : ' ');
+export const sentences = (...all) => all.filter(Boolean).reduce((said, next) => said + gap(said) + next, '');

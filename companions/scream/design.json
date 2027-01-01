@@ -306,11 +306,11 @@
   },
   "moves": {
     "walk": "wavywalk",
-    "travel": ["recoil"],
+    "travel": ["recoil", "cryfall"],
     "attack": "blownaway",
     "sleep": "hushednight",
-    "idle": ["silentscream", "inthepainting", "jarscream"],
-    "no": ["lean"],
+    "idle": ["silentscream", "inthepainting", "jarscream", "earsfree"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "pace": 0.9
   },
   "outfits": ["head"],

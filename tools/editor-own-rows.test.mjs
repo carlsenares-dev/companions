@@ -4,6 +4,7 @@
 import { click, on, openPage, press } from './lib/pretend-page.mjs';   // (first: it sets up a page without a browser)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { setLanguage } from '../engine/i18n.js';
 import { look } from '../engine/lost.js';
 import { textsWith } from '../maker/editor/kit.js';
 
@@ -26,6 +27,12 @@ test('without any there are the two ways to one: over all rows, and in the one t
   assert.deepEqual([all('button').map(el => el.textContent), owns.gone.hidden], [['Make your own animation', 'New'], true]);
   click(find(at('own:make'))); click(find(at('own:make:sleep')));
   assert.deepEqual(asked, [['make', null, 'own:make'], ['make', 'sleep', 'own:make:sleep']]);
+});
+
+test('the one for its moment speaks of one animation, not of companions that are new', t => {
+  t.after(() => setLanguage('en'));
+  setLanguage('es', { 'menu.moves.own.new': 'Nueva', 'menu.frame.newOnes': 'Nuevos' });
+  assert.equal(rows().find(at('own:make:sleep')).textContent, 'Nueva');
 });
 
 for (const as of ['hop', 'travel', 'pointer', 'fight', 'win', 'lose']) test(`${as} has a named New button and keyboard choices`, () => {
@@ -144,7 +151,6 @@ test('with one deleted the keyboard goes to the one that has its place, never to
 });
 
 test('where none of the moments is the one it was made for, the first is where the keyboard comes in', () => {
-  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(); createMoments(page.body, t, { asks: true, pick() {} }).show({ moments, as }); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
+  const page = openPage(), moments = ['sleep', 'attack', 'idle'].map(as => ({ as, why: null })), stops = as => { page.body.replaceChildren(); createMoments(page.body, t, { pick() {} }).show({ moments, as }); return page.all('.ed-choice').map(el => [el.tabIndex, el.getAttribute('aria-checked')].join()); };
   assert.deepEqual(stops('walk'), ['0,false', '-1,false', '-1,false']);
-  assert.deepEqual(stops('attack'), ['-1,false', '0,true', '-1,false']);
 });

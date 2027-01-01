@@ -36,6 +36,8 @@
 //! - `typed_ms() -> Option<u64>`: time since the last key or turn of the wheel, never which key; and
 //!   `presses() -> Option<(u32, u64)>`: how many mouse buttons went down so far (it starts over at its end), and
 //!   the time since the last one. `None` where the system only knows of input as a whole (Windows).
+//! - `in_call() -> Option<bool>`: whether a microphone or a camera is in use anywhere, never by whom, and never with a
+//!   question to the person. `None`: the system doesn't say. It can take some milliseconds: not on the main thread.
 //! - `power() -> Power`: on battery, battery saver on.
 //! - `watch_session(on_event) -> SessionWatcher`: calls `on_event(SessionEvent)` on its own
 //!   thread when the session locks, unlocks, disconnects or returns, when the computer sleeps or wakes
@@ -148,6 +150,8 @@ pub(crate) mod windows;
 #[cfg(windows)]
 mod windows_apps;
 #[cfg(windows)]
+mod windows_calls;
+#[cfg(windows)]
 mod windows_session;
 #[cfg(windows)]
 pub use self::windows::{idle_ms, open_page, power, presses, snapshot, typed_ms, watch, Watcher};
@@ -156,13 +160,15 @@ pub use self::windows_apps::{app_icon, installed_apps, installed_icon, program_f
 #[cfg(windows)]
 use self::windows_apps::Processes;
 #[cfg(windows)]
+pub use self::windows_calls::in_call;
+#[cfg(windows)]
 pub use self::windows_session::{watch_session, SessionWatcher};
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 pub use self::macos::{
-    app_icon, idle_ms, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
+    app_icon, idle_ms, in_call, installed_apps, installed_icon, open_page, power, presses, program_file, snapshot, take_apps_stats, typed_ms,
     watch, watch_session, SessionWatcher, Watcher,
 };
 #[cfg(target_os = "macos")]
@@ -828,6 +834,15 @@ const DESKTOP_KEY: &str = "desktop";
 /// Where everything on the desktop is, its icons and its widgets (`Occluder::z`): behind every window, whose z begin at 1, and none
 /// in front of another, so a widget hides nobody who stands on an icon.
 const DESKTOP_Z: u32 = 0;
+
+/// Whether either of two is so, where None is "nobody knows": one that is says enough, and a no needs both.
+fn either(one: Option<bool>, other: impl FnOnce() -> Option<bool>) -> Option<bool> {
+    if one == Some(true) {
+        return one;
+    }
+    let other = other();
+    if other == Some(true) { other } else { one.and(other) }
+}
 
 pub fn window_key(id: u64) -> String {
     format!("win:{id:x}")

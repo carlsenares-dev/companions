@@ -172,15 +172,18 @@
     "walk": "tapewalk",
     "hop": "tapewalk",
     "travel": [
-      "fastforward"
+      "fastforward",
+      "tapelower"
     ],
     "attack": "tapelasso",
     "sleep": "tapecase",
     "idle": [
       "rewind",
       "playtape",
-      "tapetangle"
-    ]
+      "tapetangle",
+      "pencilwind"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "white": {

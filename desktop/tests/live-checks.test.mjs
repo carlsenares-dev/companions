@@ -46,6 +46,9 @@ for (const [wrong, check, detail] of [
   ['another color is not taken', 'a hat is saved', /the hat has 10 red squares, expected 11/],
   ['the own color is lost on restart', 'the files and their choices survive', /the companion-color file .* is missing after restart/],
   ['the used hat keeps its draft', 'a hat is saved', /the used hat has no draft: .* 1 draft remains after use/],
+  ['nobody is asked about a file', 'a block from a file is saved', /the question before a file is opened: the settings window shows Nova, editor closed/],
+  ['a file is kept before anybody is asked', 'a block from a file is saved', /the block was kept before anybody said that it may be opened/],
+  ['Open opens nothing', 'a block from a file is saved', /companion-block was saved: .* found none/],
   ['the picture companion stays off the screen', 'a companion from a picture is saved', /the picture companion appears as it was saved: .* it is not on this screen/],
   ['the unfinished hat is lost on restart', 'the half-done hat survives', /the half-done hat draft is missing or changed after restart \(0 drafts\)/],
 ]) {

@@ -23,7 +23,7 @@
 import { recipe, lookFor } from '../engine/skins.js';
 import { isOwnSkin, wornOf } from '../engine/settings.js';
 import { effective } from '../runtime/own.js';
-import { t } from './strings.js';
+import { sentences, t } from './strings.js';
 import { companionName } from './content.js';
 import { createOwnName } from './own-name.js';
 import { lazyPicture } from './portrait.js';
@@ -156,7 +156,7 @@ export function createSkinsMenu(ctx) {
     ctx.focus(`skin:cancel:${key}`);
     return true;
   }
-  const askedAbout = (key, name) => [asked.get(key).why, t('made.skin.forGood.ask', { name })].filter(Boolean).join(' ');
+  const askedAbout = (key, name) => sentences(asked.get(key).why, t('made.skin.forGood.ask', { name }));
   const { remove, discard, draftBack } = away;
   const { rename, save } = createOwnName({ things: skins, during, once: away.once, find, hasPage, forget, fail, did: ctx.did, redraw, download: ctx.download });
   const removeForGood = away.once(async one => {
@@ -203,7 +203,7 @@ export function createSkinsMenu(ctx) {
     if (one.kind === 'gone') return { ...line, key: `gone ${key}`, from: one.from, text: one.text, buttons: one.back ? [{ ...one.back, text: t('undo'), sign: 'undo', kind: 'undo' }] : [] };
     if (asked.has(key)) return { ...line, asks: true, since: asked.get(key).since, text: askedAbout(key, name), buttons: [button(one, 'forgood', 'made.skin.forGood.yes', null, () => removeForGood(one)), button(one, 'cancel', 'made.take.cancel', null, () => cancel(one), 'quiet')] };
     const isNew = one.kind === 'new', half = isNew ? null : away.half(one), says = [], does = [half ? button(one, 'again', 'tryAgain', null, () => draftBack(one)) : null];
-    const no = [failed.get(key), half && (half.why ?? t('made.draft.notBack'))].filter(Boolean).join(' ');
+    const no = sentences(failed.get(key), half && (half.why ?? t('made.draft.notBack')));
     if (isNew) {
       says.push(one.locked ? t('made.draft.no.locked') : t('made.unfinished'));
       if (!one.locked) does.push(isOff ? null : goOn(one), letGo(one));
@@ -262,12 +262,14 @@ export function createSkinsMenu(ctx) {
   // The companion in a skin that isn't in its design: one that was never used, or was deleted. None when it doesn't fit any more.
   // (skin -> { design, …size: its canvas }: as long as both are the same its picture is the same element.)
   const drawings = new WeakMap();
-  function drawn(design, skin, size) {
+  // fits: null, too, when it doesn't fit. (Else it's worked out only once the picture is seen, and stays empty then.)
+  function drawn(design, skin, size, fits = false) {
     if (!design || !skin) return null;
     if (drawings.get(skin)?.design !== design) drawings.set(skin, { design });
-    const its = drawings.get(skin);
+    const its = drawings.get(skin), wear = () => (its.worn ??= effective(design, { skins: [skin] }, error => console.error(error)));
+    if (fits && wear().gone.length) return null;
     return (its[`${size.w}x${size.h}`] ??= lazyPicture(() => {
-      its.worn ??= effective(design, { skins: [skin] }, error => console.error(error));
+      wear();
       return its.worn.gone.length ? { canvas: document.createElement('canvas'), w: 1, h: 1 } : [its.worn.design, lookFor(its.worn.design, skin.id)];
     }, size));
   }
@@ -290,7 +292,8 @@ export function createSkinsMenu(ctx) {
     hasUnfinished(id) { const { skins: kept, drafts } = skins.list(id); return !!drafts.length || kept.some(one => one.draft); },
     // For "Recently deleted" (made-deleted.js). Whether this one could be seen again: its companion can be deleted itself.
     canShow: row => hasPage(row.for),
-    pictureOf: (row, size) => drawn(all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin), size),
+    // theirs: { design, source } of a companion that is deleted, too, as it was then.
+    pictureOf: (row, size, theirs) => drawn(theirs?.design ?? all[row.for]?.design, row.source && skins.counts(row.for, row.source.skin, theirs?.source), size, !!theirs),
     // One of its rows is back: on to its companion's page, or only the words when somebody is elsewhere by now.
     isBack(row, back, isHere = true) {
       const one = { for: row.for, id: back.id ?? row.id, name: row.name || t('made.mySkin') }, isThere = hasPage(row.for);
