@@ -68,7 +68,8 @@ export const tripUnit = me => trips?.quiet(me) ? env.unit : 1;
 
 // A quiet trip answers only a caller that can handle a refusal (life,
 // furniture, or the way down to sleep). Otherwise a miss ends the run.
-// Return the original promise directly everywhere else.
+// Return the original promise directly everywhere else. (A step on the way to somewhere far can have a way
+// that isn't one of everybody's: { name, go(spot, g, from) }.)
 export function travelTo(spot, g, how, ownHop = false, purpose) {
   return trips?.quiet(g.me, purpose) ? trips.go(spot, g, how, ownHop, purpose, journey) : journey(spot, g, how, ownHop, null, purpose);
 }
@@ -109,13 +110,14 @@ async function journey(spot, g, how, ownHop, checked, purpose) {
   // hopping from surface to surface.
   const style = walkStyle(me.design), own = readyTravel(me.design).find(w => can(me, w) && ability(w)?.travel);
   if (!checked?.choice && own && ((style === 'none' && (way === 'walk' || way === 'hop')) || ((style === 'none' || style === 'fly') && way.route))) way = own;
-  trip.what.id = way.route ? 'route' : way;
+  trip.what.id = way.route ? 'route' : way.name ?? way;
   const record = open([g], trip);
   trips?.note(record, way, spot, from, checked, purpose);
   let ok = true;
   try {
     if (way === 'walk') ok = await walkOn(baseOf(spot), spotPoint(me, spot)?.x ?? me.x, g);
     else if (way.route) ok = await followRoute(way.route, spot, g, ownHop);
+    else if (way.go) await way.go(spot, g, start);
     else if (goal.y > me.y && (way === 'parachute' || (ability(way)?.down && ability(way).travel))) {
       spot = await comeDown(way, spot, g, start, goal);
       if (!spot) return;

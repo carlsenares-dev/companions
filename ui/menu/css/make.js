@@ -43,6 +43,9 @@ export default `
 /* (what came of a file, and what there is to know about them) */
 & .answer { flex-wrap: wrap; margin-bottom: var(--space-3); }
 & .answer-file { color: var(--ink-3); overflow-wrap: anywhere; }
+/* (a question with something to tick: the files, what it says, the box and the buttons, one under the other at every width) */
+& .answer.stacked > * { flex: 1 1 100%; }
+& .answer-box { display: flex; align-items: center; gap: var(--space-2); }
 & .of-files { margin-top: var(--space-5); color: var(--ink-3); }
 & .of-files p + p { margin-top: var(--space-1); }
 & .small-print { margin-top: var(--space-4); color: var(--ink-3); }

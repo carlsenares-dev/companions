@@ -86,7 +86,7 @@ const LEFT_OUT = {
   // (Of the weather's choices only which plays a Show me can ask for. The menu and the snow have a copy of the real ones: COPIED.)
   'engine/weather-options': `export const WEATHER_PLAYS = ${JSON.stringify(WEATHER_PLAYS)};`,
   // Where a bubble goes that has to be read: only the snowball's (as any other bubble then: engine/speech.js).
-  'engine/hint': 'export const hintAt = () => ({ way: null }), stayAt = hintAt, withButton = box => box, drawButton = () => {};',
+  'engine/hint': 'export const hintAt = () => ({ way: null });',
   // Windows that lie over each other, and over whoever is on them (`layered` in a host's world): a page has none.
   'engine/cover': `export const lookBehind = () => {}, leavesAll = () => {}, hiding = () => undefined, thingBehind = () => [],
   drawnIn = () => null, cut = (ids, draw) => draw(), coveredAt = () => false, unseen = () => false, hiddenOn = () => false, cutOff = () => false, boxesLeft = (me, boxes) => boxes, without = box => [box], showsWholeAt = () => true;`,

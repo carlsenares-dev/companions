@@ -1128,7 +1128,7 @@ impl Overlays {
         self.shared.lock().hint = Some(hint);
     }
 
-    /// The same for the notice about flashing light, which comes after the hint and stays until somebody has clicked it.
+    /// The same for the notice about flashing light, which comes after the hint.
     pub fn offer_notice(&self, notice: &'static str) {
         self.shared.lock().notice = Some(notice);
     }
@@ -2194,8 +2194,7 @@ pub async fn page_alive(window: WebviewWindow, overlays: tauri::State<'_, Overla
     Ok(())
 }
 
-/// The current primary page asks if a message is still due, then acknowledges a drawn bubble, or the click on it where
-/// it has to be read (the notice about flashing).
+/// The current primary page asks if a message is still due, then acknowledges a drawn bubble.
 #[tauri::command]
 pub async fn first_start(
     window: WebviewWindow,

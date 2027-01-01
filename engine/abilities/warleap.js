@@ -14,6 +14,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { startle } from './warcry.js';
 import { fireOf, burning } from './fire.js';
+import { highJump } from './highjump.js';
 
 const DUST = ['#EDE7DF', '#D8CFC2', '#C4B9AA'];
 const RUBBLE = ['#8C7B6B', '#6E5F51', '#A89584'];
@@ -96,9 +97,25 @@ export function slam(me, x, y, power = 1, sparks = false, aboveFloor = false) {
 // Time through a leap, slowed at the top so it hangs there a moment.
 export const hang = t => { const v = 2 * t - 1; return 0.5 + 0.5 * Math.sign(v) * Math.abs(v) ** 1.8; };
 
+// His quiet way up: the same crouch and jump without the blow. The spear goes back, then up as he takes off in a puff of
+// sparks, the cape streams, and he lands like anybody else.
+function springUp(spot, g) {
+  const me = g.me, p = me.pose;
+  return highJump(g, spot, {
+    crouching(t) { p.armR = lerp(0, -0.35, easeOut(t)); },
+    off() { fx.burst(me.x, me.y - me.s, me.s, fireOf(me).slice(0, 3), 9, 9, 18, 380); },
+    flying(t, rise) {
+      p.legs = 'walk'; p.stride = 1.2;
+      p.tail = 0.5 + 0.9 * Math.abs(rise);
+      p.armR = lerp(0.4, 2.5, clamp(t * 3, 0, 1)) - 1.9 * clamp(t * 2.5 - 1.5, 0, 1);
+    },
+  }).finally(() => Object.assign(p, { armR: 'side', tail: 0, stride: 0 }));
+}
+
 export default {
   label: 'Mighty jump',
   size: 'big',
+  calm: springUp,
   // (It leaps out of the way of a big attack, or comes down: getaway.js.)
   leaves(me, x, y, lands) { shockwave(me, x, y, lands ? 9 : 13, 0); fx.burst(x, y - me.s, me.s, fireOf(me).slice(0, 3), lands ? 6 : 14, 16, 40, 380); },
   async travel(spot, g) {

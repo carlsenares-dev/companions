@@ -1,4 +1,4 @@
-// page-make: 68 checks, on the preview
+// page-make: 54 checks, on the preview
 // Runs inside the preview with the menu (tools/check-menu.mjs): Make your own and the pages behind it, with the real editor and what the browser
 // keeps. What becomes of a file, of one that is colored and of one that is deleted, whatever is refused meanwhile, is `made`, `drawing` and `skins`, which run
 // on this menu too, and in tools/menu-make.test.mjs. Here is what only this page has: where each thing leads and back again, everything somebody made in one
@@ -247,47 +247,6 @@ await part('files', async () => {
   for (const no of [0, 1]) { void no; await me.click(me.all('.answer .btn').at(-1)); }
   check('answered, they are gone', me.all('.answer').length, !me.all('.answer').length && me.focus() === 'made:choose');
 });
-// One that this app made comes from somebody else, maybe: a small window in the middle asks first, over whatever is open.
-const given = (...names) => names.map(name => new me.w.File(['{"a": "Zanzibar"}'], name)), ask = () => me.one('.ask'), at = name => ask().querySelector(`[data-focus$=":${name}"]`);
-const asks = async (...names) => { await me.panel.takeFiles(given(...names)); await until(ask, 'the question'); };
-const answer = async name => { await pause(450); await me.click(at(name)); };      // (a click that comes sooner was meant for something else)
-const middle = ({ left, top, width, height }) => [left + width / 2, top + height / 2].map(Math.round);
-await part('the question before files are opened', async () => {
-  me.runtime.setPreference('files.ask', 'true');
-  me.panel.choose('bit'); await pause(60);
-  const from = me.on('kind:hat'), title = me.title();
-  from.focus();
-  await asks('Nova.companion.json', 'two.json');
-  const its = box(ask()), all = box(menu(me));
-  check('it stands in the middle of the window, over the page that is open', [middle(its), middle(all)], me.title() === title && middle(its).every((n, i) => Math.abs(n - middle(all)[i]) <= 1));
-  check('a screen reader hears of a dialog, with what it asks, why and for which files', [ask().getAttribute('role'), ask().getAttribute('aria-modal'), ask().getAttribute('aria-label')],
-    ask().getAttribute('role') === 'dialog' && ask().getAttribute('aria-modal') === 'true' && ask().getAttribute('aria-label') === STRINGS['made.take.trust'] && ask().getAttribute('aria-describedby').split(' ').map(id => me.d.getElementById(id)?.textContent).join() === `${STRINGS['made.take.trustWhy']},Nova.companion.json, two.json`);
-  const went = [me.focus()];
-  for (const shiftKey of [false, false, false, false, true]) { if (!me.key('Tab', { shiftKey }).defaultPrevented) went.push('left to the browser'); went.push(me.focus()); }
-  check('the keyboard begins at Cancel, and Tab stays inside', went, went.map(key => key.split(':').at(-1)).join() === 'no,box,first,no,box,no');
-  const meets = new Set();
-  for (let x = 4; x < me.w.innerWidth; x += 24) for (let y = 4; y < me.w.innerHeight; y += 24) meets.add(me.d.elementFromPoint(x, y)?.closest('.asking') ? 'the question' : me.d.elementFromPoint(x, y)?.className);
-  me.one('[data-focus="kind:skin"]').focus();
-  const typed = me.key('z', { metaKey: true }), search = me.key('a');
-  check('nothing behind it can be pressed or have the keyboard, and no key gets there', [[...meets], me.focus(), typed.defaultPrevented, search.defaultPrevented], [...meets].join() === 'the question' && me.focus() === at('no').dataset.focus && !typed.defaultPrevented);
-  let isHeard = false;
-  me.d.addEventListener('keydown', () => { isHeard = true; }, { once: true });
-  const away = me.key('Escape');
-  await until(() => !ask(), 'its going');
-  check('Escape is Cancel: it is gone, and the focus is where it was', [me.focus(), me.title()], away.defaultPrevented && !isHeard && me.d.activeElement === from && me.title() === title && !me.panel.unopened().length);
-  check('nothing of the files was read, shown or kept', me.runtime.getPreference('files.opened', null), !menu(me).textContent.includes('Zanzibar') && me.runtime.getPreference('files.opened', null) === null && !me.all('.answer').length);
-  await asks('Nova.companion.json');
-  await me.click('makeentry').then(() => check('a click on the list doesn’t get there', me.title(), false), () => check('a click on the list doesn’t get there', me.title(), me.title() === title && !!ask()));
-  await answer('first');
-  await until(() => me.all('.answer').length === 1, 'what came of it');
-  check('“Open”: only now it is read, and what came of it stands on Make your own', me.one('.answer').textContent, !ask() && me.title() === STRINGS['made.entry'] && me.one('.answer').textContent.includes(STRINGS['made.take.no.damaged']));
-  await me.begin(); await me.body();
-  me.one('.ed-paper').focus();
-  await asks('Nova.companion.json');
-  await answer('no');
-  check('over an open editor: with Cancel somebody goes on drawing', me.d.activeElement.className, !ask() && !!me.editor() && me.d.activeElement === me.one('.ed-paper'));
-  while (me.editor()) { await me.click('back'); await pause(60); }
-});
 me.close();
 
 // ---------- other windows ----------
@@ -350,20 +309,6 @@ for (const [width, height, dir] of [[1040, 752, 'ltr'], [760, 532, 'ltr'], [420,
   await until(() => own.on('made:bin'), 'the way to what was deleted');
   await own.click('made:bin'); await pause(60); look('recently deleted');
   check(`${width} x ${height}, ${dir}: the page and each tile hold their controls, and the arrows point the way that is read`, wrong, !wrong.length);
-  // (The names of many files scroll, so that what is asked and the buttons stay in view.)
-  own.runtime.setPreference('files.ask', 'true');
-  const outside = [];
-  for (const many of [1, 10]) {
-    await own.panel.takeFiles(Array.from({ length: many }, (_, n) => new own.w.File(['{'], `${'W'.repeat(60)} ${n}.companion.json`)));
-    await until(() => own.one('.ask'), 'the question');
-    const ask = own.one('.ask'), at = box(ask), names = ask.querySelector('.ask-about');
-    for (const node of [ask, ...ask.children, ...ask.querySelectorAll('button')]) { const one = box(node); if (one.left < at.left - 1 || one.right > at.right + 1 || one.top < at.top - 1 || one.bottom > at.bottom + 1) outside.push(`${node.className || node.localName}, ${many}: ${Object.values(one).map(Math.round)}`); }
-    if (at.left < 0 || at.top < 0 || at.right > width || at.bottom > height || ask.scrollHeight > ask.clientHeight + 1 || names.scrollWidth > names.clientWidth + 1) outside.push(`${many}: ${Object.values(at).map(Math.round)}, ${ask.scrollHeight} in ${ask.clientHeight}`);
-    if (many > 1 && (names.scrollHeight <= names.clientHeight || (own.key('Tab', { shiftKey: true }), own.key('Tab', { shiftKey: true }), own.key('Tab', { shiftKey: true }), own.d.activeElement !== names))) outside.push(`the names can’t be scrolled with the keyboard: ${own.focus()}`);
-    own.key('Escape');
-    await until(() => !own.one('.ask'), 'its going');
-  }
-  check(`${width} x ${height}, ${dir}: the question before files are opened fits, for one and for ten with long names`, outside, !outside.length);
   own.close();
 });
 

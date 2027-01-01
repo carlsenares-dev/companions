@@ -15,6 +15,7 @@ import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
 import { showsWholeAt, unseen } from './cover.js';
 import { isPlayName } from './plays-here.js';
+import { breath, far, onItsWay, setOut, step, takesSteps, underway, waits, wayOf } from './mode-steps.js';
 
 function quiet(me, purpose) {
   const row = MODES[modeOf(me)];
@@ -41,6 +42,7 @@ function context(g, how, purpose, furniture, outer) {
   const parent = outer && isCurrent(outer.g) && outer;
   const check = { g, me, how, purpose, colors: parent?.colors ?? {}, row };
   if (purpose === 'quiet') return { ...check, rescue: true };
+  if (purpose === 'step') return { ...check, step: true, limit: 'small' };
   if (record?.kind === 'crossing' && record.approach) return { ...check, crossing: record, unlimited: true };
   // A visitor can be leaving from inside settle, without a leave record.
   if (furniture || purpose === 'leave' || purpose === 'return' || record?.asked) return { ...check, unlimited: true };
@@ -221,6 +223,11 @@ function plan(check, spot, from, after = false) {
   if (check.unlimited) return true;
   const p = path(check.me, spot, from, after, check.exit);
   if (!p) return false;
+  if (check.step) {
+    check.exit = p.exit;
+    check.choice = wayOf(check.me, p, check.choice?.way);
+    return true;
+  }
   if (check.rescue) {
     const here = spotPoint(check.me, spot);
     if (!here) return false;
@@ -276,6 +283,12 @@ function substitute(g, way, spot) {
   }
   const p = path(g.me, spot, null);
   if (!p) throw new Cancelled();
+  // (A step whose way finds that it can't after all: a hop.)
+  if (check.step) {
+    check.choice = { ...p.measure('hop'), step: true };
+    if (r?.trip) note(r, 'hop', spot, null, check);
+    return 'hop';
+  }
   const options = available(p, check.rescue).map(([id]) => id);
   for (const id of new Set([way, 'jetpack', 'hook', 'skywindows', 'hop'])) {
     if (id !== 'hop' && !options.includes(id)) continue;
@@ -324,7 +337,7 @@ async function go(spot, g, how, ownHop, purpose, journey) {
   if (answer === 'there') return answer;
   if (check.crossing) throw new Cancelled();
   if (answer === 'refused') {
-    if (purpose === 'floor' || purpose === 'down' || purpose === 'life' && (check.life || check.unlimited)) return answer;
+    if (purpose === 'floor' || purpose === 'down' || purpose === 'step' || purpose === 'life' && (check.life || check.unlimited)) return answer;
     // Its preferred sleeping place is optional. Only before setting out,
     // with its own ground still there, can it use the no-place fallback.
     if (!onto && !off && me.napState && !me.napState.slept && doing(me)?.id === 'nap' &&
@@ -363,23 +376,34 @@ function floorTime(me, now) {
 }
 
 function due(me) {
-  if (!floors.get(me)?.ready || !me.anchor || baseOf(me.anchor) !== FLOOR || climbing && isCurrent(climbing) && cast.includes(climbing.me)) return false;
+  if (!floors.get(me)?.ready || !me.anchor || baseOf(me.anchor) !== FLOOR || climbing && isCurrent(climbing) && cast.includes(climbing.me) || takesSteps(me) && waits(me)) return false;
   let oldest;
   for (const one of cast) {
     const t = floors.get(one);
-    if (!t?.ready || !one.idle || one.living !== one.gen || one.lost || !one.anchor || baseOf(one.anchor) !== FLOOR) continue;
+    if (!t?.ready || onItsWay(one) || !one.idle || one.living !== one.gen || one.lost || !one.anchor || baseOf(one.anchor) !== FLOOR) continue;
     if (!oldest || t.age > floors.get(oldest).age) oldest = one;
   }
   return oldest === me;
 }
 
+// Nowhere to go just now: it asks again after a while.
+function askAgain(me) {
+  const time = floors.get(me);
+  if (time) { time.retry = clockNow() + 120000; time.ready = false; }
+}
+
 async function back(g) {
+  if (takesSteps(g.me)) {
+    // To the nearest surface there is a way to. (Its first step; the others are its next things to do.)
+    const { me } = g, up = { filter: l => l !== FLOOR, standing: true, lean: false }, far = c => Math.hypot(c.x - me.x, c.y - me.y);
+    const places = [undefined, 8].map(apart => findSpots(me, { ...up, apart })).find(list => list.length) ?? [];
+    for (const { spot } of places.sort((a, b) => far(a) - far(b)).slice(0, 4)) if (await setOut(g, spot, true)) return;
+    askAgain(g.me);
+    return;
+  }
   climbing = g;
   try {
-    if (await rescue(g, 'back') === 'refused') {
-      const t = floors.get(g.me);
-      if (t) { t.retry = clockNow() + 120000; t.ready = false; }
-    }
+    if (await rescue(g, 'back') === 'refused') askAgain(g.me);
   } finally { if (climbing === g) climbing = null; }
 }
 
@@ -398,4 +422,4 @@ function bumble(me, distance) {
 }
 
 export const trips = { note, quiet, go, land, room, place, plan, calmly: bumble, recolor, substitute, friends, rescue, compare,
-  approach, edgeLeg, floorTime, off, due, back };
+  approach, edgeLeg, floorTime, off, due, back, breath, far, step, takesSteps, underway };
