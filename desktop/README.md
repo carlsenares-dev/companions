@@ -578,9 +578,10 @@ Known limits of what is kept:
   companion says where the tray icon is instead ("Find me by the clock, under ^"). On macOS a
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
   After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
-  that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`): when somebody is at the computer, never while something else is
-  being said, and remembered with its first picture on the screen (`desktop.flashingTold`). A click on whoever says it does what it
-  always does.
+  that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`, `app/notice.js`): when somebody is at the computer, in a bubble with a
+  button, "Got it", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
+  alone is remembered (`desktop.flashingTold`). If the companion is picked up, loses its window or leaves the screen before, the next one that is
+  free says it: on the primary monitor, or on another one while nobody is there (`State::says_notice` in `overlay/mod.rs`). The offer and the weather's hint about snowballs wait for it during its first minute; then they come from another companion.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
   the overlays are rebuilt. Each missing window gets three more tries after 1, 2 and 4 seconds.
   After the last one that monitor stays empty until the monitors change or the app starts again: Try again in the tray is only for pages whose process ended.
@@ -2575,6 +2576,8 @@ Browser discovery reads App Paths for the user and the machine before checking t
   pretend clock, without a browser).
 - `app/offer.js`: when a companion makes its offer, and which click is the offer's (tested in
   `tests/offer.test.mjs`).
+- `app/notice.js`: the notice that stays until somebody has clicked it (tested in `tests/notice.test.mjs` on a pretend clock, and in
+  `tests/flashing-notice.test.mjs` on the real page).
 - `app/settings.html`, `settings.js`, `settings.css` mount `ui/menu.js`. `app/window-look.js` gives the window the menu's look.
 - `app/access.js`: the row for the Accessibility permission in Where companions go (macOS),
   which builds its own markup, its texts from the menu's (tested in `tests/access.test.mjs`);

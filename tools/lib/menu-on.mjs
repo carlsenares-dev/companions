@@ -3,8 +3,9 @@
 //   const m = menuOn(t, { made, runtime });
 //   await m.take(file('nova.json', text));    m.rows()    // what came of the files, [{ file, text, buttons, … }]
 //   await m.press(m.rows()[0], 'Replace Nova');
+//   m.asked()    // the question over the whole menu, as one of those rows, or null
 import { Node, nodesIn } from './remembered-page.mjs';
-const { draw } = await import('../../ui/menu/tree.js'), { fileRows } = await import('../../ui/menu/pages/make.js'), { deletedTile } = await import('../../ui/menu/pages/make-yours.js');
+const { draw } = await import('../../ui/menu/tree.js'), { fileRows } = await import('../../ui/menu/pages/make.js'), { deletedTile } = await import('../../ui/menu/pages/make-yours.js'), { questionTree } = await import('../../ui/menu/ask.js');
 const { createMadeMenu } = await import('../../ui/made.js'), { createUndo } = await import('../../ui/undo.js'), { STRINGS } = await import('../../ui/strings.js');
 
 export const words = (name, vars = {}) => (typeof STRINGS[name] === 'object' ? STRINGS[name][vars.n === 1 ? 'one' : 'other'] : STRINGS[name]).replace(/\{(\w+)\}/g, (_, at) => vars[at]);
@@ -37,6 +38,10 @@ export function menuOn(t, { made, runtime, named = null, did = null, isAsked = f
     rows: () => answersOn(files()).children.filter(node => isClass(node, 'answer')).map(node => ({ ...seen(node), file: all(node, 'answer-file')[0]?.textContent, says: node.children.find(({ tag }) => tag === 'p')?.textContent ?? node.textContent })),
     card: id => menu.card(runtime.inspect.all[id], coloring),
     eyes: id => menu.eyes(runtime.inspect.all[id]),
+    asked() {
+      const its = menu.asked(), [node] = its ? render([questionTree(its)]).children : [];
+      return node ? { ...seen(node), file: all(node, 'ask-about')[0]?.textContent, says: [...nodesIn(node)].filter(({ tag }) => tag === 'h2' || tag === 'p').slice(0, 2).map(one => one.textContent).join(' ') } : null;
+    },
     take: (...files) => menu.takeFiles(files),
     // Presses a button by its words, also one that is off, and waits for what comes of it.
     async press(row, text) {

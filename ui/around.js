@@ -122,6 +122,7 @@ export function createAround({ runtime, container, main, undo, focus, redraw, ho
       },
     }),
     takeFiles: files => mine?.takeFiles(files),
+    asked: () => mine?.asked() ?? null,       // what somebody has to answer before anything else, as plain data (menu/ask.js)
     // Takes over what is typed or picked but not kept yet, and resolves once nothing is under way any more (files still opening,
     // changes on their way to the host): to words for what somebody colored and would lose now (visits.js), or to null. Never rejects.
     finish: async () => (await Promise.all([maker?.finish(), mine?.finish()]))[0] ?? null,

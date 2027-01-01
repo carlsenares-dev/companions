@@ -28,7 +28,7 @@ export function observeTrips(watch) {
         return result;
       }
       function recordedTrip(spot, g, how, ownHop, purpose) {`);
-      change('trip.what.id = way.route ? \'route\' : way;', '$& tripWatch.depart?.(me, spot, from, way, checked);');
+      change('trip.what.id = way.route ? \'route\' : way.name ?? way;', '$& tripWatch.depart?.(me, spot, from, way, checked);');
       change('trips?.substitute(g, way, spot) ?? way', 'tripWatch.substitute(g.me, $&)');
       change('const player = ownHop ? playsFor(me.design)', 'tripWatch.hop?.(me); $&');
     }

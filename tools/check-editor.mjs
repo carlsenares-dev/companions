@@ -23,14 +23,14 @@
 // and in tools/webkit/own-moves.js, for the animations somebody draws for a companion of their own: ownMoves, ownDances,
 // ownDrafts, ownKeys, ownSizes, ownCarry, ownClose
 //   node tools/check-editor.mjs [part ...] [--engine WebKit|Chrome]      SLOW=6: Chrome runs that many times slower
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { browserHere } from '../web/test/browser.mjs';
+import { browserHere, startBrowser } from '../web/test/browser.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../..'), run = promisify(execFile);
 const LIMIT = 1200000;                        // ms: a slow computer takes more than ten minutes for all of it
@@ -100,8 +100,7 @@ const ENGINES = {
   WebKit: process.platform === 'darwin' && (work => inWebKit(work, positionals)),
   ...(process.platform === 'darwin' && sized.length && { 'WebKit, with scroll bars that take room': work => inWebKit(work, sized, { ...process.env, BARS: 'always' }) }),
   Chrome: CHROME && (async work => {
-    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${join(work, 'profile')}`,
+    const child = startBrowser([`--user-data-dir=${join(work, 'profile')}`,
       '--window-size=1040,840', '--remote-debugging-pipe', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
     const ended = new Promise(done => { child.on('exit', done); child.on('error', done); });
     let timer;

@@ -25,7 +25,7 @@ const { importMoves } = await import('../engine/abilities.js');
 const { setMode } = await import('../engine/modes.js');
 const { sizeOf: actionSize, MODES } = await import('../engine/mode-rules.js');
 const { trips } = await import('../engine/mode-trips.js');
-const { admit, during, refusal } = await import('../engine/records.js');
+const { admit, doing, during, refusal } = await import('../engine/records.js');
 const { playsFor } = await import('../engine/plays-here.js');
 const { MOMENTS: PLAY_MOMENTS, isSwitched } = await import('../engine/play-moments.js');
 const { setLessFlashing } = await import('../engine/less-flashing.js');
@@ -664,6 +664,18 @@ test('drawn travel checks the pictures and the length of the trip', async t => {
   assert.equal(answer, 'there');
   assert.deepEqual([...seen], me.design.plays[0].steps.map(([look]) => look));
   assert.equal(me.anchor.dx, near.dx);
+});
+
+test('a step to somewhere far takes a small drawn way too, and leaves a wide one alone', async t => {
+  for (const [size, drawn] of [[[8, 8], true], [[30, 8], false]]) {
+    const { stage, me } = modeScene(t, 'ambient', bird('legs', [{ as: 'travel', size }], { moves: { walk: 'none', travel: [], idle: [] } }));
+    const spot = { ...me.anchor, dx: me.anchor.dx + 80 }, [id] = me.design.moves.travel;
+    let answer, way;
+    stage.run(me, async g => { answer = await travelTo(spot, g, undefined, false, 'step'); });
+    await stage.play(8000, () => { way ??= doing(me)?.trip?.name; return !me.busy; });
+    assert.equal(answer, 'there');
+    assert.equal(way === id, drawn, `${size}: ${way}`);
+  }
 });
 
 test('thinking is a small habit in Ambient', async t => {

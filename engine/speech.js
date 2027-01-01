@@ -10,9 +10,13 @@
 //   await say(g, '{name}?', 1100, { vars: { name } });   // {name} filled in, in every language
 //   await speak(g, 'A long one...', { letters: 26 });   // wider than most: up to so many letters on a line
 //   await speak(g, 'Throw it!', { hint: true, clear: () => ({ l, t, r, b }) });   // one that has to be read
+//   const b = await speak(g, 'Mind the gap.', { hint: true, button: 'Got it' });   // one that stays until it's clicked
 //
 // Most bubbles are there to look at. A `hint` tells the person something: its letters are at least twice
 // as large as the smallest on every screen, and it covers neither the speaker nor what it is about (`clear`).
+// A hint with a `button` has it under its text and lies over every window. It only looks like one: whoever shows it takes the
+// clicks (`bubble.area()`: its box on the screen as it was drawn last, or null; `bubble.isDown`: it looks pressed), as
+// desktop/app/notice.js does.
 //
 // A bubble is a prop owned by the speaker, so it goes away when its action is interrupted. It
 // sits above the speaker's head, or beside it when there's no room above, and stays on screen.
@@ -26,7 +30,7 @@
 // be translated, so it takes {name} and vars instead.
 
 import { env, clamp, wait, animate, still, readable } from './core.js';
-import { hintAt } from './hint.js';
+import { drawButton, hintAt, stayAt, withButton } from './hint.js';
 import { props } from './stage.js';
 import { drawText, textWidth, reach, canWrite } from './pixelfont.js';
 import { tr, fill, language, SPOKEN } from './i18n.js';
@@ -79,12 +83,22 @@ function layout(lines) {
 // The bubble for `me` saying `text`, with `options` (choices, each on its own line with a
 // bullet), both in the language in use. It's a prop, drawn in front of everyone: add it to props
 // to show it. `alpha` fades it.
-export function bubbleOf(me, text, { options = [], vars, letters, hint = false, clear = () => null } = {}) {
+export function bubbleOf(me, text, { options = [], vars, letters, hint = false, clear = () => null, button = null } = {}) {
   const lines = [...wrap(spoken(text, vars), letters).map(t => ({ t, bullet: false })), ...options.map(o => ({ t: spoken(o, vars).toUpperCase(), bullet: true }))];
-  const box = layout(lines);
+  const box = button ? withButton(layout(lines), spoken(button, vars).toUpperCase()) : layout(lines);
   let last = null;                                       // (where a hint is, it stays as long as it can)
-  const drawHint = () => { const at = hintAt(me.bbox, clear(), box, { last, tail: TAIL + 1, u: Math.max(Math.ceil(2 * (env.unit || 1)), bubbleScale()) }); last = at.way; drawBubble(me, lines, box, at); };
-  return { kind: 'speech', owner: me, alpha: 0, drawFront: () => (hint && me.bbox ? drawHint() : drawBubble(me, lines, box)) };
+  const drawHint = () => {
+    const least = Math.ceil(2 * (env.unit || 1)), size = { tail: TAIL + 1, u: Math.max(least, bubbleScale()) };
+    last = button ? stayAt(me.bbox, box, { last, least, ...size }) : hintAt(me.bbox, clear(), box, { last: last?.way, ...size });
+    return drawBubble(me, lines, box, last);
+  };
+  const bubble = { kind: 'speech', owner: me, alpha: 0, drawFront: () => (hint && me.bbox ? drawHint() : drawBubble(me, lines, box)) };
+  if (import.meta.companionsEmbed || !button) return bubble;
+  let drawn = null;
+  const { drawFront } = bubble;
+  // (`me`: nobody whom a window could hide it with. `redraw`: nothing of it moves by itself.)
+  return Object.assign(bubble, { me: null, redraw: 'still', isDown: false, area: () => drawn && { x: drawn.x, y: drawn.y, width: box.w * drawn.u, height: box.h * drawn.u },
+    drawFront() { drawn = drawFront() ?? null; if (drawn) drawButton(box.button, drawn, bubble.isDown); } });
 }
 
 // Drawn in font pixels of u screen pixels (sized to the screen's companions, so it stays readable
@@ -129,6 +143,7 @@ function drawBubble(me, lines, { w, h, top, pitch }, { ctx = env.ctx, u = bubble
     if (line.bullet) { rect(c0 + 1, r0 + 1, 1, 3, BULLET); rect(c0, r0 + 2, 3, 1, BULLET); c0 += BULLET_W; }
     drawText(ctx, line.t, x + c0 * u, y + r0 * u, u, INK);
   });
+  return { x, y, u };
 }
 
 // The same bubble on a canvas of its own, its tail down near the middle, for a host's clickable

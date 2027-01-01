@@ -26,14 +26,14 @@
 //     Passing check names with --pictures is an error (exit 1).
 // --languages de,ja: texts in only these, for whoever mends something there. Use known codes once each.
 // With only some of the languages, some checks are missing and texts cannot pass.
-import { execFile, spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
-import { browserHere } from '../web/test/browser.mjs';
+import { browserHere, startBrowser } from '../web/test/browser.mjs';
 
 const run = promisify(execFile), LIMIT = 600000;                         // ms: a slow one takes more than three minutes for `drawing`
 const here = resolve(fileURLToPath(import.meta.url), '../..');
@@ -145,8 +145,7 @@ const ENGINES = {
   // In real time: with Chrome's virtual clock (livecheck.mjs) the page ends before its frames do.
   Chrome: CHROME && (async (script, page, timeout) => {
     const result = new Promise(done => fromChrome.set(script, done));
-    const child = spawn(CHROME, ['--headless=new', '--mute-audio', '--disable-audio-output', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--lang=en-US',
-      ...(process.env.COMPANIONS_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,940',   // (the page gets less than that: of 840 on a Mac less than 730, and a menu is up to 744 high)
+    const child = startBrowser(['--lang=en-US', `--user-data-dir=${await mkdtemp(join(work, 'profile-'))}`, '--window-size=1040,940',   // (the page gets less than that: of 840 on a Mac less than 730, and a menu is up to 744 high)
       `${page}${page.includes('?') ? '&' : '?'}run=${script}`], { stdio: 'ignore' });
     const closed = new Promise(done => child.on('close', done));
     let timer;

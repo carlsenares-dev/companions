@@ -299,7 +299,8 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
 pub(super) fn primary_changed(shared: &Shared, st: &State, before: Option<&str>) {
     if let Some(o) = st.overlays.iter().find(|o| o.monitor.primary && o.events.is_some() && Some(o.label.as_str()) != before) {
         let revisions = shared.config.companions.is_none().then(|| o.made_revs.clone());
-        o.send(HostEvent::FirstStart { hint: st.hint, notice: st.notice, offer: st.offer, revisions });
+        // (The notice doesn't go by the primary alone: `sync_notice`.)
+        o.send(HostEvent::FirstStart { hint: st.hint, notice: None, offer: st.offer, revisions });
     }
 }
 
