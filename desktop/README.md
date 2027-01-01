@@ -86,7 +86,6 @@ those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.l
 own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
-`desktop.settingsSize` (the size somebody gave the settings window, such as `380x560`, written by the app only),
 on macOS `desktop.overFullScreen`, `desktop.moveAsked`,
 `desktop.axOffered` and `desktop.axGiven` (the Accessibility permission: what became of offering it, and that it was given
 once: On macOS, The offer), `desktop.picturesAllowed` (that macOS let this copy of the app open the desktop's pictures:

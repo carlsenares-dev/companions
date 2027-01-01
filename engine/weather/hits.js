@@ -77,10 +77,17 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     return 'stop';
   }
   const isFirm = me => stands(me) && !onSomebody(me) && !keepsStill(me);
-  // A middle one of the person's closes round it, the first time, and then every second time; else it's bowled over. (So it is, too, asleep, with less motion, or where a ball as large as it needs has no room;
+  // Whether it really comes down on its body, or flies into it: the middle of the ball would go through that, the way it flies. One that only brushes past with its edge closes round nobody, or it would be drawn to them from beside.
+  function goesInto(me, { x, y, vx = 0, vy = 0 }) {
+    const { bw, bh, leg = 0 } = me.shapes.normal, half = bw * me.s / 2, tall = (bh + leg) * me.s, speed = Math.hypot(vx, vy);
+    const dx = me.x - x, dy = me.y - me.jump - tall / 2 - y;
+    return !speed || Math.abs(vx * dy - vy * dx) <= Math.abs(vx) * tall / 2 + Math.abs(vy) * half;
+  }
+  // A middle one of the person's closes round it, the first time, and then every second time; else it's bowled over, as where that only brushes past it (the next one has its turn). (So it is, too, asleep, with less motion, or where a ball as large as it needs has no room;
   // then the next one catches it.) What it is then: 'over', it rolls on with it, or 'holds', it's stuck there; or null.
   function catches(me, mark, ball, size) {
     const turn = !mark.caught, { seat } = ball;
+    if (!goesInto(me, ball)) return null;
     mark.caught = false;
     if (!turn || !seat?.free() || !isFirm(me) || me.sleeping || calm() || idleIsHeld()) return null;
     const { r: needs, x: middle, over } = insideOf(me, kind), its = me.s / env.S;
@@ -91,11 +98,11 @@ export function createHits({ kind, host: { cast, hittable = () => 'no', strike =
     seat.closes(way, { x, y: me.y, r, dir });
     return way === 'rolls' ? 'over' : 'holds';
   }
-  // A large one takes somebody along who has something under it, if there is room for their face, beside those of whoever is in it already. Everybody else is bowled over. It bursts only
+  // A large one takes somebody along who has something under it, if there is room for their face, beside those of whoever is in it already; one that comes down only if it comes down on them. Everybody else is bowled over. It bursts only
   // where the host holds everybody still.
   function goesOver(me, mark, ball) {
-    const dir = away(me, ball), firm = isFirm(me), held = firm && idleIsHeld();
-    if (firm && !held && getsIn(me, mark, dir, ball, rides, true)) return 'over';
+    const dir = away(me, ball), firm = isFirm(me), held = firm && idleIsHeld(), drops = Math.abs(ball.vy ?? 0) > Math.abs(ball.vx ?? 0);
+    if (firm && !held && (!drops || goesInto(me, ball)) && getsIn(me, mark, dir, ball, rides, true)) return 'over';
     const falls = takes(me, mark, dir, true, ball);
     return held ? 'stop' : falls ? 'over' : 'through';
   }

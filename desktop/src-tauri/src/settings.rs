@@ -64,7 +64,7 @@ const MAX_FILE: u64 = 128 * 1024 * 1024;
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
 /// the list of apps companions have been in, what macOS allowed, the settings window's look
 /// (`panel::settings_look`), the records of the first-start hint and the notice about flashing (`overlay::first_start`) or the screen's mode (`modes.rs`).
-const NATIVE_ONLY: [&str; 10] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::panel::SIZE, crate::overlay::HINTED, crate::overlay::FLASHING_TOLD, crate::modes::KEY, crate::modes::BEGUN];
+const NATIVE_ONLY: [&str; 9] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::overlay::HINTED, crate::overlay::FLASHING_TOLD, crate::modes::KEY, crate::modes::BEGUN];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
