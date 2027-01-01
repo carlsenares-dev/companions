@@ -22,12 +22,12 @@ test('naps, the ready dances and file basketball are what has no switch', () => 
 });
 
 test('an "off" from before counts for nothing, for anybody, and stays as it was saved', async () => {
-  const ids = ['bit', 'duck', 'terminal'], old = { ...OLD, think: false }, saved = Object.fromEntries(ids.map(id => [`companion.${id}`, JSON.stringify({ does: old })]));
+  const ids = ['bit', 'duck', 'terminal'], old = { ...OLD, pests: false }, saved = Object.fromEntries(ids.map(id => [`companion.${id}`, JSON.stringify({ does: old })]));
   await page(({ runtime, all, saved }) => {
     for (const id of ids) {
       const me = all[id];
       for (const gone of GONE) assert.deepEqual([can(me, gone), can(asChosen(me), gone)], [canByDefault(me.design, gone), canByDefault(me.design, gone)], `${id}: ${gone}`);
-      assert.deepEqual([can(me, 'think'), can(asChosen(me), 'think')], [false, false], 'what has a switch goes by it');
+      assert.deepEqual([can(me, 'pests'), can(asChosen(me), 'pests')], [false, false], 'what has a switch goes by it');
       runtime.setCompanion(id, { skin: 'red' });
       assert.deepEqual([runtime.getCompanion(id).does, JSON.parse(saved.get(`companion.${id}`)).does, settingsOf(me).does], [old, old, old], id);
       assert.equal(can(me, 'nap'), true);
