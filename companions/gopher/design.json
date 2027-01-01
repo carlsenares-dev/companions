@@ -106,7 +106,8 @@
     "travel": ["burrow", "seesaw", "jumpsheet"],
     "attack": "burrow",
     "sleep": "burrow",
-    "idle": ["goroutines", "popup", "handalong", "afteryou", "lastminute"]
+    "idle": ["goroutines", "popup", "handalong", "afteryou", "lastminute", "carrotnibble"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "classic": {

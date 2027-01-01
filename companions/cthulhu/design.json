@@ -301,10 +301,15 @@
   "idle": [
    "oldonecall",
    "oldonestars",
-   "oldonetap"
+   "oldonetap",
+   "feelerstroke"
   ],
   "no": [
-   "lean"
+   "lean",
+   "lounge",
+   "sunglasses",
+   "chair",
+   "think"
   ],
   "pace": 0.8
  },

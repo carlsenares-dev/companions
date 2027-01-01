@@ -235,8 +235,10 @@
   "sleep": "wolfpillow",
   "idle": [
    "baddisguise",
-   "bigeyes"
-  ]
+   "bigeyes",
+   "cakebreak"
+  ],
+  "no": ["lounge", "lean", "sunglasses", "chair", "think"]
  },
  "outfits": [
   "head"

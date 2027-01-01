@@ -104,7 +104,8 @@
     "travel": ["alwayssideways", "crabfall"],
     "attack": "pinch",
     "sleep": "tuck",
-    "idle": ["crabrave", "race"]
+    "idle": ["crabrave", "race", "bubbleblow"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "black": {

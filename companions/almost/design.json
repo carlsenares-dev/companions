@@ -324,8 +324,8 @@
     "travel": ["transfer", "lastdrop"],
     "attack": "lastpercent",
     "sleep": "fillsnore",
-    "idle": ["stuck99", "timeleft", "needapush", "fullatlast"],
-    "no": ["lean"]
+    "idle": ["stuck99", "timeleft", "needapush", "fullatlast", "slosh"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
   },
   "evil": { "eyes": { "white": "#FFD6D6", "iris": "#FF2A2A" }, "colors": { "6": "#7A0F18" } },
   "skins": {

@@ -1489,7 +1489,7 @@ try {
     const page = await openPage('/web/test/bundle.html');
     await page.waitFor('return Companions.regions().length === 2;');
     const known = await page.eval("return { shows: Companions.shows('clawd').length, partners: Companions.partners('clawd', 'fight.duel').join() };"), before = files(page);
-    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'think')];");
+    const played = await page.eval("return [await Companions.showMe('clawd', 'far'), await Companions.showMe('chrome', 'pinwheel')];");
     check(known.shows > 10 && known.partners === 'chrome' && before === 0 && played.join() === 'true,true' && files(page) === 1,
       'Show me: what there is to show is known at once; the first one loads what plays it, the next one nothing', JSON.stringify({ ...known, before, played, loaded: files(page) }));
     reportLogs(page, 'Show me: the first one');

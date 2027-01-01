@@ -708,11 +708,11 @@ export async function createRuntime({ canvas, designs, catalog = null, load = nu
     };
 
     // Companions standing where others want to play (within `reach` of a player) walk somewhere else, or as `goes` says
-    // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays).
-    acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear) => {
+    // (not one at Still, visiting or in a Show me, nor one doing something with others itself, reacting to a hit or in the middle of something in the snow: it stays; and so do those in `stays`).
+    acts.hooks.makeRoom = (players, reach = 22 * env.S, goes = acts.goNear, stays = []) => {
       if (!canMakeRoom(players, reach)) return false;
       for (const me of cast) {
-        if (players.includes(me) || modeEvents && (me.atHome || me.alpha <= 0) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
+        if (players.includes(me) || stays.includes(me) || modeEvents && (me.atHome || me.alpha <= 0) || me.held || me.sleeping || me.riding || unseen(me) || (options.ride && me.alpha < 0.5) || !own(me) || showMe.of(me) || inGroup(me)
           || dueling(me) || strikes.reacts(me) || answers(me) || acts.hooks.weather?.midst?.(me)) continue;
         if (players.some(p => Math.abs(p.x - me.x) < reach && Math.abs(p.y - me.y) < 10 * env.S)) run(me, { id: 'makeRoom', by: players[0], asked: players[0].hosting?.event?.asked }, g => trips?.quiet(me) ? trips.rescue(g, 'aside') : goes(g));
       }

@@ -106,6 +106,7 @@ engine/abilities/bitmix.js bitmix playWith 56643db1cb62
 engine/abilities/bitride.js company import 088f3a0d45b8
 engine/abilities/bitride.js bitride playWith 7fd2005e7816
 engine/abilities/boltstrike.js boltstrike startle e43a819500d2
+engine/abilities/bottlecap.js househunt import ada5ec871839
 engine/abilities/bottomless.js bottomless may 13b34bd4d673
 engine/abilities/bowback.js company import b2370cbf2c08
 engine/abilities/bowback.js bowback may bd76b1c23c9f
@@ -125,7 +126,9 @@ engine/abilities/bringsback.js bringsback may 13b34bd4d673
 engine/abilities/bunnykick.js sitdown import 2ebcb1daf4d0
 engine/abilities/burp.js burp may c31d804bfe0b
 engine/abilities/bylate.js bylate may 13b34bd4d673
+engine/abilities/cakebreak.js bigeyes import 5ef838929bd6
 engine/abilities/camouflage.js camouflage later bf7dc1a21a5a
+engine/abilities/carrotnibble.js handalong import 8c0e1a969196
 engine/abilities/carrotnose.js snowfall import 8cb19d397018
 engine/abilities/carve.js spook import 597b5b101b70
 engine/abilities/carve.js carve may 13b34bd4d673
@@ -363,6 +366,7 @@ engine/abilities/findowner.js findowner playWith bc64fea2be0b
 engine/abilities/findpip.js company import 60be2281b04b
 engine/abilities/findpip.js findpip may 13b34bd4d673
 engine/abilities/findpip.js findpip playWith 3334e151d62d
+engine/abilities/finedrizzle.js umbrellaspin import cbdfe78fc60b
 engine/abilities/fireglide.js fireglide .travel( 8b0a5e3ef2ef
 engine/abilities/fireroll.js roll import 39310da31e92
 engine/abilities/firesneeze.js firesneeze may 69afdbc4d503
@@ -741,6 +745,7 @@ engine/abilities/obsidiangraph.js company import 7261bc6775b8
 engine/abilities/obsidiangraph.js bitride import ba5a06ae1657
 engine/abilities/obsidiangraph.js bitride script c1c62b5032b8
 engine/abilities/obsidiangraph.js obsidiangraph playWith d7ebd343cfa8
+engine/abilities/oldletter.js letters import a070dc47b298
 engine/abilities/oldonecall.js company import b2370cbf2c08
 engine/abilities/oldonecall.js oldonecall playWith 38bc04f43f27
 engine/abilities/oldonedream.js superposition import 22bb61a6c5ff
@@ -794,6 +799,7 @@ engine/abilities/pegasusride.js bitride import ba5a06ae1657
 engine/abilities/pegasusride.js bitride script 9dd961d6656f
 engine/abilities/pegasusride.js company script 4e7390831acf
 engine/abilities/pegasusride.js pegasusride playWith c7fdfeead4fa
+engine/abilities/pencilwind.js doodle import 833b326ee4de
 engine/abilities/phoenixtears.js beacon import 78ce55512549
 engine/abilities/phoenixtears.js phoenixtears o.sleeping 6964b0643d85
 engine/abilities/phoenixtears.js phoenixtears playWith c6acc23d7026
@@ -871,6 +877,7 @@ engine/abilities/playerbedshare.js playerbedshare napApart 26cb02331ae0
 engine/abilities/playerbedtime.js playerbedtime wakeRequest = af752abe7c8e
 engine/abilities/playerbows.js company import b2370cbf2c08
 engine/abilities/playerbows.js playerbows may 8d56e18a6a6e
+engine/abilities/playerbows.js playerbows may a06be190a53e
 engine/abilities/playerbows.js playerbows may 91a412384bc0
 engine/abilities/playerbows.js playerbows playWith 8a1ab04907e7
 engine/abilities/playerbox.js company import bc668c24dd0b
@@ -1157,6 +1164,7 @@ engine/abilities/stuck99.js fullatlast import 8bff3b73105b
 engine/abilities/stuck99.js stuck99 may 13b34bd4d673
 engine/abilities/stuck99.js fullatlast script b7b7061a49c0
 engine/abilities/sundial.js sundial may 8cc4d6da494d
+engine/abilities/sunturn.js seasons import 97abae8938ca
 engine/abilities/superposition.js company import 7261bc6775b8
 engine/abilities/superposition.js superposition may b79c8dd762c5
 engine/abilities/superposition.js superposition may ba80b3992c0a
@@ -1183,6 +1191,7 @@ engine/abilities/teamscall.js teamsreact import e7a3a2a4db32
 engine/abilities/teamscall.js teamsreact script a21bf1168bb6
 engine/abilities/teamscall.js bitride script b7a21e9b4677
 engine/abilities/teamscall.js teamscall playWith cc87c9b430dd
+engine/abilities/teasip.js pooldip import 006207f7f515
 engine/abilities/templeguard.js company import b2370cbf2c08
 engine/abilities/templeguard.js templeguard playWith 0b6aee31fe89
 engine/abilities/temporary.js temporary later 651993b57dd0
@@ -1654,9 +1663,11 @@ engine/travel.js travel travel 4456540ad887
 engine/travel.js travel travel dc7403da2165
 engine/travel.js travel travel ed438888a717
 engine/travel.js travel travel d10b36aa74a5
-engine/weather/big.js company import 66169c2758d5
+engine/weather/big.js company import 1bbb343c35c2
 engine/weather/big.js snowballfight import 0d8f30043f9d
-engine/weather/big.js company script 4c72f4e49476
+engine/weather/big.js company script 09bc39c0d97a
+engine/weather/big.js scene takeAlong 2a218ce8e2ff
+engine/weather/big.js scene makeRoom 6a17022d5c49
 engine/weather/building.js scene playWith e208bb7b8f2d
 engine/weather/company.js scene later 577d89b0b9dc
 engine/weather/endings.js snowballfight import e19959f3ca63
@@ -1715,7 +1726,7 @@ engine/weather/index.js scene effect( 09fe7877f1d3
 engine/weather/index.js weather weather d58cd5dfc73c
 engine/weather/index.js weather weather ee2f54400db4
 engine/weather/index.js weather weather 4625d7e4849c
-engine/weather/index.js weather admit( d7bb123870c7
+engine/weather/index.js weather admit( fc41d4c1a4e8
 engine/weather/index.js weather weather 253391e67e19
 engine/weather/index.js weather weather 3027b58e390b
 engine/weather/index.js weather weather 1ac189fe1e89
@@ -1841,7 +1852,7 @@ runtime/index.js help admit( 5afe61301e6b
 runtime/index.js scene run e1f4aeed7d4e
 runtime/index.js fight.evil run 53436d204047
 runtime/index.js flee join efd08b4a3e05
-runtime/index.js scene makeRoom d457f83f8093
+runtime/index.js scene makeRoom e5986f87a700
 runtime/index.js scene canMakeRoom( c8616e4f376e
 runtime/index.js makeRoom run 53633d155f80
 runtime/index.js scene hideAway cf6d168f0209

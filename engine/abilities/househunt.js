@@ -23,12 +23,40 @@ const APART = 18;                   // from one place to the next, its pixels
 const GLINT = ['#FFF6D6', '#FFE48A', '#F2BE3A'];
 
 // ---------- what doesn't fit ----------
-const CAP = sprite(`
+const enamel = { R: '#E8574E', r: '#B93C37', W: '#FFE9DF', L: '#FF9680', d: '#872637' };
+export const CAP = sprite(`
 .rRRRRRRr.
 rRRWWWWRRr
 rRRRRRRRRr
 r.r.rr.r.r
-`, { R: '#E8574E', r: '#B93C37', W: '#FFE9DF' }, -5, -4);
+`, enamel, -5, -4);
+const crown = sprite(`
+...R.R...
+.rLRLRLr.
+.LLWRRRr.
+RLWRRRWRR
+.rRRWWRr.
+RRWWRRRrr
+.rRRRRRr.
+..rdrdr..
+..R.R.R..
+`, enamel, -4, -9);
+const lining = sprite(`
+...R.R...
+.rSSSSSr.
+.DDCCCDD.
+rSCCCCCSr
+.DCCCCCD.
+rSCCCCCSr
+.DSCCCSD.
+..DSDSD..
+..R.R.R..
+`, { ...enamel, S: '#EBF6FC', D: '#7094B0', C: '#AECEDE' }, -4, -9);
+
+export function capPixels(view = 'side') {
+  return view === 'top' ? crown : view === 'inside' ? lining : CAP;
+}
+
 const JAR = sprite(`
 ...CCCCCCC...
 ..CcCcCcCcC..

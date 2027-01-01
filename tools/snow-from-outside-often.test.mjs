@@ -47,9 +47,9 @@ test('so does whoever takes five in a row, from one that stands still in deep sn
       page.stand(id, 0, 700); if (!walks) page.rests(id);
       for (let n = 1; n <= 5; n++) {
         near(page, id);
-        // (The pointer goes after one that walks, and rests beside it again.)
+        // (The pointer goes after one that walks, and rests beside it again. Such a one may sit down in its chair first, for more than a minute.)
         page.each = () => { const me = page.me(id); if (walks && !page.gifts().length && Math.hypot(page.mouse.at.x - me.x, page.mouse.at.y - me.y) > 160) near(page, id); };
-        if (!await page.until(() => ready(page), (walks ? 60 : 30) * SECOND)) { const { anchor, x } = page.me(id); stopped.push(`${id}: no ${n}. one, though ${hooks.weather.drawnAt(anchor.ledge, x + 40)} units lie ten units beside it`); break; }
+        if (!await page.until(() => ready(page), (walks ? 180 : 30) * SECOND)) { const { anchor, x } = page.me(id); stopped.push(`${id}: no ${n}. one, though ${hooks.weather.drawnAt(anchor.ledge, x + 40)} units lie ten units beside it`); break; }
         page.each = null;
         await takes(page, `the ${n}. one, by ${id}`);
       }

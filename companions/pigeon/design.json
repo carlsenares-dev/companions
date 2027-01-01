@@ -356,10 +356,10 @@
     "walk": "headbob",
     "hop": "pigeonwings",
     "travel": ["metroline", "pigeonwings", "latewings"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "fromabove",
     "sleep": "fluffup",
-    "idle": ["crumbs", "cooing", "nothingthere"]
+    "idle": ["crumbs", "cooing", "nothingthere", "wingsun"]
   },
   "skins": {
     "dove": {

@@ -9,7 +9,7 @@ export const SIZES = {
   // Clawd: its body stretches under a word; it swells to a block and things fly in; its little ones run five times its width; a small hop, with a friend high somersaults
   noodling: 'medium', headfull: 'big?', littlehelpers: 'big?', mayi: ['small', 'medium'], todosteps: 'medium', thinkspin: 'medium',
   // Chromie: a row of tabs and a dance; a small bird comes from above and sits down on its hat; a picture beside it
-  toomanytabs: 'medium', nobodyatall: 'big?', guessload: 'small', skipstone: 'medium', airskip: 'medium',
+  toomanytabs: 'medium', nobodyatall: 'big?', guessload: 'small', pinwheel: 'small', skipstone: 'medium', airskip: 'medium',
   // Bit: four little ones hop in a row, just under three times its width; the others stay on itself
   minibits: 'medium', colorcycle: 'small', lowres: 'small', poppixel: 'small', drip: 'medium', scatter: 'medium',
   // Ares: the cry rolls along the ground and everybody near jumps; the bird comes out of the sky in a wide curve; horses, fire; the ground cracks and everybody near jumps
@@ -21,7 +21,7 @@ export const SIZES = {
   // Byte: all its cells flash; with Bit it throws that one off in a high tumble
   bincount: 'medium', shiftwiggle: 'small', binaryhi: 'small', ninthbit: ['small', 'big'], bitcascade: 'medium', bitstream: 'medium',
   // Termi: hops until it drops; pounces; a pipe beside it; a friend hops and spins. Rails across the screen
-  typeaway: 'medium', cursorloose: 'medium', pipeworks: 'medium', remotecontrol: 'medium', lettertrain: 'big?', newline: 'medium',
+  typeaway: 'medium', cursorloose: 'medium', pipeworks: 'medium', remotecontrol: 'medium', clearscreen: 'small', lettertrain: 'big?', newline: 'medium',
   // Zeus: lightning on its own head; the ground trembles, lightning strikes; the eagle comes out of the sky; wings, a storm, lightning from top to bottom
   cloudthrone: 'medium', juggle: 'medium', rumble: 'big', eagle: 'big?', eaglelift: 'big?', stormride: 'big', boltstrike: 'big',
   // The dog runs after its ball, and back and forth

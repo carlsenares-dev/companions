@@ -248,10 +248,15 @@
   "idle": [
    "minefield",
    "fiftyfifty",
-   "nextdoor"
+   "nextdoor",
+   "spikesin"
   ],
   "no": [
-   "lean"
+   "lean",
+   "lounge",
+   "sunglasses",
+   "chair",
+   "think"
   ]
  },
  "outfits": [

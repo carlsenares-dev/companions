@@ -9,6 +9,9 @@ import { leftOn } from './lib/left-on.mjs';
 import { testDesign } from './skin/test-design.mjs';
 import { resetPointer } from '../engine/pointer.js';
 import { doing } from '../engine/records.js';
+import { wait } from '../engine/core.js';
+import { props } from '../engine/stage.js';
+import playerbows from '../engine/abilities/playerbows.js';
 import { SNOW_WEATHER } from '../engine/weather/snow.js';
 
 const SKIN = 'skin-gardener', SECOND = 1000;
@@ -115,6 +118,71 @@ test('in Ambient it bends its knees once, slowly', async () => {
   assert.equal(s.seen.visits, 1, 'within the minute');
   while (s.seen.visits < 2 && s.w.now - from < 150 * SECOND) await visit();
   assert.equal(s.seen.visits, 2, 'after it');
+});
+
+// ---------- with its sword ----------
+const swords = () => [...props].filter(o => o.owner?.design.id === SKIN);
+test('a hello to the pointer and peace are crouches with its sword, which cuts the air for the one and goes up for the other; a click is none of that', async () => {
+  for (const [why, kind] of [['near', 'cut'], ['peace', 'up']]) {
+    const s = await screen({ alive: false }), { shapes } = s.me, seen = { both: 0, cut: 0, up: 0 };
+    s.w.runtime.commands.run(s.me, g => playerbows.toYou.greets(g, why, true));
+    for (let k = 0; k < 20 || s.me.busy || !s.me.idle; k++) {
+      assert.ok(k < 600, `${why}: it never ends`);
+      await s.play(16);
+      const [sword] = swords(), { armR, armsFront } = s.me.pose;
+      if (!sword) continue;
+      // (A cut goes from far out to across it, a raise never that far out.)
+      const cuts = armR > 1.5, up = !!armsFront && armR < -0.5;
+      if (cuts) seen.cut++;
+      if (up) seen.up++;
+      // (It carries it at 0.6 to 0.9.)
+      if ((armR > 1 || armR < 0.5) && s.me.shape.leg < shapes.normal.leg) seen.both++;
+    }
+    assert.ok(seen.both > 4 && (kind === 'cut' ? seen.cut > 2 : seen.up > 2 && !seen.cut), `${why}: ${JSON.stringify(seen)}`);
+    assert.ok(s.seen.crouches >= 4, `${s.seen.crouches} times`);
+    assert.deepEqual([swords().length, leftOn(s.me)], [0, []], why);
+    await open.close(); open = null;
+  }
+  const s = await screen({ alive: false });
+  s.click();
+  for (let k = 0; k < 90; k++) { await s.play(16); assert.equal(swords().length, 0); }
+});
+
+test('cut short at any moment it leaves neither its sword nor a bent knee', async () => {
+  for (const why of ['near', 'peace']) for (let at = 60; at < 4000; at += 260) {
+    const s = await screen({ alive: false });
+    s.w.runtime.commands.run(s.me, g => playerbows.toYou.greets(g, why, true));
+    await s.play(at);
+    s.w.runtime.commands.run(s.me, async g => { await wait(300, g); });
+    await s.play(500);
+    assert.deepEqual([swords().length, leftOn(s.me)], [0, []], `${why} after ${at} ms`);
+    await open.close(); open = null;
+  }
+});
+
+test('it has no sword in Ambient, and none without the arm for it, neither for a hello nor for peace', async () => {
+  for (const [what, options, arms] of [['in Ambient', { mode: 'ambient' }], ['with only its left arm', {}, { only: 'left' }]]) for (const why of ['near', 'peace']) {
+    const s = await screen({ alive: false, options }), { design } = s.me;
+    if (arms) s.me.design = { ...design, body: { ...design.body, arms: { ...design.body.arms, ...arms } } };
+    s.w.runtime.commands.run(s.me, g => playerbows.toYou.greets(g, why, true));
+    for (let k = 0; k < 20 || s.me.busy || !s.me.idle; k++) { assert.ok(k < 600); await s.play(16); assert.equal(swords().length, 0, `${what}, ${why}`); }
+    assert.ok(s.seen.crouches > 0, `${what}, ${why}`);
+    await open.close(); open = null;
+  }
+});
+
+test('by itself it has its sword for that often, not always, and never in Ambient', async () => {
+  const seen = new Set();
+  for (let run = 0; run < 14; run++) for (const mode of run < 10 ? [null] : ['ambient']) {
+    const s = await screen({ seed: `sword ${run}`, options: mode ? { mode } : {} });
+    s.move(500); await s.play(3 * SECOND); s.move(50);
+    let armed = false;
+    for (let k = 0; k < 250; k++) { await s.play(16); armed ||= doing(s.me)?.id === 'greet' && swords().length > 0; }
+    assert.equal(s.seen.visits, 1);
+    if (mode) assert.ok(!armed, 'in Ambient'); else seen.add(armed);
+    await open.close(); open = null;
+  }
+  assert.deepEqual([...seen].sort(), [false, true]);
 });
 
 // ---------- the snowball ----------

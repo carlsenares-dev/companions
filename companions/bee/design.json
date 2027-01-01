@@ -159,10 +159,10 @@
   "moves": {
     "walk": "none",
     "travel": ["beeline"],
-    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute", "lounge", "sunglasses", "chair", "think"],
     "attack": "stingdive",
     "sleep": "petalbed",
-    "idle": ["waggledance", "flowerdust", "honeyfill"]
+    "idle": ["waggledance", "flowerdust", "honeyfill", "pollenball"]
   },
   "skins": {
     "black": { "colors": { "K": "#F2B93B", "A": "#3A3A42", "S": "#F2B93B" } },

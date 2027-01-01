@@ -325,8 +325,10 @@
     "idle": [
       "stackwork",
       "fallapart",
-      "breadladder"
-    ]
+      "breadladder",
+      "bucketshine"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "evil": {
     "eyes": {

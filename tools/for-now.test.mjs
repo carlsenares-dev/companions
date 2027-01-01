@@ -65,15 +65,15 @@ test('Still for now: it stops at once, and lives on afterwards', () => page(asyn
 }, { saved: {} }));
 
 test('one that comes later has it from the start; one with another design keeps it, and one that was taken away does not', () => page(async ({ runtime, all, step }) => {
-  runtime.forNow('frog', { activity: 'still', does: { chair: false } });
+  runtime.forNow('frog', { activity: 'still', does: { nap: false } });
   runtime.setOnScreen('frog', true);
   await step(1);
-  assert.deepEqual([all.frog.activity, can(all.frog, 'chair')], ['still', false]);
+  assert.deepEqual([all.frog.activity, can(all.frog, 'nap')], ['still', false]);
   await runtime.replaceDesign('frog', design('frog'));
-  assert.deepEqual([all.frog.activity, can(all.frog, 'chair'), runtime.getCompanion('frog').activity], ['still', false, null]);
+  assert.deepEqual([all.frog.activity, can(all.frog, 'nap'), runtime.getCompanion('frog').activity], ['still', false, null]);
   runtime.removeDesign('frog');
   await runtime.addDesign(design('frog'));
-  assert.deepEqual([all.frog.activity, can(all.frog, 'chair')], [null, true]);
+  assert.deepEqual([all.frog.activity, can(all.frog, 'nap')], [null, true]);
 }));
 
 test('what is no level and no switch counts as nothing wanted there; a companion there is none of is an error', () => page(async ({ runtime }, me) => {

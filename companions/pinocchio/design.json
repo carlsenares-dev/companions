@@ -238,7 +238,11 @@
  "moves": {
   "walk": "puppetwalk",
   "no": [
-   "lean"
+   "lean",
+   "lounge",
+   "sunglasses",
+   "chair",
+   "think"
   ],
   "travel": [
    "noseride",
@@ -248,7 +252,8 @@
   "sleep": "stringnap",
   "idle": [
    "fibs",
-   "birdnose"
+   "birdnose",
+   "nosesand"
   ]
  },
  "outfits": [

@@ -24,7 +24,7 @@ import { wolf, comesUp, goesDown, sideFor, crumbs, wags } from './wolfparts.js';
 
 const FAR = 16, BASKET = 9, BEHIND = 19;      // where he comes up, the basket stands and he comes up behind that (her pixels from her)
 
-function cakeProp(me, at, side = 0) {
+export function cakeProp(me, at, side = 0) {
   const px = itemPx(me, 'cake');
   const piece = side ? px.map(([c, r, color]) => [c * side, r, color === '@Y' ? '@a' : color]) : px;
   const o = { kind: 'cake', owner: me, alpha: 1, at, bites: 0, drawFront(now) {

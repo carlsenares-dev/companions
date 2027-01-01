@@ -46,9 +46,9 @@ WWWWWWW
 };
 
 // The letter, drawn in front of everyone at (x, y) in the look it has, `k` its pixel size.
-function letterProp(me, x, y, scale = null) {
+export function letterProp(me, x, y, scale = null, drawing = letter => LETTER[letter.look]) {
   const letter = { kind: 'letter', owner: me, x, y, look: 'sealed', face: 1, alpha: 1, drawFront(now) {
-    const k = scale === null ? Math.max(1, Math.round(me.s * 0.6)) : scale * me.s, art = LETTER[letter.look];
+    const k = scale === null ? Math.max(1, Math.round(me.s * 0.6)) : scale * me.s, art = drawing(letter);
     const q = letter.at ? letter.at() : letter;
     blit(letter.face < 0 ? mirror(art) : art, q.x - k / 2, q.y - k / 2, k, now, null);
   } };

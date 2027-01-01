@@ -285,10 +285,10 @@
   "moves": {
     "walk": "bluepaws",
     "travel": ["dyevat", "dyeline"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "jackalpack",
     "sleep": "crowncurl",
-    "idle": ["falseking", "touchup"],
+    "idle": ["falseking", "touchup", "brownspot"],
     "pace": 0.95
   },
   "skins": {

@@ -420,7 +420,7 @@ export function createWeather(host, { createBig = null } = {}) {
   // for a decision, just before it would spend its offer or its clock.
   const noticesInOrder = Object.keys(plays).map(id => ({ id, turn: true, snow: true }));
   let checking, action, accepted;
-  const accept = other => !!(accepted = admit(checking, action, other ? [other] : undefined));
+  const accept = (...others) => !!(accepted = admit(checking, action, others.length ? others : undefined));
   function notice(me) {
     if (chosen.show || isCovered(me) || big?.busy()) return null;      // (while the big ones come, everybody watches)
     if (field && on()) for (const what of noticesInOrder) {

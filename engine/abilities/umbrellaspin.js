@@ -19,7 +19,7 @@ const R = 2.5;                   // its radius
 const ROLL = 4600;               // ms it rolls up there
 // How far down the open canopy's top is, this many pixels to the side of its tip.
 const DOME = [0.2, 1.1, 2, 2.3, 3.1, 4.2, 5.4];
-const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Math.floor(a); return lerp(DOME[i], DOME[i + 1], a - i); };
+export const dome = x => { const a = Math.min(Math.abs(x), DOME.length - 1.01), i = Math.floor(a); return lerp(DOME[i], DOME[i + 1], a - i); };
 
 // It opens under a ball, rolls it gently to each side and back, and folds up again.
 async function quiet(g) {

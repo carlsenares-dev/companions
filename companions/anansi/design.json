@@ -80,10 +80,10 @@
   "moves": {
     "walk": "profile",
     "travel": ["webthread", "silkdrop"],
-    "no": ["jetpack", "parachute"],
+    "no": ["jetpack", "parachute", "lounge", "lean", "sunglasses", "chair", "think"],
     "attack": "webwrap",
     "sleep": "webhammock",
-    "idle": ["storybox", "threadswing"]
+    "idle": ["storybox", "threadswing", "catscradle"]
   },
   "skins": {
     "nightweb": {

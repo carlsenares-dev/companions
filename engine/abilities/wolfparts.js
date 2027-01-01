@@ -82,7 +82,7 @@ const WOLF = {
   },
 };
 const coats = new Map();
-function wolfIn(skin) {
+export function wolfIn(skin) {
   if (!coats.has(skin)) coats.set(skin, { ...WOLF, body: { ...WOLF.body, palette: { ...GRAY, ...COATS[skin] } } });
   return coats.get(skin);
 }

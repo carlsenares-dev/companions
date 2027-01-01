@@ -179,10 +179,10 @@
     "walk": "hop",
     "hop": "froghop",
     "travel": ["lilypads", "croakfloat"],
-    "no": ["lean"],
+    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
     "attack": "tonguesnap",
     "sleep": "pondpeep",
-    "idle": ["weatherfrog", "throatballoon", "flysnack", "wrongsnack"],
+    "idle": ["weatherfrog", "throatballoon", "flysnack", "wrongsnack", "puddleblink"],
     "weather": ["weatherfrog"]
   },
   "skins": {
