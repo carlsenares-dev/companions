@@ -8,8 +8,8 @@ import { doing } from './records.js';
 import { ability } from './abilities.js';
 import { can, walkStyle, readyTravel, forEveryone } from './catalog.js';
 import { hooks } from './hooks.js';
-import { arrive, spotPoint, baseOf, cast } from './companion.js';
-import { FLOOR, newName, floorStretches, castleLeft, planRoute } from './world.js';
+import { arrive, spotPoint, spotScale, baseOf, cast } from './companion.js';
+import { FLOOR, newName, floorStretches, castleLeft, planRoute, windowList } from './world.js';
 import { allowed, fallDown, hopStop, waysFor, openSky, wormholeEnds, travelTo } from './travel.js';
 import { findSpots } from './acts.js';
 import { freeBeside } from './apart.js';
@@ -158,6 +158,24 @@ function rescueWays(p) {
   return ways.sort((a, b) => a.rank - b.rank);
 }
 
+// Out from under a window on its own surface: the closest place beside one
+// of the windows over it, as findSpots looks at a single point near it and
+// leaves the surface out when a window covers that. Only a few steps are
+// quieter than another way to something close, so not any farther.
+const ASIDE = 300;
+function besideWindows(me, near, apart) {
+  const own = me.anchor && baseOf(me.anchor), y = own?.geom()?.y;
+  if (y === undefined) return [];
+  const s = spotScale(me, { ledge: own }), edges = windowList().filter(w => w.t <= y + 1 && w.b > y - 7 * s)
+    .flatMap(w => [w.l - 8 * s - 1, w.r + 8 * s]).filter(x => points(Math.abs(x - me.x)) <= ASIDE)
+    .sort((a, b) => Math.abs(a - near.x) - Math.abs(b - near.x));
+  for (const x of edges) {
+    const [found] = findSpots(me, { near: { x, y }, filter: l => l.id === own.id, apart, lean: false, standing: true });
+    if (found && points(Math.abs(found.x - me.x)) <= ASIDE) return [found];
+  }
+  return [];
+}
+
 // One comparison across all places. Keep the alternatives so a recording
 // can check a departure against what was open in that very frame.
 function compare(me, reason, near = me, skip) {
@@ -168,6 +186,7 @@ function compare(me, reason, near = me, skip) {
     // on this surface. Only a lost attempt needs another surface.
     const spots = reason === 'over' && !skip ? [{ spot: near }] :
       findSpots(me, { near: reason === 'over' ? me : near ?? me, filter, apart, standing: true });
+    if (reason === 'moveOn' && !spots.some(c => baseOf(c.spot).id === (me.anchor && baseOf(me.anchor).id))) spots.push(...besideWindows(me, near ?? me, apart));
     for (const candidate of spots) {
       const spot = place(me, candidate.spot);
       if (!spot || spot.ledge.id === skip?.ledge.id) continue;

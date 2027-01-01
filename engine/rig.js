@@ -387,7 +387,8 @@ function artBody(design, p, bw, bh, now) {
   // Squares its moves lay over the drawing for now (pose.patch: { col, row, rows }, or a function like that of
   // pose.swap; resetPose leaves it alone, too): rows of letters from that square of the drawing on, '.' where there
   // is nothing. For what changes its outline, as letters drawn as others can't: Almost's number, which stands in the
-  // air. It is resized and mirrored with the drawing.
+  // air. It is resized and mirrored with the drawing. `inks`, rows like those: the paint (ink.js) of a square that shows
+  // one from somewhere else in the drawing; without one, a square keeps what is painted there as long as its letter stays.
   const patch = typeof p.patch === 'function' ? p.patch() : p.patch;
   // A light of its own that flickers ("flicker": { "every": ms, "frames": [{ letter: letter }, ...] }
   // in its body: a jack-o'-lantern's candle): every `every` ms a frame picked at random draws some
@@ -403,7 +404,8 @@ function artBody(design, p, bw, bh, now) {
     const from = fit ? fit.rows.shown[r] : Math.min(SH - 1, Math.floor((r + 0.5) * SH / bh)), row = src[from], inks = grid?.[from];
     for (let c = 0; c < bw; c++) {
       const at = fit ? fit.cols.shown[c] : Math.min(SW - 1, Math.floor((c + 0.5) * SW / bw)), drawn = row[at];
-      let ch = patch?.rows[from - patch.row]?.[at - patch.col] ?? drawn;
+      const laid = patch?.rows[from - patch.row]?.[at - patch.col] ?? drawn, brought = patch?.inks?.[from - patch.row]?.[at - patch.col];
+      let ch = laid;
       if (ch === '.' || ch === ' ') continue;
       if (hatOff?.letters.includes(ch)) continue;
       if (turned?.[ch]) ch = turned[ch];
@@ -413,7 +415,7 @@ function artBody(design, p, bw, bh, now) {
       if (flicker?.[ch]) ch = flicker[ch];
       if (swap?.[ch]) ch = swap[ch];
       if (p.breath && r === 0 && (c === 0 || c === bw - 1)) continue;
-      px.push(inks ? square(c, r, '@' + ch, inked(inks[at], ch === drawn)) : [c, r, '@' + ch]);
+      px.push(inks ? square(c, r, '@' + ch, brought === undefined ? inked(inks[at], ch === drawn) : inked(brought, ch === laid)) : [c, r, '@' + ch]);
     }
   }
   const slide = side && !profile ? 1 : 0;                  // squeezed when turned: the face slides toward the front

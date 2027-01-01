@@ -1,5 +1,6 @@
 import { animate, easeInOut, wait } from '../core.js';
 import { COLS, TRACK } from './percent.js';
+import { inkAt, keyShown } from '../ink.js';
 
 export default {
   label: 'Sloshes',
@@ -8,12 +9,13 @@ export default {
     const { me } = g, p = me.pose, { patch } = p, { veil } = me;
     const body = (me.look.design || me.design).body;
     const side = me.view === 'side' && body.side;
-    const art = (me.face < 0 && side?.left?.art) || side?.art || body.art;
+    const art = (me.face < 0 && side?.left?.art) || side?.art || body.art, key = keyShown(body, !side ? 'front' : me.face < 0 ? 'left' : 'side');
 
     let hatDown = 0;
     function surface(dropped, depth, lean) {
       hatDown = Math.round(dropped * 6 / 5);
       const rows = art.slice(0, 5).map((_, r) => art[r - dropped] ?? '.'.repeat(art[0].length));
+      const inks = rows.map((row, r) => [...row].map((_, c) => inkAt(body, key, c, r - dropped)));     // (what is painted on the number sinks with it)
       for (let r = 7; r < 12; r++) {
         rows[r] = [...art[r]].map((ch, c) => {
           if (!/^[a-kA-K]$/.test(ch)) return ch;
@@ -23,7 +25,7 @@ export default {
           return level > 0 && c === COLS ? (r === 11 ? 'I' : 'i') : ch;
         });
       }
-      p.patch = { col: 0, row: 0, rows };
+      p.patch = { col: 0, row: 0, rows, inks };
     }
 
     try {

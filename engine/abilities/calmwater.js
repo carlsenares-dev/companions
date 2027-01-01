@@ -2,15 +2,19 @@ import { animate, wait, easeInOut } from '../core.js';
 import { standHere, setShape } from '../companion.js';
 import { CARGO } from './whaleparts.js';
 import { endsOf } from './endsof.js';
+import { inkAt } from '../ink.js';
 
-// Keep the boxes in the drawing so the whole stack turns with the whale.
+// Keep the boxes in the drawing so the whole stack turns with the whale. What is painted on a box goes along.
 function slide(body, lower, upper) {
-  const rows = body.variants.bare.art.slice(0, 5).map(row => [...row]);
+  const rows = body.variants.bare.art.slice(0, 5).map(row => [...row]), inks = rows.map(() => []);
   for (const { at: [col, row] } of CARGO) {
     const x = col + (row ? lower : upper);
-    for (let j = row; j < row + 2; j++) rows[j].splice(x, 2, ...body.art[j].slice(col, col + 2));
+    for (let j = row; j < row + 2; j++) for (let i = 0; i < 2; i++) {
+      rows[j][x + i] = body.art[j][col + i];
+      inks[j][x + i] = inkAt(body, 'front', col + i, j);
+    }
   }
-  return { col: 0, row: 0, rows };
+  return { col: 0, row: 0, rows, inks };
 }
 
 export default {

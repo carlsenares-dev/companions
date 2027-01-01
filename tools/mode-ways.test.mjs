@@ -28,6 +28,7 @@ const { FLOOR, discoverLedges } = await import('../engine/world.js');
 const { isCurrent, tick } = await import('../engine/core.js');
 const { hooks } = await import('../engine/acts.js');
 const { free } = await import('../engine/abilities/company.js');
+const { baseOf } = await import('../engine/companion.js');
 
 async function desk(t, mode = 'ambient', id = 'clawd', size = 3, pixelScale = 1) {
   rolls = loops = 0; plans = []; attempts = [];
@@ -197,6 +198,28 @@ test('rescues compare all classes, honor a switch and retry once on loss', async
   assert.equal(attempts[0].spot.ledge.id, 'window');
   assert.equal(attempts[1].spot.ledge.id, 'other');
   assert.ok(live && result === 'refused' && a.anchor);
+});
+
+test('under a window it walks the few steps to the free floor beside it, and no farther than that', async t => {
+  const { a, w } = await desk(t);
+  w.place('bit', 'window', 1100);
+  const over = (l, r) => { w.screen.occluders = [{ id: 'front', l, r, t: 300, b: 899, z: 5 }]; };
+  over(300, 1500); await w.frame();
+  const left = trips.compare(a, 'moveOn').best;
+  assert.equal(left.name, 'walk');
+  assert.equal(baseOf(left.spot), FLOOR);
+  assert.ok(left.spot.dx < 300 && left.spot.dx > 240, `${left.spot.dx}`);
+  over(0, 620); await w.frame();
+  const right = trips.compare(a, 'moveOn').best;
+  assert.equal(right.name, 'walk');
+  assert.ok(right.spot.dx > 620 && right.spot.dx < 680, `${right.spot.dx}`);
+  // Both sides are too far to walk in front of that window: up to the close shelf.
+  w.screen.surfaces.push({ ...WINDOW, id: 'shelf', y: 200 });
+  over(0, 1350); await w.frame();
+  const { best, choices } = trips.compare(a, 'moveOn');
+  assert.equal(best.name, 'jetpack');
+  assert.equal(best.spot.ledge.id, 'shelf');
+  assert.ok(!choices.some(c => c.name === 'walk'));
 });
 
 test('awake floor time survives walks, skips sleep and has one oldest claim', async t => {
