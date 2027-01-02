@@ -76,7 +76,8 @@ const everyone = [['one with ready parts', () => person('one with ready parts')]
 test('Ready legs stand under a body that got longer, in each picture as on the companion: as many squares of them as before, and the feet as high.', () => {
   const wrong = new Map();
   let asked = 0;
-  for (const [name, get] of everyone) {
+  // (Spotify's are a single row high: where it goes down a row of its body is left out in their place.)
+  for (const [name, get] of new Map([...everyone, ...everybody().filter(([name]) => name === 'a copy of spotify')])) {
     const start = get(), legs = limbsOf(start, 'legs');
     if (!legs) continue;
     for (const [way, as] of [['still', 'idle'], ['hop', 'idle'], ['breathe', 'sleep']]) {

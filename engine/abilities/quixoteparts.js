@@ -19,11 +19,12 @@ export function couch(me, angle, out = 0.5) { me.pose.grip = 'lance'; holdAt(me,
 export function shoulder(me) { Object.assign(me.pose, { grip: null, wrist: 0, armR: 'side' }); }
 export function lay(me) { Object.assign(me.pose, { grip: EMPTY, wrist: 0, armR: 'side' }); }
 // The lance by itself beside him, on `side` of him (1: right): out of his hand to where it stands. stands(k): how far it is on that way.
-const HELD = { x: 6, y: -5.5 }, STOOD = { x: 9.5, y: -1.5 };
+// (He holds it half a row off, so that it lies on whole ones: by itself it has them anyway. Upright all the time, so it's sharp at every size.)
+const HELD = { x: 5.5, y: -5 }, STOOD = { x: 9.5, y: -3 };
 export function lanceProp(me, side) {
-  const px = itemPx(me, 'lance'), o = { kind: 'lance', redraw: 'still', owner: me, side, x: HELD.x, y: HELD.y,
+  const px = itemPx(me, 'lance').map(([c, r, ...ink]) => [c, Math.floor(r), ...ink]), o = { kind: 'lance', redraw: 'still', owner: me, side, x: HELD.x, y: HELD.y,
     stands(k) { o.x = lerp(HELD.x, side * STOOD.x, k); o.y = lerp(HELD.y, STOOD.y, k); },
-    draw(now) { drawTurned(px, me.x + (o.x + 0.5) * me.s, me.y + (o.y - 0.5) * me.s, me.s, 0, me.look, now); } };
+    draw(now) { blit(px, me.x + o.x * me.s, me.y + o.y * me.s, me.s, now, me.look); } };
   lay(me);
   props.add(o);
   return o;
