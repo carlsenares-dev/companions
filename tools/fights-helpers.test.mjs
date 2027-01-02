@@ -4,17 +4,17 @@ import { live, ids, designs } from './lib/live.mjs';
 import { randomFrom, seedOf } from '../preview/gallery/random.js';
 import { overlap } from './fights/squares.mjs';
 import { forget } from '../web/storage.js';
+import { rollFor } from './lib/rolls.mjs';
 
 const { ability } = await import('../engine/abilities.js');
 const fights = await import('../engine/fights.js');
-const { helpRoll } = await import('../engine/fight-help.js');
 const { duelOn, watch } = fights;
 const { bigAttack, dueling } = await import('../engine/duel.js');
 const { hooks } = await import('../engine/hooks.js');
 const { createStrikes } = await import('../runtime/strike.js');
 const { props } = await import('../engine/stage.js');
 const { tick, isCurrent } = await import('../engine/core.js');
-const wins = 'gods.wins';
+const wins = 'gods.wins', bigs = 'gods.big';
 
 // Exercise the ordinary helper counter, even when the friends know a shared attack.
 designs.bit = { ...designs.bit, fight: { ...designs.bit.fight, with: {} } };
@@ -36,25 +36,10 @@ test('friends are built in, mutual and listed only once', async () => {
   assert.ok(!friendsOf('bee').includes('frog'));
 });
 
-test('one roll gives help, the winner and a joint counter independently', () => {
-  const rnd = randomFrom(seedOf('friends')), random = Math.random;
-  Math.random = () => assert.fail('extra draw');
-  try {
-    const rolls = Array.from({ length: 100000 }, () => rnd());
-    for (const [count, p] of [0, .15, .35, .6, .85, .85].entries()) {
-      const trials = rolls.map(r => helpRoll(r, count));
-      const helped = trials.filter(t => t.help), small = helped.filter(t => t.small);
-      assert.ok(Math.abs(helped.length / trials.length - p) < .007);
-      if (!count) continue;
-      assert.ok(Math.abs(small.length / helped.length - .5) < .015);
-      assert.ok(Math.abs(small.filter(t => t.together).length / small.length - 1 / 3) < .02);
-      assert.ok(Math.abs(rolls.filter((r, i) => r < .1 && trials[i].help).length / 10000 - p) < .025);
-    }
-  } finally { Math.random = random; }
-});
-
-const small = .5, god = .5001;
-async function match({ roll = small, storage = new Map([[wins, '4']]), pair = ['ares', 'bit'], extras = ['byte'], side = 1,
+// Somebody comes to help, and the god ends it with its big attack, or with a blow; or nobody comes.
+const big = { help: true, big: true, together: false }, blow = { ...big, big: false }, alone = { ...big, help: false };
+const how = wants => (wants.big ? 'its big attack' : 'a blow');
+async function match({ wants = blow, storage = new Map([[wins, '4']]), pair = ['ares', 'bit'], extras = ['byte'], side = 1,
   on = 'floor', from = on, surfaces, shown = false, seed } = {}, check) {
   const world = await live([...pair, ...extras], { storage, surfaces, seed, options: { gatherings: 'never' } });
   try {
@@ -63,7 +48,7 @@ async function match({ roll = small, storage = new Map([[wins, '4']]), pair = ['
     world.place(pair[1], on, 740 + side * 190);
     extras.forEach((id, i) => world.place(id, from, 740 - side * (430 - i * 120)));
     await world.play(250);
-    const random = Math.random;
+    const random = Math.random, count = Number(storage?.get?.(wins)) || 0, roll = rollFor(wants, { wins: count });
     Math.random = () => roll;
     // (Asked for by a person: they go to their places for it first.)
     if (shown) world.runtime.showMe.play(pair[0], 'fight.duel', { with: pair[1] });
@@ -83,30 +68,37 @@ async function match({ roll = small, storage = new Map([[wins, '4']]), pair = ['
   } finally { await world.close(); }
 }
 
-test('the shared count reads again on a win, carries across runtimes and resets on a loss', async () => {
-  const storage = new Map([[wins, '2']]);
-  let writes = 0;
-  storage.set = function (name, value) { if (name === wins) writes++; return Map.prototype.set.call(this, name, value); };
-  await match({ storage, extras: [] }, async ({ D, time, end, A }) => {
+test('the shared count reads again on a win, carries across runtimes, and is written once', async () => {
+  const storage = new Map([[wins, '2']]), writes = [];
+  storage.set = function (name, value) { if (name === wins) writes.push(value); return Map.prototype.set.call(this, name, value); };
+  await match({ storage, extras: [], wants: alone }, async ({ D, time, end, A }) => {
     assert.equal(D.favor.wins, 2);
     Map.prototype.set.call(storage, wins, '12');
     time();
     assert.equal((await end()).winner, A);
     assert.equal(storage.get(wins), '13');
+    assert.equal(storage.get(bigs), 'ares', 'and that it was by his big attack');
   });
-  await match({ storage, extras: [], pair: ['zeus', 'bit'], roll: .02 }, async ({ D, time, end, B }) => {
+  await match({ storage, extras: [], pair: ['zeus', 'bit'], wants: { ...alone, big: false } }, async ({ D, time, end, A }) => {
     assert.equal(D.favor.wins, 13);
     time();
-    assert.equal((await end()).winner, B);
-    assert.equal(storage.get(wins), '0');
+    assert.equal((await end()).winner, A);
   });
-  assert.equal(writes, 2);
+  assert.deepEqual([storage.get(wins), storage.get(bigs)], ['14', 'ares']);
+  // (Ares has ended his last one with it, so now it is a blow, whatever he draws; and then that is his last one.)
+  await match({ storage, extras: [], wants: alone }, async ({ D, time, end, A }) => {
+    assert.equal(D.favor.big, false);
+    time();
+    assert.equal((await end()).winner, A);
+    assert.equal(D.ultra, null);
+  });
+  assert.deepEqual([storage.get(bigs), writes], ['', ['13', '14', '15']]);
 });
 
 test('a count is a whole decimal string, capped at 99, and works without storage', async () => {
   for (const value of ['99', '100', '2.5', '-1', '03', '4x', 4, null]) {
-    const storage = value === null ? null : new Map([[wins, value]]);
-    await match({ storage, extras: [] }, async ({ world, D, time, end, A }) => {
+    const storage = value === null ? null : new Map([[wins, value], [bigs, 'not! a list']]);
+    await match({ storage, extras: [], wants: { together: false } }, async ({ world, D, time, end, A }) => {
       assert.equal(D.favor.wins, value === '99' ? 99 : 0);
       D.f.get(A).hp = 5;
       time();
@@ -116,18 +108,19 @@ test('a count is a whole decimal string, capped at 99, and works without storage
   }
 });
 
-test('forgetting the website prefix clears the count only there', async () => {
+test('forgetting the website prefix clears the count only there, and whose last win was by a big attack', async () => {
   // (What is kept there are properties of its own, as in a browser.)
   const data = Object.create({ removeItem(name) { delete this[name]; } }), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: data });
   try {
-    await match({ extras: [], storage: { set: (name, value) => { data['one.' + name] = value; } } }, async ({ time, end }) => {
+    await match({ extras: [], wants: { big: true, together: false }, storage: { set: (name, value) => { data['one.' + name] = value; } } }, async ({ time, end }) => {
       time();
       await end();
       assert.equal(data['one.' + wins], '1');
+      assert.equal(data['one.' + bigs], 'ares');
       data['two.' + wins] = '5';
       forget('one.', new Set());
-      assert.equal('one.' + wins in data, false);
+      assert.ok(!('one.' + wins in data) && !('one.' + bigs in data));
       assert.equal(data['two.' + wins], '5');
     });
   } finally { if (before) Object.defineProperty(globalThis, 'localStorage', before); else delete globalThis.localStorage; }
@@ -136,19 +129,19 @@ test('forgetting the website prefix clears the count only there', async () => {
 for (const opts of [{ shown: true }, { shown: true, pair: ['bit', 'aphrodite'], extras: ['ares'] }, { pair: ['ares', 'zeus'] }, { pair: ['ares', 'clawd'] }, { pair: ['cat', 'bit'] }]) {
   test('the count skips ' + (opts.shown ? 'Show me, ' : '') + (opts.pair ?? ['ares', 'bit']).join(' and '), async () => {
     await match(opts, async ({ D, time, end, storage }) => {
-      assert.equal(D.favor, undefined);
+      assert.equal(!!D.favor?.god, !!opts.shown);
       time();
-      await end();
-      if (!D.gods) assert.equal(D.favor, undefined);              // (of two gods the stronger one ends it)
-      if (opts.shown) assert.ok(!D.runHelper && !D.help, 'and nobody comes to help');
-      assert.equal(storage.get(wins), '4');
+      const { winner } = await end();
+      // (Who wins is the same in a Show me: the god.)
+      if (opts.shown) assert.ok(!D.runHelper && !D.help && winner === D.favor.god, 'and nobody comes to help');
+      assert.deepEqual([...storage], [[wins, '4']]);
     });
   });
 }
 
-for (const roll of [small, god]) for (const opts of [{}, { side: -1 }, { on: 'window', from: 'floor' }, { from: 'window' }]) {
-  test('help from ' + JSON.stringify(opts) + ' with ' + (roll === small ? 'Bit' : 'Ares') + ' winning', async () => {
-    await match({ roll, ...opts }, async ({ world, D, A, B, H, storage, time, end }) => {
+for (const wants of [blow, big]) for (const opts of [{}, { side: -1 }, { on: 'window', from: 'floor' }, { from: 'window' }]) {
+  test('help from ' + JSON.stringify(opts) + ', and Ares ends it with ' + how(wants), async () => {
+    await match({ wants, ...opts }, async ({ world, D, A, B, H, storage, time, end }) => {
       let seen = false, shared = 0;
       world.runtime.on('drawn', now => {
         if (D.help?.g && isCurrent(D.help.g)) {
@@ -160,23 +153,26 @@ for (const roll of [small, god]) for (const opts of [{}, { side: -1 }, { on: 'wi
       });
       time();
       const result = await end();
-      assert.ok(D.favor.helper === H && seen);
+      assert.ok(D.help.me === H && seen);
       assert.equal(shared, 0, 'pixels in common with a fighter');
       assert.equal(D.f.size, 2);
-      assert.equal(result.winner, roll === small ? B : A);
-      assert.equal(storage.get(wins), roll === small ? '0' : '5');
-      if (roll === god) {
+      assert.equal(result.winner, A);
+      assert.equal(storage.get(wins), '5');
+      if (wants.big) {
         assert.equal(D.ultra.targets.filter(o => o === H).length, 1);
-        assert.ok(D.ultra.struck.has(H) && D.help.up);
-        assert.ok(Math.abs(B.x - H.x) < Math.abs(A.x - H.x), 'the helper reached its friend');
-      } else assert.ok(D.f.get(A).hp === 0 && D.help.cheered);
+        assert.ok(D.ultra.struck.has(H));
+      } else assert.equal(D.ultra, null);
+      assert.ok(D.help.up && D.help.lifted);
+      assert.ok(Math.abs(B.x - H.x) < Math.abs(A.x - H.x), 'the helper reached its friend');
+      assert.deepEqual([D.f.get(A).hp > 0, D.f.get(B).hp], [true, 0]);
+      assert.ok(!B.pose.sit && !B.tint && B.anchor);
       assert.ok(!H.tint && !H.moving && H.anchor);
     });
   });
 }
 
 test('both carried targets land before they sit and the helper reaches its friend', async () => {
-  await match({ roll: god }, async ({ world, D, A, B, H, time, end }) => {
+  await match({ wants: big }, async ({ world, D, A, B, H, time, end }) => {
     const move = ability(D.f.get(A).ultra), old = move.ultra, sat = new Set(), falling = new Set();
     let reached = false, airborne = false;
     move.ultra = async (g, targets, strike) => {
@@ -217,14 +213,14 @@ for (const [id, seed] of overhead) test('a rescue has room after the fighters se
     world.place('byte', 'floor', 200);
     await world.play(300);
     const { runPair, run } = world.runtime.commands;
-    runPair(world.me(id), world.me('bit'), (a, b) => fights.duel(a, b, { wins: 7, runHelper: run }));
+    runPair(world.me(id), world.me('bit'), (a, b) => fights.duel(a, b, { wins: 7, plan: blow, runHelper: run }));
     await world.until(() => duelOn());
     const D = duelOn();
     await world.until(() => D.result, 40000);
     if (seed === 353) {
       assert.ok(D.help?.hit);
-      assert.equal(D.result.winner.design.id, 'bit');
     } else assert.ok(D.favor.checked && (!D.help || D.help.hit));
+    assert.equal(D.result.winner.design.id, id);
     assert.deepEqual(world.errors.map(String), []);
   } finally { await world.close(); }
 });
@@ -241,41 +237,29 @@ test('a friend asked while one is right over the other comes once they are apart
     const { winner } = await end();
     if (!D.help) return;
     came++;
-    assert.deepEqual({ who: D.help.me.design.id, hits: !!D.help.hit, winner: winner?.design.id }, { who: 'byte', hits: true, winner: 'bit' }, `side ${side}, ${i}`);
+    assert.deepEqual({ who: D.help.me.design.id, hits: !!D.help.hit, winner: winner?.design.id }, { who: 'byte', hits: true, winner: 'ares' }, `side ${side}, ${i}`);
   });
   assert.ok(came >= 4, `${came} of 16 came`);
 });
 
-test('Ares comes in the middle of the last exchange, and it goes on with him', async () => {
-  await match({ pair: ['bit', 'aphrodite'], extras: ['ares'], roll: .05, storage: new Map([[wins, '0']]) }, async ({ world, D, A, B, H, storage, time, end }) => {
-    assert.equal(D.favor.winner, A);
-    let last = false, behind = false, shared = 0;
+// (No blow beats her, and he comes all the same. That isn't counted, whatever he turned.)
+for (const extras of [['ares'], ['ares', 'byte']]) test(`Ares comes at the blow that would take Aphrodite's last hit${extras[1] ? ', and not the friend of the other one' : ''}`, async () => {
+  await match({ pair: ['bit', 'aphrodite'], extras, wants: big }, async ({ world, D, A, B, H, storage, end }) => {
+    let behind = false, shared = 0;
+    const came = new Set();
     world.runtime.on('drawn', now => {
-      last ||= !!D.f.get(A).attack?.final && !D.help;
+      if (D.help) came.add(D.help.me);
       behind ||= !!D.help?.hit && (H.x - A.x) * (B.x - A.x) < 0 && H.anchor?.ledge.id === A.anchor?.ledge.id;
       if (D.help && !D.result) for (const me of D.fighters) shared = Math.max(shared, overlap(H, me, now).n);
     });
-    time();
+    D.f.get(A).hp = 9;
+    D.f.get(B).hp = 1;
     const result = await end();
-    assert.ok(last, 'the blow that would have decided it was on its way');
-    assert.ok(D.help?.rescue && D.help.hit && behind);
+    assert.deepEqual([...came], [H]);
+    assert.ok(D.help.rescue && D.help.hit && behind);
     assert.equal(result.winner, B);
     assert.equal(shared, 0);
-    assert.equal(storage.get(wins), '0');
-  });
-});
-
-test('Ares comes also when a friend is there to help the other one, who goes back to its own life', async () => {
-  await match({ pair: ['bit', 'aphrodite'], extras: ['byte', 'ares'] }, async ({ world, D, B, H, time, end }) => {
-    const ares = world.me('ares'), came = [];
-    world.runtime.on('drawn', () => { if (D.help && came.at(-1) !== D.help) came.push(D.help); });
-    time();
-    const result = await end();
-    assert.deepEqual(came.map(h => h.me), [H, ares]);
-    assert.ok(came[0].hit && came[0].closed && !isCurrent(came[0].g));
-    assert.ok(came[1].rescue && came[1].hit);
-    assert.equal(result.winner, B);
-    for (const me of [H, ares]) assert.ok(me.idle && me.anchor && !me.moving && !me.jump && !me.tint, me.design.id);
+    assert.deepEqual([...storage], [[wins, '4']]);
   });
 });
 
@@ -320,7 +304,7 @@ test('a narrow ledge cannot take a third body', async () => {
   await match({ on: 'window', from: 'floor', surfaces: [{ id: 'window', kind: 'edge', x1: 660, x2: 1000, y: 600 }] }, async ({ D, time, end }) => {
     time();
     await end();
-    assert.ok(D.favor.checked && !D.favor.helper);
+    assert.ok(D.favor.checked && !D.help);
   });
 });
 
@@ -366,7 +350,7 @@ test('a god moved out of reach is not hit by a helper at the old window', async 
     await world.play(120);
     world.place(A.design.id, 'floor', 980);
     const result = await end();
-    assert.ok(!D.help.hit && result.winner === B);
+    assert.ok(!D.help.hit && result.winner === A);
   });
 });
 
@@ -375,18 +359,7 @@ test('a companion at the landing spot blocks the trip', async () => {
     world.place('duck', 'floor', 570);
     time();
     await end();
-    assert.ok(D.favor.checked && !D.favor.helper);
-  });
-});
-
-test('a joint counter hits in the same frame and decides the duel only once', async () => {
-  await match({ roll: 4995.1 / 9999 }, async ({ D, A, B, time, end }) => {
-    const before = D.hits;
-    time();
-    assert.ok((await end()).winner === B);
-    assert.ok(D.help?.secondAt);
-    assert.equal(D.f.get(A).seen.firstAt, D.help.secondAt);
-    assert.equal(D.hits - before, 1);
+    assert.ok(D.favor.checked && !D.help);
   });
 });
 
@@ -395,7 +368,7 @@ for (const tooFar of [false, true]) test('Santa gets the nearest friend who can 
     if (tooFar) world.place('krampus', 'floor', 1520);
     time();
     await end();
-    assert.equal(D.favor.helper?.design.id, tooFar ? 'elf' : 'krampus');
+    assert.equal(D.help?.me.design.id, tooFar ? 'elf' : 'krampus');
   });
 });
 
@@ -416,7 +389,7 @@ test('a visitor for Show me stays out even while free', async () => {
     H.idle = false;
     time();
     await world.until(() => done && D.result, 20000);
-    assert.ok(D.favor.checked && !D.favor.helper);
+    assert.ok(D.favor.checked && !D.help);
   });
 });
 
@@ -430,7 +403,7 @@ for (const [name, change] of Object.entries({
     // which the director normally clears while the screen is paused.
     world.runtime.on('drawn', () => Object.assign(H, change));
     await world.until(() => D.result || D.favor.checked, 18000);
-    assert.ok(D.favor.checked && !D.favor.helper);
+    assert.ok(D.favor.checked && !D.help);
   });
 });
 
@@ -439,7 +412,7 @@ test('a shared game keeps a friend out', async () => {
     commands.runPair(H, world.me('duck'), async g => { while (!D.result) await tick(g); });
     time();
     await end();
-    assert.ok(D.favor.checked && !D.favor.helper);
+    assert.ok(D.favor.checked && !D.help);
   });
 });
 
@@ -451,26 +424,26 @@ for (const [count, extras, chosen] of [[4, ['byte', 'duck'], 'byte'], [3, ['duck
       time();
       await end();
       assert.ok(D.favor.checked);
-      assert.equal(D.favor.helper?.design.id ?? null, chosen);
+      assert.equal(D.help?.me.design.id ?? null, chosen);
       assert.equal(D.watchers.size, 0);
     });
   });
 }
 
-for (const roll of [small, god]) for (const phase of ['arrival', 'hit', 'last', 'ending']) for (const id of ['byte', 'bit', 'ares']) {
-  test('interrupt ' + id + ' at ' + phase + ' with roll ' + roll, async () => {
-    await match({ roll, from: 'window' }, async ({ world, commands, D, A, B, H, time, end, storage }) => {
+// Whoever goes: the friend, and it ends as it was to end; or one of the two, and then it is won only where the last blow has landed already.
+for (const wants of [blow, big]) for (const phase of ['arrival', 'hit', 'last', 'ending']) for (const id of ['byte', 'bit', 'ares']) {
+  test(`${id} is called away at ${phase}, and Ares was to end it with ${how(wants)}`, async () => {
+    await match({ wants, from: 'window' }, async ({ world, commands, D, A, B, H, time, end, storage }) => {
       time();
       await world.until(() => D.result || (phase === 'arrival' ? H.moving : phase === 'hit' ? D.help?.hit :
-        phase === 'last' ? D.ultra?.on || D.f.get(B).attack?.final : D.help?.up || D.help?.cheered), 30000);
+        phase === 'last' ? D.ultra?.on || D.f.get(A).attack?.final : D.help?.up), 30000);
       assert.ok(D.help && !D.result);
       commands.run(world.me(id), async () => {});
       const result = await end();
-      if (id === 'byte') assert.equal(result.winner, roll === small ? B : A);
-      else {
-        assert.deepEqual(result, { off: true });
-        assert.equal(storage.get(wins), '4');
-      }
+      if (id === 'byte') assert.equal(result.winner, A);
+      else if (phase === 'ending') assert.deepEqual([result, D.f.get(B).hp], [{ winner: A, loser: B }, 0]);
+      else assert.deepEqual(result, { off: true });
+      assert.equal(storage.get(wins), result.winner ? '5' : '4');
       assert.ok(!H.tint && !H.moving && H.anchor && !H.jump);
       assert.ok(![...props].some(p => p.owner === H));
     });
@@ -478,7 +451,7 @@ for (const roll of [small, god]) for (const phase of ['arrival', 'hit', 'last', 
 }
 
 test('a helper that returns to watch is outside the earlier attack', async () => {
-  await match({ roll: god }, async ({ world, D, H, commands, time, end }) => {
+  await match({ wants: big }, async ({ world, D, H, commands, time, end }) => {
     time();
     await world.until(() => D.ultra);
     assert.ok(D.ultra.targets.includes(H));
@@ -492,7 +465,7 @@ test('a helper that returns to watch is outside the earlier attack', async () =>
 
 for (const cut of ['click', 'pick up', 'taken off screen', 'window gone', 'sleep']) {
   test('only the helper stops on ' + cut, async () => {
-    await match({ from: 'window' }, async ({ world, D, B, H, time }) => {
+    await match({ from: 'window' }, async ({ world, D, A, H, time }) => {
       time();
       await world.until(() => D.help?.g && (cut === 'window gone' || H.moving), 4000);
       if (cut === 'window gone') world.screen.surfaces.length = 0;
@@ -506,7 +479,7 @@ for (const cut of ['click', 'pick up', 'taken off screen', 'window gone', 'sleep
         world.send({ type: 'up', ...where });
       }
       await world.until(() => D.result, 14000);
-      assert.ok(D.result.winner === B && !D.help.hit && !isCurrent(D.help.g));
+      assert.ok(D.result.winner === A && !D.help.hit && !isCurrent(D.help.g));
       assert.deepEqual(world.errors.map(String), []);
     });
   });
@@ -515,7 +488,7 @@ for (const cut of ['click', 'pick up', 'taken off screen', 'window gone', 'sleep
 // A god whose big attack holds both up in the air: the friend's way down takes a moment longer. (`at`: how long it has been going on.)
 for (const [id, at] of [['cupid', 4000], ['anubis', 4500], ['persephone', 4400]]) for (const how of ['the opponent is clicked', 'the god is sent off']) {
   test(`${id} has both up in the air and ${how}: the opponent comes down once`, async () => {
-    await match({ roll: god, pair: [id, 'bit'], surfaces: [] }, async ({ world, D, A, B, H, time, commands }) => {
+    await match({ wants: big, pair: [id, 'bit'], surfaces: [] }, async ({ world, D, A, B, H, time, commands }) => {
       time();
       await world.until(() => D.ultra?.by === A, 40000);
       await world.play(at);

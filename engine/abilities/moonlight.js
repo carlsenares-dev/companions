@@ -88,7 +88,7 @@ export function moonPx(r, light, { phase = 0, tilt = 0 } = {}) {
 
 // The moon as a prop at (x, y), its middle: `r` of its pixels across, in her light (a phase and
 // tilt make it a crescent, see moonPx), with a soft glow around it; `alpha` fades it. Drawn
-// behind the companions, or in front with front: true (and from then on with prop.toFront(true or false)).
+// behind the companions, or in front with front: true.
 export function moonProp(me, { x, y, r = 6, phase = 0, tilt = 0, glow = 1, front = false, alpha = 1 } = {}) {
   const prop = { kind: 'moon', redraw: 'still', owner: me, x, y, r, phase, tilt, glow, alpha, light: moonOf(me), s: me.s };
   const draw = now => {
@@ -103,8 +103,7 @@ export function moonProp(me, { x, y, r = 6, phase = 0, tilt = 0, glow = 1, front
     }
     blit(moonPx(prop.r, light, prop), prop.x - s / 2, prop.y - s / 2, s, now, null);
   };
-  prop.toFront = on => { prop.drawFront = on ? draw : null; prop.draw = on ? null : draw; };
-  prop.toFront(front);
+  if (front) prop.drawFront = draw; else prop.draw = draw;
   props.add(prop);
   return prop;
 }
