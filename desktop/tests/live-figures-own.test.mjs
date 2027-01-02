@@ -16,7 +16,7 @@ import { PLANS } from './live/figures-table.mjs';
 import { instanceNow, instancesNow } from './live/processes.mjs';
 import { openHelper } from './live/windows.mjs';
 
-const scratch = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-own-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); return dir; };
+const scratch = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'companions-own-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 })); return dir; };
 const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); }, read = file => fs.readFileSync(file, 'utf8');
 // A link needs a right on Windows that not everybody has.
@@ -89,11 +89,13 @@ test('a run that has just begun, and one whose record does not say whose it is, 
 
 // (Of Linux this tool knows nothing.)
 test('the record of a real process finds it again, and only that one', { skip: process.platform === 'linux', timeout: 45000 }, async t => {
+  // What is started here ends before its folder goes: Windows deletes no program that runs, and one left running holds the whole test run.
+  const begun = [];
+  t.after(() => Promise.all(begun.map(one => one.exit ?? new Promise(gone => { one.child.once('exit', gone); one.child.kill('SIGKILL'); }))));
   const dir = scratch(t), among = path.join(dir, 'among'), tmp = path.join(among, `${TOOL}-run-real`), program = path.join(dir, canLink ? 'companions' : 'companions.exe');
   if (canLink) fs.symlinkSync(process.execPath, program); else fs.copyFileSync(process.execPath, program);
   fs.mkdirSync(tmp, { recursive: true });
-  const begun = [], run = ownRun({ startApp: ({ folder }) => { const child = spawn(program, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }), one = { child, pid: child.pid, folder, exit: null }; child.on('exit', () => { one.exit = {}; }); begun.push(one); return one; } });
-  t.after(() => { for (const { child } of begun) child.kill('SIGKILL'); });
+  const run = ownRun({ startApp: ({ folder }) => { const child = spawn(program, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }), one = { child, pid: child.pid, folder, exit: null }; child.on('exit', () => { one.exit = {}; }); begun.push(one); return one; } });
   run.begin(tmp, { pid: 1, started: 5, name: 'an earlier one' });
   const app = run.start({});
   assert.deepEqual(recordIn(tmp).app, { pid: null, started: null, program: null }, 'while it is started nobody knows which it is');
