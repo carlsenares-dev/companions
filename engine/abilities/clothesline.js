@@ -7,13 +7,33 @@
 import { clockNow } from '../clock.js';
 import { env, wait, animate, clamp, lerp, rand, easeOut, easeInOut, onPixel } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse } from '../companion.js';
-import { linePx } from '../pixels.js';
+import { blit, linePx } from '../pixels.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 
 const LIFT = 5;                        // how high it's hung up (its pixels)
 const PEG = ['#C99355', '#9A6A36'];    // a peg's wood, and its shade
 const LINE = '#9FB2C4', LINE_SHADE = '#6C8093';
+
+// A short line over a spot, with two pegs that can open above it.
+export function shortLine(me, at) {
+  const line = { kind: 'clothesline', owner: me, shown: 0, clips: 0, draw(now) {
+    const { x, y } = at(), w = Math.round(8 * line.shown), px = [];
+    if (!w) return;
+    for (let c = -w; c < w; c++) px.push([c, -1, LINE], [c, 0, LINE_SHADE]);
+    blit(px, x, y, me.s, now, null);
+  }, drawFront(now) {
+    if (line.clips <= 0) return;
+    const { x, y, sway } = at(), px = [];
+    for (const c of [-4, 3]) {
+      const drop = Math.round(c * sway - 3 * (1 - line.clips));
+      for (let r = -2; r < 2; r++) px.push([c, r + drop, PEG[0]], [c + 1, r + drop, PEG[1]]);
+    }
+    blit(px, x, y, me.s, now, null);
+  } };
+  props.add(line);
+  return line;
+}
 
 // The line from a to b (screen points) over the companion hanging on it: straight to its pegs and on.
 function lineProp(me, a, b) {

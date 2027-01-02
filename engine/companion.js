@@ -424,16 +424,15 @@ function leanCorner(me, s) {
   return { x: half * s * cos - top * s * sin, y: half * s * sin + top * s * cos };
 }
 
-// How far to lift it (its pixels; below 0: lower) so that, turned by `angle` around its middle
-// (rotAround 'center'), its lowest pixel rests on the ground: worked out from what can be seen of it
-// now (me.rig, its last drawing).
-export function groundLift(me, angle) {
-  const seen = canSee(me.look, clockNow()), px = (me.rig?.px || []).filter(q => isNear(q) && seen(q));
-  return px.length ? lowestOf(me.rig, px, angle) : 0;
+// How far to lift it so its lowest pixel meets the ground after turning. Use the last drawing.
+// The lift is in its pixels, around its middle by default. Keep hats in the count with dressed.
+export function groundLift(me, angle, { dressed = false, around = 'center' } = {}) {
+  const seen = canSee(me.look, clockNow()), px = (me.rig?.px || []).filter(q => (dressed || isNear(q)) && seen(q));
+  return px.length ? lowestOf(me.rig, px, angle, around === 'feet' ? 0 : undefined) : 0;
 }
 // The lowest any of these pixels of it gets, turned by `angle` around its middle (0: the ground).
-function lowestOf(rig, px, angle) {
-  const mid = (rig.top + rig.bottom + 1) / 2, cos = Math.cos(angle), sin = Math.sin(angle);
+function lowestOf(rig, px, angle, mid = (rig.top + rig.bottom + 1) / 2) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
   let lowest = -Infinity;
   for (const [c, r] of px) {
     for (const [x, y] of [[c, r], [c + 1, r], [c, r + 1], [c + 1, r + 1]]) lowest = Math.max(lowest, mid + x * sin + (y - mid) * cos);
@@ -629,7 +628,8 @@ export function drawCompanion(me, now, enlarged = false) {
   if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me.rot, at);
   // (A floater's bob doesn't count as moving: its squares are counted from where it hovers.)
   const y = at.y - hover;
-  me.hit = clickable(rig.px, look, now, { x: at.x, y, lift: Math.round(hover / s), s, rot: turned ? me.rot : 0, pivot: turned ? at.pivot : y,
+  // (While something else draws it lying down, clicks go by the squares that shows: `lies`, counted from its feet.)
+  me.hit = clickable(me.lies ?? rig.px, look, now, { x: at.x, y, lift: Math.round(hover / s), s, rot: turned ? me.rot : 0, pivot: turned ? at.pivot : y,
     floor: sunk ? me.y : edge ?? Infinity, reach: turned ? FARTHEST : Infinity }, before);
   me.rig = rig;
 }

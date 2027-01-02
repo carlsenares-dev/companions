@@ -307,9 +307,9 @@
   "moves": {
     "walk": "none",
     "travel": ["driftdown", "waft"],
-    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute", "lounge", "sunglasses", "chair", "think"],
     "attack": "dazzle",
     "sleep": "starnap",
-    "idle": ["shy", "bighug", "rainshower", "twinkle"]
+    "idle": ["shy", "bighug", "rainshower", "twinkle", "heartpulse"]
   }
 }

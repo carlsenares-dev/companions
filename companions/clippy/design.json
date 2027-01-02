@@ -525,8 +525,9 @@
       "brows",
       "bendwire",
       "wireseat",
-      "loosesheets"
-    ]
+      "loosesheets", "straightwire"
+    ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "outfits": [
     "head"

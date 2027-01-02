@@ -33,7 +33,7 @@ test('frequency samples start inside recurring intervals and keep the first part
   const minute = 60000;
   const clocks = ['party', 'duel', 'evil'].map((kind, i) => ({ kind, interval: [5, 30, 15][i] * minute, elapsed: 0 }));
   const draws = [5 / 12, .75, .5];
-  startClocks(clocks, { party: { every: [20, 30] }, duel: { every: [30, 60] }, evil: { every: 15 } }, () => draws.shift());
+  startClocks(clocks, { party: [20, 30], duel: [30, 60], evil: 15 }, () => draws.shift());
   assert.deepEqual(clocks.map(c => [c.interval / minute, c.elapsed / minute]), [[5, 0], [45, 33.75], [15, 7.5]]);
 });
 

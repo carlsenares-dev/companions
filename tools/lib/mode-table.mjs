@@ -45,7 +45,7 @@ export function add(to, from) {
 export function startClocks(clocks, rules, random) {
   for (const timer of clocks) {
     if (timer.kind === 'party') continue;
-    const range = rules[timer.kind].every;
+    const range = rules[timer.kind];
     if (Array.isArray(range)) {
       const [lo, hi] = range;
       timer.interval = 60000 * Math.sqrt(lo ** 2 + random() * (hi ** 2 - lo ** 2));

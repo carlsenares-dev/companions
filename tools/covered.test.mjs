@@ -517,8 +517,8 @@ test('a Show me brings all it needs to where they can be seen, and then begins',
   put(all.clawd, 'own', 440); await step(12);
   assert.ok(unseen(me) && unseen(all.clawd));
   let shown = null, thought = 0, fought = 0;
-  runtime.showMe.play('bit', 'think').then(answer => { shown = answer; });
-  for (let i = 0; i < 1500 && !shown; i++) { await step(); if (me.think) { thought++; assert.equal(cutOff(me), false); } }
+  runtime.showMe.play('clawd', 'think').then(answer => { shown = answer; });
+  for (let i = 0; i < 1500 && !shown; i++) { await step(); if (all.clawd.think) { thought++; assert.equal(cutOff(all.clawd), false); } }
   assert.ok(shown?.played && thought > 5);
   put(me, 'own', 500); await step(12); shown = null;
   runtime.showMe.play('bit', 'fight.duel', { with: 'clawd' }).then(answer => { shown = answer; });
