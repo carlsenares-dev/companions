@@ -1,80 +1,114 @@
-// Vanishing in foxfire, the Kitsune's way to get somewhere far: little pale flames light round it
-// one by one and circle it, faster and faster, and it fades away among them. Then they float off in
-// a line, bobbing one behind the other, like the lights of a fox's wedding procession winding over
-// the fields at night (kitsune no yomeiri). Where they stop they circle again, it's there in their
-// middle with a little bounce, and they go out one by one. Foxfire in kitsunebi.js.
+// Off with a fox's wedding procession, the Kitsune's way to get somewhere far (kitsune no yomeiri: the row of lights that
+// winds over the fields at night, when a fox marries). Lanterns with foxfire in them light up beside it on little poles,
+// it fades to a shade of itself in a wedding robe, upright on two legs, and off they go in single file, two lanterns
+// before it and two behind, all bobbing in step, with a few drops of rain out of a clear sky, as there always are on such
+// a day. Where they stop the lanterns draw together, it steps out between them as itself, and they go out one by one.
 
-import { wait, animate, lerp, clamp, easeInOut } from '../core.js';
-import { setShape, pulse, spotPoint, spotScale } from '../companion.js';
+import { env, wait, animate, lerp, clamp, rand, easeInOut } from '../core.js';
+import { clockNow } from '../clock.js';
+import { setShape, snapShape, pulse, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
-import { foxfireProp, light, douse, flare } from './kitsunebi.js';
+import * as fx from '../particles.js';
+import { flare, foxfireOf } from './kitsunebi.js';
+import { drawLantern } from './foxlights.js';
 
-const N = 5;                     // foxfires
-const GAP = 140;                 // ms between one foxfire and the next in the procession
+// How far from it each lantern is, in its pixels: on the way, two before it and two behind its tails, and standing.
+const ROW = [18.5, 9, -12.5, -22], STAND = [15.5, 9.5, -9.5, -15.5];
+const SHADE = 0.55;                            // how much of it one sees on the way
+const RAIN = '#6FB2F0', DROP = 460, FALL = 15;                   // a drop of rain: how long it falls (ms), and how far
 
-// The flames in a ring round (c.x, c.y), turned `a`, flattened like a ring seen from the side.
-function ring(prop, c, a, r, s) {
-  prop.flames.forEach((f, i) => {
-    const t = a + (i * Math.PI * 2) / prop.flames.length;
-    f.x = c.x + Math.cos(t) * r * s; f.y = c.y + Math.sin(t) * r * 0.35 * s;
-  });
+// The procession round `at` (its feet): along `way` (x, y), as far apart as on the way (`open` 1) or standing (0), all lifted by `step`.
+function procession(me) {
+  const o = { kind: 'procession', owner: me, at: { x: me.x, y: me.y }, dir: 1, way: { x: 1, y: 0 }, open: 0, step: 0, swing: 0, rain: [], lanterns: ROW.map((_, i) => ({ i, up: 0, alpha: 1 })) };
+  o.spot = ({ i }) => { const far = lerp(STAND[i], ROW[i], o.open) * me.s; return { x: o.at.x + o.way.x * far, y: o.at.y + o.way.y * far - o.step }; };
+  o.draw = now => {
+    const { ctx } = env, { s } = me, a = ctx.globalAlpha;
+    for (const l of o.lanterns) if (l.up > 0) { const q = o.spot(l); drawLantern(me, q.x - o.dir * 1.5 * s, q.y, { dir: o.dir, up: l.up, swing: o.swing, alpha: l.alpha }, now); }
+    ctx.fillStyle = RAIN;
+    o.rain = o.rain.filter(d => now - d.t0 < DROP);
+    for (const d of o.rain) {
+      const t = (now - d.t0) / DROP;
+      ctx.globalAlpha = a * 0.75 * Math.min(1, 4 * t, 4 * (1 - t));
+      ctx.fillRect(Math.round(d.x), Math.round(d.y + t * FALL * s), Math.max(1, Math.round(s * 0.5)), 2 * s);
+    }
+    ctx.globalAlpha = a;
+  };
+  let next = 0;
+  o.drizzle = () => {
+    const now = clockNow();
+    if (now < next) return;
+    next = now + rand(70, 130);
+    o.rain.push({ t0: now, x: o.at.x + rand(-24, 24) * me.s, y: o.at.y - rand(16, 24) * me.s });
+  };
+  props.add(o);
+  return o;
+}
+
+function strike(me, variant, dir) {
+  const p = me.pose, look = variant && me.design.body.side?.variants?.[variant];
+  Object.assign(p, { variant: look ? variant : null, legs: look ? 'none' : 'stand', eyes: 'center' });
+  setShape(me, dir ? 'side' : 'normal', dir ? 'side' : 'front', dir || undefined);
+  if (look) Object.assign(me.target, { bw: look.art[0].length, bh: look.art.length, leg: 0 });
+  snapShape(me);
 }
 
 export default {
-  label: 'Disappears',
+  label: 'Lantern parade',
   size: 'big',
   async travel(spot, g) {
-    const me = g.me, p = me.pose;
-    const end = spotPoint(me, spot);
+    const me = g.me, p = me.pose, end = spotPoint(me, spot);
     if (!end) return;
-    setShape(me, 'normal', 'front');
-    const prop = foxfireProp(me);
-    const mid = () => ({ x: me.x, y: me.y - 6 * me.s });
+    const dir = Math.sign(end.x - me.x) || me.face || 1, o = procession(me);
+    o.dir = dir;
     try {
-      // The foxfires light round it, one by one.
-      for (let i = 0; i < N; i++) {
-        const t = (i * Math.PI * 2) / N, c = mid();
-        await light(g, prop, c.x + Math.cos(t) * 9 * me.s, c.y + Math.sin(t) * 3.2 * me.s, 110);
-      }
-      // They circle it, faster and faster, and it fades away among them.
-      p.eyes = 'closed';
-      let a = 0;
+      setShape(me, 'normal', 'front');
+      p.eyes = 'up';
+      // The lanterns light up, one after another, and it starts to rain a little.
+      o.way = { x: dir, y: 0 };
       await animate(900, g, t => {
-        a += 0.05 + 0.25 * t;
-        ring(prop, mid(), a, 9 - 2.5 * t, me.s);
-        me.alpha = t < 0.55 ? 1 : 1 - easeInOut((t - 0.55) / 0.45);
+        o.lanterns.forEach((l, i) => { l.up = clamp((t * 900 - [450, 0, 150, 600][i]) / 300, 0, 1); });
+        if (t > 0.3) o.drizzle();
       });
-      me.alpha = 0;
-      flare(me, mid().x, mid().y, 14, 10);
-      // Off they float in a line, bobbing, one behind the other.
-      const there = spotPoint(me, spot) || end, s1 = spotScale(me, spot);
-      const from = mid(), to = { x: there.x, y: there.y - 6 * s1 };
-      const dist = Math.hypot(to.x - from.x, to.y - from.y), ms = clamp(dist / (110 * me.s) * 1000, 700, 1900);
-      const rise = Math.min(36 * me.s, dist * 0.3), starts = prop.flames.map(f => ({ x: f.x, y: f.y }));
-      await animate(ms + (N - 1) * GAP, g, t => {
-        const at = t * (ms + (N - 1) * GAP);
-        prop.flames.forEach((f, i) => {
-          const k = clamp((at - i * GAP) / ms, 0, 1), e = easeInOut(k);
-          const sx = lerp(starts[i].x, from.x, Math.min(1, k * 4)), sy = lerp(starts[i].y, from.y, Math.min(1, k * 4));
-          f.x = lerp(sx, to.x, e); f.y = lerp(sy, to.y, e) - Math.sin(Math.PI * k) * rise + Math.sin(at / 150 + i) * 1.2 * me.s;
-        });
+      // It fades to a shade in its wedding robe.
+      p.eyes = 'closed';
+      await animate(260, g, t => { me.alpha = 1 - 0.8 * t; o.drizzle(); });
+      strike(me, 'bride', dir);
+      flare(me, me.x, me.y - 8 * me.s, 8, 8);
+      await animate(300, g, t => { me.alpha = lerp(0.2, SHADE, t); o.drizzle(); });
+      // Off they go, in step.
+      let there = spotPoint(me, spot) || end;
+      const s0 = me.s, s1 = spotScale(me, spot), from = { x: me.x, y: me.y };
+      const dx = there.x - from.x, dy = there.y - from.y, dist = Math.hypot(dx, dy) || 1, ms = clamp(dist / (95 * s0) * 1000, 900, 2400), rise = Math.min(28 * s0, dist * 0.25);
+      await animate(ms, g, t => {
+        const e = easeInOut(t), open = Math.min(1, 5 * t, 5 * (1 - t)), slope = (dy - Math.PI * Math.cos(Math.PI * e) * rise) / dist, side = Math.max(0.6, Math.abs(dx) / dist), long = Math.hypot(side, slope);
+        there = spotPoint(me, spot) || there;
+        me.s = lerp(s0, s1, e);
+        o.at = { x: lerp(from.x, there.x, e), y: lerp(from.y, there.y, e) - Math.sin(Math.PI * e) * rise };
+        o.way = { x: dir * lerp(1, side / long, open), y: slope / long * open * 0.8 };
+        o.open = open;
+        const beat = t * ms / 190;
+        o.step = Math.abs(Math.sin(beat)) * 1.6 * me.s * open;
+        o.swing = 0.16 * Math.sin(beat + 0.6) * open;
+        Object.assign(me, { x: o.at.x, y: o.at.y - o.step });
+        o.drizzle();
       });
-      // There: they circle again, and it's back in their middle.
+      // There the lanterns draw together, and it's itself again.
       Object.assign(me, { x: there.x, y: there.y, s: s1 });
-      a = 0;
-      await animate(700, g, t => {
-        a += 0.28 - 0.2 * t;
-        ring(prop, mid(), a, 6.5 + 2.5 * t, me.s);
-        me.alpha = t < 0.35 ? 0 : easeInOut((t - 0.35) / 0.65);
-      });
-      me.alpha = 1;
-      p.eyes = 'center';
+      Object.assign(o, { at: { x: there.x, y: there.y }, step: 0, swing: 0, way: { x: dir, y: 0 }, open: 0 });
+      await animate(260, g, t => { me.alpha = lerp(SHADE, 0.2, t); o.swing = 0.12 * Math.sin(t * 9) * (1 - t); });
+      strike(me, null, 0);
+      await animate(300, g, t => { me.alpha = lerp(0.2, 1, t); });
       pulse(me, 'stretch');
-      // They go out one by one.
-      for (const f of [...prop.flames]) await douse(g, prop, f, 130);
+      for (const i of [3, 0, 2, 1]) {
+        const l = o.lanterns[i], q = o.spot(l);
+        await animate(130, g, t => { l.alpha = 1 - t; });
+        l.up = 0;
+        fx.emit({ kind: 'square', x: q.x + dir * 1.5 * me.s, y: q.y - 12 * me.s, vy: -6 * me.s, life: 320, size: 0.45, color: foxfireOf(me)[2], shrink: true, fade: 1 });
+      }
     } finally {
-      props.delete(prop);
+      props.delete(o);
       me.alpha = 1;
+      if (p.variant === 'bride') strike(me, null, 0);
       p.eyes = 'center';
     }
     await wait(160, g);

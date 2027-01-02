@@ -1,4 +1,4 @@
-// The low bars are longer. Each tap lights the matching rib, and the bar he played gives way under him.
+// The low bars are longer. Each tap lights the matching rib.
 import { env, wait, clamp } from '../core.js';
 import { props } from '../stage.js';
 import { barColor, note } from './bonepieces.js';
@@ -15,16 +15,14 @@ export default {
     const keys = { owner: me, kind: 'xylophone', draw() {
       const ctx = env.ctx, s = me.s, x = Math.round(me.x);
       for (let k = 1; k <= 4; k++) {
-        const gone = Math.max(0, beat - k) / 0.3, row = Math.round(Math.max(0, k - beat) * gap);
-        if (gone >= 1 || row > 16) continue;
-        ctx.globalAlpha = 1 - gone;
+        const row = Math.round((k - beat) * gap);
+        if (row < -5 || row > 16) continue;
         const y = Math.round(me.y + row * s), w = (7 + k) * s;
         ctx.fillStyle = '#664559'; ctx.fillRect(x - w, y + s, 2 * w, 2 * s);
         ctx.fillStyle = barColor(me, 4 - k); ctx.fillRect(x - w, y, 2 * w, 2 * s);
         ctx.fillStyle = '#FFF9E8';
         for (const d of [-1, 1]) ctx.fillRect(x + d * (w - 2 * s), y, s, s);
       }
-      ctx.globalAlpha = 1;
     } };
     return letDown(spot, g, from, {
       flight({ height }) {
