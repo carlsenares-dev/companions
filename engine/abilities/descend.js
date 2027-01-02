@@ -1,24 +1,24 @@
 // Coming down like a god. It steps off into the air, falls a moment, and a whirl of wind and
 // light catches it under its feet: it sinks slowly in a hero pose, side-on, its spear held out
 // and its cape streaming up, motes of light rising past it, drifting across to the spot, and
-// lands in a crouch with a small shockwave. Or its sons Phobos and Deimos (the war cry's spirits,
-// warcry.js) swoop in, take its raised hands and lower it gently, swaying, let go just above the
-// ground and circle off. A short drop is only a gust that slows it.
+// lands in a crouch with a small shockwave. Or its sons Phobos and Deimos, Fear and Dread, two spirits
+// of smoke (warsons.js), come out of its crest and its shield, take it under the arms and let it down,
+// swaying, and go back in once it stands. A short drop is only a gust that slows it.
 //
 // It's only a way down ("down": true), so it also catches it when it's dropped or the window
 // under it goes; asked to go up, it takes the general way up it uses most, or jumps. The wind
 // and light take its fire's brightest colors (fire.js): gold, or each outfit's own.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, clamp, lerp, rand, pick, chance, easeInOut } from '../core.js';
-import { spotPoint, setShape, pulse, resetPose, handPoint } from '../companion.js';
+import { env, tick, wait, clamp, lerp, rand, pick, easeInOut } from '../core.js';
+import { spotPoint, setShape, pulse, resetPose } from '../companion.js';
 import { upInstead } from '../travel.js';
 import { props } from '../stage.js';
-import { blit, linePx } from '../pixels.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { fireOf } from './fire.js';
 import { slam } from './warleap.js';
-import { drawSpirit, SPIRITS } from './warcry.js';
+import { sonsProp, sonHome, sonPuff, underArm } from './warsons.js';
 
 const G = 260;            // gravity, its pixels per second squared
 const SINK = 20;          // how fast the wind lets it down, its pixels per second (a parachute: 19)
@@ -112,53 +112,45 @@ async function onTheWind(g, spot, end, from) {
   await wait(220, g);
 }
 
-// Lowered by its sons: they swoop in over it, catch its raised hands on threads of light, let it
-// down swaying, and let go.
+// Let down by its sons (warsons.js): Phobos comes out of its crest and Deimos out of its shield, they take it under the arms, and
+// when it stands they go back in where they came from.
+const GO = 430;           // how long their way back takes, in ms
 async function bySons(g, spot, end, from) {
   const me = g.me, p = me.pose, s = me.s;
   setShape(me, 'normal', 'front');
-  Object.assign(p, { legs: from ? 'stand' : 'kick', eyes: from ? 'up' : 'wide', armL: 'up', armR: 'up' });
-  const t0 = clockNow(), sides = [-1, 1], come = from ? 460 : 360;   // they come for it while it stands, or as it falls
-  // Where each one is: swooping in from its side, then above its hand; then off up and away.
-  const start = sides.map(k => ({ x: me.x + k * 40 * s, y: me.y - 40 * s }));
+  Object.assign(p, { legs: from ? 'stand' : 'kick', eyes: from ? 'center' : 'wide', armL: 'side', armR: 'side' });
+  const t0 = clockNow(), come = from ? 460 : 360;               // they come while it stands, or as it falls
   let held = 0, off = null;
-  const handOf = i => { const h = handPoint(me, i ? 'R' : 'L'); return { x: h.x, y: h.y - s }; };
-  const at = (i, now) => {
-    const h = handOf(i), hand = { x: h.x + sides[i] * 3 * s, y: h.y - 10 * s };
-    if (off) {
-      const t = (now - off.t0) / 700, a = (i ? 0 : Math.PI) + t * 7;
-      return { x: off.x + Math.cos(a) * 9 * s * (1 - t * 0.3) + sides[i] * t * t * 30 * s, y: off.y - 8 * s + Math.sin(a) * 3 * s - t * t * 40 * s, alpha: 1 - t * t };
-    }
-    const k = easeInOut(clamp((now - t0) / come, 0, 1));
-    return { x: lerp(start[i].x, hand.x, k), y: lerp(start[i].y, hand.y, k) - Math.sin(Math.PI * k) * 6 * s, alpha: Math.min(1, (now - t0) / 200) };
-  };
-  const sons = { kind: 'sons', owner: me, alpha: 1, drawFront(now) {
-    [0, 1].forEach(i => {
-      const q = at(i, now);
-      if (q.alpha <= 0) return;
-      if (!off && now - t0 >= come) {                             // the thread of light down to its hand
-        const h = handOf(i), { glow, core } = SPIRITS[i], line = linePx(0, 0, Math.round((h.x - q.x) / s), Math.round((h.y - q.y) / s), '');
-        blit(line.map(([c, r], k) => [c, r, (k + Math.floor(now / 90)) % 3 ? glow : core]), q.x - s / 2, q.y - s / 2, s, now, null);
-      }
-      drawSpirit(i, q.x, q.y, 2 * s, q.alpha, now);
-    });
-  } };
-  props.add(sons);
+  const back = i => (off === null ? 0 : clamp((clockNow() - off - i * 110) / GO, 0, 1));
+  const sons = sonsProp(me, (i, now) => {
+    const side = i ? -1 : 1, hold = underArm(me, side), home = sonHome(me, i), at = { x: hold.x + side * (i ? 6 : 4) * s, y: hold.y - (i ? 10 : 11) * s };
+    // Out of its home and round to its side, and the same way back: Phobos over the top, Deimos from below.
+    const k = off === null ? easeInOut(clamp((now - t0) / come, 0, 1)) : 1 - easeInOut(back(i)), by = { x: at.x + side * 3 * s, y: i ? home.y + 2 * s : at.y - 12 * s };
+    if (k <= 0) return null;
+    const way = axis => lerp(lerp(home[axis], by[axis], k), lerp(by[axis], at[axis], k), k);
+    return { x: way('x'), y: way('y'), side, form: k * 1.3, hold: k === 1 && hold, ground: off === null ? undefined : me.y };
+  });
   try {
-    if (from) { await wait(come, g); held = come; }               // they take its hands, and off the edge it goes
-    end = await sinkTo(g, spot, end, { vy: from ? -10 * s : 0, sink: SINK * 0.9, caught: () => held >= come, each: (dt, left) => {
+    if (from) { await wait(come, g); held = come; }             // they take it, and off the edge it goes
+    end = await sinkTo(g, spot, end, { vy: from ? -10 * s : 0, sink: SINK * 0.9, caught: () => held >= come, each: dt => {
       held += dt * 1000;
-      if (held >= come && p.eyes !== 'down') { Object.assign(p, { legs: 'stand', eyes: 'down' }); pulse(me, 'stretch'); }
-      if (held >= come) me.rot = Math.sin((held - come) / 260) * 0.06;   // swaying gently between them
-      [0, 1].forEach(i => { if (Math.random() < 0.8) { const q = at(i, clockNow()); fx.emit({ kind: 'square', x: q.x + rand(-1, 1) * s, y: q.y + rand(-1, 1) * s, vx: rand(-2, 2) * s, vy: -rand(2, 8) * s, life: rand(300, 520), size: rand(0.5, 0.9), color: pick(SPIRITS[i] ? [SPIRITS[i].glow, SPIRITS[i].core] : ['#FFFFFF']), shrink: true, fade: 0.8 }); } });
+      if (held < come) return;
+      if (p.eyes !== 'down') { Object.assign(p, { legs: 'stand', eyes: 'down' }); pulse(me, 'stretch'); }
+      me.rot = Math.sin((held - come) / 260) * 0.06;            // swaying gently between them
     } });
-    // Down, and they let go and circle off.
+    // Down, and they let go and go home.
     me.rot = 0;
-    off = { t0: clockNow(), x: me.x, y: me.y - 8 * s };
+    off = clockNow();
     pulse(me, 'squash');
-    Object.assign(p, { armL: 'side', armR: 'side', eyes: 'up' });
+    p.eyes = 'up';
     fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 300);
-    await wait(720, g);
+    for (const i of [0, 1]) {
+      while (back(i) < 1) await tick(g);
+      const home = sonHome(me, i);
+      sonPuff(me, i, home.x, home.y, 7, 7);
+      fx.star(home.x, home.y, 380);
+    }
+    await wait(180, g);
   } finally { props.delete(sons); me.rot = 0; }
   p.eyes = 'center';
 }
@@ -184,7 +176,7 @@ export default {
       pulse(me, 'squash');
       fx.burst(me.x, me.y, s, DUST, 6, 5, 0, 300);
       await wait(200, g);
-    } else if (chance(0.35)) await bySons(g, spot, end, from);
+    } else if (another(me, 'descend', { sons: 0.35, wind: 0.65 }) === 'sons') await bySons(g, spot, end, from);
     else await onTheWind(g, spot, end, from);
     setShape(me, 'normal', 'front');
     await wait(150, g);

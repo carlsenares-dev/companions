@@ -16,7 +16,7 @@ import { turnTo } from './jump.js';
 const OVER = 5;                  // rows of its "drape" look that hang below the edge
 
 // Shows a look at its own size.
-export function show(me, look) {
+function show(me, look) {
   const art = me.design.body.variants[look].art;
   Object.assign(me.pose, { variant: look, sit: false, legs: 'none', armL: 'none', armR: 'none' });
   me.target = { bw: art[0].length, bh: art.length, leg: 0, view: 'front', face: me.face };

@@ -13,7 +13,7 @@
 // every run token (his first), for the gallery.
 
 import { clockNow } from '../clock.js';
-import { env, tick, wait, animate, lerp, pick, chance, easeOut, easeInOut, may } from '../core.js';
+import { env, tick, wait, animate, lerp, chance, easeOut, easeInOut, may } from '../core.js';
 import { cast, setShape, pulse, fits } from '../companion.js';
 import { travelTo, baseOf } from '../travel.js';
 import { FLOOR, castleLeft, visibleOn } from '../world.js';
@@ -23,6 +23,7 @@ import { props } from '../stage.js';
 import { sprite, blit } from '../pixels.js';
 import { say } from '../speech.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { free, asOne } from './company.js';
 import { roomBeside } from './roombeside.js';
 import { roomierSide, nowhereToPut, tight } from './endsof.js';
@@ -212,7 +213,7 @@ async function listen(g, seat, box, show) {
 }
 
 // The telling, with every run token: his first, then the friends'.
-export async function story([g, ...friends], tale = pick(TALES), place = null) {
+export async function story([g, ...friends], tale = another(g.me, 'storybox', TALES), place = null) {
   const me = g.me, p = me.pose;
   standHere(me);
   const room = place || roomBeside(me, BOX, { gap: 5 });
@@ -296,6 +297,6 @@ export default {
     const due = !g.together && clockNow() - (me.storyAt ?? -Infinity) > AGAIN * gatherings().wait && (!me.idle || chance(0.7));
     const friends = due ? cast.filter(o => free(me, o)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)).slice(0, LISTENERS) : [];
     if (friends.length && hooks.playWith?.(me, friends, asOne(tokens => story(tokens)))) { me.storyAt = clockNow(); return; }
-    await story([g], pick(TALES), room);
+    await story([g], undefined, room);
   },
 };
