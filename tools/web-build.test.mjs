@@ -1,17 +1,19 @@
 // What the website's build puts where (web/build.mjs): the shared script holds nothing that grows with each companion.
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { ability } from '../engine/abilities.js';
 import { IDLE_REACH } from '../engine/idle-reach-data.js';
+import { loadApart } from '../engine/load-apart.js';
 import { PLANS } from '../engine/plans.js';
-import { CARE_USES, companionParts } from '../web/parts.mjs';
+import { CARE_USES, companionIds, companionParts, designFiles } from '../web/parts.mjs';
 import { BoundsCanvas } from './lib/bounds-canvas.mjs';
 import { buildWith } from './lib/build-with.mjs';
 import { FULL } from './lib/hostile-designs.mjs';
@@ -28,6 +30,16 @@ const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
+
+// The website's script with Bit alone, for the tests that only read it: built once, for the first of them.
+let bitAlone = null;
+after(() => bitAlone && rm(bitAlone, { recursive: true, force: true }));
+function withBit() {
+  if (bitAlone) return bitAlone;
+  bitAlone = realpathSync(mkdtempSync(path.join(tmpdir(), 'web-build-')));
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(bitAlone, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  return bitAlone;
+}
 
 test("a companion's file brings how far its idle animations reach, and the script takes them from there", async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
@@ -67,9 +79,7 @@ test('only a run without its own tag looks for one file address by name', async 
 });
 
 test('the maps say where the sources are in the repository, wherever the script is written, and nothing of the folders around it', async t => {
-  const folder = await realpath(await mkdtemp(path.join(tmpdir(), 'web-build-')));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const folder = withBit();
   const maps = (await readdir(folder, { recursive: true })).filter(name => name.endsWith('.map'));
   assert.ok(maps.length > 5, `${maps.length} maps`);
   for (const name of maps) {
@@ -129,11 +139,26 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(CATALOG, await Promise.all(ids.map(async id => { const { name, group = 'Others' } = await read(id); return { id, name, group }; })));
   const there = new Set(await readdir(path.join(folder, 'companions')));
   for (const [name, file] of Object.entries(FILES)) assert.ok(file.startsWith(name + '-') && there.has(file), file);
-  for (const name of [...ids, 'designs', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
+  for (const name of [...ids, 'designs-0', 'menu', 'colors', 'modes', 'fights', 'together', 'sky', 'pests', 'pointer', 'made', 'directed', 'snow', 'lang-de', 'lang-de-menu', 'lang-zh-Hans']) assert.ok(FILES[name], name);
   const fileSize = async file => gzipSync(await readFile(path.join(folder, 'companions', file)), { level: 9 }).length;
   const pointerSize = await fileSize(FILES.pointer);
   const helpers = [...there].find(name => /^pointer-moves-[A-Z0-9]{8}\.js$/.test(name));
   t.diagnostic(`Pointer play: ${pointerSize} bytes gzip, ${pointerSize + await fileSize(helpers)} with its helpers`);
+  // What a companion's file takes of the engine comes from the script, in a few lines for each module. Those that most companions take are
+  // one file together (TOGETHER in web/build.mjs): each by itself they were a dozen requests for a page with one companion.
+  const texts = new Map(await Promise.all([...there].filter(file => file.endsWith('.js')).map(async file => [file, await readFile(path.join(folder, 'companions', file), 'utf8')])));
+  const besides = (file, all = new Set()) => { if (!all.has(file) && texts.has(file)) { all.add(file); for (const [, next] of texts.get(file).matchAll(/(?:from|import) ?"\.\/([^"]+\.js)"/g)) besides(next, all); } return all; };
+  const takenBy = new Map(), holds = new Map();
+  // (The helpers of the play with the pointer are built apart and take it for themselves.)
+  for (const id of ids) for (const file of besides(FILES[id])) if (!file.startsWith('pointer-moves-')) for (const [, module] of texts.get(file).matchAll(/\["(engine\/[\w/-]+\.js)"\]/g)) {
+    takenBy.set(module, (takenBy.get(module) ?? new Set()).add(id));
+    holds.set(module, (holds.get(module) ?? new Set()).add(file));
+  }
+  const often = [...takenBy].filter(([, by]) => by.size > ids.length * 3 / 4).map(([module]) => module).sort();
+  assert.ok(often.includes('engine/core.js') && often.length > 10, String(often));
+  const [together] = holds.get('engine/core.js');
+  assert.deepEqual(often.filter(module => holds.get(module).size > 1 || !holds.get(module).has(together)), [], 'most companions take these of the engine, and not all from one file: add them to TOGETHER in web/build.mjs');
+  t.diagnostic(`The frog: ${besides(FILES.frog).size} files`);
   // The script and the mode part use the same screen and cast.
   for (const file of ['engine/modes.js', 'web/records-later.js', 'web/modes-later.js'])
     assert.ok(sources.some(name => name.endsWith(file)), file);
@@ -158,6 +183,105 @@ test('the script knows every companion by name and group, in the order of the li
   assert.deepEqual(sources.filter(name => /engine\/pest/.test(name)).map(name => path.basename(name)), ['pests.js']);
 });
 
+test('the designs alone are in a file for each group of companions, in more than one where a group is large, and everybody is in exactly one', async () => {
+  const ids = await companionIds(), { designs } = await companionParts(ids), files = designFiles(designs), groupOf = id => designs[id].group || 'Others';
+  assert.deepEqual(files.flatMap(file => file.ids).sort(), [...ids].sort());
+  assert.deepEqual(files.filter(({ group, ids }) => !ids.length || ids.some(id => groupOf(id) !== group)), []);
+  assert.deepEqual([...new Set(files.map(({ group }) => group))], [...new Set(ids.map(groupOf))]);
+  for (const { ids, source } of files) for (const [id, design] of Object.entries(designs)) assert.equal(source.includes(JSON.stringify(design)), ids.includes(id), id);
+  assert.deepEqual(designFiles(structuredClone(designs)), files, 'the same designs are put into the same files');
+  // (Made up, 1000 letters in a file: each of these has some 450 of its own.)
+  const made = (id, group, text = id.repeat(200)) => [id, { id, name: id, group, about: text }], all = [made('a1', 'A'), made('b1', 'B'), made('a2', 'A'), made('a3', 'A'), made('c1'), made('a4', 'A')];
+  const inFiles = list => designFiles(Object.fromEntries(list), 1000).map(({ group, ids }) => [group, ids.join()]);
+  assert.deepEqual(inFiles(all), [['A', 'a1,a2'], ['A', 'a3,a4'], ['B', 'b1'], ['Others', 'c1']]);
+  assert.deepEqual(inFiles([...all, made('a5', 'A')]), [['A', 'a1,a2'], ['A', 'a3,a4'], ['A', 'a5'], ['B', 'b1'], ['Others', 'c1']], 'one more moves nobody else');
+  assert.deepEqual(inFiles([made('a1', 'A'), made('a2', 'A', 'x'.repeat(5000)), made('a3', 'A')]), [['A', 'a1'], ['A', 'a2'], ['A', 'a3']], 'a very large one is in a file of its own');
+  assert.deepEqual(inFiles(['a1', 'a2', 'a3', 'a4'].map(id => made(id, 'A', 'x'.repeat(800)))), [['A', 'a1,a2,a3,a4']], 'what they have in common counts once');
+});
+
+test('a design alone brings the one file it is in, several the files of each side by side, none twice, and one that could not be had is asked for again', async t => {
+  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-')), parts = path.join(folder, 'companions');
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  execFileSync(process.execPath, ['web/build.mjs', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8')), text = sourcesContent[sources.findIndex(name => name.endsWith('web/designs.js'))];
+  const ids = await companionIds(), { designs } = await companionParts(ids), files = (await readdir(parts)).filter(name => /^designs-.*\.js$/.test(name));
+  // The files take the engine from the script: here it's the real one.
+  const modules = globalThis[Symbol.for('companions.modules')] = {};
+  t.after(() => { delete globalThis[Symbol.for('companions.modules')]; });
+  for (const file of (await readdir(parts)).filter(name => name.endsWith('.js'))) for (const [, name] of (await readFile(path.join(parts, file), 'utf8')).matchAll(/\?\.\["(engine\/[\w/-]+\.js)"\]/g)) modules[name] ??= await import(`../${name}`);
+  // The script's loader in a page of its own. An address is asked for once there, and one that failed stays failed (as in Safari).
+  const source = (text.slice(text.indexOf('const GROUPS'), text.indexOf('const SRC')) + text.slice(text.indexOf('const tried'))).replace('import(', 'come(').replaceAll('export ', '');
+  function open() {
+    const asked = [], addresses = new Map(), down = new Set(), nothing = () => {};
+    const bring = async file => { if (down.has(file.split('?')[0])) throw new Error('no network'); return file.startsWith('designs-') ? import(pathToFileURL(path.join(parts, file.split('?')[0]))) : { design: file, abilities: {}, extra: {} }; };
+    const come = url => { const file = url.slice(url.lastIndexOf('/') + 1); if (!addresses.has(file)) { asked.push(file); addresses.set(file, bring(file)); } return addresses.get(file); };
+    return { asked, down, ...new Function('come', 'SRC', 'share', 'takeCare', 'takeFlight', 'takeWays', 'IDLE_REACH', 'registerDesigns', 'registerAbilities', `${source} return { load, fileOf: id => FILES[DESIGNS[id]] };`)(
+      come, 'https://example.org/c/companions.min.js', nothing, nothing, nothing, nothing, {}, nothing, nothing) };
+  }
+  const page = open(), alone = { moves: false }, groups = Map.groupBy(ids, id => designs[id].group), [[one], [two], [three]] = [...groups.values()];
+  assert.deepEqual([...new Set(ids.map(page.fileOf))].sort(), [...files].sort(), 'the script knows every file there is');
+  assert.deepEqual([await page.load([one], alone), page.asked], [{ [one]: designs[one] }, [page.fileOf(one)]], 'one design, one file');
+  const other = open(), several = other.load([one, two, three], alone);
+  assert.deepEqual([...other.asked].sort(), [one, two, three].map(page.fileOf).sort(), 'three groups: three files, all asked for before the first has come');
+  assert.deepEqual(Object.keys(await several).sort(), [one, two, three].sort());
+  const [now, again] = await Promise.all([other.load(ids, alone), other.load(ids, alone)]);
+  assert.deepEqual(now, designs);
+  assert.deepEqual(again, designs);
+  assert.deepEqual([...other.asked].sort(), [...files].sort(), 'each file once');
+  assert.deepEqual(await other.load(['nobody', 'menu'], alone), {});
+  await other.load([one], { moves: true });
+  assert.deepEqual(other.asked.slice(files.length).map(file => file.replace(/-[A-Z0-9]{8}\.js$/, '')), [one], 'with its moves it comes in its own file');
+
+  // (As the runtime asks: engine/load-apart.js.)
+  const torn = open(), lost = torn.fileOf(two), theirs = ids.filter(id => torn.fileOf(id) === lost), missed = new Map();
+  torn.down.add(lost);
+  const found = await loadApart(torn.load, ids, alone, missed);
+  assert.deepEqual([Object.keys(found).sort(), [...missed.keys()].sort()], [ids.filter(id => !theirs.includes(id)).sort(), [...theirs].sort()], 'only those in the file that failed are missing');
+  assert.deepEqual([...torn.asked].sort(), [...files, lost + '?again=1'].sort());
+  torn.down.clear();
+  torn.asked.length = 0;
+  assert.deepEqual(Object.keys(await loadApart(torn.load, [...missed.keys()], alone)).sort(), [...theirs].sort());
+  assert.deepEqual(torn.asked, [lost + '?again=2'], 'the next time only that one, at an address that has not failed');
+});
+
+test('the files with the designs have a new address when one of them changes, and one that gets too large stops the build', async t => {
+  const own = async id => JSON.parse(await readFile(path.join(ROOT, 'companions', id, 'design.json'), 'utf8')), wren = { ...await own('bit'), id: 'wren', name: 'Wren', group: 'Critters' };
+  const lettersIn = more => {
+    const { parts, files, sources } = buildWith(t, more, ['bit', 'wren']), theirs = files.filter(file => file.startsWith('designs-'));
+    for (const file of theirs) assert.ok(readFileSync(path.join(parts, file), 'utf8').endsWith(`//# sourceMappingURL=${file}.map\n`) && sources(file).length, `${file} names its map`);
+    const names = theirs.map(file => file.match(/^(designs-\d)-([A-Z0-9]{8})\.js$/).slice(1)).sort();
+    assert.deepEqual(names.map(([name]) => name), ['designs-0', 'designs-1']);
+    assert.equal(new Set(names.map(([, letters]) => letters)).size, 1, 'the same letters in all their names');
+    return names[0][1];
+  };
+  assert.notEqual(lettersIn([wren]), lettersIn([{ ...wren, about: 'Another text' }]));
+  const noise = Array.from({ length: 1600 }, (_, i) => createHash('sha256').update(String(i)).digest('base64')).join('');
+  assert.throws(() => buildWith(t, [{ ...wren, about: noise }], ['bit', 'wren']), /designs of Critters \(wren to wren\) is over budget/);
+  // What a file imports counts, too: this one is within the limit by itself, and not with the code for a companion drawn with care.
+  const careful = { ...await own('almost'), id: 'wren', name: 'Wren', group: 'Critters', about: noise.slice(0, 52000) };
+  const alone = gzipSync(JSON.stringify(careful), { level: 9 }).length;
+  assert.ok(alone > 40000 && alone < 44000, `${alone} bytes by itself`);
+  assert.throws(() => buildWith(t, [careful], ['bit', 'wren']), /designs of Critters \(wren to wren\) is over budget by .* with what it shares/);
+});
+
+test('the build stops when a design has another id than its folder, is in two of the files with designs or in none, or a file has no size', async t => {
+  const wren = { ...JSON.parse(await readFile(path.join(ROOT, 'companions/bit/design.json'), 'utf8')), id: 'wren', name: 'Wren', group: 'Critters' };
+  const build = change => buildWith(t, [wren], ['bit', 'wren'], change);
+  // (A line of the build in the copy of the repository, written wrong.)
+  const wrong = (file, line, instead) => tree => {
+    const at = path.join(tree, file), text = readFileSync(at, 'utf8');
+    assert.equal(text.split(line).length, 2, `${file} has the line once: ${line}`);
+    writeFileSync(at, text.replace(line, () => instead));
+  };
+  assert.throws(() => build(tree => writeFileSync(path.join(tree, 'companions/wren/design.json'), JSON.stringify({ ...wren, id: 'robin' }))), /companions\/wren\/design\.json has the id robin/);
+  const line = 'ids: Object.keys(designs), source', inFiles = ids => wrong('web/parts.mjs', line, `ids: ${ids}, source`);
+  assert.throws(() => build(inFiles("[...Object.keys(designs), 'bit']")), /The design of bit is in 2 of the files with designs/);
+  assert.throws(() => build(inFiles("Object.keys(designs).filter(id => id !== 'wren')")), /The design of wren is in 0 of the files with designs/);
+  assert.throws(() => build(wrong('web/build.mjs', 'const rel = sameLetters(path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\'));', 'const rel = path.relative(partsDir, path.resolve(file)).split(path.sep).join(\'/\');')),
+    /The build wrote no file called designs-\d-[A-Z0-9]{8}\.js, so its size can't be counted/);
+  assert.equal(build(null).files.filter(file => file.startsWith('designs-')).length, 2, 'as it is, it builds');
+});
+
 test('the table of the attacks\' times says the same once it is packed', async () => {
   const { TIMES } = await import('../engine/fight-times.js'), { packedTimes } = await import('../web/packed-times.mjs');
   const packed = await import('data:text/javascript,' + encodeURIComponent(packedTimes(TIMES)));
@@ -168,9 +292,7 @@ test('the table of the attacks\' times says the same once it is packed', async (
 
 // (Everything a visitor's page gets when a duel is due, and when it asks for snow. It may grow, but not unnoticed.)
 test('the fights, the plain blows with them, are a file of their own and stay small; so does the snow', async t => {
-  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  spawnSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: 'ignore' });   // (whether the script itself keeps to its budget is another test's)
+  const folder = withBit();
   const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js'));
@@ -200,9 +322,7 @@ test('the fights, the plain blows with them, are a file of their own and stay sm
 });
 
 test('of its modules the script lists for its files what one of them uses, and nothing more', async t => {
-  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const folder = withBit();
   const script = await readFile(path.join(folder, 'c.js'), 'utf8'), parts = path.join(folder, 'companions'), literal = text => text.replace(/[$.]/g, '\\$&');
   // Plain entries list the names directly. Live entries name the module with its export getters.
   const lists = {}, takes = {}, inOrder = of => Object.fromEntries(Object.entries(of).sort().map(([module, names]) => [module, [...names].sort()]));
@@ -223,9 +343,7 @@ test('of its modules the script lists for its files what one of them uses, and n
 });
 
 test('the script leaves out what only some companions or hosts need, and says so when skins somebody made are asked for', async t => {
-  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const folder = withBit();
   const { sources, sourcesContent } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // Fitting and following skins and hats somebody made (no website has any), playing animations somebody drew, what only a player
   // skin or a move that paints itself over asks for.
@@ -320,14 +438,14 @@ test('a companion called like something the script has a part for has its own fi
   const text = await readFile(path.join(parts, own[0]), 'utf8');
   assert.match(text, /\bas design\b/);
   assert.ok(text.includes(JSON.stringify(design.name)), 'its design is in it');
-  for (const id of ['menu', 'designs']) assert.throws(() => buildWith(t, [{ ...design, id }], [id]), /Command failed/, id);
+  for (const id of ['menu', 'designs', 'designs-0']) assert.throws(() => buildWith(t, [{ ...design, id }], [id]), /Command failed/, id);
   assert.throws(() => buildWith(t, [{ ...design, id: 'pair', name: 'Salt, Pepper' }], ['pair']), /Command failed/, 'nor can a name have what separates them in the script');
 });
 
 test('a companion drawn with care brings the code for it, and the script has only empty functions', async t => {
   const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,almost', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit,almost,chrome', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
   const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8')), parts = path.join(folder, 'companions');
   const inScript = map.sourcesContent[map.sources.findIndex(name => name.endsWith('engine/careful.js'))];
   assert.match(inScript, /takeCare/);
@@ -341,7 +459,11 @@ test('a companion drawn with care brings the code for it, and the script has onl
   assert.ok(!('engine/careful.js' in modules), 'no file asks the script for it');
   const partOf = async id => import(pathToFileURL(path.join(parts, files.find(name => name.startsWith(id + '-')))));
   assert.equal((await partOf('bit')).care, undefined);
-  for (const id of ['almost', 'designs']) assert.deepEqual(Object.keys((await partOf(id)).care).sort(), [...CARE_USES].sort(), id);
+  assert.deepEqual(Object.keys((await partOf('almost')).care).sort(), [...CARE_USES].sort());
+  // So does the file with the designs of its group, and only that one.
+  const alone = await Promise.all(files.filter(name => name.startsWith('designs-')).map(name => import(pathToFileURL(path.join(parts, name)))));
+  assert.deepEqual(alone.map(part => [Object.keys(part.default).sort().join(), !!part.care]).sort(), [['almost,bit', true], ['chrome', false]]);
+  assert.deepEqual(Object.keys(alone.find(part => part.care).care).sort(), [...CARE_USES].sort());
   // Everything rig.js takes from it is there.
   const used = (await readFile(path.join(ROOT, 'engine/rig.js'), 'utf8')).match(/import \{([^}]+)\} from '\.\/careful\.js'/)[1].split(',').map(name => name.trim());
   assert.deepEqual(used.sort(), [...CARE_USES].sort());
@@ -401,9 +523,7 @@ test("a companion's file has nothing of its own way with snow, and says it never
 });
 
 test('the script has no weather, and something in its place with all the runtime asks of it', async t => {
-  const folder = await mkdtemp(path.join(tmpdir(), 'web-build-'));
-  t.after(() => rm(folder, { recursive: true, force: true }));
-  execFileSync(process.execPath, ['web/build.mjs', '--only', 'bit', '--out', path.join(folder, 'c.js')], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  const folder = withBit();
   const map = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
   // What a page's snow brings (web/snow.js) has something in its place that answers as the real ones do without any weather, and passes on to them once they are there.
   await writeFile(path.join(folder, 'later.mjs'), map.sourcesContent[map.sources.findIndex(name => name.endsWith('web/snow-later.js'))]);

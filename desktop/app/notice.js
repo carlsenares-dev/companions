@@ -1,5 +1,5 @@
 // What the app has to tell everybody once and somebody has to have read: that some animations flash (FLASHING_NOTICE in
-// src-tauri/src/panel.rs). A companion says it in a bubble with a button, "Got it", and it stays until somebody clicks that, or
+// src-tauri/src/panel.rs). A companion says it in a bubble with a button, "Close", and it stays until somebody clicks that, or
 // anywhere on the bubble or on the companion. Only that click counts (`read`). Cut short in any way (somebody picks the companion up,
 // its window closes, it's taken off the screen) it comes again once one is free, the same one before any other. While the screen is
 // paused it only waits.
@@ -71,7 +71,7 @@ export function createNotice({ runtime, text, free, waits = () => false, wanted,
   }
 
   async function stands(g, mine, clickable) {
-    const bubble = await speak(g, text, { letters: 26, hint: true, button: saying('Got it') }), at = from = clockNow();
+    const bubble = await speak(g, text, { letters: 26, hint: true, button: saying('Close') }), at = from = clockNow();
     firstAt ??= at;
     const isSeen = (at = clockNow()) => at - from >= SEEN;
     const isOn = ({ x, y }) => { const b = bubble.area(); return !!b && x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height; };

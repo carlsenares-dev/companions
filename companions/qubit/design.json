@@ -680,18 +680,13 @@
       "splitfall"
     ],
     "no": [
-      "lean",
-      "lounge",
-      "sunglasses",
-      "chair",
-      "think"
+      "lean"
     ],
     "attack": "qubitfight",
     "sleep": "qubitnap",
     "idle": [
       "superposition",
-      "entangle",
-      "slowswirl"
+      "entangle"
     ],
     "pointer": "observed"
   },

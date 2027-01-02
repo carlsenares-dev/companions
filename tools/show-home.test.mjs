@@ -6,7 +6,7 @@ import { live } from './lib/live.mjs';
 
 // The floor ends where the castle begins (engine/world.js).
 const HOME = { x: 1480, doorX: 1530, scale: 3 };
-for (const [key, does, ids] of [['nap', me => me.sleeping, ['bit', 'ghost']], ['think', me => me.think, ['duck', 'cat']]]) for (const id of ids) test(`${id} is at home and asked for "${key}": it comes out and does that`, async () => {
+for (const [key, does] of [['nap', me => me.sleeping], ['think', me => me.think]]) for (const id of ['bit', 'ghost']) test(`${id} is at home and asked for "${key}": it comes out and does that`, async () => {
   const world = await live([id], { home: HOME, seed: `home ${id}` });
   try {
     const me = world.me(id), asks = key => { const it = { answer: null }; world.runtime.showMe.play(id, key).then(what => { it.answer = what; }); return it; };
