@@ -29,7 +29,7 @@ import { flip, sizeTo, colorOf, overHead } from './glyphlooks.js';
 const AGAIN = 2.5 * 60000;       // with Cursor at most once in this long (ms), at normal activity
 const PICK = '#3D7FE0';          // selected text's blue
 const BUTTONS = ['B', 'I', 'U'];
-export const SLANT = 0.16;       // its lean, italic (radians)
+const SLANT = 0.16;              // its lean, italic (radians)
 
 // Its own typefaces: its own skins with drawings of their own (none that somebody made for themselves).
 const typefaces = me => Object.keys(me.design.skins || {}).filter(k => me.design.skins[k].body && !k.startsWith('my-'));

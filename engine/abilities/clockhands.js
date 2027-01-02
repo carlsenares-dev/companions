@@ -3,8 +3,7 @@
 // back at its end, cut short or not (realTime). A time here is a number of ms, as Date.now() gives it, so the two hands
 // always stand as they would at that time. Not an ability itself.
 
-import { animate, easeInOut, lerp } from '../core.js';
-import { dialTurns } from '../clock.js';
+import { animate, lerp } from '../core.js';
 
 export const HOUR = 3600000, MINUTE = 60000;
 // companion -> how many ms its clock is ahead of the real time (a picture of another time of day).
@@ -29,17 +28,4 @@ export const awayFrom = (me, hour, minute) => Math.min(dial(me, hour, minute) - 
 export async function turnHands(g, time, ms, ease = t => t) {
   const from = shownTime(g.me);
   await animate(ms, g, t => setHands(g.me, lerp(from, time, ease(t))));
-}
-
-export const restingTime = me => dialTurns(shownTime(me));
-
-// Each hand takes the shorter way around the dial.
-export function poseHands(g, ms, to) {
-  const { me } = g, p = me.pose, from = p.handTurns ?? restingTime(me);
-  return animate(ms, g, t => {
-    p.handTurns = to().map((end, i) => {
-      const step = ((end - from[i] + 1.5) % 1 + 1) % 1 - 0.5;
-      return from[i] + step * easeInOut(t);
-    });
-  });
 }

@@ -19,12 +19,11 @@ const PAINT = '#ff5fa2', MINE = 'my-aaaaaaaaaaaa', LETTER = 'Ā';
 const load = id => JSON.parse(fs.readFileSync(new URL(`../companions/${id}/design.json`, import.meta.url)));
 
 // [col, row] of its plain drawing (or of the one with that key) painted, in every drawing from the front that has the
-// same letter there and the same size. One from the side, of another size, of an arm, a leg, a tail, or of what lies behind it: in that drawing alone.
-const alone = ({ art, variants }, key) => { const own = key === 'front' ? art : /^front\.\w+$/.test(key) && variants?.[key.slice(6)]?.art; return !own || own.length !== art.length || own[0].length !== art[0].length; };
+// same letter there and the same size. One of an arm, a leg, a tail, or of what lies behind it: in that drawing alone.
+const isLimb = key => !/^(front|side|left)\b/.test(key);
 function both(d, skin, [col, row, key = 'front']) {
-  const own = d.skins?.[skin] || { label: 'Its own colors' }, worn = { ...d.body, ...own.body, side: { ...d.body.side, ...own.body?.side } };
-  if (alone(worn, key)) return bothOfOne(d, skin, col, row, key);
-  const letter = drawingOf(worn, key)[row][col];
+  if (isLimb(key)) return bothOfLimb(d, skin, col, row, key);
+  const own = d.skins?.[skin] || { label: 'Its own colors' }, worn = { ...d.body, ...own.body, side: { ...d.body.side, ...own.body?.side } }, letter = drawingOf(worn, key)[row][col];
   const keys = ['front', ...Object.keys(worn.variants || {}).map(name => `front.${name}`)].filter(key => { const art = drawingOf(worn, key); return art && art.length === worn.art.length && art[row][col] === letter && art[0].length === worn.art[0].length; });
   const put = (art, ch, fill) => art.map((line, r) => [...line].map((was, c) => (r === row && c === col ? ch : fill ?? was)).join(''));
   const ink = { colors: { a: PAINT }, plain: {}, drawings: Object.fromEntries(keys.map(key => [key, put(drawingOf(worn, key), 'a', '.')])) };
@@ -33,14 +32,12 @@ function both(d, skin, [col, row, key = 'front']) {
   return { letter, inked: { ...own, ink }, lettered: { ...own, body, colors: { ...own.colors, [LETTER]: PAINT }, ...(opacity?.[letter] && { opacity: { ...opacity, [LETTER]: opacity[letter] } }) } };
 }
 
-function bothOfOne(d, skin, col, row, key) {
+function bothOfLimb(d, skin, col, row, key) {
   const own = d.skins?.[skin] || { label: 'Its own colors' }, design = { ...d, skins: { ...d.skins, [MINE]: own } }, { arms, legs, side, behind, variants } = structuredClone(lookFor(design, MINE).design?.body || d.body), body = { arms, legs, side, behind, ...(variants && { variants }) };
   const rows = drawingOf(body, key), letter = rows[row][col], put = (ch, fill) => rows.map((line, r) => [...line].map((was, c) => (r === row && c === col ? ch : fill ?? was)).join(''));
   const ink = { colors: { a: PAINT }, plain: {}, drawings: { [key]: put('a', '.') } };
   rows.splice(0, rows.length, ...put(LETTER));
-  // (A hat's letters go along with it: so does the one in place of one of those.)
-  const hat = own.body?.hat ?? d.body.hat, wears = hat?.letters?.includes(letter) && { hat: { ...hat, letters: [...hat.letters, LETTER] } };
-  return { letter, inked: { ...own, ink }, lettered: { ...own, body: { ...own.body, ...body, ...wears }, colors: { ...own.colors, [LETTER]: PAINT } } };
+  return { letter, inked: { ...own, ink }, lettered: { ...own, body: { ...own.body, ...body }, colors: { ...own.colors, [LETTER]: PAINT } } };
 }
 
 // What it does: a move of its own by its key (a way to travel: up on a window, and down again), "walk" or "sleep".
@@ -69,22 +66,7 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['octopus', 'original', null, ['camouflage']], ['docker', 'original', [6, 0], ['calmwater']], ['almost', 'original', [1, 0], ['slosh']], ['mine', 'original', [7, 14], ['spikesin']], ['cactus', 'original', null, ['seasons']], ['persephone', 'original', null, ['seasons']], ['dino', 'original', null, ['nightfall']],
   // Arms, legs and tails: where a move draws them itself, and where the rig does. (The dog's legs have a drawing each, the jackal's all one.)
   ['zombie', 'original', [0, 1, 'armR']], ['zombie', 'original', [1, 3, 'arm'], ['walk', 'loosearm']], ['kratt', 'original', [1, 4, 'armR']], ['kratt', 'original', [0, 5, 'arm']], ['kratt', 'original', [0, 2, 'leg']], ['kratt', 'original', [6, 13], ['fallapart']],
-  ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide.0'], ['walk', 'zoomies']], ['blue-jackal', 'original', [0, 1, 'legSide'], ['walk']], ['blue-jackal', 'original', [0, 1, 'leg'], ['brownspot']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']],
-  // Ways of relaxing that draw a part of it themselves.
-  ['ahuizotl', 'original', [0, 0, 'tail'], ['tailpat']], ['ahuizotl', 'original', [2, 3, 'tailTip'], ['tailpat']], ['camelia', 'original', [2, 0, 'behind.2'], ['slowwings']], ['cupid', 'original', [1, 1, 'sideBehind.belly.0'], ['cloudbelly']],
-  ['elf', 'original', [1, 1, 'legSide'], ['shoeout']], ['odd-sock', 'original', [1, 0, 'behind.drape.0'], ['warmradiator']], ['obsidian', 'original', [6, 2], ['slowfacets']], ['robin-hood', 'original', [2, 0, 'side.nobow'], ['hatnap']],
-  ['robin-hood', 'original', [1, 3, 'arm'], ['hatnap']], ['nota-bot', 'original', [4, 8], ['untick']], ['paint', 'original', [11, 6], ['paintsunset']], ['hermit-crab', 'original', [2, 4, 'front.empty'], ['outofshell']],
-  ['mona-lisa', 'original', [4, 12], ['windowsill']], ['mona-lisa', 'original', [8, 12], ['windowsill']], ['fox', 'original', [6, 0, 'side.curl'], ['eartwist']], ['wolpertinger', 'original', [0, 1, 'leg'], ['antlershine']],
-  ['byte', 'original', [1, 1], ['backtoback']], ['nutcracker', 'original', [7, 10, 'side'], ['atease']], ['nutcracker', 'original', [6, 11, 'side'], ['atease']], ['ziggy', 'original', [16, 8, 'side.curl'], ['warmpatch']],
-  ['duo', 'original', [2, 4, 'side'], ['owlturn']], ['duo', 'original', [9, 6, 'side'], ['owlturn']],
-  ['clippy', 'original', [4, 13, 'front.wire'], ['straightwire']],
-  ['lag', 'original', [6, 7, 'front.talk'], ['lateyawn']], ['chicken-hut', 'original', [6, 11], ['soupsteam']],
-  ['jack-o-lantern', 'original', [1, 5], ['lowcandle']], ['jellyfish', 'original', [5, 2], ['heartpulse']],
-  ['qubit', 'original', [5, 4], ['slowswirl']], ['sheep', 'original', [5, 6, 'side'], ['tinycloud']],
-  ['octopus', 'original', [0, 11], ['spillnoodles']], ['teams', 'original', [5, 1], ['quietchat']],
-  ['wolpertinger', 'original', [1, 0], ['antlershine']],
-  // (Turned over, all of it is the other way up, with its paint.)
-  ['hourglass', 'original', [4, 1]], ['hourglass', 'original', [9, 11], ['walk', 'sandstream']]];
+  ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide.0'], ['walk', 'zoomies']], ['blue-jackal', 'original', [0, 1, 'legSide'], ['walk']], ['blue-jackal', 'original', [0, 1, 'leg'], ['brownspot']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),

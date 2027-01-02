@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { capture } from './recording.mjs';
+import { capture, digests } from './recording.mjs';
 import { compare, readManifest } from './recording/format.mjs';
 
 const cli = fileURLToPath(new URL('./recording.mjs', import.meta.url));
@@ -72,6 +72,27 @@ test('recordings repeat and identify six independent source changes', async t =>
   const other = run(['--compare', baseline, '--seconds', '2']);
   assert.equal(other.status, 1, other.stderr);
   assert.match(other.stdout, /^Recording settings differ/);
+});
+
+test('the short output of a scene with a mode shows one changed frame, and one changed number of a row', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'recording-test-')), copy = join(dir, 'copy.js'), scene = 'mode-ambient', seconds = 329;
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { tens: before } = digests(scene, seconds);
+  assert.equal(before.length, 33);
+  assert.deepEqual(digests(scene, seconds).tens, before, 'the same twice');
+  const now = (path, line, change) => {
+    const source = readFileSync(new URL(path, root), 'utf8');
+    assert.equal(source.split(line).length, 2, 'one source location');
+    writeFileSync(copy, source.replace(line, change));
+    return digests(scene, seconds, { override: { path, file: copy } }).tens.filter((ten, i) => String(ten) !== String(before[i])).map(([at]) => at);
+  };
+  // One picture left out, five minutes in: these ten seconds are others, and no more.
+  assert.deepEqual(now('engine/companion.js', 'if (standsStill(me)) now = 0;', "if (me.design.id === 'terminal' && !globalThis.leftOut && Date.now() - (globalThis.began ??= Date.now()) >= 305000) { globalThis.leftOut = true; return; } if (standsStill(me)) now = 0;"), [300]);
+  // (From where the other number comes into play everything is.)
+  for (const [line, change] of [['rest: 8, ', 'rest: 7, '], ['own: .04, ', 'own: .05, ']]) {
+    const others = now('engine/mode-rules.js', line, change);
+    assert.ok(others.length > 10 && others.at(-1) === 320, `${change}: ${others}`);
+  }
 });
 
 test('the recorder can play the tree of a supplied commit', { skip: !process.env.EARLIER }, () => {

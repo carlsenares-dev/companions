@@ -10,7 +10,7 @@ import { findSpots } from './acts.js';
 import { discoverLedges, FLOOR, newName } from './world.js';
 import { allowed, travelTo, waysFor } from './travel.js';
 import { modeOf } from './modes.js';
-import { MODES, sizeOf } from './mode-rules.js';
+import { row, sizeOf } from './mode-rules.js';
 import { isPlayName } from './plays-here.js';
 import { highJump } from './abilities/highjump.js';
 import { inSteps } from './steps.js';
@@ -22,7 +22,7 @@ const SMALL = new Set(`alwayssideways antennacopter arrowflight babyflight batfl
   bunnyhop burrow capdive catleap cornertrip craneflight crossroads curlroll desertwind dipaway dotpop dustdrift emptylist facedown firedash
   fishleap flitahead foldplane foxfirewarp goatleap gorgonwings grinlast gustride henflap kobanslide leafboat nekoleap nethops newtswim
   oldonerise owlflight owlform pegasusflight petalcarpet pigeonwings pogo postage pronk pumpkinroll quantumtunnel rabbithole rightangles
-  rocketfeet sandstream scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
+  rocketfeet scramble shadowpool sixfeetunder snowdive snowroll somersault sootpuff soundwave starfloat steamroll stickclimb stiffhop
   stringclimb swim tailcopter talaria throwsitself transfer trunkrun typeover vanish waft wallrun waxlift windstride wingflight woolcloud zoomies
   bitcascade blockdrop capchute catfall chaindrop driftdown drip eaglelift flipdown flitter flutter flutterdown paperfall propeller rosefall
   shelldrop sled slide soulfall springcoil starfall stringdrop twirldown umbrelladrift`.split(/\s+/));
@@ -41,7 +41,7 @@ const MARGIN = 14;                          // from the ends of a surface, and b
 let goal = null;                            // { me, ledge, dx, rest, since, steps, on, x, until, up }
 
 // (Functions, not constants: this file and mode-trips.js load each other, whichever comes first.)
-export function takesSteps(me) { return !!MODES[modeOf(me)]?.steps; }
+export function takesSteps(me) { return !!row(modeOf(me))?.travel.steps; }
 // Whose goal counts just now, if anybody's.
 function holder() {
   const me = goal?.me;
