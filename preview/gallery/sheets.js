@@ -276,7 +276,6 @@ import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
 import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { share as robinShares } from '../../engine/abilities/robinshare.js';
 import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
-import { named as marquis } from '../../engine/abilities/carabas.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
 
@@ -2186,7 +2185,7 @@ const QUIET = [
     [['snake', 'longline'], ['pigeon', 'wingsun'], ['raccoon', 'bottlecap'], ['frog', 'puddleblink'], ['gopher', 'carrotnibble'], ['ferris', 'bubbleblow'],
     ['white-rabbit', 'teasip'], ['blue-jackal', 'brownspot'], ['bee', 'pollenball'], ['cactus', 'sunturn']], REST],
   ['rest-figures', 'Having a rest: figures',
-    [['scream', 'earsfree'], ['pinocchio', 'nosesand'], ['poseidon', 'shoreseat'], ['red-hood', 'cakebreak'], ['puss-in-boots', 'bootshine'], ['kasa-obake', 'finedrizzle'], ['anansi', 'catscradle'],
+    [['scream', 'earsfree'], ['pinocchio', 'nosesand'], ['poseidon', 'shoreseat'], ['red-hood', 'cakebreak'], ['kasa-obake', 'finedrizzle'], ['anansi', 'catscradle'],
     ['cthulhu', 'feelerstroke'], ['kratt', 'bucketshine']], REST],
 ];
 const quietStrips = QUIET.map(([id, title, list, about = 'In a calm mode they do things of their own, too, only softly: nothing jumps out, nobody else is in it, and it is soon over.']) => ({ S: 4, w: id === 'rest-animals' ? 52 : 40, h: 36, frames: 12, start: ['floor', 20], mode: 'ambient', longest: 25000, id: `quiet-${id}`, title,
@@ -2777,26 +2776,25 @@ const STRIPS = [
   missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
     'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
     [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
-  ...['bit', 'ares'].map(winner => ({
-    ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
-    S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
-    about: winner === 'bit' ? 'Byte runs in from behind Ares. As he turns, Bit lands the last blow.' :
-      'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.',
+  ...[false, true].map(big => ({
+    ...DUEL, id: big ? 'help-ares' : 'help-blow', title: big ? 'Ares fights back' : 'Ares fights back with a blow',
+    S: 2, w: 168, h: 94, frames: big ? 30 : 24, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
+    about: big ? 'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.' :
+      'Byte comes to help Bit and strikes Ares from behind. He shakes it off and ends it with a blow. Byte lends Bit a hand.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs Bit', with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.byte, start: ['floor', 16] }] }],
     async run(g, w, [foe, friend]) {
       friend.me.idle = true;
       let helping;
-      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4,
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { pair: null, help: true, big, together: false },
         runHelper(me, action) { helping = action(friend); } });
       const D = fights.duelOn();
-      D.favor.roll = winner === 'bit' ? .5 : .5001;
       while (!D.over) {
         await tick(g);
         D.apart(clock.now());
         if (Number.isFinite(D.endAt)) D.endAt = clock.now();
       }
       await Promise.all([fight, helping]);
-      if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
+      if (!D.help?.lifted || D.result?.winner?.design.id !== 'ares' || !!D.ultra !== big) throw new Error('Missing rescue');
     },
   })),
   ...[false, true].map(wide => {
@@ -4494,30 +4492,6 @@ const STRIPS = [
   { ...ACT, id: 'red-sleep', title: 'Red Riding Hood asleep', S: 4, w: 56, h: 36, frames: 32, wrap: 8, start: ['floor', 24], cast: ['red-hood'],
     about: 'He is her pillow, and his tail is the blanket.',
     rows: ds => [{ design: ds['red-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
-  // Puss in Boots (abilities/pussparts.js, bootsahead.js, bootsfirst.js, bagtrap.js, bootnap.js, carabas.js, ogremouse.js, claimsit.js).
-  { ...ACT, id: 'puss-marquis', title: 'Puss in Boots names a marquis', S: 3, w: 84, h: 38, frames: 32, wrap: 8, start: ['floor', 52], longest: 20000, cast: ['puss-in-boots', 'clawd'],
-    about: 'There is no such man. The friend has never heard of him, either. Alone he looks up with one eye whether that was low enough.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: 'With a\nfriend', with: [{ design: ds.clawd, start: ['floor', 22] }] }, { design: ds['puss-in-boots'], label: 'Alone' }],
-    run: (g, w, friends) => (friends.length ? marquis([g, ...friends]) : ability('carabas').idle(g)) },
-  { ...ACT, id: 'puss-ogre', title: 'Puss in Boots and the ogre', S: 3, w: 84, h: 38, frames: 32, wrap: 8, start: ['floor', 42], longest: 20000, cast: ['puss-in-boots'],
-    about: 'He can turn into anything. Nobody has asked him about the small things yet.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }], run: g => ability('ogremouse').idle(g) },
-  { ...ACT, id: 'puss-sign', title: 'Puss in Boots puts up a sign', S: 3, w: 64, h: 36, frames: 24, wrap: 8, start: ['floor', 28], longest: 20000, cast: ['puss-in-boots'],
-    about: 'All this is his. And he meant to lean on it, all the time.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }], run: g => ability('claimsit').idle(g) },
-  { ...ACT, id: 'puss-boots', title: 'Puss in Boots: the boots go first', S: 3, w: 104, h: 76, frames: 24, wrap: 6, start: ['floor', 26], blocks: [[66, 102, 30]], cast: ['puss-in-boots'],
-    about: 'They wait for him over there, and one of them taps.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 84, w), g, 'bootsfirst') },
-  { ...ACT, id: 'puss-walk', title: 'Puss in Boots walks', S: 3, w: 64, h: 32, frames: 24, wrap: 8, start: ['floor', 14], cast: ['puss-in-boots'],
-    about: 'The boots are a little too large, and a beat ahead of him.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }], run: (g, w) => travelTo(floorSpot(50, w), g, 'walk') },
-  { ...ACT, id: 'puss-pest', title: 'Puss in Boots, his bag and a bug', S: 3, w: 84, h: 38, frames: 32, wrap: 8, start: ['floor', 30], cast: ['puss-in-boots'],
-    about: 'He is not even looking.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }],
-    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('bagtrap').attack(g, mite); } } },
-  { ...ACT, id: 'puss-sleep', title: 'Puss in Boots asleep', S: 4, w: 52, h: 42, frames: 32, wrap: 8, start: ['floor', 26], cast: ['puss-in-boots'],
-    about: 'He owns no bed. He owns boots.',
-    rows: ds => [{ design: ds['puss-in-boots'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 9000, bed: false }) },
 ];
 
 // Two companions for a fight strip, the first where the strip starts and the other further on,

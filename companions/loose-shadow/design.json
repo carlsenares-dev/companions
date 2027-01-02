@@ -91,10 +91,10 @@
     "walk": "slink",
     "hop": "slink",
     "travel": ["longshadow", "shadedrift"],
-    "no": ["lean", "jetpack", "hook", "wormhole", "parachute", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean", "jetpack", "hook", "wormhole", "parachute"],
     "attack": "hushgulp",
     "sleep": "underfoot",
-    "idle": ["mimic", "findowner", "sundial", "eveningshadow"]
+    "idle": ["mimic", "findowner", "sundial"]
   },
   "evil": {
     "eyes": { "white": "#FFB8B8", "iris": "#FF3B3B" },
