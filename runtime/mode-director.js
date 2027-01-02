@@ -10,7 +10,7 @@ import { modeOf } from '../engine/modes.js';
 import { MODES, sizeOf } from '../engine/mode-rules.js';
 import { doing, why, bystander } from '../engine/records.js';
 import { partyOn } from '../engine/party.js';
-import { duelOn, mayBegin } from '../engine/duel.js';
+import { duelOn } from '../engine/duel.js';
 
 const kinds = ['party', 'duel', 'ball', 'evil'];
 const draw = value => 60000 * (Array.isArray(value) ? rand(...value) : value);
@@ -60,7 +60,6 @@ export function createDirector(events, rt) {
       else for (const b of cast) {
         if (a === b || !fits(b)) continue;
         if (kind === 'duel' && !can(b, first) || kind === 'ball' && !can(b, 'basketball.catch')) continue;
-        if (kind !== 'ball' && !mayBegin(a, b)) continue;
         if (ready && kind !== 'evil' && !why(a, first, [b], null)) continue;
         choices.push([a, b]);
         if (!ready || kind === 'evil') break;

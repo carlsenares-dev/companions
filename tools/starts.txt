@@ -15,7 +15,7 @@ desktop/app/store.js setModeOf commands.setModeOf 2c1af9b59a90
 desktop/app/trials/fight-direct.js help admit( 3ab528bffd66
 desktop/app/trials/fight-trials.js run commands.run 1813a59f6e65
 desktop/app/trials/fight-trials.js scene commands.run 10fad11e7185
-desktop/app/trials/fight-trials.js startDuel commands.startDuel 2229ee37ae3c
+desktop/app/trials/fight-trials.js startDuel commands.startDuel eccc5c4c6ce5
 desktop/app/trials/fight-trials.js run commands.run a03d12895795
 engine/abilities/afteryou.js afteryou may 987a94a44dfb
 engine/abilities/alarm.js alarm o.sleeping 407fa25c9689
@@ -1508,8 +1508,8 @@ engine/fight-help.js scene runHelper fbb74576c16a
 engine/fight-help.js scene runHelper 253a281b5820
 engine/fight-help.js scene comesBack( 31285e4893ec
 engine/fight-help.js scene .play( d784fb81df0f
-engine/fight-help.js scene runHelper 3249a2783585
-engine/fights.js scene runHelper ba6afae38f48
+engine/fight-help.js scene runHelper 86a3eb4d1ee3
+engine/fights.js scene runHelper 8b13bdcc6aa5
 engine/fights.js scene runHelper 82e2219659f4
 engine/fights.js scene canHelp ae9584a823be
 engine/fights.js scene runHelper a345c1293133
@@ -1854,7 +1854,7 @@ runtime/index.js party.join join 7277ef98f2ea
 runtime/index.js scene wakeRequest = 268dd5c88802
 runtime/index.js scene runDuel 3057d61661ce
 runtime/index.js fight.duel runPair e766de598983
-runtime/index.js scene runDuel 2b3f0c04dc23
+runtime/index.js scene runDuel 4794d77a8dae
 runtime/index.js help admit( 5afe61301e6b
 runtime/index.js scene run e1f4aeed7d4e
 runtime/index.js fight.evil run 53436d204047
@@ -1887,7 +1887,7 @@ runtime/index.js watch join 78fcc0af421c
 runtime/index.js hunt run 938d4a9ff64b
 runtime/index.js hunt why( 3056dcd475cb
 runtime/index.js keepAway run 900941037d29
-runtime/index.js fight.duel why( c3a138da4e57
+runtime/index.js fight.duel why( ab77c0e1ffc2
 runtime/index.js fight.evil admit( 613263039ef8
 runtime/index.js scene wakeRequest = bfbe671dcd3c
 runtime/index.js click run d9faf039f130
