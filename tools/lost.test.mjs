@@ -7,17 +7,15 @@ import assert from 'node:assert/strict';
 import { PaintedCanvas, startLive, design } from './live-runtime.mjs';
 
 // Canvases as a browser has them: what is painted is there until `lose()`. `tells`: Chrome's, which say so. `answers`: whether
-// the process that draws answers at all. `plain`: whether a canvas can be read that isn't told it will be (not with macOS 27 on
-// GitHub's machines: engine/readback.js).
-function browser({ tells = false, plain = true } = {}) {
+// the process that draws answers at all.
+function browser({ tells = false } = {}) {
   const all = [], its = { answers: true, throws: false, reads: 0 };
   document.createElement = () => {
     const listeners = [], canvas = { width: 0, height: 0, painted: false, addEventListener: (type, fn) => listeners.push([type, fn]) };
     canvas.tell = type => { for (const [its, fn] of listeners) if (its === type) fn(); };
-    let memory = false;
-    const ctx = { canvas, fillRect() { canvas.painted = its.answers; }, clearRect() { canvas.painted = false; }, drawImage(from) { canvas.painted ||= from.painted; }, ...(tells && { isContextLost: () => false }),
-      getImageData() { its.reads++; if (its.throws || !(plain || memory)) throw new Error('invalid state'); return { data: [0, 0, 0, canvas.painted && its.answers ? 255 : 0] }; } };
-    canvas.getContext = (_, how) => { memory ||= !!how?.willReadFrequently; return ctx; };
+    const ctx = { canvas, fillRect() { canvas.painted = its.answers; }, ...(tells && { isContextLost: () => false }),
+      getImageData() { its.reads++; if (its.throws) throw new Error('invalid state'); return { data: [0, 0, 0, canvas.painted && its.answers ? 255 : 0] }; } };
+    canvas.getContext = () => ctx;
     all.push(canvas);
     return canvas;
   };
@@ -48,19 +46,6 @@ test('WebKit: everybody is told once, first those who keep pictures, and one who
   assert.equal(told.length, 4);
   assert.equal(look(true), true, 'or when somebody wants it');
   assert.equal(told.length, 6);
-});
-
-test('WebKit that reads no canvas but those in memory: nothing is taken for lost that is there, and what is lost is told once', async () => {
-  const its = browser({ plain: false }), { keeps, look } = await fresh();
-  let told = 0;
-  keeps(() => told++);
-  for (let time = 1; time <= 2; time++) {
-    for (let i = 0; i < 3; i++) assert.equal(look(), false);
-    assert.equal(told, time - 1);
-    its.lose();
-    assert.equal(look(), true);
-    assert.equal(told, time);
-  }
 });
 
 test('while nothing answers nobody draws, and as soon as it does everybody is told', async () => {
@@ -132,7 +117,7 @@ test('the runtime looks by itself, now and then: and a companion that is paused 
     assert.ok(painted(() => assert.equal(look(), true)) > 50, 'it stands there again while everything is paused');
     document.createElement = create;
     assert.deepEqual(sizes, [0, live.canvas.width], 'on a fresh canvas');
-    assert.ok(made > 2, 'the kept pictures of its limbs are made anew (two are the square and its copy)');
+    assert.ok(made > 1, 'the kept pictures of its limbs are made anew (one is the square)');
     live.runtime.resume();
     await live.step(320);
     assert.ok(looks > early + 1, 'and it goes on looking');

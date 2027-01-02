@@ -6,7 +6,6 @@ import { clockNow } from '../clock.js';
 import { env, density, rand, pick } from '../core.js';
 import { props } from '../stage.js';
 import { ramp, lightness, hexToRgb, rgbToHex } from '../color.js';
-import { readBack } from '../readback.js';
 import * as fx from '../particles.js';
 
 // Dark to light, as the shared Gold skin has them; and the sparks that fly off it.
@@ -55,7 +54,7 @@ export function statueOf(owner, mite) {
   cx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
   env.ctx = cx;
   try { mite.draw(clockNow()); } finally { env.ctx = ctx; }
-  const img = readBack(cv), d = img.data;
+  const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     if (!d[i + 3]) continue;
     const [r, g, b] = hexToRgb(gilded(rgbToHex([d[i], d[i + 1], d[i + 2]])));

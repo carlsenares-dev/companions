@@ -5,7 +5,6 @@
 const { STRINGS } = await import('/ui/strings.js'), { markOf, newMadeId } = await import('/engine/made-file.js'), { emptySource, paint } = await import('/maker/source.js');
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs'), { mountSettings } = await import('/ui/menu.js');
 const { check, keyOf, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const draftOf = id => sourceOf(id)?.front.art.join('/') ?? '';
 const drawingOf = (me, id) => me.made.drawing(id)?.source.front.art.join('/') ?? '';
 const hasSquare = (art, [c, r]) => (art.split('/')[r]?.[c] ?? '.') !== '.';
@@ -72,7 +71,7 @@ await part('the window is opened again', async () => {
     await me.click('make:yours');
     const its = me.row(id);
     check('it is in the list as unfinished, and counts as nobody', `${its.textContent}; ${count}`, its.textContent.includes('Nova') && its.textContent.includes(STRINGS['make.unfinished'].replace('{what}', STRINGS['make.companion'])) && !its.querySelector('.sw') && !me.on(`roster:${id}`) && count.endsWith('1'));
-    await until(() => { const c = me.row(id).querySelector('canvas'), { data } = readPixels(c); return data.some(v => v); }, 'its picture');
+    await until(() => { const c = me.row(id).querySelector('canvas'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height); return data.some(v => v); }, 'its picture');
     check('and the first page leads on with it', goOn, goOn === STRINGS['made.continue']);
   }
   await me.click(`continue:${id}`);
@@ -338,7 +337,7 @@ await part('the list while unfinished ones change', async () => {
   me = await openWindow();
   const there = window.__companion.drafts, luma = newMadeId(), blue = square(emptySource('noLegs', 16, 16), block(4, 9), '#3db4f5'), red = square(blue, block(4, 9), '#e5484d');
   const row = () => me.row(luma), picture = () => row()?.querySelector('canvas'), inIt = ([r, g, b]) => {
-    const { data } = readPixels(picture());
+    const { data } = picture().getContext('2d').getImageData(0, 0, picture().width, picture().height);
     for (let i = 0; i < data.length; i += 4) if (data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255) return true;
     return false;
   }, BLUE = [61, 180, 245], RED = [229, 72, 77];

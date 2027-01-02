@@ -6,7 +6,6 @@ const { STRINGS } = await import('/ui/strings.js'), { newMadeId } = await import
 const { encodePng } = await import('/maker/skin/index.js'), { TEST_SKINS } = await import('/tools/skin/test-skins.mjs');
 const { createFigures } = await import('/maker/editor/figure.js'), { openColoring } = await import('/maker/coloring.js');
 const { check, menu, openWindow, part, pause, results, sourceOf, until } = await import('/tools/webkit/menu-window.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const RED = '#e5484d', BLUE = '#3db4f5', GREEN = '#96d35f', GOLD = '#ffd34e', ORANGE = '#f58f3c', ANY = 'my-000000000000';
 const say = (key, vars = {}) => STRINGS[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
 
@@ -36,7 +35,7 @@ const grid = me => until(() => me.one('.ed-paper'), 'the grid');
 const use = async me => { await me.canUse(); await me.click('use'); await me.gone(); await pause(100); };
 const rename = (me, name) => { const field = me.one('.ed-name'); field.focus(); field.value = name; field.dispatchEvent(new me.w.Event('input', { bubbles: true })); field.dispatchEvent(new me.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return pause(40); };
 const hasColor = (canvas, hex) => {
-  const { data } = readPixels(canvas), rgb = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+  const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height), rgb = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
   for (let i = 0; i < data.length; i += 4) if (rgb.every((v, n) => data[i + n] === v) && data[i + 3] === 255) return true;
   return false;
 };

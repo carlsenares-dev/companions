@@ -39,8 +39,7 @@
 # Electron that the newest VS Code has. The table is in the run's summary. A quarter of an hour, most of it for compiling.
 #
 # tests: only some test files, and one script of ours with its arguments, on Linux, Windows or macOS; or only some of the desktop
-# app's own tests, compiled on Windows, or on macOS with `system` macos or macos-27: for a state that isn't ready for everything test.yml does.
-# (xcode-27 is GitHub's own public label for its machines with macOS 27: github.com/actions/runner-images, "Available Images".)
+# app's own tests, compiled on Windows, or on macOS with `system` macos: for a state that isn't ready for everything test.yml does.
 # What the script writes into the repository can be downloaded from the run ("written").
 name: Long random runs
 run-name: ${{ inputs.label || (inputs.kind == 'settings' && 'How fast the settings window answers') || (inputs.kind == 'app' && 'The app over hours') || (inputs.kind == 'many' && 'The app with many companions') || (inputs.kind == 'press' && 'What becomes of a press over something of ours') || (inputs.kind == 'electron' && 'What an app made with Electron says about a screen reader') || 'Long random runs' }}
@@ -91,9 +90,9 @@ on:
         type: string
         default: ''
       system:
-        description: tests - where the files and the script run (macOS often has to wait for a machine); the desktop app's own tests run on Windows unless it is macos or macos-27 (its machines have Xcode 27). app, many, press, electron - only there; ubuntu = on macOS and Windows.
+        description: tests - where the files and the script run (macOS often has to wait for a machine); the desktop app's own tests run on Windows unless it is macos. app, many, press, electron - only there; ubuntu = on macOS and Windows.
         type: choice
-        options: [ubuntu, windows, macos, macos-27]
+        options: [ubuntu, windows, macos]
         default: ubuntu
       rust:
         description: tests - which of the desktop app's own tests, by words in their names (made cast). all = every one.
@@ -242,7 +241,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
     runs-on: ${{ matrix.os }}
     # (The minutes it lives, and 60 for the build and for rounds that take longer on a slow machine. Each number of
     # companions takes five or six minutes, with two versions a quarter of an hour, the snow 120, and up to 20 more when a
@@ -340,7 +339,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || inputs.system == 'macos-27' && '[{"name":"macOS 27","os":"xcode-27"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
+        include: ${{ fromJSON(inputs.system == 'windows' && '[{"name":"Windows","os":"windows-latest"}]' || inputs.system == 'macos' && '[{"name":"macOS","os":"macos-latest"}]' || '[{"name":"macOS","os":"macos-latest"},{"name":"Windows","os":"windows-latest"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -412,7 +411,7 @@ jobs:
   tests:
     name: Some tests
     if: inputs.kind == 'tests' && !inputs.rust && toJSON(github.event.repository.private) == 'false'
-    runs-on: ${{ inputs.system == 'macos-27' && 'xcode-27' || format('{0}-latest', inputs.system || 'ubuntu') }}
+    runs-on: ${{ inputs.system || 'ubuntu' }}-latest
     timeout-minutes: 60
     defaults:
       run:
@@ -471,7 +470,7 @@ jobs:
   rust:
     name: The desktop app's own tests
     if: inputs.kind == 'tests' && inputs.rust != '' && toJSON(github.event.repository.private) == 'false'
-    runs-on: ${{ inputs.system == 'macos' && 'macos-latest' || inputs.system == 'macos-27' && 'xcode-27' || 'windows-latest' }}
+    runs-on: ${{ inputs.system == 'macos' && 'macos-latest' || 'windows-latest' }}
     timeout-minutes: 30
     defaults:
       run:
