@@ -1,5 +1,5 @@
-// How a player skin fights. A pest it puts in a box of cushions and sits on it, or it takes its sword: mostly the box, and never
-// the same one twice running.
+// How a player skin fights. A pest it catches in its stretchy net (playernet.js, 'box' in the settings, where there was a box of cushions
+// before), or it takes its sword: mostly the net, and never the same one twice running.
 //
 // In a duel it has the plain blows everybody has, those two, and up to two weapons, which it draws anew for every duel (kit): a
 // mace, a bow, a fishing rod, or its cushions to stand on and to hide behind. So two duels of the same skin are seldom alike. Each
@@ -8,14 +8,14 @@
 import { env, hash, weighted } from '../core.js';
 import { can } from '../catalog.js';
 import { baseOf } from '../travel.js';
-import playerbox from './playerbox.js';
+import net from './playernet.js';
 import swing from './swing.js';
 import { bringWeapons } from './playerweapons-source.js';
 import { bringBeds } from './playerbedfight-source.js';
 import { joins } from './playerplaces.js';
 
 let weapons = null;
-// (Where they are a file of their own that comes later: until it is here they stay in the box.)
+// (Where they are a file of their own that comes later: until it is here they stay in there.)
 function bring() {
   if (weapons) return null;
   const found = bringWeapons();
@@ -36,13 +36,13 @@ const SKY = 26, FITS = {
   blocks: ({ far, same, room }) => same && far >= 4 && far <= 38 && room > 40,
 };
 
-// Each move: how likely it is on a pest, and in a duel (where the box still lands this far apart: reach). later: one that came to
+// Each move: how likely it is on a pest, and in a duel (where the net still lands this far apart: reach). later: one that came to
 // be when many had already chosen among the others (engine/catalog.js). partner: it takes another companion to show it. odds: how often it
 // hits, whoever it is for (else that is the other one's doing: fateOf in engine/fights.js). sky: how much room it needs over its head.
 const weapon = (id, label, duel, more) => ({ id, pest: 0, duel, power: 1, ...more, later: true, partner: true, fits: FITS[id], get blow() { return weapons?.[id]; }, ready: bring,
   move: { label, attack } });
 export const MOVES = [
-  { id: 'box', move: playerbox, pest: 2, duel: 1, reach: 44, fits: close(44) },
+  { id: 'box', move: net, pest: 2, duel: 1, reach: 44, fits: close(44) },
   { id: 'sword', move: swing, pest: 1, duel: 1.4, fits: close(34) },
   // (With less sky than it needs its leaps go out of the top of the screen: playermace.js.)
   weapon('mace', 'Mace', 1.8, { odds: 0.6, sky: SKY, needs: { sky: 64 } }),
@@ -111,7 +111,7 @@ async function attack(g, mite) {
 }
 
 export default {
-  label: 'Box and sword',
+  label: 'Net and sword',
   range: 'near',
   moves: MOVES,
   kit,
