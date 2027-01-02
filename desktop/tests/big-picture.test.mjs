@@ -48,10 +48,16 @@ test('the frame has nothing of the app’s, and reaches nothing but the app’s 
   assert.equal(await settings.evaluate(`typeof window.__TAURI__`), 'object', 'the window itself has the app’s functions');
   assert.equal(await settings.evaluate(`typeof ${INSIDE}.__TAURI__`), 'undefined');
   assert.deepEqual(await settings.evaluate(`[...new Set(${INSIDE}.performance.getEntriesByType('resource').map(({ name }) => new URL(name).origin))]`), [server.base]);
-  // The way the app is asked, and any other address: from inside neither gets out.
-  const reaches = address => settings.evaluate(`${INSIDE}.fetch(${JSON.stringify(address)}, { mode: 'no-cors' }).then(() => 'there', error => error.name)`);
-  for (const address of ['http://ipc.localhost/set_hidden', 'ipc://localhost/set_hidden', `${elsewhere.base}/README.md`]) assert.equal(await reaches(address), 'TypeError', address);
-  assert.equal(await reaches(`${server.base}/maker/scene.html`), 'there');
+  // The way the app is asked, and any other address: from inside neither gets out. The rule of its page that turned an address down, else
+  // how the request itself went: 'there', or the name of its error. (Where nobody answers it fails as well.)
+  const reaches = (its, address) => settings.evaluate(`new Promise(done => {
+    const its = ${its}, address = ${JSON.stringify(address)};
+    its.document.addEventListener('securitypolicyviolation', event => { if (address.startsWith(event.blockedURI)) done(event.effectiveDirective); });
+    its.fetch(address, { mode: 'no-cors' }).then(() => done('there'), error => setTimeout(() => done(error.name), 1000));
+  })`);
+  for (const address of ['http://ipc.localhost/set_hidden', 'https://ipc.localhost/set_hidden', 'ipc://localhost/set_hidden', `${elsewhere.base}/README.md`]) assert.equal(await reaches(INSIDE, address), 'connect-src', address);
+  assert.equal(await reaches('window', 'https://ipc.localhost/set_hidden'), 'TypeError', 'the window itself may ask there, and here nobody answers');
+  assert.equal(await reaches(INSIDE, `${server.base}/maker/scene.html`), 'there');
   assert.deepEqual(app.asked.slice(length).filter(({ command }) => command === 'set_hidden'), []);
 });
 

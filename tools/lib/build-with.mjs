@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyFolder } from './copy.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -14,7 +15,8 @@ export function buildWith(t, more, only, change = null) {
   const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'web-plays-'))), tree = path.join(folder, 'tree');
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(path.join(tree, 'companions'), { recursive: true });
-  for (const part of ['engine', 'runtime', 'ui', 'web', 'tools/licenses.mjs']) cpSync(path.join(ROOT, part), path.join(tree, part), { recursive: true, filter: from => !/node_modules|web[\\/](dist|demo|test)/.test(path.relative(ROOT, from)) });
+  for (const part of ['engine', 'runtime', 'ui', 'web']) copyFolder(path.join(ROOT, part), path.join(tree, part), name => ['node_modules', 'dist', 'demo', 'test'].includes(name));
+  cpSync(path.join(ROOT, 'tools/licenses.mjs'), path.join(tree, 'tools/licenses.mjs'));
   for (const same of ['i18n', 'LICENSE', 'NOTICE.md', 'web/node_modules']) symlinkSync(path.join(ROOT, same), path.join(tree, same));
   const ours = readdirSync(path.join(ROOT, 'companions'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
   for (const id of ours) symlinkSync(path.join(ROOT, 'companions', id), path.join(tree, 'companions', id));

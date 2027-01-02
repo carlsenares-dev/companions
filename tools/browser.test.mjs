@@ -32,8 +32,8 @@ test('whatever it is started for, a browser is silent and doesn\'t look for USB 
     for (const one of ['--mute-audio', '--disable-audio-output', `--disable-features=${USB}`]) assert.ok(args.includes(one), one);
     assert.equal(args.at(-1), 'about:blank');
   }
-  assert.ok(browserArgs([]).includes('--headless=new'));
-  assert.ok(!browserArgs([], { isHidden: false }).some(arg => arg.startsWith('--headless')));
+  for (const one of ['--headless=new', '--v8-cache-options=none']) assert.ok(browserArgs([]).includes(one), one);
+  assert.ok(!browserArgs([], { isHidden: false }).some(arg => /^--(headless|v8)/.test(arg)));
   assert.ok(!browserArgs([], { env: {} }).includes('--no-sandbox'));
   assert.ok(browserArgs([], { env: { COMPANIONS_NO_SANDBOX: '1' } }).includes('--no-sandbox'));
 });

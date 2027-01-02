@@ -17,14 +17,16 @@ const EVERY = 17;                              // how far apart the lines are, i
 const MOST = 7;
 const GONE = 620;                              // ms a line takes to fall away
 const PAPER = '#FFFDF7', EDGE = '#8F857A', INK = '#A79C90', DONE = '#D9D2C8', TICK = '#2FA45B', TICKED = '#D9F2E0';
+// (Its attacks are made of the same list: todofight.js. There it takes the color of a skin: `inks` of a line.)
+export const PAINT = { paper: PAPER, edge: EDGE, ink: INK, done: DONE, tick: TICK, ticked: TICKED };
 // The scribbles: [column, width] of the words in the two rows of a line.
 const SCRIBBLES = [[[10, 7], [19, 6], [10, 11]], [[10, 4], [16, 9], [10, 8]], [[10, 10], [22, 3], [10, 5]], [[10, 6], [18, 4], [10, 13]]];
 
 const half = s => Math.max(1, Math.round(s / 2));
 
 // One line with its top's middle at (x, y).
-function drawLine(line, now) {
-  const age = now - line.at, k = clamp(age / 170, 0, 1);
+export function drawLine(line, now) {
+  const { edge: EDGE, tick: TICK, ticked: TICKED } = line.inks ?? PAINT, age = now - line.at, k = clamp(age / 170, 0, 1);
   if (age < 0) return;
   const out = line.left ? (now - line.left) / GONE : 0, ctx = env.ctx, u = half(line.s), a = ctx.globalAlpha;
   if (out >= 1) return;

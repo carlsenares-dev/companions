@@ -9,6 +9,7 @@ import { admit, during, isCurrent, tick } from '../core.js';
 import { setShape } from '../companion.js';
 import { standHere } from '../acts.js';
 import { can } from '../catalog.js';
+import { another } from './another.js';
 import { bedOfOne, roomOf, roomFor } from './playerbedparts.js';
 import { inBed, goToBed, lies, getUp, standsUp, snoresAt, bedOf, ownBed } from './playerbedtime.js';
 import { guestFor, asks } from './playerbedshare.js';
@@ -18,7 +19,7 @@ import { undress } from './playerarmor.js';
 import { walkOver } from './pond.js';
 
 const SHARE = 1 / 2;              // so many nights it shares its bed, where somebody is near who fits
-const FORT = 1 / 3;               // and so many of those alone it builds its fort, where there's room
+const FORT = 1 / 3;               // so often its first night alone is in its fort, where there's room; after that, bed and fort take turns
 const inFort = new WeakSet();     // who sleeps in one tonight
 
 export default {
@@ -29,7 +30,7 @@ export default {
     tonight: (me, how) => (how?.bed === true || can(me, 'bed')) && !!admit(me, 'bed'),
     zeds: me => { const bed = bedOf(me); return bed ? snoresAt(bed) : !!inFort.has(me) && fort.sleep.zeds(me); },
     async fallAsleep(g, { awake } = {}) {
-      const me = g.me, asked = !me.napping;             // (asked for a nap, it shows only its bed)
+      const me = g.me, asked = !me.napping;             // (asked for a nap, it shows its bed, and asked again its fort)
       inFort.delete(me);
       if (!isCurrent(g)) await tick(g);                 // (somebody has just taken it along into theirs)
       if (!me.anchor) return;
@@ -39,7 +40,9 @@ export default {
       const other = asked ? null : sleeperFor(me), guest = asked || other || Math.random() >= SHARE ? null : guestFor(me);
       if (guest && asks(me, guest, awake)) await tick(g);                                       // (here this run ends)
       if (me.over) await undress(g);
-      const big = !asked && !other && Math.random() < FORT && !!fortSpot(me), spot = !big && me.anchor && roomFor(me, ...roomOf(bedOfOne()));
+      const place = me.anchor && roomFor(me, ...roomOf(bedOfOne()));
+      const night = another(me, 'playerbed', asked || other ? { bed: 1, fort: 0 } : { fort: FORT, bed: 1 - FORT }, where => (where === 'bed' ? !!place : !other && !!fortSpot(me)));
+      const big = night === 'fort', spot = night === 'bed' && place;
       // (Where there's no room for a bed either, it's the smallest fort there is.)
       if (!spot || !await walkOver(g, spot.ledge, spot.x)) { inFort.add(me); await fort.sleep.fallAsleep(g, { small: !big }); return; }
       setShape(me, 'normal', 'front');

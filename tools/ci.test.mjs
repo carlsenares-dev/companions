@@ -69,28 +69,41 @@ test('the last job passes only when every job passed or had nothing to test', ()
   assert.ok(failed.includes('changes: failure') && failed.length === 1 + Object.keys(JOBS).length);
 });
 
-test('only a draft runs without macOS, and it runs with it once it is ready', () => {
-  const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8');
-  const lists = [...text.matchAll(/include: \$\{\{ fromJSON\(github\.event\.pull_request\.draft\s+&& '(.*)'\s+\|\| '(.*)'\) \}\}/g)].map(([, ...both]) => both.map(list => JSON.parse(list)));
-  assert.deepEqual(lists[0].map(list => list.map(s => s.name)), [['Windows'], ['macOS', 'Windows']]);
-  assert.equal(lists.length, 3);
-  for (const [draft, others] of lists) {
-    assert.deepEqual(others.filter(s => s.os === 'macos-latest').map(s => s.name), ['macOS']);
-    assert.deepEqual(draft, others.filter(s => s.os === 'windows-latest'));
-    assert.equal(draft.length + 1, others.length);
+// Each job's lists of machines: for a draft, where the job knows that difference for a run by hand, and for everything else.
+const machines = () => {
+  const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8').split('\njobs:\n')[1], lists = {};
+  for (const job of text.split(/^ {2}(?=[\w-]+:$)/m)) {
+    const [, draft, byHand, others] = job.match(/include: \$\{\{ fromJSON\(github\.event\.pull_request\.draft\s+&& '(.*)'\s+(?:\|\| needs\.changes\.outputs\.by-hand == 'true'\s+&& '(.*)'\s+)?\|\| '(.*)'\) \}\}/) ?? [];
+    if (draft) lists[job.match(/^[\w-]+/)[0]] = { draft: JSON.parse(draft), byHand: JSON.parse(byHand ?? others), others: JSON.parse(others) };
   }
-  assert.match(text, /^ {2}pull_request:\n {4}types: \[.*\bready_for_review\b.*\]$/m);
+  return { text, lists };
+};
+const named = list => list.map(({ name, os }) => `${name} ${os}`), on = (list, os) => list.filter(s => s.os === os);
+
+test('only a draft runs without macOS; 27 builds and runs the app for every change, and by hand it plays everything', () => {
+  const { text, lists } = machines(), WINDOWS = ['Windows windows-latest'], MAC = ['macOS macos-26'], MAC27 = ['macOS 27 xcode-27'];
+  assert.deepEqual(Object.keys(lists), ['desktop-tests', 'menu', 'app-tests', 'app']);
+  for (const [job, { draft, byHand, others }] of Object.entries(lists)) {
+    assert.deepEqual(draft, on(others, 'windows-latest'), job);
+    assert.deepEqual(draft, on(byHand, 'windows-latest'), job);
+    assert.deepEqual(named(byHand.filter(s => s.os !== 'windows-latest')), [...MAC, ...MAC27], job);
+    assert.deepEqual(named(others.filter(s => s.os !== 'windows-latest')), ['app', 'app-tests'].includes(job) ? [...MAC, ...MAC27] : MAC, job);   // (app-tests plays by hand only)
+  }
+  for (const job of ['desktop-tests', 'app']) assert.deepEqual(named(lists[job].draft), WINDOWS);
+  assert.doesNotMatch(text, /macos-latest/, 'a new macOS comes only when somebody writes it there');
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8'), /^ {2}pull_request:\n {4}types: \[.*\bready_for_review\b.*\]$/m);
 });
 
 test('what is cut into parts is played whole, on every system', () => {
   const text = fs.readFileSync(path.join(import.meta.dirname, '../.github/workflows/test.yml'), 'utf8');
   const whole = parts => assert.deepEqual(parts, parts.map((_, i) => `${i + 1}/${parts.length}`));
   whole(text.match(/^ {8}part: \[(.*), "the app's"\]$/m)[1].split(', '));
-  const lists = [...text.matchAll(/\|\| '(\[\{.*\}\])'\) \}\}/g)].map(([, list]) => JSON.parse(list));
-  for (const os of ['macos-latest', 'windows-latest']) {
-    const [, menu, node] = lists.map(list => list.filter(s => s.os === os));
-    whole(node.map(s => s.part));
-    assert.ok(['', 'texts|--without texts'].includes(menu.map(s => s.only).join('|')), os);
+  const { menu, 'app-tests': node } = machines().lists;
+  for (const os of ['macos-26', 'xcode-27', 'windows-latest']) {
+    const [all, byHand, others] = [on(node.byHand, os), on(menu.byHand, os), on(menu.others, os)];
+    assert.ok(all.length && byHand.length, os);
+    whole(all.map(s => s.part));
+    for (const list of [byHand, ...(others.length ? [others] : [])]) assert.ok(['', 'texts|--without texts'].includes(list.map(s => s.only).join('|')), os);
   }
 });
 

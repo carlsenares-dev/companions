@@ -869,7 +869,7 @@ test('what only the first owner of a resting move says or shows, nobody else doe
   BoundsContext.prototype.paint = function (...a) { drawn.add(this.fillStyle); return paint.apply(this, a); };
   try {
     for (const id of ['constellation', 'voxelbuild']) for (let seed = 0; seed < 24; seed++) {
-      await play(designOf(id, MADE_MOVES[id], 'idle', 'noLegs', 'normal', {}), 'idle', id, { seed, see: me => { if (me.lastPicture) drawn.add(me.lastPicture); } });
+      await play(designOf(id, MADE_MOVES[id], 'idle', 'noLegs', 'normal', {}), 'idle', id, { seed, see: me => { if (me.lastForms?.constellation) drawn.add(me.lastForms.constellation); } });
     }
   } finally { BoundsContext.prototype.paint = paint; }
   assert.ok(drawn.has('heart') && drawn.has('#FF6F9C'), 'it draws hearts');

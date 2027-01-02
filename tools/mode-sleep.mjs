@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { live } from './lib/live.mjs';
 import { nap } from '../engine/acts.js';
 import { clockNow } from '../engine/clock.js';
-import { MODES } from '../engine/mode-rules.js';
+import { row } from '../engine/mode-rules.js';
 
 const [mode, count, nights = '60'] = process.argv.slice(2);
-const n = Number(count), span = MODES[mode].wake;
+const n = Number(count), span = row(mode).clocks.naps.wake;
 assert.ok(span && [2, 6, 12].includes(n) && Number(nights) > 0);
 const ids = 'clawd chrome explorer terminal fox panda bit dog red-panda pig duo ares'.split(' ').slice(0, n);
 const w = await live(ids, { seed: mode + count, surfaces: [], size: 2, options: { mode } });

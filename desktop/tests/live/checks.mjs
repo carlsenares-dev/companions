@@ -13,12 +13,12 @@ import { blockChoice } from '../../../engine/made-name.js';
 import { colorChoice } from '../../../engine/skins.js';
 import { STARTS } from '../../../maker/editor/hat-starts.js';
 import { looks, STRIPE } from './cast.mjs';
-import { driving, NotTested } from './driving.mjs';
+import { driving, NotJudged, NotTested } from './driving.mjs';
 import { absent, companionIn, declined, drawnAt, notAsDrawn, notAsMade, notInPlace, notOn, notOnScreen, notPlayed, notResting, notShown, notStill, offScreenSpells, pressedIn, restedFor, savedAfter, settled, showMeResult, SNOWBALL, toPage, topsOf } from './log.mjs';
 import { saving } from './saving.mjs';
 import { NOTHING_OF_IT } from './windows.mjs';
 
-export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'modes', 'life', 'rest'];
+export const PARTS = ['start', 'made', 'unseen', 'unsaved', 'files', 'own', 'windows', 'free', 'dock', 'taskbar', 'screen', 'travel', 'clicks', 'snow', 'modes', 'life', 'picture', 'rest'];
 
 // The ways through the air (of those there are): a companion has to leave the ground, and one that
 // has nowhere to go up to has to say so.
@@ -29,8 +29,9 @@ const ROOM = 60;   // free above a window for anyone at the size they start with
 export const PICK = { as: 'idle', move: 'tailchase', least: 5000 };
 const FIRST_APPS = 12;   // how many of the apps on the computer, the first in the list, are looked at
 const PAGE_ENDS = 30000;   // the longest the page process of a settings window that is closed may stay (ms)
-const GIVEN_BACK = 120000;   // the longest a page that is shared may keep what closed settings windows took (ms)
+const GIVEN_BACK = 120000;   // the longest it may take until what closed settings windows took is given back (ms)
 const SETTLES = 60000;   // how long that is waited for after the first one, to know what stays (ms)
+const BUSY = 3000;   // so long the settings window's page has work without a break (ms; a line about everyone comes once a second, or oftener)
 const AGAIN = 5, LEAVES = 5;   // so many settings windows more are opened and closed then, and each may leave so many MB at most
 // The settled samples differed by 0 to 25 MB in completed runs with these timings. An extra
 // 5 MB per close can still pass at the low end; a larger uniform increase on those samples
@@ -71,7 +72,9 @@ export function stableTaskbarTop(tops, bottom) {
 //   places        places.mjs placesIn()
 //   startApp      (part, { settings, made, env, start }) → app.mjs startApp()
 //   pages         pages.mjs listeningPages(): what a page of the app says of itself. null where none can be asked
-//   picture       (part, name) takes one of a failed check; tryPicture({ window, body, id }) → what it shows
+//   picture       (part, name) takes one of a failed check
+//   tryPicture    ({ window, body, id }) → picture.mjs look(), and when only the companion is missing `painted`: painted.mjs paintedHere()
+//   drawing       () → painted.mjs cardHere(): how the app has to be started to be seen in that picture
 //   underFeet     ({ id, body, edge, as }) → { rows } of pixels between a companion's feet and the edge it is on, by a picture that is
 //                 kept `as`, or { why } none can tell (picture.mjs rowsUnder(); `body` and `edge` in the screen's pixels)
 //   clock         { now(), sleep(ms) }
@@ -80,8 +83,8 @@ export function stableTaskbarTop(tops, bottom) {
 //   only          the parts to run (all)
 //   result, note  told about each result and note as they come
 //   trace         told each step of the part `files` as it happens (saving.mjs)
-// Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested', detail, seconds }], notes }.
-export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, pages = null, picture, tryPicture, underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
+// Returns { results: [{ part, name, status: 'pass' | 'FAIL' | 'not tested' | 'not judged', detail, seconds }], notes }.
+export async function liveTest({ system, cast, skin, pictureFile, installed, clicked, windows, places, screen, startApp, pages = null, picture, tryPicture, drawing = async () => ({ env: {}, note: null }), underFeet, clock, cpuLimit, lent = false, only = PARTS, result = () => {}, note: tell = () => {}, trace = () => {} }) {
   const { sleep, now } = clock, { players: PLAYERS, ways: WAYS, four: FOUR } = cast, [ONE, TWO] = PLAYERS;
   // At Still they stay where they are until a test sends them somewhere or their place goes away.
   // (weather: with no choice it would snow now and then by itself.)
@@ -93,11 +96,11 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
   const note = text => { notes.push(text); tell(text); };
   async function check(name, fn) {
     const from = now(), r = { part, name, status: 'pass', detail: '', seconds: 0 };
-    try { r.detail = String(await fn() || ''); } catch (e) { r.status = e instanceof NotTested ? 'not tested' : 'FAIL'; r.detail = e.message; }
+    try { r.detail = String(await fn() || ''); } catch (e) { r.status = e instanceof NotTested ? 'not tested' : e instanceof NotJudged ? 'not judged' : 'FAIL'; r.detail = e.message; }
     r.seconds = Math.round((now() - from) / 100) / 10;
     results.push(r);
     result(r);
-    if (r.status === 'FAIL') picture(part, name);
+    if (['FAIL', 'not judged'].includes(r.status)) picture(part, name);
     return r.status === 'pass';
   }
 
@@ -1416,8 +1419,8 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await fall(on, own);
       return on.join(', ');
     });
-    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page.
-    // On Windows all pages of the app may share one, which stays and gives memory back late: there it must not add up.
+    // On macOS each window's page has a process of its own, which goes on for as long as anything in the app holds the page. On Windows
+    // the system doesn't say whose page is in which, and the browser's own process is there for all of them: there it must not add up.
     if (system === 'Windows') await check('a settings window that is opened and closed again and again takes no more memory each time', async () => {
       if (isOpen()) throw new NotTested('the one before is still open');
       const used = () => app.processes({ closely: true }).reduce((sum, p) => sum + (p.memory ?? 0), 0) / 1e6, at = used(), left = [];
@@ -1453,14 +1456,31 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       await openSettings();
       await sleep(3000);                     // (its page has drawn everything)
       const had = its(pages({ closely: true }));
-      if (!had.length) throw new NotTested('the system names no process of its own for its page');
       await closeSettings();
+      if (!had.length) throw new NotTested('the system names no process of its own for its page');
       const from = now(), took = () => `${u((now() - from) / 1000)} s after it closed`;
       while (its(pages()).length) {
         if (now() - from > PAGE_ENDS) throw new Error(`the process of its page is still there ${took()}, with ${mb(its(pages({ closely: true })))}`);
         await sleep(1000);
       }
       return `${mb(had)}, gone ${took()}`;
+    });
+    // Pages that share a process share its one thread: while one of them works the others draw nothing. So somebody is sent off while the
+    // settings window's page has work, and has to be on the way before that is done.
+    await check("while the settings window's page is busy, the companions go on", async () => {
+      if (isOpen()) throw new NotTested('the one before is still open');
+      await openSettings();
+      await byHand({ do: 'press', on: 'add' });
+      const at = app.log.read(), was = app.log.last('where', e => e.overlay === label()), typed = await byHand({ do: 'type', into: 'find', text: 'b', busy: BUSY });
+      app.command({ do: 'go', id: ONE, to: 'floor' });
+      await sleep(BUSY + 2000);
+      await closeSettings();
+      const from = typed.t + 50, to = from + BUSY, lines = app.log.since(at).filter(e => e.kind === 'where' && e.overlay === label() && e.t > from && e.t < to);
+      const times = [from, ...lines.map(e => e.t), to], longest = Math.max(...times.slice(1).map((t, i) => t - times[i]));
+      if (longest > BUSY / 2) throw new Error(`for ${u(longest)} of the ${BUSY} ms in which its page was busy the overlay said nothing`);
+      if (!app.log.find(e => e.kind === 'go' && e.id === ONE, at)?.entry.found) throw new NotTested(`${ONE} finds no other place on the floor`);
+      if (new Set([was, ...lines].map(e => JSON.stringify(companionIn(e, ONE)))).size < 2) throw new Error(`${ONE} was sent off and did not move in the ${BUSY} ms in which its page was busy`);
+      return `never more than ${u(longest)} ms without a line about them`;
     });
   });
 
@@ -2451,6 +2471,27 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
     });
   });
 
+  // ---------- a picture of the screen ----------
+  // (Late, because a question about recording the screen would cover what the checks look at. And with a start of its own: where the app
+  // has to draw without the graphics card to be seen, nothing else is measured or tried so.)
+  const card = only.includes('picture') ? await drawing() : null;
+  await run('picture', PLAYERS, { ...both, env: { ...both.env, ...card?.env } }, async () => {
+    if (card.note) note(`the picture of the screen: ${card.note}`);
+    await check('a picture of the screen shows the companion where its log says it is', async () => {
+      const w = await openMiddle();
+      await go(ONE, w.key);
+      const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
+      const { why, window, companion, text, painted } = await tryPicture({ window: w, id: ONE, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } });
+      if (why || !window) throw new NotTested(why ?? text);
+      if (companion) return card.note ? `${text}, ${card.note}` : text;
+      const drawn = app.log.last('no_card', e => e.problem);
+      if (drawn) throw new NotTested(`${text}; and the app still draws with the graphics card: ${drawn.problem}`);
+      if (painted?.shown === false) throw new NotJudged(`${painted.why}; ${text}`);
+      if (painted?.shown === null) throw new NotTested(`${text}; and whether this machine shows anything painted can't be told: ${painted.why}`);
+      throw new Error(painted?.why ? `${text}; ${painted.why}` : text);
+    });
+  });
+
   // ---------- resting ----------
   await run('rest', PLAYERS, both, async () => {
     // (The log costs some of it too: a line a second for everyone.)
@@ -2462,13 +2503,6 @@ export async function liveTest({ system, cast, skin, pictureFile, installed, cli
       if (used > cpuLimit) throw new Error(`${used.toFixed(1)} % over 20 s`);
       return `${used.toFixed(1)} % over 20 s`;
     });
-    // Last, because a question about recording the screen would cover what the checks look at.
-    try {
-      const w = await openMiddle();
-      await go(ONE, w.key);
-      const { bounds, unit } = page(), { l, t, r, b } = here(ONE).body;
-      note(`pictures of the screen: ${tryPicture({ window: w, id: ONE, body: { l: bounds.left + l * unit, t: bounds.top + t * unit, r: bounds.left + r * unit, b: bounds.top + b * unit } })}`);
-    } catch (e) { note(`pictures of the screen: not tried (${e.message})`); }
     // The very last: the browser it opens stays open, over everything else. (On a computer in use none opens: app.mjs.)
     await check('"Source code" opens the page with the code in the browser', async () => {
       await openSettings();

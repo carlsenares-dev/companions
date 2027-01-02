@@ -55,9 +55,16 @@ class Pixels {
 }
 // (Some canvases of the engine are there before a test begins, like the one it draws the arms of a moving skin on: they get pixels, too.)
 export function pixelCanvases() {
-  const made = new WeakMap(), pixelsOf = (canvas, w, h) => { if (!made.has(canvas)) { const ctx = new Pixels(canvas); ctx.reset(w, h); made.set(canvas, ctx); } return made.get(canvas); };
+  const made = new WeakMap(), pixelsOf = (canvas, w, h) => { if (!made.has(canvas)) { const ctx = new Pixels(canvas); ctx.reset(w, h); made.set(canvas, ctx); if (canvas.ctx) share(canvas.ctx, ctx); } return made.get(canvas); };
   const side = small => ({ configurable: true, get() { return this[small]; }, set(v) { this[small] = Math.trunc(v); pixelsOf(this, this.w, this.h).reset(this.w, this.h); } });
   Object.defineProperties(PaintedCanvas.prototype, { width: side('w'), height: side('h'), getContext: { configurable: true, value() { return pixelsOf(this, this.w, this.h); } } });
+  // (And so does what the engine took of one before that, to draw a companion on that is turned as a whole: that is the same pen from now on.)
+  const taken = Object.getPrototypeOf(new PaintedCanvas().ctx);
+  for (const name of Object.getOwnPropertyNames(Pixels.prototype)) if (!['constructor', 'reset'].includes(name)) taken[name] = function (...given) { const { canvas } = this; return pixelsOf(canvas, canvas.w, canvas.h)[name](...given); };
+  function share(before, ctx) {
+    ctx.setTransform(...before.at);
+    for (const name of ['fillStyle', 'globalAlpha']) { ctx[name] = before[name]; Object.defineProperty(before, name, { get: () => ctx[name], set(v) { ctx[name] = v; } }); }
+  }
   const create = document.createElement;
   document.createElement = tag => {
     const el = create(tag);

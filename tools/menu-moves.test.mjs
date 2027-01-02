@@ -215,7 +215,7 @@ test('the names beside a group are of the moves its count is about, also those t
   const said = key => ['what', 'count'].map(name => textOf(every(on(tree(), `moves:${key}`), isClass(name))[0]));
   const holds = () => { for (const key of ['travel', 'free', 'dances', 'attacks']) { const [names, count] = said(key); assert.equal(names.split(', ').length, Number(count.split(' ')[0]), `${key}: ${names}, ${count}`); } };
   holds();
-  assert.deepEqual(said('attacks'), ['Sword swing, Fights others, Ultracode', '3 of 3']);
+  assert.deepEqual(said('attacks'), ['Tick off, Last to-do, Thinking star, Fights others, Ultracode', '5 of 5']);
   const [before, all] = said('free')[1].split(' of ').map(Number);
   press(tree(), 'moves:free');
   press(tree(), 'does:babies');
@@ -258,8 +258,8 @@ test('one attack is always left, and says why it can’t be switched off', async
 });
 
 test('its only attack, how it walks and how it sleeps have nothing to switch', async t => {
-  const { tree } = await begin(t, ['clawd']), checks = every(tree(), props => props.role === 'checkbox').map(node => node.props['data-focus']);
-  assert.equal(attackMoves(designs.clawd).length, 0);
+  const { tree } = await begin(t, ['chrome']), checks = every(tree(), props => props.role === 'checkbox').map(node => node.props['data-focus']);
+  assert.equal(attackMoves(designs.chrome).length, 0);
   assert.ok(checks.length > 5 && !checks.some(focus => ['does:walk', 'does:sleep', 'does:attack'].includes(focus)));
   assert.equal(on(tree(), 'show:attack:pests:bug').tag, 'button');
 });

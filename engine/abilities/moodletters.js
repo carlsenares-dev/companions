@@ -4,10 +4,11 @@
 // yawns and nods off, then shakes itself awake. Or it shuffles through its letters like a split-flap
 // board and stops on one.
 
-import { may, wait, animate, lerp, pick, weighted } from '../core.js';
+import { may, wait, animate, lerp, pick } from '../core.js';
 import { pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { squish, turn } from './bounce.js';
 import { flipTo, setLetter, overHead } from './glyphlooks.js';
 
@@ -85,10 +86,7 @@ export default {
     const me = g.me, p = me.pose;
     standHere(me);
     turn(me, 0);
-    const weight = k => ({ puzzled: 3, fond: 2, sleepy: 1.5, shuffle: 2 })[k];
-    const moods = Object.keys(MOODS);
-    let mood = weighted(moods, weight);
-    if (mood === 'shuffle' && !may(g, 'medium')) mood = weighted(moods.filter(k => k !== 'shuffle'), weight);
+    const mood = another(me, 'moodletters', { puzzled: 3, fond: 2, sleepy: 1.5, shuffle: 2 }, k => k !== 'shuffle' || may(g, 'medium'));
     try {
       await MOODS[mood](g);
       await flipTo(g, 'A');

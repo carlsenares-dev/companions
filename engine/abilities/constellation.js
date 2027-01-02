@@ -8,6 +8,7 @@ import { env, wait, animate, clamp, chance, hash } from '../core.js';
 import { pulse } from '../companion.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { starlightOf } from './starlight.js';
 import { pointsOf } from './twinkle.js';
 import { painted } from './anybody.js';
@@ -65,9 +66,8 @@ export default {
   async idle(g) {
     const me = g.me, p = me.pose, s = me.s;
     // (Somebody painted draws no Bit: it's the one picture that isn't known without its name.)
-    const names = Object.keys(PICTURES).filter(n => n !== me.lastPicture && !(n === 'bit' && painted(me))), name = names[Math.floor(Math.random() * names.length)];
-    me.lastPicture = name;
-    const pic = PICTURES[name], W = Math.max(...pic.stars.map(q => q[0])) + 1, H = Math.max(...pic.stars.map(q => q[1])) + 1;
+    const names = Object.keys(PICTURES).filter(n => !(n === 'bit' && painted(me)));
+    const pic = PICTURES[another(me, 'constellation', names)], W = Math.max(...pic.stars.map(q => q[0])) + 1, H = Math.max(...pic.stars.map(q => q[1])) + 1;
     // Above it, on screen.
     const top = me.bbox ? me.bbox.t : me.y - 20 * s;
     const x0 = clamp(me.x - (W / 2) * s, 2 * s, env.W - (W + 2) * s), y0 = clamp(top - (H + 6) * s, 2 * s, env.H);

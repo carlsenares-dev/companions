@@ -180,7 +180,7 @@ function snapshot() {
   const counts = runtime.inspect.weatherCounts();
   if (counts?.flakes > 0) mark('snow', 'screen');
   const options = runtime.getOptions();
-  if (spec.snow && all.bit.activity === 'lively' && all.chrome.activity === 'still') mark('individual levels', 'bit/chrome');
+  if (spec.snow && all.bit?.activity === 'lively' && all.chrome?.activity === 'still') mark('individual levels', 'bit/chrome');
   if (spec.snow && options.activity === 'normal') mark('level change', 'screen');
   return {
     companions: Object.fromEntries(cast.map(me => [me.design.id, companion(me, options.events)])),
@@ -206,6 +206,11 @@ function personAt() {
     nextInput = index + fps * (2 + Math.floor(person() * 17));
   }
   if (index % fps === 0 || index === 1) send({ type: 'idle', ms: time - touched, worked: time - touched });
+  // Eight seconds beside each of them in turn, with eight away between.
+  if (spec.restingPointer && index % (8 * fps) === 0) {
+    const visit = index / (8 * fps) - 1, box = visit % 2 ? null : cast[visit / 2 % cast.length]?.bbox;
+    send(box ? { type: 'move', pointerId: 1, pointerType: 'mouse', x: box.r + 24, y: box.t + 4 } : { type: 'out' });
+  }
 }
 function put(me, id, x) {
   const ledge = discoverLedges().find(ledge => ledge.id === id);
@@ -322,6 +327,14 @@ function command(action, ...args) {
     case 'alive': runtime.setOptions({ alive: true }); break;
     case 'dress': runtime.setCompanion('bit', { skin: 'gold' }); break;
     case 'level': runtime.setOptions({ activity: args[0] }); break;
+    case 'mode': runtime.commands.setMode(...args); break;
+    case 'own': runtime.commands.setModeOf(...args); break;
+    case 'events': runtime.setOptions({ events: args[0] }); break;
+    case 'does': runtime.setCompanion(args[0], { does: args[1] }); break;
+    case 'pointerCalm': runtime.setOptions({ pointer: { calm: args[0] } }); break;
+    case 'weather': runtime.setOptions({ weather: args[0] }); break;
+    case 'more': runtime.commands.moreSnow(); break;
+    case 'evil': runtime.commands.turnEvil(all[args[0]]); break;
     case 'snow': runtime.setOptions({ weather: { kind: 'snow', often: 'rarely', started: Date.now(), bottom: true } }); break;
   }
 }
@@ -343,9 +356,11 @@ async function write(text) {
   if (fd !== 1) writeSync(fd, text);
   else if (!process.stdout.write(text)) await once(process.stdout, 'drain');
 }
+// RECORD_DIGEST: each second's hash alone, and how many random numbers were drawn by then.
+const digest = process.env.RECORD_DIGEST === '1';
 async function flush() {
   const block = lines.join(''), hash = createHash('sha256').update(block).digest('hex');
-  await write(JSON.stringify([scene, second, hash, Buffer.byteLength(block)]) + '\n' + block);
+  await write(digest ? JSON.stringify([scene, second, hash, totalRandom]) + '\n' : JSON.stringify([scene, second, hash, Buffer.byteLength(block)]) + '\n' + block);
   lines = [];
 }
 async function capture() {

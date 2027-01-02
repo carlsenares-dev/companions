@@ -489,6 +489,36 @@ fn settings_stay_as_long_as_anything_of_a_companion_is_left() {
     assert_eq!(folder.names("deleted"), [format!("{C}.json")]);
 }
 
+#[test]
+fn settings_stay_while_any_file_has_the_companions_id_whatever_a_later_version_calls_it() {
+    let own = ["companion.", "desktop.clickOpens.", "mode.", "modes.of."].map(|of| format!("{of}{A}"));
+    for name in ["deleted/{}.json", "deleted/{}.0000000000000001-kept.json", "deleted/{}.companion", "{}.later.json", "{}.damaged.json"] {
+        let (folder, name) = (Folder::new(), name.replace("{}", A));
+        let settings = folder.settings();
+        for key in &own {
+            settings.set(key, "{}").unwrap();
+        }
+        let which = went(&folder.made(), A, &text("long ago")).which.unwrap();
+        folder.write(&name, NEWER);
+        let start = || {
+            folder.passes(8 * DAY);
+            folder.made().clear_settings(&settings);
+        };
+        for _ in 0..6 {
+            start();
+        }
+        assert_eq!(folder.read(&format!("deleted/{A}.{which}.json")), None, "{name}: the one this version knows has gone for good");
+        assert_eq!(folder.read(&name).as_deref(), Some(NEWER));
+        for key in &own {
+            assert!(settings.get(key).is_some(), "{name}: {key}");
+        }
+        // Without that file nothing of it is left, and nobody will ask for what it does in each mode.
+        fs::remove_file(folder.at(&name)).unwrap();
+        start();
+        assert_eq!(settings.get(&own[3]), None, "{name}");
+    }
+}
+
 // ---------- a clock that is wrong ----------
 
 const NOTES: &str = "deleted/too-old.json";
