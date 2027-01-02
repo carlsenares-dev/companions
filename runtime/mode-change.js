@@ -4,7 +4,7 @@ import { clockNow, tick } from '../engine/core.js';
 import { cast, arrive } from '../engine/companion.js';
 import { spotUnder } from '../engine/travel.js';
 import { modeOf, order, screenMode } from '../engine/modes.js';
-import { row, strictest, louder, pointerAllowed, pointerRecord } from '../engine/mode-rules.js';
+import { MODES, strictest, louder, pointerAllowed, pointerRecord } from '../engine/mode-rules.js';
 import { doing, bystander } from '../engine/records.js';
 import { working } from '../engine/pointer.js';
 import { modeWeather } from './mode-weather.js';
@@ -12,20 +12,21 @@ import { props } from '../engine/stage.js';
 import * as fx from '../engine/particles.js';
 
 function allowed(r) {
-  const mode = strictest(r.runs.keys()), { may, travel } = row(mode);
+  const mode = strictest(r.runs.keys()), row = MODES[mode];
   if (r.trip) {
-    let { limit } = travel;
-    if (limit === 'big') return true;
+    if (row.largest === 'big') return true;
+    let limit = row.largest;
     for (let parent = r.outer; parent; parent = parent.outer)
       if (parent.size && louder(limit, parent.size)) limit = parent.size;
     return !louder(r.trip.size, limit) && (limit !== 'small' || r.trip.near || r.trip.step);
   }
-  return r.id === 'pointer' ? pointerAllowed(mode, r.size) : !louder(r.size, may.largest);
+  return r.id === 'pointer' ? pointerAllowed(mode, r.size) : !louder(r.size, row.largest);
 }
 
 function permitted(h) {
   if (h.asked || h.hunt) return true;
-  return row(strictest(h.members(), true)).may[h.kind];
+  const row = MODES[strictest(h.members(), true)];
+  return !!row[h.kind];
 }
 
 export function changes(events, rt) {
@@ -142,8 +143,8 @@ export function changes(events, rt) {
       }
       const chain = [];
       for (let r = doing(me); r; r = r.outer) chain.unshift(r);
-      if (chain.some(r => r.kind === 'crossing' && (!row(modeOf(me)).travel.leaves || !allowed(r)) ||
-          r.kind === 'arriving' && row(modeOf(me)).travel.limit !== 'big' ||
+      if (chain.some(r => r.kind === 'crossing' && (modeOf(me) === 'ambient' || !allowed(r)) ||
+          r.kind === 'arriving' && MODES[modeOf(me)].largest !== 'big' ||
           r.id === 'watch' && !bystander(me, 'pose') ||
           (r.id === 'keepAway' || r.id === 'makeRoom') && !bystander(me, 'aside'))) {
         stop(me);
