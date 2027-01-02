@@ -72,7 +72,7 @@ export function namespaced(name, prefix) {
 
 // A site may use the same prefix for other things. Include old settings read by loadSettings.
 function ours(key, ids) {
-  if (/^(onScreen|size|activity|language|events|gatherings|gods\.wins|panel\.(theme|color|density|moves|dots|known|used|colors|list|filter|columns|tab))$/.test(key)) return true;
+  if (/^(onScreen|size|activity|language|events|gatherings|gods\.(wins|big)|panel\.(theme|color|density|moves|dots|known|used|colors|list|filter|columns|tab))$/.test(key)) return true;
   const id = /^companion\.([^.]+)$/.exec(key)?.[1] ?? /^([^.]+)\.(color|outfit\.(head|body)|chute\.(color|pattern))$/.exec(key)?.[1];
   return ids.has(id) || isMadeId(id);
 }

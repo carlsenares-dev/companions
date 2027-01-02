@@ -26,7 +26,8 @@ import { FULL } from './lib/hostile-designs.mjs';
 // places far off are reached in steps, with nothing of that in it.)
 // (Everybody helps with the large snowballs, from wherever they are: the snow weighs 163,084 bytes with Node 24. A fight that somebody asks for can name its
 // blow: some 60 bytes more in the fights.)
-const FIGHTS_MOST = 34050, SNOW_MOST = 163400;
+// (Who wins is settled at the bow and counted at the impact. That comes with the fights, too: engine/who-wins.js.)
+const FIGHTS_MOST = 34700, SNOW_MOST = 163400;
 const SCRIPT_MOST = 122400;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.document ??= { createElement: () => new BoundsCanvas() };   // (some abilities draw when their module loads)
@@ -294,7 +295,7 @@ test('the table of the attacks\' times says the same once it is packed', async (
 test('the fights, the plain blows with them, are a file of their own and stay small; so does the snow', async t => {
   const folder = withBit();
   const { sources } = JSON.parse(await readFile(path.join(folder, 'c.js.map'), 'utf8'));
-  assert.deepEqual(sources.filter(name => /\/engine\/(fights|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
+  assert.deepEqual(sources.filter(name => /\/engine\/(fights|who-wins|blows|bodies|fight-times)\.js$|\/web\/snow\.js$|\/engine\/weather\//.test(name)), [], 'the script has none of it');
   const parts = path.join(folder, 'companions'), files = (await readdir(parts)).filter(name => name.endsWith('.js'));
   for (const [name, most, has] of [['fights', FIGHTS_MOST, /Shoves it/], ['snow', SNOW_MOST, /weather\.started/]]) {
     const own = files.filter(file => file.startsWith(name + '-')), text = await readFile(path.join(parts, own[0])), size = gzipSync(text).length;

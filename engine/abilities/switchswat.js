@@ -11,7 +11,7 @@ import { clockNow } from '../clock.js';
 import { setShape } from '../companion.js';
 import * as fx from '../particles.js';
 import { killMite, miteTo } from '../acts.js';
-import { itemPx, reachOf, gripAngle, holdAt, fist, along } from './weapons.js';
+import { itemPx, reachOf, gripAngle, holdAt, fist, along, stepUp } from './weapons.js';
 import { clank } from './chainrattle.js';
 
 const RAISED = 3.3;              // his arm up over his head, a little back (radians out from hanging, forward)
@@ -39,8 +39,8 @@ export default {
     await wait(200, g);
     p.grip = 'rute';
     try {
-      // Up go the switches, and the pest comes on.
-      await animate(320, g, t => swing(me, lerp(0.3, RAISED, easeOut(t))));
+      // Up go the switches, and the pest comes on. (In a duel he goes up to the other.)
+      await stepUp(g, mite, dir, HIT - 2, 320, t => swing(me, lerp(0.3, RAISED, easeOut(t))));
       await miteTo(g, mite, me.x + dir * HIT * s, 650);
       flurry(g, mite, 280);
       for (let k = 0; k < 2 && mite.alive; k++) {

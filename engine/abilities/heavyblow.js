@@ -2,12 +2,12 @@
 // where whoever it goes for stands, and where something lands that misses; a place of its own for each in the end; dust; and somebody
 // pressed flat under something heavy, who pops up again. Not an ability itself.
 
-import { clockNow, later } from '../clock.js';
+import { clockNow } from '../clock.js';
 import { env, clamp, density, putSince, rand } from '../core.js';
-import { baseOf, heightOf, spanOf, spotPoint } from '../companion.js';
+import { baseOf, heightOf, spanOf } from '../companion.js';
 import { blit, bounds } from '../pixels.js';
 import * as fx from '../particles.js';
-import { grab, homeOf, sizeOf, throwOut } from './caught.js';
+import { grab, homeOf, roomFor, sizeOf, throwOut } from './caught.js';
 import { groundOf, ledgeOf } from './weapons.js';
 
 // ---------- a drawing kept ----------
@@ -51,7 +51,7 @@ export const sideOf = (me, mite) => Math.sign((mite.foe ?? mite).x - me.x) || me
 export const headroom = me => Math.max(0, me.y - tallness(me) - 2 * me.s);
 export const turning = me => Math.hypot(sideways(me), heightOf(me) / 2) + 3 * me.s;
 // How high the other one (or a pest) can be thrown there, of `high` of its pixels.
-export const upTo = (mite, high) => { const q = whereIs(mite); return clamp((q.y - q.h) / mite.s - 2, 2, high); };
+export const upTo = (mite, high) => { const q = whereIs(mite); return roomFor(high, q.y, q.h, mite.s); };
 
 // How far it reaches to a side, with all it has there, and how far from each other two stand that don't touch.
 const sideways = me => Math.max(...spanOf(me).map(Math.abs)) * me.s;
@@ -64,12 +64,27 @@ export const itself = mite => (mite.mode === 'off' ? Object.getPrototypeOf(mite.
 export const missed = (mite, o) => !!o && mite.mode === 'off';
 // Where something comes down then, so that nobody takes it for a hit: as near to (x, y) as what is drawn from l to r and from t to b
 // around that (screen pixels) has `air` between it and the other one, beside it, or over its head, for one that ducks and where there is no
-// room. (way: how that got out of the way, "up" and all below it is in the way, too.)
-export function clearOf(o, { x, y }, { l, t, r, b }, air, way = null) {
+// room. (way: how that got out of the way, "up" and all below it is in the way, too. side: where it has gone already, -1 or 1.)
+export function clearOf(o, { x, y }, { l, t, r, b }, air, way = null, side = 0) {
   const q = o.bbox && { ...o.bbox, b: way === 'up' ? Math.max(o.bbox.b, y) : o.bbox.b };
   if (!q || x + r + air <= q.l || x + l - air >= q.r || y + b + air <= q.t || y + t - air >= q.b) return { x, y };
-  const beside = way === 'under' ? [] : [q.l - air - r, q.r + air - l].filter(at => at + l >= 0 && at + r <= env.W).sort((a, c) => Math.abs(a - x) - Math.abs(c - x));
+  const beside = way === 'under' ? [] : [q.l - air - r, q.r + air - l].filter(at => at + l >= 0 && at + r <= env.W).sort((a, c) => Math.abs(a - x) - Math.abs(c - x) + (side && 1e4 * ((Math.sign(a - x) !== side) - (Math.sign(c - x) !== side))));
   return beside.length ? { x: beside[0], y } : { x, y: q.t - air - b };
+}
+
+// The same for what comes down on its ground there: where its middle goes (screen x), when it is `w` wide and `h` high (screen pixels) and was meant
+// to come down at x. It glides there on its way down, and stays on the side it has begun to go to.
+const aside = new WeakMap(), GLIDE = 130;      // (ms, in which it goes as far as it is wide)
+export function besideIt(mite, o, x, w, h) {
+  if (!missed(mite, o)) return x;
+  const now = clockNow(), it = aside.get(mite) ?? { off: 0, side: 0, at: now };
+  const to = clearOf(o, { x, y: groundOf(mite) }, { l: -w / 2, t: -h, r: w / 2, b: 0 }, 2 * env.S, null, it.side).x - x;
+  it.side ||= Math.sign(to);
+  const step = (now - it.at) * w / GLIDE;
+  it.off += clamp(to - it.off, -step, step);
+  it.at = now;
+  aside.set(mite, it);
+  return x + it.off;
 }
 
 // ---------- a place of its own ----------
@@ -83,36 +98,12 @@ export function backTo(me, home, o) {
   const q = home(), need = o ? apartBy(me, o) : 0;
   return o && Math.abs(q.x - o.x) < need ? { x: o.x + (Math.sign(me.x - o.x) || 1) * need, y: q.y } : q;
 }
-// It is broken off (something else to do, the window gone): up in the air it falls, and so does the other one, `o`, in the middle of a
-// leap out of its way. Whoever falls comes down beside the other, never into it: on the side it was on, or on the far one where there is
-// no room for it. (dir: which way it strikes.)
-export function brokenOff(g, o, dir) {
+// It is broken off (something else to do, the window gone): up in the air it falls. (That it comes down beside the other one, and not into it, the
+// duel sees to: comeDownApart in apart.js.)
+export function brokenOff(g) {
   const { me } = g;
   if (me.held || me.atHome || putSince(g)) return;
   if (me.jump > 2) Object.assign(me, { y: me.y - me.jump, jump: 0, anchor: null });
-  if (!o) return;
-  // (Of each only the fall that comes of this, not where it goes later.)
-  const need = apartBy(me, o), until = clockNow() + 1000, falls = new Map(), sides = new Map();
-  const falling = q => {
-    if (q.fall && !falls.has(q)) falls.set(q, q.fall);
-    return !!q.fall && falls.get(q) === q.fall && !!q.dest;
-  };
-  const look = () => {
-    const mine = falling(me), its = falling(o);
-    if (me.held || o.held || (!mine && !its && clockNow() > until)) return;
-    later(look, 16);
-    if (mine) comesDown(me, o, -dir); else if (its) comesDown(o, me, dir);
-  };
-  const comesDown = (q, by, way) => {
-    const on = baseOf(q.dest).geom();
-    if (!on) return;
-    const x = by.fall?.x ?? (by.dest && spotPoint(by, by.dest)?.x) ?? by.x, half = Math.max(9 * q.s, sideways(q)), lo = Math.max(on.x1, 0) + half, hi = Math.min(on.x2, env.W) - half;
-    if (!sides.has(q)) sides.set(q, Math.abs(q.x - x) > need / 2 ? Math.sign(q.x - x) : way);
-    if (Math.abs(q.fall.x - x) >= need || !(lo < hi)) return;
-    const side = sides.get(q);
-    q.fall.x = [side, -side].map(to => x + to * need).find(at => at >= lo && at <= hi) ?? clamp(x + side * need, lo, hi);
-  };
-  look();
 }
 
 // What a heavy thing stirs up as it comes down at (x, y): along the ground to both sides, `n` squares each.
