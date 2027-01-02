@@ -2,12 +2,11 @@
 const { check, openFresh, part, results, until } = await import('/tools/webkit/menu-window.js');
 const { sceneId } = await import('/engine/play-pictures.js');
 const { writeScene } = await import('/engine/scene-file.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 const { scene } = await (await fetch('/tools/scenes/ball-plain.scene.json')).json();
 
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
 const colorsIn = canvas => {
-  const { width, height } = canvas, { data } = readPixels(canvas), colors = new Set();
+  const { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height), colors = new Set();
   for (let at = 0; at < data.length; at += 4) if (data[at + 3] === 255) colors.add(`${data[at]},${data[at + 1]},${data[at + 2]}`);
   return colors;
 };

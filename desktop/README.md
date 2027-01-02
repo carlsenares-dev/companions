@@ -2166,7 +2166,9 @@ empty one, or one from an earlier run, which is emptied) gets the report, the lo
 screen, with whatever is on it, for each failed check. A check passes, fails or is **not tested**: what
 it needs didn't come about on this computer (the window never went full screen, the screen is too
 small), which the report counts and shows on its own. With `--all` that counts as a failure: the test
-runners manage every check.
+runners manage every check. Where a picture of the screen misses something of the app, `painted.mjs` shows a canvas and a line of text in
+an ordinary web view: a machine that doesn't bring those onto its screen either (GitHub's with macOS 27) can't show the app, and the check
+is **not judged**, which fails nothing.
 
 The checks are in `tests/live/checks.mjs`, how they drive the app in `tests/live/driving.mjs` and the system's window for
 saving in `tests/live/saving.mjs`, how they read

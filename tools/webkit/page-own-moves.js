@@ -6,7 +6,6 @@
 const { STRINGS } = await import('/ui/strings.js');
 const { check, menu, openFresh, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 const { createPlayWork } = await import('/maker/editor/play-work.js');
-const { readPixels } = await import('/tools/webkit/read-canvas.js');
 document.querySelector('#settings').scrollIntoView();
 const box = node => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom, width: right - left, height: bottom - top }; };
 const isIn = (inner, outer) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1 && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
@@ -250,7 +249,7 @@ await part('a still of the hop', async () => {
   const tile = () => me.tile(id), canvas = () => tile()?.querySelector('.still canvas');
   // Count only solid pixels. The floor is translucent.
   function pixels(film) {
-    const { width, height } = film, { data } = readPixels(film);
+    const { width, height } = film, { data } = film.getContext('2d').getImageData(0, 0, width, height);
     let bottom = 0, blue = 0, gold = 0;
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] === 255) {
       bottom = 1 + Math.floor(i / 4 / width);

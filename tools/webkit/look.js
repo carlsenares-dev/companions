@@ -7,22 +7,27 @@ export const SIZES = [[1040, 782], [1040, 686], [760, 462], [700, 520], [760, 38
 
 export const WIDER = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
 
-// Why el is too wide, for the line that says so: how much room its scroll bar takes, what reaches furthest over the edge of its padding and how
-// much padding there is, and what is left of it once el is laid out anew. (Nothing is cut off as long as that reaches less far than the padding.)
-function why(el) {
+// el is too wide: how much room its scroll bar takes, what reaches furthest over the edge of its padding and how much padding there is, and what
+// is left of it once el is laid out anew. { harmless, text }: nothing is cut off where it is no more than the scroll bar and everything in el ends
+// within the padding. (So it is in the WebKit of macOS 27, seen on GitHub's machines: what is in a list that scrolls is laid out as if the bar
+// took no room.)
+function tooWide(el) {
   const its = getComputedStyle(el), px = name => parseFloat(its[name]) || 0, from = el.getBoundingClientRect().left + el.clientLeft, to = from + el.clientWidth;
   const isCut = one => { for (let up = one.parentElement; up !== el; up = up.parentElement) if (getComputedStyle(up).overflowX !== 'visible') return true; return false; };
+  // (A box that only holds others and shows nothing itself can reach under the bar.)
+  const isSeen = one => { const { backgroundColor, backgroundImage, borderTopWidth } = getComputedStyle(one); return !one.children.length || one.localName === 'button' || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor) || backgroundImage !== 'none' || parseFloat(borderTopWidth) > 0; };
   let most = { over: -Infinity };
   for (const one of el.querySelectorAll('*')) {
     const { left, right, width } = one.getBoundingClientRect();
-    if (!width || isCut(one)) continue;
+    if (!width || isCut(one) || !isSeen(one)) continue;
     for (const [over, padding] of [[right - (to - px('paddingRight')), px('paddingRight')], [from + px('paddingLeft') - left, px('paddingLeft')]]) if (over > most.over) most = { over, padding, name: one.className || one.localName };
   }
-  const bar = el.offsetWidth - el.clientWidth - px('borderLeftWidth') - px('borderRightWidth'), { display } = el.style, at = el.scrollTop;
+  const over = el.scrollWidth - el.clientWidth, bar = el.offsetWidth - el.clientWidth - px('borderLeftWidth') - px('borderRightWidth'), { display } = el.style, at = el.scrollTop;
   el.style.display = 'none'; void el.offsetWidth; el.style.display = display;
   const anew = el.scrollWidth - el.clientWidth;
   el.scrollTop = at;
-  return `scroll bar ${bar} px; ${most.name ? `${most.name} reaches ${most.over.toFixed(1)} px into ${most.padding.toFixed(1)} px of padding` : 'nothing in it'}; laid out anew ${anew} px`;
+  const text = `scroll bar ${bar} px; ${most.name ? `${most.name} reaches ${most.over.toFixed(1)} px into ${most.padding.toFixed(1)} px of padding` : 'nothing in it'}; laid out anew ${anew} px`;
+  return { harmless: its.overflowX === 'hidden' && bar > 0 && over <= bar && most.over <= most.padding, text: `${over} px too wide (${text})` };
 }
 
 export function look(me, { size: [wide, high], name, row = '.ed-poses' }) {
@@ -30,7 +35,7 @@ export function look(me, { size: [wide, high], name, row = '.ed-poses' }) {
   for (const el of [place.firstElementChild, ...me.all('*')]) {
     const { overflowY, overflowX, clipPath } = getComputedStyle(el);
     if (clipPath === 'inset(50%)') continue;                   // (words for a screen reader alone)
-    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches(`${row}, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-itself .ed-film`)) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement.className}`} is ${el.scrollWidth - el.clientWidth} px too wide (${why(el)})`);
+    if (overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1 && !el.matches(`${row}, .ed-colors, input, .ed-state, .ed-said, .ed-state-words, .ed-paper, .ed-itself .ed-film`)) { const { harmless, text } = tooWide(el); if (!harmless) bad.push(`${name}: ${el.className || `${el.localName} in ${el.parentElement.className}`} is ${text}`); }
     if (['auto', 'scroll'].includes(overflowY) && el.scrollHeight > el.clientHeight + 1 && !(scrolls && (stacked ? el === body : el.matches('.ed-work'))) && !el.matches('.ed-colors, .ed-hand, .ed-play-card .ed-about, .ed-play-start, .ed-itself-moves, .ed-first .ed-work, .ed-on-others')) bad.push(`${name}: ${el.className} scrolls ${el.scrollHeight - el.clientHeight} px`);
   }
   for (const el of me.all('button, input, [role="slider"]')) {

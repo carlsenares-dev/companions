@@ -4,7 +4,7 @@
 const { one, all, frames, focusOn, words, press, size, bars, openPage } = window.steps;
 const { asShown, colorGroups } = await import('/ui/colorgroups.js'), { choicesOf, lookFor, skinsFor } = await import('/engine/skins.js');
 const { seenOn } = await import('/ui/recolor.js'), { sprites } = await import('/ui/portrait.js'), { marksOn } = await import('/engine/paint-squares.js'), { testDesign } = await import('/tools/skin/test-design.mjs');
-const { readPixels, readPicture } = await import('/tools/webkit/read-canvas.js');
+const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
 async function part(name, run) {
@@ -56,7 +56,8 @@ async function open(id, skin) {
   if (!isOpen()) await press(focusOn('recolor'), isOpen);
 }
 // Its picture at the top of the page and in the list, and what the picker shows, as they are now.
-const pictures = id => [one('.little canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(readPicture);
+const shot = node => { const c = document.createElement('canvas'); c.width = node.width; c.height = node.height; c.getContext('2d').drawImage(node, 0, 0); return readPicture(c); };
+const pictures = id => [one('.little canvas'), focusOn(`roster:${id}`).querySelector('canvas')].map(shot);
 const colorsNow = id => { const { look, design } = companions[id]; return Object.fromEntries(figure(id).groups.map(g => [g.letters.join(''), g.letters.map(ch => look.color('@' + ch, 0, 0, 0)).join()])); };
 const differing = (a, b) => Object.keys(a).filter(k => a[k] !== b[k]);
 
@@ -91,7 +92,7 @@ await part('the pictures', async () => {
     for (const key of ['original', 'red']) {
       if (key !== 'original' && !skinsFor(design).includes(key)) continue;
       const look = lookFor(design, key);
-      const drawn = () => sprites(views.map(({ view }) => [asShown(design), look, undefined, undefined, view])).map(({ canvas, w, h, x, y }) => ({ w, h, x, y, px: readPixels(canvas, 0, 0, w, h).data }));
+      const drawn = () => sprites(views.map(({ view }) => [asShown(design), look, undefined, undefined, view])).map(({ canvas, w, h, x, y }) => ({ w, h, x, y, px: canvas.getContext('2d').getImageData(0, 0, w, h).data }));
       (await read(drawn, all => all.every(({ px }) => px.some(v => v)))).forEach(({ px, w, h, x, y }, i) => {
         const its = views[i], { view } = its;
         for (let k = 0; k < w * h; k++) {
@@ -192,7 +193,7 @@ await part('single squares', async () => {
   await open('ghost', 'original');
   await press(focusOn('recolor:by:pixels'), () => picker().classList.contains('pixels'));
   const { squares: [body] } = seenOn(companions.ghost.design)[0], row = body.filter(([c, r]) => r === -14 && Math.abs(c) < 4).sort((a, b) => a[0] - b[0]), last = row.at(-1), marks = () => marksOn(companions.ghost.design.body, paintOf('ghost').squares, 'front') ?? [], count = () => marks().join('').replace(/\./g, '').length;
-  const pale = square => { const [, chosen] = all('.recolor-pic')[0].querySelectorAll('canvas'), { x, y, w } = seenOn(companions.ghost.design)[0], k = chosen.width / w; return !readPixels(chosen, (square[0] - x + 0.5) * k, (square[1] - y + 0.5) * k, 1, 1).data[3]; };
+  const pale = square => { const [, chosen] = all('.recolor-pic')[0].querySelectorAll('canvas'), { x, y, w } = seenOn(companions.ghost.design)[0], k = chosen.width / w; return !chosen.getContext('2d').getImageData((square[0] - x + 0.5) * k, (square[1] - y + 0.5) * k, 1, 1).data[3]; };
   await click(spot('ghost', row[0]));
   check('a click on one: only that one stays, and is pale', `${count()}, ${says()}, ${pale(row[0])}, ${pale(row[1])}`, count() === 1 && marks().join('').includes('-') && pale(row[0]) && !pale(row[1]) && says() === 'Stays as it is');
   await click(spot('ghost', row[0]));

@@ -4,7 +4,7 @@
 const { check, part, pause, results, until } = await import('/tools/webkit/menu-window.js');
 const { mountPicker } = await import('/ui/menu/picker.js'), { COLORS } = await import('/ui/menu/css/look.js'), { EVEN, dots, scaleIn } = await import('/ui/menu/pics.js');
 const { sprites } = await import('/ui/portrait.js'), { lookFor } = await import('/engine/skins.js'), { STRINGS } = await import('/ui/strings.js');
-const { readPixels, readPicture } = await import('/tools/webkit/read-canvas.js');
+const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const { runtime } = window, { all } = runtime.inspect, MOST = 5, near = (a, b) => Math.abs(a - b) < 1;
 const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
 
@@ -98,7 +98,7 @@ await part('the pictures', async () => {
       const canvas = node.querySelector('canvas'), id = node.dataset.focus.slice(5);
       if (canvas.width === 300 || looked.has(id)) continue;
       looked.add(id);
-      const { width, height } = canvas, { data } = readPixels(canvas), full = (x, y) => data[4 * (y * width + x) + 3] > 0;
+      const { width, height } = canvas, { data } = canvas.getContext('2d').getImageData(0, 0, width, height), full = (x, y) => data[4 * (y * width + x) + 3] > 0;
       if ([...Array(width).keys()].some(x => full(x, 0)) || [...Array(height).keys()].some(y => full(0, y) || full(width - 1, y))) cut.push(id);
     }
     const was = body.scrollTop;

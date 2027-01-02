@@ -31,6 +31,7 @@ const shown = results => {
   return [...lines, ...words.keys()].join('\n');
 };
 
+process.env.CANVASES = 'plain';                              // (tools/webkit/page.swift would make all of them in memory where that is needed)
 // (Each in a page of its own: the second ends the process that draws.)
 for (const [part, title] of [['read', 'Canvases read back'], ['ended', 'The process that draws has ended']]) {
   console.log(`\n${title}`);

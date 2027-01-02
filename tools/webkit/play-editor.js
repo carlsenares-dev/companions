@@ -19,7 +19,7 @@ import { wayRound } from '/maker/editor/canvas.js';
 import { cleanAnimation } from '/engine/own-file.js';
 import { itselfParts } from './itself.js';
 import { SIZES, WIDER, look } from './look.js';
-import { readPixels, readPicture } from './read-canvas.js';
+import { readPicture } from './read-canvas.js';
 
 const ID = 'my-000000000001', RED = '#e5484d', BLUE = '#3db4f5';
 
@@ -330,7 +330,7 @@ export function playParts({ open: openAny, check, until, frame, pause, place, se
       const first = arts(me), key = el => el.dataset.focus;
       await me.click(me.cards()[2]);
       check('a click opens a picture, with the outline of the one before over it', me.opened() === 3 && text(me, '.ed-row-line .ed-label') === 'Picture 3 of 6' && me.one('[data-focus="do:before"]').getAttribute('aria-pressed') === 'true');
-      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / was[0].length; return readPixels(canvas, Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
+      const alpha = ([c, r]) => { const canvas = me.one('.ed-squares'), k = canvas.width / was[0].length; return canvas.getContext('2d').getImageData(Math.floor((c + 0.5) * k), Math.floor((r + 0.5) * k), 1, 1).data[3]; };
       const [was, now] = [1, 2].map(i => me.onPaper(first[i].split(','))), low = was.flatMap((row, r) => [...row].flatMap((ch, c) => (ch !== '.' && now[r][c] === '.' ? [[c, r]] : [])))[0];
       const outline = () => { const el = me.one('.ed-outline'); return el.hasAttribute('hidden') ? '' : el.lastChild.getAttribute('d'); }, there = outline(); await me.click('[data-focus="do:before"]'); const none = outline(); await me.click('[data-focus="do:before"]');
       check('only the outline, nothing in the square itself, and none when that is switched off', there === wayRound(was) && alpha(low) === 0 && none === '' && outline() === there, { there, none });

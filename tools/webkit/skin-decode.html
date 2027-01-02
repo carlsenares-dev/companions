@@ -8,7 +8,7 @@
   // How many pixels come out otherwise when the browser decodes the file and a canvas gives them back.
   async function throughCanvas(bytes, { width, height, data }) {
     const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const canvas = Object.assign(document.createElement('canvas'), { width, height }), ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const canvas = Object.assign(document.createElement('canvas'), { width, height }), ctx = canvas.getContext('2d');
     ctx.drawImage(bitmap, 0, 0);
     const got = ctx.getImageData(0, 0, width, height).data;
     let other = 0;

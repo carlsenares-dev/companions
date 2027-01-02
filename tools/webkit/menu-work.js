@@ -3,7 +3,7 @@
 // timed: how often drawn pictures are read back (the page stands still until they come) and which entries of the
 // list are made anew. And that what stays is never out of date.
 // Returns a JSON list of { what, saw, ok }.
-const { readPixels, readPicture } = await import('/tools/webkit/read-canvas.js');
+const { readPicture } = await import('/tools/webkit/read-canvas.js');
 const { one, all, frames, focusOn, found, press, speak, openPage, openAgain, onScreen, search } = window.steps;
 const results = [];
 const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -145,7 +145,7 @@ await part('a picture that can not be drawn', async () => {
   // Those that are only known when they come into view: one of them fails, and the other is there.
   const pane = one('.body'), pictures = [() => { throw new Error('Nothing is known of this one, on purpose'); }, () => [design, looks[1]], () => ready].map(what => lazyPicture(what, { w: 40, h: 40 }));
   pane.prepend(...pictures);
-  const filled = canvas => readPixels(canvas, 0, 0, 40, 40).data.some(v => v);
+  const filled = canvas => getImageData.call(canvas.getContext('2d'), 0, 0, 40, 40).data.some(v => v);
   for (let i = 0; i < 100 && !filled(pictures[2]); i++) await frames();
   check('nor does one that nothing is known of take the others with it', pictures.map(filled).join(), pictures.map(filled).join() === 'false,true,true');
   for (const picture of pictures) picture.remove();

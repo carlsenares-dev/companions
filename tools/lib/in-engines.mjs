@@ -20,6 +20,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 import { browserHere, startBrowser } from '../../web/test/browser.mjs';
+import { saysMemory } from './webkit-page.mjs';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../..'), run = promisify(execFile);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
@@ -55,7 +56,7 @@ export async function checkInEngines({ name, page, script, parts, more = [], ask
   const ENGINES = {
     WebKit: process.platform === 'darwin' && (async work => {
       await run('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')]);
-      return (await run(join(work, 'page'), [address, join(root, script)], { timeout: limit, maxBuffer: 1 << 26 })).stdout;
+      return saysMemory(await run(join(work, 'page'), [address, join(root, script)], { timeout: limit, maxBuffer: 1 << 26 }));
     }),
     Chrome: CHROME && (async work => {
       const child = startBrowser([`--user-data-dir=${join(work, 'profile')}`,

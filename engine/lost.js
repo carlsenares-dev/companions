@@ -10,23 +10,19 @@
 //   look()          true when they were gone: everybody has been told then. look(true) tells them anyway (ui/lost.js).
 // Chrome tells every canvas about it, so there look() has nothing to do. WebKit says nothing: there one square that was
 // painted is read back, which waits for the other process, so not in every frame (the runtime does it every ten seconds).
-// The square is on a canvas like all the others, and a copy of it is read (readback.js): both are empty when that process has
-// ended (tools/check-readback.mjs: seen so on GitHub's machines, macOS 26 and 27).
-import { inMemory, readBack } from './readback.js';
-
 const kept = new Set(), shown = new Set();
-let square = null, copy = null, tells = false, owed = false;
+let square = null, tells = false, owed = false;
 
 const into = all => tell => { all.add(tell); return () => all.delete(tell); };
 export const keeps = into(kept), shows = into(shown);
 
-const isThere = () => { try { return readBack(square, copy).data[3] > 0; } catch { return false; } };
+const isThere = () => { try { return square.getImageData(0, 0, 1, 1).data[3] > 0; } catch { return false; } };
 function paint() {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+  const canvas = document.createElement('canvas');
+  square = canvas.getContext('2d');
   canvas.width = canvas.height = 1;
-  ctx.fillRect(0, 0, 1, 1);
-  tells = !!ctx.isContextLost;
-  square = canvas; copy = tells ? null : inMemory(1, 1);
+  square.fillRect(0, 0, 1, 1);
+  tells = !!square.isContextLost;
   // (Each canvas gets its own back a moment before or after the others.)
   if (tells) canvas.addEventListener('contextrestored', () => setTimeout(gone, 500));
 }
