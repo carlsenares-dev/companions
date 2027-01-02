@@ -628,7 +628,8 @@ export function drawCompanion(me, now, enlarged = false) {
   if (Math.cos(me.rot) < 0) me.bbox = turnedBox(me.bbox, me.rot, at);
   // (A floater's bob doesn't count as moving: its squares are counted from where it hovers.)
   const y = at.y - hover;
-  me.hit = clickable(rig.px, look, now, { x: at.x, y, lift: Math.round(hover / s), s, rot: turned ? me.rot : 0, pivot: turned ? at.pivot : y,
+  // (While something else draws it lying down, clicks go by the squares that shows: `lies`, counted from its feet.)
+  me.hit = clickable(me.lies ?? rig.px, look, now, { x: at.x, y, lift: Math.round(hover / s), s, rot: turned ? me.rot : 0, pivot: turned ? at.pivot : y,
     floor: sunk ? me.y : edge ?? Infinity, reach: turned ? FARTHEST : Infinity }, before);
   me.rig = rig;
 }

@@ -207,7 +207,7 @@ test('a Show me of a bug, a glitch or an attack on one waits until they are here
 
 test('other Show me\'s don\'t ask for them, nor does a duel, whose attacks are the same', async () => {
   const { asked, came } = await page(['bit', 'ares']);
-  for (const key of ['near', 'think', 'nap', 'fight.duel']) assert.deepEqual(await ended(live.runtime.showMe.play('bit', key)), played, key);
+  for (const key of ['near', 'poppixel', 'nap', 'fight.duel']) assert.deepEqual(await ended(live.runtime.showMe.play('bit', key)), played, key);
   assert.deepEqual([asked.length, came(), warnings], [0, [], []]);
   clean();
 });

@@ -129,9 +129,6 @@ engine/abilities/burp.js burp may c31d804bfe0b
 engine/abilities/bylate.js bylate may 13b34bd4d673
 engine/abilities/cakebreak.js bigeyes import 5ef838929bd6
 engine/abilities/camouflage.js camouflage later bf7dc1a21a5a
-engine/abilities/carabas.js company import 768d5a2771b0
-engine/abilities/carabas.js carabas may 9947489cd83e
-engine/abilities/carabas.js carabas playWith c7694219ff81
 engine/abilities/carrotnibble.js handalong import 8c0e1a969196
 engine/abilities/carrotnose.js snowfall import 8cb19d397018
 engine/abilities/carve.js spook import 597b5b101b70

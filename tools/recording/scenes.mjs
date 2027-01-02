@@ -46,7 +46,7 @@ export const scenes = {
       [22, 'line', 'lag', 'bit'], [23, 'show', 'lag', 'latereply'], [50, 'list'],
       [85, 'show', 'clawd', 'basketball.throw', { with: 'explorer' }],
       [115, 'show', 'clawd', 'babies'], [170, 'show', 'clawd', 'bed'], [195, 'show', 'bit', 'pointer'],
-      [215, 'show', 'bit', 'think'], [230, 'show', 'clawd', 'lounge'], [245, 'show', 'clawd', 'sunglasses'],
+      [215, 'show', 'bit', 'softspread'], [230, 'show', 'clawd', 'lounge'], [245, 'show', 'clawd', 'sunglasses'],
       [260, 'show', 'clawd', 'pests:glitch'], [315, 'alone'], [317, 'show', 'terminal', 'remotecontrol']],
   },
   'wake-up': {

@@ -110,7 +110,7 @@ test('its own "off" is kept where it is off anyway: on for everyone, that one st
 }));
 
 test('a press on a switch: what one does without a choice of its own needs none', () => {
-  const after = (events, was, id, value) => switched(events, () => { const does = { ...was }; turn(designs.bit, does, id, value); return does; });
+  const after = (events, was, id, value) => switched(events, () => { const does = { ...was }; turn(designs.clawd, does, id, value); return does; });
   assert.deepEqual(after({}, {}, 'party.host', true), { 'party.host': true });
   assert.deepEqual(after({}, { 'party.host': true }, 'party.host', false), {});
   assert.deepEqual(after({}, {}, 'think', false), { think: false });

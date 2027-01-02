@@ -78,7 +78,7 @@ const SITS = 1;                    // rows of glass under him
 const HUG = -1.45;                 // his arms across his front, curled up in it
 
 function jarProp(me) {
-  const j = { kind: 'cookieJar', owner: me, lid: 0, lidAside: 0, lidOn: true, alpha: 1 };
+  const j = { kind: 'cookieJar', redraw: () => me.sleeping && 'still', owner: me, lid: 0, lidAside: 0, lidOn: true, alpha: 1 };
   // Its inside, misted over `a` much.
   const mist = (s, a) => {
     const ctx = env.ctx, k = ctx.globalAlpha;
