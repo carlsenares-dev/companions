@@ -1,6 +1,6 @@
 // A pest! Up comes his wall, and he falls off it, right onto the pest. He says that this once it was on purpose.
 
-import { wait, animate, clamp, lerp, isCurrent } from '../core.js';
+import { wait, animate, lerp, isCurrent } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { killMite, miteTo } from '../acts.js';
 import { topOf } from '../pests.js';
@@ -9,7 +9,6 @@ import { say } from '../speech.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { arcHeight } from './bounce.js';
-import { headroom } from './heavyblow.js';
 import { placeOn } from './footing.js';
 import { composed, wallRoom, wallProp, wallUp, cracked, shellBits, thud } from './humptyparts.js';
 
@@ -40,7 +39,7 @@ export default {
       Object.assign(p, { sit: false, eyes: 'closed' });
       me.moving = true;
       const on = topOf(mite);
-      await falls(g, home, () => (duel ? on.x : mite.x), me.jump, on.h, clamp((headroom(me) - Math.max(me.jump, on.h)) / s, 1, 6), dir, 400);
+      await falls(g, home, () => (duel ? on.x : mite.x), me.jump, on.h, 6, dir, 400);
       // There.
       Object.assign(p, { armL: 'side', armR: 'side' });
       mite.hit = 1;

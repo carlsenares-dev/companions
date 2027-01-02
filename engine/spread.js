@@ -1,4 +1,4 @@
-// Ambient: everybody spread over the whole screen, and nobody standing there like a statue.
+// Ambient and Relaxed: everybody spread over the whole screen, and (in Ambient) nobody standing there like a statue.
 //
 // Where several are on one bar while a window, an icon or a line elsewhere is free, one of them is more and more likely to go there
 // with its next thing to do. Nothing sends it: no moment at which it has to, no least distance between two, and nothing that opens
@@ -6,6 +6,8 @@
 //
 // How crowded a place is counts between every two, the same from either side. So whoever goes only where it is clearly less crowded
 // for itself makes it less crowded for all of them together, and they come to rest once they are spread, instead of going on for ever.
+//
+// How it gets there is the mode's: in small steps in Ambient (mode-steps.js), in one trip in Relaxed (`room` in mode-trips.js).
 import { clockNow } from './clock.js';
 import { chance, clamp, env, rand, tick, weighted } from './core.js';
 import { baseOf, cast, setShape, spotPoint, takesPlace } from './companion.js';
@@ -41,7 +43,7 @@ const DOUBTFUL = 0.6, SURE = 0.9;      // below this it doesn't count at all, an
 let steady = new Map(), looked = -Infinity, W = 0, H = 0, unit = 0, crew = new WeakSet();
 const column = x => Math.floor(x / (WIDE * env.unit)), row = y => Math.round(y / (HIGH * env.unit));
 
-// For the frame loop, while anybody is in Ambient.
+// For the frame loop, while anybody spreads.
 export function watch(now = clockNow()) {
   // (What is there at the start has always been there, for all it knows; also on another screen, and for other companions: a new runtime.)
   const anew = W !== env.W || H !== env.H || unit !== env.unit || !cast.some(o => crew.has(o));

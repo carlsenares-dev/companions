@@ -2819,25 +2819,26 @@ const STRIPS = [
   missedStrip(queenbloom, 'queenbloom', 'Queen of spring', 'persephone', 76, 240, 136,
     'The other god leaps away just as the first bud breaks through the ground. The flower snaps shut on air and wilts.',
     [['ares', 160, 'vs Ares'], ['zeus', 223, 'vs Zeus,\nat the edge']]),
-  ...[false, true].map(big => ({
-    ...DUEL, id: big ? 'help-ares' : 'help-blow', title: big ? 'Ares fights back' : 'Ares fights back with a blow',
-    S: 2, w: 168, h: 94, frames: big ? 30 : 24, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
-    about: big ? 'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.' :
-      'Byte comes to help Bit and strikes Ares from behind. He shakes it off and ends it with a blow. Byte lends Bit a hand.',
+  ...['bit', 'ares'].map(winner => ({
+    ...DUEL, id: 'help-' + winner, title: winner === 'bit' ? 'Byte gives Bit an opening' : 'Ares fights back',
+    S: 2, w: 168, h: 94, frames: winner === 'bit' ? 18 : 30, whole: true, start: ['floor', 80], cast: ['ares', 'bit', 'byte'],
+    about: winner === 'bit' ? 'Byte runs in from behind Ares. As he turns, Bit lands the last blow.' :
+      'Byte comes to help Bit. Ares shakes it off and strikes both. Byte gets up first and lends Bit a hand.',
     rows: ds => [{ design: ds.ares, label: 'Ares\nvs Bit', with: [{ design: ds.bit, start: ['floor', 132] }, { design: ds.byte, start: ['floor', 16] }] }],
     async run(g, w, [foe, friend]) {
       friend.me.idle = true;
       let helping;
-      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4, plan: { pair: null, help: true, big, together: false },
+      const fight = fights.duel(g, foe, { hits: [1, 1], area: pictureOf(w), ledges: () => [FLOOR], wins: 4,
         runHelper(me, action) { helping = action(friend); } });
       const D = fights.duelOn();
+      D.favor.roll = winner === 'bit' ? .5 : .5001;
       while (!D.over) {
         await tick(g);
         D.apart(clock.now());
         if (Number.isFinite(D.endAt)) D.endAt = clock.now();
       }
       await Promise.all([fight, helping]);
-      if (!D.help?.lifted || D.result?.winner?.design.id !== 'ares' || !!D.ultra !== big) throw new Error('Missing rescue');
+      if (!D.help?.hit || D.result?.winner?.design.id !== winner) throw new Error('Missing rescue');
     },
   })),
   ...[false, true].map(wide => {
@@ -2870,13 +2871,6 @@ const STRIPS = [
   togetherStrip({ id: 'eclipse-close', title: 'Eclipse up close', pair: ['artemis', 'apollo'], stand: 'across', foe: 'bit',
     S: 3, w: 208, h: 90, frames: 28, wrap: 4,
     about: 'Artemis and Apollo bring the eclipse down on Bit.' }),
-  togetherStrip({ id: 'wholestorm', title: 'The whole storm', pair: ['frankenstein', 'zeus'], foe: 'ares', S: 2, w: 210, h: 130, frames: 30,
-    about: 'Zeus calls a storm and three bolts go into the Monster\'s seams. With each of them he is bigger and wider awake. Then he takes the whole cloud in both hands and brings it down on Ares. He looks at his hands.' }),
-  { ...togetherStrip({ id: 'wholestorm-close', title: 'The whole storm, up close', pair: ['frankenstein', 'zeus'], foe: 'cthulhu',
-    S: 3, w: 152, h: 96, frames: 30, sky: '#1E1F24',
-    about: 'The same with little room and a big opponent, from the other side.' }),
-    rows: ds => [{ design: ds.frankenstein, label: 'The Monster\nand Zeus', start: ['floor', 88],
-      with: [{ design: ds.zeus, start: ['floor', 130] }, { design: ds.cthulhu, start: ['floor', 34] }] }] },
   // Athena and Ares, the old rivals (abilities/rivals.js): a bout with no winner, or only a glare.
   { ...DUEL, id: 'rivals', title: 'Athena and Ares', S: 2, w: 150, h: 60, start: ['floor', 40], cast: ['athena', 'ares'],
     about: 'When Athena finds Ares on screen she calls him out. Mostly they spar: a thrust each way, spear against shield, then both at once with a great clang that throws them apart. Neither wins: their spears cross in a grudging salute, and they turn their backs and walk off. Now and then they only glare at each other and turn their backs.',

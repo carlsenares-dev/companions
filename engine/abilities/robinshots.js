@@ -13,7 +13,6 @@ import { NOTES } from '../props.js';
 import * as fx from '../particles.js';
 import { designOf, groundOf, pinned, drawTurned, itemPx, EMPTY, onSurfaceOf } from './weapons.js';
 import { markOf, putAway, lodge } from './archery.js';
-import { itself } from './heavyblow.js';
 import { knockFlying } from './knockback.js';
 import { shoots, flies, sticks, endOf, bareArrow } from './robinparts.js';
 
@@ -184,11 +183,9 @@ const horn = {
       // And every one of them has a bow.
       const arrows = spots.map(at => { const q = at(); return bareArrow(me, { x: q.x, y: q.y - 7 * s, angle: 0 }); });
       gone.push(...arrows);
-      const starts = arrows.map(a => ({ x: a.x, y: a.y })), o = mite.foe && itself(mite);
+      const starts = arrows.map(a => ({ x: a.x, y: a.y }));
       await animate(quick ? 190 : 260, g, t => arrows.forEach((a, i) => {
-        // (Whoever gets out of the way comes down where a bush is: that one ducks, and doesn't shoot.)
-        if (o?.bbox && mite.mode === 'off' && spots[i]().x + 11 * s > o.bbox.l && spots[i]().x - 11 * s < o.bbox.r) { men[i].up *= 0.6; if (i) props.delete(a); }
-        const m = markOf(mite), b = starts[i], lift = o && mite.mode === 'off' ? 0 : 8 * s, x = lerp(b.x, m.x, t), y = lerp(b.y, m.y, t) - 4 * lift * t * (1 - t);
+        const m = markOf(mite), b = starts[i], lift = 8 * s, x = lerp(b.x, m.x, t), y = lerp(b.y, m.y, t) - 4 * lift * t * (1 - t);
         Object.assign(a, { x, y, angle: Math.atan2(m.x - b.x, -(m.y - b.y - 4 * lift * (1 - 2 * t))) });
       }));
       for (const a of arrows.slice(1)) props.delete(a);
@@ -196,7 +193,7 @@ const horn = {
       props.delete(blown);
       p.armR = 'up'; p.grip = null;
       await wait(quick ? 150 : 600, g);
-      await animate(quick ? 160 : 300, g, t => men.forEach(m => { m.up = Math.min(m.up, 1 - t); }));
+      await animate(quick ? 160 : 300, g, t => men.forEach(m => { m.up = 1 - t; }));
     } finally {
       for (const o of gone) props.delete(o);
       mite.hit = 0;

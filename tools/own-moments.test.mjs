@@ -539,8 +539,7 @@ test('a friendly winner plays its pictures before helping the loser up', () => e
   assert.ok(await until(showing, 1200));
   assert.equal(b.pose.sit, true);
   assert.ok(await until(() => !showing(), 170));
-  // (It may crouch for a hop at once.)
-  assert.ok(await until(() => a.shape.bw === a.shapes.normal.bw, 8), 'it has its own shape again');
+  assert.equal(a.shape.bw, a.shapes.normal.bw);
 }));
 
 test('friendly loss holds its last picture across the finish and clears when the winner leaves', () => endingTest(async ({ runtime, a, b, choose, fight, step, until }) => {

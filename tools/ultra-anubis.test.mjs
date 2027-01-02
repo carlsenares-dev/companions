@@ -304,7 +304,7 @@ test('Bit and Byte land before sitting and Byte leaps back to help Bit up', asyn
     world.runtime.commands.startDuel(god, bit);
     await world.until(duelOn);
     const D = duelOn(), seated = new Set();
-    Object.assign(D.favor, { pair: null, help: true, big: true });
+    D.favor.roll = .5001;
     await world.until(() => Number.isFinite(D.endAt));
     D.endAt = world.now;
     let leapt = false;
@@ -424,8 +424,8 @@ test('Its cost beside the storm, with one and eight, and his other looks', async
   }
 });
 
-test('Against an ordinary opponent the last exchange is for Anubis to end, on any roll', async () => {
-  for (const roll of [0.05, 0.5, 0.95]) {
+test('Against an ordinary opponent the last exchange favors Anubis on nine rolls in ten', async () => {
+  for (const roll of [0.09, 0.1, 0.95]) {
     const w = await live(['anubis', 'bit'], { options: { gatherings: 'never' } });
     try {
       w.place('anubis', 'floor', 520); w.place('bit', 'floor', 920);
@@ -439,7 +439,7 @@ test('Against an ordinary opponent the last exchange is for Anubis to end, on an
       await w.until(duelOn);
       const D = duelOn();
       assert.equal(D.favor?.god, god);
-      assert.equal(D.favor.winner, god);
+      assert.equal(D.favor.winner, roll < 0.1 ? other : god);
       assert.equal(D.f.get(god).ultra, 'heartscale');
     } finally { await w.close(); }
   }
