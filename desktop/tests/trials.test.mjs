@@ -1,6 +1,5 @@
 // The part for trying things in a test version (app/trials/): what was chosen gets through the app whole, whoever is needed
 // comes on the screen first, and what couldn't be done is said. The fights themselves stand in here.
-import './as-staged.mjs';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';

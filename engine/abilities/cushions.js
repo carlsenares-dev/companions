@@ -19,19 +19,19 @@ const HEAP = [
 // The crossed legs, as wide as he is.
 const LEGS = ['..WWWWW..', 'BBWWWWWBB', 'BB.....BB'];
 
-function heap(me) {
-  const o = { kind: 'cushions', owner: me, down: HEAP.map(() => -1), sat: 0, legs: false, alpha: 1 };
+export function heap(me, pads = HEAP, lift = 26) {
+  const o = { kind: 'cushions', owner: me, down: pads.map(() => -1), sat: 0, legs: false, alpha: 1 };
   const one = ([c, r, w, [a, b, t]], k) => {
     const s = me.s, ctx = env.ctx, fall = o.down[k];
     if (fall < 0) return;
-    const x = Math.round(me.x + (c - w / 2) * s), y = Math.round(me.y + r * s - (1 - fall * fall) * 26 * s);
+    const x = Math.round(me.x + (c - w / 2) * s), y = Math.round(me.y + r * s - (1 - fall * fall) * lift * s);
     const rect = (l, u, n, h, color) => { ctx.fillStyle = color; ctx.fillRect(x + l * s, y + u * s, n * s, h * s); };
     rect(1, -4, w - 2, 1, a); rect(0, -3, w, 2, a); rect(1, -1, w - 2, 1, b); rect(w - 2, -3, 2, 2, b);
     // A line of stitches and its tassels.
     for (let i = 2; i < w - 2; i += 3) rect(i, -2, 1, 1, t);
     rect(-1, -3, 1, 1, t); rect(w, -3, 1, 1, t); rect(-1, -1, 1, 1, t); rect(w, -1, 1, 1, t);
   };
-  o.draw = () => HEAP.forEach(one);
+  o.draw = () => pads.forEach(one);
   o.drawFront = now => {
     if (!o.legs) return;
     const s = me.s, ctx = env.ctx, y = me.y - me.jump + me.bob;

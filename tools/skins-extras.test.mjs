@@ -154,11 +154,9 @@ test('armor is on after a second and a half at the most, every hit knocks some o
     assert.ok(world.now - from <= 1500, `${set.id}: ${world.now - from} ms`);
     await world.until(() => looked, 600);
     // (With each hit as many as belong to that much of all it can take, and not one without. They fly in the picture after it.)
-    // (The duel isn't called off for being long: with it the whole armor comes off.)
     o.hp = o.max = 50;
     let hp = f.hp, same = 0;
     await world.until(() => {
-      q.D.endAt = Infinity;
       for (const p of props) if (p.kind === 'loosepiece') flies.add(p);
       same = f.hp === hp ? same + 1 : 0;
       if (f.hp < hp) hits++;

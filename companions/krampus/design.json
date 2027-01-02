@@ -141,7 +141,8 @@
     "travel": ["chaindrop", "goatleap", "sootpuff"],
     "attack": "switches",
     "sleep": "basketcurl",
-    "idle": ["chainrattle", "krampuslauf", "rawr", "rounds"]
+    "idle": ["chainrattle", "krampuslauf", "rawr", "rounds", "furcomb"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "skins": {
     "whitefur": {
