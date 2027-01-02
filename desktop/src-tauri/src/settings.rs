@@ -20,8 +20,6 @@
 //!   leaves it alone, since its settings may be fine: nothing is saved until the app starts again and
 //!   reads it. The same for a damaged file that can't be kept aside. No file is written over
 //!   that was neither read nor kept.
-//! - What a person chose for the modes (`modes.*`) is saved as one thing, or not at all (`Settings::commit`): the file is
-//!   written first, and only then it counts and is told.
 //! - Keys it doesn't know are kept, and so are fields of the file it doesn't know. Keys, values
 //!   and the number of keys are bounded, so a page can't fill the disk.
 //!
@@ -65,10 +63,8 @@ const MAX_FILE: u64 = 128 * 1024 * 1024;
 
 /// Keys only the app itself writes: pages never change who is on screen through the store, nor
 /// the list of apps companions have been in, what macOS allowed, the settings window's look
-/// (`panel::settings_look`), the records of the first-start hint and the notice about flashing (`overlay::first_start`), the screen's mode (`modes.rs`)
-/// or snow that was asked for once (`snow.rs`).
-/// Nor do they write what is saved for the modes (`modes::SAVED` and whatever comes after it) one by one: that has a command of its own.
-const NATIVE_ONLY: [&str; 11] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::panel::SIZE, crate::overlay::HINTED, crate::overlay::FLASHING_TOLD, crate::modes::KEY, crate::modes::BEGUN, crate::snow::ONCE];
+/// (`panel::settings_look`), the records of the first-start hint and the notice about flashing (`overlay::first_start`) or the screen's mode (`modes.rs`).
+const NATIVE_ONLY: [&str; 10] = ["onScreen", crate::cast::SAVED_KEY, crate::places::SEEN, PICTURES_ALLOWED, crate::look::KEY, crate::panel::SIZE, crate::overlay::HINTED, crate::overlay::FLASHING_TOLD, crate::modes::KEY, crate::modes::BEGUN];
 
 /// On a Mac: the copy of the app that macOS allowed the files on the desktop (`macos/desktop_pictures.rs`).
 pub const PICTURES_ALLOWED: &str = "desktop.picturesAllowed";
@@ -114,7 +110,7 @@ impl std::fmt::Display for Rejected {
     }
 }
 
-pub(crate) fn check_key(key: &str) -> Result<(), Rejected> {
+fn check_key(key: &str) -> Result<(), Rejected> {
     if key.is_empty() || key.len() > MAX_KEY || key.chars().any(char::is_control) {
         return Err(Rejected::Key);
     }
@@ -215,7 +211,7 @@ fn bounded_string(raw: &str, max: usize) -> Option<String> {
 }
 
 /// A key as it may appear in a command refusal.
-pub(crate) fn short(key: &str) -> String {
+fn short(key: &str) -> String {
     let mut s: String = key.chars().filter(|c| !c.is_control()).take(40).collect();
     if s.len() < key.len() {
         s.push('…');
@@ -515,15 +511,6 @@ impl Pending {
         self.last = Some(now);
     }
 
-    /// What was taken to be saved couldn't be: it waits again, until `retry_at`, with what came since.
-    fn put_back(&mut self, unsaved: Pending, retry_at: Instant) {
-        if unsaved.first.is_some() {
-            self.first = unsaved.first;
-            self.last = self.last.or(unsaved.last);
-            self.retry_at = Some(retry_at);
-        }
-    }
-
     /// When to save, if there is something to save.
     fn due(&self, timing: &Timing) -> Option<Instant> {
         let due = (self.last? + timing.quiet).min(self.first? + timing.at_most);
@@ -540,88 +527,12 @@ pub struct WriteStatus {
     pub failed: bool,
 }
 
-pub type Values = BTreeMap<String, String>;
-/// What is to be saved together: each key's new value, or none to take it out.
-pub type Writes = BTreeMap<String, Option<String>>;
-
-/// Everything saved under `modes.`, and how often that changed since the app started. A page takes it as a whole, and only with a
-/// higher number than what it has: an answer and an event can overtake each other.
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
-pub struct SavedModes {
-    pub is: Values,
-    pub rev: u64,
-}
-
-/// Why several values weren't saved together, as the pages get it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Why {
-    /// What is saved isn't what the change was worked out from.
-    Conflict,
-    /// A value is too long, or there would be too many, or the file would be too large.
-    Full,
-    /// Nothing is saved in this run (`Settings::saves`): the change counts until the app ends, like any other setting then.
-    Readonly,
-    /// The file couldn't be written, or somebody else wrote it meanwhile.
-    Failed,
-}
-
-/// What became of several values that were to be saved together.
-#[derive(Debug)]
-pub struct Commit {
-    /// The keys whose values changed. None of them did with a reason why not.
-    pub done: Result<Vec<String>, Why>,
-    /// What is saved under `modes.` right after it, or what the refusal went by.
-    pub modes: SavedModes,
-}
-
-/// Puts `writes` in place and says which keys changed by it.
-fn put(values: &mut Values, writes: &Writes) -> Vec<String> {
-    let mut changed = Vec::new();
-    for (key, value) in writes {
-        if values.get(key) == value.as_ref() {
-            continue;
-        }
-        match value {
-            Some(value) => values.insert(key.clone(), value.clone()),
-            None => values.remove(key),
-        };
-        changed.push(key.clone());
-    }
-    changed
-}
-
-fn is_modes(key: &str) -> bool {
-    key.starts_with(crate::modes::SAVED)
-}
-
 struct State {
-    values: Values,
-    /// How often something under `modes.` changed (`SavedModes`).
-    modes_rev: u64,
-    /// So many new keys are just being written (`Inner::commit`) and will need their room.
-    promised: usize,
+    values: BTreeMap<String, String>,
     extra: Extra,
     pending: Pending,
     status: WriteStatus,
     stop: bool,
-}
-
-impl State {
-    fn modes(&self) -> SavedModes {
-        let from = crate::modes::SAVED.to_string();
-        let is = self.values.range(from..).take_while(|(key, _)| is_modes(key)).map(|(key, value)| (key.clone(), value.clone())).collect();
-        SavedModes { is, rev: self.modes_rev }
-    }
-
-    /// Whether the last write worked; something to tell if that is new.
-    fn written(&mut self, failed: bool) -> Option<WriteStatus> {
-        if self.status.failed == failed {
-            return None;
-        }
-        self.status = WriteStatus { rev: self.status.rev + 1, failed };
-        Some(self.status)
-    }
 }
 
 /// What this run has read or written itself, and so may replace.
@@ -668,10 +579,33 @@ impl Inner {
             st.pending = Pending::default();
             serialize(&st.values, &st.extra, max)
         };
-        let Written { result: written, kept_as, .. } = match text {
-            Ok(text) => self.write(&mut saving, text, true),
-            Err(e) => Written { result: Err(e), outside: false, kept_as: None },
-        };
+        let place = self.dir.join(FILE);
+        let mut kept_as = None;
+        let written = text.and_then(|text| {
+            fs::create_dir_all(&self.dir)?;
+            let result = with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
+                // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
+                if crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
+                    return fs::rename(path, &place);
+                }
+                // One recovery file for each run: a later save takes the place of what this run left there.
+                let name = match &saving.recovery {
+                    Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
+                        fs::rename(path, self.dir.join(name))?;
+                        name.clone()
+                    }
+                    _ => crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?,
+                };
+                kept_as = Some(name);
+                Err(io::Error::other("settings changed outside the app"))
+            });
+            if let Some(name) = &kept_as {
+                saving.recovery = Some((name.clone(), text));
+            } else if result.is_ok() {
+                saving.original = Some(text);
+            }
+            result
+        });
         let changed = {
             let mut st = self.lock();
             if written.is_err() && kept_as.is_none() {
@@ -681,7 +615,12 @@ impl Inner {
                 // A flush may have taken the pending work just as the writer went to sleep.
                 self.wake.notify_all();
             }
-            st.written(written.is_err())
+            if st.status.failed != written.is_err() {
+                st.status = WriteStatus { rev: st.status.rev + 1, failed: written.is_err() };
+                Some(st.status)
+            } else {
+                None
+            }
         };
         if let Some(status) = changed {
             self.panel.settings_write(status);
@@ -691,104 +630,6 @@ impl Inner {
         }
         written
     }
-
-    /// Writes `text` in the place of settings.json, unless somebody else wrote there since this run read or wrote it: then that
-    /// stays, and `keeps` says whether a recovery file gets the text.
-    fn write(&self, saving: &mut Saving, text: String, keeps: bool) -> Written {
-        let place = self.dir.join(FILE);
-        let (mut outside, mut kept_as) = (false, None);
-        let result = fs::create_dir_all(&self.dir).and_then(|()| {
-            with_temporary(&self.dir, text.as_bytes(), fs::File::sync_all, |path| {
-                // (Somebody can have deleted it to start over: nothing is lost by writing it anew.)
-                if crate::kept::is_free(&place) || still_at(&place, saving.original.as_deref())? {
-                    return fs::rename(path, &place);
-                }
-                outside = true;
-                if keeps {
-                    // One recovery file for each run: a later save takes the place of what this run left there.
-                    let name = match &saving.recovery {
-                        Some((name, previous)) if still_at(&self.dir.join(name), Some(previous)).unwrap_or(false) => {
-                            fs::rename(path, self.dir.join(name))?;
-                            name.clone()
-                        }
-                        _ => crate::kept::link_recovery(path, &self.dir, MAX_CORRUPT, recovery_name)?,
-                    };
-                    kept_as = Some(name);
-                }
-                Err(io::Error::other("settings changed outside the app"))
-            })
-        });
-        if let Some(name) = &kept_as {
-            saving.recovery = Some((name.clone(), text));
-        } else if result.is_ok() {
-            saving.original = Some(text);
-        }
-        Written { result, outside, kept_as }
-    }
-
-    /// `Settings::commit`, with the size a file may have.
-    fn commit(&self, max: u64, decide: impl FnOnce(&Values, u64) -> Result<Writes, Why>) -> Commit {
-        // Nobody else writes the file until this is done, so nothing overtakes it there.
-        let mut saving = self.saving.lock().unwrap_or_else(|e| e.into_inner());
-        let mut st = self.lock();
-        let refused = |st: &State, why| Commit { done: Err(why), modes: st.modes() };
-        let writes = match decide(&st.values, st.modes_rev) {
-            Ok(writes) => writes,
-            Err(why) => return refused(&st, why),
-        };
-        let mut next = st.values.clone();
-        let changed = put(&mut next, &writes);
-        if changed.is_empty() {
-            return Commit { done: Ok(changed), modes: st.modes() };
-        }
-        if next.len() > MAX_KEYS || writes.iter().any(|(key, value)| check(key, value.as_deref().unwrap_or_default()).is_err()) {
-            return refused(&st, Why::Full);
-        }
-        let mut told = None;
-        if !self.left_alone {
-            // With everything else that is still unsaved: one file, one write.
-            let Ok(text) = serialize(&next, &st.extra, max) else { return refused(&st, Why::Full) };
-            let unsaved = std::mem::take(&mut st.pending);
-            st.promised = next.len().saturating_sub(st.values.len());
-            drop(st); // (Others read and change settings while the disk is at work.)
-            let Written { result, outside, .. } = self.write(&mut saving, text, false);
-            st = self.lock();
-            st.promised = 0;
-            if let Err(e) = result {
-                let now = Instant::now();
-                st.pending.put_back(unsaved, now + self.timing.retry);
-                if outside {
-                    // The writer keeps its recovery file, of what counts here, and says so, as with any change then.
-                    st.pending.touch(now);
-                }
-                self.wake.notify_all();
-                let refused = refused(&st, Why::Failed);
-                drop(st);
-                (self.log)(json!({ "kind": "settings", "problem": "save together failed", "error": e.to_string() }));
-                return refused;
-            }
-            told = st.written(false);
-        }
-        put(&mut st.values, &writes);
-        if changed.iter().any(|key| is_modes(key)) {
-            st.modes_rev += 1;
-        }
-        let modes = st.modes();
-        drop(st);
-        if let Some(status) = told {
-            self.panel.settings_write(status);
-        }
-        Commit { done: Ok(changed), modes }
-    }
-}
-
-/// What became of a text that was to take the place of settings.json.
-struct Written {
-    result: io::Result<()>,
-    /// Somebody else wrote settings.json meanwhile. It is still there.
-    outside: bool,
-    /// The recovery file that has the text.
-    kept_as: Option<String>,
 }
 
 /// The settings store. Cheap to share (`app.state::<Settings>()`).
@@ -811,24 +652,12 @@ impl Settings {
 
     /// Loads `settings.json` from `dir` (or starts from the defaults) and starts the writer.
     pub fn open_with_panel(dir: &Path, timing: Timing, log: Log, panel: Panel) -> Opened {
-        Self::open_by(dir, timing, log, panel, crate::modes::IN_FORCE)
-    }
-
-    /// The same, told whether what is saved for the modes counts.
-    pub(crate) fn open_by(dir: &Path, timing: Timing, log: Log, panel: Panel, in_force: bool) -> Opened {
         clear_temporaries(dir);
-        let mut loaded = load(dir);
+        let loaded = load(dir);
         for note in loaded.notes {
             log(note);
         }
-        let mut pending = Pending::default();
-        if loaded.fresh && in_force {
-            // A new installation has no settings from before that could count instead. It is there from the first write of the
-            // file on: without it, a file is an older version's.
-            loaded.values.insert(crate::modes::TAKEN.into(), "1".into());
-            pending.touch(Instant::now());
-        }
-        let state = State { values: loaded.values, modes_rev: 0, promised: 0, extra: loaded.extra, pending, status: WriteStatus::default(), stop: false };
+        let state = State { values: loaded.values, extra: loaded.extra, pending: Pending::default(), status: WriteStatus::default(), stop: false };
         let inner = Arc::new(Inner {
             dir: dir.to_path_buf(),
             timing,
@@ -881,63 +710,39 @@ impl Settings {
         self.inner.lock().values.get(key).cloned()
     }
 
-    /// Every value.
-    pub fn values(&self) -> Values {
+    /// Every value (what a page gets when it starts).
+    pub fn values(&self) -> BTreeMap<String, String> {
         self.inner.lock().values.clone()
-    }
-
-    /// What `of` makes of all there is, at one moment. It can't ask for anything else here meanwhile.
-    pub fn look<T>(&self, of: impl FnOnce(&Values) -> T) -> T {
-        of(&self.inner.lock().values)
-    }
-
-    /// What a page gets when it starts: every value, and beside them those under `modes.`, with the number of their last change.
-    pub fn for_page(&self) -> (Values, SavedModes) {
-        let st = self.inner.lock();
-        let others = st.values.iter().filter(|(key, _)| !is_modes(key)).map(|(key, value)| (key.clone(), value.clone())).collect();
-        (others, st.modes())
-    }
-
-    /// Saves several values together, all of them or none: in one write of the file, and only then they count. `decide` gets what
-    /// is saved now and the number of the last change under `modes.`, and says what is to be saved, or why nothing is. Waits for
-    /// the disk.
-    pub fn commit(&self, decide: impl FnOnce(&Values, u64) -> Result<Writes, Why>) -> Commit {
-        self.inner.commit(MAX_FILE, decide)
     }
 
     /// Changes a value; true if it changed. Saved a little later.
     pub fn set(&self, key: &str, value: &str) -> Result<bool, Rejected> {
-        Ok(!self.set_all(&Writes::from([(key.to_string(), Some(value.to_string()))]))?.is_empty())
+        check(key, value)?;
+        let mut st = self.inner.lock();
+        if st.values.get(key).is_some_and(|v| v == value) {
+            return Ok(false);
+        }
+        if !st.values.contains_key(key) && st.values.len() >= MAX_KEYS {
+            return Err(Rejected::Full);
+        }
+        st.values.insert(key.to_string(), value.to_string());
+        st.pending.touch(Instant::now());
+        self.inner.wake.notify_all();
+        Ok(true)
     }
 
     /// Forgets a value. Saved a little later, like a change.
     pub fn remove(&self, key: &str) {
-        let _ = self.set_all(&Writes::from([(key.to_string(), None)]));
-    }
-
-    /// Changes several values, or none of them if one can't be: nobody here ever sees only some, and no file has only some.
-    /// Answers with the keys that changed. Saved a little later (`commit` waits for it, and counts only then).
-    pub fn set_all(&self, writes: &Writes) -> Result<Vec<String>, Rejected> {
-        for (key, value) in writes {
-            check(key, value.as_deref().unwrap_or_default())?;
-        }
         let mut st = self.inner.lock();
-        let (new, goes): (Vec<_>, Vec<_>) = writes.iter().filter(|(key, value)| value.is_some() != st.values.contains_key(*key)).partition(|(_, value)| value.is_some());
-        if !new.is_empty() && st.values.len() + st.promised + new.len() > MAX_KEYS + goes.len() {
-            return Err(Rejected::Full);
-        }
-        let changed = put(&mut st.values, writes);
-        if !changed.is_empty() {
-            st.modes_rev += u64::from(changed.iter().any(|key| is_modes(key)));
+        if st.values.remove(key).is_some() {
             st.pending.touch(Instant::now());
             self.inner.wake.notify_all();
         }
-        Ok(changed)
     }
 
     /// A page's change: like `set`, except for the keys only the app writes.
     pub fn set_from_page(&self, key: &str, value: &str) -> Result<bool, Rejected> {
-        if NATIVE_ONLY.contains(&key) || is_modes(key) {
+        if NATIVE_ONLY.contains(&key) {
             return Err(Rejected::NativeOnly);
         }
         self.set(key, value)
@@ -1005,9 +810,6 @@ pub async fn store_set(
         return Ok(());
     }
     follow(&key, || overlays.set_places(|| crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
-    if crate::snow::is_about(&key) {
-        crate::snow::follow(app);
-    }
     overlays.stored(from, &key, &value);
     app.state::<Panel>().stored(from, &key, &value);
     Ok(())
@@ -1675,11 +1477,6 @@ mod tests {
         assert_eq!(s.set_from_page(crate::overlay::FLASHING_TOLD, "1"), Err(Rejected::NativeOnly), "and so has the notice about flashing");
         assert_eq!(s.set_from_page(crate::modes::KEY, "{}"), Err(Rejected::NativeOnly), "and the screen's mode, too");
         assert_eq!(s.set_from_page(crate::modes::BEGUN, "1"), Err(Rejected::NativeOnly));
-        assert_eq!(s.set_from_page(crate::snow::ONCE, "{}"), Err(Rejected::NativeOnly), "snow for once has a command of its own");
-        for key in ["modes.ambient", "modes.of.bit", "modes.all", "modes.taken", "modes."] {
-            assert_eq!(s.set_from_page(key, "{}"), Err(Rejected::NativeOnly), "{key}: what is changed about the modes is saved together");
-        }
-        assert_eq!((s.values().len(), s.get(crate::snow::ONCE), s.for_page().1), (MAX_KEYS, None, SavedModes::default()), "nothing of that was taken");
         let fresh = Folder::new("bounds-places");
         assert_eq!(open(&fresh).settings.set_from_page(crate::places::OFF, r#"["notepad.exe"]"#), Ok(true));
         assert_eq!(open(&fresh).settings.set_from_page("mode.bit", "still"), Ok(true), "a companion's own mode is the pages' to change");
@@ -1716,280 +1513,6 @@ mod tests {
         assert!(opened.settings.values().is_empty());
         assert!(!opened.settings.saves());
         assert_eq!(dir.file(FILE).metadata().unwrap().len(), MAX_FILE + 1);
-    }
-
-    fn writes(list: &[(&str, Option<&str>)]) -> Writes {
-        list.iter().map(|(key, value)| (key.to_string(), value.map(str::to_owned))).collect()
-    }
-
-    /// Saves these together, whatever is there.
-    fn together(s: &Settings, list: &[(&str, Option<&str>)]) -> Commit {
-        s.commit(|_, _| Ok(writes(list)))
-    }
-
-    #[test]
-    fn several_values_change_together_or_not_at_all() {
-        let dir = Folder::new("set-all");
-        let s = open(&dir).settings;
-        for i in 0..MAX_KEYS - 1 {
-            s.set(&format!("key.{i}"), "1").unwrap();
-        }
-        s.flush().unwrap();
-        let before = s.values();
-        let too_long = "v".repeat(MAX_VALUE + 1);
-        for (list, why) in [
-            ([("a", Some("1")), ("b", Some("1"))], Rejected::Full),
-            ([("a", Some("1")), ("key.1", Some(too_long.as_str()))], Rejected::Value),
-            ([("a", Some("1")), ("", None)], Rejected::Key),
-        ] {
-            assert_eq!(s.set_all(&writes(&list)), Err(why));
-            assert!(s.values() == before && s.saved());
-        }
-        // One that goes makes room.
-        let changed = s.set_all(&writes(&[("a", Some("1")), ("b", Some("1")), ("key.1", None), ("key.2", Some("1")), ("none", None)]));
-        assert_eq!(changed.unwrap(), ["a", "b", "key.1"], "those that are another now");
-        assert!(s.values().len() == MAX_KEYS && !s.saved());
-        s.flush().unwrap();
-        assert_eq!(saved_values(&dir), json!(s.values()));
-        assert!(s.set_all(&writes(&[("a", Some("1")), ("none", None)])).unwrap().is_empty() && s.saved(), "nothing to save");
-    }
-
-    #[test]
-    fn a_new_installation_has_what_is_saved_for_the_modes_in_force_from_its_first_write_on() {
-        let taken = crate::modes::TAKEN;
-        let start = |dir: &Folder, in_force: bool| Settings::open_by(&dir.0, manual(), quiet_log(), Panel::default(), in_force);
-        let firsts: [fn(&Settings); 3] = [
-            |_| {},
-            |s| drop(s.set("activity", "calm")),
-            |s| drop(together(s, &[("modes.ambient", Some("{}"))])),
-        ];
-        for first in firsts {
-            let dir = Folder::new("fresh");
-            let Opened { settings: s, fresh } = start(&dir, true);
-            assert!(fresh && !s.saved(), "it is to be written");
-            assert_eq!(s.for_page().1, SavedModes { is: Values::from([(taken.into(), "1".into())]), rev: 0 });
-            assert_eq!(dir.read(FILE), None);
-            first(&s);
-            if dir.read(FILE).is_none() {
-                s.flush().unwrap();
-            }
-            assert_eq!(saved_values(&dir)[taken], "1", "in the first file there is");
-            let Opened { settings: again, fresh } = start(&dir, true);
-            assert!(!fresh && again.saved());
-            assert_eq!(again.values(), s.values());
-        }
-        // As long as nothing could be written, each start is the first.
-        let dir = Folder::new("fresh-failed");
-        block_writes(&dir.0, true);
-        for _ in 0..2 {
-            let Opened { settings: s, fresh } = start(&dir, true);
-            assert!(s.flush().is_err() && fresh && s.get(taken).is_some());
-        }
-        block_writes(&dir.0, false);
-        // Any file there is may be an older version's: its settings have to be taken over first.
-        for text in [r#"{ "version": 1, "values": {} }"#, r#"{ "version": 1, "values": { "activity": "calm" } }"#, r#"{ "version": 2 }"#, "{ half a fi"] {
-            dir.write(FILE, text);
-            let Opened { settings: s, fresh } = start(&dir, true);
-            assert_eq!((fresh, s.get(taken)), (false, None), "{text}");
-        }
-        // And where none of it is in force, the settings that count are the ones from before.
-        let dir = Folder::new("fresh-not-in-force");
-        let Opened { settings: s, fresh } = start(&dir, false);
-        assert!(fresh && s.saved() && s.values().is_empty());
-    }
-
-    #[test]
-    fn several_values_are_saved_in_one_write_with_all_that_is_there() {
-        let dir = Folder::new("together");
-        dir.write(FILE, r#"{ "version": 1, "written_by": { "app": "0.9" }, "values": { "future.thing": "x", "modes.ambient": "{}", "modes.wild": "{ half a fi" } }"#);
-        let s = open(&dir).settings;
-        s.set("activity", "calm").unwrap();
-        let Commit { done, modes } = together(&s, &[("modes.ambient", Some("{\"on\":{}}")), ("modes.of.bit", Some("{}")), ("modes.wild", None), ("modes.lively", None)]);
-        assert_eq!(done.unwrap(), ["modes.ambient", "modes.of.bit", "modes.wild"], "those that are another now");
-        let is = Values::from([("modes.ambient".into(), "{\"on\":{}}".into()), ("modes.of.bit".into(), "{}".into())]);
-        assert_eq!(modes, SavedModes { is: is.clone(), rev: 1 });
-        // (The file, without waiting: what was still unsaved went along.)
-        let file: Value = serde_json::from_str(&dir.read(FILE).unwrap()).unwrap();
-        assert_eq!(file["values"], json!({ "activity": "calm", "future.thing": "x", "modes.ambient": "{\"on\":{}}", "modes.of.bit": "{}" }));
-        assert_eq!(file["written_by"], json!({ "app": "0.9" }));
-        assert!(s.saved(), "nothing waits any more");
-        // A page gets them by themselves, with their number.
-        let others = Values::from([("activity".into(), "calm".into()), ("future.thing".into(), "x".into())]);
-        assert_eq!(s.for_page(), (others, SavedModes { is, rev: 1 }));
-        // Nothing changes by what is there already.
-        fs::remove_file(dir.file(FILE)).unwrap();
-        let Commit { done, modes } = together(&s, &[("modes.ambient", Some("{\"on\":{}}")), ("modes.wild", None)]);
-        assert_eq!((done.unwrap().len(), modes.rev), (0, 1));
-        assert_eq!(dir.read(FILE), None, "and nothing is written for it");
-        // The number is that of what is under `modes.` alone, whoever changes it.
-        assert_eq!(together(&s, &[("other", Some("1"))]).modes.rev, 1);
-        s.set("mode", "{}").unwrap();
-        assert_eq!(s.for_page().1.rev, 1);
-        s.remove("modes.of.bit");
-        s.remove("modes.of.bit");
-        assert_eq!(s.for_page().1.rev, 2);
-    }
-
-    #[test]
-    fn a_refusal_says_what_it_went_by_and_changes_nothing() {
-        let dir = Folder::new("together-refused");
-        let s = open(&dir).settings;
-        together(&s, &[("modes.ambient", Some("1"))]).done.unwrap();
-        let before = dir.read(FILE);
-        let Commit { done, modes } = s.commit(|saved, rev| {
-            assert_eq!((saved.get("modes.ambient").map(String::as_str), rev), (Some("1"), 1));
-            Err(Why::Conflict)
-        });
-        assert_eq!(done, Err(Why::Conflict));
-        assert_eq!(modes, SavedModes { is: Values::from([("modes.ambient".into(), "1".into())]), rev: 1 });
-        assert_eq!((dir.read(FILE), s.for_page().1), (before, modes));
-    }
-
-    #[test]
-    fn what_has_no_room_is_refused_as_a_whole_and_pushes_nothing_out() {
-        let dir = Folder::new("together-full");
-        let s = open(&dir).settings;
-        let refused = |list: &[(&str, Option<&str>)], max: u64| {
-            let before = (dir.read(FILE), s.values(), s.for_page().1);
-            let Commit { done, modes } = s.inner.commit(max, |_, _| Ok(writes(list)));
-            assert_eq!((done, &modes), (Err(Why::Full), &before.2));
-            assert_eq!((dir.read(FILE), s.values(), s.for_page().1), before);
-        };
-        // A value's bytes, not its letters.
-        let (most, more) = ("é".repeat(MAX_VALUE / 2), "é".repeat(MAX_VALUE / 2) + "e");
-        refused(&[("modes.ambient", Some("1")), ("modes.wild", Some(&more))], MAX_FILE);
-        together(&s, &[("modes.ambient", Some("1")), ("modes.wild", Some(&most))]).done.unwrap();
-        // The file: what it takes now is too small for more.
-        let size = dir.read(FILE).unwrap().len() as u64;
-        refused(&[("modes.ambient", Some("12"))], size);
-        s.inner.commit(size, |_, _| Ok(writes(&[("modes.ambient", Some("2"))]))).done.unwrap();
-        // The names: as many as there are after it.
-        for i in s.values().len()..MAX_KEYS - 1 {
-            s.set(&format!("key.{i}"), "1").unwrap();
-        }
-        refused(&[("modes.all", Some("1")), ("modes.lively", Some("1"))], MAX_FILE);
-        refused(&[("modes.all", Some("1")), ("modes.lively", Some("1")), ("modes.relaxed", None)], MAX_FILE);
-        together(&s, &[("modes.all", Some("1")), ("modes.lively", Some("1")), ("modes.wild", None)]).done.unwrap();
-        assert_eq!(s.values().len(), MAX_KEYS);
-        // While they are written, nobody takes their room.
-        s.remove("modes.all");
-        s.inner.lock().promised = 1;
-        assert_eq!(s.set("one.more", "1"), Err(Rejected::Full));
-        s.inner.lock().promised = 0;
-        assert_eq!(s.set("one.more", "1"), Ok(true));
-    }
-
-    #[test]
-    fn a_write_that_fails_changes_nothing_and_what_was_unsaved_waits_again() {
-        let dir = Folder::new("together-failed");
-        let (log, lines) = recording();
-        let s = Settings::open(&dir.0, manual(), log).settings;
-        together(&s, &[("modes.ambient", Some("1"))]).done.unwrap();
-        let before = (dir.read(FILE), s.values(), s.for_page().1);
-        block_writes(&dir.0, true);
-        let list = [("modes.ambient", Some("2")), ("modes.of.bit", Some("1"))];
-        let Commit { done, modes } = together(&s, &list);
-        assert_eq!((done, &modes), (Err(Why::Failed), &before.2));
-        assert_eq!((dir.read(FILE), s.values(), s.for_page().1), before);
-        assert!(s.saved(), "nothing is left over that would have to be saved");
-        assert_eq!(lines.lock().unwrap().pop().unwrap()["problem"], "save together failed");
-        // With a change of something else that isn't saved yet: it still is to be.
-        s.set("activity", "calm").unwrap();
-        assert_eq!(together(&s, &list).done, Err(Why::Failed));
-        assert!(!s.saved() && s.inner.lock().pending.retry_at.is_some());
-        assert_eq!(dir.read(FILE), before.0);
-        // A start after that finds what there was.
-        let again = open(&dir).settings;
-        assert_eq!(again.for_page().1.is, before.2.is);
-        block_writes(&dir.0, false);
-        // What waited goes along with the next one that works.
-        assert_eq!(together(&s, &list).done.unwrap().len(), 2);
-        assert_eq!(saved_values(&dir), json!({ "activity": "calm", "modes.ambient": "2", "modes.of.bit": "1" }));
-        assert!(s.saved());
-    }
-
-    #[test]
-    fn one_that_works_after_a_save_that_did_not_says_so() {
-        let dir = Folder::new("together-status");
-        let panel = Panel::default();
-        let heard = panel.listen();
-        let s = Settings::open_with_panel(&dir.0, manual(), quiet_log(), panel).settings;
-        s.set("activity", "calm").unwrap();
-        block_writes(&dir.0, true);
-        assert!(s.flush().is_err());
-        assert_eq!(together(&s, &[("modes.ambient", Some("1"))]).done, Err(Why::Failed));
-        block_writes(&dir.0, false);
-        together(&s, &[("modes.ambient", Some("1"))]).done.unwrap();
-        assert!(s.saved() && !s.write_status().failed);
-        let failed: Vec<_> = heard.lock().unwrap().iter().map(|e| (e["type"].clone(), e["rev"].clone(), e["failed"].clone())).collect();
-        assert_eq!(failed, [(json!("settingsWrite"), json!(1), json!(true)), (json!("settingsWrite"), json!(2), json!(false))]);
-    }
-
-    #[test]
-    fn a_file_somebody_else_wrote_stays_and_the_recovery_file_gets_what_counts_here() {
-        let dir = Folder::new("together-outside");
-        let s = open(&dir).settings;
-        together(&s, &[("modes.ambient", Some("1"))]).done.unwrap();
-        let other = r#"{ "version": 1, "values": { "modes.ambient": "theirs" } }"#;
-        dir.write(FILE, other);
-        for _ in 0..2 {
-            let Commit { done, modes } = together(&s, &[("modes.ambient", Some("2"))]);
-            assert_eq!((done, modes.is["modes.ambient"].as_str(), modes.rev), (Err(Why::Failed), "1", 1));
-            assert_eq!((dir.read(FILE).as_deref(), s.get("modes.ambient").as_deref()), (Some(other), Some("1")));
-            assert!(s.flush().is_err());
-            let kept: Value = serde_json::from_str(&dir.read(CORRUPT).expect("a recovery file")).unwrap();
-            assert_eq!(kept["values"], json!({ "modes.ambient": "1" }));
-            assert!(s.write_status().failed);
-        }
-        assert_eq!(dir.read(FILE).as_deref(), Some(other));
-        // Deleted to start over: then it is written anew.
-        fs::remove_file(dir.file(FILE)).unwrap();
-        together(&s, &[("modes.ambient", Some("2"))]).done.unwrap();
-        assert_eq!(saved_values(&dir), json!({ "modes.ambient": "2" }));
-        assert!(!s.write_status().failed);
-    }
-
-    #[test]
-    fn in_a_run_that_saves_nothing_it_counts_until_the_app_ends() {
-        let dir = Folder::new("together-newer");
-        let text = r#"{ "version": 2, "values": { "modes.ambient": "theirs" } }"#;
-        dir.write(FILE, text);
-        let s = open(&dir).settings;
-        let Commit { done, modes } = together(&s, &[("modes.ambient", Some("1"))]);
-        assert_eq!((done.unwrap().len(), modes.rev), (1, 1));
-        assert_eq!(s.get("modes.ambient").as_deref(), Some("1"));
-        assert!(s.saved(), "it waits for nothing");
-        s.close();
-        assert_eq!(dir.read(FILE).as_deref(), Some(text));
-        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 1);
-    }
-
-    #[test]
-    fn what_is_saved_together_is_never_there_by_halves_while_others_save_too() {
-        let dir = Folder::new("together-race");
-        let s = Settings::open(&dir.0, Timing { quiet: Duration::ZERO, at_most: Duration::ZERO, retry: Duration::ZERO }, quiet_log()).settings;
-        const ROUNDS: usize = 40;
-        std::thread::scope(|scope| {
-            let s = &s;
-            for who in ["a", "b"] {
-                scope.spawn(move || {
-                    for n in 0..ROUNDS {
-                        let value = format!("{who}{n}");
-                        let Commit { done, modes } = together(s, &[("modes.one", Some(&value)), ("modes.two", Some(&value))]);
-                        assert_eq!((done.unwrap().len(), &modes.is["modes.one"], &modes.is["modes.two"]), (2, &value, &value));
-                        s.set(&format!("{who}.{n}"), "1").unwrap();
-                    }
-                });
-            }
-            for _ in 0..ROUNDS {
-                let (_, SavedModes { is, .. }) = s.for_page();
-                assert_eq!(is.get("modes.one"), is.get("modes.two"));
-            }
-        });
-        s.close();
-        assert_eq!(s.for_page().1.rev, 2 * ROUNDS as u64);
-        assert_eq!(saved_values(&dir), json!(s.values()), "and the file has all of it at the end");
-        assert_eq!(s.values().len(), 2 * ROUNDS + 2);
     }
 
     #[test]

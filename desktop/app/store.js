@@ -6,13 +6,9 @@
 //
 // Who is on screen is the app's (its cast): the runtime's own `onScreen` key is never stored.
 // Only the desktop saves the size. Leave any saved pause alone.
-//
-// What a person changed about the modes (engine/saved-modes.js) isn't a setting like the others: the app gives all of it at once,
-// with a number, and saves several of them together or none (modes.js). Here it is kept and handed to the runtime.
 
 import { setLessFlashing } from '../engine/less-flashing.js';
 import { OPENED, setOpened } from '../engine/opened.js';
-import { MODES_IN_FORCE, SAVED_MODES, modesCount, modesIn } from '../engine/saved-modes.js';
 import { screenSize } from '../engine/setting-values.js';
 
 export const KEYS = { size: 'desktop.size', hinted: 'desktop.hinted', overFullScreen: 'desktop.overFullScreen', extraSharp: 'desktop.extraSharp',
@@ -24,9 +20,8 @@ const OPTIONS = ['activity', 'language'];         // the runtime's own options i
 const EVENTS = 'events';                          // ... one that is no plain word: what is switched for everyone, as JSON
 const TOGETHER = 'together';                      // ... and one with another name there: how often they get together, `gatherings`
 // Its weather (runtime/weather.js). These go to the app one after the other, in this order, so that no page hears of a kind
-// before the time its shower began. (The first one only comes from there: src-tauri/src/snow.rs.)
-const ONCE = 'weather.once';
-const WEATHER = [ONCE, 'weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
+// before the time its shower began.
+const WEATHER = ['weather.started', 'weather.more', 'weather.often', 'weather.piles', 'weather.balls', 'weather.atYou', 'weather.bottom', 'weather.overFull', 'weather.calm', 'weather'];
 const POINTER = 'pointer.calm';                   // whether anybody plays with the pointer in Ambient, too ('' is no choice)
 // A companion's own mode, one key each: `mode.<id>`, '' for the screen's (a page can't take a key away). Any other word stays saved
 // and counts as that, Wild too: only the whole screen has it. (The screen's own mode is the app's: src-tauri/src/modes.rs.)
@@ -74,12 +69,10 @@ function listWith(text, app, isIn) {
 // the settings say (the COMPANIONS_DEBUG=freeze test switch). `clickOpensByDefault`: the ids whose
 // click opens the settings until switched (the app's default cast). `overFullScreenDefault`:
 // "Also in full screen" until switched (the app follows the saved value itself). `pagesOn`: the
-// engines whose apps have their web pages switched on until somebody chooses. `savedModes`: what is saved for the modes, `{ is, rev }`;
-// `modesInForce`: whether that counts at all. Snow for once belongs to it: a page where it doesn't count never has that.
+// engines whose apps have their web pages switched on until somebody chooses.
 export function createStore({ values = {}, send, report = console.error, frozen = false, clickOpensByDefault = [],
-  overFullScreenDefault = false, pagesOn = [], savedModes = { is: {}, rev: 0 }, modesInForce = MODES_IN_FORCE }) {
-  const counts = key => key !== ONCE || modesInForce;
-  const cache = new Map(Object.entries(values).filter(([key]) => counts(key)));
+  overFullScreenDefault = false, pagesOn = [] }) {
+  const cache = new Map(Object.entries(values));
   const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let runtime = null, options = null, applying = 0;
   // What the engine asks for itself. It has it before anybody comes, and at every change.
@@ -267,7 +260,6 @@ export function createStore({ values = {}, send, report = console.error, frozen 
       if (value != null && !taken.has(key)) taken.set(key, String(value));
     }
     for (const id of rt.getCompanions()) noteCompanion(id);
-    handModes();
     const stop = rt.on('change', change => {
       if (change.type === 'options') noteOptions();
       else if (change.type === 'designs' && change.how === 'added') noteCompanion(change.id);
@@ -278,24 +270,9 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     return () => { stop(); motion?.removeEventListener('change', followMotion); };
   }
 
-  // What is saved for the modes: `{ is, rev }`, texts by their keys and the number of the last change. An answer and an event can
-  // overtake each other, so only a higher number is taken, and then all of it. True if it was.
-  let modes = savedModes;
-  function hearModes({ is, rev }) {
-    if (!(rev > modes.rev)) return false;
-    modes = { is: { ...is }, rev };
-    handModes();
-    return true;
-  }
-  // The one place where the runtime gets it, at the start and after each change. (One that goes by the settings from before has no `setModes`.)
-  function handModes() {
-    if (!runtime?.setModes || !modesCount(modes.is, modesInForce)) return;
-    try { runtime.setModes(modesIn(modes.is)); } catch (e) { report(e); }
-  }
-
   // A change from another page: kept, and applied to the runtime without being sent again.
   function apply(key, value) {
-    if (key === MEMBERSHIP || key.startsWith(SAVED_MODES) || !counts(key)) return;
+    if (key === MEMBERSHIP) return;
     clicks?.heard(key, value);
     unsent.delete(key);                              // (what this page has is what the app has again)
     cancel(key);                                     // (nor does it send an older one after it)
@@ -317,8 +294,8 @@ export function createStore({ values = {}, send, report = console.error, frozen 
         }
       } else if (WEATHER.includes(key)) {
         // All of it as stored, the time too (0: never): only the page where weather was switched on makes one.
-        const [once, started, more, often, piles, balls, atYou, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
-        runtime.readWeather({ ...(once != null && { once }), started: started ?? '0', more, often, piles, balls, atYou, bottom, overFull, calm: calm ?? '', kind });
+        const [started, more, often, piles, balls, atYou, bottom, overFull, calm, kind] = WEATHER.map(k => cache.get(k));
+        runtime.readWeather({ started: started ?? '0', more, often, piles, balls, atYou, bottom, overFull, calm: calm ?? '', kind });
       } else if (key === POINTER) runtime.readPointer?.({ calm: value });     // (only a runtime with a mode has that)
       else if (key.startsWith(OWN_MODE)) tellMode(key.slice(OWN_MODE.length));
       else if (OPTIONS.includes(key)) runtime.setOptions({ [key]: value });
@@ -344,11 +321,11 @@ export function createStore({ values = {}, send, report = console.error, frozen 
     choose(OWN_MODE + id, mode ?? '');
     if (ownMode(id) !== was) tellMode(id);
   }
-  const ownModeHeard = new Set();
-  function onOwnMode(fn) { ownModeHeard.add(fn); return () => ownModeHeard.delete(fn); }
+  const hearModes = new Set();
+  function onOwnMode(fn) { hearModes.add(fn); return () => hearModes.delete(fn); }
   function tellMode(id) {
     runtime?.commands.setModeOf(id, ownMode(id));
-    for (const fn of [...ownModeHeard]) fn(id);
+    for (const fn of [...hearModes]) fn(id);
   }
   // The ones there are, as the runtime takes them at its start (its option `looks`).
   const looks = () => Object.fromEntries([...cache.keys()].filter(key => key.startsWith(OWN_MODE)).map(key => key.slice(OWN_MODE.length))
@@ -531,8 +508,7 @@ export function createStore({ values = {}, send, report = console.error, frozen 
   }
 
   return {
-    // (values: every setting as it is saved, text by key, also those nobody here knows. What is saved for the modes isn't among them.)
-    storage, saved, values: () => Object.fromEntries(cache), bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, savedModes: () => ({ is: { ...modes.is }, rev: modes.rev }), hearModes, opensSettings, setOpensSettings, opens,
+    storage, saved, bind, apply, confirm, allSent, refused, underWay, get: storage.get, set: storage.set, ownMode, setOwnMode, onOwnMode, looks, opensSettings, setOpensSettings, opens,
     overFullScreen, setOverFullScreen, extraSharp, setExtraSharp, bigAttacksOver, setBigAttacksOver, lessFlashing, setLessFlashing: chooseLessFlashing, keepFree, setKeepFree, placeOn, setPlace, windowOn, setWindowOn, appOn, setAppOn, pageOn, setPageOn, setApp, listsOf, setLists, apps,
   };
 }

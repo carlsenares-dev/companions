@@ -1204,38 +1204,6 @@ Without modes only the switches and Still do. The answer is null where nothing c
 its moves aren't loaded, it can't do that at all, there is no weather here, or the pictures of an animation
 don't go with the skin it wears. The scripts for websites and the site don't have this question.
 
-Each thing that a mode can switch by itself has a name, and `engine/mode-names.js` is the only place where names are made. Nothing
-goes by them yet. They need no runtime, only the design as it runs:
-
-```js
-nameOf(capybara, { kind: 'idle', id: 'onsen' })    // 'idle:onsen', and the same for { kind: 'snow', id: 'onsen' } and { id: 'onsen' }
-nameOf(ares, { id: 'attack.hoplite.warcry' })      // 'attack:hoplite.warcry', also before his abilities are loaded
-nameOf(ares, { kind: 'walk', id: 'profile' })      // null: that has no switch
-namesFor(capybara)                                 // [..., { name: 'idle:onsen', size: 'playful', events: ['snow'], bySize: true }, ...]
-sizeOfName(clock, 'idle:alarm')                    // 'playful', and with a friend (true as the third) 'big'
-eventsOf(ares, 'epic:wrath')                       // ['fights']
-known('idle:nobody')                               // false
-```
-
-- Whatever has an id in the catalog is `does:<id>`, a general way to travel too (`does:jetpack`). What a design brings along has its
-  kind before it: `idle:`, `travel:`, `snow:`, `attack:` (one of several), `epic:` (a last resort) and `play:` (drawn by somebody).
-- One thing has one name, whatever it is for. How one sleeps, plays with the pointer or makes its only attack has none: `does:nap`,
-  `does:pointer`, `does:fight.duel` and `does:pests` say already whether it does. The ready dances have none either.
-- An attack that isn't there any more (`attack.hoplite.missing`, in an old choice) still gets a name from `nameOf` until the ability is
-  loaded, and null after. So whoever saves names before that asks `known(name)` again once it is loaded. A name that is unknown then may stay:
-  nothing goes by it. `known` is null only for an attack whose ability is still to be loaded, and false for one that no ability has.
-- null is "that can't be told before its abilities are loaded", undefined "this companion can't do that". A size is null for attacks, dances
-  and the rows that stand for all an event brings.
-- `bySize` is whether its size's switch stands over it. What only comes with an event (an attack, a snow game, a nap) goes by that alone,
-  and is on no size's list. `events` is what it can serve at all, not whether it may now: that is `whyNot`'s.
-- A choice saved for a nap, a ready dance or file basketball before there were names counts for nothing (`hasSwitch` in
-  `engine/catalog.js`), though `nameOf` has a name for two of them.
-
-The sizes are in `engine/mode-sizes.js`, a line for each ability: what a person would call it, `calm`, `playful`, `big` or `epic`. The `size` in an
-ability's own file is another one, by which the rules let something begin. A new ability needs both, and `node --test
-tools/mode-names.test.mjs` fails for one without a line, and for one with several attacks that isn't on the list `SEVERAL` in
-`engine/mode-names.js`. Something that gets another name leaves the old one in `RENAMED`, and nothing else may have that again.
-
 An automatic `think` is a small action. It checks the mode and action switches before
 the companion looks up or shows a thought bubble. A Show me request can still play it
 when automatic thinking is off.
@@ -1539,12 +1507,6 @@ With a screen mode, a host that supplies the module can give `options.snowByMode
 `calm` counts (`'snow'` or `'off'`, off until chosen). In Relaxed, Lively and Wild an unset `kind` means snow and an unset
 `often` means rarely. Timing, extra snow and the other choices are shared, and count in Ambient as anywhere. Without that option or without a mode the
 ordinary choice holds. A website still requests its own snow.
-
-Where snow is off in the mode of the screen, a host can let it snow once all the same: it gives `weather.once` beside
-`weather.started`, `{"started":<the same time>,"mode":"ambient"}` as text, from its store at the start and as `once` in
-`readWeather`. In that mode snow then counts as on, for the shower that began at that `started`, until somebody stops it or asks for
-another one. None comes by itself, and the choice stays off. The host takes it away (`''`) when that snow has melted and when the
-screen is in another mode. The runtime never writes it.
 
 `runtime.inspect.inForce()` gives the weather in effect here, including the times this screen uses for Snow now,
 More and Stop. Switching modes saves nothing. A shower interrupted by a switch to off stays over on this screen,

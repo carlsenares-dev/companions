@@ -11,6 +11,7 @@ import { baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 
 // A prop of his standing at x where he is, kept on his surface if it moves (stage.js).
 function onSurface(me, prop, x) {
@@ -121,7 +122,7 @@ export default {
       standHere(me);
       setShape(me, 'normal', 'front');
       Object.assign(p, { sit: false, legs: 'stand', armL: 'side', armR: 'side' });
-      const kind = me.napIn || (Math.random() < 0.5 ? 'tray' : 'jar');
+      const kind = me.napIn || another(me, 'cookienap', ['tray', 'jar']);
       if (kind === 'tray') {
         // A tray appears under him in a puff of flour as he hops, and he lies down on it.
         const dir = Math.random() < 0.5 ? 1 : -1, nap = { tray: null, dir };

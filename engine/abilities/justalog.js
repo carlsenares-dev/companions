@@ -8,7 +8,7 @@
 // Friends need the host's hooks.playWith (runtime/index.js), and only what every companion has.
 
 import { clockNow } from '../clock.js';
-import { tick, wait, animate, chance, isCurrent, still, pick } from '../core.js';
+import { tick, wait, animate, chance, isCurrent, still } from '../core.js';
 import { cast, setShape, pulse } from '../companion.js';
 import { travelTo } from '../travel.js';
 import { hooks, standHere } from '../acts.js';
@@ -17,6 +17,7 @@ import { target } from '../pointer-moves.js';
 import { calm, working } from '../pointer.js';
 import { say, saying } from '../speech.js';
 import * as fx from '../particles.js';
+import { another } from './another.js';
 import { free, beside, sameSurface } from './company.js';
 import { apart, together, headTo, thingTo, thingsTo, bubble, plop, HUMPS, PEEK, GONE, UP } from './lochparts.js';
 
@@ -81,7 +82,7 @@ async function alone(g) {
   try {
     p.eyes = 'left'; await wait(300, g);
     p.eyes = 'center'; await wait(300, g);
-    const thing = await hide(g, loch, pick(GUISES).item);       // (somebody's looking!)
+    const thing = await hide(g, loch, another(me, 'justalog', GUISES).item);   // (somebody's looking!)
     await wait(1500, g);
     await peek(g);
     p.eyes = 'center'; await wait(300, g);
@@ -147,7 +148,7 @@ async function play(g, { shown }) {
   const me = g.me, p = me.pose, s = me.s;
   if (!target(me, shown)) return;
   setShape(me, 'normal', 'front');
-  const loch = apart(me), thing = await hide(g, loch, pick(GUISES).item).catch(e => { together(me, loch); throw e; });
+  const loch = apart(me), thing = await hide(g, loch, another(me, 'justalog', GUISES).item).catch(e => { together(me, loch); throw e; });
   const watching = () => { const q = target(me, shown); return !!q && Math.hypot(q.x - me.x, q.y - (me.y - 7 * s)) < NEAR * s; };
   const busy = () => !shown && (working() || !calm());
   try {
