@@ -115,8 +115,10 @@
       "tentoten",
       "windup",
       "latecuckoo",
-      "stopwatch"
+      "stopwatch",
+      "halfpastsix"
     ],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"],
     "travel": [
       "beforeitleft",
       "latebird"

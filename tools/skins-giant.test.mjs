@@ -1,7 +1,6 @@
-// The two giants that fight (engine/abilities/playergiantfight.js), on a pretend clock and a stand-in screen: only one skin has one against
-// another; everybody it is for is struck once, wherever they stand and whatever the skin, and only then seen to be; they stay on their surface
-// and under the top of the screen, where nobody else is, and never get into each other; what a blow knocks out is closed again, by one of them
-// in time and by the other one not; and nothing of it stays behind, also when it is cut short.
+// The giant that fights (engine/abilities/playergiantfight.js), on a pretend clock and a stand-in screen: everybody it is for is struck
+// once, wherever they stand and whatever the skin, and only then seen to be; it stays on its surface and under the top of the screen, where
+// nobody else is; two giants never get into each other; and nothing of it stays behind, also when it is cut short.
 //   node --test tools/skins-giant.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +9,7 @@ import { makeStage, crooked, props, cast, env, fx, hooks, FLOOR } from './lib/pr
 import { testDesign } from './skin/test-design.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
-const { default: giantfight, roomForTwo, barred } = await import('../engine/abilities/playergiantfight.js');
+const { default: giantfight, roomFor, roomForTwo, barred } = await import('../engine/abilities/playergiantfight.js');
 await import('../engine/abilities/playerarmor.js');
 const { default: joke } = await import('../engine/abilities/playergiant.js'), { drawStage, drawStageFront } = await import('../engine/stage.js');
 const { wait } = await import('../engine/core.js'), { fallDown } = await import('../engine/travel.js'), { duelBegins, duelEnds } = await import('../engine/duel.js'), { floorY } = await import('../engine/world.js');
@@ -62,7 +61,7 @@ function alone({ me, others, up }) {
 // One fight: who does it at `at` (companion pixels) and its targets [[design, x], ...]. each({ now, me, others, struck }): asked every frame, true
 // ends the watching (the attack goes on); cut: what happens, after how many ms, and 600 ms after that. takes(o, ...): whether somebody takes the
 // blow (a duel can say no). Struck, they go down with a run of their own, once they're on something.
-async function fight({ who = skins.gardener, at = 120, foes = [[skins.keeper, 200]], s = 4, w = 480, h = 270, windows = [], rest = null, on = 'floor', dress = null, block, seed = 1, fps = 60, cut = null, each = null, takes = () => true }) {
+async function fight({ who = skins.gardener, at = 120, foes = [[designs.clawd, 200]], s = 4, w = 480, h = 270, windows = [], rest = null, on = 'floor', dress = null, block, seed = 1, fps = 60, cut = null, each = null, takes = () => true }) {
   const stage = makeStage({ seed, s, w, h, windows, rest, fps }), me = stage.add(who, on, at, { block }), others = foes.map(([design, x, where = 'floor']) => stage.add(design, where, x)), struck = [], out = { stage, me, others, struck, up: new Map(), stood: 0 };
   const falling = new Set(), play = (ms, also) => stage.play(ms, () => {
     for (const o of falling) if (!cast.includes(o) || o.held || o.anchor) { falling.delete(o); if (o.anchor && !o.held) stage.run(o, async () => {}); }
@@ -108,9 +107,9 @@ const once = (q, what) => assert.deepEqual(q.struck.map(o => o.who.design.id).so
 
 test('everybody it is for is struck once, wherever they stand, and nothing is left of it', async () => {
   for (const [at, x] of [[120, 200], [200, 120], [20, 60], [460, 400], [30, 450], [240, 262], [470, 440]]) {
-    const q = await fight({ at, foes: [[skins.keeper, x], [designs.duck, 240], [designs.zeus, 60]] }), what = `from ${at} at ${x}`;
+    const q = await fight({ at, foes: [[designs.clawd, x], [designs.duck, 240], [designs.zeus, 60]] }), what = `from ${at} at ${x}`;
     once(q, what); clean(q, what);
-    assert.ok(q.over > 6500 && q.over < 7900, `${what}: over after ${q.over} ms`);
+    assert.ok(q.over > 5000 && q.over < 7000, `${what}: over after ${q.over} ms`);
     const [first, ...rest] = q.struck;
     assert.equal(first.who, q.others[0], `${what}: its opponent first`);
     for (const o of rest) assert.ok(o.at - first.at >= 0 && o.at - first.at < 700, `${what}: the others with it`);
@@ -118,135 +117,75 @@ test('everybody it is for is struck once, wherever they stand, and nothing is le
 });
 
 test('every skin: slim arms and thick ones, hats, armor, each of its cushions, every size', async () => {
-  const cases = Object.keys(skins).map((key, i) => ({ who: skins[key], foes: [[key === 'keeper' ? skins.courier : skins.keeper, 200]], block: BLOCKS[i % BLOCKS.length].id, dress: { body: ARMOR[i % ARMOR.length] } }));
-  cases.push({ dress: { head: 'tophat' } }, { dress: { head: 'crown', body: ARMOR[0] } }, ...[1, 2, 3, 5, 6].map(s => ({ s, w: 1920 / s, h: 1080 / s, at: 960 / s, foes: [[skins.keeper, 960 / s + 60]] })));
+  const cases = Object.keys(skins).map((key, i) => ({ who: skins[key], block: BLOCKS[i % BLOCKS.length].id, dress: { body: ARMOR[i % ARMOR.length] } }));
+  cases.push({ dress: { head: 'tophat' } }, { dress: { head: 'crown', body: ARMOR[0] } }, ...[1, 2, 3, 5, 6].map(s => ({ s, w: 1920 / s, h: 1080 / s, at: 960 / s, foes: [[designs.clawd, 960 / s + 60]] })));
   for (const one of cases) { const q = await fight(one), what = `${(one.who ?? skins.gardener).id}, ${JSON.stringify(one.dress ?? null)}, size ${one.s ?? 4}`; once(q, what); clean(q, what); }
 });
 
-test('only one skin against another: nobody else has to do with a giant, in a duel or by itself', async () => {
-  for (const foe of [designs.clawd, designs.duck, designs.zeus]) {
-    const stage = makeStage({ s: 4, w: 480, h: 270 });
-    try {
-      const me = stage.add(skins.gardener, 'floor', 180), o = stage.add(foe, 'floor', 250);
-      for (const fighters of [[me, o], [o, me]]) assert.deepEqual([barred({ fighters }, { me, stands: true }), barred({ fighters, alone: true }, { me, stands: true })], [true, false], foe.id);
-      assert.equal(giantfight.rival(me, o), false, foe.id);
-    } finally { stage.done(); }
-    // (Let loose on one of them all the same, it's cushions out of its pockets.)
-    let big = 0;
-    const q = await fight({ foes: [[foe, 200], [designs.duck, 330]], each: () => { big += giants().filter(p => p.phase === 'stands' || (p.phase === 'builds' && p.up)).length; } });
-    assert.equal(big, 0, `${foe.id}: no giant`);
-    once(q, foe.id); clean(q, foe.id);
+test('it stays on the screen, and its opponent is seen in the blow', async () => {
+  for (const [w, h, s] of [[760, 480, 3], [1440, 900, 4], [1920, 1080, 5]]) for (const [at, x] of [[0.1, 0.3], [0.6, 0.35], [0.9, 0.75]]) {
+    let top = Infinity, left = Infinity, right = -Infinity;
+    const q = await fight({ s, w: w / s, h: h / s, at: at * w / s, foes: [[designs.clawd, x * w / s]], each: ({ now, stage, me }) => {
+      const [giant] = giants();
+      if (giant?.phase !== 'stands') return;
+      for (const c of boxesOf(giant, stage.now()).flat()) { top = Math.min(top, c.y); left = Math.min(left, c.x); right = Math.max(right, c.x); }
+      if (now < 4900) top = Math.min(top, me.y - 8 * s);
+    } }), what = `${w} by ${h} at size ${s}, from ${at}`;
+    assert.ok(top > 0, `${what}: under the top of the screen (${Math.round(top)})`);
+    assert.ok(left > -2 * s && right < w + 2 * s, `${what}: between its sides (${Math.round(left)} to ${Math.round(right)})`);
+    once(q, what);
+    assert.ok(q.struck[0].alpha === 1 && q.struck[0].x > 0 && q.struck[0].x < w, `${what}: it lies on the screen`);
   }
-  const stage = makeStage({ s: 4, w: 480, h: 270 });
-  try { assert.equal(giantfight.rival(stage.add(skins.gardener, 'floor', 180), stage.add(skins.keeper, 'floor', 250)), true); } finally { stage.done(); }
 });
 
-test('two giants stay on the screen, however far one leans back and the other is pushed', async () => {
-  for (const [w, h, s, u] of [[760, 480, 3, 2], [760, 480, 4, 2], [1024, 700, 4, 3], [1280, 800, 4, 3], [1440, 900, 4, 4], [1920, 1080, 5, 5]]) for (const [a, b, at, x] of [['keeper', 'courier', 0.4, 0.55], ['courier', 'keeper', 0.8, 0.6]]) {
-    let left = Infinity, right = -Infinity, top = Infinity, size = 0;
+test('two giants stay on the screen, however far one leans back and the other is knocked over', async () => {
+  for (const [w, h, s, u] of [[760, 480, 3, 2], [760, 480, 4, 2], [1024, 700, 4, 3], [1280, 800, 4, 3], [1440, 900, 4, 4]]) for (const [a, b, at, x] of [['keeper', 'courier', 0.4, 0.55], ['courier', 'keeper', 0.8, 0.6]]) {
+    let left = Infinity, right = -Infinity, size = 0;
     const q = await fight({ who: skins[a], s, w: w / s, h: h / s, at: at * w / s, foes: [[skins[b], x * w / s]], each: ({ stage }) => {
       const up = giants().filter(p => p.phase === 'stands');
       if (up.length === 2) size = up[0].u;
-      for (const c of up.flatMap(p => partsOf(p, stage.now())).flat()) { left = Math.min(left, c.x); right = Math.max(right, c.x); top = Math.min(top, c.y); }
+      for (const c of up.flatMap(p => partsOf(p, stage.now())).flat()) { left = Math.min(left, c.x); right = Math.max(right, c.x); }
     } }), what = `${a} and ${b}, ${w} by ${h} at size ${s}`;
     assert.ok(left > -3 * s && right < w + 3 * s, `${what}: from ${Math.round(left)} to ${Math.round(right)}`);
-    assert.ok(top > 0, `${what}: under the top of the screen (${Math.round(top)})`);
     assert.equal(size, u, `${what}: as large as there is room for`);
-    assert.ok(q.struck[0].alpha === 1 && q.struck[0].x > 0 && q.struck[0].x < w, `${what}: the one that is struck is on the screen`);
     once(q, what); clean(q, what);
   }
 });
 
-test('with its hands free, whatever the small one does with its arms, the giant does in the same frame', async () => {
+test('whatever the small one does with its arms, the giant does in the same frame', async () => {
   let compared = 0, moved = new Set();
   await fight({ each: ({ me }) => {
-    const giant = giants()[0];
-    if (giant?.phase !== 'stands' || me.moving === false || giant.holes.length) return;
+    const [giant] = giants();
+    if (giant?.phase !== 'stands' || me.moving === false || !giant.owner) return;
     const c = giant.crown();
-    if (Math.hypot(me.x - c.x, me.y - c.y) > 0.01 || typeof me.pose.armL === 'string') return;   // (on its way to a hole, thrown about, or not up there any more)
+    if (Math.abs(me.x - c.x) > 0.01 || Math.abs(me.y - c.y) > 0.01) return;   // (not up there any more)
     for (const arm of ['armL', 'armR']) { assert.ok(Math.abs(me.pose[arm] - Math.max(0, giant.pose[arm])) < 1e-9, `${arm}: ${me.pose[arm]} up there, ${giant.pose[arm]} below`); moved.add(Math.round(giant.pose[arm] * 10)); }
     assert.equal(me.pose.eyes, giant.pose.eyes);
     compared++;
   } });
-  assert.ok(compared > 120 && moved.size > 15, `${compared} frames, ${moved.size} different positions`);
+  assert.ok(compared > 150 && moved.size > 15, `${compared} frames, ${moved.size} different positions`);
 });
 
 test('two skins: never one giant inside the other, also when they are the same skin', async () => {
-  for (const [a, b] of [['gardener', 'keeper'], ['knight', 'knight'], ['courier', 'soot'], ['reefling', 'courier']]) for (const [at, x] of [[200, 262], [290, 170]]) for (const seed of [1, 2, 3]) {
-    const foe = a === b ? twin(skins[b]) : skins[b];
-    let worst = 0, when = 0, both = 0, inside = 0, touched = false;
-    const q = await fight({ who: skins[a], at, seed, foes: [[foe, x], [designs.duck, 40]], each: ({ now, stage }) => {
+  for (const [a, b] of [['gardener', 'keeper'], ['knight', 'knight'], ['courier', 'soot'], ['reefling', 'courier']]) for (const [at, x] of [[200, 262], [290, 170]]) {
+    const foe = a === b ? twin(skins[b]) : skins[b], arms = new Set();
+    let worst = 0, when = 0, struck = 0, then = 0, both = 0;
+    const q = await fight({ who: skins[a], at, foes: [[foe, x], [designs.duck, 40]], each: ({ now, stage }) => {
       const up = giants().filter(p => p.phase === 'stands');
       if (up.length < 2) return;
       both++;
       const [one, other] = up.map(p => boxesOf(p, stage.now())), u = up[0].u;
+      arms.add(`${one.length}/${other.length}`);
       // The last box painted is the body with its head.
       const bodies = depth(one.at(-1), other.at(-1)) / u, limbs = Math.max(...[[one.at(-1), other], [other.at(-1), one]].flatMap(([p, all]) => all.slice(0, -1).map(box => depth(p, box) / u)));
       if (bodies > worst) { worst = bodies; when = now; }
-      touched ||= bodies > -1;
-      if (limbs > 18) inside++;
-    } }), what = `${a} and ${b} from ${at}, ${seed}`;
+      if (limbs > struck) { struck = limbs; then = now; }
+    } }), what = `${a} and ${b} from ${at}`;
     once(q, what); clean(q, what);
-    assert.ok(both > 150, `${what}: both stand there for a while (${both} frames)`);
-    assert.ok(touched && worst < 9, `${what}: one body ${worst.toFixed(1)} of the giant's pixels deep in the other after ${Math.round(when)} ms`);
-    assert.ok(inside < 30, `${what}: an arm is deep in the other one only as it strikes (${inside} frames)`);
-  }
-});
-
-// Follows one fight from blow to blow: how many holes each giant has in every frame, [its, the other one's], up to the last blow.
-async function race(options) {
-  const list = [], q = await fight({ ...options, each: out => {
-    const [a, b] = giants();
-    if (!out.struck.length && a?.phase === 'stands' && b?.phase === 'stands') list.push([out.now, a.holes.length, b.holes.length]);
-  } });
-  return { ...q, list };
-}
-
-test('what is knocked out is closed again, by the one that wins in time; the other one still has holes as the last blow comes', async () => {
-  const first = new Set();
-  for (let seed = 1; seed <= 12; seed++) for (const [who, foe] of [[skins.gardener, skins.keeper], [skins.courier, skins.knight]]) {
-    const q = await race({ who, at: 200, seed, foes: [[foe, 262]] }), what = `${who.id}, ${seed}`, { list } = q, blows = [0, 0], closed = [0, 0];
-    clean(q, what);
-    for (let i = 1; i < list.length; i++) for (const k of [0, 1]) { const d = list[i][k + 1] - list[i - 1][k + 1]; if (d > 0) { blows[k]++; if (blows[0] + blows[1] === 1) first.add(k); } else closed[k] -= d; }
-    const [, mine, its] = list.at(-1);
-    assert.deepEqual(blows, [2, 3], `${what}: how often each of them was hit`);
-    assert.ok(closed[0] >= 10 && closed[1] >= 6, `${what}: both close holes (${closed})`);
-    assert.equal(mine, 0, `${what}: the winner is whole again`);
-    assert.ok(its >= 6, `${what}: the other one isn't (${its})`);
-    assert.ok(Math.max(...list.map(([, n]) => n)) >= 4 && Math.max(...list.map(([, , n]) => n)) >= 10, `${what}: they are large`);
-  }
-  assert.deepEqual([...first].sort(), [0, 1], 'who is hit first says nothing about who wins');
-});
-
-test('its builder goes to the hole, all the way down if it has to, and has a block in its hand', async () => {
-  for (const seed of [1, 2, 3, 4]) {
-    let deepest = 0, held = 0, near = 0, puts = 0, was = null;
-    await fight({ at: 200, seed, foes: [[skins.keeper, 262]], each: out => {
-      const [a, b] = giants();
-      if (out.struck.length || a?.phase !== 'stands' || b?.phase !== 'stands') return;
-      for (const [who, giant] of [[out.me, a], [out.others[0], b]]) { const c = giant.crown(); deepest = Math.max(deepest, (who.y - c.y) / giant.u); }
-      held += [...props].filter(p => p.kind === 'block' && p.shown).length;
-      // (Each new block leaves the hand of somebody who is beside that hole.)
-      const holes = [a, b].map(p => [...p.holes]);
-      if (was) [[out.me, a], [out.others[0], b]].forEach(([who, giant], k) => { for (const h of was[k]) if (!giant.holes.includes(h) && giant.holes.length < was[k].length) { puts++; const q = giant.holeAt(h); if (Math.hypot(q.x - who.x, q.y - who.y) < 62 * giant.u) near++; } });
-      was = holes;
-    } });
-    assert.ok(deepest > 80, `${seed}: ${Math.round(deepest)} of the giant's pixels down from the head`);
-    assert.ok(held > 30, `${seed}: a block in a hand in ${held} frames`);
-    assert.ok(puts > 15 && near === puts, `${seed}: ${near} of ${puts} blocks from close by`);
-  }
-});
-
-test('it falls apart only at the very end: until the last blow there is never more than a good tenth of it missing', async () => {
-  for (const seed of [1, 2, 3, 4, 5, 6]) {
-    let most = 0, whole = true;
-    const q = await fight({ at: 200, seed, foes: [[skins.keeper, 262]], each: out => {
-      const all = giants();
-      if (!out.struck.length) { for (const p of all) if (p) { most = Math.max(most, p.holes.length); whole &&= ['builds', 'stands'].includes(p.phase); } }
-    } });
-    assert.ok(whole && most <= 20, `${seed}: ${most} blocks`);
-    // And then all of it, in a good second.
-    assert.ok(q.over - q.struck[0].at < 2600, `${seed}: ${q.over - q.struck[0].at} ms after the last blow it is over`);
+    assert.ok(both > 60, `${what}: both stand there for a while (${both} frames)`);
+    assert.ok(worst < 3, `${what}: one body ${worst.toFixed(1)} of the giant's pixels deep in the other after ${Math.round(when)} ms`);
+    assert.ok(struck < 18, `${what}: an arm or a leg ${struck.toFixed(1)} deep in the other's body after ${Math.round(then)} ms`);
+    assert.ok(arms.has('5/5') && arms.has('4/5') && arms.has('4/4'), `${what}: one loses an arm, the other a leg (${[...arms]})`);
   }
 });
 
@@ -262,7 +201,7 @@ test('cut short at any moment, nobody stays up there, turned or without a place,
     'other picked': { does: o => hold(o, o.others[0]), then: ({ stage, others: [foe] }) => stage.letGo(foe) },
     'other gone': { does: ({ stage, others: [foe] }) => stage.leave(foe) },
   };
-  for (const foe of [skins.keeper, skins.soot]) for (const [name, { does, then }] of Object.entries(cuts)) for (const at of [200, 330, 620, 1100, 1800, 2150, 2450, 2900, 3250, 3620, 3800, 4200, 4500, 5000, 5300, 5500, 5800, 6100, 6600, 7000, 7250]) {
+  for (const foe of [designs.clawd, skins.keeper]) for (const [name, { does, then }] of Object.entries(cuts)) for (const at of [200, 330, 620, 1100, 1800, 2350, 2700, 3200, 3900, 4400, 5000, 5600]) {
     const what = `${foe.id}, ${name} after ${at} ms`;
     let pulled = 0;
     hand = null;
@@ -274,16 +213,16 @@ test('cut short at any moment, nobody stays up there, turned or without a place,
 });
 
 test('the window it all stands on goes away: the cushions still come down on whoever it was for', async () => {
-  for (const foe of [skins.keeper, skins.soot]) for (const at of [300, 900, 1500, 2100, 2700, 3650, 4450, 5100]) {
+  for (const foe of [designs.clawd, skins.keeper]) for (const at of [300, 900, 1500, 2300, 3100, 3700, 4600]) {
     const q = await fight({ on: 'w', at: 200, foes: [[foe, 280, 'w'], [designs.duck, 440]], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], cut: { at, does: ({ stage }) => stage.wins.splice(0) } }), what = `${foe.id}, gone after ${at} ms`;
     once(q, what); clean(q, what);
   }
-  // Also whoever doesn't take the blow: it falls, and has its feet together again.
-  for (const at of [1700, 2100, 3600, 4500]) clean(await fight({ on: 'w', at: 200, foes: [[skins.keeper, 280, 'w']], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], takes: () => false, cut: { at, does: ({ stage }) => stage.wins.splice(0) } }), `gone after ${at} ms, and no blow taken`);
+  // Also whoever was running from it just then and doesn't take the blow: it falls, and has its feet together again.
+  for (const at of [1700, 1900, 2100, 2300]) clean(await fight({ on: 'w', at: 200, foes: [[designs.clawd, 280, 'w']], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], takes: () => false, cut: { at, does: ({ stage }) => stage.wins.splice(0) } }), `gone after ${at} ms, and no blow taken`);
 });
 
 test('the window it all stands on is made too narrow for it: the giants come apart there and then, and the cushions come down', async () => {
-  for (const foe of [skins.knight, skins.keeper]) for (const at of [300, 1200, 1500, 1800, 2900, 4400]) {
+  for (const foe of [designs.clawd, designs.duck, skins.keeper]) for (const at of [300, 1200, 1500, 1800, 2900]) {
     let big = 0;
     const up = () => giants().filter(p => ['builds', 'stands'].includes(p.phase)).length;
     const q = await fight({ on: 'w', at: 120, foes: [[foe, 190, 'w'], [designs.zeus, 440]], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], cut: { at, does: ({ stage }) => { stage.wins[0].x2 = 200; } },
@@ -294,7 +233,7 @@ test('the window it all stands on is made too narrow for it: the giants come apa
 });
 
 test('the window it all stands on goes up so far that they would be over the top of the screen: the same', async () => {
-  for (const foe of [skins.keeper, skins.soot]) for (const at of [900, 1500, 2300, 3100]) {
+  for (const foe of [designs.clawd, skins.keeper]) for (const at of [900, 1500, 2300, 3100]) {
     let big = 0, under = 0;
     const q = await fight({ on: 'w', at: 200, foes: [[foe, 280, 'w'], [designs.duck, 440]], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], cut: { at, does: ({ stage }) => { stage.wins[0].rise = 230; } },
       each: ({ now }) => { const up = giants().filter(p => ['builds', 'stands'].includes(p.phase)).length; if (now < at) under = up; else if (now > at + 700) big += up; } }), what = `${foe.id}, after ${at} ms`;
@@ -303,7 +242,7 @@ test('the window it all stands on goes up so far that they would be over the top
     once(q, what); clean(q, what);
   }
   // A little further up there is room enough for it.
-  const q = await fight({ on: 'w', at: 200, foes: [[skins.keeper, 280, 'w']], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], cut: { at: 1500, does: ({ stage }) => { stage.wins[0].rise = 120; } } });
+  const q = await fight({ on: 'w', at: 200, foes: [[designs.clawd, 280, 'w']], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], cut: { at: 1500, does: ({ stage }) => { stage.wins[0].rise = 120; } } });
   assert.ok(q.over > 5000, `over after ${q.over} ms`);
   clean(q, 'a little further up');
 });
@@ -312,7 +251,7 @@ test('whoever watches and does something else by then is left alone when the win
   let there = null, moved = 0, bursts = 0;
   hooks.effectBehind = (x, y) => { if (there && Math.hypot(x - there.x, y - there.y + 5 * 4) < 12 * 4) bursts++; return []; };
   try {
-    const q = await fight({ on: 'w', at: 200, foes: [[skins.keeper, 280, 'w'], [designs.duck, 440]], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], takes: (o, { others }) => o === others[0],
+    const q = await fight({ on: 'w', at: 200, foes: [[designs.clawd, 280, 'w'], [designs.duck, 440]], h: 330, windows: [{ id: 'w', x1: 60, x2: 420, rise: 60 }], takes: (o, { others }) => o === others[0],
       // (It has just begun to fly somewhere.)
       cut: { at: 1500, does: ({ stage, others: [, o] }) => { stage.wins.splice(0); stage.run(o, async g => { Object.assign(o, { anchor: null, moving: true, y: 300 }); there = { x: o.x, y: o.y }; await wait(1500, g); there = null; await fallDown(g); }); } },
       each: ({ others: [, o] }) => { if (there) moved = Math.max(moved, Math.abs(o.x - there.x), Math.abs(o.y - there.y)); } });
@@ -322,24 +261,39 @@ test('whoever watches and does something else by then is left alone when the win
   } finally { hooks.effectBehind = effectBehind; }
 });
 
-test('only somebody who took the blow is seen to be struck: else nobody is thrown, and both come down with their cushions', async () => {
+test('only somebody who took the blow is seen to be struck: else the fist opens, and it comes down softly', async () => {
   for (const s of [3, 4]) {
-    let before = 0, crashes = 0, at = null, highest = Infinity, last = null, up = 0, heaps = 0;
-    const count = () => [...props].filter(p => p.kind === 'crash').length;
-    const q = await fight({ s, w: 1920 / s, h: 1080 / s, at: 200, foes: [[skins.keeper, 262]], takes: (o, { stage }) => { before = count(); at = stage.now(); highest = last = o.y; return false; }, each: ({ others: [o] }) => {
+    let crashes = 0, atOnce = 0, at = null, was = null, fastest = 0, flat = 0;
+    const count = () => [...props].filter(p => ['crash', 'feathers'].includes(p.kind)).length;
+    const q = await fight({ s, takes: (o, { stage }) => { atOnce = count(); at = stage.now(); return false; }, each: ({ others: [o] }) => {
       if (!at) return;
-      crashes = Math.max(crashes, count()); highest = Math.min(highest, o.y); up = Math.max(up, last - o.y); last = o.y; heaps += giants().filter(p => p.phase === 'heap').length;
+      crashes = Math.max(crashes, count()); flat = Math.max(flat, o.shapes.normal.bh - o.shape.bh);
+      if (was !== null) fastest = Math.max(fastest, Math.abs(o.y - o.jump - was) / s);
+      was = o.y - o.jump;
     } }), what = `size ${s}`;
     assert.ok(at, `${what}: it was asked`);
-    assert.ok(crashes <= before && !heaps, `${what}: nothing crashes any more`);
-    assert.ok(up <= 1, `${what}: it only goes down from there (${up.toFixed(1)} up)`);
+    assert.deepEqual([atOnce, crashes], [0, 0], `${what}: dust, and nothing else`);
+    assert.ok(fastest < 4 && flat <= 1.5, `${what}: it comes down softly (${fastest.toFixed(1)} of its pixels in a frame) and isn't flattened (${flat.toFixed(1)})`);
     assert.equal(q.others[0].anchor.ledge, FLOOR);
     clean(q, what);
   }
 });
 
+test('two giants, and the last blow does not take: nobody is thrown, both come down with their cushions', async () => {
+  let before = 0, crashes = 0, at = null, highest = Infinity, last = null, up = 0;
+  const count = () => [...props].filter(p => p.kind === 'crash').length;
+  const q = await fight({ at: 200, foes: [[skins.keeper, 262]], takes: (o, { stage }) => { before = count(); at = stage.now(); highest = last = o.y; return false; }, each: ({ others: [o] }) => {
+    if (!at) return;
+    crashes = Math.max(crashes, count()); highest = Math.min(highest, o.y); up = Math.max(up, last - o.y); last = o.y;
+  } });
+  assert.ok(at, 'it was asked');
+  assert.ok(crashes <= before, 'nothing crashes any more');
+  assert.ok(up <= 1, `it only goes down from there (${up.toFixed(1)} up)`);
+  clean(q, 'not struck');
+});
+
 test('cushions thrown at somebody who does something else by then fall down where they are', async () => {
-  for (const foe of [skins.keeper, skins.soot]) {
+  for (const foe of [designs.clawd, skins.keeper]) {
     let there = null, near = 0, thrown = null;
     hooks.effectBehind = (x, y) => { if (there && Math.hypot(x - there.x, y - there.y + 5 * 4) < 14 * 4) near++; return []; };
     try {
@@ -357,7 +311,7 @@ test('cushions thrown at somebody who does something else by then fall down wher
 });
 
 test('cushions that come down on somebody after the blow stay where that was, also when it does something else at once', async () => {
-  for (const foe of [skins.keeper, skins.soot]) {
+  for (const foe of [designs.clawd, skins.keeper]) {
     let there = null, near = 0, landed = 0, was = null, struck = null;
     const close = (x, y, o) => o && Math.hypot(x - o.x, y - o.y + 5 * 4) < 14 * 4;
     hooks.effectBehind = (x, y) => { if (close(x, y, there)) near++; if (close(x, y, was)) landed++; return []; };
@@ -376,18 +330,16 @@ test('cushions that come down on somebody after the blow stay where that was, al
 });
 
 test('its opponent has something else to do by now, and walks as it likes', async () => {
-  for (const [foe, at] of [[designs.clawd, 150], [skins.keeper, 300], [skins.keeper, 2200], [skins.keeper, 4600]]) {
-    let other = 0, seen = 0;
-    const q = await fight({ takes: () => false, foes: [[foe, 200]], cut: { at, does: ({ stage, others: [o] }) => { stage.run(o, async g => { o.pose.stride = 1.7; await wait(3000, g); o.pose.stride = 0; }); } },
-      each: ({ now, others: [o] }) => { if (now > at + 50) { seen++; if (o.pose.stride !== 1.7) other++; } } });
-    assert.ok(seen > 12, `${foe.id}, ${at}: over after ${q.over} ms`);
-    assert.equal(other, 0, `${foe.id}, ${at}: its legs are its own`);
-    clean(q, `${foe.id}, ${at}: on its own way`);
-  }
+  let other = 0, seen = 0;
+  const q = await fight({ takes: () => false, cut: { at: 2050, does: ({ stage, others: [o] }) => { stage.run(o, async g => { o.pose.stride = 1.7; await wait(6000, g); o.pose.stride = 0; }); } },
+    each: ({ now, others: [o] }) => { if (now > 2100) { seen++; if (o.pose.stride !== 1.7) other++; } } });
+  assert.ok(q.over > 3000 && q.over < 7500 && seen > 60, `over after ${q.over} ms`);
+  assert.equal(other, 0, 'its legs are its own');
+  clean(q, 'on its own way');
 });
 
 test('nothing of it is seen below the line of the floor', async () => {
-  for (const foe of [skins.keeper, skins.soot]) {
+  for (const foe of [designs.clawd, skins.keeper]) {
     let low = -Infinity;
     await fight({ foes: [[foe, 190], [designs.duck, 330]], each: ({ stage }) => {
       const t = stage.now();
@@ -402,7 +354,7 @@ test('nothing of it is seen below the line of the floor', async () => {
 // (The desktop stops drawing a second after the last one left: whatever is still there then would stay.)
 test('when the last one on the screen is sent away, all of it is gone a moment later', async () => {
   // (After the joke they are fond of each other: a heart is seen for a good second, and it's no part of the giant.)
-  const cases = { two: [skins.keeper, 7200, 720], joke: [designs.clawd, 11000, 1150] };
+  const cases = { alone: [designs.clawd, 5600, 720], two: [skins.keeper, 5700, 720], joke: [designs.clawd, 11000, 1150] };
   for (const [name, [foe, long, soon]] of Object.entries(cases)) for (let k = 0; k < 20; k++) {
     const at = 80 + k * long / 20, what = `${name}, after ${Math.round(at)} ms`, stage = makeStage({ s: 4, w: 480, h: 270, seed: k }), me = stage.add(skins.gardener, 'floor', 200), o = stage.add(foe, 'floor', 262);
     try {
@@ -421,61 +373,84 @@ test('when the last one on the screen is sent away, all of it is gone a moment l
   }
 });
 
-test('where there is room for both, and where not', () => {
-  const at = (w, h, s, x, y, foe = skins.keeper, windows = []) => { const stage = makeStage({ s, w: w / s, h: h / s, windows }), me = stage.add(skins.gardener, 'floor', x * w / s); return [stage, me, stage.add(foe, 'floor', y * w / s)]; };
-  for (const [w, h, s, u] of [[1920, 1080, 5, 5], [1440, 900, 4, 4], [760, 480, 4, 2], [760, 480, 5, null], [1920, 420, 4, 2], [1920, 300, 4, null], [480, 900, 4, null]]) {
+test('where there is room for it, and where not', () => {
+  const at = (w, h, s, x, y, foe = designs.clawd, windows = []) => { const stage = makeStage({ s, w: w / s, h: h / s, windows }), me = stage.add(skins.gardener, 'floor', x * w / s); return [stage, me, stage.add(foe, 'floor', y * w / s)]; };
+  for (const [w, h, s, u] of [[1920, 1080, 5, 5], [1440, 900, 4, 4], [760, 480, 4, 3], [760, 480, 5, 3], [1920, 400, 4, 2], [1920, 300, 4, null], [300, 900, 4, null]]) {
     const [stage, me, foe] = at(w, h, s, 0.3, 0.6);
     try {
-      const room = roomForTwo(me, foe), D = { fighters: [me, foe] };
+      const room = roomFor(me, foe);
       assert.equal(room?.u ?? null, u, `${w} by ${h}, size ${s}`);
-      assert.equal(!barred(D, { me }) || !barred(D, { me: foe }), !!u);
+      assert.equal(!barred({ fighters: [me, foe] }, { me }), !!u);
       if (room) assert.ok(room.u >= s * 0.5 && room.u <= s);
     } finally { stage.done(); }
   }
   // Nothing over it: under a window that hangs low there is none.
   const stage = makeStage({ s: 4, w: 480, h: 270, windows: [{ id: 'w', x1: 0, x2: 480, rise: 90, foot: 0 }] });
   try {
-    const me = stage.add(skins.gardener, 'floor', 150), foe = stage.add(skins.keeper, 'floor', 240);
-    assert.equal(roomForTwo(me, foe)?.ledge === FLOOR, false, 'not behind a window');
+    const me = stage.add(skins.gardener, 'floor', 150), foe = stage.add(designs.clawd, 'floor', 240);
+    assert.equal(roomFor(me, foe)?.ledge === FLOOR, false, 'not behind a window');
   } finally { stage.done(); }
 });
 
-test('no room for both anywhere: shown by itself they are as small as it takes, or it is cushions out of its pockets', async () => {
-  for (const [w, big] of [[110, true], [60, false]]) {
-    let most = 0, size = 0;
-    const q = await fight({ w, h: 100, at: 24, foes: [[skins.keeper, 36]], each: () => { const up = giants().filter(p => p.phase === 'stands'); most = Math.max(most, up.length); size ||= up[0]?.u ?? 0; } }), what = `${w} wide`;
-    assert.equal(size, big ? 1 : 0, `${what}: smaller than it would be in a duel`);
+test('no room anywhere, on a ledge narrower than a giant: a small one on the floor', async () => {
+  for (const [at, x] of [[34, 46], [48, 36], [8, 41]]) {
+    const q = await fight({ s: 2, w: 80, h: 160, on: at === 8 ? 'floor' : 'a', at, foes: [[designs.duck, x, 'a']], windows: [{ id: 'a', x1: 30, x2: 52, rise: 50 }] }), what = `from ${at} at ${x}`;
     once(q, what); clean(q, what);
-    assert.equal(most, big ? 2 : 0, what);
+    assert.equal(q.others[0].anchor.ledge, FLOOR, `${what}: struck on the floor`);
+  }
+});
+
+// (Try it on the website, 1280 by 680: 32 of the companions' pixels over the window, and on the floor only the dock to stay on.)
+test('no room anywhere, on a ledge close under the top of the screen: a small one on the floor, its builder in full sight', async () => {
+  for (const [at, on, x] of [[210, 'floor', 88], [150, 'a', 88], [60, 'a', 130]]) {
+    let top = Infinity;
+    const q = await fight({ w: 320, h: 170, on, at, foes: [[designs.duck, x, 'a']], rest: [[130, 190]], windows: [{ id: 'a', x1: 40, x2: 170, rise: 132, foot: 40 }],
+      each: ({ me }) => { top = Math.min(top, me.y - (me.shape.bh + me.shape.leg) * me.s); } }), what = `from ${at} at ${x}`;
+    once(q, what); clean(q, what);
+    assert.equal(q.others[0].anchor.ledge, FLOOR, `${what}: struck on the floor`);
+    assert.ok(top >= 0, `${what}: its builder is ${Math.round(-top)} pixels over the top`);
   }
 });
 
 test('a giant in a duel has all of its room to itself; without a free place there is none', () => {
   const half = o => o.shapes.normal.bw / 2 * 4;
-  for (const side of [1, -1]) for (const gap of [24, 60, 100]) for (const near of [22, 60, 110, 170]) {
-    const stage = makeStage({ s: 4, w: 480, h: 270 }), what = `${gap} apart, others ${near} away, from ${side > 0 ? 'the left' : 'the right'}`;
+  let free = 0, none = 0;
+  for (const two of [false, true]) for (const side of [1, -1]) for (const gap of [24, 60, 100]) for (const near of [22, 60, 110, 170]) {
+    const stage = makeStage({ s: 4, w: 480, h: 270 }), what = `${two ? 'two giants' : 'one'}, ${gap} apart, others ${near} away, from ${side > 0 ? 'the left' : 'the right'}`;
     try {
-      const x = 240 - side * gap / 2, me = stage.add(skins.gardener, 'floor', x), foe = stage.add(skins.keeper, 'floor', x + side * gap);
-      const others = [stage.add(designs.duck, 'floor', x - side * near), stage.add(designs.zeus, 'floor', x + side * (gap + near))], room = roomForTwo(me, foe);
-      assert.ok(room, `${what}: smaller, or further off, there is a free place`);
+      const x = 240 - side * gap / 2, me = stage.add(skins.gardener, 'floor', x), foe = stage.add(two ? skins.keeper : designs.clawd, 'floor', x + side * gap), ask = two ? roomForTwo : roomFor;
+      const others = [stage.add(designs.duck, 'floor', x - side * near), stage.add(designs.zeus, 'floor', x + side * (gap + near))], room = ask(me, foe), D = { fighters: [me, foe] };
+      const one = roomFor(me, foe), its = roomFor(foe, me);
+      if (!room) {
+        none++;
+        if (!one && !its) assert.deepEqual([barred(D, { me }), barred(D, { me: foe })], [true, true], `${what}: none in a duel`);
+        const shown = two ? ask(me, foe, undefined, undefined, true) : ask(me, foe, undefined, undefined, true);
+        assert.ok(shown.covers >= 1 && shown.covers <= 2, `${what}: shown by itself it comes all the same`);
+        assert.equal(barred({ ...D, alone: true }, { me, stands: true }), false);
+        continue;
+      }
+      free++;
       const left = room.ledge.geom().x1, [l, r] = room.zone.map(v => left + v);
       for (const o of others) assert.ok(o.x + half(o) < l || o.x - half(o) > r, `${what}: ${o.design.id} at ${Math.round(o.x / 4)}, all of it from ${Math.round(l / 4)} to ${Math.round(r / 4)}`);
-      for (const at of room.dx) assert.ok(left + at > l && left + at < r, what);
+      for (const at of two ? room.dx : [room.dx, room.mark]) assert.ok(left + at > l && left + at < r, what);
     } finally { stage.done(); }
   }
+  assert.ok(free > 20 && none > 3, `${free} with room, ${none} without`);
   // So many of them that there is no free place anywhere: shown by itself it comes where the fewest stand.
-  const stage = makeStage({ s: 4, w: 480, h: 270 });
-  try {
-    const me = stage.add(skins.gardener, 'floor', 200), foe = stage.add(skins.keeper, 'floor', 232);
-    const others = [20, 40, 60, 100, 140, 180, 252, 310, 380, 440].map(x => stage.add(designs.duck, 'floor', x)), D = { fighters: [me, foe] };
-    assert.deepEqual([roomForTwo(me, foe), barred(D, { me }), barred(D, { me: foe })], [null, true, true]);
-    const shown = roomForTwo(me, foe, undefined, undefined, true);
-    assert.ok(shown.covers > 0 && shown.covers < others.length, `over ${shown.covers}`);
-  } finally { stage.done(); }
+  for (const two of [false, true]) {
+    const stage = makeStage({ s: 4, w: 480, h: 270 }), what = two ? 'two giants' : 'one';
+    try {
+      const me = stage.add(skins.gardener, 'floor', 200), foe = stage.add(two ? skins.keeper : designs.clawd, 'floor', 232);
+      const others = [20, 40, 60, 100, 140, 180, 252, 310, 380, 440].map(x => stage.add(designs.duck, 'floor', x)), D = { fighters: [me, foe] };
+      assert.deepEqual([roomFor(me, foe), roomForTwo(me, foe), barred(D, { me }), barred(D, { me: foe })], [null, null, true, true], what);
+      const shown = (two ? roomForTwo : roomFor)(me, foe, undefined, undefined, true);
+      assert.ok(shown.covers > 0 && shown.covers < others.length / 2, `${what}: over ${shown.covers}`);
+    } finally { stage.done(); }
+  }
 });
 
 test('on a page all of it, arms and all, stays where nothing passes under it', async () => {
-  for (const [foe, rest] of [[skins.keeper, [[0, 100], [112, 480]]], [skins.soot, [[0, 90], [100, 480]]], [skins.keeper, [[0, 370], [385, 480]]]]) {
+  for (const [foe, rest] of [[designs.clawd, [[0, 150], [165, 480]]], [skins.keeper, [[0, 100], [112, 480]]], [designs.clawd, [[0, 330], [345, 480]]], [skins.keeper, [[0, 370], [385, 480]]]]) {
     let l = Infinity, r = -Infinity;
     const q = await fight({ at: 200, foes: [[foe, 262]], rest, each: ({ stage, others: [o] }) => {
       const up = giants().filter(p => p.phase === 'stands' || p.phase === 'builds');
@@ -500,7 +475,7 @@ test('the room is gone by the time it begins: no small giant instead, only cushi
   const windows = [{ id: 'a', x1: 20, x2: 52, rise: 50 }];
   duelBegins(D);
   try {
-    for (const foe of [skins.keeper, skins.soot]) {
+    for (const foe of [designs.clawd, skins.keeper]) {
       const q = await fight({ s: 4, w: 78, h: 200, on: 'a', at: 28, foes: [[foe, 44, 'a']], windows, each: ({ me, others: [o] }) => { D.fighters = [me, o]; big += giants().filter(p => p.phase === 'stands' || (p.phase === 'builds' && p.up)).length; } });
       once(q, foe.id); clean(q, foe.id);
     }
@@ -533,11 +508,10 @@ test('two skins: whose giant wins is drawn evenly from the two alone, and only t
     assert.ok(mine > 150 && mine < 250, `${mine} of 400`);
     assert.ok(first > 150 && first < 250, `${first} of 400 for the first of the two`);
   } finally { stage.done(); }
-  // Without room for two nobody has one.
-  const small = makeStage({ s: 4, w: 150, h: 100 });
+  // Without room for two, whoever began has a giant if there is room for that.
+  const small = makeStage({ s: 4, w: 190, h: 100 });
   try {
     const me = small.add(skins.gardener, 'floor', 60), foe = small.add(skins.keeper, 'floor', 130);
-    assert.equal(roomForTwo(me, foe), null);
-    for (const one of [me, foe]) assert.equal(barred({ fighters: [me, foe] }, { me: one }), true);
+    if (!roomForTwo(me, foe)) for (const one of [me, foe]) assert.equal(barred({ fighters: [me, foe] }, { me: one }), !roomFor(one, one === me ? foe : me));
   } finally { small.done(); }
 });
