@@ -168,12 +168,13 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(stays.failed[0].detail, /^the process of its page is still there 3\d s after it closed, with 90 MB$/);
   const shared = await windows(['its page has no process of its own']);
   only(shared.failed); only(shared.open, ENDS);
-  // (There it also must not add up, whatever process it stays in.)
+  // (All pages of the app are in one there, which stays: what counts is that it doesn't add up.)
   const ADDS = 'takes no more memory each time', added = await windows(['closed windows stay'], 'Windows');
-  only(added.failed, ADDS, ENDS);
+  assert.equal(added.one(ENDS), undefined);
+  only(added.failed, ADDS);
   assert.match(added.failed[0].detail, /^90 MB for the open window; [89]\d MB more than before after the first time, then each time it closed 1[789]\d, 2[678]\d, 3[567]\d, 4[456]\d, 5[345]\d, and 12\d s later 5[345]\d$/);
   const late = await windows(['closed windows go late'], 'Windows');
-  only(late.failed, ENDS);
+  only(late.failed);
   assert.match(late.one(ADDS).detail, /, and [1-9]\d s later -?\d+$/);
   // Far less each time than an open window takes, but each time.
   const little = await windows(['each settings window leaves something behind'], 'Windows');
@@ -181,9 +182,7 @@ test('a settings window that is closed gives the memory of its page back: only a
   assert.match(little.failed[0].detail, / 12\d s later [4-7]\d$/);
   const belowBudget = await windows(['each settings window leaves 4 MB'], 'Windows');
   assert.equal(belowBudget.one(ADDS).status, 'pass', belowBudget.one(ADDS).detail);
-  const inTheirs = await windows(['its page has no process of its own'], 'Windows');
-  only(inTheirs.failed, ENDS); only(inTheirs.open, ADDS);
-  assert.match(inTheirs.one(ENDS).detail, /in the overlays'$/);
+  only((await windows(['its page has no process of its own'], 'Windows')).open, ADDS);
 });
 
 // ---------- in somebody's hand, and Windows' taskbar ----------

@@ -81,17 +81,8 @@ const rulesOf = text => Object.fromEntries(text.split(';').map(rule => rule.trim
 test('a page loads what comes with the app and nothing else, and talks to nobody but the app', () => {
   const { csp } = JSON.parse(read('tauri.conf.json')).app.security, own = ["'self'"];
   // (Everything without a rule of its own goes by the first one: a frame, a worker, a font.)
-  assert.deepEqual(csp, { 'default-src': "'self'", 'script-src': "'self'", 'style-src': "'self'", 'img-src': "'self' data:", 'connect-src': "'self' ipc: http://ipc.localhost https://ipc.localhost" });
+  assert.deepEqual(csp, { 'default-src': "'self'", 'script-src': "'self'", 'style-src': "'self'", 'img-src': "'self' data:", 'connect-src': "'self' ipc: http://ipc.localhost" });
   assert.deepEqual(rulesOf(`frame-src ${csp['frame-src'] ?? csp['default-src']}`), { 'frame-src': own });
-});
-
-test("on Windows the settings window's page is of another site than the overlays', and asks the app from there", () => {
-  // (Pages of one site share one process and its one thread: BROWSER_ARGS. The app is asked at ipc.localhost the way the page itself came.)
-  assert.match(read('src/lib.rs'), /--process-per-site/);
-  assert.match(read('src/panel.rs'), /WebviewUrl::App\(PAGE\.into\(\)\)(?:(?!;\n)[^])*\.use_https_scheme\(true\)/);
-  assert.doesNotMatch(read('src/overlay/desktop.rs'), /use_https_scheme/);
-  const asked = JSON.parse(read('tauri.conf.json')).app.security.csp['connect-src'].split(' ');
-  for (const way of ['http', 'https']) assert.ok(asked.includes(`${way}://ipc.localhost`), way);
 });
 
 test('the pages for a frame have stricter rules of their own, and are locked before anything else runs in them', () => {
