@@ -37,6 +37,7 @@
     "paint": ["B", "b", "arms", "hands"],
     "eyes": {
       "style": "pupil",
+      "shades": "#5B6F94",
       "at": [[4, 3], [7, 3]]
     },
     "arms": {

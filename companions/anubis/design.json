@@ -60,6 +60,7 @@
     },
     "eyes": {
       "style": "block",
+      "shades": "#5B6F94",
       "at": [[2, 6], [7, 6]],
       "white": "#FFF6DD",
       "iris": "#E39A2B",

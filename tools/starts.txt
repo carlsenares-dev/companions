@@ -1046,6 +1046,7 @@ engine/abilities/savepoint.js company import 60be2281b04b
 engine/abilities/savepoint.js savepoint playWith 0f0dfa30d145
 engine/abilities/scramble.js scramble .travel( 7a02c483e21b
 engine/abilities/scramble.js scramble .travel( 920dfe86c102
+engine/abilities/scramble.js scramble .travel( f89ab54dc135
 engine/abilities/scratch.js sitdown import 2ebcb1daf4d0
 engine/abilities/scratch.js sitdown script 7414cc3d8a95
 engine/abilities/scratch.js sitdown script bf213a9fdb30

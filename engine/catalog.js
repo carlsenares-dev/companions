@@ -28,7 +28,7 @@
 //   "no":     things it never does at all, never offered: ways it can't travel (a ghost has no
 //             jetpack), things that don't suit it (animals don't lean on walls)
 //   "attack": how it fights a pest (a bug or a glitch): "sword" or an ability
-//   "sleep":  "bed", "sit" (nightcap), or an ability ("tailfan", "hoard")
+//   "sleep":  "bed", "sit" (nightcap), or an ability ("curlup", "hoard")
 //   "idle":   its own things to do now and then while it rests (abilities: "graze", ...)
 //   "hop":    its own way of doing every small jump, an ability ("bounce": Bit's squishy hop)
 //   "pace":   how fast it walks next to the others (0.6: slow, heavy steps)

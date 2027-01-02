@@ -31,7 +31,7 @@
     },
     "main": "B",
     "paint": ["B", "h", "b", "arms", "hands"],
-    "eyes": { "style": "none", "at": [[3, 6], [8, 6]] },
+    "eyes": { "style": "none", "shades": "#5B6F94", "at": [[3, 6], [8, 6]] },
     "arms": {
       "style": "block", "row": 8, "at": 1, "width": 2, "length": 6,
       "color": "#202126", "hand": "#202126",
