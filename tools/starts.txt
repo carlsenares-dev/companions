@@ -1185,7 +1185,6 @@ engine/abilities/steamachievement.js company import 088f3a0d45b8
 engine/abilities/steamachievement.js steamachievement playWith ca8027746449
 engine/abilities/stickclimb.js stickclimb .travel( 330a6334ef6b
 engine/abilities/stickup.js stickup .travel( da4a0b98b200
-engine/abilities/stonestill.js stonebutterfly import dedc0fa2e799
 engine/abilities/stopwatch.js gentlefive import d897f24d9992
 engine/abilities/stopwatch.js gentlefive script a48c21ec844d
 engine/abilities/stopwatch.js stopwatch playWith faf32093b154

@@ -1028,7 +1028,6 @@ export const SIZES = {
     playergiantfight: 'epic',
     queenbloom: 'epic',
     skybreak: 'epic',
-    stonestill: 'epic',
     sunwheel: 'epic',
     ultracode: 'epic',
     ultrathink: 'epic',

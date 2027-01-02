@@ -43,7 +43,7 @@ use objc2_foundation::NSNotificationCenter;
 use super::super::{programs, AppsControl, OnDesktop, Snapshot, WatchOptions};
 use super::apps::Apps;
 use super::observers::Observers;
-use super::{display, snapshot};
+use super::{display, snapshot, watch_spaces};
 
 /// One frame: the fastest pace, about 60 looks a second.
 const FRAME: Duration = Duration::from_micros(16_667);
@@ -161,6 +161,7 @@ fn watch_thread(options: WatchOptions, mut on_change: Box<dyn FnMut(&Snapshot) +
         }
         if pace.due(now) {
             let refresh = options.control.take_refresh();
+            watch_spaces(options.control.spaces());
             let mut snap = snapshot();
             keep_widgets(&mut snap, &options.control);
             programs::follow(&mut snap, &options.control.rules());
@@ -212,6 +213,8 @@ fn same_windows(a: &Snapshot, b: &Snapshot) -> bool {
         && a.foreground == b.foreground
         && a.active == b.active
         && a.fullscreen == b.fullscreen
+        && a.overview == b.overview
+        && a.sliding == b.sliding
 }
 
 /// Which change is told (pure, for the tests): any, but one of `Snapshot::over` alone once in `OVER_EVERY`. One that has to
@@ -399,6 +402,22 @@ mod tests {
             let at = |y| seen(Rect::new(0, y, 800, y + 600), &[]);
             assert!(over.tells(&at(100 + step), &at(101 + step), t + OVER_EVERY + FRAME * (step as u32 + 2)));
         }
+    }
+
+    #[test]
+    fn windows_that_are_put_aside_are_told_at_once_and_followed_at_every_frame() {
+        let (t, window) = (Instant::now(), Rect::new(0, 100, 800, 700));
+        let palette = |x: i32| seen(window, &[Rect::new(x, 200, x + 100, 260)]);
+        let aside = |x: i32| Snapshot { overview: vec!["display:1".into()], ..palette(x) };
+        let mut over = Over::default();
+        assert!(over.tells(&seen(window, &[]), &palette(300), t));
+        // What lies over the windows changes with it, and would have to wait for its turn by itself.
+        assert!(!over.tells(&palette(300), &palette(310), t + FRAME));
+        assert!(over.tells(&palette(300), &aside(310), t + FRAME));
+        assert!(over.tells(&aside(310), &palette(320), t + FRAME * 2), "and when they are back");
+        assert!(!same_windows(&palette(300), &aside(300)), "the next looks come fast");
+        assert!(same_windows(&aside(300), &aside(310)));
+        assert!(!same_windows(&palette(300), &Snapshot { sliding: vec!["display:1".into()], ..palette(300) }), "nor when the Spaces slide");
     }
 
     #[test]
