@@ -679,7 +679,7 @@
     "travel": ["emptylist", "bracketbeat"],
     "attack": "niltrap",
     "sleep": "bracketnap",
-    "idle": ["flagwave", "recursion", "eyewave", "flaglean"],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"]
+    "idle": ["flagwave", "recursion", "eyewave"],
+    "no": ["lean"]
   }
 }

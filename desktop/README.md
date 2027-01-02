@@ -80,10 +80,11 @@ and neither notices the other.
 One file, `settings.json`, in the app's config folder: on Windows
 `%APPDATA%\io.github.ares-empire.companions\` (macOS: `~/Library/Application Support/` and the same
 name). `{ "version": 1, "values": { ... } }`, strings under string keys: the runtime's
-(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.atYou`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), `files.opened` (JSON: the ids that came in through a file somebody opened, for Less flashing: `engine/opened.js`), `files.ask` (`false` when nobody wants to be asked before a file is opened: `ui/made.js`), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
+(`companion.<id>`, `activity`, `events` (JSON: what is switched for everyone at once), `together` (how often they get together, the runtime's `gatherings`), `language`, `weather`, `weather.often`, `weather.started`, `weather.more`, `weather.piles`, `weather.balls`, `weather.atYou`, `weather.bottom`, `weather.overFull`, `weather.calm` (snow in Ambient), `weather.once` (snow for once, written by the app only: What is saved for the modes, below), `weather.hinted`, `pointer.calm` (playing with the pointer in Ambient), `files.opened` (JSON: the ids that came in through a file somebody opened, for Less flashing: `engine/opened.js`), `files.ask` (`false` when nobody wants to be asked before a file is opened: `ui/made.js`), the menu's `panel.theme`, `panel.color`, `panel.density`, `panel.moves`, `panel.dots`, `panel.known` (who was here when it was open last, so that
 those a newer version brings are New) and `panel.used`; `panel.colors`, `panel.list`, `panel.filter` and `panel.columns` stay unread, as do
 `gatherings` and `panel.tab`) and the desktop's
-own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
+own (`mode`, the screen's mode, `mode.<id>` one companion's own, and `desktop.modesBegun`: The modes, below;
+`modes.<mode>`, `modes.of.<companion>`, `modes.all` and `modes.taken`, what a person changed about the modes, which no page writes as a setting: What is saved for the modes, below; `desktop.cast` who is on screen, `desktop.size` once a size is chosen (until then it's 3),
 `desktop.extraSharp` (`true` when switched on; anything else is off), `desktop.bigAttacksOver` (`false` when the big attacks stay behind windows), `desktop.lessFlashing` (`true` when switched on: Less flashing, `engine/less-flashing.js`), `desktop.alive` (a saved pause, left unread), `desktop.hinted`, `desktop.flashingTold` (that the notice about flashing light was on screen: First start, below),
 `desktop.look` (the settings window's title bar and ground, JSON, written by the app only: The settings window),
 `desktop.settingsSize` (the size somebody gave the settings window, such as `380x560`, written by the app only),
@@ -252,6 +253,40 @@ Known limits of what is kept:
   - At the first start with modes the app looks once at the activity levels chosen before (`desktop.modesBegun` says that it has): lively
     and normal become Lively, calm Relaxed, chill and background Ambient, and a companion's still stays Still. The old
     settings stay as they are, for an older version of the app, and count for nothing here. Neither does `together`.
+- **What is saved for the modes** (`modes.rs`, `Settings::commit`): what a person changed about the modes themselves. `engine/saved-modes.js`
+  says what is in which key; for the app they are texts, and what it or a page can't read stays as it is. `MODES_IN_FORCE` there says whether any of it
+  counts (`IN_FORCE` in `modes.rs` says the same to the app), and it does only where `modes.taken` is there. Until then a page keeps it, and
+  the settings from before count. Where it isn't in force, the app and the pages keep what is there and do nothing by it: they neither read nor
+  touch what a later version left, `weather.once` (below) neither. (Only what belongs to a companion that is gone for good goes with it, also then.) In
+  force, a new installation has `modes.taken` in the first file it writes. Any other gets it from the settings window.
+  - Every page has all of it from the start (`config.savedModes`: `{ is, rev }`, `is` the texts by their keys; `config.store` has none of them).
+    After each change an event `modes` brings all of it again, to every page, with the next `rev`. A page takes only a higher one than it has, and
+    then as a whole. `app/store.js` hands it to the runtime, in one place (`setModes`).
+  - The settings window alone changes it, with `change_modes { of, was, now, rev }`. `now`: the new texts by their keys, null for one that goes. `was`: what
+    each of them was, null for none; also other settings the change was worked out from, which are compared and never written. `rev`, if
+    it is there: nothing at all may have changed since. The answer is `{ ok, why, is, rev }`. `of` is the mode the change is about, or null: with
+    `wild`, while Wild counts and ends by itself, its 30 minutes start anew in the same write, if anything changed (and if it is in force). A
+    Wild that was over before the change could be written stays over.
+  - Whoever changes the mode or what is saved for the modes does it in turn, and a change waits for the disk in its turn. The app's look once a
+    second never waits for that: whether Wild or snow for once is over it then looks a second later.
+  - All of it is saved or nothing. The app puts it on top of everything that is saved or waits to be, writes the file, and only then counts
+    on it, tells it and answers. `why` is null, `conflict` (what is saved isn't what `was` says; `is` and `rev` are what it was refused by), `full` (a
+    text over 16 KB, more than 4,096 settings, or too large a file: nothing makes room for it; `was` and `now` have the same bounds, and nobody waits
+    for more than that), or `failed` (not written: nothing has changed, and no
+    page hears of it). If somebody else wrote the file meanwhile, that is `failed` too: theirs stays, and the app's settings, without the change, go into
+    the recovery file, as at any save then. In a run that saves nothing (a newer version wrote the file) it counts until the app
+    ends, like any other setting then: `ok`, and `why` is `readonly`.
+  - `app/modes.js` makes `saved()` and `change(what)` of the menu's `host.modes` of that: one change after the other. A window that closes waits for them.
+  - What a companion somebody made does in each mode goes with its other settings once it is gone for good: once no name in the folder
+    of those there are, nor among the deleted ones, has its id in it, whatever else that name says. If one of the two can't be read to the end, it all stays. An
+    older version that deleted it left `modes.of.<id>` behind: that is cleared at the start, by the same question.
+  - **Snow** (`snow.rs`). In force, each mode has a switch for it, `on.snow` in `modes.<mode>`; without a choice it is off in Ambient and on in
+    the others, as in `engine/mode-rules.js`. The app goes by that where it has to know whether there can be snowballs.
+    `snow_now` lets it snow from now on, also where the switch is off (`snowNow()` of `host.modes`; false, and nothing happens, as long as the
+    settings from before count). The switch stays off then. With the shower's time in `weather.started` the app saves `weather.once`,
+    `{ "started": <the same time>, "mode": "ambient" }`, in one step. While that is there, snow counts as on in that mode, for this shower
+    (`runtime/README.md`). The app takes it away when its snow has melted (an hour after it began), when somebody stopped it, asked for another shower
+    or switched Snow on, and as soon as the screen is in another mode.
 - **The settings window** (`panel.rs`, `app/settings.*`): the shared menu (`ui/menu/`,
   its `README.md`) for a runtime of its own that knows every companion and never runs, in the
   menu's colors (its look is on the page too, so the window around it matches). In its big picture companions live in a frame, a
@@ -451,7 +486,7 @@ Known limits of what is kept:
 - **When the person last worked** (`work.rs`), for a snowball that a companion throws back only while nobody works: the pages get the time since the last
   key, turn of the wheel or press with `idle`, once a second (`worked`). A press on one of our things doesn't count, and what a page sees itself it adds at
   once. The app never listens to keys: macOS tells how long ago the last one of each kind of input was (no permission needed), Windows only
-  how long ago there was any (asked every 8 ms, so only while there are snowballs to throw). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
+  how long ago there was any (asked every 8 ms, so only while there can be snowballs to throw: `snow.rs`). There, input while the cursor and the buttons rest counts, and a key pressed while the mouse moves passes for a move.
 - **Whether somebody else could be watching** (`cover.rs`, `app/big-snow.js`), for the big snowballs, which cover much of the screen for some seconds: a page asks (`watch_alone`) as long as it
   wants to know, and is told twice a second (`alone`): false while a microphone or a camera is in use anywhere or anything fills a monitor (whichever it is), null when
   the system doesn't say, and anything but true means no big snow. Nobody looks unless a page asks, and the look ends three seconds after the last question. It is only whether: neither is ever opened, which app it is isn't
@@ -580,7 +615,7 @@ Known limits of what is kept:
   companion offers the Accessibility permission once, a few minutes later (On macOS, below).
   After the hint, and once also for who has had the app before, one of them says that some animations contain flashing light and
   that "Less flashing" is in Settings (`panel::FLASHING_NOTICE`, `app/notice.js`): when somebody is at the computer, in a bubble with a
-  button, "Got it", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
+  button, "Close", that stays until somebody clicks it, or anywhere on the bubble or on whoever says it. That click does nothing else, and it
   alone is remembered (`desktop.flashingTold`). If the companion is picked up, loses its window or leaves the screen before, the next one that is
   free says it: on the primary monitor, or on another one while nobody is there (`State::says_notice` in `overlay/mod.rs`). The offer and the weather's hint about snowballs wait for it during its first minute; then they come from another companion.
 - **Monitors coming and going.** When a monitor is added or removed or changes position or scale,
@@ -2598,8 +2633,9 @@ Browser discovery reads App Paths for the user and the machine before checking t
   `tests/skins.test.mjs` a skin for one, and `tests/animations.test.mjs` an animation.
 - `app/languages.js`: the runtime's languages for every page (the system's, and each language's
   table from `i18n/`).
-- `src-tauri/src/settings.rs`: the settings store and file (tested), and `store_set`.
-- `src-tauri/src/modes.rs`: the screen's mode, Wild's end, and what became of the activity levels from before (tested).
+- `src-tauri/src/settings.rs`: the settings store and file (tested), `store_set`, and several values saved together (`commit`).
+- `src-tauri/src/modes.rs`: the screen's mode, Wild's end, what became of the activity levels from before, and `change_modes` (tested).
+- `src-tauri/src/snow.rs`: whether there can be snowballs, and snow for once, `snow_now` (tested).
 - `src-tauri/src/panel.rs`: the settings window and its commands (`show_me` among them; the overlay
   answers with `shown`, `overlay/mod.rs`).
 - `src-tauri/src/look.rs`: the look of the settings window around its page (tested): what is accepted, what is kept, and

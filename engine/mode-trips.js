@@ -3,7 +3,7 @@
 // that catch the cancellation and wait only on the other participants.
 import { Cancelled, still, isCurrent, env, clockNow, tick } from './core.js';
 import { modeOf, screenMode } from './modes.js';
-import { sizeOf, MODES, louder } from './mode-rules.js';
+import { sizeOf, row, louder } from './mode-rules.js';
 import { doing } from './records.js';
 import { ability } from './abilities.js';
 import { can, walkStyle, readyTravel, forEveryone } from './catalog.js';
@@ -19,8 +19,8 @@ import { breath, far, onItsWay, pull, quietWay, setOut, step, takesSteps, underw
 import { glance, watch } from './spread.js';
 
 function quiet(me, purpose) {
-  const row = MODES[modeOf(me)];
-  return row && (row.largest !== 'big' || purpose === 'crossing');
+  const travel = row(modeOf(me))?.travel;
+  return travel && (travel.limit !== 'big' || purpose === 'crossing');
 }
 
 // Geometry and drawing sizes are already in canvas pixels. Compare and
@@ -30,7 +30,7 @@ const nearby = (distance, hops = 0) => distance <= 120 && hops <= 4;
 const place = (me, spot) => allowed(me, newName(spot), newName);
 
 const active = new WeakMap();
-const calmly = me => MODES[modeOf(me)]?.largest === 'small';
+const calmly = me => row(modeOf(me))?.travel.limit === 'small';
 function recolor(me) {
   const trip = active.get(me);
   if (!trip || !calmly(me)) return true;
@@ -39,9 +39,9 @@ function recolor(me) {
 }
 
 function context(g, how, purpose, furniture, outer) {
-  const { me } = g, row = MODES[modeOf(me)], record = doing(me);
+  const { me } = g, { travel } = row(modeOf(me)) ?? {}, record = doing(me);
   const parent = outer && isCurrent(outer.g) && outer;
-  const check = { g, me, how, purpose, colors: parent?.colors ?? {}, row };
+  const check = { g, me, how, purpose, colors: parent?.colors ?? {}, travel };
   if (purpose === 'quiet') return { ...check, rescue: true };
   if (purpose === 'step') return { ...check, step: true, limit: 'small' };
   if (record?.kind === 'crossing' && record.approach) return { ...check, crossing: record, unlimited: true };
@@ -51,11 +51,11 @@ function context(g, how, purpose, furniture, outer) {
   for (let r = record; r; r = r.outer) {
     if (['scene', 'leave', 'enter', 'fall'].includes(r.id)) return { ...check, unlimited: true };
     if (['nap', 'bed', 'down'].includes(r.id)) return { ...check, limit: 'small' };
-    if (r.id === 'pointer' && row === MODES.ambient) return { ...check, limit: 'small' };
+    if (r.id === 'pointer' && travel?.pointer) return { ...check, limit: travel.pointer };
     if (r.size) return { ...check, limit: r.size };
     if (purpose === 'life' && ['near', 'far', 'shuffle'].includes(r.id)) break;
   }
-  return { ...check, life: purpose === 'life', limit: purpose === 'down' ? 'small' : row.largest };
+  return { ...check, life: purpose === 'life', limit: purpose === 'down' ? 'small' : travel.limit };
 }
 
 // Predict the hop out of a search bar without standing up. A route includes
@@ -265,7 +265,7 @@ function plan(check, spot, from, after = false) {
   if (!fits(check, choice)) return false;
   if (check.rescue && check.how && choice.name !== (check.how.route ? 'route' : check.how.name ?? check.how)) return false;
   if (check.life && !choice.near) {
-    check.far ??= check.row.far > 0 && Math.random() < check.row.far;
+    check.far ??= check.travel.far > 0 && Math.random() < check.travel.far;
     if (!check.far) return false;
   }
   check.choice = choice;
@@ -386,7 +386,7 @@ function off(me) {
   if (time) { time.last = null; time.ready = false; }
 }
 function floorTime(me, now) {
-  const minutes = MODES[modeOf(me)]?.back;
+  const minutes = row(modeOf(me))?.travel.back;
   if (takesSteps(me)) watch(now);
   if (me.atHome) { floors.delete(me); return; }
   if (!minutes) { off(me); return; }

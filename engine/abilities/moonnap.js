@@ -42,9 +42,9 @@ export default {
       const to = middleOf(me, base.x, base.y), from = { x: base.x + (R + 6) * s, y: to.y };
       glint(me, from.x, from.y, { arm: 3, life: 500 });
       await wait(200, g);
-      // (It comes along behind her, and is in front of her once she's up in it. Its glow stays behind her.)
+      // (The moon in front of her, so she sits in it; its glow behind her.)
       const shape = { ...from, r: 2, phase: PHASE, tilt: -Math.PI / 2, alpha: 0 };
-      const moon = moonProp(me, { ...shape, glow: 0 }), glow = moonProp(me, { ...shape, glow: 0.45 });
+      const moon = moonProp(me, { ...shape, glow: 0, front: true }), glow = moonProp(me, { ...shape, glow: 0.45 });
       const gear = me.napGear = { moon, glow, bow: null, next: 0 };
       // (Another picture when the next star comes, and when the moon or she has rocked by a pixel.)
       const high = now => `${Math.round(middleOf(me, base.x, base.y).y - s / 2 - rocks(now) * me.s)},${Math.round(base.y - rocks(now) * me.s)}`;
@@ -60,7 +60,7 @@ export default {
         me.napGear.bow = itemProp(me, 'bow', { x: onSurface(me, base.x - (R + 3) * s), y: base.y - 4 * s, angle: -0.2 });
       }
       Object.assign(p, { armL: 'up', armR: 'up' });
-      await animate(320, g, t => { me.jump = seat * s * easeOut(t); if (t > 0.5) moon.toFront(true); });
+      await animate(320, g, t => { me.jump = seat * s * easeOut(t); });
       Object.assign(p, { sit: true, armL: 'side', armR: 'side' });
       me.target = { ...me.shapes.normal, view: 'front', face: me.face };
       snapShape(me);
@@ -85,7 +85,7 @@ export default {
       // Down out of the moon, and her bow back in her hand.
       Object.assign(p, { armL: 'up', armR: 'up' });
       const j = me.jump;
-      await animate(260, g, t => { me.jump = j * (1 - t * t); if (t > 0.5) gear.moon?.toFront(false); });
+      await animate(260, g, t => { me.jump = j * (1 - t * t); });
       me.jump = 0;
       p.sit = false;
       pulse(me, 'squash');
