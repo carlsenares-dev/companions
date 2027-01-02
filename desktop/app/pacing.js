@@ -110,9 +110,8 @@ function limbsTurned(was, pose = {}) {
 
 // Drawing that changes all the time by itself: a moving skin (rainbow, gold...), a look laid over it that says so
 // (engine/look-over.js), an evil one's sparks, a dance, and a drawing of its own that an action puts in place of its usual one
-// (`veil`, engine/companion.js): only while that action runs, and it moves by numbers that nobody else sees. (A sleeper's
-// that is `paced` rests too: something it has with it says when it moves, engine/changes.js.)
-const animated = me => Boolean(me.look?.fx || me.look?.moves || me.evil || me.dancing || (me.veil && !(me.sleeping && me.veil.paced)));
+// (`veil`, engine/companion.js): only while that action runs, and it moves by numbers that nobody else sees.
+const animated = me => Boolean(me.look?.fx || me.look?.moves || me.evil || me.dancing || me.veil);
 
 // A prop's own numbers and words, apart from where it is.
 function ownOf(p) {

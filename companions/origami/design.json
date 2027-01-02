@@ -75,26 +75,6 @@
         "eyes": [],
         "head": {"cols": [6, 9], "top": 0}
       },
-      "blown": {
-        "art": [
-          "................",
-          "................",
-          "...aRRRFFFFFV...",
-          "...AaRFFFFFVW...",
-          "...AAVFFFFVWW...",
-          "...AWWVFFVHEW...",
-          "...WWWWVVWEEW...",
-          "...WWWWVVWWWW...",
-          "...WWWVFFVWWW...",
-          "...WWVHEFFVWW...",
-          "...WVFEEFFFVW...",
-          "...VFFFFFFFFV...",
-          "................",
-          "................"
-        ],
-        "eyes": [],
-        "head": {"cols": [6, 9], "top": 2}
-      },
       "half1": {
         "art": [
           "................",

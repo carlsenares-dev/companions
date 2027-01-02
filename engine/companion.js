@@ -8,7 +8,6 @@ import { colorOf, blit, bounds } from './pixels.js';
 import { canSee, clickable } from './clickable.js';
 import { keeps } from './lost.js';
 import { lookFor, evilLook } from './skins.js';
-import { eyeColorsIn } from './sunglasses.js';
 import { chutePixels, thinkPixels, itemAt } from './props.js';
 import { hatHeight, hatRow, clothesOf, hatOn, outfitHere, wornNow } from './outfits.js';
 import { pillWallX, ceiling, FLOOR, busyIn, anywhereByHand, discoverLedges, windowOf } from './world.js';
@@ -311,10 +310,7 @@ export function restOnScreen(me, s, lo, hi, margin, anywhere = false, side = sta
 export const standsAt = (me, s, g, x) => clamp(x, ...restOnScreen(me, s, g.x1, g.x2, 0, true)) - g.x1;
 // How it stands there in what it has on.
 const wornBy = me => ({ body: me.over?.key ?? me.outfit.body, head: hatOn(me, me.look.wear) });
-export const dressedPose = me => {
-  const { look } = me, glasses = !!look.wear?.glasses;
-  return { ...standingPose(me), outfit: wornBy(me), glasses, form: me.pose.form, eyeColors: eyeColorsIn(look, me.design, glasses) };
-};
+export const dressedPose = me => ({ ...standingPose(me), outfit: wornBy(me), glasses: !!me.look.wear?.glasses, form: me.pose.form, eyeColors: me.look.eyes });
 // Keep the last dressed width with the reach of this skin. Measure the complete outfit at rest,
 // even if it is only half on, without advancing the clothes' animation or using the pose of a move.
 export function standingReach(me) {
@@ -533,7 +529,7 @@ export function aboveHead(me) {
 function drawnPose(me, look, outfit) {
   const eyes = me.pose.eyes === 'center' && me.gaze && !me.frozenPose ? me.gaze : me.pose.eyes;   // it watches the pointer when it's close
   const glasses = me.pose.glasses || (!!look.wear?.glasses && me.pose.eyes !== 'sleep');   // (its skin's sunglasses, while awake)
-  const pose = { ...me.pose, eyes, glasses, outfit, eyeColors: eyeColorsIn(look, me.design, glasses), extra: look.extra, view: me.view, face: me.face, ...me.shape };
+  const pose = { ...me.pose, eyes, glasses, outfit, eyeColors: look.eyes, extra: look.extra, view: me.view, face: me.face, ...me.shape };
   if (idleIsHeld(me)) pose.pace = 0;
   if (me.frozenPose) { pose.blink = false; pose.time ??= me.frozenPose.time; }
   return pose;

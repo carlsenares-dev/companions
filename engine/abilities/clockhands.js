@@ -4,7 +4,7 @@
 // always stand as they would at that time. Not an ability itself.
 
 import { animate, easeInOut, lerp } from '../core.js';
-import { dialTurns } from '../dial.js';
+import { dialTurns } from '../clock.js';
 
 export const HOUR = 3600000, MINUTE = 60000;
 // companion -> how many ms its clock is ahead of the real time (a picture of another time of day).

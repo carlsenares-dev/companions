@@ -158,8 +158,7 @@ test('each of our companions takes a click on all that can be seen of it, turned
       assert.deepEqual(wrong, [], `${id}: turned ${me.rot}, size ${me.s}`);
       const lost = middles(seen).filter(at => !takes(me, at)).length;
       squares += seen.length; missed += lost; frames++;
-      // (What stays level in one that is turned, a fish in its bowl, can come out of its edge by a square or two.)
-      assert.ok(lost <= seen.length * 0.005 + (design.body.level && me.rot ? 2 : 0), `${id}, ${me.look.key}, turned ${me.rot}, size ${me.s}: ${lost} of ${seen.length} squares take no click`);
+      assert.ok(lost <= seen.length * 0.005, `${id}, ${me.look.key}, turned ${me.rot}, size ${me.s}: ${lost} of ${seen.length} squares take no click`);
     }
   }
   t.diagnostic(`${squares - missed} of ${squares} squares take a click, in ${frames} frames`);

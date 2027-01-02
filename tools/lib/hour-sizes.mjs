@@ -28,7 +28,7 @@ export const SIZES = {
   fetchball: 'medium', headtilt: 'small', chinonball: 'small', zoomies: 'medium', earflap: 'medium',
   // The player skins. (Without a friend or room most of what needs that is only a look around.)
   playerbows: ['small', 'medium'], playerlikeness: 'medium', playerpockets: ms => (ms < 4000 ? 'small' : 'medium'), playerswap: ['small', 'medium'], playerhide: ['small', 'medium'],
-  playerpillows: ['small', 'big'], playerrace: ['small', 'big'], playergiant: ms => (ms < 6000 ? 'small' : 'big'), playerarmor: 'medium', playercake: 'medium', playerbalcony: ms => (ms < 4000 ? 'small' : 'medium'), playerfishing: 'small',
+  playerpillows: ['small', 'big'], playerrace: ['small', 'big'], playergiant: ms => (ms < 6000 ? 'small' : 'big'), playerarmor: 'medium', playercake: 'medium', playerbalcony: ms => (ms < 4000 ? 'small' : 'medium'),
   playerbridge: 'medium', playersave: 'medium', playertree: 'big?', playerfirework: 'big', playerbubble: 'medium',
   // The general ways
   jetpack: 'medium', hook: 'medium', wormhole: 'medium', parachute: 'medium', skywindows: 'big?',

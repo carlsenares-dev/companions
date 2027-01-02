@@ -83,20 +83,6 @@ test('replacing one of two wakes the wait on its partner without advancing any o
   assert.deepEqual([ended, moved, A.idle, B.idle], [true, false, true, true]);
 });
 
-test('one the host is busy with (the chat) is asked to no game with a friend, and may be again afterwards', async t => {
-  const world = await screen(t, ['clawd', 'duck']);
-  const { commands } = world.runtime, A = world.me('duck'), B = world.me('clawd');
-  commands.setBusy('clawd', true);
-  let began = false;
-  assert.equal(hooks.playWith(A, [B], async () => { began = true; }), false);
-  await setImmediate();
-  assert.deepEqual([began, B.idle, hooks.joins(B, A)], [false, true, false]);
-  commands.setBusy('clawd', false);
-  assert.ok(hooks.playWith(A, [B], async () => { began = true; }));
-  await setImmediate();
-  assert.equal(began, true);
-});
-
 for (const close of ['Escape', 'Enter', 'Ctrl+Space']) {
   test(`chat closed with ${close} leaves both companions living`, async t => {
     const world = await screen(t, ['clawd', 'duck'], { alive: true });

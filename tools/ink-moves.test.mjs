@@ -72,8 +72,6 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['spider', 'original', [0, 1, 'leg.2'], ['walk', 'knit']], ['dog', 'original', [1, 3, 'tail'], ['walk']], ['dog', 'original', [0, 1, 'legSide.0'], ['walk', 'zoomies']], ['blue-jackal', 'original', [0, 1, 'legSide'], ['walk']], ['blue-jackal', 'original', [0, 1, 'leg'], ['brownspot']], ['dog', 'original', [3, 0, 'behind.0'], ['headtilt']], ['cupid', 'original', [2, 1, 'behind.flap.0'], ['walk']], ['ares', 'original', [0, 2, 'tailTip'], ['walk']],
   // Ways of relaxing that draw a part of it themselves.
   ['ahuizotl', 'original', [0, 0, 'tail'], ['tailpat']], ['ahuizotl', 'original', [2, 3, 'tailTip'], ['tailpat']], ['camelia', 'original', [2, 0, 'behind.2'], ['slowwings']], ['cupid', 'original', [1, 1, 'sideBehind.belly.0'], ['cloudbelly']],
-  // Asleep in a way of their own: what they lay over themselves is drawn by the move.
-  ['anansi', 'original', null, ['sleep']], ['kitsune', 'original', [5, 5, 'sideBehind.0'], ['sleep']], ['wolpertinger', 'original', [4, 1], ['sleep']], ['wolpertinger', 'original', [1, 2, 'behind.0'], ['sleep']],
   ['elf', 'original', [1, 1, 'legSide'], ['shoeout']], ['odd-sock', 'original', [1, 0, 'behind.drape.0'], ['warmradiator']], ['obsidian', 'original', [6, 2], ['slowfacets']], ['robin-hood', 'original', [2, 0, 'side.nobow'], ['hatnap']],
   ['robin-hood', 'original', [1, 3, 'arm'], ['hatnap']], ['nota-bot', 'original', [4, 8], ['untick']], ['paint', 'original', [11, 6], ['paintsunset']], ['hermit-crab', 'original', [2, 4, 'front.empty'], ['outofshell']],
   ['mona-lisa', 'original', [4, 12], ['windowsill']], ['mona-lisa', 'original', [8, 12], ['windowsill']], ['fox', 'original', [6, 0, 'side.curl'], ['eartwist']], ['wolpertinger', 'original', [0, 1, 'leg'], ['antlershine']],
@@ -84,12 +82,7 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['jack-o-lantern', 'original', [1, 5], ['lowcandle']], ['jellyfish', 'original', [5, 2], ['heartpulse']],
   ['qubit', 'original', [5, 4], ['slowswirl']], ['sheep', 'original', [5, 6, 'side'], ['tinycloud']],
   ['octopus', 'original', [0, 11], ['spillnoodles']], ['teams', 'original', [5, 1], ['quietchat']],
-  ['wolpertinger', 'original', [1, 0], ['antlershine']],
-  ['don-quixote', 'original', [8, 1], ['helmettest', 'sleep']], ['don-quixote', 'original', [5, 1, 'side'], ['dulcinea']],
-  // (His hat in his hand, his boots without him, and the one he sleeps in.)
-  ['puss-in-boots', 'original', [6, 3, 'side'], ['carabas']], ['puss-in-boots', 'original', [2, 1, 'legSide.1'], ['bootsfirst', 'sleep']], ['puss-in-boots', 'original', [6, 14, 'front.nap'], ['sleep']],
-  // (Turned over, all of it is the other way up, with its paint.)
-  ['hourglass', 'original', [4, 1]], ['hourglass', 'original', [1, 11], ['walk', 'sandstream', 'runsout']]];
+  ['wolpertinger', 'original', [1, 0], ['antlershine']]];
 const ids = JSON.parse(fs.readFileSync(new URL('../companions/index.json', import.meta.url))), { WHO } = process.env;
 if (WHO) CASES.splice(0, Infinity, ...(WHO === 'all' ? ids.filter(id => load(id).body.art) : WHO.split(',')).map(id => [id, 'original', null]));
 // In these the paint is gone for a while: another letter is shown there (a bit that is off, a light in another color),

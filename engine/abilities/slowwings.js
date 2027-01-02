@@ -3,7 +3,6 @@ import { setShape } from '../companion.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { flowerPx } from './blossoms.js';
-import { turnedBehind } from './turnedbehind.js';
 
 const PETALS = { I: '#E8ADC4', O: '#D68AA9', A: '#B65E86', C: '#E5B659', V: '#65905A', v: '#426344' };
 const HINGES = [[2, 9], [9, 9], [2, 7], [9, 7]];
@@ -21,7 +20,7 @@ export default {
     } };
     const fold = k => {
       p.cycleFrame = Math.min(me.x, env.W - me.x) < 14 * me.s ? 'flap' : '';
-      p.behindTurns = turnedBehind(HINGES.map((at, i) => ({ at, angle: k * (i < 2 ? 0.65 : 1.05) * (i % 2 ? -1 : 1) })));
+      p.behindTurns = HINGES.map((at, i) => ({ at, angle: k * (i < 2 ? 0.65 : 1.05) * (i % 2 ? -1 : 1) }));
     };
     props.add(flower);
     try {
