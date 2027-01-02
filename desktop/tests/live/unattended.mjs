@@ -29,18 +29,17 @@ export function takenIn(folder) {
 
 // `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
 // what it does to the screen, for whoever has to allow it; `name`: of its folders; `programOf`: the program of what --app
-// names, when that isn't Companions; `keep`: what an earlier run left in the folder --out stays there; `told(text)`: how a
-// reason not to start is told. Ends the process when it can't start.
+// names, when that isn't Companions. Ends the process when it can't start.
 // `about` in what it gives: lines for the report on what computer this is.
-export function begin({ usage, takes, does, name, programOf = companionsIn, keep = false, told = text => text }) {
+export function begin({ usage, takes, does, name, programOf = companionsIn }) {
   const options = readOptions(usage, { app: 'path', out: 'path', 'take-the-screen': 'flag', ...takes }, process.argv.slice(2));
   if (!options.app) refuse('Which app?', usage);
   if (!process.env.CI && !options['take-the-screen']) refuse(`This ${does(options)}. Add --take-the-screen to run it on this computer.`, usage);
   let program, out;
   try {
     program = programOf(options.app);
-    out = freshFolder(options.out || path.join(os.tmpdir(), name), { keep });
-  } catch (e) { refuse(told(e.message), usage); }
+    out = freshFolder(options.out || path.join(os.tmpdir(), name));
+  } catch (e) { refuse(e.message, usage); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-run-`));
   // Nothing of a run stays behind, also after an error or Ctrl-C: the app is ended by app.mjs, the test's windows go when the
   // pipe to their helper closes, and caffeinate with this process.

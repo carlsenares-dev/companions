@@ -7,14 +7,14 @@ import path from 'node:path';
 const MARK = '.companions-output';
 
 // Makes the folder, or empties it when a tool of this repository made it. Throws when there is
-// anything else in it. Returns its full path. `keep`: what such a tool left in it stays, for one that goes on there.
-export function freshFolder(folder, { keep = false } = {}) {
+// anything else in it. Returns its full path.
+export function freshFolder(folder) {
   const dir = path.resolve(folder);
   if (fs.existsSync(dir)) {
     if (!fs.statSync(dir).isDirectory()) throw new Error(`${dir} is a file. Name a new or an empty folder.`);
     const inside = fs.readdirSync(dir);
     if (inside.length && !inside.includes(MARK)) throw new Error(`${dir} has files in it that this tool did not make. Name a new or an empty folder.`);
-    if (!keep) for (const name of inside) if (name !== MARK) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    for (const name of inside) if (name !== MARK) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
   }
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, MARK), 'A tool of the Companions repository made this folder. It deletes everything in it when it runs again.\n');

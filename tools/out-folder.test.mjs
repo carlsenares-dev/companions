@@ -16,8 +16,6 @@ test('a new, an empty and an own folder are made ready; anything else is left al
   assert.equal(freshFolder(out), out);
   fs.mkdirSync(path.join(out, 'pictures'));
   fs.writeFileSync(path.join(out, 'pictures/one.png'), 'x');
-  freshFolder(out, { keep: true });
-  assert.deepEqual(seen(out), ['pictures'], 'a run that goes on there');
   freshFolder(out);
   assert.deepEqual(seen(out), [], 'its own from an earlier run');
   const theirs = path.join(dir, 'theirs');
@@ -27,7 +25,6 @@ test('a new, an empty and an own folder are made ready; anything else is left al
   fs.mkdirSync(work);
   fs.writeFileSync(path.join(work, 'notes.txt'), 'mine');
   assert.throws(() => freshFolder(work), /has files in it that this tool did not make/);
-  assert.throws(() => freshFolder(work, { keep: true }), /has files in it that this tool did not make/);
   assert.throws(() => freshFolder(path.join(work, 'notes.txt')), /is a file/);
   assert.equal(fs.readFileSync(path.join(work, 'notes.txt'), 'utf8'), 'mine');
 });

@@ -5,8 +5,7 @@
 // the real pointer and presses its button, counts the presses its windows get, and notes how late one of them comes to
 // its turn. One can have a text that is scrolled. And it reads the system's own window for saving a file above the app's,
 // writes into it and presses its buttons. For what becomes of a press over something of the app's (presses.mjs) it types,
-// turns the wheel and presses to the millisecond, says who is in front, and has a palette and a menu. For what the app needs
-// (figures-play.mjs) it opens no window: it says every second what goes on at the computer, and what each process has used.
+// turns the wheel and presses to the millisecond, says who is in front, and has a palette and a menu.
 // (C# 5: what the compiler that comes with Windows knows.)
 using System;
 using System.Collections;
@@ -28,21 +27,6 @@ class PlainWindow : Form {
         if (m.Msg == WM_LBUTTONDOWN || m.Msg == WM_LBUTTONDBLCLK) Downs++;
         if (m.Msg == WM_LBUTTONUP) Ups++;
         if (m.Msg == WM_SYSCOMMAND && (m.WParam.ToInt64() & 0xFFF0) == SC_KEYMENU) return;
-        base.WndProc(ref m);
-    }
-}
-
-// Hears whether the screen is on: Windows says so at once to a window that asks for it, and then with each change. Never shown.
-class Session : Form {
-    const int WM_POWERBROADCAST = 0x0218, PBT_POWERSETTINGCHANGE = 0x8013;
-    static Guid display = new Guid("2B84C20E-AD23-4DDF-93DB-05FFBD7EFCA5");   // GUID_SESSION_DISPLAY_STATUS
-    [DllImport("user32.dll")] static extern IntPtr RegisterPowerSettingNotification(IntPtr window, ref Guid setting, int flags);
-    public static volatile int Display = -1;   // 0 off, 1 on, 2 dimmed; -1: Windows has said nothing
-    public void Ask() { ShowInTaskbar = false; RegisterPowerSettingNotification(Handle, ref display, 0); }
-    protected override void WndProc(ref Message m) {
-        // (POWERBROADCAST_SETTING: which setting, how long its value is, and the value.)
-        if (m.Msg == WM_POWERBROADCAST && m.WParam.ToInt64() == PBT_POWERSETTINGCHANGE && m.LParam != IntPtr.Zero
-            && (Guid)Marshal.PtrToStructure(m.LParam, typeof(Guid)) == display) Display = Marshal.ReadInt32(m.LParam, 20);
         base.WndProc(ref m);
     }
 }
@@ -258,171 +242,6 @@ public static class LiveWindows {
         const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
         int on;
         return !SystemParametersInfo(SPI_GETCLIENTAREAANIMATION, 0, out on, 0) || on != 0;
-    }
-
-    // ---------- what goes on at the computer ----------
-    [StructLayout(LayoutKind.Sequential)] struct SYSTEM_POWER_STATUS { public byte Line, Battery, Percent, Saver; public uint Life, FullLife; }
-    [StructLayout(LayoutKind.Sequential)] struct MONITORINFO { public uint Size; public RECT Monitor, Work; public uint Flags; }
-    delegate bool EachScreen(IntPtr monitor, IntPtr dc, IntPtr at, IntPtr more);
-    [DllImport("kernel32.dll")] static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
-    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, EachScreen each, IntPtr more);
-    [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
-    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int kind, out uint x, out uint y);
-    [DllImport("user32.dll")] static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
-    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desktop);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformation(IntPtr thing, int what, StringBuilder text, int size, out int needed);
-    [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint state);
-
-    static double Ms() { return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
-    static double Wall() { return Math.Round((DateTime.UtcNow.Ticks - 621355968000000000L) / 10000.0); }
-
-    // Whether the person's own desktop gets what is typed. The lock screen, what Windows asks for an administrator and a screen
-    // saver with a password have one of their own, which this program may not open.
-    static bool InFront() {
-        const uint DESKTOP_READOBJECTS = 1;
-        const int UOI_NAME = 2;
-        IntPtr desktop = OpenInputDesktop(0, false, DESKTOP_READOBJECTS);
-        if (desktop == IntPtr.Zero) return false;
-        try {
-            var name = new StringBuilder(256);
-            int needed;
-            return GetUserObjectInformation(desktop, UOI_NAME, name, 2 * name.Capacity, out needed) && name.ToString() == "Default";
-        } finally { CloseDesktop(desktop); }
-    }
-
-    static Dictionary<string, object> Power() {
-        var told = new Dictionary<string, object> { { "ac", null }, { "charging", null }, { "percent", null }, { "saver", null } };
-        SYSTEM_POWER_STATUS s;
-        if (!GetSystemPowerStatus(out s)) return told;
-        bool known = s.Battery != 255, none = known && (s.Battery & 128) != 0;   // (without a battery it can only be plugged in)
-        if (s.Line == 1 || (s.Line == 255 && none)) told["ac"] = true;
-        if (s.Line == 0) told["ac"] = false;
-        if (known) told["charging"] = (s.Battery & 8) != 0;
-        if (s.Percent <= 100 && !none) told["percent"] = (int)s.Percent;
-        told["saver"] = s.Saver == 1;
-        return told;
-    }
-
-    static List<object> Screens() {
-        var all = new List<object>();
-        EachScreen each = (monitor, dc, at, more) => {
-            var info = new MONITORINFO { Size = (uint)Marshal.SizeOf(typeof(MONITORINFO)) };
-            if (!GetMonitorInfo(monitor, ref info)) return true;
-            object scale = null;
-            uint x, y;
-            if (GetDpiForMonitor(monitor, 0, out x, out y) == 0) scale = x / 96.0;
-            RECT b = info.Monitor;
-            all.Add(new Dictionary<string, object> { { "x", b.Left }, { "y", b.Top }, { "width", b.Right - b.Left }, { "height", b.Bottom - b.Top }, { "scale", scale }, { "primary", (info.Flags & 1) != 0 } });
-            return true;
-        };
-        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, each, IntPtr.Zero);
-        GC.KeepAlive(each);
-        return all;
-    }
-
-    // One look, null for what Windows doesn't say. (Of heat it says nothing.)
-    static Dictionary<string, object> Look() {
-        double t = Ms();
-        var last = new LASTINPUTINFO { Size = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
-        object idle = null, display = null;
-        if (GetLastInputInfo(ref last)) idle = (double)unchecked((uint)Environment.TickCount - last.Time);
-        if (Session.Display >= 0) display = Session.Display != 0;
-        return new Dictionary<string, object> { { "t", t }, { "wall", Wall() }, { "idle", idle }, { "front", InFront() }, { "display", display },
-            { "screens", Screens() }, { "power", Power() }, { "thermal", null } };
-    }
-
-    static Session session;
-    static void Listen() {
-        if (session != null) return;
-        session = new Session();
-        session.Ask();
-        Comes(2000, () => { Application.DoEvents(); return Session.Display >= 0; });
-    }
-
-    // From `guard` on a thread of its own looks every second, whatever the other commands do; `guarded` ends it. One look that fails leaves a hole.
-    static List<object> looks;
-    static readonly object looking = new object();
-    static void Guard() {
-        var mine = new List<object>();
-        lock (looking) looks = mine;
-        var thread = new Thread(() => {
-            for (;;) {
-                Dictionary<string, object> one = null;
-                try { one = Look(); } catch (Exception) { }
-                lock (looking) {
-                    if (looks != mine) return;
-                    if (one != null) mine.Add(one);
-                }
-                Thread.Sleep(1000);
-            }
-        });
-        thread.IsBackground = true;
-        thread.Start();
-    }
-
-    // ---------- what each process has used ----------
-    [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int what, IntPtr into, int size, out int needed);
-    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
-    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-    [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr process, out long created, out long ended, out long kernel, out long user);
-    [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
-    static readonly string[] NAMED = { "dwm.exe", "msedgewebview2.exe", "companions.exe" };   // no other name leaves this program
-
-    // All of them in one answer, so it is the same moment for each of them and for the whole computer, and Windows gives it to every program also for
-    // its own processes, such as the compositor. Its form (SYSTEM_PROCESS_INFORMATION) is only partly documented. Whether it is the one known
-    // here shows this program's own entry, as Windows tells each program in a documented way what it has used itself: when that
-    // doesn't fit there is an error, and no number.
-    static Dictionary<string, object> Usage() {
-        const int SystemProcessInformation = 5, TOO_SMALL = unchecked((int)0xC0000004);
-        if (IntPtr.Size != 8) throw new InvalidOperationException("only a 64-bit Windows can be asked what each process uses");
-        long idle, kernel, user;
-        int size = 1 << 20, needed, status;
-        double t, wall;
-        IntPtr list = Marshal.AllocHGlobal(size);
-        try {
-            for (;;) {
-                if (!GetSystemTimes(out idle, out kernel, out user)) throw new InvalidOperationException("Windows does not say how busy the computer is");
-                status = NtQuerySystemInformation(SystemProcessInformation, list, size, out needed);
-                t = Ms();
-                wall = Wall();
-                if (status != TOO_SMALL) break;
-                size = Math.Max(size, needed) + (1 << 18);   // (more may have come since)
-                Marshal.FreeHGlobal(list);
-                list = IntPtr.Zero;
-                list = Marshal.AllocHGlobal(size);
-            }
-            if (status != 0) throw new InvalidOperationException("Windows does not say what each process uses");
-            int self = Process.GetCurrentProcess().Id;
-            bool fits = false;
-            var processes = new List<object>();
-            for (long at = 0; ; ) {
-                var p = new IntPtr(list.ToInt64() + at);
-                long own = Marshal.ReadInt64(p, 8), cycles = Marshal.ReadInt64(p, 24), created = Marshal.ReadInt64(p, 32), inUser = Marshal.ReadInt64(p, 40), inKernel = Marshal.ReadInt64(p, 48);
-                int letters = (ushort)Marshal.ReadInt16(p, 56) / 2, pid = (int)Marshal.ReadInt64(p, 80);
-                IntPtr text = Marshal.ReadIntPtr(p, 64);
-                long resident = Marshal.ReadInt64(p, 144), bytes = Marshal.ReadInt64(p, 200);
-                string name = text == IntPtr.Zero ? "" : Marshal.PtrToStringUni(text, letters);
-                if (pid == self) fits = Fits(created, inKernel, inUser, cycles, own, resident, bytes);
-                processes.Add(new Dictionary<string, object> { { "ProcessId", pid }, { "ParentProcessId", (int)Marshal.ReadInt64(p, 88) }, { "SessionId", Marshal.ReadInt32(p, 100) },
-                    { "Name", Array.IndexOf(NAMED, name.ToLowerInvariant()) >= 0 ? name.ToLowerInvariant() : "" }, { "Started", created > 0 ? (created - 116444736000000000L) / 10000 : 0 },
-                    { "KernelModeTime", inKernel }, { "UserModeTime", inUser }, { "Cycles", cycles }, { "PrivatePageCount", bytes }, { "WorkingSetSize", resident },
-                    { "PrivateWorkingSet", own }, { "HandleCount", Marshal.ReadInt32(p, 96) } });
-                int next = Marshal.ReadInt32(p, 0);
-                if (next == 0) break;
-                at += next;
-            }
-            if (!fits) throw new InvalidOperationException("Windows tells in another form than the known one what each process uses");
-            return new Dictionary<string, object> { { "t", t }, { "wall", wall }, { "idle", idle / 1e7 }, { "all", (kernel + user) / 1e7 }, { "processes", processes } };
-        } finally { Marshal.FreeHGlobal(list); }
-    }
-    // Whether these are this program's own numbers of a moment ago.
-    static bool Fits(long created, long inKernel, long inUser, long cycles, long own, long resident, long bytes) {
-        const long SECOND = 10000000, MB = 1 << 20;
-        long begun, ended, kernel, user;
-        ulong counted;
-        if (!GetProcessTimes(GetCurrentProcess(), out begun, out ended, out kernel, out user) || !QueryProcessCycleTime(GetCurrentProcess(), out counted)) return false;
-        return created == begun && inKernel <= kernel && kernel - inKernel < SECOND && inUser <= user && user - inUser < SECOND
-            && cycles > 0 && cycles <= (long)counted && own > 0 && own <= resident && Math.Abs(bytes - Process.GetCurrentProcess().PrivateMemorySize64) < 64 * MB;
     }
 
     static int Int(Dictionary<string, object> c, string key) { return Convert.ToInt32(c[key]); }
@@ -899,31 +718,6 @@ public static class LiveWindows {
                 return Now();
             case "rate":
                 return Rate();
-            case "look": {
-                Listen();
-                var told = Look();
-                told["perMs"] = Stopwatch.Frequency / 1000.0;
-                told["animations"] = Animations();
-                return told;
-            }
-            case "guard":
-                Listen();
-                Guard();
-                return new Dictionary<string, object>();
-            case "guarded": {
-                List<object> told;
-                lock (looking) { told = looks; looks = null; }
-                if (told == null) return new Dictionary<string, object> { { "error", "nobody was looking" } };
-                return new Dictionary<string, object> { { "looks", told } };
-            }
-            // As long as this thread lives: the system and the screen stay on.
-            case "awake": {
-                const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 1, ES_DISPLAY_REQUIRED = 2;
-                if (SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED) != 0) return new Dictionary<string, object>();
-                return new Dictionary<string, object> { { "why", "Windows refused it" } };
-            }
-            case "usage":
-                return Usage();
             case "watch":
                 if (f == null) break;
                 if (watch != null) watch.End();

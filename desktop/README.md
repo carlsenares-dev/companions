@@ -2445,62 +2445,6 @@ What is wrong with any number of companions is red here too. The playing is `tes
 the table `tests/live/snowcost.mjs`; `tests/live-snow.test.mjs` tests both on the made-up desktop, with an app that breaks each
 of these once.
 
-### What it needs on one computer
-
-What the app needs on a computer that people really use, as GitHub's machines have no graphics card of their own and never
-are alone: memory and processor with 5 companions and with 20, in Lively, without snow, with nobody at the computer, and the same without the app.
-Each is played twice, in mirrored order (without, 5, 20, 20, 5, without), so that a computer that gets slower meanwhile
-favors none of them. It takes about 20 minutes, and longer when a turn has to be played again. Before it, quit Companions and
-everything else, put the plug in and switch the screen's automatic brightness off; then hands off until it says "Done".
-
-On Windows without a checkout, a compiler or Node: a run at GitHub builds the test app, puts all that is needed into one zip and tries it out of that
-(without `-f commit` the newest state of the branch):
-
-```sh
-gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=windows -f script="desktop/tests/live/figures-pack.mjs --build --try"
-gh run download <the run> -n written
-```
-
-On that computer, in PowerShell, in the folder with the zip. Nothing is installed; with Smart App Control on, Windows
-may refuse to start it, as nothing in it is signed:
-
-```powershell
-Unblock-File .\companions-figures.zip
-Expand-Archive .\companions-figures.zip .\companions-figures
-cd .\companions-figures
-.\figures.cmd check
-.\figures.cmd first
-```
-
-On a Mac from a checkout, with the app built for the live test (the helper needs Xcode's tools); with `-f system=macos` GitHub makes a zip for it
-too, with the helper in it:
-
-```sh
-node desktop/tests/live/figures.mjs --app <folder>/Companions.app --commit <its commit> --plan check --take-the-screen
-node desktop/tests/live/figures.mjs --app <folder>/Companions.app --commit <its commit> --plan first --out figures --take-the-screen
-```
-
-`check` takes about a minute, has a line for each thing that can or can't be read there, and ends with "ready" or "not ready, because ...". The
-plan writes `table.md`, `results.json` and each turn into the folder `figures`. Broken off, the same command goes on with what is missing;
-a turn alone is never added to others that were played at another time. Another build, other screens or another state of the plug need another folder (`--out`).
-It opens no window but the app's own, moves no pointer and changes no setting, and no names of programs, windows, people or folders are in
-what it writes.
-
-What the table says of its numbers:
-- both readings of each row stand there, never an average of them alone;
-- **(in brackets)**: that turn was disturbed (somebody touched the computer, the screen went off, the plug was pulled, other programs worked a lot, ...) or
-  it is not proven that it was what the row says (everybody there, awake and drawn, in that mode, all the time). The reason
-  stands below. Such a turn is played again at once, one time; if that doesn't help, it is in no difference;
-- **–**: it isn't there without the app, or couldn't be read; then the reason stands below;
-- **too small to tell**: the two readings of a row lie as far apart as the rows do, so there is no number;
-- "Without the app" is what the computer does by itself. What the app costs in the system's compositor is only in the difference to it.
-
-Processor time is in percent of one core. On Windows it comes from the cycles that each process was given, as its clock tells
-short pieces of work wrong. The app keeps its debug log meanwhile, which an installed one doesn't. Whether a change to the app saves something
-takes at least three such runs that say so. The plans and the limits are data in `tests/live/figures-table.mjs`, where all that is made
-of numbers is; `tests/live/figures-play.mjs` plays the turns, `tests/live/figures.mjs` is the command, and `tests/live-figures.test.mjs` tests them with
-made-up numbers and on a made-up computer.
-
 ### A press over something of ours
 
 A measurement as well: what the overlay does to the windows below where it takes presses and no companion is, as with a
