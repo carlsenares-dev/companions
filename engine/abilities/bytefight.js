@@ -17,6 +17,7 @@ import { props } from '../stage.js';
 import { glyph } from '../pixelfont.js';
 import * as fx from '../particles.js';
 import { squish, wobble, turn, arcHeight } from './bounce.js';
+import { headroom } from './heavyblow.js';
 import { ALL, CELL, showBits, cellOrigin, cellsProp } from './bitcells.js';
 
 const FAR = 20;                  // a pest further off than this (its pixels) is far
@@ -45,7 +46,7 @@ const blockDrop = {
       squish(me, 2);
       await wait(150, g);
       // Up and over, keeping its shape: a block doesn't stretch.
-      const on = topOf(mite), x0 = me.x, high = on.h + 14 * s, up = arcHeight(-high, 4 * s);
+      const on = topOf(mite), x0 = me.x, high = clamp(headroom(me) - 4 * s, on.h + 4 * s, on.h + 14 * s), up = arcHeight(-high, 4 * s);
       squish(me, 0);
       p.eyes = 'down';
       await animate(420, g, t => { me.x = lerp(x0, on.x, t); me.jump = lerp(0, high, t) + 4 * up * t * (1 - t); });

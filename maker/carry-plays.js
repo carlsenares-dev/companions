@@ -657,9 +657,7 @@ function limbsIn({ left, top, shows }, art, now, { limbs, way: on }, figure, { g
     const rows = those.map(rowOf), way = wayOfBody(of, figure, r => r >= Math.min(...rows) - 1 && r <= Math.max(...rows));
     // (Where the body is no more, as nobody else did anything there.)
     const isLeft = n => of.has(n) && takes.has(of.get(n) + on) && shows.get(n) === figure.squares.get(of.get(n)).color;
-    // (Under a row of the body that was left out nothing of it lies there: short legs stand in its place.)
-    const isGone = r => { const its = ofBody(figure, r); return isLower && its.length > 0 && !its.some(m => goes.has(m)); };
-    const canGo = those.every(n => isIt.has(n + by) || !now.has(n + by) || isLeft(n + by)) && !those.some(n => !isIt.has(n - by) && figure.drawn(n - way) && !isGone(rowOf(n - way)));
+    const canGo = those.every(n => isIt.has(n + by) || !now.has(n + by) || isLeft(n + by)) && !those.some(n => !isIt.has(n - by) && figure.drawn(n - way));
     return [{ canGo, isLower, things, under: isLower ? shown({ squares, by }, isIt) : new Map(), squares: new Map([...those.map(n => [n, EMPTY]), ...those.map(n => [n + by, art[rowOf(n) - top][colOf(n) - left]])]) }];
   });
   const isStuck = all.some(one => one.isLower && !one.canGo);
@@ -770,8 +768,7 @@ function placesOf({ squares }, { way, stays, isChanged }, figure, { goes, of }, 
   for (const first of fresh) {
     const part = squares.get(first + way).to.part, piece = new Set([first]);
     for (const n of piece) for (const by of AROUND) if (fresh.has(n + by) && squares.get(n + by + way).to.part === part) piece.add(n + by);
-    // (What makes room for itself over the legs stands on those where the row of the body it touches was left out: the body came down, and it didn't.)
-    const isBesideOwn = n => AROUND.some(by => isHere(n + by) && stays(n + by) && partOf(n + by) === part && !(isRoom && isRowGone(n + by, part))), own = [...piece].some(isBesideOwn) ? part : undefined;
+    const isBesideOwn = n => AROUND.some(by => isHere(n + by) && stays(n + by) && partOf(n + by) === part), own = [...piece].some(isBesideOwn) ? part : undefined;
     const ways = nearest(piece, own);
     for (const n of piece) {
       fresh.delete(n);

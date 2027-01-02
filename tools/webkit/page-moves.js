@@ -42,14 +42,12 @@ await part('as tiles, without pictures', async () => {
   check('without pictures a tile has its sign and its name', me.shows().length, me.shows().length > 8 && !me.one('.still') && !me.one('.film') && me.shows().every(node => node.querySelector('.ic') && node.querySelector('.name').textContent.trim()));
   check('and nothing around its check mark', me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter, me.w.getComputedStyle(me.one('.movetile .check.on > span')).filter === 'none');
   check('its file of pictures is asked for once', me.asked, me.asked.join() === 'bit');
-  // (The first of them that is there: which ones a companion shares with the others changes with its own file.)
-  const basic = () => me.all('.moves-of').find(node => node.dataset.part === STRINGS['moves.basics']).querySelector('.movetile');
-  check('the basics are closed, with nothing but their name', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !basic() && me.on('moves:basics').textContent === STRINGS['moves.basics']);
+  check('the basics are closed, with nothing but their name', me.on('moves:basics').textContent, me.on('moves:basics').getAttribute('aria-expanded') === 'false' && !me.on('does:lounge') && me.on('moves:basics').textContent === STRINGS['moves.basics']);
   const head = me.on('moves:basics');
   await me.click('moves:basics'); await pause(60);
-  check('a click opens them in view, and the keyboard stays where it was', me.focus(), me.on('moves:basics') === head && me.d.activeElement === head && head.getAttribute('aria-expanded') === 'true' && !!basic() && isIn(box(basic()), box(me.body())) && isIn(box(head), box(me.body())));
+  check('a click opens them in view, and the keyboard stays where it was', me.focus(), me.on('moves:basics') === head && me.d.activeElement === head && head.getAttribute('aria-expanded') === 'true' && isIn(box(me.tile('lounge')), box(me.body())) && isIn(box(head), box(me.body())));
   await me.click('moves:basics');
-  check('and another one closes them', String(!!basic()), !basic());
+  check('and another one closes them', String(!!me.on('does:lounge')), !me.on('does:lounge'));
 });
 
 await part('a check mark', async () => {

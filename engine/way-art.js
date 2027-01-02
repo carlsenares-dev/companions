@@ -1,7 +1,7 @@
 // The hook and wormhole bring their drawings with them.
 import { clockNow } from './clock.js';
-import { env, hash } from './core.js';
-import { blit, inOnePiece, linePx, sprite } from './pixels.js';
+import { env, density, hash } from './core.js';
+import { blit, bounds, linePx, sprite } from './pixels.js';
 import { handPoint } from './companion.js';
 import { ROPE, itemAt } from './props.js';
 
@@ -125,11 +125,21 @@ function drawRope(m, r, sag, s) {
 }
 
 // Pixels turned by angle (radians, clockwise) around their (0, 0) pixel, whose middle goes at
-// screen point (x, y). In one piece, so the edges stay straight lines (like a block limb's).
+// screen point (x, y). They're drawn upright into a spare canvas first and placed turned, so the
+// edges stay straight lines (like a block limb's).
+let spare;
 function blitTurned(px, x, y, s, angle, now) {
-  const { ctx } = env, half = Math.floor(s / 2);
+  spare ??= document.createElement('canvas');
+  const spareCtx = spare.getContext('2d');
+  const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
+  spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
+  spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  spareCtx.clearRect(0, 0, w, h);
+  blit(px, -b.c0 * s, -b.r0 * s, s, now, null, null, spareCtx);
+  const ctx = env.ctx, half = Math.floor(s / 2);
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(angle);
-  inOnePiece(px, -half, -half, s, now, null);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(spare, b.c0 * s - half, b.r0 * s - half, w, h);
   ctx.restore();
 }

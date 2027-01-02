@@ -5,7 +5,7 @@
 // '#rrggbb', which can be mixed (color.js). A square of a drawing a person painted has a fourth value, its ink
 // (ink.js); what copies squares takes it along.
 
-import { density, env } from './core.js';
+import { env } from './core.js';
 
 // The color of one pixel: a literal color, or a body tag that the companion's look resolves
 // (see skins.js).
@@ -48,16 +48,10 @@ export const shift = (px, dc, dr) => px.map(([c, r, t, ink]) => square(c + dc, r
 // ('#rrggbb00': a part a skin leaves out) stays see-through.
 // Pixels of one color that follow each other in a row are painted as one rectangle, since every
 // rectangle costs the same, however wide it is.
-// On a turned canvas they go down in one piece (inOnePiece).
 // (It runs for every square of everyone in every frame, so it leaves no small lists or functions behind.)
 export function blit(px, x, y, s, now, look, tint, ctx = env.ctx) {
-  const X = Math.round(x), Y = Math.round(y), m = ctx.getTransform?.();
-  if (m && (m.b || m.c)) inOnePiece(px, X, Y, s, now, look, tint, ctx, m);
-  else lay(px, X, Y, s, now, look, tint, ctx, seamless(m, X, Y, s));
-}
-// (`joins`: those of one color side by side go down as one rectangle.)
-function lay(px, X, Y, s, now, look, tint, ctx, joins) {
-  if (!joins) {
+  const X = Math.round(x), Y = Math.round(y);
+  if (!seamless(ctx, X, Y, s)) {
     for (const one of px) paint(ctx, colored(one, now, look, tint), X + one[0] * s, Y + one[1] * s, s, s);
     return;
   }
@@ -79,33 +73,12 @@ function colored(one, now, look, tint) {
 }
 function paint(ctx, color, x, y, w, h) { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); }
 
-// Whether the edges between pixels lie on whole pixels of the canvas (`m`: how it is turned and scaled). Elsewhere (halfway)
+// Whether the edges between pixels lie on whole pixels of the canvas. Elsewhere (turned, or halfway)
 // each edge is drawn soft, and two pixels side by side don't look like one twice as wide. A canvas
 // that can't tell (a stand-in for one) gets every pixel by itself.
-function seamless(m, X, Y, s) {
-  const whole = Number.isInteger;
-  return !!m && whole(m.a * s) && whole(m.d * s) && whole(m.a * X + m.e) && whole(m.d * Y + m.f);
-}
-
-// The same pixels as one picture, (0, 0) at exactly (x, y): painted upright on a spare canvas first, each a whole number of
-// its pixels wide, and that put down. Turned one by one, each would have soft edges, and what is behind them would show
-// between any two like a pale net.
-let spare = null;
-export function inOnePiece(px, x, y, s, now, look, tint, ctx = env.ctx, m = ctx.getTransform?.()) {
-  if (!px.length) return;
-  const { c0, c1, r0, r1 } = bounds(px), wide = Math.ceil(c1 - c0) + 1, high = Math.ceil(r1 - r0) + 1;
-  // (A hair more, so that a half goes up at every angle: turning, it would flicker between two sizes.)
-  const k = Math.round(s * (m ? Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) : density()) + 1e-6) || 1;
-  spare ??= document.createElement('canvas');
-  const pen = spare.getContext('2d');
-  if (spare.width !== wide * k) spare.width = wide * k;             // (set anew, even to the same size, a canvas starts from nothing)
-  if (spare.height !== high * k) spare.height = high * k;
-  pen.clearRect(0, 0, wide * k, high * k);
-  lay(px, -c0 * k, -r0 * k, k, now, look, tint, pen, true);
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(spare, x + c0 * s, y + r0 * s, wide * s, high * s);
-  ctx.restore();
+function seamless(ctx, X, Y, s) {
+  const m = ctx.getTransform?.(), whole = Number.isInteger;
+  return !!m && m.b === 0 && m.c === 0 && whole(m.a * s) && whole(m.d * s) && whole(m.a * X + m.e) && whole(m.d * Y + m.f);
 }
 
 export function bounds(px, counts = () => true) {

@@ -173,10 +173,8 @@ export function withPlaces(design) {
 function waysOf(art, where, figure, palette) {
   const { corner: [left, top] } = where, h = art.length, w = art[0].length, solid = {}, colors = art.flatMap(row => Array.from(row, ch => (ch === EMPTY ? null : (solid[ch] ??= palette[ch].slice(0, 7).toLowerCase()))));
   const at = (c, r) => (c < left || c >= left + w || r < top || r >= top + h ? -1 : (r - top) * w + c - left), empty = () => ({ from: new Int16Array(w * h).fill(-1), colors, at });
-  // (Where the engine draws the eyes itself the picture has what is under them. That was made up of what is beside them, and says nothing here.)
-  const { eyes: open } = where, { rest, eyes, hasEngine } = figure, isMadeUp = new Set(open && hasEngine ? eyes.filter(n => rest[n].role).map(n => at(...by(open)(rest[n]))) : []);
-  const size = colors.reduce((n, color) => n + (color !== null), 0), said = ([{ from }]) => from.reduce((n, its, i) => n + (its >= 0 && !isMadeUp.has(i)), 0), known = asReady(empty, size, where, figure);
-  if (known && said(known) === size - [...isMadeUp].filter(i => colors[i]).length) return known;
+  const size = colors.reduce((n, color) => n + (color !== null), 0), said = ([{ from }]) => from.reduce((n, its) => n + (its >= 0), 0), known = asReady(empty, size, where, figure);
+  if (known && said(known) === size) return known;
   const guessed = cameFrom(empty, where, figure).map(from => ({ from, whole: from }));
   return known && said(known) >= said(guessed) ? known : guessed;
 }

@@ -11,6 +11,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { groundOf } from './weapons.js';
+import { upTo } from './heavyblow.js';
 import { takeBow, putAway, swing, lower } from './archery.js';
 import { deerProp, antlersOf } from './deer.js';
 import { moonOf, flare, motes } from './moonlight.js';
@@ -19,7 +20,7 @@ const DUST = ['#E9E2D8', '#D8CFC2'];
 
 // The pest tossed up off its surface: it tumbles up and falls back, done for.
 async function tossed(g, mite, dir) {
-  const s = mite.s, x0 = mite.x, y0 = mite.y, high = 22 * s, drift = dir * 8 * s;
+  const s = mite.s, x0 = mite.x, y0 = mite.y, high = upTo(mite, 22) * s, drift = dir * 8 * s;
   mite.ledge = null;
   await animate(820, g, t => {
     const up = t < 0.5 ? easeOut(t / 0.5) : 1 - ((t - 0.5) / 0.5) ** 2;

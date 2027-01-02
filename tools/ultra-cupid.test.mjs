@@ -358,11 +358,12 @@ for (const evil of [false, true]) test(`the ${evil ? 'evil' : 'friendly'} oppone
     if (evil) foe.evil = { until: Infinity, chased: new Set() };
     let D;
     world.runtime.commands.runPair(me, foe, (a, b) => {
-      const done = duel(a, b, { shown: true, hits: [1, 9] });
+      const done = duel(a, b, { shown: true, hits: [1, 9], plan: { big: true, together: false } });
       D = duelOn();
-      D.f.get(me).stands = true;
       return done;
     });
+    await world.until(() => D?.endAt < Infinity);
+    D.endAt = world.now;
     await world.until(() => D?.ultra?.claimed.has(foe), 6500);
     const floor = foe.anchor.ledge.geom().y, fighter = D.f.get(foe);
     let rose = false, popped = false, dazed = false, saluted = false;

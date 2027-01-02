@@ -12,6 +12,7 @@ import { props } from '../stage.js';
 import * as fx from '../particles.js';
 import { killMite } from '../acts.js';
 import { plantSpear, pullSpear, pinned } from './weapons.js';
+import { upTo } from './heavyblow.js';
 import { starlightOf, mote } from './starlight.js';
 import { oliveTree, grow, fade, LEAVES } from './olivetree.js';
 
@@ -19,7 +20,7 @@ const DIRT = ['#8C7B6B', '#6E5F51', '#A89584', '#C4B9AA'];
 
 // Flung up out of the crown and away, tumbling, and done for where it comes down.
 async function tossed(g, mite, dir, ground) {
-  const s = mite.s, x0 = mite.x, y0 = mite.y, far = 14 * s, high = 26 * s;
+  const s = mite.s, x0 = mite.x, y0 = mite.y, far = 14 * s, high = upTo(mite, 26) * s;
   mite.ledge = null;
   await animate(900, g, t => {
     mite.x = x0 + dir * far * t;

@@ -16,6 +16,7 @@ import { killMite } from '../acts.js';
 import { weaponOf, holdAt, carryAngle, groundOf, onSurfaceOf } from './weapons.js';
 import { waterOf, wave, splash, drops, bubbles, ripple, farSide } from './water.js';
 import { tumble } from './knockback.js';
+import { itself } from './heavyblow.js';
 
 const RAISED = 2.6, POINT = 1.15;     // the arm raised high, and pointing at the pest (radians out from hanging)
 
@@ -54,10 +55,13 @@ export default {
       if (!duel) await wait(200, g);
       // Down comes the trident, pointing at the pest, and the wave breaks over it.
       await animate(duel ? 120 : 160, g, t => { hold(lerp(RAISED, POINT, t * t), lerp(0.1, Math.PI / 2 + 0.3, t * t)); me.rot = dir * lerp(-0.04, 0.06, t); });
-      const x0 = w.x;
+      const x0 = w.x, o = duel && itself(mite);
+      // How much of it there is behind its front: all of it, or, when the other one has leapt over it, what has rolled through under that one.
+      const through = long => (o?.bbox && mite.mode === 'off' ? clamp(dir * ((dir > 0 ? o.bbox.l : o.bbox.r) - w.x) / s - 1, 5, long) : long);
       await animate(duel ? 260 : 380, g, t => {
         const k = t * t;
-        Object.assign(w, { x: x0 - dir * 5 * s * k, h: lerp(H, H * 0.45, k), curl: lerp(0.95, 1.25, k) });
+        Object.assign(w, { x: x0 - dir * 5 * s * k, h: lerp(H, H * (mite.mode === 'off' ? 0.3 : 0.45), k), curl: lerp(0.95, 1.25, k) });
+        w.len = lerp(w.len, through(30), k);
       });
       // The crash: it's buried in foam...
       const at = { x: mite.x, y: ground() };
@@ -71,7 +75,7 @@ export default {
       const front = w.x, stop = mite.missed ? lerp(w.x, me.x, 0.35) : me.x + dir * 6 * s, mx = mite.x, my = mite.y;
       await animate(duel ? 540 : 760, g, t => {
         const k = easeOut(t);
-        Object.assign(w, { x: lerp(front, stop, k), h: lerp(H * 0.45, 3, k), len: lerp(30, 34, k), curl: Math.max(0, 1.25 - t * 3) });
+        Object.assign(w, { x: lerp(front, stop, k), h: lerp(H * 0.45, 3, k), len: through(lerp(30, 34, k)), curl: Math.max(0, 1.25 - t * 3) });
         mite.x = lerp(mx, stop + dir * 3 * s, k);
         mite.y = my - Math.abs(Math.sin(t * 9)) * 2 * s * (1 - t);
         mite.face = Math.floor(t * 12) % 2 ? 1 : -1;
@@ -82,7 +86,7 @@ export default {
       if (!mite.missed) killMite(mite);
       // The water drains away into the ground, bubbling.
       await animate(duel ? 200 : 700, g, t => {
-        w.h = 3 * (1 - t); w.len = lerp(34, 26, t);
+        w.h = 3 * (1 - t); w.len = through(lerp(34, 26, t));
         if (Math.random() < 0.3) bubbles(me, w.x + dir * rand(2, 24) * s, w.y, water, 1, 8);
       });
       props.delete(w); w = null;
