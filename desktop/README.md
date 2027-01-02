@@ -2472,6 +2472,22 @@ to do so on a computer of your own, `tests/live/presses.mjs` says what is done, 
 `tests/live/pressing-page.js` is the box: it is put into the checkout that is built for this only, so the app has nothing of it.
 `tests/live-pressing.test.mjs` tests them on a made-up desktop and in a headless browser.
 
+### When the displays change
+
+Whether the overlays are right again when a second display comes and goes, twice, and when the only one gets another size and its own
+back. Each time the overlays from before are closed and new ones opened. The app has to live on, every display has to have one overlay
+as large as it, and whoever is on it has to be drawn, move and take a press, which beside them goes through to the window behind. While
+there are two, a companion is carried from one to the other. And once the app only starts and quits, without any change. By hand only, and
+only on a Mac that GitHub lends out, as it changes the displays:
+
+```sh
+gh workflow run soak.yml --ref <a branch with it> -f kind=tests -f system=macos -f script=desktop/tests/live/displays.mjs [-f commit=<all 40 digits>]
+```
+
+The report says which exceptions were thrown in the app and by whom, and has what macOS wrote when it crashed. `tests/live/displays.mjs`
+runs it, `tests/live/displays.swift` changes the displays, and `tests/live/screens.mjs` says what is tried;
+`tests/live-displays.test.mjs` tests that on a made-up desktop.
+
 ### What an app made with Electron says about a screen reader
 
 Editors made with Electron ask it whether a screen reader is there (`app.accessibilitySupportEnabled`, and the event
