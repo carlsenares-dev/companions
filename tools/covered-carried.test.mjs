@@ -64,7 +64,7 @@ const MEETINGS = {
   paperslip: ['jiangshi', 'sticky-note', (m, g, o) => m.calm([g, o])],
   payload: ['packet', 'bit', (m, g, o) => m.carry(g, o)],
   pegasusride: ['pegasus', 'bit', (m, g, o) => m.ride(g, o)],
-  playergiantfight: ['skin-gardener', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { covered: true, sparks: true, down: true }],
+  playergiantfight: ['skin-gardener', 'skin-keeper', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { covered: true, sparks: true, down: true }],
   reminder: ['clawd', 'sticky-note', (m, g, o) => m.remind(o, g)],
   rounds: ['krampus', 'bit', (m, g, o) => m.carryOff(g, o)],
   ultracode: ['clawd', 'bit', (m, g, o) => m.default.ultra(g, [o.me], () => {}), { sparks: true, down: true }],
