@@ -13,12 +13,12 @@ import { clockNow } from '../clock.js';
 import { env, clamp, lerp, rand, pick, wait, animate, easeOut, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale } from '../companion.js';
 import { props } from '../stage.js';
-import { hopTo } from '../travel.js';
 import * as fx from '../particles.js';
 import { letterColor } from './fire.js';
 import { waterOf, stream, splash, drops, bezier } from './water.js';
 import { drawHippocampus, hippoColors } from './hippocampi.js';
 import { drawTurned } from './weapons.js';
+import { stepOver } from '../travel.js';
 
 const TEAM = [[12, -13], [16, -15]];      // where each hippocampus's chest is (near, far), from the rider's feet, facing right
 const HAND = [3, -6];                      // the rider's hands (where the reins start)
@@ -45,11 +45,11 @@ function shellPx(gold, water, now, back) {
   return px;
 }
 
-// The chariot as two props: the team behind everyone, the shell in front of its rider. c: { x, y
-// (the rider's feet), dir, pitch, phase, speed, alpha, reins }.
+// The chariot as two props: the team behind everyone, the shell in front of its rider, once he's
+// in it. c: { x, y (the rider's feet), dir, pitch, phase, speed, alpha, reins, inside }.
 function chariot(me, x, y, dir) {
   const s = me.s, colors = hippoColors(me), water = waterOf(me), gold = ['Y', 'G', 'g'].map((k, i) => letterColor(me, k) || ['#FFF1A6', '#F4C02E', '#B5800F'][i]);
-  const c = { x, y, dir, pitch: 0, phase: 0, speed: 1, alpha: 0, reins: false, last: null };
+  const c = { x, y, dir, pitch: 0, phase: 0, speed: 1, alpha: 0, reins: false, inside: false, last: null };
   // A point of the chariot ([col, row] from the rider's feet, facing right) on screen, pitched.
   c.at = (dc, dr) => { const X = c.dir * dc * s, Y = dr * s, cos = Math.cos(c.pitch), sin = Math.sin(c.pitch); return { x: c.x + X * cos - Y * sin, y: c.y + X * sin + Y * cos }; };
   // Pixels of the chariot drawn turned with its pitch as one smooth piece, mirrored facing left.
@@ -69,6 +69,7 @@ function chariot(me, x, y, dir) {
       ctx.fillStyle = '#3A2414';
       for (let k = 0; k <= n; k++) ctx.fillRect(Math.round(lerp(h.x, m.x, k / n) - s / 2), Math.round(lerp(h.y, m.y, k / n) + Math.sin(Math.PI * k / n) * s * 0.8 - s / 2), s, Math.max(1, Math.round(s / 2)));
     }
+    if (!c.inside) paint(shellPx(gold, water, now, false), now);
     ctx.globalAlpha = a;
     if (dt > 0 && Math.random() < 0.7) {                   // spray off the hooves and the shell
       const q = c.at(rand(-8, 22), rand(0, 3));
@@ -76,7 +77,7 @@ function chariot(me, x, y, dir) {
     }
   } };
   const shell = { kind: 'seachariot', owner: me, alpha: 1, drawFront(now) {
-    if (c.alpha <= 0) return;
+    if (c.alpha <= 0 || !c.inside) return;
     const ctx = env.ctx, a = ctx.globalAlpha;
     ctx.globalAlpha = a * c.alpha;
     paint(shellPx(gold, water, now, false), now);
@@ -134,7 +135,7 @@ export default {
       p.armR = 'side'; p.eyes = dir > 0 ? 'right' : 'left';
       // Aboard: a hop up into the shell, turning to face the way.
       setShape(me, 'side', 'side', dir);
-      await hopTo(() => ({ x: c.x, y: c.y }), g);
+      await stepOver(g, c, true, () => ({ x: c.x, y: c.y }));
       setShape(me, 'side', 'side', dir);                        // (a hop lands facing you)
       me.moving = true;
       c.reins = true;
@@ -156,7 +157,7 @@ export default {
       c.reins = false;
       Object.assign(p, { armR: 'side', armL: 'side' });
       // Down onto the spot.
-      await hopTo(() => spotPoint(me, spot), g, spotScale(me, spot));
+      await stepOver(g, c, false, () => spotPoint(me, spot), spotScale(me, spot));
       // The chariot gallops off up into the sky and is gone in a burst of spray.
       const off = { x: c.x, y: c.y }, away = c.dir;
       c.speed = 1.6;

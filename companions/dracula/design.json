@@ -237,7 +237,7 @@
     "no": ["lean"],
     "attack": "enterfreely",
     "sleep": "boxofearth",
-    "idle": ["noglass", "nightmusic", "supper"]
+    "idle": ["noglass", "nightmusic"]
   },
   "evil": {
     "colors": { "R": "#FF5050" }
