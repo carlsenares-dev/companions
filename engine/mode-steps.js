@@ -6,7 +6,7 @@ import { can, ownTravel, walkStyle } from './catalog.js';
 import { clockNow } from './clock.js';
 import { env, rand, still, wait, weighted } from './core.js';
 import { baseOf, cast } from './companion.js';
-import { findSpots, lookAround } from './acts.js';
+import { findSpots } from './acts.js';
 import { discoverLedges, FLOOR, newName } from './world.js';
 import { allowed, travelTo, waysFor } from './travel.js';
 import { modeOf } from './modes.js';
@@ -82,14 +82,12 @@ export async function setOut(g, spot, first = false) {
   here(me);
   return step(g);
 }
-// (As one of the things its life has for it: somewhere with more room, if there is any. spread.js. Who takes no steps goes there in one
-// trip, by its own ways, and waits for nobody's goal.)
-export function pull(me) { return me.anchor && !(takesSteps(me) && taken()) ? roomier(me) : null; }
+// (As one of the things its life has for it: somewhere with more room, if there is any. spread.js)
+export function pull(me) { return me.anchor && !taken() ? roomier(me) : null; }
 export async function far(g, { spot }) {
-  const steps = takesSteps(g.me);
-  if (steps ? await setOut(g, spot) : await travelTo(spot, g, undefined, true, 'room') === 'there') return;
+  if (await setOut(g, spot)) return;
   noWayTo(spot);
-  await (steps ? glance : lookAround)(g);
+  await glance(g);
 }
 function here(me) { goal.on = me.anchor; goal.x = me.x; }
 

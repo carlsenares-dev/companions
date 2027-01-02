@@ -39,16 +39,15 @@ export const loadModeRules = null;
 //   limit      how loud a trip may be (WAYS, and how near it is: mode-trips.js). small: only to somewhere close by
 //   far        how many of the trips to somewhere far are taken (0: none, 1: all)
 //   steps      to somewhere far they go in small steps instead (mode-steps.js)
-//   spreads    they go to where there is more room on the screen (spread.js): in steps, or in one trip, which `far` has no say in
 //   alone      as in `much`, for a trip to another screen
 //   leaves     whether they go to another screen by themselves
 //   back       minutes on the floor until somebody looks for a place higher up (null: it doesn't by itself)
 //   pointer    how loud a trip to the pointer may be (null: as the play itself is)
 const TRAVEL = {
-  ambient: { limit: 'small', far: 0, steps: true, spreads: true, alone: 'small', leaves: false, back: 20, pointer: 'small' },
-  relaxed: { limit: 'medium', far: .25, steps: false, spreads: true, alone: 'medium', leaves: true, back: 20, pointer: null },
-  lively: { limit: 'big', far: 1, steps: false, spreads: false, alone: 'big', leaves: true, back: null, pointer: null },
-  wild: { limit: 'big', far: 1, steps: false, spreads: false, alone: null, leaves: true, back: null, pointer: null },
+  ambient: { limit: 'small', far: 0, steps: true, alone: 'small', leaves: false, back: 20, pointer: 'small' },
+  relaxed: { limit: 'medium', far: .25, steps: false, alone: 'medium', leaves: true, back: 20, pointer: null },
+  lively: { limit: 'big', far: 1, steps: false, alone: 'big', leaves: true, back: null, pointer: null },
+  wild: { limit: 'big', far: 1, steps: false, alone: null, leaves: true, back: null, pointer: null },
 };
 // How loud each way is that there is for everyone, wherever it leads (a short trip can be small all the same: mode-trips.js). One of its own
 // says so itself ("size" in its ability).
@@ -103,8 +102,6 @@ const ROWS = /* @__PURE__ */ (() => ({
 }))();
 // The row of a mode, undefined for what is none (a screen without one).
 export const row = mode => ROWS[mode];
-// Whether it goes to where there is more room on the screen (spread.js).
-export const spreads = me => !!row(modeOf(me))?.travel.spreads;
 // For the weather alone (runtime/mode-weather.js), until it asks for the row: how often it snows, or false.
 export const MODES = /* @__PURE__ */ (() => Object.fromEntries(Object.entries(ROWS).map(([mode, { may, clocks }]) => [mode, { snow: may.snow && clocks.snow }])))();
 
