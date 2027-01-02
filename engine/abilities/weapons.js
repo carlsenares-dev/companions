@@ -3,7 +3,7 @@
 // stuck in the ground), and where the tip of one held in the hand is. Not an ability itself.
 
 import { env, density, wait, animate, clamp, lerp, easeOut, easeInOut } from '../core.js';
-import { blit, bounds, square } from '../pixels.js';
+import { blit, bounds } from '../pixels.js';
 import { itemArt } from '../rig.js';
 import { props } from '../stage.js';
 import { handPoint } from '../companion.js';
@@ -33,12 +33,9 @@ const spare = document.createElement('canvas'), spareCtx = spare.getContext('2d'
 export function drawTurned(px, x, y, s, angle, look, now) {
   if (!px.length) return;
   const b = bounds(px), w = (b.c1 - b.c0 + 1) * s, h = (b.r1 - b.r0 + 1) * s, dpr = density();
-  const across = Math.ceil(w * dpr), down = Math.ceil(h * dpr);
-  if (spare.width !== across) spare.width = across;                // (set anew, even to the same size, a canvas starts from nothing)
-  if (spare.height !== down) spare.height = down;
-  spareCtx.setTransform(1, 0, 0, 1, 0, 0);
-  spareCtx.clearRect(0, 0, across, down);
+  spare.width = Math.ceil(w * dpr); spare.height = Math.ceil(h * dpr);
   spareCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  spareCtx.clearRect(0, 0, w, h);
   blit(px, -b.c0 * s, -b.r0 * s, s, now, look, null, spareCtx);
   const ctx = env.ctx;
   ctx.save();
@@ -46,12 +43,6 @@ export function drawTurned(px, x, y, s, angle, look, now) {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(spare, (b.c0 - 0.5) * s, (b.r0 - 0.5) * s, w, h);
   ctx.restore();
-}
-
-// Those pixels as squares counted from its feet, where drawTurned puts them: what takes clicks while it lies there (`me.lies`).
-export function turnedSquares(me, px, x, y, angle) {
-  const cos = Math.cos(angle), sin = Math.sin(angle), from = (at, feet) => (at - feet) / me.s - 0.5;
-  return px.map(([c, r, tag, ink]) => square(Math.round(from(x, me.x) + c * cos - r * sin), Math.round(from(y, me.y) + c * sin + r * cos), tag, ink));
 }
 
 // The screen angle of what its right hand grips (pose.grip with pose.wrist), which turns with the

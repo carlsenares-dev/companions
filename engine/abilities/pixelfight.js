@@ -145,11 +145,10 @@ const flick = {
 
 // The big one: its eyes go wide and the pest pixelates. A coarse mosaic of the pest's own colors
 // covers it, the blocks jitter and grow coarser, and blink out one by one; the pest is gone with them.
-// It stands where the pest stood (at: the middle of its feet), and grows upward.
 function mosaicProp(me, at, cols, rows, colors) {
   const prop = { kind: 'mosaic', owner: me, k: 0, gone: 0, drawFront(now) {
     const ctx = env.ctx, base = ctx.globalAlpha, s = me.s, size = Math.round(lerp(2, 3, prop.k)) * s;
-    const c0 = at().x - (cols * size) / 2, r0 = at().y - rows * size, tick = Math.floor(now / 90);
+    const c0 = at().x - (cols * size) / 2, r0 = at().y - (rows * size) / 2, tick = Math.floor(now / 90);
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       if (hash(c, r, 5) < prop.gone) continue;                     // blinked out already
       const h = hash(c + 9, r + 9, tick);
@@ -179,7 +178,8 @@ const pixelate = {
       await wait(260, g);
       squish(me, -1);
       // The mosaic: over the pest, in its colors.
-      mosaic = mosaicProp(me, () => mite, 4, 3, mite.colors);
+      const at = () => ({ x: mite.x, y: mite.y - 2 * mite.s });
+      mosaic = mosaicProp(me, at, 4, 3, mite.colors);
       await wait(200, g);
       // The pest is all mosaic now: gone.
       mite.alive = false; props.delete(mite);
@@ -187,7 +187,7 @@ const pixelate = {
       await animate(420, g, t => { mosaic.k = t; });
       // The blocks blink out one by one.
       await animate(520, g, t => { mosaic.gone = t; });
-      fx.burst(mite.x, mite.y - 2 * mite.s, s, SPARK, 8, 8, 0, 300);
+      fx.burst(at().x, at().y, s, SPARK, 8, 8, 0, 300);
       p.eyes = 'center';
       await wait(300, g);
     } finally {

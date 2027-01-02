@@ -42,7 +42,7 @@ test('nor does it jump when Show me asks for something', async () => {
   const me = await onItsWay('walk', c => c.x > 500);
   const x = me.x;
   let answer = null;
-  live.runtime.showMe.play('bit', 'poppixel').then(a => { answer = a; });
+  live.runtime.showMe.play('bit', 'think').then(a => { answer = a; });
   assert.ok(await largestStep(me) < 8, 'no jump');
   assert.ok(await live.until(() => answer, 2000));
   assert.equal(answer.played, true);

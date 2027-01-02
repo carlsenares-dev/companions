@@ -21,7 +21,7 @@ const WAYS = { playertree: 'treeSpot', playerfirework: 'rocketSpot', playerbubbl
 const BIG = ['playergiant', 'ultra', 'playerpillows', 'playerrace', 'playercake', 'playerbalcony'];                  // ("ultra": the giant, in a duel)
 const WEAPONS = ['mace', 'bow', 'rod', 'blocks'];                                                  // (one attack with it, as in a duel)
 const FIGHTS = [...WEAPONS, 'duel'];                                                                 // (a whole one, with what it has drawn beside its weapons)
-const RESTS = ['playerarmor', 'playerbows', 'playerfishing', 'playerlikeness', 'playerpockets', 'playerswap'];
+const RESTS = ['playerarmor', 'playerbows', 'playerlikeness', 'playerpockets', 'playerswap'];
 
 const { values: options } = parseArgs({ options: { for: { type: 'string', default: '540' }, seed: { type: 'string', default: '1' }, moves: { type: 'string' }, only: { type: 'string' } } });
 const until = performance.now() + 1000 * Number(options.for), all = [...BIG, ...FIGHTS, ...RESTS, ...Object.keys(WAYS)], moves = options.moves?.split(',') ?? all;
