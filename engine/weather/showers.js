@@ -2,7 +2,7 @@
 // being told. Time is cut into slots, and numbers made from a slot's own say whether it has a shower, when that begins and how
 // long it lasts; it never reaches into the next slot. Besides those there is the one somebody asked for, at `started` (0: never).
 // `often` is one of the words in weather-options.js: 'rarely', 'sometimes' or 'often', by chance; own times, whose slots are as long as from one to the next, each with a shower as long as was chosen, somewhere in it; or
-// 'always': it goes on from `started`, however long ago that was (0: since ever), and has no end. All times are the wall clock's, in ms; a shower's start belongs to it, its end doesn't.
+// 'always': it goes on from `started`, however long ago that was (0: since ever), and has no end. By any other word, 'never' too, there is only the one that was asked for. All times are the wall clock's, in ms; a shower's start belongs to it, its end doesn't.
 // A stop at `ended` (0: never) takes away every shower that began at or before it; by own times all of that slot, also a shower that was still to come in it. (Of 'always' that is all of it, until `started` is later.)
 //
 // Now and then one is a big snowfall (`heavy`): more comes down, faster, with gusts of wind. What lies there gets as high as after any other, only sooner. One that goes on for longer than any by chance has them now and then for a while, at

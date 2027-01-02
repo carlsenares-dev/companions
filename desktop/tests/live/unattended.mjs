@@ -29,25 +29,22 @@ export function takenIn(folder) {
 
 // `takes`: options of its own (tools/soak/options.mjs) beside --app, --out and --take-the-screen; `does(options)`:
 // what it does to the screen, for whoever has to allow it; `name`: of its folders; `programOf`: the program of what --app
-// names, when that isn't Companions; `keep`: what an earlier run left in the folder --out stays there; `told(text)`: how a
-// reason not to start is told; `leave(code)`: what ends this process after Ctrl-C and the like, when that takes more than a moment; `clear(tmp)`: deletes
-// the folder with what it needs, as the last thing it does. Ends the process when it can't start.
+// names, when that isn't Companions. Ends the process when it can't start.
 // `about` in what it gives: lines for the report on what computer this is.
-export function begin({ usage, takes, does, name, programOf = companionsIn, keep = false, told = text => text, leave = code => process.exit(code), clear = folder => fs.rmSync(folder, { recursive: true, force: true }) }) {
+export function begin({ usage, takes, does, name, programOf = companionsIn }) {
   const options = readOptions(usage, { app: 'path', out: 'path', 'take-the-screen': 'flag', ...takes }, process.argv.slice(2));
   if (!options.app) refuse('Which app?', usage);
   if (!process.env.CI && !options['take-the-screen']) refuse(`This ${does(options)}. Add --take-the-screen to run it on this computer.`, usage);
   let program, out;
   try {
     program = programOf(options.app);
-    out = freshFolder(options.out || path.join(os.tmpdir(), name), { keep });
-  } catch (e) { refuse(told(e.message), usage); }
+    out = freshFolder(options.out || path.join(os.tmpdir(), name));
+  } catch (e) { refuse(e.message, usage); }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-run-`));
   // Nothing of a run stays behind, also after an error or Ctrl-C: the app is ended by app.mjs, the test's windows go when the
   // pipe to their helper closes, and caffeinate with this process.
-  process.once('exit', () => { try { clear(tmp); } catch { /* somebody still has it open */ } });
-  // (Each time: a second Ctrl-C would else end this process at once, in the middle of leave().)
-  for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.on(signal, () => leave(128 + number));
+  process.once('exit', () => { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* somebody still has it open */ } });
+  for (const [signal, number] of [['SIGHUP', 1], ['SIGINT', 2], ['SIGTERM', 15]]) process.once(signal, () => process.exit(128 + number));
   // The screen stays on: with the display off the companions stop, as they should. (A Windows runner: windows-screen.ps1.)
   if (system === 'macOS') spawn('caffeinate', ['-d', '-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
   return { options, program, out, tmp,

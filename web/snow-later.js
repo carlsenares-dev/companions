@@ -13,7 +13,7 @@ const standIn = (name, empty) => (...given) => {
   return new Proxy(empty, { get: (_, key) => (...asked) => (its.real ?? empty)[key]?.(...asked) });
 };
 const none = () => ({ kind: 'off', often: 'sometimes', started: 0, ended: 0, more: 0, piles: 'slowly', balls: true, atYou: 'all', bottom: false, overFull: false });
-export const createWeatherSlot = standIn('weather', { on: () => false, level: () => 'still', counts: () => null, code: async () => null, adds: () => null, stops: () => null,
+export const createWeatherSlot = standIn('weather', { on: () => false, level: () => 'still', counts: () => null, code: async () => null, adds: () => null, stops: () => null, needs: () => null,
   set() {}, begins: () => 0, show: () => ({ falls() {}, over() {} }), step() {}, draw() {}, destroy() {},
   options: none, chosen: none });
 export const createThings = standIn('things', { group: () => null, regions: () => [], press: () => null, pointerAt() {}, wheel() {}, any: () => false });
