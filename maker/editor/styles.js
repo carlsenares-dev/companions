@@ -50,8 +50,7 @@ ${CONTROLS}
 & .ed-bar { flex: none; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; }
 @media (pointer: coarse) { & .ed-bar { height: 52px; } }
 & [dir="rtl"] .ed-back .ic, &:dir(rtl) .ed-back .ic { transform: scaleX(-1); }
-/* (the name gives way before a word beside it is cut) */
-& .ed-name { flex: 0 9999 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
+& .ed-name { flex: 0 1 240px; min-width: 60px; height: var(--ctl); --fill: var(--sheet); text-overflow: ellipsis; }
 & .ed-name::placeholder { color: var(--ink-3); opacity: 1; font-style: italic; font-weight: normal; }
 & .ed-undo { flex: none; display: flex; gap: 2px; }
 & .ed-state { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: var(--text-detail); }

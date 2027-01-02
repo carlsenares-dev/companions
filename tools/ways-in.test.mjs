@@ -323,7 +323,7 @@ function pictures({ files = {}, onSkin = null, reader, ...own } = {}) {
 }
 const quietly = async does => { const { warn } = console; console.warn = () => {}; try { await does(); } finally { console.warn = warn; } };   // (without a worker it says so)
 
-test('pixel art is taken as it is, and what its file is called stays out of it', () => quietly(async () => {
+test('pixel art is taken as it is, and goes on with its name', () => quietly(async () => {
   const page = pictures({ files: { 'green-frog.png': { picture: sprite } } });
   assert.ok(page.find('.drop').textContent.includes(words('picture.stays')));
   page.way.focus();
@@ -336,8 +336,7 @@ test('pixel art is taken as it is, and what its file is called stays out of it',
   await until(() => page.said().includes(words('picture.isPixels', { w: 14, h: 11 })), 'it’s said');
   page.to('picture:go');
   const [{ source, name }] = page.begun;
-  assert.deepEqual([name, source.kind, source.front.art.length, source], [undefined, 'legs', 11, cleanSource(source)]);
-  assert.ok(!/green.?frog/i.test(JSON.stringify(page.begun)));
+  assert.deepEqual([name, source.kind, source.front.art.length, source], ['green frog', 'legs', 11, cleanSource(source)]);
 }));
 
 test('what the browser has lost is there again: the picture and its drawing, and the skin that is asked about', () => quietly(async () => {
@@ -387,7 +386,7 @@ test('of anything else the size and the colors can be chosen', () => quietly(asy
   await until(() => new Set(canvas().squares.values()).size === 3, 'fewer colors');
   await until(() => page.said().includes(words('picture.now', { w: 40, h: 30, n: 3 })), 'it’s said');
   page.to('picture:go');
-  assert.equal(Object.keys(page.begun[0].source.colors).length, 3);
+  assert.deepEqual([page.begun[0].name, Object.keys(page.begun[0].source.colors).length], ['', 3], 'a name that says nothing is none');
 }));
 
 test('a detailed picture starts with more squares until somebody chooses a size', () => quietly(async () => {
@@ -756,7 +755,7 @@ test('Undo leads back to the picture as it was left, and a picture from outside 
     let way = null;
     page.body.addEventListener('companions:begun', ({ detail }) => { way = detail.way; });
     page.to('picture:go');
-    assert.deepEqual([page.begun[0].name, way], [undefined, 'picture']);
+    assert.deepEqual([page.begun[0].name, way], ['round one', 'picture']);
     page.start.destroy();
     const again = createStart(page.body, { t, onStart() {} });
     assert.deepEqual([page.find(key('picture:size')).value, page.find('.ed-view canvas.spr').width], ['32', 32]);

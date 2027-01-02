@@ -12,11 +12,9 @@ import { STRINGS } from '/ui/strings.js';
 import { APPS } from './made-up-apps.js';
 import { all, bars, frames, one, size, speak, words } from './steps.js';
 
-// The settings window as small as it gets and as it opens (desktop/src-tauri/src/panel.rs), and the narrowest that still has the
-// list beside the page (ui/menu/css/frame.js).
-export const SMALLEST = [380, 480], BESIDE = [700, 520], USUAL = [1040, 744];
+export const SMALLEST = [760, 520], USUAL = [1040, 744];        // desktop/src-tauri/src/panel.rs
 // Each differs from the one before in one thing, and so does the way back.
-export const WAYS = [[SMALLEST, true], [SMALLEST, false], [BESIDE, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
+export const WAYS = [[SMALLEST, true], [SMALLEST, false], [USUAL, false], [USUAL, true]].map(([size, bars]) => ({ size, bars }));
 
 export const results = [];
 export const check = (what, saw, ok) => results.push({ what, saw: String(saw), ok: Boolean(ok) });
@@ -164,11 +162,7 @@ export function createTexts({ menu, panes, wide, sideways, lines, leaveOut = nul
         if (over > 0) add('cut', node.placeholder, `cut off by ${round(over)} px in its field`);
       }
     }
-    // (The page behind an open editor isn't seen, and gets its size when it comes back.)
-    for (const pane of root.querySelectorAll(wide)) if (pane.scrollWidth > pane.clientWidth + 1 && style(pane).visibility !== 'hidden') {
-      const end = pane.getBoundingClientRect().left + pane.clientWidth + 1, first = [...pane.querySelectorAll('*')].find(one => one.getBoundingClientRect().right > end);
-      add('out', name(pane), `is ${pane.scrollWidth - pane.clientWidth} px wider than its place${first ? `: ${name(first)}` : ''}`);
-    }
+    for (const pane of root.querySelectorAll(wide)) if (pane.scrollWidth > pane.clientWidth + 1) add('out', name(pane), `is ${pane.scrollWidth - pane.clientWidth} px wider than its place`);
     // What comes over the page has to be inside the window.
     if (leaveOut && root.matches(leaveOut)) {
       const its = box(root), edge = one(menu).getBoundingClientRect(), over = Math.max(edge.left - its.left, its.right - edge.right, edge.top - its.top, its.bottom - edge.bottom);

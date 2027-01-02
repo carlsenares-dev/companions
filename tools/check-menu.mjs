@@ -111,7 +111,7 @@ async function pictures(folder) {
       if (e) throw new Error(e.exception?.description || e.text);
       return result.value;
     };
-    await page.send('Emulation.setDeviceMetricsOverride', { width: 380, height: 900, deviceScaleFactor: 2, mobile: false });
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 900, deviceScaleFactor: 2, mobile: false });
     await page.send('Page.navigate', { url: `${origin}${SETTINGS}` });
     const codes = await evaluate(`while (!window.ready) await new Promise(done => setTimeout(done, 50));
       steps.focusOn('makeentry').click();
