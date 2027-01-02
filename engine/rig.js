@@ -490,7 +490,7 @@ function artBody(design, p, bw, bh, now) {
   // A look with all of that in its drawing says "hanging": false: then neither what hangs behind the body nor
   // its parts that swing (careful.js) are drawn beside it.
   const hangs = worn?.hanging !== false, { word, list } = behindShown(body, viewOf(body, profile), name || '');
-  const { behind, behindLimbs } = p.behindTurns?.({ list, drawings, beside, row: to.row, word, grids, limbSquare }) ?? { behind: drawings(list, beside, word), behindLimbs: [] };
+  const { behind, behindLimbs } = p.behindTurns?.apart({ list, drawings, beside, row: to.row, word, grids, limbSquare }) ?? { behind: drawings(list, beside, word), behindLimbs: [] };
   // Splayed legs (a crab's): the row of their hips, and each leg's length (see legLimbs).
   const splayAt = profile ? profile.splay : body.legs?.splay;
   const splay = splayAt && { hip: to.row(splayAt.hip), reach: splayAt.reach };

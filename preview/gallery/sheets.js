@@ -129,6 +129,7 @@ import { cross as buildAcross } from '../../engine/abilities/playerbridge.js';
 import { guestFor as bedGuest, share as shareBed } from '../../engine/abilities/playerbedshare.js';
 import * as playercake from '../../engine/abilities/playercake.js';
 import balconyIdle from '../../engine/abilities/playerbalcony.js';
+import fishingIdle from '../../engine/abilities/playerfishing.js';
 import { clipped } from '../../engine/abilities/clipnote.js';
 import { remind } from '../../engine/abilities/reminder.js';
 import { copyTo } from '../../engine/abilities/filecopy.js';
@@ -2479,6 +2480,13 @@ const STRIPS = [
     about: 'It builds itself three blocks out into the open, crouched and backwards, each right under its own heels. Out there it turns round, leans over to look down, and straightens up with a start: that is high. It stands for a while, looks about, waves to a friend, and takes the blocks up again on its way back.',
     rows: ds => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)', with: [{ design: ds.clawd, start: ['floor', 92] }] }],
     run: g => balconyIdle.idle(g) },
+  // ... and the quietest thing they do (abilities/playerfishing.js): at both ends of a window, and with a puddle where there's no end near.
+  { id: 'player-fishing', title: 'Player skins: quiet fishing', S: 3, w: 66, h: 52, frames: 24, wrap: 8, longest: 20000, start: [0, 25], blocks: [[0, 34, 14]],
+    about: 'It sits down at the end of a window and lets its line hang over the edge, where there is no water at all; the float lies still on nothing. Elsewhere it sits on a cushion of its own beside a puddle. For a good while nothing happens. Then the float goes down, and up comes a red badge with a 1 on it. It is a 2 by now, and a 3. So it shuts its eyes and lets it down again.',
+    rows: () => [{ design: testDesign('gardener'), label: 'Gardener\n(a test skin)' },
+      { design: testDesign('keeper'), label: 'Keeper\nwith a puddle', scene: { start: ['floor', 22], blocks: [] } },
+      { design: testDesign('soot'), label: 'Soot\nthe other end', scene: { start: [0, 41], blocks: [[32, 66, 14]] } }],
+    run: g => fishingIdle.idle(g) },
   // For each companion's own moves sheet: its own way of sleeping, fighting and travelling.
   { ...ACT, id: 'nap', own: true, title: 'Nap', about: 'Its own way of sleeping (cut to 4 s).', frames: 10, w: 56, start: ['floor', 16],   // wide enough for a bed
     hangs: sleepHangs, run: g => acts.sleep(g, () => true, { minMs: 4000, bed: !playNow(g.me, 'sleep') }) },   // (a drawn nap has no bed)
