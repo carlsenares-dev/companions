@@ -534,8 +534,12 @@ export function createWeather(host, { createBig = null } = {}) {
   // Whether there is snow to play in where one is; for one that has no place yet, anywhere.
   const lies = me => (me.anchor ? hands.depthAt(baseOf(me.anchor), me.x) >= kind.playing.deep : counts().heaps > 0);
 
-  // Nobody is on the page any more: until somebody comes there are no steps, so what mustn't stay goes now.
+  // Whether anything of it is there to be seen: some that lies, falls or stands, or the ball.
+  const any = () => counts().heaps > 0 || falling() || anyClumps(clumps) || men.any() || !!ball?.now();
+  // Whether anything of a snowfall would show there just now: its flakes, or what comes to lie on an edge.
+  const brings = () => !field || !spared() || field.edges.length > 0;
+  // Nobody is on the page any more: until somebody comes there may be no steps, so what mustn't stay goes now.
   const nobody = () => big?.clear();
 
-  return { set, step, nobody, drawBehind, drawFeet, drawFront, level, over, counts, lies, destroy };
+  return { set, step, nobody, drawBehind, drawFeet, drawFront, level, over, counts, any, brings, lies, destroy };
 }

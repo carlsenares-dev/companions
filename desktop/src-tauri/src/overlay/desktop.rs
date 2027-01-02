@@ -12,7 +12,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{
-    any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
+    any_fine, apply, page_gone, platform, start_tracker, transfer, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
 };
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
@@ -41,8 +41,8 @@ pub struct Running {
     _session: system::SessionWatcher,
 }
 
-/// Creates the cast (`on_screen`, everyone on the primary monitor, unless the debug switch says
-/// otherwise) and one overlay per monitor, then starts the cursor tracker, the system and session
+/// Creates the cast (`on_screen`, dealt over the monitors, unless the debug switch says who is where)
+/// and one overlay per monitor, then starts the cursor tracker, the system and session
 /// watchers and the once-a-second tick. Call once, from `setup`.
 pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     let shared = Arc::clone(&app.state::<Overlays>().shared);
@@ -53,18 +53,18 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             Some(halves) => split(&first, halves),
             None => first,
         };
-        let monitors = monitor_list(app, &first);
-        let lists = shared.config.companions.clone().unwrap_or_else(|| vec![on_screen]);
+        let (lists, monitors) = match shared.config.companions.clone() {
+            Some(lists) => (lists, monitor_list(app, &first)),
+            None => (vec![on_screen], Vec::new()), // (`rebuild` deals them)
+        };
         let now = Instant::now();
         let State { cast, rng, .. } = &mut *st;
         *cast = Cast::new(&lists, &monitors, shared.config.wander_every, now, rng);
         st.snapshot = Some(Arc::new(first));
         let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(super::OVER_FULL_SCREEN));
         st.over_full_screen = super::over_full_screen(saved.as_deref());
-        for key in [super::WEATHER, super::WEATHER_CALM, super::WEATHER_BALLS] {
-            let saved = app.try_state::<crate::settings::Settings>().and_then(|s| s.get(key));
-            st.snowballs.set(key, saved.as_deref());
-        }
+        let snows = |saved: &crate::settings::Values| crate::snow::can_be(saved, crate::modes::clock(), crate::modes::IN_FORCE);
+        st.snowballs.possible = app.try_state::<crate::settings::Settings>().is_some_and(|s| s.look(snows));
         for (key, value) in app.try_state::<crate::settings::Settings>().map(|s| s.values()).unwrap_or_default() {
             st.sizes.set(&key, &value);
         }
@@ -157,7 +157,7 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 
 /// Makes the overlays match the monitors in the latest snapshot: overlays of monitors that are
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
-/// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
+/// (or who have none yet) appear on the others. Runs on the main thread (window creation and the Win32 subclass need it).
 fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
     let mut retiring = Vec::new();
     let (close, shows, fine) = {
@@ -206,19 +206,12 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         st.overlays = overlays;
         st.monitors = wanted;
         primary_changed(shared, &st, primary.as_deref());
-        let State { cast, overlays, monitors, .. } = &mut *st;
-        let moved = cast.rehome(monitors);
-        for id in &moved {
-            let Some(m) = cast.get(id) else { continue };
-            // An overlay that is up shows it now; a new one gets it when its page attaches.
-            if let Some(o) = overlays.iter_mut().find(|o| o.monitor.id == m.monitor) {
-                o.appear(id);
-            }
-        }
         for o in st.overlays.iter_mut() {
             o.fills(&snapshot, |app| shared.apps.is_window_off(app));
         }
         let shows = shared.sync_pause(&mut st);
+        let moved = transfer::rehome(&mut st, Instant::now());
+        shared.sync_apps(&st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
         shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
         (closing, shows, any_fine(HALVES_CANVAS, &st.monitors))
@@ -230,7 +223,7 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         let Some(window) = app.get_webview_window(&label) else { continue };
         if held {
             // Its page heard that the grab is over: a moment for it, out of sight.
-            let _ = window.hide();
+            super::hide(&window);
             let later = window.clone();
             if std::thread::Builder::new()
                 .name("companions-closing".into())
@@ -338,6 +331,7 @@ pub(super) fn open_due(shared: &Shared, clock: impl Fn() -> Instant, mut open: i
                 attempt.next = Some(clock() + Duration::from_secs(1 << (attempt.failures - 1)));
                 continue;
             }
+            o.given_up = true;
         }
         attempt.finished = true;
     }
@@ -443,6 +437,7 @@ pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
         let dragged = dragged(&mut st, &snapshot);
         let at = snapshot.seen.0.map_or(0.0, |seen| seen.saturating_duration_since(shared.started).as_secs_f64() * 1000.0);
         for o in st.overlays.iter_mut() {
+            o.unlisted = !monitors.iter().any(|m| m.id == o.monitor.id);
             if o.events.is_some() {
                 if let Some(world) = world_for(o, &snapshot).filter(|w| o.world.as_ref() != Some(w)) {
                     if shared.logging() {

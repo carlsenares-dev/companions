@@ -155,7 +155,7 @@ test('the signed trial is exercised by an installed app on both native runners',
   const native = jobs['trial-native'];
   assert.deepEqual(native.strategy.matrix.include, [
     { os: 'windows-latest', bundle: 'nsis' },
-    { os: 'macos-26', bundle: 'app' },
+    { os: 'macos-latest', bundle: 'app' },
   ]);
   assert.equal(native['runs-on'], '${{ matrix.os }}');
   const nativeSteps = native.steps;

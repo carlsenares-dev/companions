@@ -17,7 +17,6 @@ import { deflateSync } from 'node:zlib';
 import { checkSkinFile, decodePng, encodePng, openSkin } from '../maker/skin/index.js';
 import { chunk } from '../maker/skin/png.js';
 import { launchBrowser, openTarget } from '../web/test/harness.mjs';
-import { saysMemory } from './lib/webkit-page.mjs';
 import { TEST_SKINS } from './skin/test-skins.mjs';
 
 const only = process.argv[2];
@@ -72,7 +71,7 @@ async function inWebKit() {
   const work = await mkdtemp(join(tmpdir(), 'skin-decode-'));
   try {
     execFileSync('swiftc', [join(root, 'tools/webkit/page.swift'), '-o', join(work, 'page')], { stdio: ['ignore', 'ignore', 'inherit'] });
-    return saysMemory(await promisify(execFile)(join(work, 'page'), [page, join(root, 'tools/webkit/skin-decode.js')], { timeout: LONGEST, maxBuffer: 1e8 }));
+    return (await promisify(execFile)(join(work, 'page'), [page, join(root, 'tools/webkit/skin-decode.js')], { timeout: LONGEST, maxBuffer: 1e8 })).stdout;
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
