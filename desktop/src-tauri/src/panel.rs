@@ -731,10 +731,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(width.min(MIN_WIDTH), height.min(MIN_HEIGHT))
         .background_color(look.ground(tauri::Theme::Light))
         .additional_browser_args(crate::BROWSER_ARGS)
-        // Windows: https://tauri.localhost, where the overlays have http. That makes it another site, so its page gets a
-        // renderer of its own for as long as the window is there, as on macOS: in the overlays' (`BROWSER_ARGS`) nobody
-        // on the screen moves while it starts or works. Other systems ignore this.
-        .use_https_scheme(true)
         // Files dropped here are the page's (`app/drops.js`): Tauri would keep them from it.
         .disable_drag_drop_handler()
         .visible(false);

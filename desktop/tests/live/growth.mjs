@@ -98,7 +98,7 @@ function linesThatShow(entries, from, to) {
 // `why` it can't be compared, or null, and `shown` the times of the log's lines that show it, which cut() keeps. The first
 // round never is compared: everything is loaded for the first time in it. Memory is that of `steady`, the processes that
 // are there in every stretch that is compared; `all` that of all processes. So the page process of a settings window that
-// was closed, which the system may keep for a while, is in one but not in the other. `kinds`: what the processes of each kind
+// was closed, which macOS may keep for a while, is in one but not in the other. `kinds`: what the processes of each kind
 // have and use, so that growth has an address. `parts`: what the memory of the overlays' own pages is used for (overlayPages(); a
 // settings window's page isn't one of them, however long it is there), where the system says so (processes.mjs), and `kept`: what
 // those pages themselves say they keep (app/kept.js), with the last line of the stretch.
@@ -146,7 +146,7 @@ export const mb = bytes => `${Math.round(bytes / MB)} MB`, one = v => `${v.toFix
 // page that stayed around can't count for a later overlay. The system doesn't name the window. At startup (before
 // settings) take the busiest pages, since there may be an empty one ready too. If several appear together later,
 // prefer the ones that keep working after that sample. Opening settings can itself take more time than an overlay.
-// On Windows the overlays share one process, and a settings window's page has one of its own.
+// WebView2 has one process for all pages of the app.
 function overlayPages(samples, entries, system) {
   const starts = entries.filter(e => e.kind === 'overlay').sort((a, b) => a.t - b.t);
   const windows = new Set(), seen = new Set(), pages = [], last = new Map();

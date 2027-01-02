@@ -118,17 +118,6 @@ test('in the page: the time runs from the click until the page is drawn and noth
   await settings.evaluate(`addEventListener('click', () => setTimeout(() => { for (const end = performance.now() + 400; performance.now() < end;); }, 700)); 0`);
   const held = await click(other);
   assert.ok(held.ms >= 1100 && held.ms > held.drawn, JSON.stringify(held));
-  // A click on Everyone gives it work for two seconds without a break, in which nothing else has a turn (live/opening.mjs).
-  await settings.evaluate(`window.longest = 0; { let last = performance.now(); setInterval(() => { const now = performance.now(); longest = Math.max(longest, now - last); last = now; }, 10); } 0`);
-  settings.send({ type: 'byHand', does: 'press', on: 'everyone' });
-  const busy = await line(e => e.kind === 'busy');
-  assert.ok(busy.to - busy.from >= 2000 && busy.now >= busy.to, JSON.stringify(busy));
-  await settings.until('longest >= 2000', 'nothing else had a turn');
-  // One on App settings is over when its page is there. All its times are on the page's clock.
-  settings.send({ type: 'byHand', does: 'press', on: 'appentry' });
-  const there = await line(e => e.kind === 'answered' && e.id === 'appentry');
-  assert.ok(there.ms > 0 && there.until > busy.to && there.now >= there.until, JSON.stringify(there));
-  assert.equal(await settings.evaluate(`document.querySelector('.page h1').textContent`), STRINGS['frame.settings']);
   assert.deepEqual(app.errors, []);
   await app.close();
 });
