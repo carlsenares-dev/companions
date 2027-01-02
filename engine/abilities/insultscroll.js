@@ -4,10 +4,10 @@
 // The insults are nonsense on purpose: rude in tone, harmless in what they say, and short, so they
 // fit a bubble in every language.
 
+import { pick } from '../core.js';
 import { props } from '../stage.js';
 import { blit } from '../pixels.js';
 import { saying } from '../speech.js';
-import { another } from './another.js';
 import { cellPoint } from './heads.js';
 import { turnTo } from './jump.js';
 
@@ -29,7 +29,11 @@ export const RUDEST = [
 ];
 
 // One he hasn't used just now.
-export const insult = (me, list = RUDE) => another(me, 'insult', list);
+export function insult(me, list = RUDE) {
+  const words = pick(list.filter(w => w !== me.lastInsult));
+  me.lastInsult = words;
+  return words;
+}
 
 // Side-on toward dir at once in one of his side looks ("up": on his hind legs, "upshout": his mouth
 // wide open, "leap": stretched out), at the size it's drawn.

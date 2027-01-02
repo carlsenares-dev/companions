@@ -70,7 +70,7 @@ async function show(id, mode, seed, guest, guestMode = mode, gap = 190) {
     w.place(friend, edge.id, 550 + gap);
     if (id === 'standtall' && !guest) b.activity = 'still'; // otherwise the friend takes the place of the leaf
     // The full draw avoids its previous trial. Otherwise it can pick ice too.
-    if (id === 'shrugoff') a.lastForms = { shrugoff: 'frozen' };
+    if (id === 'shrugoff') a.lastTrial = 'frozen';
     if (id === 'nudge') w.send({ type: 'move', pointerId: 1, x: a.x, y: a.y - 6 });
     const origin = [a.x, a.y, b.x, b.y], travel = !!move.travel;
     sample = out;

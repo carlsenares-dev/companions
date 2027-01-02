@@ -10,12 +10,11 @@
 // the souls and the smoke are its fire's (fire.js, souls.js).
 
 import { clockNow } from '../clock.js';
-import { env, wait, animate, lerp, rand, pick, easeInOut } from '../core.js';
+import { env, wait, animate, lerp, rand, pick, chance, easeInOut } from '../core.js';
 import { spotPoint, setShape, pulse, resetPose } from '../companion.js';
 import { upInstead, baseOf } from '../travel.js';
 import { props } from '../stage.js';
 import * as fx from '../particles.js';
-import { another } from './another.js';
 import { fireOf, flame } from './fire.js';
 import { shadowPool, soulsProp, smoke } from './souls.js';
 import { sinkTo } from './descend.js';
@@ -150,7 +149,7 @@ export default {
         end = await sinkTo(g, spot, end, { vy: 0, sink: 34, caught: () => true });
         Object.assign(p, { legs: 'stand', eyes: 'center' });
         await landInShadow(g, spot);
-      } else if (another(me, 'soulfall', { smoke: 0.35, souls: 0.65 }) === 'smoke') await asSmoke(g, spot, end, from);
+      } else if (chance(0.35)) await asSmoke(g, spot, end, from);
       else await borneDown(g, spot, end, from);
     } finally { me.alpha = 1; Object.assign(p, { tail: 0 }); }
     setShape(me, 'normal', 'front');

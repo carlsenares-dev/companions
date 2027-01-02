@@ -23,7 +23,7 @@ const { buildCompanion } = await import('../engine/rig.js');
 const { MADE_DEFAULTS } = await import('../engine/made-moves.js');
 const { importMoves } = await import('../engine/abilities.js');
 const { setMode } = await import('../engine/modes.js');
-const { sizeOf: actionSize, MODES } = await import('../engine/mode-rules.js');
+const { sizeOf: actionSize, row: rowOf } = await import('../engine/mode-rules.js');
 const { trips } = await import('../engine/mode-trips.js');
 const { admit, doing, during, refusal } = await import('../engine/records.js');
 const { playsFor } = await import('../engine/plays-here.js');
@@ -649,7 +649,7 @@ test('drawn travel checks the pictures and the length of the trip', async t => {
   const [close, wide] = me.design.moves.travel, from = me.anchor;
   const near = { ...from, dx: from.dx + 80 }, far = { ...from, dx: from.dx + 150 };
   const plan = (mode, how, spot, roll) => {
-    const row = MODES[mode], check = { me, how, row, limit: row.largest, life: true, far: roll };
+    const { travel } = rowOf(mode), check = { me, how, travel, limit: travel.limit, life: true, far: roll };
     return trips.plan(check, spot, from) ? [check.choice.size, check.choice.near] : null;
   };
   assert.deepEqual(plan('ambient', close, near), ['small', true]);

@@ -3,11 +3,10 @@
 // ACHOO: a puff of fire bursts out of its nose, or now and then only a smoke ring that floats up
 // and widens. It blinks at it, surprised, and shakes its head.
 
-import { may, wait, animate, rand } from '../core.js';
+import { may, wait, animate, rand, chance } from '../core.js';
 import { setShape, pulse } from '../companion.js';
 import { standHere } from '../acts.js';
 import { props } from '../stage.js';
-import { another } from './another.js';
 import { fireOf } from './fire.js';
 import { noseOf, wisp, smokeRing, firePuff } from './smokering.js';
 
@@ -71,7 +70,7 @@ export default {
       pulse(me, 'squash');
       p.variant = 'nom';
       const nose = noseOf(me);
-      if (another(me, 'firesneeze', { flame: 0.7, ring: 0.3 }) === 'flame') firePuff(me, nose.x, nose.y + s, fireOf(me), { size: 2.4 });
+      if (chance(0.7)) firePuff(me, nose.x, nose.y + s, fireOf(me), { size: 2.4 });
       else smokeRing(me, nose.x, nose.y, { rise: 16 });
       me.jump = -0.5 * s;
       await wait(160, g);
