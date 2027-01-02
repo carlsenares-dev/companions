@@ -156,7 +156,7 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     // The page with the apps, a step of Make your own: this is the only way to it.
     openApps: () => openApps(),
     back: goBack,
-    tab(tab) { if (tab !== place.tab) { leavePart(); stopPlaying(); stopTrying(); place.turn({ tab, mode: null }); render(); } },
+    tab(tab) { if (tab !== place.tab) { leavePart(); stopPlaying(); stopTrying(); place.turn({ tab }); render(); } },
     // Another kind, another part of the looks or another search: the page begins at its top again. (In a low window the list of the looks can be
     // longer than there is room: the kind that is open now stays in view, since the keyboard's focus is on it.)
     turn(more) {
@@ -203,16 +203,15 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
     // Plays one of its moves in the big picture, or on the screen where that can't show it. The one that plays already is ended.
     // Resolves to { played, reason, inPicture } once it's over: runtime/showme.js has the reasons ('replaced' for one that was ended
     // here), inPicture says which of the two it was. isPlaying(id, key, how): whether that one is on. cannotShow(id, key): one of the
-    // few the living picture has no room for. design: another one that companion has in the picture for as long as it plays. seen: what the
-    // picture shows meanwhile, in the place of what the page asked for (shows), where a move has no room among all of them.
-    async play(id, key, how = {}, design = null, seen = null) {
+    // few the living picture has no room for. design: another one that companion has in the picture for as long as it plays.
+    async play(id, key, how = {}, design = null) {
       const isAgain = does.isPlaying(id, key, how), isLive = picture.lives && picture.shows(id, key);
       if (playing && !playing.isLive && (isAgain || playing.id !== id)) endOnScreen(playing.id);
       stopPlaying();
       if (isAgain) { queue(); return { played: true, reason: null }; }
       // (What is tried on is over before, not a moment later: a parachute hangs in the air for it, and the way down from there ends every move.)
       if (stopTrying()) render();
-      const mine = playing = { id, key, how, isLive, design, seen };
+      const mine = playing = { id, key, how, isLive, design };
       attempt(putPicture);                   // (its design goes there before the move does)
       queue();
       let answer;
@@ -486,9 +485,9 @@ export function mountSettings({ root, runtime, nonce, themeRoot = null, keysFrom
   function asWorn(id, design) { return { scene: 'close', hidden: false, ...inPicture([{ id, design, settings: { ...runtime.getCompanion(id), plays: {} } }]) }; }
   function putPicture() {
     const spot = editor || isCovered() ? null : tree.querySelector('.little-place');
-    const what = playing?.isLive && playing.seen ? playing.seen : wants, cast = (what?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
+    const cast = (wants?.cast ?? []).map(one => (typeof one === 'string' ? { id: one } : one)).filter(({ id }) => inPlace(id));
     const those = spot ? cast.map(({ id, settings: its }) => ({ id, design: (playing?.id === id && playing.design) || all[id].design, settings: its ?? settingsOf(id) })) : [];
-    picture.put(spot, those.length ? { hidden: does.isHidden(), ...inPicture(those), ...what, cast: those } : null);
+    picture.put(spot, those.length ? { hidden: does.isHidden(), ...inPicture(those), ...wants, cast: those } : null);
     picture.rest(!spot || !!container.hidden);
   }
   // An open small menu: right under its button, or over it where there is no room below.

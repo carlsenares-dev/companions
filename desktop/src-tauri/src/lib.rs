@@ -32,7 +32,6 @@ mod overlay;
 mod panel;
 mod places;
 mod save_as;
-mod screens;
 mod settings;
 mod snow;
 mod starts;

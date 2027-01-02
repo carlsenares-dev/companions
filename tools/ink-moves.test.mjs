@@ -86,8 +86,6 @@ const CASES = [['byte', 'ice', [2, 0]], ['medusa', 'mosaic', [5, 7]], ['nessie',
   ['octopus', 'original', [0, 11], ['spillnoodles']], ['teams', 'original', [5, 1], ['quietchat']],
   ['wolpertinger', 'original', [1, 0], ['antlershine']],
   ['don-quixote', 'original', [8, 1], ['helmettest', 'sleep']], ['don-quixote', 'original', [5, 1, 'side'], ['dulcinea']],
-  // (His funnel in the air, and his chest while he listens.)
-  ['tin-man', 'original', [5, 3], ['oilshimself']], ['tin-man', 'original', [4, 12], ['heartbeat', 'sleep']],
   // (His hat in his hand, his boots without him, and the one he sleeps in.)
   ['puss-in-boots', 'original', [6, 3, 'side'], ['carabas']], ['puss-in-boots', 'original', [2, 1, 'legSide.1'], ['bootsfirst', 'sleep']], ['puss-in-boots', 'original', [6, 14, 'front.nap'], ['sleep']],
   // (Turned over, all of it is the other way up, with its paint.)

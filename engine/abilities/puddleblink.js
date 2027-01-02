@@ -23,9 +23,7 @@ export default {
     if (r < 7) return;
     const { pose: p, target, sink, veil, nextBlink } = me, { eyes, blink } = p;
     const water = LOOKS.pond.water;
-    const puddle = pool(me, me.x, me.y, water, { look: 'still' }), { draw } = puddle;
-    // (Under it in every frame: its window can move, or just be opening.)
-    puddle.draw = now => { puddle.x = me.x; puddle.y = me.y - (Math.floor(r * 0.28) + 0.5) * me.s; draw(now); };
+    const puddle = pool(me, me.x, me.y, water, { look: 'still' });
     let ripple = 0;
     const edge = { kind: 'ripples', owner: me, alpha: 0, drawFront(now) {
       const px = [];
@@ -47,6 +45,7 @@ export default {
       p.blink = false;
       p.eyes = 'down';
       puddle.alpha = 0;
+      puddle.y = me.y - (Math.floor(r * 0.28) + 0.5) * me.s;
       await animate(1450, g, t => {
         puddle.alpha = easeInOut(t);
         puddle.r = Math.round(r * puddle.alpha);

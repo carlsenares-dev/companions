@@ -137,12 +137,6 @@ function onScreen({ l, t, r, b }) {
   const top = ceiling() ?? 0;
   return { l: clamp(l, 0, env.W), t: clamp(t, top, env.H), r: clamp(r, 0, env.W), b: clamp(b, top, env.H) };
 }
-// The windows that cover who is on this surface, as far as they reach over it: those in front of it, as visibleOn sees them, and those it is
-// behind now.
-export function coversOn(me, ledge) {
-  const z = zOfLedge(ledge), ids = belongs(me);
-  return windowList().filter(w => w.z > z || ids.includes(w.id));
-}
 // Whether nothing would cover any of it in a place it could go to, neither what is in front of that nor what it is behind now.
 export function showsWholeAt(me, spot) {
   const pt = spotPoint(me, spot);

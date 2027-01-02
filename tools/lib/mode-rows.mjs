@@ -10,7 +10,6 @@
 //   it.said                    what the menu said
 // Companions: everybody here (PEOPLE), or `designs`. seen: who of them is on the screen. ready(id): whether its abilities are loaded. track: what a
 // window that closes goes by (desktop/app/closing.js).
-import { setTimeout as wait } from 'node:timers/promises';      // (a test with a runtime has a pretend clock, and the app answers all the same)
 import './pretend-page.mjs';                              // (first: what is loaded after it wants a page)
 import { readFile } from 'node:fs/promises';
 import { allAbilities } from './sizes.mjs';
@@ -37,6 +36,7 @@ export const MADE = Object.fromEntries([...Object.keys(MADE_DEFAULTS).map((kind,
 // resorts, a snow game, drawn ones, a made one, one that starts without some of it, and the bin with its game.
 export const PEOPLE = { ...Object.fromEntries(['clawd', 'ares', 'zeus', 'capybara', 'recycle-bin', 'ghost', 'cat', 'raccoon'].map(id => [id, OURS[id]])), 'skin-keeper': SKINS['skin-keeper'], bit: withDrawn(OURS.bit), [madeId(9)]: MADE[madeId(9)] };
 
+const wait = ms => new Promise(done => { setTimeout(done, ms); });
 // The app's side of it (change_modes in desktop/src-tauri/src/modes.rs).
 function appWith(saved, slow) {
   const app = { is: { ...saved }, rev: 1, plans: [], asked: [], pages: [],

@@ -12,10 +12,8 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{
-    any_fine, apply, page_gone, platform, start_tracker, transfer, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
+    any_fine, apply, page_gone, platform, start_tracker, Halves, HostEvent, Look, Overlay, Overlays, Pointer, Shared, State, HALVES_CANVAS,
 };
-#[cfg(target_os = "macos")]
-use super::space::{OwnSpace, IN_THIS_BUILD};
 use crate::cast::{ordered, Cast};
 use crate::geometry::Rect;
 use crate::system::{self, AppWindow, Monitor, Snapshot, World};
@@ -43,8 +41,8 @@ pub struct Running {
     _session: system::SessionWatcher,
 }
 
-/// Creates the cast (`on_screen`, dealt over the monitors, unless the debug switch says who is where)
-/// and one overlay per monitor, then starts the cursor tracker, the system and session
+/// Creates the cast (`on_screen`, everyone on the primary monitor, unless the debug switch says
+/// otherwise) and one overlay per monitor, then starts the cursor tracker, the system and session
 /// watchers and the once-a-second tick. Call once, from `setup`.
 pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
     let shared = Arc::clone(&app.state::<Overlays>().shared);
@@ -55,10 +53,8 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
             Some(halves) => split(&first, halves),
             None => first,
         };
-        let (lists, monitors) = match shared.config.companions.clone() {
-            Some(lists) => (lists, monitor_list(app, &first)),
-            None => (vec![on_screen], Vec::new()), // (`rebuild` deals them)
-        };
+        let monitors = monitor_list(app, &first);
+        let lists = shared.config.companions.clone().unwrap_or_else(|| vec![on_screen]);
         let now = Instant::now();
         let State { cast, rng, .. } = &mut *st;
         *cast = Cast::new(&lists, &monitors, shared.config.wander_every, now, rng);
@@ -67,15 +63,6 @@ pub fn open(app: &AppHandle, on_screen: Vec<String>) -> tauri::Result<Running> {
         st.over_full_screen = super::over_full_screen(saved.as_deref());
         let snows = |saved: &crate::settings::Values| crate::snow::can_be(saved, crate::modes::clock(), crate::modes::IN_FORCE);
         st.snowballs.possible = app.try_state::<crate::settings::Settings>().is_some_and(|s| s.look(snows));
-        #[cfg(target_os = "macos")]
-        match OwnSpace::open(IN_THIS_BUILD && !shared.config.ordinary_spaces, platform::system_version()) {
-            Ok(space) => {
-                st.space = space;
-                shared.apps.watch_spaces(st.in_own_space());
-                shared.log(json!({ "kind": "own_space", "on": true }));
-            }
-            Err(why) => shared.log(json!({ "kind": "own_space", "on": false, "why": why })),
-        }
         for (key, value) in app.try_state::<crate::settings::Settings>().map(|s| s.values()).unwrap_or_default() {
             st.sizes.set(&key, &value);
         }
@@ -168,7 +155,7 @@ fn same_monitors(a: &[Monitor], b: &[Monitor]) -> bool {
 
 /// Makes the overlays match the monitors in the latest snapshot: overlays of monitors that are
 /// gone or moved or changed scale are closed, new ones open, and companions whose monitor is gone
-/// (or who have none yet) appear on the others. Runs on the main thread (window creation and the Win32 subclass need it).
+/// appear on the primary. Runs on the main thread (window creation and the Win32 subclass need it).
 fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
     let mut retiring = Vec::new();
     let (close, shows, fine) = {
@@ -217,14 +204,19 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         st.overlays = overlays;
         st.monitors = wanted;
         primary_changed(shared, &st, primary.as_deref());
-        let own = st.in_own_space();
+        let State { cast, overlays, monitors, .. } = &mut *st;
+        let moved = cast.rehome(monitors);
+        for id in &moved {
+            let Some(m) = cast.get(id) else { continue };
+            // An overlay that is up shows it now; a new one gets it when its page attaches.
+            if let Some(o) = overlays.iter_mut().find(|o| o.monitor.id == m.monitor) {
+                o.appear(id);
+            }
+        }
         for o in st.overlays.iter_mut() {
             o.fills(&snapshot, |app| shared.apps.is_window_off(app));
-            o.stays_over(&snapshot, own);
         }
         let shows = shared.sync_pause(&mut st);
-        let moved = transfer::rehome(&mut st, Instant::now());
-        shared.sync_apps(&st);
         let monitors: Vec<_> = st.overlays.iter().map(|o| json!({ "overlay": o.label, "monitor": o.monitor })).collect();
         shared.log(json!({ "kind": "monitors", "overlays": monitors, "closed": gone, "moved": moved }));
         (closing, shows, any_fine(HALVES_CANVAS, &st.monitors))
@@ -267,21 +259,20 @@ fn rebuild(shared: &Arc<Shared>, app: &AppHandle) {
         #[cfg(windows)]
         platform::watch_page(&window);
         let mut st = shared.lock();
-        let (over, tray, nobody) = (st.over_full_screen, st.pause.tray, st.nobody_there());
-        #[cfg(target_os = "macos")]
-        let own = st.in_own_space();
+        let over = st.over_full_screen;
+        let tray = st.pause.tray;
         let Some(o) = st.overlays.iter_mut().find(|o| o.label == label) else {
             // Gone again before it was ready (a monitor unplugged right after it came).
             drop(st);
             crate::take_down::take_down(window);
             return Ok(());
         };
-        let hidden = o.hidden(over, tray) || nobody;
+        let hidden = o.hidden(over, tray);
         o.device_pixels = device_pixels;
-        // macOS: in full-screen Spaces too while the overlays stay over full-screen apps, or in their own. Under
+        // macOS: in full-screen Spaces too while the overlays stay over full-screen apps. Under
         // the lock, so a change of the setting meanwhile can't be overtaken (it never waits).
         #[cfg(target_os = "macos")]
-        platform::join_spaces(&native, over, own);
+        platform::over_full_screen(&native, over);
         shared.log(json!({
             "kind": "overlay", "overlay": label, "monitor": o.monitor.id, "primary": o.monitor.primary, "bounds": area,
             "work": o.monitor.work, "scale": scale, "device_pixels": device_pixels, "full_screen": o.fullscreen,
@@ -345,7 +336,6 @@ pub(super) fn open_due(shared: &Shared, clock: impl Fn() -> Instant, mut open: i
                 attempt.next = Some(clock() + Duration::from_secs(1 << (attempt.failures - 1)));
                 continue;
             }
-            o.given_up = true;
         }
         attempt.finished = true;
     }
@@ -450,21 +440,9 @@ pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
         });
         let dragged = dragged(&mut st, &snapshot);
         let at = snapshot.seen.0.map_or(0.0, |seen| seen.saturating_duration_since(shared.started).as_secs_f64() * 1000.0);
-        let own = st.in_own_space();
-        let now = snapshot.seen.0.unwrap_or_else(Instant::now);
         for o in st.overlays.iter_mut() {
-            o.unlisted = !monitors.iter().any(|m| m.id == o.monitor.id);
-            if o.slide.looked(own && snapshot.sliding.contains(&o.monitor.id), now) {
-                shared.log(json!({ "kind": "slide", "overlay": o.label, "on": o.slide.still }));
-            }
-        }
-        let slides = st.overlays.iter().any(|o| o.slide.still);
-        st.before_slide = if slides { st.before_slide.take().or_else(|| st.snapshot.clone()) } else { None };
-        let before = st.before_slide.clone();
-        for o in st.overlays.iter_mut() {
-            if o.events.is_some() && !o.slide.still {
-                let stayed = before.as_ref().map(|before| without_sliding(&snapshot, before, &o.monitor.bounds));
-                if let Some(world) = world_for(o, stayed.as_ref().unwrap_or(&snapshot)).filter(|w| o.world.as_ref() != Some(w)) {
+            if o.events.is_some() {
+                if let Some(world) = world_for(o, &snapshot).filter(|w| o.world.as_ref() != Some(w)) {
                     if shared.logging() {
                         shared.log_world(&o.label, &world);
                     }
@@ -475,18 +453,11 @@ pub(super) fn update(shared: &Shared, snapshot: Snapshot) -> Changes {
             if o.fills(&snapshot, |app| shared.apps.is_window_off(app)) {
                 shared.log(json!({ "kind": "fullscreen", "overlay": o.label, "on": o.fullscreen }));
             }
-            if o.stays_over(&snapshot, own) {
-                shared.log(json!({ "kind": "overview", "overlay": o.label, "on": o.overview }));
-            }
         }
         // Only this watcher calls back, synchronously. A later wake may still be pending.
         // During docking the monitor list can be empty for one pass. Its return is itself a change.
         if !monitors.is_empty() {
             shared.refreshed(&mut st);
-        }
-        // (So the next look comes here in any case, and a world that stands still goes on in time when nothing moves until then.)
-        if st.overlays.iter().any(|o| o.slide.still) {
-            shared.apps.refresh();
         }
         let shows = shared.sync_pause(&mut st);
         let raises = keep_on_top(shared, &mut st, snapshot.active, &snapshot.taskbars, false);
@@ -507,16 +478,6 @@ fn schedule_rebuild(shared: &Arc<Shared>, app: &AppHandle) {
     if scheduled.is_err() {
         shared.lock().rebuild = false;
     }
-}
-
-/// What a monitor has while the Spaces of another one slide: in the list the windows and widgets of those can lie over this one then, where
-/// nobody sees them. So nothing is on it that wasn't `before`.
-fn without_sliding(now: &Snapshot, before: &Snapshot, monitor: &Rect) -> Snapshot {
-    let mut stayed = now.clone();
-    let on = |bounds: &Rect| bounds.intersect(monitor).is_some();
-    stayed.windows.retain(|w| before.windows.iter().any(|b| b.id == w.id && on(&b.bounds)));
-    stayed.widgets.retain(|w| before.widgets.iter().any(|b| b.id == w.id && on(&b.bounds)));
-    stayed
 }
 
 /// The runtime's world for an overlay: its monitor in its page pixels, the viewport exactly the
@@ -703,11 +664,11 @@ fn retry_on_top(shared: &Shared) {
 // ---------- the debug split ----------
 
 /// Every monitor as its left and right halves (ids `<id>#1` and `<id>#2`), each with its part of
-/// the work area, its own copy of the monitor's taskbars, its full screen, its Mission Control and its Spaces that slide; `Left` or `Right`
+/// the work area, its own copy of the monitor's taskbars and its full screen; `Left` or `Right`
 /// keeps only that half (the other one "unplugged").
 pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
     let mut out = Snapshot {
-        monitors: Vec::new(), taskbars: Vec::new(), fullscreen: Vec::new(), fullscreen_owners: Vec::new(), overview: Vec::new(), sliding: Vec::new(),
+        monitors: Vec::new(), taskbars: Vec::new(), fullscreen: Vec::new(), fullscreen_owners: Vec::new(),
         ..snapshot.clone()
     };
     for m in &snapshot.monitors {
@@ -727,13 +688,7 @@ pub(super) fn split(snapshot: &Snapshot, halves: Halves) -> Snapshot {
                 for owner in snapshot.fullscreen_owners.iter().filter(|o| o.monitor == m.id) {
                     out.fullscreen_owners.push(system::FullScreenOwner { monitor: id.clone(), ..owner.clone() });
                 }
-                out.fullscreen.push(id.clone());
-            }
-            if snapshot.overview.contains(&m.id) {
-                out.overview.push(id.clone());
-            }
-            if snapshot.sliding.contains(&m.id) {
-                out.sliding.push(id);
+                out.fullscreen.push(id);
             }
         }
     }
@@ -878,8 +833,6 @@ mod tests {
         let mut screen = laptop();
         let owner = |monitor: &str| system::FullScreenOwner { monitor: monitor.into(), window: 7, pid: 1 };
         screen.fullscreen_owners.push(owner("L"));
-        screen.overview.push("L".into());
-        screen.sliding.push("L".into());
         let s = split(&screen, Halves::Both);
         let ids: Vec<&str> = s.monitors.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(ids, ["L#1", "L#2"]);
@@ -888,8 +841,6 @@ mod tests {
         assert!(s.monitors[0].primary && !s.monitors[1].primary);
         assert_eq!(s.fullscreen, ["L#1", "L#2"]);
         assert_eq!(s.fullscreen_owners, [owner("L#1"), owner("L#2")]);
-        assert_eq!(s.overview, ["L#1", "L#2"]);
-        assert_eq!(s.sliding, ["L#1", "L#2"]);
         // A window across the middle is on both halves, each with its own floor on the taskbar.
         let left = system::to_world(&s, "L#1", 0.0).unwrap();
         let right = system::to_world(&s, "L#2", 0.0).unwrap();

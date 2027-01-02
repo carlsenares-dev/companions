@@ -43,7 +43,6 @@ use tauri::{Manager, WebviewWindow};
 use crate::made::Members;
 use crate::overlay::Overlays;
 use crate::panel::Panel;
-use crate::updater::turns;
 
 /// The file format this app writes and reads.
 pub const VERSION: u64 = 1;
@@ -345,16 +344,6 @@ struct Loaded {
 
 fn load(dir: &Path) -> Loaded {
     load_with(dir, || read_bounded(&dir.join(FILE), MAX_FILE))
-}
-
-/// One saved value before the settings are open, read as `load` reads it. Nothing is moved or written. None also if the
-/// file can't be used: `load` starts from the defaults then.
-pub(crate) fn saved(dir: &Path, key: &str) -> Option<String> {
-    let text = patiently(|| read_bounded(&dir.join(FILE), MAX_FILE), |read| read.as_ref().is_err_and(may_pass)).ok()?;
-    match parse(&text) {
-        Parsed::Good { mut values, .. } => values.remove(key),
-        Parsed::Corrupt(_) | Parsed::Newer(_) => None,
-    }
 }
 
 /// `load`, with the reading of settings.json given: a test decides what each try finds.
@@ -997,8 +986,8 @@ fn write_loop(inner: &Inner) {
 
 /// A page changed a value: saved, and passed to every other page (the overlays on every monitor
 /// and the settings window), which apply it to their runtimes. An unchanged value goes nowhere.
-/// A switch for where companions go also changes the rules the finder follows, the language the tray's menu, and
-/// "Check for updates automatically" what the updater does, at once.
+/// A switch for where companions go also changes the rules the finder follows, and the language the tray's menu,
+/// at once.
 #[tauri::command]
 pub async fn store_set(
     window: WebviewWindow,
@@ -1015,12 +1004,7 @@ pub async fn store_set(
     if !settings.set_from_page(&key, &value).map_err(|e| format!("{}: {e}", short(&key)))? {
         return Ok(());
     }
-    follow(
-        &key,
-        || overlays.set_places(|| crate::places::rules(|k| settings.get(k))),
-        || crate::tray::write_again(app),
-        || crate::updater::follow(app, &settings),
-    );
+    follow(&key, || overlays.set_places(|| crate::places::rules(|k| settings.get(k))), || crate::tray::write_again(app));
     if crate::snow::is_about(&key) {
         crate::snow::follow(app);
     }
@@ -1029,17 +1013,14 @@ pub async fn store_set(
     Ok(())
 }
 
-/// What a changed setting means for the app itself: other rules for where companions go, another language for
-/// what it writes itself, or that it looks for updates by itself or doesn't any more.
-pub(crate) fn follow(key: &str, places: impl FnOnce(), language: impl FnOnce(), updates: impl FnOnce()) {
+/// What a changed setting means for the app itself: other rules for where companions go, or another language for
+/// what it writes itself.
+pub(crate) fn follow(key: &str, places: impl FnOnce(), language: impl FnOnce()) {
     if crate::places::is_rule(key) {
         places();
     }
     if key == crate::texts::CHOICE {
         language();
-    }
-    if key == turns::SWITCH {
-        updates();
     }
 }
 
@@ -1545,15 +1526,6 @@ mod tests {
         again.settings.set("activity", "still").unwrap();
         again.settings.flush().unwrap();
         assert_eq!(saved_values(&dir)["activity"], json!("still"));
-    }
-
-    #[test]
-    fn with_the_whole_file_lost_the_app_checks_for_updates_like_with_none() {
-        let dir = Folder::new("switch-lost");
-        dir.write(FILE, &format!(r#"{{"version":1,"values":{{"{}":"false","activity":"calm""#, turns::SWITCH));
-        assert!(turns::is_on(saved(&dir.0, turns::SWITCH).as_deref()));
-        let s = open(&dir).settings;
-        assert!(s.values().is_empty() && turns::is_on(s.get(turns::SWITCH).as_deref()));
     }
 
     #[test]

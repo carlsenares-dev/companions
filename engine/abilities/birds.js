@@ -32,7 +32,7 @@ const IN = 1100, OUT = 900;           // ms flying in and off
 const BEAT = 90;                      // ms per wingbeat frame
 
 // A bird's pixels in a look, facing dir, in its colors.
-export const birdPx = (look, dir, colors, head = dir) => PX[look].map(([c, r, ch]) => [(r <= -3 ? head : dir) > 0 ? c : -c - 1, r, colors[ch]]);
+const birdPx = (look, dir, colors, head = dir) => PX[look].map(([c, r, ch]) => [(r <= -3 ? head : dir) > 0 ? c : -c - 1, r, colors[ch]]);
 
 // A bird's visit to perch() (a point on screen, or null when there's nowhere to sit any more: it
 // flies off). from: the side it comes from (1 right, -1 left); stay: ms it sits there. The prop's

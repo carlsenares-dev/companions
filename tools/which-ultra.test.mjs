@@ -66,15 +66,14 @@ test('a Show me plays the other one than the last time, the first one first, and
     const rows = movesOf(runtime, runtime.inspect.all[BOTH]).flatMap(({ rows: all }) => all).filter(({ key }) => key === 'fight.ultra');
     assert.deepEqual(rows.map(({ label }) => label), ['Plain one']);
     const shown = [];
-    // (One that is asked for is that one, and the next goes on from there. One it doesn't have isn't asked for.)
-    for (const asked of [{}, {}, {}, {}, { ultra: 'plaintwo' }, { ultra: 'plaintwo' }, {}, { ultra: 'notloaded' }]) {
+    for (let i = 0; i < 4; i++) {
       let answer = null, ultra = null;
-      runtime.showMe.play(BOTH, 'fight.ultra', { with: 'bit', ...asked }).then(a => { answer = a; });
+      runtime.showMe.play(BOTH, 'fight.ultra', { with: 'bit' }).then(a => { answer = a; });
       await world.until(() => { ultra ??= duelOn()?.f.get(world.me(BOTH))?.ultra; return answer; }, 60000);
       assert.equal(answer.played, true);
       shown.push(ultra);
     }
-    assert.deepEqual(shown, ['plainone', 'plaintwo', 'plainone', 'plaintwo', 'plaintwo', 'plaintwo', 'plainone', 'plaintwo']);
+    assert.deepEqual(shown, ['plainone', 'plaintwo', 'plainone', 'plaintwo']);
   } finally { await world.close(); }
 });
 

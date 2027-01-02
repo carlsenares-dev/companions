@@ -46,9 +46,9 @@ test('an app’s choice stays without Accessibility, Inside apps or Windows, wit
 
 test('each switch says what is so when it is asked for, and sets that and nothing else', async () => {
   const { rows, sent, store, now } = host({ [PLACES.taskbar]: 'false' });
-  const switches = () => [...rows.app(), ...rows.computer(), ...rows.walk(), ...rows.size(), ...rows.about()].filter(row => row.set);
-  assert.deepEqual(switches().map(row => [row.key, row.on]), [['lessFlashing', false], ['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['keepFree', false], ['extraSharp', false], ['updates', true]]);
-  const wrote = { lessFlashing: KEYS.lessFlashing, start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, keepFree: KEYS.keepFree, extraSharp: KEYS.extraSharp, updates: KEYS.updatesByItself };
+  const switches = () => [...rows.app(), ...rows.computer(), ...rows.walk(), ...rows.size()].filter(row => row.set);
+  assert.deepEqual(switches().map(row => [row.key, row.on]), [['lessFlashing', false], ['start', false], ['bigAttacks', true], ['fullscreen', false], ['place:icons', true], ['place:taskbar', false], ['place:windows', true], ['place:apps', true], ['keepFree', false], ['extraSharp', false]]);
+  const wrote = { lessFlashing: KEYS.lessFlashing, start: null, fullscreen: KEYS.overFullScreen, bigAttacks: KEYS.bigAttacksOver, 'place:icons': PLACES.icons, 'place:taskbar': PLACES.taskbar, 'place:windows': PLACES.windows, 'place:apps': PLACES.apps, keepFree: KEYS.keepFree, extraSharp: KEYS.extraSharp };
   for (const { key } of switches()) {
     const old = switches().find(row => row.key === key), was = old.on;
     await old.set(!was);
@@ -293,12 +293,8 @@ test('an app somebody chooses for stays in the list, as it was, while others see
   assert.equal(inside('window:com.example.mail').now, 'never');
 });
 
-test('about the app: the version as the menu says it, whether it looks for a newer one by itself, and the licenses', async () => {
-  const { rows, now } = host(), [version, updates, licenses] = rows.about();
-  assert.deepEqual([updates.key, updates.label, updates.on], ['updates', STRINGS['settings.byItself'], true], 'on until somebody switches it off');
-  for (const system of [{ dock: false, access: null, pictures: null, overFullScreen: false }, { dock: false, access: null, pictures: null, overFullScreen: false, places: false }]) {
-    assert.deepEqual(keys(host({}, system).rows.about()), ['version', 'updates', 'licenses'], 'on every system');
-  }
+test('about the app: the version as the menu says it, and the licenses', async () => {
+  const { rows, now } = host(), [version, licenses] = rows.about();
   assert.deepEqual([version, licenses.key, licenses.label, licenses.text, licenses.hint], [{ key: 'version', label: 'the version' }, 'licenses', STRINGS.licenses, STRINGS['settings.open'], STRINGS.licensesHint]);
   assert.equal(now.licenses, undefined, 'shown when it is pressed');
   await licenses.go();

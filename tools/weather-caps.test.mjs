@@ -65,7 +65,6 @@ const covers = ({ m: [a, b, c, d, e, f], box: [x, y, width, height], round }, [X
   const det = a * d - b * c, dx = X - e, dy = Y - f, u = (d * dx - c * dy) / det, v = (a * dy - b * dx) / det;
   return u >= x && u < x + width && v >= y && v < y + height;
 };
-Error.stackTraceLimit = 30;                               // (who paints is further back than the usual ten when it goes by a spare canvas)
 const whose = () => { const { stack } = new Error(); return stack.includes('/caps.js') ? 'cap' : stack.includes('drawCompanion') && 'companion'; };
 function watch(context) {
   const of = ctx => (ctx.seen ??= { m: same, saved: [], all: [] });

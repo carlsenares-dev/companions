@@ -638,7 +638,7 @@ mod tests {
             follow(key, || {}, || {
                 written = true;
                 said.write(&Now { language: Language::now(&settings), update: Shown::Waits("1.2.3".into()), ..now() });
-            }, || {});
+            });
             (written, said.0.get(&Item::Quit).cloned())
         };
         assert_eq!(choose("language", "de"), (true, Some("Companions beenden".into())));
