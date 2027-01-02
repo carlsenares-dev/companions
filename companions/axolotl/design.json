@@ -201,10 +201,10 @@
       "newtswim",
       "gillglide"
     ],
-    "no": ["lean", "lounge", "sunglasses", "chair", "think"],
+    "no": ["lean"],
     "attack": "slurp",
     "sleep": "eggnap",
-    "idle": ["growup", "regrow", "toeplay"]
+    "idle": ["growup", "regrow"]
   },
   "skins": {
     "wild": {

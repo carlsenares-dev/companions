@@ -78,8 +78,7 @@
     "travel": ["obsidianlink", "linkfall"],
     "attack": "obsidianunlink",
     "sleep": "obsidianvault",
-    "idle": ["obsidiangraph", "obsidiannotes", "obsidiancanvas", "twinkle", "slowfacets"],
-    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
+    "idle": ["obsidiangraph", "obsidiannotes", "obsidiancanvas", "twinkle"]
   },
   "outfits": ["head", "body"],
   "skins": {

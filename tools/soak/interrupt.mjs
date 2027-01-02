@@ -163,7 +163,8 @@ const KEPT = {
 };
 // Changes all the time, or is the runtime's own bookkeeping.
 const LIVELY = new Set(['x', 'y', 'gen', 'nextMorph', 'nextBlink', 'nextVis', 'bbox', 'rig', 'lastX', 'lastDir', 'babyCache', 'running', 'anchor', 'dest', 'gaze', 'idle', 'lost', 'bob',
-  'depart', 'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view']);
+  'depart', 'target', 'design', 'shapes', 'pose', 'look', 'outfit', 'shape', 'face', 'wakeRequest', 'waryAt', 'view',
+  'lastForms', 'lastSummon']);                            // (and what it showed last, to show something else next time)
 // Drawing functions are compared separately, even when they return nothing.
 const plain = v => (v === undefined || v === null || v === false || v === 0 ? 0 : typeof v === 'object' ? (Array.isArray(v) ? `[${v.length}]` : `{${Object.keys(v)}}`) : typeof v === 'function' ? 'a function' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 const isTime = v => typeof v === 'number' && v >= START;       // (when it last did something, to wait with the next one)

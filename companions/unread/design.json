@@ -478,6 +478,6 @@
     "travel": ["dotpop", "slowexhale"],
     "attack": "markread",
     "sleep": "quiethours",
-    "idle": ["deepbreath", "undertherug", "cornerperch", "inboxzero"]
+    "idle": ["deepbreath", "undertherug", "cornerperch"]
   }
 }

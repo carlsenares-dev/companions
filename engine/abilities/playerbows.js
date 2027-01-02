@@ -24,6 +24,7 @@ import { eyesOn } from '../pointer-moves.js';
 import { unseen } from '../cover.js';
 import * as fx from '../particles.js';
 import { props } from '../stage.js';
+import { another } from './another.js';
 import { free, sameSurface } from './company.js';
 import { armOf, differ } from '../arms.js';
 import { answers } from './helloback.js';
@@ -140,8 +141,8 @@ async function withSword(g, script) {
   try { await script(sword); await wait(160, g); await putsAway(g, sword); } finally { props.delete(sword); }
 }
 const swordOf = ({ design: { body: { arms } } }) => !!arms && arms.only !== 'left';
-// One of the ways at random; without the arm for it only the first.
-export const oneWay = me => (swordOf(me) ? pick(['crouch', 'block', 'swing']) : 'crouch');
+// One of the ways at random, another one than last time; without the arm for it only the first.
+export const oneWay = me => (swordOf(me) ? another(me, 'playerbows', ['crouch', 'block', 'swing']) : 'crouch');
 
 // ---------- to you ----------
 // Knock, knock-knock, knock, knock ... and it waits for the last two.
