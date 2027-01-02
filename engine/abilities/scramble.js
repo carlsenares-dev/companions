@@ -1,20 +1,24 @@
 // Getting up and down like a raccoon. Up the side of a window it scrambles, belly to the wall and little
 // hands gripping (the climb of climb.js, at a scramble: only a real window side that shows).
 // Down, it goes to the end of what it's on, swings itself over and hangs from the edge by its hands a
-// moment, legs dangling, and lets go, landing on its feet with a bounce. With no wall to climb, or
-// far across, it goes by trash can (trashcan.js) if it may, else the general way up, or a hop.
+// moment, legs dangling, and lets go, landing on its feet with a bounce. Whoever has no arms to hang by
+// (Ziggy) leaps down instead (leapdown.js). With no wall to climb, or far across, it goes by trash can
+// (trashcan.js) if it may, else the general way up, or a hop.
 
 import { env, wait, animate, lerp, clamp, easeInOut } from '../core.js';
 import { setShape, spotPoint, spotScale, pulse, handPoint } from '../companion.js';
 import { travelTo, walkOn, hopTo, baseOf, arrive, groundFor, upInstead } from '../travel.js';
 import { surfaceBelow, showsAt, FLOOR } from '../world.js';
 import { can, ownTravel } from '../catalog.js';
+import { armsKind } from '../arms.js';
 import * as fx from '../particles.js';
 import climb, { wallUp } from './climb.js';
+import leapdown from './leapdown.js';
 import trashcan from './trashcan.js';
 
 const SPEED = 18;                // up a wall, its pixels a second: a scramble
 const DUST = ['#E9E2D8', '#D8CFC2'];
+const hasArms = me => armsKind(me.design.body) !== 'none';
 
 // Another way there: by trash can, or the general way up, or a hop.
 async function otherwise(spot, g, from) {
@@ -89,7 +93,7 @@ export default {
   goes(me, spot, from) {
     const end = spotPoint(me, spot), start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot);
     if (!end) return false;
-    return end.y < me.y - 6 * me.s ? wallUp(me, start, target)?.top.id === target.id : end.y > me.y + 10 * me.s && !!edgeToward(me, start, end);
+    return end.y < me.y - 6 * me.s ? wallUp(me, start, target)?.top.id === target.id : end.y > me.y + 10 * me.s && hasArms(me) && !!edgeToward(me, start, end);
   },
   async travel(spot, g, from) {
     const me = g.me, end = spotPoint(me, spot);
@@ -99,6 +103,7 @@ export default {
       const start = from?.geom() ? from : surfaceBelow(me.x, me.y - 1).ledge, target = baseOf(spot), s = me.s;
       const tries = me.scrambles <= 3, up = end.y < me.y - 6 * s, down = end.y > me.y + 10 * s;
       if (tries && up && wallUp(me, start, target)) { await climb.travel(spot, g, start, { speed: SPEED, drop: SPEED, otherwise }); return; }
+      if (down && !hasArms(me)) { await leapdown.travel(spot, g, start); return; }
       if (tries && down && (await hangDrop(spot, g, start))) {
         if (me.anchor && baseOf(me.anchor).id === target.id) { await walkOn(target, spotPoint(me, spot)?.x ?? me.x, g); return; }
         if (spotPoint(me, spot)) await travelTo(spot, g);       // from where it landed it finds its way

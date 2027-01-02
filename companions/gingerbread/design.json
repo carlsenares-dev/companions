@@ -732,7 +732,8 @@
     "travel": ["wallrun", "flipdown"],
     "attack": "gumdrop",
     "sleep": "cookienap",
-    "idle": ["catchme", "foxride", "mendbite"]
+    "idle": ["catchme", "foxride", "mendbite", "milkfeet"],
+    "no": ["lounge", "lean", "sunglasses", "chair", "think"]
   },
   "wardrobe": { "suit": true, "hoodie": true, "cape": true, "armor": true, "scarf": true }
 }

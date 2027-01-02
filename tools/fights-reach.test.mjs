@@ -3,20 +3,15 @@
 // Run: node --test tools/fights-reach.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { designs, live } from './lib/live.mjs';
+import { live } from './lib/live.mjs';
 import { watcher } from './fights/blow-watch.mjs';
 const { duelOn } = await import('../engine/duel.js');
 const { env } = await import('../engine/core.js');
 const { attackWith } = await import('../engine/acts.js');
 
 const WINDOW = { id: 'window', kind: 'edge', x1: 60, x2: 1860, y: 560 };
-// Clawd and Termi with their own attacks, or with the sword in place of those, which is what companions have that people make themselves.
-const OWN = { clawd: designs.clawd, terminal: designs.terminal };
-const withSwords = on => { for (const [id, own] of Object.entries(OWN)) designs[id] = on ? { ...own, moves: { ...own.moves, attack: 'sword' } } : own; };
-// A duel of these two, watched from its beginning; each(what, it) after every frame, until it says that it has seen enough. swords: Clawd and Termi have
-// the sword in it.
-async function duel(a, b, seed, each = () => false, { swords = false } = {}) {
-  withSwords(swords);
+// A duel of these two, watched from its beginning; each(what, it) after every frame, until it says that it has seen enough.
+async function duel(a, b, seed, each = () => false) {
   const world = await live([a, b], { surfaces: [WINDOW], width: 1920, height: 1080, size: 6, seed: `reach:${seed}`, options: { gatherings: 'never' } });
   try {
     world.place(a, 'window', 760); world.place(b, 'window', 1130);
@@ -33,9 +28,9 @@ async function duel(a, b, seed, each = () => false, { swords = false } = {}) {
     }
     assert.deepEqual(world.errors.map(String), []);
     return watch.attacks();
-  } finally { await world.close(); withSwords(false); }
+  } finally { await world.close(); }
 }
-// Clawd and Termi with the sword. The first attack with it that is meant to land on one that stands there, in the first duel that has one:
+// Clawd and Termi have the sword. The first attack with it that is meant to land on one that stands there, in the first duel that has one:
 // then(it), with who strikes (me) and whom (foe), its attack (S), and shift(px) to put the other one so much further off.
 async function withSword(seeds, then) {
   let n = 0;
@@ -46,7 +41,7 @@ async function withSword(seeds, then) {
     n++;
     await then({ ...it, me, foe, S, one: it.watch.attacks().at(-1), seed, shift: px => world.place(foe.design.id, foe.anchor.ledge.id, foe.x + toward * px * env.S), frame: async () => { await world.frame(); it.watch.frame(); } });
     return true;
-  }, { swords: true });
+  });
   return n;
 }
 const rest = me => ({ hold: me.pose.hold ?? null, grip: me.pose.grip ?? null, armR: me.pose.armR, armL: me.pose.armL, rot: Math.round(me.rot * 100) / 100 + 0, jump: Math.round(me.jump) + 0 });
@@ -131,11 +126,10 @@ test('one taken up or away in the middle of the longer step keeps nothing of it,
 
 test('the sword comes down once in a duel, and twice on a pest', async () => {
   const chops = [];
-  for (const seed of [1, 2, 3, 4, 5, 6]) for (const one of await duel('clawd', 'terminal', seed, undefined, { swords: true })) if (one.id === 'own') chops.push(one.blows.length);
+  for (const seed of [1, 2, 3, 4, 5, 6]) for (const one of await duel('clawd', 'terminal', seed)) if (one.id === 'own') chops.push(one.blows.length);
   assert.ok(chops.length >= 8, `${chops.length} attacks`);
   assert.deepEqual(chops.filter(n => n > 1), []);
   // (Not one of the pests there are: only what an attack asks of one.)
-  withSwords(true);
   const world = await live(['clawd']);
   try {
     world.place('clawd', 'window', 700);
@@ -144,27 +138,25 @@ test('the sword comes down once in a duel, and twice on a pest', async () => {
     world.runtime.commands.run(me, async g => { await attackWith('sword')(g, pest); over = true; });
     await world.until(() => over, 6000);
     assert.deepEqual([blows, pest.alive], [2, false]);
-  } finally { await world.close(); withSwords(false); }
+  } finally { await world.close(); }
 });
 
 test('a blow goes past right beside whoever got out of its way, and hardly one falls far from anybody', async () => {
   const PAIRS = [['clawd', 'duck'], ['terminal', 'clawd'], ['loose-shadow', 'clawd'], ['voxel', 'terminal']], blows = [];
-  for (const swords of [false, true]) for (const [a, b] of PAIRS) for (const seed of [1, 2, 3, 4, 5]) {
-    for (const one of await duel(a, b, seed, undefined, { swords })) if (one.close && !one.reach) for (const [i, blow] of one.blows.entries()) if ((blow.kind === 'blow' || !i) && !blow.held && !blow.down && blow.seen) blows.push({ ...blow, id: one.id !== 'own' ? one.id : swords && OWN[one.by] ? 'sword' : one.by, way: one.way, fate: one.fate, seed });
+  for (const [a, b] of PAIRS) for (const seed of [1, 2, 3, 4, 5]) {
+    for (const one of await duel(a, b, seed)) if (one.close && !one.reach) for (const [i, blow] of one.blows.entries()) if ((blow.kind === 'blow' || !i) && !blow.held && !blow.down && blow.seen) blows.push({ ...blow, id: one.id === 'own' ? one.by : one.id, way: one.way, fate: one.fate, seed });
   }
   const far = blows.filter(b => b.gap > 11), of = f => blows.filter(f), says = list => list.map(b => `${b.id}, ${b.way ?? b.fate}: ${b.gap}`);
   assert.ok(blows.length > 100, `${blows.length} blows`);
   assert.ok(far.length <= blows.length * 0.08, `${far.length} of ${blows.length}: ${says(far)}`);
   assert.deepEqual(says(of(b => b.gap > 20)), []);
-  // (Both of Clawd's moves from close by and Termi's are among them.)
-  for (const id of ['tick', 'last', 'enter']) assert.ok(of(b => b.id === id).length >= 3, `${id}: ${of(b => b.id === id).length}`);
   for (const way of ['back', 'over', 'through']) {
     const its = of(b => b.way === way && (b.id !== 'duck' || way !== 'back'));
     assert.ok(its.length, `nobody got out of the way like this: ${way}`);
     assert.deepEqual(says(its.filter(b => b.gap > 14.5)), [], way);
   }
   // (The sword, back out of its way: it goes past in front of it and doesn't touch it.)
-  const swords = of(b => b.way === 'back' && b.id === 'sword');
+  const swords = of(b => b.way === 'back' && ['clawd', 'terminal'].includes(b.id));
   assert.ok(swords.length >= 3, `${swords.length} swords`);
   assert.deepEqual(says(swords.filter(b => b.gap > 9 || b.near < 0.5)), []);
 });

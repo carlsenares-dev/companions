@@ -64,7 +64,6 @@
   },
   "bed": true,
   "moves": {
-    "attack": "todofight",
     "no": ["lean"],
     "idle": [
       "noodling",

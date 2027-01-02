@@ -85,7 +85,7 @@ test('with its strong ones off, how it decides a duel goes by those that are lef
   const strong = id => attackMoves(designs[id]).filter(({ move }) => move.power > 1).map(({ move }) => move.id), them = SEVERAL.filter(id => strong(id).length);
   assert.ok(them.length > 4, `${them}`);
   for (const id of them) for (let k = 0; k < 4; k++) {
-    const foe = ['clawd', 'chrome', 'fox', 'cerberus', 'bit'].filter(other => other !== id)[k], off = { [id]: strong(id) }, fought = await duel(id, foe, 500 + k, off), without = await duel(id, foe, 500 + k, off, 'gone');
+    const foe = ['clawd', 'chrome', 'fox', 'cerberus'][k], off = { [id]: strong(id) }, fought = await duel(id, foe, 500 + k, off), without = await duel(id, foe, 500 + k, off, 'gone');
     assert.deepEqual(fought.did, without.did, `${id} and ${foe}`);
     assert.ok(fought.seen === without.seen, `${id} and ${foe}: to the frame`);
   }

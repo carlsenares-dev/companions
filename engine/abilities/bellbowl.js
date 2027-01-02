@@ -2,7 +2,22 @@
 import { animate, easeInOut, env, wait } from '../core.js';
 import { props } from '../stage.js';
 import { air, neckOf, turned, slosh } from './bowlroll.js';
+import { drawTurned } from './weapons.js';
 import { letDown } from './letdown.js';
+
+// The pocket of air, so many rows deep: made once for each depth there is.
+const pockets = new Map();
+function pocketOf(depth) {
+  if (!pockets.has(depth)) {
+    const px = [];
+    for (let r = 0; r < depth; r++) {
+      const last = r === depth - 1, w = last ? 2 : r === depth - 2 ? 4 : 5;
+      for (let c = -w; c < w; c++) px.push([c, -r - 1, last || c === -w || c === w - 1 ? '#438EC6' : r > 1 && c === w - 2 ? '#FFFFFF' : '#C5EEFA']);
+    }
+    pockets.set(depth, px);
+  }
+  return pockets.get(depth);
+}
 
 export default {
   label: 'Diving bell',
@@ -11,22 +26,13 @@ export default {
   travel(spot, g, from) {
     const me = g.me, p = me.pose;
     let bubbles, depth = 0;
-    const seal = { owner: me, kind: 'airPocket', draw() {
+    const seal = { owner: me, kind: 'airPocket', draw(now) {
       const ctx = env.ctx, s = me.s, q = neckOf(me);
       ctx.save();
       ctx.translate(Math.round(q.x), Math.round(q.y));
       ctx.rotate(me.rot);
       ctx.translate(0, s);
-      for (let r = 0; r < depth; r++) {
-        const w = r === depth - 1 ? 2 : r === depth - 2 ? 4 : 5;
-        ctx.fillStyle = '#438EC6';
-        ctx.fillRect(-w * s, -(r + 1) * s, 2 * w * s, s);
-        if (r === depth - 1) break;
-        ctx.fillStyle = '#C5EEFA';
-        ctx.fillRect((1 - w) * s, -(r + 1) * s, (2 * w - 2) * s, s);
-        ctx.fillStyle = '#FFFFFF';
-        if (r > 1) ctx.fillRect((w - 2) * s, -(r + 1) * s, s, s);
-      }
+      drawTurned(pocketOf(depth), s / 2, s / 2, s, 0, null, now);   // (in one piece: row by row its seams would show)
       ctx.fillStyle = '#28779E';
       ctx.fillRect(-5 * s, -s, 10 * s, 3 * s);
       ctx.fillStyle = '#82DBEE';

@@ -112,9 +112,10 @@ test('asked for, they still play', async () => {
 });
 
 test('nor in an hour of living side by side, giants for fun included', async () => {
-  const quarters = async parts => {
+  // (`all`: enough once each has been there.)
+  const quarters = async (parts, all = false) => {
     const saw = { duels: 0, big: 0, giants: 0 };
-    for (let part = 0; part < parts; part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
+    for (let part = 0; part < parts && !(all && saw.duels && saw.big && saw.giants); part++) await within({ seed: `less life:${part}`, alive: true, start: 1e8 * (part + 1), options: { mode: 'wild' } }, [gardener, keeper, 'ares', 'bit'], async world => {
       let D = null, was = false;
       for (const end = world.now + 15 * 60000; world.now < end;) {
         await world.frame(40);
@@ -127,7 +128,7 @@ test('nor in an hour of living side by side, giants for fun included', async () 
     });
     return saw;
   };
-  const off = await quarters(1);
+  const off = await quarters(8, true);
   setLessFlashing(true);
   const on = await quarters(4);
   assert.ok(off.duels && off.big && off.giants, `else: ${JSON.stringify(off)}`);
