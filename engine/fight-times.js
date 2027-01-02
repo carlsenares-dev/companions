@@ -169,6 +169,7 @@ export const TIMES = {
   'qubitfight.superpose': [380, 1550, 'g'],
   'qubitfight.tunnel': [460, 1260, 'g'],
   'quickfix': [1330, 2080, 'l'],
+  'quicksand': [370, 800, 'gl'],
   'rainbowbeam': [940, 2220],
   'ribriff': [620, 1860],
   'ricochet': [400, 1170, 'g'],

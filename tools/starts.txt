@@ -300,6 +300,14 @@ engine/abilities/dukecoffee.js dukecoffee playWith 972f640c10c3
 engine/abilities/dustbath.js straighten import 87066ed3301e
 engine/abilities/earflap.js headtilt import 74a33dc183a4
 engine/abilities/earflap.js headtilt script f1b15cffbe64
+engine/abilities/earlyforonce.js bitride import ba5a06ae1657
+engine/abilities/earlyforonce.js company import 82d19bb576cc
+engine/abilities/earlyforonce.js gatherflowers import 2b83f0dfefb7
+engine/abilities/earlyforonce.js gatherflowers script 97d4804e5939
+engine/abilities/earlyforonce.js earlyforonce roomForPair e9f6bc6c9957
+engine/abilities/earlyforonce.js earlyforonce roomForPair 05037f52eb08
+engine/abilities/earlyforonce.js bitride script f4637c63ff42
+engine/abilities/earlyforonce.js earlyforonce roomForPair c5ef4a160ce3
 engine/abilities/egghunt.js company import 7261bc6775b8
 engine/abilities/egghunt.js binky import 3c00f4334d2d
 engine/abilities/egghunt.js egghunt playWith 4cb44b5364a1
@@ -1042,6 +1050,8 @@ engine/abilities/rounds.js rounds playWith c98417f4f1cf
 engine/abilities/rounds.js chainrattle during( 3f3a7c94da59
 engine/abilities/rumble.js rumble startle 3c392ecee5db
 engine/abilities/rumble.js rumble startle 3c392ecee5db
+engine/abilities/runsout.js company import b2370cbf2c08
+engine/abilities/runsout.js runsout playWith e5fbc0ad28c0
 engine/abilities/savepoint.js company import 60be2281b04b
 engine/abilities/savepoint.js savepoint playWith 0f0dfa30d145
 engine/abilities/scramble.js scramble .travel( 7a02c483e21b
