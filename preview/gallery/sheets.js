@@ -275,6 +275,7 @@ import { trial as tartTrial } from '../../engine/abilities/herald.js';
 import { fall as humptyFalls } from '../../engine/abilities/greatfall.js';
 import { lesson as aWordPaid } from '../../engine/abilities/paysextra.js';
 import { share as robinShares } from '../../engine/abilities/robinshare.js';
+import { declares } from '../../engine/abilities/dulcinea.js';
 import { looks as redLooks } from '../../engine/abilities/bigeyes.js';
 import { guess } from '../../engine/abilities/fiftyfifty.js';
 import { neighbors } from '../../engine/abilities/nextdoor.js';
@@ -2704,11 +2705,6 @@ const STRIPS = [
     about: 'The hook goes round over its head and off it flies. One pull, and the other one stands right in front of it, for as long as it takes to blink. Somebody much heavier stays where they are, and then it is the rod that pulls. With nothing on the hook it falls on its bottom, and the hook comes back and lands on its own head.',
     rows: ds => [weaponRow('rod', 'keeper', 'caught', ds.clawd, 78), weaponRow('rod', 'knight', 'somebody heavy', ds.docker, 78), weaponRow('rod', 'gardener', 'nothing on it', ds.duck, 74, { fate: 'out' }),
       weaponRow('rod', 'knight', 'a cushion on it', testDesign('gardener'), 76, { fate: 'out', way: 'block' })] },
-  { ...WEAPON, id: 'player-net', title: 'Player skins: the stretchy net', S: 3, w: 104, h: 66, frames: 40, start: ['floor', 26], cast: ['clawd', 'duck', 'docker'],
-    about: 'A net of elastic cord in its own colors flies out of a hoop and round the other one, and its buttons hold it to the ground. Whoever is in it gets as far as the cords let them and no further, and back they fly, right into the hoop: from this side, from the other side, and straight up. Down again with all the cords have, most of the buttons jump off, and the last one hits the skin on the head.',
-    rows: ds => [weaponRow('box', 'gardener', 'caught', ds.clawd, 54), weaponRow('box', 'keeper', 'caught', ds.duck, 54), weaponRow('box', 'knight', 'caught', ds.docker, 56),
-      weaponRow('box', 'keeper', 'past it', testDesign('gardener'), 54, { fate: 'out' }), { ...weaponRow('box', 'gardener', 'a bug', null, 0, { pest: 'bug' }), with: [] }],
-    run: (g, w, others) => (g.me.shows.pest ? acts.pestFight(g, g.me.anchor, g.me.shows.pest, playerfight.moves.find(m => m.id === 'box').move.attack) : WEAPON.run(g, w, others)) },
   { ...WEAPON, id: 'player-blocks', title: 'Player skins: cushions in a fight', w: 88, h: 100, start: ['floor', 30], cast: ['clawd', 'terminal', 'duck'],
     about: 'Three cushions under its own feet, and down it comes from up there, sitting on the biggest of all. Beside the other one that throws it off again, right back into its own tower. And in the last moment before a blow it holds two of them up, or one over its head: there it lands, and feathers fly.',
     rows: ds => [weaponRow('blocks', 'gardener', 'on top', ds.clawd, 54), weaponRow('blocks', 'keeper', 'past it', ds.duck, 54, { fate: 'out' }),
@@ -4476,6 +4472,33 @@ const STRIPS = [
   { ...ACT, id: 'robin-sleep', title: 'Robin Hood asleep', S: 4, w: 48, h: 36, frames: 40, wrap: 8, start: ['floor', 24], cast: ['robin-hood'],
     about: 'Nobody would look for him there. The feather goes up and down.',
     rows: ds => [{ design: ds['robin-hood'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
+  // Don Quixote (abilities/quixoteparts.js, droopinglance.js, windmill.js, lanceround.js, vigil.js, helmettest.js, smallgiant.js, dulcinea.js, bigbook.js).
+  { ...ACT, id: 'quixote-windmill', title: 'Don Quixote charges a windmill', S: 3, w: 104, h: 84, frames: 36, wrap: 6, start: ['floor', 26], blocks: [[66, 102, 36]], cast: ['don-quixote'],
+    about: 'A giant, clearly. It picks him up and sets him down one window higher. Won.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(blockSpot(0, 86, w), g, 'windmill') },
+  { ...ACT, id: 'quixote-walk', title: 'Don Quixote on his way', S: 3, w: 92, h: 34, frames: 20, wrap: 5, start: ['floor', 12], cast: ['don-quixote'],
+    about: 'The lance is too long. It sinks, it bumps, up with it again.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: (g, w) => travelTo(floorSpot(74, w), g, 'walk') },
+  { ...ACT, id: 'quixote-pest', title: 'Don Quixote and a pest', S: 3, w: 88, h: 34, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
+    about: 'He charges past it and looks for it. The lance comes round after him.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }],
+    run: async g => { const mite = spawnPest(g, g.me.anchor, 'bug'); if (mite) { await pestAppears(g, mite); await ability('lanceround').attack(g, mite); } } },
+  { ...ACT, id: 'quixote-helmet', title: 'Don Quixote tests his helmet', S: 4, w: 64, h: 36, frames: 30, wrap: 6, start: ['floor', 26], cast: ['don-quixote'],
+    about: 'One blow, one dent. The second blow he thinks over.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('helmettest').idle(g) },
+  { ...ACT, id: 'quixote-giant', title: 'Don Quixote and a small giant', S: 3, w: 92, h: 42, frames: 30, wrap: 6, start: ['floor', 18], cast: ['don-quixote'],
+    about: 'The lance sticks in the ground and lifts him over. The pinwheel turns on.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('smallgiant').idle(g) },
+  { ...ACT, id: 'quixote-lady', title: 'Don Quixote and his lady', S: 4, w: 78, h: 42, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote', 'duck'],
+    about: 'Today it is the duck. He doesn\'t wait for an answer.',
+    rows: ds => [{ design: ds['don-quixote'], label: 'With a\nfriend', with: [{ design: ds.duck, start: ['floor', 58] }] }, { design: ds['don-quixote'], label: 'Alone' }],
+    run: (g, w, friends) => declares([g, ...friends]) },
+  { ...ACT, id: 'quixote-book', title: 'Don Quixote reads', S: 5, w: 40, h: 32, frames: 30, wrap: 6, start: ['floor', 19], cast: ['don-quixote'],
+    about: 'The golden knight on the cover loses every time. Then he looks at the nearest window.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => ability('bigbook').idle(g) },
+  { ...ACT, id: 'quixote-sleep', title: 'Don Quixote keeps watch', S: 4, w: 44, h: 38, frames: 30, wrap: 6, start: ['floor', 20], cast: ['don-quixote'],
+    about: 'Over his weapons, all night, standing up. He snores.',
+    rows: ds => [{ design: ds['don-quixote'], label: '' }], run: g => acts.sleep(g, () => true, { minMs: 11000, bed: false }) },
   // Red Riding Hood (abilities/wolfparts.js, baddisguise.js, bigeyes.js, wolfride.js, wolfgulp.js, wolfpillow.js).
   { ...ACT, id: 'red-disguises', title: 'Red Riding Hood and the bad disguises', S: 3, w: 76, h: 40, frames: 56, wrap: 8, start: ['floor', 26], longest: 45000, cast: ['red-hood', 'duck', 'bit'],
     about: 'Her grandmother, somebody else, a tree. She knows every time. Trees like cake, too.',
@@ -4683,8 +4706,8 @@ function moreTravelStrips(design) {
 }
 
 // A row for each thing of its own it does now and then while it rests (the capybara grazing). Some need more room than one of its size has in its rows (a tower of
-// boxes, a game's obstacles): so many times as large a world.
-const ROOMY = { onemorebox: 2, dinogame: 2 };
+// boxes, a game's obstacles, a pinwheel to leap over): so many times as large a world.
+const ROOMY = { onemorebox: 2, dinogame: 2, smallgiant: 2 };
 const idleStrips = design => ownIdle(design).filter(name => ability(name)?.idle).map(name => ({
   ...ACT, id: `idle-${name}`, title: ability(name).label, about: 'Something of its own it does now and then.', w: 44, frames: 8, roomy: ROOMY[name],
   hangs: () => !!ability(name).hangs, run: g => ability(name).idle(g),
@@ -4766,6 +4789,8 @@ async function movesSheet(design) {
     // Duke's pointed head and surfboard need room below the timestamps and inside the frame.
     if (design.id === 'duke' && id === 'travel-up') return { ...row, start: ['floor', 12], blocks: [[30, 62, 20]] };
     if (design.id === 'duke' && id === 'travel-down') return { ...row, start: [0, 12], blocks: [[2, 26, 20]] };
+    // Don Quixote runs on past the bug, and his windmill is taller than a picture.
+    if (design.id === 'don-quixote' && ['bug', 'travel-up', 'travel-down'].includes(id)) return { ...row, roomy: 2 };
     return row;
   };
   const strips = [...MOVES.map(rowFor),
