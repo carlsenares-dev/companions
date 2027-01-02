@@ -2925,16 +2925,6 @@ const STRIPS = [
       await hopAcross(spot, g, from, { lost: true });
       arrive(me, spot);
     } },
-  // RGB's attack (abilities/mixbeam.js), each of its ways there, and one that got away. The pictures are close together
-  // around the blow.
-  { ...DUEL, id: 'rgb-lights', title: 'RGB: three lights', w: 104, h: 62, frames: 12, start: ['floor', 24], cast: ['rgb', 'clawd'],
-    about: 'One light alone does nothing to anybody, so the three split up. One stays, one leaps past the other companion and one goes up over it, or they climb on each other, or each is light itself for a moment and goes right through it. Where two of their lights meet it\'s yellow, cyan or magenta. With the third it\'s white, and that is the blow: it opens up into all of them, and the other one\'s own colors come apart, too. Then they find back together. If the other one has got away they meet where it was, and go on past each other.',
-    rows: ds => [['beam', 'From apart'], ['tower', 'As a tower'], ['flash', 'Right\nthrough'], ['beam', 'It got\naway', 'out']].map(([move, label, fate = 'hit']) => {
-      let S = null;
-      return { design: ds.rgb, label, with: [{ design: ds.clawd, start: ['floor', 70] }], setup: me => { me.stripMove = { move, fate, began: q => { S = q.S; } }; },
-        moments: total => { const at = S.firstAt - START; return [-1500, -1050, -650, -380, -100, 16, 80, 170, 300, 450, 620].map(t => Math.max(0, at + t)).concat(total); } };
-    }),
-    run: (g, w, [foe]) => fights.attackOnce(g, foe, { ...g.me.stripMove, area: pictureOf(w), ledges: () => [FLOOR] }) },
   // RGB mixing up Bit's color (abilities/bitmix.js); Voxel swapping dimensions with Bit
   // (abilities/flatland.js) and stacking itself up on a friend (abilities/voxelstack.js); the two
   // in a duel, and Voxel evil.

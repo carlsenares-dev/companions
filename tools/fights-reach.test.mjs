@@ -3,13 +3,14 @@
 // Run: node --test tools/fights-reach.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { live } from './lib/live.mjs';
+import { designs, live } from './lib/live.mjs';
 import { watcher } from './fights/blow-watch.mjs';
 const { duelOn } = await import('../engine/duel.js');
 const { env } = await import('../engine/core.js');
 const { attackWith } = await import('../engine/acts.js');
 
 const WINDOW = { id: 'window', kind: 'edge', x1: 60, x2: 1860, y: 560 };
+for (const id of ['clawd', 'terminal']) designs[id] = { ...designs[id], moves: { ...designs[id].moves, attack: 'sword' } };
 // A duel of these two, watched from its beginning; each(what, it) after every frame, until it says that it has seen enough.
 async function duel(a, b, seed, each = () => false) {
   const world = await live([a, b], { surfaces: [WINDOW], width: 1920, height: 1080, size: 6, seed: `reach:${seed}`, options: { gatherings: 'never' } });
@@ -30,7 +31,7 @@ async function duel(a, b, seed, each = () => false) {
     return watch.attacks();
   } finally { await world.close(); }
 }
-// Clawd and Termi have the sword. The first attack with it that is meant to land on one that stands there, in the first duel that has one:
+// Clawd and Termi with the sword that companions people make themselves have. The first attack with it that is meant to land on one that stands there, in the first duel that has one:
 // then(it), with who strikes (me) and whom (foe), its attack (S), and shift(px) to put the other one so much further off.
 async function withSword(seeds, then) {
   let n = 0;
